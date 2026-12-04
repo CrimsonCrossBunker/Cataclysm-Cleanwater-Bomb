@@ -6,6 +6,7 @@
 
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "character_martial_arts.h"
@@ -100,9 +101,9 @@ void ccb::domains::character::try_remove_downed( Character &char_self )
 
 void ccb::domains::character::try_remove_bear_trap( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     /* Real bear traps can't be removed without the proper tools or immense strength; eventually this should
        allow normal players two options: removal of the limb or removal of the trap from the ground
@@ -168,9 +169,9 @@ void ccb::domains::character::try_remove_lightsnare( Character &char_self )
 
 void ccb::domains::character::try_remove_heavysnare( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 7 ) {
@@ -241,11 +242,11 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         }
     } else if( char_self.has_effect_with_flag( json_flag_GRAB ) ) {
         // Need to know who's around for targeted removal
-        map &here = ( char_self.world() != nullptr &&
-                      char_self.world()->active_map_context() != nullptr ) ?
-                    char_self.world()->current_map() : g->runtime().current_map();
-        creature_tracker &creatures = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                           g->runtime() ).creatures() );
+        ccb::sim::WorldRuntime *const wr = char_self.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
+                     wr->creatures() != nullptr );
+        map &here = wr->current_map();
+        creature_tracker &creatures = *wr->creatures();
 
         // No need to recalculate it in-loop, breaking previous grabs doesn't change skills
         float skill_factor = std::min( 0.8f,
@@ -304,7 +305,7 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
                     char_self.add_msg_player_or_npc( m_bad,
                                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
                                            _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
-                    if( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() ) {
+                    if( wr->primary_character() != nullptr && &char_self == &wr->player() ) {
                         ccb::sim::prompts::notify_gameplay_popup(
                             "character_escape::torn_pocket",
                             _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );

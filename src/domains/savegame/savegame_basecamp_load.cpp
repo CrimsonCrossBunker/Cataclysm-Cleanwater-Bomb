@@ -18,7 +18,6 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "faction.h"
-#include "game.h"
 #include "json.h"
 #include "mapdata.h"
 #include "mission.h"
@@ -229,8 +228,10 @@ bool read_platform_task_fields(
     if( valid && task_data.has_member( "manager_identity_generation" ) ) {
         valid = task_data.read( "manager_identity_generation", task.manager_identity_generation );
     } else if( valid ) {
+        ccb::sim::WorldRuntime *const world = task_data.world();
         task.manager_identity_generation =
-            g != nullptr && g->runtime().u().getID() == task.manager ? 0 : 1;
+            world != nullptr && world->primary_avatar() != nullptr &&
+            world->primary_avatar()->getID() == task.manager ? 0 : 1;
     }
     if( valid && task_data.has_member( "worker_identity_generation" ) ) {
         valid = task_data.read( "worker_identity_generation", task.worker_identity_generation );
@@ -300,7 +301,8 @@ void validate_loaded_platform_task_state(
     const basecamp_platform_task &task,
     bool upgrade_marker_requires_authoritative_recovery,
     bool &valid,
-    bool &active )
+    bool &active,
+    ccb::sim::WorldRuntime *world )
 {
     std::string kind_error;
     const bool valid_kind = upgrade_marker_requires_authoritative_recovery ?
@@ -323,7 +325,7 @@ void validate_loaded_platform_task_state(
             task.worker.is_valid() && task.worker_identity_generation != 0 &&
             valid_kind;
     ccb::internal::savegame_split::validate_basecamp_platform_task_work_state(
-        task, escrow_terminal, valid );
+        task, escrow_terminal, valid, world );
     if( active ) {
         valid = valid && task.finished_at == std::nullopt;
     }
@@ -403,7 +405,7 @@ void load_platform_tasks(
         bool active = false;
         validate_loaded_platform_task_state(
             platform_id, owner, task, upgrade_marker_requires_authoritative_recovery,
-            valid, active );
+            valid, active, data.world() != nullptr ? data.world() : camp.world() );
         if( !valid && ( task.kind == basecamp_platform_recipe_work_kind ||
                         task.kind == basecamp_platform_upgrade_work_kind ) &&
             !task.recipe_escrow.empty() && task.task_id != 0 &&
@@ -442,6 +444,11 @@ void load_platform_tasks(
 void basecamp::deserialize( const JsonObject &data )
 {
     data.allow_omitted_members();
+    if( world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( world() );
+    } else if( world() == nullptr && data.world() != nullptr ) {
+        bind_world( data.world() );
+    }
     std::uint64_t loaded_platform_id = 0;
     data.read( "platform_id", loaded_platform_id );
     set_platform_id( loaded_platform_id );

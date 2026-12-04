@@ -340,14 +340,14 @@ void run_eocs( const std::vector<eoc_entry> &eocs, dialogue &d, dialogue newDial
 
 std::unique_ptr<talker> get_talker( const dialogue &d, const std::optional<str_or_var> &var,
                                     std::optional<var_info> loc, bool parent_beta );
-Character *get_character_from_id( const std::string &id_str, game *g );
+Character *get_character_from_id( const std::string &id_str, ccb::sim::WorldRuntime *world );
 void run_item_eocs( const dialogue &d, bool is_npc, const std::vector<item_location> &items,
                     std::string_view option, const std::vector<effect_on_condition_id> &true_eocs,
                     const std::vector<effect_on_condition_id> &false_eocs,
                     const std::vector<item_search_data> &data,
                     const item_menu &f, const item_menu_mul &f_mul );
 void expand_dialogue_variable_tags( std::string &text, const dialogue &d );
-void popup_dialogue_message( const ccb::sim::WorldRuntime *world, const std::string &message,
+void popup_dialogue_message( ccb::sim::WorldRuntime *world, const std::string &message,
                              PopupFlags flags );
 std::string bye_message( const npc *npc_actor );
 int topic_category( const talk_topic &the_topic );
@@ -360,7 +360,7 @@ void translate_submap_linked_items( submap &sm, const tripoint_rel_ms &offset );
 talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_params,
         std::vector<str_or_var> update_ids, std::optional<var_info> target_var,
         duration_or_var dov_time_in_future, str_or_var key );
-void map_add_item( item &it, tripoint_abs_ms target_pos );
+void map_add_item( map &here, item &it, tripoint_abs_ms target_pos );
 void receive_item( const itype_id &item_id, int count, const itype_id &container_id,
                    const dialogue &d, bool suppress_message,
                    const std::vector<std::string> &flags, bool add_talker = true,
@@ -375,9 +375,16 @@ std::string build_temp_orders_footer( const std::vector<npc *> &npc_list );
 std::vector<temp_order_entry_data> build_temp_order_entries( const npc &guy );
 bool apply_temp_order_choice( int chosen_ret, const std::vector<npc *> &npc_list );
 const std::vector<chat_activity_entry_data> &get_npc_activity_entries();
+bool build_game_chat_context( ccb::sim::WorldRuntime &world,
+                              const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx );
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
 bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx );
 void start_seminar_for_selection( Character &player_character, const std::vector<npc *> &followers,
                                   const std::string &t );
+bool apply_game_chat_move_to_pos( ccb::sim::WorldRuntime &world,
+                                  const std::vector<npc *> &followers, int npcselect,
+                                  const tripoint_bub_ms &pos, std::string &yell_msg );
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
 bool apply_game_chat_move_to_pos( const std::vector<npc *> &followers, int npcselect,
                                   const tripoint_bub_ms &pos, std::string &yell_msg );
 void apply_game_chat_guard( const std::vector<npc *> &followers, int npcselect,
@@ -386,9 +393,15 @@ void apply_game_chat_follow( const std::vector<npc *> &guards, int npcselect,
                              std::string &yell_msg );
 void apply_game_chat_simple_team_order( int menu_ret, const std::vector<npc *> &followers,
                                         std::string &yell_msg );
+void apply_game_chat_vehicle_order( ccb::sim::WorldRuntime &world, int menu_ret );
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
 void apply_game_chat_vehicle_order( int menu_ret );
 void apply_game_chat_activity( int activity, const std::vector<npc *> &available_for_activities,
                                const std::vector<int> &npcs_selected );
+void finalize_game_chat( ccb::sim::WorldRuntime &world, const std::string &message,
+                         const std::string &yell_msg, const std::string &emote_msg,
+                         bool is_order, int volume );
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
 void finalize_game_chat( const std::string &message, const std::string &yell_msg,
                          const std::string &emote_msg, bool is_order, int volume );
 
@@ -740,6 +753,9 @@ talk_effect_fun_t::func f_wants_to_talk( bool is_npc );
 talk_effect_fun_t::func f_trigger_event( const JsonObject &jo, std::string_view member,
         std::string_view );
 } // namespace talk_effect_fun
+
+mission *resolve_live_mission( const ccb::sim::WorldRuntime *world,
+                               const mission_dialogue::mission_selection_identity &identity );
 
 } // namespace ccb::internal::dialogue_split
 

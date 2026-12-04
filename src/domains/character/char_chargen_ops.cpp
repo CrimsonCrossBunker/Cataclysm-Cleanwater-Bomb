@@ -61,11 +61,11 @@ bool &chargen_outfit_gender()
     return outfit;
 }
 
-bool chargen_cities_enabled()
+bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world )
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    WORLD *cur = world != nullptr ? world->current_world() : nullptr;
     if( cur == nullptr ) {
-        options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+        const options_manager *const opts = world != nullptr ? world->options() : nullptr;
         return options_manager::has_option( opts, "CITY_SIZE" ) &&
                opts->get_option( "CITY_SIZE" ).getValue() != "0";
     }
@@ -73,14 +73,19 @@ bool chargen_cities_enabled()
     return wopts["CITY_SIZE"].getValue() != "0";
 }
 
+bool chargen_cities_enabled() // STEP3-LEGACY-WRAPPER
+{
+    return chargen_cities_enabled( g != nullptr ? &g->runtime() : nullptr );
+}
+
 } // namespace ccb::domains::character
 
 namespace
 {
 
-int stat_point_pool()
+int stat_point_pool( const ccb::sim::WorldRuntime *world )
 {
-    return 4 * 8 + options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+    return 4 * 8 + options_manager::get_option<int>( world != nullptr ? world->options() : nullptr,
             "INITIAL_STAT_POINTS" );
 }
 
@@ -95,9 +100,9 @@ int stat_points_used( const Character &u )
     return used;
 }
 
-int trait_point_pool()
+int trait_point_pool( const ccb::sim::WorldRuntime *world )
 {
-    return options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+    return options_manager::get_option<int>( world != nullptr ? world->options() : nullptr,
             "INITIAL_TRAIT_POINTS" );
 }
 
@@ -105,9 +110,9 @@ int trait_points_used( const Character &u )
 {
     int used = 0;
     for( trait_id cur_trait : u.get_mutations( true ) ) {
-        bool locked = ( u.world() != nullptr ? *u.world() : g->runtime() ).scenario()->is_locked_trait(
-                          cur_trait )
-                      || u.identity().prof->is_locked_trait( cur_trait );
+        bool locked = ( u.world() != nullptr && u.world()->scenario() != nullptr &&
+                        u.world()->scenario()->is_locked_trait( cur_trait ) ) ||
+                      u.identity().prof->is_locked_trait( cur_trait );
         for( const profession *hobby : u.identity().hobbies ) {
             locked = locked || hobby->is_locked_trait( cur_trait );
         }
@@ -120,15 +125,16 @@ int trait_points_used( const Character &u )
     return used;
 }
 
-int skill_point_pool()
+int skill_point_pool( const ccb::sim::WorldRuntime *world )
 {
-    return options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+    return options_manager::get_option<int>( world != nullptr ? world->options() : nullptr,
             "INITIAL_SKILL_POINTS" );
 }
 
 int skill_points_used( const Character &u )
 {
-    const int scenario = ( u.world() != nullptr ? *u.world() : g->runtime() ).scenario()->point_cost();
+    const int scenario = ( u.world() != nullptr && u.world()->scenario() != nullptr ) ?
+                         u.world()->scenario()->point_cost() : 0;
     const int profession_points = u.identity().prof->point_cost();
     int hobbies = 0;
     for( const profession *hobby : u.identity().hobbies ) {
@@ -158,9 +164,9 @@ int character_creation_skill_cost( int level )
 }
 
 point_pool_status::point_pool_status( const Character &u ):
-    pure_stat_points( stat_point_pool() - stat_points_used( u ) ),
-    pure_trait_points( trait_point_pool() - trait_points_used( u ) ),
-    pure_skill_points( skill_point_pool() - skill_points_used( u ) ),
+    pure_stat_points( stat_point_pool( u.world() ) - stat_points_used( u ) ),
+    pure_trait_points( trait_point_pool( u.world() ) - trait_points_used( u ) ),
+    pure_skill_points( skill_point_pool( u.world() ) - skill_points_used( u ) ),
     stat_points_left( pure_stat_points + std::min( 0, pure_trait_points + std::min( 0,
             pure_skill_points ) ) ),
     trait_points_left( pure_stat_points + pure_trait_points + std::min( 0, pure_skill_points ) ),
@@ -287,10 +293,8 @@ void ccb::domains::character::toggle_trait_deps( Character &char_self, const tra
 
 void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault )
 {
-    const bool is_u = char_self.world() != nullptr ? &char_self == &char_self.world()->u() :
-                      ( g != nullptr && &char_self == &g->runtime().u() );
-    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self;
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() : nullptr;
     if( bUseDefault &&
         !options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" ).empty() && is_u ) {
         char_self.identity().name = options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" );
@@ -416,8 +420,7 @@ void spend_random_chargen_points( Character &who, int max_trait_points, int &num
 void Character::randomize( const bool random_scenario, bool play_now )
 {
     const int max_trait_points = options_manager::get_option<int>(
-                                     world() != nullptr ? world()->options() :
-                                     ( g != nullptr ? g->runtime().options() : nullptr ),
+                                     world() != nullptr ? world()->options() : nullptr,
                                      "MAX_TRAIT_POINTS" );
     reset_for_chargen();
 
@@ -436,7 +439,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
     ccb::domains::character::randomize_blood( *this );
     ccb::domains::character::randomize_heartrate( *this );
 
-    const bool cities_on = ccb::domains::character::chargen_cities_enabled();
+    const bool cities_on = ccb::domains::character::chargen_cities_enabled( world() );
     if( random_scenario ) {
         std::vector<const scenario *> scenarios;
         for( const scenario &scen : scenario::get_all() ) {
@@ -446,15 +449,15 @@ void Character::randomize( const bool random_scenario, bool play_now )
             }
         }
         const scenario *selected_scenario = random_entry( world(),  scenarios );
-        if( selected_scenario ) {
-            ( world() != nullptr ? *world() : g->runtime() ).set_scenario( selected_scenario );
+        if( selected_scenario && world() != nullptr ) {
+            world()->set_scenario( selected_scenario );
         } else {
             debugmsg( "Failed randomizing scenario - no entries matching requirements." );
         }
     }
 
-    const scenario *scenario_from = !uses_npc_chargen_tables() ? ( world() != nullptr ? *world() :
-        g->runtime() ).scenario() :
+    const scenario *scenario_from = ( !uses_npc_chargen_tables() && world() != nullptr &&
+                                      world()->scenario() != nullptr ) ? world()->scenario() :
                                     scenario::generic();
     identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables(), world() );
     identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
@@ -596,8 +599,10 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
 void ccb::domains::character::randomize_hobbies( Character &char_self )
 {
     char_self.identity().hobbies.clear();
-    std::vector<profession_id> choices = ( char_self.world() != nullptr ? *char_self.world() :
-                                           g->runtime() ).scenario()->permitted_hobbies( char_self.uses_npc_chargen_tables() );
+    std::vector<profession_id> choices = ( char_self.world() != nullptr &&
+                                           char_self.world()->scenario() != nullptr ) ?
+                                         char_self.world()->scenario()->permitted_hobbies( char_self.uses_npc_chargen_tables() ) :
+                                         std::vector<profession_id>{};
     choices.erase( std::remove_if( choices.begin(), choices.end(),
     [&char_self]( const string_id<profession> &hobby ) {
         return !char_self.identity().prof->allows_hobby( hobby );
@@ -741,10 +746,11 @@ void ccb::domains::character::add_traits( Character &char_self )
             ccb::domains::character::toggle_trait_deps( char_self, tr.trait );
         }
     }
-    for( const trait_id &tr : ( char_self.world() != nullptr ? *char_self.world() :
-                                g->runtime() ).scenario()->get_locked_traits() ) {
-        if( !char_self.has_trait( tr ) ) {
-            ccb::domains::character::toggle_trait_deps( char_self, tr );
+    if( char_self.world() != nullptr && char_self.world()->scenario() != nullptr ) {
+        for( const trait_id &tr : char_self.world()->scenario()->get_locked_traits() ) {
+            if( !char_self.has_trait( tr ) ) {
+                ccb::domains::character::toggle_trait_deps( char_self, tr );
+            }
         }
     }
 }
@@ -771,11 +777,10 @@ trait_id ccb::domains::character::get_random_trait( Character &char_self,
         const std::function<bool( const mutation_branch & )> &func )
 {
     std::vector<trait_id> vTraits;
-    const scenario *scen = ( char_self.world() != nullptr ? *char_self.world() :
-                             g->runtime() ).scenario();
+    const scenario *scen = char_self.world() != nullptr ? char_self.world()->scenario() : nullptr;
 
     for( const mutation_branch &traits_iter : mutation_branch::get_all() ) {
-        if( func( traits_iter ) && scen->traitquery( traits_iter.id ) ) {
+        if( func( traits_iter ) && ( scen == nullptr || scen->traitquery( traits_iter.id ) ) ) {
             vTraits.push_back( traits_iter.id );
         }
     }

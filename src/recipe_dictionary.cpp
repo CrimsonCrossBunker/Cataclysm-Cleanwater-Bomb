@@ -291,8 +291,8 @@ bool recipe_matches_book_search( const recipe *r, std::string_view txt, const Ch
 
     return std::any_of( knowing_helpers.begin(), knowing_helpers.end(),
     [&txt]( const Character * helper ) {
-        const bool is_u = helper->world() != nullptr ? helper == &helper->world()->u() :
-                          ( g != nullptr && helper == &g->runtime().u() );
+        const ccb::sim::WorldRuntime *const wr = helper->world();
+        const bool is_u = wr != nullptr && wr->primary_avatar() != nullptr && helper == &wr->u();
         return lcmatch( is_u ? _( "You" ) : helper->get_name(), txt );
     } );
 }

@@ -5,12 +5,14 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "flag.h"
 #include "game.h"
 #include "line.h"
 #include "map.h"
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -201,8 +203,9 @@ bool npc::autonomous_tactical_step()
         return false;
     }
     autonomy.tactics_checked = calendar::now( world() );
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const item_location weapon = get_wielded_item();
     const bool shooter = weapon && weapon->is_gun() && rules.has_flag( ally_rule::use_guns );
     const bool vulnerable = hp_percentage() < 40 || ( shooter && weapon->ammo_remaining() == 0 );
@@ -231,7 +234,8 @@ bool npc::autonomous_tactical_step()
 
     std::vector<std::pair<int, tripoint_bub_ms>> positions;
     for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 3 ) ) {
-        if( p == pos_bub() || p == leader || !here.inbounds( p ) || !g->is_empty( p ) ||
+        if( p == pos_bub() || p == leader || !here.inbounds( p ) ||
+            !ccb::domains::game::is_empty( *wr, p ) ||
             autonomous_position_reserved( here.get_abs( p ), false ) || !could_move_onto( p ) ||
             sees_dangerous_field( p ) || is_no_go_position( here.get_abs( p ) ) ||
             ( ( rules.has_flag( ally_rule::forbid_engage ) || rules.engagement == combat_engagement::NONE ) &&

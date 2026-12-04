@@ -1,4 +1,5 @@
 #include "domains/camp/camp_internal.h"
+#include "domains/missions/mission_internal.h"
 
 #include <algorithm>
 #include <optional>
@@ -8,8 +9,8 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
-#include "game.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -29,6 +30,7 @@
 #include "translations.h"
 #include "mission_companion.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -347,19 +349,20 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     }
     // Time durations always subtract from camp food supply
     camp_food_supply( 1_days * food_desire );
-    avatar &player_character = ( world() != nullptr ? world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->overmaps() != nullptr &&
+                 rt->missions() != nullptr );
+    avatar &player_character = rt->u();
     recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *rt->overmaps();
     omb.insert_npc( recruit );
     recruit->form_opinion( player_character );
     recruit->mission = NPC_MISSION_NULL;
-    recruit->add_new_mission( ( world() != nullptr ? *world() :
-                                g->runtime() ).missions()->reserve_random( ORIGIN_ANY_NPC,
-                                        recruit->pos_abs_omt(),
-                                        recruit->getID() ) );
+    recruit->add_new_mission( rt->missions()->reserve_random( ORIGIN_ANY_NPC,
+                              recruit->pos_abs_omt(),
+                              recruit->getID() ) );
     talk_function::follow( *recruit );
-    g->load_npcs();
+    ccb::domains::game::load_npcs( *rt );
 }
 
 
@@ -369,8 +372,9 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
     if( comp != nullptr ) {
         bool patrolling = miss_id.id == Camp_Combat_Patrol;
         comp_list patrol;
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         npc_ptr guy = omb.find_npc( comp->getID() );
         if( guy ) {
             patrol.push_back( guy );
@@ -390,7 +394,8 @@ void basecamp::combat_mission_return( const mission_id &miss_id )
             //     break;
             // }
             comp->identity().death_drops = false;
-            bool outcome = talk_function::companion_om_combat_check( patrol, pt, patrolling );
+            bool outcome = ccb::internal::mission_split::companion_om_combat_check(
+                               world(), patrol, pt, patrolling );
             comp->identity().death_drops = true;
             if( outcome ) {
                 omb.reveal( pt, 2 );
@@ -418,8 +423,9 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
     }
 
 
-    tripoint_abs_omt where( ( world() != nullptr ? world()->player() :
-                              g->runtime().player() ).pos_abs_omt() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
+    tripoint_abs_omt where( rt->player().pos_abs_omt() );
 
     while( true ) {
         const std::optional<ccb::protocol::world_coord> where_wc =
@@ -455,8 +461,7 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
             }
         }
 
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        overmapbuffer &omb = *rt->overmaps();
         if( omb.ter_existing( where ) == oter_field ) {
             if( ccb::sim::prompts::confirm_gameplay_yn(
                     "basecamp::survey_field_return",
@@ -468,7 +473,7 @@ bool basecamp::survey_field_return( const mission_id &miss_id )
             }
         }
 
-        tinymap target( world() ? world() : &g->runtime() );
+        tinymap target( world() );
         target.load( where, false );
         int mismatch_tiles = 0;
         const tripoint_omt_ms mapmin{ 0, 0, where.z() };
@@ -514,8 +519,9 @@ bool basecamp::survey_return( const mission_id &miss_id )
     }
 
 
-    tripoint_abs_omt where( ( world() != nullptr ? world()->player() :
-                              g->runtime().player() ).pos_abs_omt() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
+    tripoint_abs_omt where( rt->player().pos_abs_omt() );
 
     while( true ) {
         const std::optional<ccb::protocol::world_coord> where_wc =
@@ -551,8 +557,7 @@ bool basecamp::survey_return( const mission_id &miss_id )
             }
         }
 
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        overmapbuffer &omb = *rt->overmaps();
         const oter_id &omt_ref = omb.ter( where );
         const std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( where );
         const auto &pos_expansions = recipe_group::get_recipes_by_id( "all_faction_base_expansions",

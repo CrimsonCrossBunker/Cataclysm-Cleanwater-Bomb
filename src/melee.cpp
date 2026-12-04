@@ -279,10 +279,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
                 if( comp.typeId() == big_comp && !char_self.has_wield_conflicts( comp ) ) {
                     char_self.wield( comp );
                 } else {
-                    map &here = ( char_self.world() != nullptr &&
-                                  char_self.world()->active_map_context() != nullptr )
-                                ? char_self.world()->current_map()
-                                : g->runtime().current_map();
+                    map &here = char_self.active_map();
                     here.add_item_or_charges( char_self.pos_bub(), comp );
                 }
             }

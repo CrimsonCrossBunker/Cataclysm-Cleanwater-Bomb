@@ -18,6 +18,7 @@
 #include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "crafting.h"
@@ -27,7 +28,6 @@
 #include "enum_traits.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -278,8 +278,9 @@ bool craft_command::select_components( bool only_cache_comps )
     }
 
     plans.clear();
-    if( rec->has_attention_steps() &&
-        crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+    if( rec->has_attention_steps() && wr != nullptr && wr->primary_avatar() != nullptr &&
+        crafter == &wr->u() ) {
         std::optional<std::vector<attention_plan>> chosen =
                 show_craft_planning_modal( *rec, *crafter, batch_size, /*from_step=*/0, {} );
         if( !chosen ) {
@@ -318,10 +319,12 @@ const char *craft_command::spoilage_warning( const item &preview ) const
     }
     const time_duration duration = time_duration::from_moves(
                                        ccb::domains::character::expected_time_to_craft( *( crafter ),  *rec, batch_size ) );
+    ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+    if( wr == nullptr || wr->weather() == nullptr ) {
+        return nullptr;
+    }
     const double rot = ccb::domains::items::get_relative_rot_after( preview,
-                       ( *( crafter->world() != nullptr &&
-                            crafter->world()->weather() != nullptr ? crafter->world()->weather() :
-                            g->runtime().weather() ) ).get_temperature( crafter->pos_bub() ), 1.0f, duration );
+                       wr->weather()->get_temperature( crafter->pos_bub() ), 1.0f, duration );
     if( rot >= 1.0 ) {
         return _( "The selected ingredients may be rotten before this craft "
                   "finishes.\nStart crafting anyway?" );
@@ -385,9 +388,11 @@ bool craft_command::validate_owned_start() const
         return false;
     }
     if( *placement == craft_placement::wield && crafter->has_wield_conflicts( preview ) ) {
-        map &here = ( crafter->world() != nullptr &&
-                      crafter->world()->active_map_context() != nullptr ) ?
-                    crafter->world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = crafter->world();
+        if( wr == nullptr || wr->active_map_context() == nullptr ) {
+            return false;
+        }
+        map &here = wr->current_map();
         const item_location weapon = resolve_item_source( *crafter, here, start_weapon );
         return disposition && weapon && weapon == crafter->get_wielded_item() &&
                crafter->can_unwield( *weapon ).success();
@@ -397,9 +402,10 @@ bool craft_command::validate_owned_start() const
 
 void craft_command::execute( bool only_cache_comps )
 {
+    ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
     if( crafter && cata_mp::is_client_mode() &&
-        crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( crafter->world() ) );
+        wr != nullptr && wr->primary_avatar() != nullptr && crafter == &wr->u() ) {
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( wr ) );
         if( select_components( only_cache_comps ) && !only_cache_comps && prepare_owned_start() ) {
             cata_mp::client_start_craft( *this );
             record_selection();
@@ -428,7 +434,8 @@ void craft_command::record_selection()
     crafter->inventory_state().last_batch = batch_size;
     crafter->inventory_state().lastrecipe = rec->ident();
 
-    if( crafter != &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+    if( wr == nullptr || wr->primary_avatar() == nullptr || crafter != &wr->u() ) {
         return;
     }
 
@@ -944,10 +951,9 @@ void craft_command::serialize_selection( JsonOut &out ) const
     out.member( "long", longcraft );
     out.member( "flags", static_cast<int>( flags ) );
     if( loc ) {
-        const map &here = ( crafter != nullptr && crafter->world() != nullptr &&
-                            crafter->world()->active_map_context() != nullptr ) ?
-                          crafter->world()->current_map() : g->runtime().current_map();
-        out.member( "location", here.get_abs( *loc ) );
+        ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        out.member( "location", wr->current_map().get_abs( *loc ) );
     }
     out.member( "components", item_selections );
     out.member( "tools", tool_selections );
@@ -988,8 +994,11 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
     if( data.has_member( "location" ) ) {
         tripoint_abs_ms absolute;
         data.read( "location", absolute, true );
-        const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                          who.world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = who.world();
+        if( wr == nullptr || wr->active_map_context() == nullptr ) {
+            return std::nullopt;
+        }
+        const map &here = wr->current_map();
         if( absolute.z() != who.pos_abs().z() || square_dist( absolute, who.pos_abs() ) > 1 ||
             !here.inbounds( absolute ) ) {
             return std::nullopt;
@@ -1286,8 +1295,10 @@ item craft_command::create_in_progress_craft()
 
     const auto filter = rec->get_component_filter( flags );
 
-    if( !placement &&
-        crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) &&
+    ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+    const bool crafter_is_u = wr != nullptr && wr->primary_avatar() != nullptr &&
+                              crafter == &wr->u();
+    if( !placement && crafter_is_u &&
         !continue_prompt_liquids( filter ) ) {
         // player cancelled when prompted to unload liquid
         return item();
@@ -1330,7 +1341,7 @@ item craft_command::create_in_progress_craft()
     }
     if( const char *warning = spoilage_warning( preview ) ) {
         if( placement ? !allow_spoilage :
-            ( crafter == &( crafter->world() != nullptr ? crafter->world()->u() : g->runtime().u() ) &&
+            ( crafter_is_u &&
               !ccb::sim::prompts::confirm_actor_yn_or_decline(
                   *crafter, "craft_command::spoilage_after", warning ) ) ) {
             return item();
@@ -1350,8 +1361,8 @@ item craft_command::create_in_progress_craft()
         start_allocs = ccb::domains::items::get_step_tool_allocs( probe );
     }
 
-    map &here = ( crafter->world() != nullptr && crafter->world()->active_map_context() != nullptr ) ?
-                crafter->world()->current_map() : g->runtime().current_map();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     for( const auto &it : item_selections ) {
         std::list<item> tmp = sane_consume_items( it, crafter, here, batch_size, filter );
         for( item &tmp_it : tmp ) {

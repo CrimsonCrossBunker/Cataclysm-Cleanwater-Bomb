@@ -22,6 +22,7 @@
 #include "basecamp.h"
 #include "bodypart.h"
 #include "cached_options.h"
+#include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -35,9 +36,11 @@
 #include "faction.h"
 #include "field.h"
 #include "flag.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
+#include "sim/world/world_runtime.h"
 #include "global_vars.h"
 #include "item_category.h"
 #include "item_location.h"
@@ -115,7 +118,10 @@ conditional_t::func f_npc_role_nearby( const JsonObject &jo, std::string_view me
 {
     str_or_var role = get_str_or_var( jo.get_member( member ), member, true );
     return [role]( const_dialogue const & d ) {
-        const std::vector<npc *> available = g->get_npcs_if( [&]( const npc & guy ) {
+        if( d.world() == nullptr || d.world()->creatures() == nullptr ) {
+            return false;
+        }
+        const std::vector<npc *> available = d.world()->creatures()->get_npcs_if( [&]( const npc & guy ) {
             return d.const_actor( false )->posz() == guy.posz() &&
                    guy.companion_mission_role_id == role.evaluate( d ) &&
                    ( rl_dist( d.const_actor( false )->pos_abs(), guy.pos_abs() ) <= 48 );
@@ -139,7 +145,8 @@ conditional_t::func f_npc_allies( const JsonObject &jo, std::string_view member 
 {
     dbl_or_var dov = get_dbl_or_var( jo, member );
     return [dov]( const_dialogue const & d ) {
-        return g->allies().size() >= static_cast<std::vector<npc *>::size_type>( dov.evaluate( d ) );
+        const size_t count = d.world() != nullptr ? ccb::domains::game::allies( *d.world() ).size() : 0;
+        return count >= static_cast<std::vector<npc *>::size_type>( dov.evaluate( d ) );
     };
 }
 
@@ -147,7 +154,7 @@ conditional_t::func f_npc_allies_global( const JsonObject &jo, std::string_view 
 {
     dbl_or_var dov = get_dbl_or_var( jo, member );
     return [dov]( const_dialogue const & d ) {
-        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        overmapbuffer *omb = d.world() != nullptr ? d.world()->overmaps() : nullptr;
         if( omb == nullptr ) {
             return 0 >= static_cast<std::vector<npc *>::size_type>( dov.evaluate( d ) );
         }
@@ -297,11 +304,11 @@ conditional_t::func f_mission_complete( bool is_npc )
         if( miss == nullptr ) {
             return false;
         }
-        Character &player_character = g->runtime().player();
+        Character *const player_character = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
         Character *owner = d.has_actor( !is_npc )
                            ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
-                           : ( player_character.is_dead_state()
-                               ? nullptr : &player_character );
+                           : ( ( player_character != nullptr && !player_character->is_dead_state() )
+                               ? player_character : nullptr );
         return owner != nullptr &&
                miss->is_complete( d.const_actor( is_npc )->getID(), *owner );
     };
@@ -314,11 +321,11 @@ conditional_t::func f_mission_incomplete( bool is_npc )
         if( miss == nullptr ) {
             return false;
         }
-        Character &player_character = g->runtime().player();
+        Character *const player_character = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
         Character *owner = d.has_actor( !is_npc )
                            ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
-                           : ( player_character.is_dead_state()
-                               ? nullptr : &player_character );
+                           : ( ( player_character != nullptr && !player_character->is_dead_state() )
+                               ? player_character : nullptr );
         return owner != nullptr &&
                !miss->is_complete( d.const_actor( is_npc )->getID(), *owner );
     };
@@ -358,7 +365,8 @@ conditional_t::func f_npc_following( bool is_npc )
 conditional_t::func f_npc_friend( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        return d.const_actor( is_npc )->is_friendly( g->runtime().player() );
+        return d.world() != nullptr && d.world()->primary_avatar() != nullptr &&
+               d.const_actor( is_npc )->is_friendly( *d.world()->primary_avatar() );
     };
 }
 
@@ -394,18 +402,24 @@ conditional_t::func f_follower_present( const JsonObject &jo, std::string_view m
 {
     const std::string &var_name = jo.get_string( std::string( member ) );
     return [var_name]( const_dialogue const & d ) {
+        npc const *d_npc = d.const_actor( true )->get_const_npc();
+        ccb::sim::WorldRuntime *const wr = d.world() != nullptr ? d.world() :
+                                           ( d_npc != nullptr ? d_npc->world() : nullptr );
+        if( d_npc == nullptr || wr == nullptr || wr->creatures() == nullptr ||
+            wr->active_map_context() == nullptr ) {
+            return false;
+        }
         npc *npc_to_check = nullptr;
-        for( npc &guy : g->all_npcs() ) {
+        for( npc &guy : wr->creatures()->all_npcs() ) {
             if( guy.myclass.str() == var_name ) {
                 npc_to_check = &guy;
                 break;
             }
         }
-        npc const *d_npc = d.const_actor( true )->get_const_npc();
-        if( npc_to_check == nullptr || d_npc == nullptr ) {
+        if( npc_to_check == nullptr ) {
             return false;
         }
-        const std::set<character_id> followers = g->get_follower_list();
+        const std::set<character_id> followers = ccb::domains::game::get_follower_list( *wr );
         if( !std::any_of( followers.begin(), followers.end(), [&npc_to_check]( const character_id & id ) {
         return id == npc_to_check->getID();
         } ) ||
@@ -415,9 +429,7 @@ conditional_t::func f_follower_present( const JsonObject &jo, std::string_view m
         if( rl_dist( npc_to_check->pos_abs(), d_npc->pos_abs() ) >= 5 ) {
             return false;
         }
-        const map &here = ( d_npc->world() != nullptr &&
-                            d_npc->world()->active_map_context() != nullptr ) ? d_npc->world()->current_map() :
-                          g->runtime().current_map();
+        const map &here = wr->current_map();
         return here.clear_path( npc_to_check->pos_bub(), d_npc->pos_bub(), 5, 0, 100 );
     };
 }
@@ -425,7 +437,7 @@ conditional_t::func f_follower_present( const JsonObject &jo, std::string_view m
 conditional_t::func f_at_safe_space( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+        overmapbuffer *omb = d.world() != nullptr ? d.world()->overmaps() : nullptr;
         return omb != nullptr && omb->is_safe( d.const_actor( is_npc )->pos_abs_omt() ) &&
                d.const_actor( is_npc )->is_safe();
     };
@@ -460,7 +472,7 @@ conditional_t::func f_mod_is_loaded( const JsonObject &jo, std::string_view memb
     str_or_var compared_mod = get_str_or_var( jo.get_member( member ), member, true );
     return [compared_mod]( const_dialogue const & d ) {
         const mod_id comp_mod( compared_mod.evaluate( d ) );
-        WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+        WORLD *cur = d.world() != nullptr ? d.world()->current_world() : nullptr;
         return cur != nullptr &&
                mod_id_is_in_active_order( comp_mod, cur->active_mod_order );
     };
@@ -546,20 +558,21 @@ conditional_t::func f_math( const JsonObject &jo, std::string_view member )
 
 conditional_t::func f_u_has_camp()
 {
-    return []( const_dialogue const & ) {
-        const Character &pc = g->runtime().player();
-        overmapbuffer *omb = ( pc.world() && pc.world()->overmaps() ) ? pc.world()->overmaps() :
-                             ( g ? g->runtime().overmaps() : nullptr );
-        if( omb == nullptr ) {
+    return []( const_dialogue const & d ) {
+        const Character *const pc = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        overmapbuffer *omb = ( pc != nullptr && pc->world() && pc->world()->overmaps() ) ?
+                             pc->world()->overmaps() :
+                             ( d.world() ? d.world()->overmaps() : nullptr );
+        if( pc == nullptr || omb == nullptr ) {
             return false;
         }
-        for( const tripoint_abs_omt &camp_tripoint : pc.identity().camps ) {
+        for( const tripoint_abs_omt &camp_tripoint : pc->identity().camps ) {
             std::optional<basecamp *> camp = omb->find_camp( camp_tripoint.xy() );
             if( !camp ) {
                 continue;
             }
             basecamp *bcp = *camp;
-            if( bcp->get_owner() == pc.get_faction()->id ) {
+            if( bcp->get_owner() == pc->get_faction()->id ) {
                 return true;
             }
         }
@@ -613,7 +626,8 @@ conditional_t::func f_u_know_recipe( const JsonObject &jo, std::string_view memb
     return [known_recipe_id]( const_dialogue const & d ) {
         const recipe &rep = recipe_id( known_recipe_id.evaluate( d ) ).obj();
         // should be a talker function but recipes aren't in Character:: yet
-        return g->runtime().player().knows_recipe( &rep );
+        const Character *const pc = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        return pc != nullptr && pc->knows_recipe( &rep );
     };
 }
 

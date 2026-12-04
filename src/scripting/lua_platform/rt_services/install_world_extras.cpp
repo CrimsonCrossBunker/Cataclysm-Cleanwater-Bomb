@@ -27,7 +27,6 @@
 #include "rng.h"
 #include "sounds.h"
 #include "type_id.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "units.h"
 
@@ -98,16 +97,22 @@ void install_inventory_and_achievement_extras( sol::table &services,
     } );
     services["inventory"] = std::move( inventory );
 
+    const std::weak_ptr<runtime> &weak = ctx.weak;
     sol::table achievements = services["achievements"];
-    achievements.set_function( "complete", [require_write](
+    achievements.set_function( "complete", [weak, require_write](
     sol::this_state state, const cata::lua_platform::script_game_id & id ) {
         require_write();
         if( id.kind() != "achievement" || !id.is_valid() ) {
             throw std::invalid_argument(
                 "services.achievements.complete requires a valid GameId<achievement>" );
         }
+        const std::shared_ptr<runtime> owner = weak.lock();
+        if( !owner || owner->world_runtime == nullptr ||
+            owner->world_runtime->achievements() == nullptr ) {
+            throw std::runtime_error( "services.achievements.complete requires an active game" );
+        }
         const achievement_id native_id( id.value() );
-        achievements_tracker &tracker = ( *g->runtime().achievements() );
+        achievements_tracker &tracker = *owner->world_runtime->achievements();
         const std::vector<const achievement *> valid = tracker.valid_achievements();
         const auto found = std::find_if( valid.begin(), valid.end(), [&native_id](
         const achievement * entry ) {
@@ -294,19 +299,20 @@ void install_services_sound_extras( sol::table &services,
                 "services.sound audible playback volume must be within 0..128" );
         }
         const std::shared_ptr<runtime> owner = weak.lock();
-        if( !owner ) {
-            throw std::runtime_error( "stale Platform runtime" );
+        if( !owner || owner->world_runtime == nullptr ||
+            owner->world_runtime->primary_avatar() == nullptr ) {
+            throw std::runtime_error( "services.sound requires an active world runtime" );
         }
-        avatar &player = ( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() );
+        avatar &player = owner->world_runtime->u();
         if( player.has_effect( effect_sleep ) || player.is_deaf() ) {
             return false;
         }
         int volume = requested;
         if( from_outdoors ) {
-            const map &here = ( owner->world_runtime != nullptr &&
-                                owner->world_runtime->active_map_context() != nullptr )
-                              ? owner->world_runtime->current_map()
-                              : g->runtime().current_map();
+            if( owner->world_runtime->active_map_context() == nullptr ) {
+                throw std::runtime_error( "services.sound requires an active map context" );
+            }
+            const map &here = owner->world_runtime->current_map();
             const int depth = std::max( 0, -here.get_abs_sub().z() );
             if( depth > 0 ) {
                 const double hearing = std::max(

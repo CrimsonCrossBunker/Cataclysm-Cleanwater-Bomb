@@ -696,7 +696,8 @@ bool ccb::domains::items::spill_contents( item &item_self,  Character &c )
         return true;
     }
 
-    if( &c != &( c.world() != nullptr ? c.world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = c.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr || &c != &wr->u() ) {
         return ccb::domains::items::spill_contents( item_self,  c.pos_bub() );
     }
 

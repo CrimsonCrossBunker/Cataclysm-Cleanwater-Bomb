@@ -22,7 +22,6 @@
 #include "effect.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "init.h"
 #include "sim/scripting/domain_content_registries.h"
@@ -56,10 +55,19 @@ namespace
 {
 const ccb::sim::WorldRuntime *widget_runtime( const const_dialogue *d )
 {
-    if( d != nullptr && d->world() != nullptr ) {
+    if( d == nullptr ) {
+        return nullptr;
+    }
+    if( d->world() != nullptr ) {
         return d->world();
     }
-    return g != nullptr ? &g->runtime() : nullptr;
+    if( d->has_actor( false ) ) {
+        const Creature *const c = d->const_actor( false )->get_const_creature();
+        if( c != nullptr && c->world() != nullptr ) {
+            return c->world();
+        }
+    }
+    return nullptr;
 }
 } // namespace
 
@@ -329,10 +337,11 @@ widget::reading widget::make_reading( const std::string &name,
         if( name == "controlling_vehicle" ) {
             return []( const const_dialogue & d ) {
                 const const_talker *actor = d.const_actor( false );
-                const Creature *c = actor->get_const_creature();
-                const map &here = ( c != nullptr && c->world() != nullptr &&
-                                    c->world()->active_map_context() != nullptr ) ? c->world()->current_map() :
-                                  g->runtime().current_map();
+                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+                if( rt == nullptr || rt->active_map_context() == nullptr ) {
+                    return false;
+                }
+                const map &here = rt->current_map();
                 const optional_vpart_position vp = here.veh_at( actor->pos_bub( here ) );
                 return vp && actor->is_in_control_of( vp->vehicle() );
             };
@@ -361,8 +370,12 @@ widget::reading widget::make_reading( const std::string &name,
             };
         }
         if( name == "vitamin" ) {
-            return [id = vitamin_id( *argument )]( const const_dialogue & ) {
-                return g->runtime().u().vitamin_get( id );
+            return [id = vitamin_id( *argument )]( const const_dialogue & d ) {
+                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+                const Character *const u = ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
+                                           static_cast<const Character *>( rt->primary_avatar() ) :
+                                           d.const_actor( false )->get_const_character();
+                return u != nullptr ? u->vitamin_get( id ) : 0;
             };
         }
         if( name == "spell_level" ) {
@@ -387,8 +400,13 @@ widget::reading widget::make_reading( const std::string &name,
                 direction >= static_cast<std::size_t>( cardinal_direction::LOCAL ) ) {
                 throw std::invalid_argument( "safe mode triggers require a compass direction" );
             }
-            return [direction, danger = name == "safe_mode_trigger"]( const const_dialogue & ) {
-                const auto &visible = g->runtime().u().get_mon_visible();
+            return [direction, danger = name == "safe_mode_trigger"]( const const_dialogue & d ) {
+                const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
+                const avatar *const u = rt != nullptr ? rt->primary_avatar() : nullptr;
+                if( u == nullptr ) {
+                    return false;
+                }
+                const auto &visible = u->get_mon_visible();
                 return danger ? visible.dangerous[direction] : !visible.unique_mons[direction].empty();
             };
         }
@@ -422,8 +440,8 @@ widget::reading widget::make_reading( const std::string &name,
 void widget::set_platform_custom_handler( const std::string &owner, const std::string &handler )
 {
     const auto read = [owner, name = id.str(), handler]( const avatar & subject ) {
-        return ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
-            nullptr ) ).invoke_widget_custom_handler( owner, name, handler, subject );
+        return ccb::sim::scripting::domain_script_port( subject.world() ).invoke_widget_custom_handler(
+                   owner, name, handler, subject );
     };
     platform_custom_value = [read]( const avatar & subject ) {
         const auto result = read( subject );

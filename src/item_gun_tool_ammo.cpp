@@ -417,6 +417,7 @@ std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  
             continue;
         }
         monster test_mon = monster( comp_mon.second.mon_id );
+        test_mon.bind_world( guy.world() );
         results[ comp_mon.first.translated() ] = ccb::domains::items::effective_dps( item_self,  guy, test_mon );
     }
     return results;
@@ -424,6 +425,7 @@ std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  
 
 std::map<std::string, double> ccb::domains::items::dps( const item &item_self,  const bool for_display, const bool for_calc )
 {
+    // WAVE2-CROSS-SHARD
     return ccb::domains::items::dps( item_self,  for_display, for_calc, g->runtime().u() );
 }
 
@@ -534,6 +536,7 @@ void ccb::domains::items::on_wield( item &item_self,  Character &you, bool comba
 
     // if game is loaded - don't want ownership assigned during char creation
     if( ( you.world() != nullptr ? you.world()->player() :
+          // WAVE2-CROSS-SHARD
           g->runtime().player() ).getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  you );
     }

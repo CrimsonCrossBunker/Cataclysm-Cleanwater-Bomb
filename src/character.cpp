@@ -59,6 +59,7 @@
 #include "bonuses.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "character_attire.h"
@@ -276,6 +277,7 @@ Character::Character()
         metabolism_.daily_vitamins[v.id] = { 0,0 };
     }
     // Only call these if game is initialized
+    // WAVE2-CROSS-SHARD
     if( !!g && json_flag::is_ready() ) {
         ccb::domains::character::recalc_sight_limits( *this );
         body_state_.trait_flag_cache.clear();
@@ -479,8 +481,9 @@ void ccb::domains::character::mend_item( Character &char_self,  item_location &&
         return;
     }
 #ifdef MP_ENABLED
-    const bool remote = cata_mp::is_client_mode() &&
-                        &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    const bool remote = cata_mp::is_client_mode() && wr != nullptr &&
+                        wr->primary_avatar() != nullptr && &char_self == &wr->u();
 #else
     const bool remote = false;
 #endif
@@ -680,8 +683,9 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
         const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );
-        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                    who.world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = who.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &here = wr->current_map();
         ccb::domains::maps::bash( here, loc.pos_bub( here ), smashskill );
     }
     // Bashing may destroy the source or its container.

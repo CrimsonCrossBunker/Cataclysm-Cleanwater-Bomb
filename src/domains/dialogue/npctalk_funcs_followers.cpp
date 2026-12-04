@@ -1,11 +1,11 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "domains/game/sim_world.h"
-#include "game.h"
 #include "clzones.h"
 #include "messages.h"
 
@@ -13,18 +13,14 @@ namespace
 {
 overmapbuffer &actor_overmaps( const Character &who )
 {
-    if( who.world() && who.world()->overmaps() ) {
-        return *who.world()->overmaps();
-    }
-    return *g->runtime().overmaps();
+    cata_assert( who.world() != nullptr && who.world()->overmaps() != nullptr );
+    return *who.world()->overmaps();
 }
 
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -213,12 +209,15 @@ void talk_function::drop_items_in_place( npc &p )
 
 void talk_function::follow( npc &p )
 {
-    follow( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    follow( p, p.world()->player() );
 }
 
 void talk_function::follow( npc &p, Character &u )
 {
-    g->add_npc_follower( p.getID() );
+    ccb::sim::WorldRuntime *const rt = p.world() != nullptr ? p.world() : u.world();
+    cata_assert( rt != nullptr );
+    ccb::domains::game::add_npc_follower( *rt, p.getID() );
     p.set_follower_leader( u.getID() );
     u.register_follower( p.getID() );
     p.set_attitude( NPCATT_FOLLOW );
@@ -278,12 +277,13 @@ void talk_function::hostile( npc &p )
         return;
     }
 
-    if( p.sees( here, ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ) ) {
+    ccb::sim::WorldRuntime *const rt = p.world() != nullptr ? p.world() : here.world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->events() != nullptr );
+    if( p.sees( here, rt->player() ) ) {
         ccb::sim::messages::push( p.world(),  _( "%s turns hostile!" ), p.get_name() );
     }
 
-    ( p.world() != nullptr ? p.world() :
-      &g->runtime() )->events()->send<event_type::npc_becomes_hostile>( p.getID(), p.identity().name );
+    rt->events()->send<event_type::npc_becomes_hostile>( p.getID(), p.identity().name );
     p.set_attitude( NPCATT_KILL );
 }
 
@@ -296,15 +296,17 @@ void talk_function::flee( npc &p )
 void talk_function::leave( npc &p )
 {
     ccb::sim::messages::push( p.world(),  _( "%s leaves." ), p.get_name() );
-    g->remove_npc_follower( p.getID() );
+    ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->factions() != nullptr );
+    ccb::domains::game::remove_npc_follower( *rt, p.getID() );
     p.set_follower_leader( character_id() );
     std::string new_fac_id = "solo_";
     new_fac_id += p.identity().name;
     new_fac_id += std::to_string( p.getID().get_value() );
     p.job.clear_all_priorities();
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = g->sim_world().faction_manager_ptr->add_new_faction( p.identity().name,
-        faction_id( new_fac_id ), faction_no_faction );
+    faction *new_solo_fac = rt->factions()->add_new_faction( p.identity().name,
+                            faction_id( new_fac_id ), faction_no_faction );
     p.set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     if( new_solo_fac ) {
         new_solo_fac->known_by_u = true;
@@ -337,8 +339,8 @@ void talk_function::stranger_neutral( npc &p )
 
 bool talk_function::drop_stolen_item( item &cur_item, npc &p )
 {
-    return drop_stolen_item( cur_item, p,
-                             ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    return drop_stolen_item( cur_item, p, p.world()->player() );
 }
 
 bool talk_function::drop_stolen_item( item &cur_item, npc &p, Character &player_character )
@@ -366,7 +368,7 @@ bool talk_function::drop_stolen_item( item &cur_item, npc &p, Character &player_
 
 void talk_function::drop_stolen_item( npc &p )
 {
-    drop_stolen_item( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    drop_stolen_item( p, p.world()->player() );
 }
 
 void talk_function::drop_stolen_item( npc &p, Character &player_character )
@@ -421,7 +423,7 @@ void talk_function::drop_weapon( npc &p )
 
 void talk_function::player_weapon_away( npc &p )
 {
-    player_weapon_away( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    player_weapon_away( p, p.world()->player() );
 }
 
 void talk_function::player_weapon_away( npc &/*p*/, Character &player_character )
@@ -446,7 +448,7 @@ void talk_function::drop_player_weapon( Character &player_character )
 
 void talk_function::player_weapon_drop( npc &p )
 {
-    player_weapon_drop( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    player_weapon_drop( p, p.world()->player() );
 }
 
 void talk_function::player_weapon_drop( npc &/*p*/, Character &player_character )
@@ -470,7 +472,7 @@ void talk_function::distribute_food_auto( npc &p )
         return;
     }
 
-    zone_manager &mgr = *( p.world() != nullptr ? p.world() : &g->runtime() )->zones();
+    zone_manager &mgr = *p.world()->zones();
     const tripoint_abs_ms &npc_abs_loc = p.pos_abs();
     // 3x3 square with NPC in the center, includes NPC's tile and all adjacent ones, for overflow
     const tripoint_abs_ms top_left = npc_abs_loc + point::north_west;
@@ -504,7 +506,7 @@ void talk_function::copy_npc_rules( npc &p )
 void talk_function::set_npc_pickup( npc &p )
 {
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            p.world() != nullptr ? p.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            p.world() ),
         ccb::protocol::ChoiceSpec::text_input(
             "dialogue::npc_pickup_rule",
             string_format( _( "Add auto-pickup rule for %s:" ), p.identity().name ) ) );

@@ -26,6 +26,7 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -166,12 +167,12 @@ static const skill_id skill_swimming( "swimming" );
 
 void ccb::domains::character::mount_creature( Character &char_self,  monster &z )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     tripoint_bub_ms pnt = z.pos_bub();
-    shared_ptr_fast<monster> mons = g->shared_from( z );
+    shared_ptr_fast<monster> mons = ( char_self.world() != nullptr &&
+                                      char_self.world()->creatures() != nullptr ) ?
+                                    char_self.world()->creatures()->shared_from( z ) : nullptr;
     if( mons == nullptr ) {
         add_msg_debug( debugmode::DF_CHARACTER, "mount_creature(): monster not found in critter_tracker" );
         return;
@@ -195,10 +196,11 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
     }
     char_self.body_state().mounted_creature = mons;
     mons->mounted_player = (&char_self);
-    avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u();
-    if( &char_self == &player_avatar && player_avatar.get_grab_type() != object_type::NONE ) {
-        ccb::sim::messages::push( char_self.world(),  m_warning, _( "You let go of the grabbed object." ) );
-        player_avatar.grab( object_type::NONE );
+    avatar *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+    if( player_avatar != nullptr && &char_self == player_avatar &&
+        player_avatar->get_grab_type() != object_type::NONE ) {
+        ccb::sim::messages::push( char_self.world(), m_warning, _( "You let go of the grabbed object." ) );
+        player_avatar->grab( object_type::NONE );
     }
     char_self.add_msg_if_player( m_good, _( "You climb on the %s." ), z.get_name() );
     if( z.has_flag( mon_flag_RIDEABLE_MECH ) ) {
@@ -208,21 +210,27 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
         }
         char_self.add_msg_if_player( m_good, _( "You hear your %s whir to life." ), z.get_name() );
     }
-    if( &char_self == &player_avatar ) {
-        if( player_avatar.is_hauling() ) {
-            ccb::domains::character::stop_hauling( player_avatar );
+    if( &char_self == player_avatar ) {
+        if( player_avatar->is_hauling() ) {
+            ccb::domains::character::stop_hauling( *player_avatar );
         }
-        g->place_player( pnt );
+        if( char_self.world() != nullptr ) {
+            ccb::domains::game::place_player( *char_self.world(), pnt );
+        } else {
+            char_self.setpos( here, pnt );
+        }
     } else {
         char_self.setpos( here, pnt );
     }
     z.facing = char_self.facing;
     // some rideable mechs have night-vision
     ccb::domains::character::recalc_sight_limits( char_self );
-    if( &char_self == &player_avatar && z.has_flag( mon_flag_MECH_RECON_VISION ) ) {
+    if( &char_self == player_avatar && z.has_flag( mon_flag_MECH_RECON_VISION ) ) {
         char_self.add_effect( effect_mech_recon_vision, 1_turns, true );
         // mech night-vision counts as optics for overmap sight range.
-        g->update_overmap_seen();
+        if( char_self.world() != nullptr ) {
+            ccb::domains::game::update_overmap_seen( *char_self.world() );
+        }
     }
 
     // Switch from potentially invalid crouch or prone to trot
@@ -268,9 +276,7 @@ bool ccb::domains::character::try_mount_creature( Character &char_self,  monster
 
 bool ccb::domains::character::check_mount_will_move( Character &char_self,  const tripoint_bub_ms &dest_loc )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = char_self.active_map();
 
     if( !char_self.is_mounted() ) {
         return true;
@@ -285,8 +291,10 @@ bool ccb::domains::character::check_mount_will_move( Character &char_self,  cons
     }
     double refusal_chance = 0.0;
     const monster *refusal_source = nullptr;
-    if( char_self.body_state().mounted_creature && char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ) {
-        for( const monster &critter : g->all_monsters() ) {
+    if( char_self.body_state().mounted_creature &&
+        char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) &&
+        char_self.world() != nullptr && char_self.world()->creatures() != nullptr ) {
+        for( const monster &critter : char_self.world()->creatures()->all_monsters() ) {
             if( critter.is_hallucination() ) {
                 continue;
             }
@@ -335,9 +343,7 @@ static double mounted_fear_multiplier( const Character &rider, const monster &mo
 
 double ccb::domains::character::mount_move_refusal_chance( const Character &char_self,  const monster &critter )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = char_self.active_map();
     if( !char_self.is_mounted() || !char_self.body_state().mounted_creature || critter.is_hallucination() ||
         !char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
         char_self.body_state().mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ||
@@ -365,9 +371,7 @@ double ccb::domains::character::mount_move_refusal_chance( const Character &char
 
 double ccb::domains::character::mount_spook_chance( const Character &char_self,  const monster &critter )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = char_self.active_map();
     if( !char_self.is_mounted() || !char_self.body_state().mounted_creature || critter.is_hallucination() ||
         !char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
         critter.attitude_to( char_self ) != Creature::Attitude::HOSTILE || !char_self.sees( here, critter ) ) {
@@ -390,10 +394,10 @@ double ccb::domains::character::mount_spook_chance( const Character &char_self, 
 
 bool ccb::domains::character::check_mount_is_spooked( Character &char_self )
 {
-    if( !char_self.is_mounted() ) {
+    if( !char_self.is_mounted() || char_self.world() == nullptr || char_self.world()->creatures() == nullptr ) {
         return false;
     }
-    for( const monster &critter : g->all_monsters() ) {
+    for( const monster &critter : char_self.world()->creatures()->all_monsters() ) {
         const double chance = ccb::domains::character::mount_spook_chance( char_self,  critter );
         if( chance > 0.0 && ccb::sim::random::ratio( char_self.world(),  chance, 100.0 ) ) {
             ccb::domains::character::forced_dismount( char_self );
@@ -441,9 +445,7 @@ bool Character::is_mounted() const
 
 void ccb::domains::character::forced_dismount( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     char_self.remove_effect( effect_riding );
     char_self.remove_effect( effect_mech_recon_vision );
@@ -463,7 +465,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
     std::vector<tripoint_bub_ms> valid;
     valid.reserve( 8 );
     for( const tripoint_bub_ms &jk : here.points_in_radius( char_self.pos_bub( here ), 1 ) ) {
-        if( g->is_empty( jk ) ) {
+        if( here.world() != nullptr && ccb::domains::game::is_empty( *here.world(), jk ) ) {
             valid.push_back( jk );
         }
     }
@@ -518,8 +520,9 @@ void ccb::domains::character::forced_dismount( Character &char_self )
             char_self.add_msg_if_player( m_bad, _( "You hurt yourself!" ) );
             // FIXME: Hardcoded damage type
             char_self.deal_damage( nullptr, hit, damage_instance( damage_bash, damage ) );
-            if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
-                ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).memorial() ).add(
+            if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self &&
+                char_self.world()->memorial() != nullptr ) {
+                char_self.world()->memorial()->add(
                     pgettext( "memorial_male", "Fell off a mount." ),
                     pgettext( "memorial_female", "Fell off a mount." ) );
             }
@@ -530,9 +533,8 @@ void ccb::domains::character::forced_dismount( Character &char_self )
         add_msg_debug( debugmode::DF_CHARACTER,
                        "Forced_dismount could not find a square to deposit player" );
     }
-    if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
-        avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
-                                   g->runtime().u();
+    if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self ) {
+        avatar &player_character = *char_self.world()->primary_avatar();
         if( player_character.get_grab_type() != object_type::NONE ) {
             ccb::sim::messages::push( player_character.world(),  m_warning,
                                       _( "You let go of the grabbed object." ) );
@@ -543,7 +545,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
             player_character.has_destination_activity() ) {
             ccb::domains::character::abort_automove( player_character );
         }
-        g->update_map( player_character );
+        ccb::domains::game::update_map( *char_self.world(), player_character );
     }
     if( char_self.mind().activity ) {
         char_self.cancel_activity();
@@ -553,16 +555,14 @@ void ccb::domains::character::forced_dismount( Character &char_self )
 
 void ccb::domains::character::dismount( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     if( !char_self.is_mounted() ) {
         add_msg_debug( debugmode::DF_CHARACTER, "dismount called when not riding" );
         return;
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            char_self.world(),
             ccb::protocol::ChoiceSpec::target_coord( "character::dismount", _( "Dismount where?" ) ) );
     if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
         const tripoint_abs_ms abs_pt(
@@ -571,7 +571,7 @@ void ccb::domains::character::dismount( Character &char_self )
             return;
         }
         const std::optional<tripoint_bub_ms> pnt( here.get_bub( abs_pt ) );
-        if( !g->is_empty( *pnt ) ) {
+        if( here.world() == nullptr || !ccb::domains::game::is_empty( *here.world(), *pnt ) ) {
             ccb::sim::messages::push( char_self.world(),  m_warning, _( "You cannot dismount there!" ) );
             return;
         }
@@ -584,12 +584,12 @@ void ccb::domains::character::dismount( Character &char_self )
             char_self.inventory_state().weapon.typeId() == critter->type->mech_weapon ) {
             char_self.remove_item( char_self.inventory_state().weapon );
         }
-        avatar &player_character = char_self.world() != nullptr ? char_self.world()->u() :
-                                   g->runtime().u();
-        if( &char_self == &player_character && player_character.get_grab_type() != object_type::NONE ) {
-            ccb::sim::messages::push( player_character.world(),  m_warning,
+        avatar *const player_character = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+        if( player_character != nullptr && &char_self == player_character &&
+            player_character->get_grab_type() != object_type::NONE ) {
+            ccb::sim::messages::push( player_character->world(),  m_warning,
                                       _( "You let go of the grabbed object." ) );
-            player_character.grab( object_type::NONE );
+            player_character->grab( object_type::NONE );
         }
         critter->remove_effect( effect_ridden );
         critter->add_effect( effect_controlled, 5_turns );
@@ -644,9 +644,7 @@ double ccb::domains::character::mount_speed( const Character &char_self )
 
 bool Character::is_driving() const
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     const optional_vpart_position vp = here.veh_at( pos_bub() );
     return vp && vp->vehicle().is_moving() && vp->vehicle().player_in_control( here, *this );
 }

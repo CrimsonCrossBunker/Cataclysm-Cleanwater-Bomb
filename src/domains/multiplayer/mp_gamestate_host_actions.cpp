@@ -58,6 +58,7 @@
 #include "vehicle_control.h"
 #include "view_action.h"
 #include "domains/game/world_command_handlers.h"
+#include "domains/game/world_ops.h"
 #include "mp_protocol.h"
 #include "mp_combat_result.h"
 #include "mp_firearm.h"
@@ -77,10 +78,11 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 static const efftype_id effect_sleep( "sleep" );
 
-void send_remote_state_with_free_flag( remote_player_session &recipient )
+void send_remote_state_with_free_flag( const ccb::sim::WorldRuntime &rt,
+                                       remote_player_session &recipient )
 {
-    if( const auto server = get_active_server() ) {
-        std::string state = serialize_remote_player_state( recipient );
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
+        std::string state = serialize_remote_player_state( rt, recipient );
         if( recipient.turn.granted_this_turn && !recipient.turn.client_acted_this_turn &&
             !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
@@ -89,19 +91,20 @@ void send_remote_state_with_free_flag( remote_player_session &recipient )
     }
 }
 
-void handle_monster_name_action( remote_player_session &recipient, npc *remote, JsonObject &jo )
+void handle_monster_name_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                                 npc *remote, JsonObject &jo )
 {
     try {
         const int nid = jo.get_int( "subject" );
-        monster *subject = nid > 0 ? mp_session().replication.entity_ids.find_monster(
+        monster *subject = nid > 0 ? rt.multiplayer_session()->replication.entity_ids.find_monster(
                                nid, *( ( remote != nullptr && remote->world() != nullptr ) ?
-                                       remote->world()->creatures() : g->runtime().creatures() ) ) : nullptr;
+                                       remote->world()->creatures() : rt.creatures() ) ) : nullptr;
         if( !subject ) {
             return;
         }
         map &here = ( remote->world() != nullptr &&
                       remote->world()->active_map_context() != nullptr ) ? remote->world()->current_map() :
-                    g->runtime().current_map();
+                    rt.current_map();
         view_action selected = select_view_action( view_action::kind::rename, *remote, here,
             subject->pos_bub(), subject );
         jo.read( "origin", selected.origin, true );
@@ -112,7 +115,7 @@ void handle_monster_name_action( remote_player_session &recipient, npc *remote, 
             return;
         }
         if( request > 0 ) {
-            const auto *peek = active_peek( recipient );
+            const auto *peek = active_peek( rt, recipient );
             if( !peek || peek->request != request ) {
                 return;
             }
@@ -121,8 +124,8 @@ void handle_monster_name_action( remote_player_session &recipient, npc *remote, 
         }
         if( selected.visible_to( *remote, here ) ) {
             subject->nickname = selected.name;
-            if( const auto server = get_active_server() ) {
-                server->post_send( recipient.admission, serialize_remote_player_state( recipient ) + "\n" );
+            if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
+                server->post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) + "\n" );
             }
         }
     } catch( const JsonError & ) {
@@ -130,11 +133,12 @@ void handle_monster_name_action( remote_player_session &recipient, npc *remote, 
     }
 }
 
-void send_inventory_activity_response( remote_player_session &recipient, npc *remote,
+void send_inventory_activity_response( const ccb::sim::WorldRuntime &rt,
+                                       remote_player_session &recipient, npc *remote,
                                        const int original_z, const int64_t request_seq,
                                        const std::string &result )
 {
-    if( const auto server = get_active_server() ) {
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
         const int current_z = remote->pos_abs().z();
         if( current_z != original_z ) {
             for( auto it = recipient.replication.map_sync_sent.begin();
@@ -142,12 +146,12 @@ void send_inventory_activity_response( remote_player_session &recipient, npc *re
                 it = it->z() == current_z ? recipient.replication.map_sync_sent.erase( it ) :
                      std::next( it );
             }
-            const std::string zmap = build_map_sync_z( recipient, current_z );
+            const std::string zmap = build_map_sync_z( rt, recipient, current_z );
             if( !zmap.empty() ) {
                 server->post_send( recipient.admission, zmap + "\n" );
             }
         }
-        if( const auto *peek = active_peek( recipient ); peek && peek->request == request_seq ) {
+        if( const auto *peek = active_peek( rt, recipient ); peek && peek->request == request_seq ) {
             const int bottom = std::max( -OVERMAP_DEPTH, peek->viewpoint.z() - peek->z_range );
             const int top = std::min( OVERMAP_HEIGHT, peek->viewpoint.z() + peek->z_range );
             for( auto it = recipient.replication.map_sync_sent.begin();
@@ -158,7 +162,7 @@ void send_inventory_activity_response( remote_player_session &recipient, npc *re
             // Map, result and state share reliable_ordered. Complete this view
             // before the result can open its UI; the ordinary join cap is insufficient.
             for( int z = bottom; z <= top; ++z ) {
-                const std::string tiles = build_map_sync_z( recipient, z, true );
+                const std::string tiles = build_map_sync_z( rt, recipient, z, true );
                 if( !tiles.empty() ) {
                     server->post_send( recipient.admission, tiles + "\n" );
                 }
@@ -167,7 +171,7 @@ void send_inventory_activity_response( remote_player_session &recipient, npc *re
         if( !result.empty() ) {
             server->post_send( recipient.admission, result + "\n" );
         }
-        std::string state = serialize_remote_player_state( recipient,
+        std::string state = serialize_remote_player_state( rt, recipient,
             recipient.inventory_activity.changed_tiles );
         if( recipient.turn.granted_this_turn && !recipient.turn.client_acted_this_turn &&
             !state.empty() && state.back() == '}' ) {
@@ -177,7 +181,8 @@ void send_inventory_activity_response( remote_player_session &recipient, npc *re
     }
 }
 
-void handle_inventory_activity_action( remote_player_session &recipient, npc *remote,
+void handle_inventory_activity_action( ccb::sim::WorldRuntime &rt,
+                                       remote_player_session &recipient, npc *remote,
                                        const std::string &action, const std::string &msg,
                                        JsonObject &jo )
 {
@@ -193,7 +198,6 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
                             jo.get_string( "operation" ) == "cancel";
         const bool step = action == "inventory_activity" && jo.get_string( "operation" ) != "cancel" &&
                           granted;
-        ccb::sim::WorldRuntime &rt = g->runtime();
         ccb::sim::CommandDispatcher &commands = rt.commands();
         ccb::sim::WorldMutationLog action_log;
         ccb::domains::game::WorldCommandExecContext ctx;
@@ -217,7 +221,7 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
         publish_mutation_log( rt, action_log );
         result = std::move( ctx.raw_response );
     } catch( const JsonError &error ) {
-        if( const auto server = get_active_server() ) {
+        if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
             server->post_reject( recipient.admission,
                                  "Invalid inventory activity request; reconnect to synchronize." );
         }
@@ -225,19 +229,19 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
         return;
     }
     for( const int64_t uid : recipient.inventory_activity.refresh_vehicle_snapshots ) {
-        map &here = g->runtime().current_map();
+        map &here = rt.current_map();
         if( vehicle *target = vehicle::find_vehicle_by_uid( here, uid ) ) {
-            const uint32_t wire_id = mp_session().replication.entity_ids.assign( *target );
-            for( auto &entry : mp_session().remote_players ) {
+            const uint32_t wire_id = rt.multiplayer_session()->replication.entity_ids.assign( *target );
+            for( auto &entry : rt.multiplayer_session()->remote_players ) {
                 if( entry.second ) {
                     entry.second->replication.client_known_veh_nids.erase( wire_id );
                 }
             }
         }
     }
-    remote = mp_remote_actor( recipient );
+    remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
-        send_inventory_activity_observers( recipient );
+        send_inventory_activity_observers( rt, recipient );
         return;
     }
     if( remote->has_effect( effect_sleep ) ) {
@@ -247,14 +251,14 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
     recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
     recipient.observation.partner_activity = owns_inventory_activity( *remote ) ?
         remote->mind().activity.id().str() : "";
-    send_inventory_activity_response( recipient, remote, original_z, jo.get_int64( "request" ),
+    send_inventory_activity_response( rt, recipient, remote, original_z, jo.get_int64( "request" ),
                                       result );
-    send_inventory_activity_observers( recipient );
+    send_inventory_activity_observers( rt, recipient );
     ccb::sim::session::invalidate_main_ui();
 }
 
-void handle_driving_action( remote_player_session &recipient, npc *remote,
-                            const std::string &action, JsonObject &jo )
+void handle_driving_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                            npc *remote, const std::string &action, JsonObject &jo )
 {
     // Driving is an intent, not a character/vehicle upload. The grant above
     // and native control lookup select the operator and vehicle on the host.
@@ -271,7 +275,6 @@ void handle_driving_action( remote_player_session &recipient, npc *remote,
                 drv_payload.dy = jo.get_int( "dy", 0 );
             }
             const int excess = std::max( 0, recipient.turn.remote_moves - remote->get_speed() );
-            ccb::sim::WorldRuntime &rt = g->runtime();
             ccb::sim::WorldMutationLog action_log;
             const ccb::protocol::WorldCommand drv_cmd{
                 0,
@@ -286,7 +289,7 @@ void handle_driving_action( remote_player_session &recipient, npc *remote,
                 rt.commands().dispatch( rt, action_log, drv_cmd );
             publish_mutation_log( rt, action_log );
             if( action == "pldrive" && drv_res.status == ccb::protocol::CommandStatus::applied ) {
-                remote = mp_remote_actor( recipient );
+                remote = mp_remote_actor( rt, recipient );
                 if( !remote ) {
                     return;
                 }
@@ -301,14 +304,14 @@ void handle_driving_action( remote_player_session &recipient, npc *remote,
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected driving intent: " ) + error.what() );
     }
-    remote = mp_remote_actor( recipient );
+    remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
         return;
     }
     recipient.turn.remote_moves = remote->get_moves();
     recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
-    if( const auto server = get_active_server() ) {
-        std::string state = serialize_remote_player_state( recipient );
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
+        std::string state = serialize_remote_player_state( rt, recipient );
         if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
         }
@@ -317,8 +320,8 @@ void handle_driving_action( remote_player_session &recipient, npc *remote,
     ccb::sim::session::invalidate_main_ui();
 }
 
-void handle_door_action( remote_player_session &recipient, npc *remote,
-                         const std::string &action, JsonObject &jo )
+void handle_door_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                         npc *remote, const std::string &action, JsonObject &jo )
 {
     // Door messages are intents. Do not first trust attached client terrain,
     // inventory, position or character changes, even for a rejected target.
@@ -336,7 +339,6 @@ void handle_door_action( remote_player_session &recipient, npc *remote,
         };
         ccb::domains::game::WorldCommandExecContext ctx;
         ctx.actor_override = remote;
-        ccb::sim::WorldRuntime &rt = g->runtime();
         const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
         ccb::sim::WorldMutationLog action_log;
         rt.commands().dispatch( rt, action_log, door_cmd );
@@ -344,25 +346,24 @@ void handle_door_action( remote_player_session &recipient, npc *remote,
     } catch( const JsonError &e ) {
         mp_log( std::string( "[cdda-mp] door parse error: " ) + e.what() );
     }
-    srv_emit_ack( recipient, action.c_str() );
+    srv_emit_ack( rt, recipient, action.c_str() );
 }
 
-void handle_partner_action( remote_player_session &recipient, npc *remote,
-                            const std::string &action, JsonObject &jo )
+void handle_partner_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                            npc *remote, const std::string &action, JsonObject &jo )
 {
     try {
-        if( Character *target = resolve_partner_target( recipient, jo ) ) {
-            auto *other = mp_session().find_remote( target->getID() );
+        if( Character *target = resolve_partner_target( rt, recipient, jo ) ) {
+            auto *other = rt.multiplayer_session()->find_remote( target->getID() );
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
             ctx.partner_target = target;
-            ctx.swap_partner = []( Character & a, Character & b ) {
-                return g->swap_critters( a, b );
+            ctx.swap_partner = [&rt]( Character & a, Character & b ) {
+                return ccb::domains::game::swap_critters( rt, a, b );
             };
             ctx.tap_partner = []( Character & a, Character & b ) {
                 tap_waiting_partner( a, b );
             };
-            ccb::sim::WorldRuntime &rt = g->runtime();
             const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             ccb::protocol::PartnerActionCmd partner_payload;
             partner_payload.operation = action;
@@ -397,17 +398,18 @@ void handle_partner_action( remote_player_session &recipient, npc *remote,
     } catch( const std::exception & ) {
         mp_log( "[ccb-mp] rejected invalid partner target" );
     }
-    srv_emit_ack( recipient, action.c_str() );
+    srv_emit_ack( rt, recipient, action.c_str() );
 }
 
-void handle_high_five_action( remote_player_session &recipient, npc *remote, JsonObject &jo )
+void handle_high_five_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                              npc *remote, JsonObject &jo )
 {
     try {
-        if( Character *target = resolve_partner_target( recipient, jo ) ) {
+        if( Character *target = resolve_partner_target( rt, recipient, jo ) ) {
             mp_apply_high_five( *remote );
             mp_apply_high_five( *target );
-            if( const auto *other = mp_session().find_remote( target->getID() ) ) {
-                if( const auto server = get_active_server() ) {
+            if( const auto *other = rt.multiplayer_session()->find_remote( target->getID() ) ) {
+                if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
                     std::ostringstream encoded;
                     JsonOut out( encoded );
                     out.start_object();
@@ -417,7 +419,7 @@ void handle_high_five_action( remote_player_session &recipient, npc *remote, Jso
                     server->post_send( other->admission, encoded.str() + "\n" );
                 }
             } else {
-                ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_good,
+                ccb::sim::messages::push( &rt,  m_good,
                                           _( "%s high-fives you!" ), remote->identity().name );
             }
         }
@@ -426,7 +428,8 @@ void handle_high_five_action( remote_player_session &recipient, npc *remote, Jso
     }
 }
 
-void apply_client_telemetry( remote_player_session &recipient, JsonObject &jo )
+void apply_client_telemetry( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                             JsonObject &jo )
 {
     // Track the client's current activity for HUD + partner-notice display
     // AND for the lockstep bypass in wait_for_client_action.
@@ -434,7 +437,7 @@ void apply_client_telemetry( remote_player_session &recipient, JsonObject &jo )
         recipient.observation.partner_activity = jo.get_string( "client_activity" );
         const std::string target = jo.get_string( "client_help_target", "" );
         recipient.observation.partner_help_target = target.empty() ? "" : player_id( target ).str();
-        mp_partner_activity_transition_check();
+        mp_partner_activity_transition_check( rt );
     }
     if( jo.has_int( "client_activity_pct" ) ) {
         recipient.observation.partner_activity_pct = jo.get_int( "client_activity_pct" );
@@ -454,7 +457,7 @@ void apply_client_telemetry( remote_player_session &recipient, JsonObject &jo )
     if( jo.has_int( "client_ping" ) ) {
         recipient.turn.last_client_ping_stamp = jo.get_int( "client_ping" );
     }
-    if( is_hosting() && jo.has_int( "client_rtt" ) ) {
+    if( is_hosting( *rt.multiplayer_session() ) && jo.has_int( "client_rtt" ) ) {
         recipient.observation.partner_ping_ms = jo.get_int( "client_rtt" );
     }
     if( jo.has_int( "client_calendar_turn" ) ) {
@@ -462,15 +465,15 @@ void apply_client_telemetry( remote_player_session &recipient, JsonObject &jo )
     }
 }
 
-bool handle_lifecycle_action( remote_player_session &recipient, npc *remote,
-                              const std::string &action, JsonObject &jo )
+bool handle_lifecycle_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                              npc *remote, const std::string &action, JsonObject &jo )
 {
     if( action == "activity_start" ) {
         const std::string id = jo.get_string( "activity_id", "" );
         const std::string prev = recipient.observation.partner_activity;
         if( !id.empty() ) {
             recipient.observation.partner_activity = id;
-            mp_partner_activity_transition_check();
+            mp_partner_activity_transition_check( rt );
         }
         mp_log( "[cdda-mp] ACT-START RECV: id=" + id
                 + " g_partner_activity prev=" + prev + " now=" + recipient.observation.partner_activity );
@@ -480,9 +483,9 @@ bool handle_lifecycle_action( remote_player_session &recipient, npc *remote,
         const std::string id = jo.get_string( "activity_id", "" );
         if( ( id.empty() || id == "ACT_AIM" ) && recipient.firearm.weapon != 0 ) {
             finish_firearm_activity( *remote, recipient.firearm, true );
-            if( npc *actor = mp_remote_actor( recipient ) ) {
+            if( npc *actor = mp_remote_actor( rt, recipient ) ) {
                 const std::string result = make_combat_result( *actor, recipient.pickup );
-                if( const auto server = get_active_server() ) {
+                if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
                     server->post_send( recipient.admission, result + "\n" );
                 }
             }
@@ -490,33 +493,33 @@ bool handle_lifecycle_action( remote_player_session &recipient, npc *remote,
         const std::string prev = recipient.observation.partner_activity;
         recipient.observation.partner_activity.clear();
         recipient.observation.partner_help_target.clear();
-        mp_partner_activity_transition_check();
+        mp_partner_activity_transition_check( rt );
         mp_log( "[cdda-mp] ACT-END RECV: id=" + id
                 + " g_partner_activity prev=" + prev + " now=" + recipient.observation.partner_activity );
         return true;
     }
     if( action == "session_ending" ) {
         mp_log( "[cdda-mp] SESSION-END RECV: client is leaving — auto-saving host" );
-        if( g->save() ) {
-            ccb::sim::messages::push( mp_session().world(),  m_info,
+        if( ccb::domains::game::save( rt ) ) {
+            ccb::sim::messages::push( &rt,  m_info,
                                       _( "Your partner is leaving.  The shared world has been saved." ) );
         } else {
-            ccb::sim::messages::push( mp_session().world(),  m_bad,
+            ccb::sim::messages::push( &rt,  m_bad,
                      _( "Your partner is leaving, but saving the shared world failed.  Keep the world open and retry saving." ) );
         }
         return true;
     }
     if( action == "save_request" ) {
         mp_log( "[cdda-mp] SAVE-REQ RECV: partner asked host to save the shared world" );
-        const bool saved = g->save();
+        const bool saved = ccb::domains::game::save( rt );
         if( saved ) {
-            ccb::sim::messages::push( mp_session().world(),  m_info,
+            ccb::sim::messages::push( &rt,  m_info,
                                       _( "Your partner saved — the shared world was saved too." ) );
         } else {
-            ccb::sim::messages::push( mp_session().world(),  m_bad,
+            ccb::sim::messages::push( &rt,  m_bad,
                      _( "Your partner requested a save, but saving the shared world failed.  Keep the world open and retry saving." ) );
         }
-        if( auto srv = get_active_server() ) {
+        if( auto srv = get_active_server( *rt.multiplayer_session() ) ) {
             srv->post_send( recipient.admission, saved ?
                             "{\"type\":\"save_done\",\"saved\":true}\n" :
                             "{\"type\":\"save_done\",\"saved\":false}\n" );
@@ -526,13 +529,12 @@ bool handle_lifecycle_action( remote_player_session &recipient, npc *remote,
     return false;
 }
 
-void handle_wait_action( remote_player_session &recipient, npc *remote )
+void handle_wait_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient, npc *remote )
 {
     mp_log( "[cdda-mp] wait recv: ctrl_veh=" + std::to_string( remote->body_state().controlling_vehicle ) +
             " g_remote_moves=" + std::to_string( recipient.turn.remote_moves ) );
     ccb::domains::game::WorldCommandExecContext ctx;
     ctx.actor_override = remote;
-    ccb::sim::WorldRuntime &rt = g->runtime();
     const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
     ccb::sim::WorldMutationLog action_log;
     const ccb::protocol::WorldCommand wait_cmd{
@@ -544,61 +546,62 @@ void handle_wait_action( remote_player_session &recipient, npc *remote )
     rt.commands().dispatch( rt, action_log, wait_cmd );
     publish_mutation_log( rt, action_log );
     finish_remote_grant( recipient, "wait" );
-    if( const auto srv = get_active_server() ) {
-        send_post_action_state( *srv, recipient );
+    if( const auto srv = get_active_server( *rt.multiplayer_session() ) ) {
+        send_post_action_state( rt, *srv, recipient );
     }
 }
-void dispatch_granted_remote_action( remote_player_session &recipient, npc *remote,
+void dispatch_granted_remote_action( ccb::sim::WorldRuntime &rt,
+                                     remote_player_session &recipient, npc *remote,
                                      const std::string &action, const std::string &type,
                                      const std::string &msg, JsonObject &jo )
 {
     if( action == "control_vehicle" || action == "stop_engine" || action == "toggle_engine" ) {
-        srv_emit_ack( recipient, action.c_str() );
+        srv_emit_ack( rt, recipient, action.c_str() );
         return;
     }
     if( action == "pldrive" || action == "cruise" || action == "handbrake" ) {
-        handle_driving_action( recipient, remote, action, jo );
+        handle_driving_action( rt, recipient, remote, action, jo );
         return;
     }
-    if( handle_remote_combat_action( recipient, remote, action, jo ) ) {
+    if( handle_remote_combat_action( rt, recipient, remote, action, jo ) ) {
         return;
     }
     if( action == "open" || action == "close" ) {
-        handle_door_action( recipient, remote, action, jo );
+        handle_door_action( rt, recipient, remote, action, jo );
         return;
     }
     if( action == "swap_with_partner" || action == "push_partner" || action == "tap_partner" ) {
-        handle_partner_action( recipient, remote, action, jo );
+        handle_partner_action( rt, recipient, remote, action, jo );
         return;
     }
     if( type == "note_sync" ) {
-        mp_handle_note_sync( msg );
+        mp_handle_note_sync( rt, msg );
         return;
     }
     if( type == "chat" ) {
-        mp_handle_chat_msg( msg );
+        mp_handle_chat_msg( rt, msg );
         return;
     }
     if( type == "high_five" ) {
-        handle_high_five_action( recipient, remote, jo );
+        handle_high_five_action( rt, recipient, remote, jo );
         return;
     }
     if( type == "shout" ) {
-        mp_handle_shout_recv( recipient, msg );
+        mp_handle_shout_recv( rt, recipient, msg );
         return;
     }
 
     remote->set_moves( recipient.turn.remote_moves );
-    apply_client_telemetry( recipient, jo );
-    if( handle_lifecycle_action( recipient, remote, action, jo ) ) {
+    apply_client_telemetry( rt, recipient, jo );
+    if( handle_lifecycle_action( rt, recipient, remote, action, jo ) ) {
         return;
     }
     if( type == "templates_list" ) {
-        mp_handle_templates_list( msg, recipient.admission );
+        mp_handle_templates_list( *rt.multiplayer_session(), msg, recipient.admission );
         return;
     }
     if( type == "template_request" ) {
-        mp_handle_template_request( msg, recipient.admission );
+        mp_handle_template_request( *rt.multiplayer_session(), msg, recipient.admission );
         return;
     }
     if( type == "template_data" ) {
@@ -607,19 +610,19 @@ void dispatch_granted_remote_action( remote_player_session &recipient, npc *remo
     }
 
     if( !action.empty() ) {
-        mp_session().presentation.last_client_action_label = action;
+        rt.multiplayer_session()->presentation.last_client_action_label = action;
     }
     if( jo.has_int( "client_facing" ) ) {
         remote->facing = jo.get_int( "client_facing" ) == 0
                          ? FacingDirection::LEFT : FacingDirection::RIGHT;
     }
     if( action == "wait" ) {
-        handle_wait_action( recipient, remote );
+        handle_wait_action( rt, recipient, remote );
         return;
     }
 
     mp_log( "[ccb-mp] rejected obsolete or unknown action: " + action );
-    send_remote_state_with_free_flag( recipient );
+    send_remote_state_with_free_flag( rt, recipient );
 }
 } // namespace
 
@@ -627,14 +630,15 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void handle_remote_action( remote_player_session &recipient,  const std::string_view/*name*/,
-                           const std::string &msg )
+void handle_remote_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                           const std::string_view /*name*/, const std::string &msg )
 {
     if( !recipient.connected ) {
         return;
     }
 
     JsonValue jv_top = json_loader::from_string( msg );
+    jv_top.bind_world( &rt );
     JsonObject jo = jv_top.get_object();
     jo.allow_omitted_members();
     const std::string action = jo.get_string( "action", "" );
@@ -649,12 +653,12 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         const peer_admission admission = recipient.admission;
         const player_credentials credentials = recipient.credentials;
         const std::string name = recipient.observation.partner_name_cached;
-        mp_session().remote_players.erase( admission.peer_id() );
+        rt.multiplayer_session()->remote_players.erase( admission.peer_id() );
         try {
             const JsonObject initial = jo.get_object( "player_state" );
-            spawn_remote_player( name, admission, credentials, &initial );
+            spawn_remote_player( rt, name, admission, credentials, &initial );
         } catch( const std::exception & ) {
-            if( const auto server = get_active_server() ) {
+            if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
                 server->post_reject( admission, "Could not initialize player character; reconnect to retry" );
             }
         }
@@ -663,11 +667,11 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
     if( action == "player_create" || action == "worn_sync" ) {
         return;
     }
-    npc *remote = mp_remote_actor( recipient );
+    npc *remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
         return;
     }
-    const swap_map context( remote_actor_map( recipient, *remote ) );
+    const swap_map context( remote_actor_map( rt, recipient, *remote ) );
     const bool inventory_request = action == "inventory_activity" ||
                                    action == "inventory_activity_cancel";
     if( remote->has_effect( effect_sleep ) && !inventory_request && !is_state_sync_message( msg ) ) {
@@ -675,7 +679,7 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
     }
 
     if( action == "monster_name" ) {
-        handle_monster_name_action( recipient, remote, jo );
+        handle_monster_name_action( rt, recipient, remote, jo );
         return;
     }
     if( action == "peek_close" ) {
@@ -686,19 +690,19 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         return;
     }
     if( inventory_request ) {
-        handle_inventory_activity_action( recipient, remote, action, msg, jo );
+        handle_inventory_activity_action( rt, recipient, remote, action, msg, jo );
         return;
     }
     if( action == "move" || action == "grab" || action == "toggle_haul" ||
         action == "drop" || action == "position_sync" || action == "smash" || action == "eat" ||
         action == "vehicle_construct" ) {
-        send_remote_state_with_free_flag( recipient );
+        send_remote_state_with_free_flag( rt, recipient );
         return;
     }
     if( owns_inventory_activity( *remote ) ||
         recipient.inventory_activity.dialogue_session != nullptr ) {
-        if( const auto server = get_active_server() ) {
-            server->post_send( recipient.admission, serialize_remote_player_state( recipient ) );
+        if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
+            server->post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) );
         }
         return;
     }
@@ -706,15 +710,15 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         ( !jo.has_int( "grant_seq" ) || jo.get_int64( "grant_seq" ) != recipient.turn.grant_seq ||
           !recipient.turn.granted_this_turn || recipient.turn.client_acted_this_turn ||
           recipient.turn.remote_moves <= 0 ) ) {
-        if( const auto server = get_active_server() ) {
-            server->post_send( recipient.admission, serialize_remote_player_state( recipient ) );
+        if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
+            server->post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) );
         }
         return;
     }
     if( !action.empty() && action != "throw" && !is_state_sync_message( msg ) ) {
         recipient.inventory_activity.peek.reset();
     }
-    dispatch_granted_remote_action( recipient, remote, action, type, msg, jo );
+    dispatch_granted_remote_action( rt, recipient, remote, action, type, msg, jo );
 }
 } // namespace ccb::internal::mp_split
 

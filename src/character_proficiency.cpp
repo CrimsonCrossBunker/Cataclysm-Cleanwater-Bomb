@@ -98,8 +98,9 @@ bool Character::practice_proficiency( const proficiency_id &prof, const time_dur
 
     if( learned ) {
         const character_action_guard lifetime( *this );
-        ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::gains_proficiency>
-        ( getID(), prof );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::gains_proficiency>( getID(), prof );
+        }
         if( !lifetime ) {
             return learned;
         }
@@ -169,6 +170,9 @@ void ccb::domains::character::store_practice_state( const Character &char_self, 
 
 void ccb::domains::character::load_practice_state( Character &char_self,  const JsonObject &data )
 {
+    if( char_self.world() != nullptr ) {
+        data.bind_world( char_self.world() );
+    }
     SkillLevelMap skills;
     for( const JsonMember &entry : data.get_object( "skills" ) ) {
         const skill_id id( entry.name() );

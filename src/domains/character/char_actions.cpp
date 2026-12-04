@@ -180,7 +180,7 @@ bool prompt_book_reading_choice( Character &actor, const item &book, const islot
         }
     }
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world() != nullptr ? actor.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            actor.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "character::read_book", title, std::move( options ) ) );
     int choice = -1;
@@ -216,7 +216,7 @@ bool prompt_martial_arts_reading_choice( Character &actor, const item &book, boo
         { "train_until_tired", _( "Train until tired or success" ), true }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            actor.world() != nullptr ? actor.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            actor.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "character::read_martial_arts", title, options ) );
     if( ans == nullptr || ans->cancelled ||
@@ -330,8 +330,8 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
                    to_string_writable( time_taken ) );
 
-    const bool is_local_avatar = &actor == &( actor.world() != nullptr ? actor.world()->u() :
-        g->runtime().u() );
+    const bool is_local_avatar = actor.world() != nullptr &&
+                                 actor.world()->primary_avatar() == &actor;
 
     // If the player hasn't read this book before, skim it to get an idea of what's in it.
     if( !actor.has_identified( book->typeId() ) ) {
@@ -357,8 +357,9 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         } else {
             actor.add_msg_if_player( m_info, get_hint() );
         }
-        ( *( actor.world() != nullptr ? *actor.world() :
-             g->runtime() ).events() ).send<event_type::reads_book>( actor.getID(), book->typeId() );
+        if( actor.world() != nullptr && actor.world()->events() != nullptr ) {
+            actor.world()->events()->send<event_type::reads_book>( actor.getID(), book->typeId() );
+        }
         actor.mod_moves( -100 );
         return false;
     }
@@ -404,12 +405,10 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
 
 void longpull_interactive( Character &actor, const std::string &name )
 {
-    if( &actor != &( actor.world() != nullptr ? actor.world()->u() : g->runtime().u() ) ) {
+    if( actor.world() == nullptr || actor.world()->primary_avatar() != &actor ) {
         const std::optional<tripoint_abs_ms> &last_target = actor.mind().last_target_pos;
         if( last_target ) {
-            const map &here = ( actor.world() != nullptr &&
-                                actor.world()->active_map_context() != nullptr ) ? actor.world()->current_map() :
-                              g->runtime().current_map();
+            const map &here = actor.active_map();
             actor.longpull( name, here.get_bub( *last_target ) );
         }
         return;

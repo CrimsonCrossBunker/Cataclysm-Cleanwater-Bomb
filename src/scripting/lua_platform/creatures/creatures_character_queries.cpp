@@ -23,16 +23,21 @@ bool character_has_profession(
     return false;
 }
 
-bool character_is_alive_value( const Character &character )
+bool character_is_alive_value( const Character &character,
+                               const ccb::sim::WorldRuntime * )
 {
     return !character.is_dead_state();
 }
 
-bool character_is_underwater_value( const Character &character )
+bool character_is_underwater_value( const Character &character,
+                                    const ccb::sim::WorldRuntime *world )
 {
-    const map &here = ( character.world() != nullptr &&
-                        character.world()->active_map_context() != nullptr ) ? character.world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt =
+        character.world() != nullptr ? character.world() : world;
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return false;
+    }
+    const map &here = rt->current_map();
     // This intentionally mirrors conditional_t::f_is_underwater: the
     // legacy predicate asks whether the actor's current tile is divable,
     // rather than whether Creature::underwater is already set.
@@ -43,7 +48,7 @@ sol::table character_boolean_query(
     sol::this_state lua, const game_handle &handle,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
-    bool ( *predicate )( const Character & ) )
+    bool ( *predicate )( const Character &, const ccb::sim::WorldRuntime * ) )
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
@@ -54,7 +59,8 @@ sol::table character_boolean_query(
         return make_game_error_result( state, *error );
     }
     return make_game_value_result(
-               state, sol::make_object( state, predicate( *character ) ) );
+               state, sol::make_object(
+                   state, predicate( *character, runtime_generation.world_runtime() ) ) );
 }
 
 void require_id_kind( const script_game_id &id, const std::string &kind,

@@ -465,8 +465,9 @@ void item_wakeup_manager::process( time_point now )
         entries_.erase( top );
     }
 
+    ccb::sim::WorldRuntime *const wr = world();
     for( const entry &e : snapshot ) {
-        item_location loc = find_item_by_uid( e.uid, e.hint );
+        item_location loc = find_item_by_uid( wr, e.uid, e.hint );
         if( !loc ) {
             stats_.stale_resolution++;
             stale_seen_uids_++;
@@ -478,14 +479,15 @@ void item_wakeup_manager::process( time_point now )
             continue;
         }
         std::optional<swap_map> context;
-        if( g->multiplayer_session().has_regions() ) {
-            map *const terrain = g->multiplayer_session().loaded_map_at(
-                                     *g->runtime().primary_map(), project_to<coords::sm>( loc.pos_abs() ) );
+        if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+            wr->multiplayer_session()->has_regions() && wr->primary_map() != nullptr ) {
+            map *const terrain = wr->multiplayer_session()->loaded_map_at(
+                                     *wr->primary_map(), project_to<coords::sm>( loc.pos_abs() ) );
             if( !terrain ) {
                 // A later region load reconstructs the schedule from the item.
                 continue;
             }
-            if( terrain != &g->runtime().current_map() ) {
+            if( wr->active_map_context() != nullptr && terrain != &wr->current_map() ) {
                 context.emplace( *terrain );
             }
         }
@@ -543,6 +545,9 @@ void item_wakeup_manager::serialize( JsonOut &jsout ) const
 
 void item_wakeup_manager::deserialize( const JsonObject &jo )
 {
+    if( world() != nullptr ) {
+        jo.bind_world( world() );
+    }
     clear();
 
     int version = 0;

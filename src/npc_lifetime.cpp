@@ -149,6 +149,7 @@ void npc_lifetime_registry::reset()
 
 npc_lifetime_registry *current_npc_lifetimes()
 {
+    // WAVE2-CROSS-SHARD
     return g ? &g->npc_lifetimes() : nullptr;
 }
 

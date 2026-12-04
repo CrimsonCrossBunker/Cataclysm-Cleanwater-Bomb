@@ -1,3 +1,5 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -7,17 +9,6 @@
 #include "sim/world/world_runtime.h"
 #include "game.h"
 #include "messages.h"
-
-namespace
-{
-map &target_map( const Creature &who )
-{
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
-}
-} // namespace
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 static const efftype_id effect_riding( "riding" );
@@ -34,10 +25,11 @@ static void npc_batch_override_toggle(
     }
 }
 
-static void tell_veh_stop_following()
+static void tell_veh_stop_following( ccb::sim::WorldRuntime &world )
 {
-    Character &player_character = g->runtime().player();
-    for( wrapped_vehicle &veh : target_map( player_character ).get_vehicles() ) {
+    cata_assert( world.primary_avatar() != nullptr && world.active_map_context() != nullptr );
+    Character &player_character = world.player();
+    for( wrapped_vehicle &veh : world.current_map().get_vehicles() ) {
         vehicle *v = veh.v;
         if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
             v->is_following = false;
@@ -46,10 +38,11 @@ static void tell_veh_stop_following()
     }
 }
 
-static void assign_veh_to_follow()
+static void assign_veh_to_follow( ccb::sim::WorldRuntime &world )
 {
-    Character &player_character = g->runtime().player();
-    map &here = target_map( player_character );
+    cata_assert( world.primary_avatar() != nullptr && world.active_map_context() != nullptr );
+    Character &player_character = world.player();
+    map &here = world.current_map();
 
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *v = veh.v;
@@ -59,10 +52,11 @@ static void assign_veh_to_follow()
     }
 }
 
-static void tell_magic_veh_to_follow()
+static void tell_magic_veh_to_follow( ccb::sim::WorldRuntime &world )
 {
-    Character &player_character = g->runtime().player();
-    for( wrapped_vehicle &veh : target_map( player_character ).get_vehicles() ) {
+    cata_assert( world.primary_avatar() != nullptr && world.active_map_context() != nullptr );
+    Character &player_character = world.player();
+    for( wrapped_vehicle &veh : world.current_map().get_vehicles() ) {
         vehicle *v = veh.v;
         if( v->magic ) {
             for( const vpart_reference &vp : v->get_all_parts() ) {
@@ -76,9 +70,10 @@ static void tell_magic_veh_to_follow()
     }
 }
 
-static void tell_magic_veh_stop_following()
+static void tell_magic_veh_stop_following( ccb::sim::WorldRuntime &world )
 {
-    for( wrapped_vehicle &veh : g->runtime().current_map().get_vehicles() ) {
+    cata_assert( world.active_map_context() != nullptr );
+    for( wrapped_vehicle &veh : world.current_map().get_vehicles() ) {
         vehicle *v = veh.v;
         if( v->magic ) {
             for( const vpart_reference &vp : v->get_all_parts() ) {
@@ -134,8 +129,8 @@ std::vector<training_option_entry> build_training_options( const Character &c )
 std::string build_temp_orders_footer( const std::vector<npc *> &npc_list )
 {
     npc *guy = npc_list.front();
-    Character &player_character = ( ( guy != nullptr &&
-                                      guy->world() != nullptr ) ? guy->world()->player() : g->runtime().player() );
+    cata_assert( guy != nullptr && guy->world() != nullptr && guy->world()->primary_avatar() != nullptr );
+    Character &player_character = guy->world()->player();
     int override_count = 0;
     std::string output_string = string_format( _( "%s currently has these temporary orders:" ),
         guy->get_name() );
@@ -333,13 +328,22 @@ static void append_game_chat_menu_entries( const Character &player_character,
     }
 }
 
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
 bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
 {
-    Character &player_character = g->runtime().player();
-    map &here = target_map( player_character );
+    return build_game_chat_context( g->runtime(), p, ctx );
+}
+
+bool build_game_chat_context( ccb::sim::WorldRuntime &world,
+                              const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
+{
+    cata_assert( world.primary_avatar() != nullptr && world.active_map_context() != nullptr &&
+                 world.creatures() != nullptr );
+    Character &player_character = world.player();
+    map &here = world.current_map();
     ctx.volume = ccb::domains::character::get_shout_volume( player_character );
 
-    ctx.available = g->get_creatures_if( [&]( const Creature & guy ) {
+    ctx.available = world.creatures()->get_creatures_if( [&]( const Creature & guy ) {
         if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && cata_mp::is_player_proxy( *npc_guy ) ) {
             return false;
         }
@@ -350,12 +354,11 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
     } );
 
     if( p.has_value() ) {
-        Creature *target = ( player_character.world() != nullptr ? player_character.world() :
-                             &g->runtime() )->creatures()->creature_at( *p );
+        Creature *target = world.creatures()->creature_at( *p );
         if( target ) {
             auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
             if( it != ctx.available.end() ) {
-                g->runtime().u().talk_to( talker::create( **it ) );
+                world.u().talk_to( talker::create( **it ) );
                 return false;
             }
         }
@@ -364,21 +367,21 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
     if( player_character.has_trait( trait_PROF_FOODP ) &&
         !( player_character.is_wearing( itype_foodperson_mask ) ||
            player_character.is_wearing( itype_foodperson_mask_on ) ) ) {
-        ccb::sim::messages::push( player_character.world(),  m_warning,
+        ccb::sim::messages::push( &world, m_warning,
                                   _( "You can't speak without your face!" ) );
         return false;
     }
 
-    ctx.followers = g->get_npcs_if( [&]( const npc & guy ) {
+    ctx.followers = world.creatures()->get_npcs_if( [&]( const npc & guy ) {
         return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() && guy.is_following() &&
                ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume );
     } );
-    ctx.guards = g->get_npcs_if( [&]( const npc & guy ) {
+    ctx.guards = world.creatures()->get_npcs_if( [&]( const npc & guy ) {
         return !cata_mp::is_player_proxy( guy ) && guy.mission == NPC_MISSION_GUARD_ALLY &&
                guy.companion_mission_role_id != "FACTION_CAMP" &&
                ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume );
     } );
-    ctx.available_for_activities = g->get_npcs_if( [&]( const npc & guy ) {
+    ctx.available_for_activities = world.creatures()->get_npcs_if( [&]( const npc & guy ) {
         return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() &&
                ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume ) &&
                guy.companion_mission_role_id != "FACTION_CAMP";
@@ -464,12 +467,24 @@ void start_seminar_for_selection( Character &player_character, const std::vector
     talk_function::start_training_gen( player_character, to_train, d );
 }
 
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
 bool apply_game_chat_move_to_pos( const std::vector<npc *> &followers, int npcselect,
                                   const tripoint_bub_ms &pos, std::string &yell_msg )
 {
-    map &here = ( !followers.empty() && followers.front() != nullptr )
-                ? target_map( *followers.front() )
-                : g->runtime().current_map();
+    return apply_game_chat_move_to_pos( g->runtime(), followers, npcselect, pos, yell_msg );
+}
+
+bool apply_game_chat_move_to_pos( ccb::sim::WorldRuntime &world,
+                                  const std::vector<npc *> &followers, int npcselect,
+                                  const tripoint_bub_ms &pos, std::string &yell_msg )
+{
+    ccb::sim::WorldRuntime *const rt =
+        ( !followers.empty() && followers.front() != nullptr &&
+          followers.front()->world() != nullptr )
+        ? followers.front()->world()
+        : &world;
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( here.impassable( pos ) ) {
         ccb::sim::messages::push( here.world(),  m_info, _( "This destination can't be reached." ) );
         return false;
@@ -559,24 +574,30 @@ void apply_game_chat_simple_team_order( int menu_ret, const std::vector<npc *> &
     }
 }
 
-void apply_game_chat_vehicle_order( int menu_ret )
+void apply_game_chat_vehicle_order( ccb::sim::WorldRuntime &world, int menu_ret )
 {
     switch( menu_ret ) {
         case NPC_CHAT_ANIMAL_VEHICLE_FOLLOW:
-            assign_veh_to_follow();
+            assign_veh_to_follow( world );
             break;
         case NPC_CHAT_ANIMAL_VEHICLE_STOP_FOLLOW:
-            tell_veh_stop_following();
+            tell_veh_stop_following( world );
             break;
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_FOLLOW:
-            tell_magic_veh_to_follow();
+            tell_magic_veh_to_follow( world );
             break;
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_STOP_FOLLOW:
-            tell_magic_veh_stop_following();
+            tell_magic_veh_stop_following( world );
             break;
         default:
             break;
     }
+}
+
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
+void apply_game_chat_vehicle_order( int menu_ret )
+{
+    apply_game_chat_vehicle_order( g->runtime(), menu_ret );
 }
 
 void apply_game_chat_activity( int activity, const std::vector<npc *> &available_for_activities,
@@ -643,25 +664,35 @@ void apply_game_chat_activity( int activity, const std::vector<npc *> &available
     }
 }
 
-void finalize_game_chat( const std::string &message, const std::string &yell_msg,
-                         const std::string &emote_msg, bool is_order, int volume )
+void finalize_game_chat( ccb::sim::WorldRuntime &world, const std::string &message,
+                         const std::string &yell_msg, const std::string &emote_msg,
+                         bool is_order, int volume )
 {
-    Character &u = g->runtime().player();
+    cata_assert( world.primary_avatar() != nullptr );
+    Character &u = world.player();
     std::string final_msg = message;
     if( !yell_msg.empty() ) {
         final_msg = string_format( _( "\"%s\"" ), yell_msg );
     }
     if( !final_msg.empty() ) {
-        ccb::sim::messages::push( u.world(),  _( "You yell %s" ), final_msg );
-        ccb::domains::character::shout( u,  string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ), is_order );
+        ccb::sim::messages::push( &world, _( "You yell %s" ), final_msg );
+        ccb::domains::character::shout( u, string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ),
+                                        is_order );
         if( cata_mp::is_client_mode() ) {
             cata_mp::mp_relay_shout( volume, is_order );
         }
     }
     if( !emote_msg.empty() ) {
-        ccb::sim::messages::push( u.world(),  emote_msg );
+        ccb::sim::messages::push( &world, emote_msg );
     }
     u.mod_moves( -u.get_speed() );
+}
+
+// WAVE2-CROSS-SHARD: src/npctalk.cpp calls without WorldRuntime
+void finalize_game_chat( const std::string &message, const std::string &yell_msg,
+                         const std::string &emote_msg, bool is_order, int volume )
+{
+    finalize_game_chat( g->runtime(), message, yell_msg, emote_msg, is_order, volume );
 }
 
 } // namespace ccb::internal::dialogue_split

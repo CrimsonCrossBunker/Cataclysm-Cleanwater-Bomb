@@ -551,10 +551,11 @@ bool relic::has_recharge() const
 static bool can_recharge_solar( const item &it, Character *carrier, const tripoint_bub_ms &pos,
                                 const time_point &now )
 {
-    const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
-                        carrier->world()->active_map_context() != nullptr )
-                      ? carrier->world()->current_map()
-                      : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return false;
+    }
+    const map &here = wr->current_map();
     return here.is_outside( pos ) && is_day( now ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
@@ -565,10 +566,11 @@ static bool can_recharge_solar( const item &it, Character *carrier, const tripoi
 static bool can_recharge_lunar( const item &it, Character *carrier, const tripoint_bub_ms &pos,
                                 const time_point &now )
 {
-    const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
-                        carrier->world()->active_map_context() != nullptr )
-                      ? carrier->world()->current_map()
-                      : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return false;
+    }
+    const map &here = wr->current_map();
     return here.is_outside( pos ) && is_night( now ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
@@ -577,13 +579,12 @@ static bool can_recharge_lunar( const item &it, Character *carrier, const tripoi
 // checks if the relic is in the appropriate location to be able to recharge from being in a forest.
 static bool can_recharge_forest( Character *carrier, const tripoint_bub_ms &pos )
 {
-    const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
-                        carrier->world()->active_map_context() != nullptr )
-                      ? carrier->world()->current_map()
-                      : g->runtime().current_map();
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
-                         ? *here.world()->overmaps()
-                         : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
+    if( wr == nullptr || wr->active_map_context() == nullptr || wr->overmaps() == nullptr ) {
+        return false;
+    }
+    const map &here = wr->current_map();
+    overmapbuffer &omb = *wr->overmaps();
     const tripoint_abs_omt omt_were_at = project_to<coords::omt>( here.get_abs( pos ) );
     return here.is_outside( pos ) && omb.ter( omt_were_at )->is_wooded() &&
            !omb.is_in_city( omt_were_at );
@@ -611,10 +612,9 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
             return;
         }
         case relic_recharge_type::SOLAR_SUNNY: {
-            if( can_recharge_solar( parent, carrier, pos, now ) &&
-                ( carrier != nullptr &&
-                  carrier->world() != nullptr ? carrier->world() :
-                  &g->runtime() )->weather()->weather_id->light_modifier >= 0 ) {
+            const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
+            if( can_recharge_solar( parent, carrier, pos, now ) && wr != nullptr &&
+                wr->weather() != nullptr && wr->weather()->weather_id->light_modifier >= 0 ) {
                 charge.accumulate_charge( parent );
             }
             return;
@@ -642,10 +642,9 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
             return;
         }
         case relic_recharge_type::SOLAR_CLOUDY: {
-            if( can_recharge_solar( parent, carrier, pos, now ) &&
-                ( carrier != nullptr &&
-                  carrier->world() != nullptr ? carrier->world() :
-                  &g->runtime() )->weather()->weather_id->light_modifier < 0 ) {
+            const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
+            if( can_recharge_solar( parent, carrier, pos, now ) && wr != nullptr &&
+                wr->weather() != nullptr && wr->weather()->weather_id->light_modifier < 0 ) {
                 charge.accumulate_charge( parent );
             }
             return;

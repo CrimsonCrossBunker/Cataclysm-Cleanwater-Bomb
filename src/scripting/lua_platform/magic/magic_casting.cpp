@@ -41,7 +41,6 @@ extern "C" {
 #include "player_activity.h"
 #include "type_id.h"
 
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/magic/magic_internal.h"
 
@@ -542,9 +541,16 @@ sol::table queue_cast(
             "and cannot be queued by this API"
         } );
     }
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result(
+        state, game_handle_error{
+            "unavailable",
+            "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     const tripoint_bub_ms target = here.get_bub(
                                        tripoint_abs_ms(
                                            requested_target.to_native() ) );

@@ -107,8 +107,10 @@ std::optional<std::string> make_pickup_request( const Pickup::selection &selecti
         const int selected_quantity = selection.quantities[i];
         out.member( "quantity", exact && selected_quantity == 0 ? target->count() : selected_quantity );
         if( exact ) {
-            const item_source source = capture_item_source(
-                                           here.world() != nullptr ? here.world()->u() : g->runtime().u(), target );
+            if( here.world() == nullptr || here.world()->primary_avatar() == nullptr ) {
+                return std::nullopt;
+            }
+            const item_source source = capture_item_source( here.world()->u(), target );
             if( source.kind != "map" && ( source.kind != "vehicle" || source.vehicle <= 0 ||
                                           source.cargo <= 0 ) ) {
                 return std::nullopt;
@@ -220,7 +222,7 @@ std::string execute_pickup_request( Character &who, map &here, const JsonObject 
         const auto found = index.find( uid );
         all_targets_present = all_targets_present && found != index.end() && found->second;
         targets.emplace_back( found != index.end() && found->second ?
-                              item_location( map_cursor( bub ), found->second ) : item_location() );
+                              item_location( map_cursor( here, bub ), found->second ) : item_location() );
         quantities.push_back( quantity );
     }
     if( accepted ) {

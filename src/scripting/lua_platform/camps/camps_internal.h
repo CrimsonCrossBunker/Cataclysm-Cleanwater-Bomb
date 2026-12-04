@@ -42,7 +42,7 @@ extern "C" {
 #include "cata_variant.h"
 #include "coordinates.h"
 #include "faction.h"
-#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_content.h"

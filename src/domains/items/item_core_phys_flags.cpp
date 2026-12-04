@@ -475,6 +475,13 @@ bool ccb::domains::items::has_quality_nonrecursive( const item &item_self,  cons
 
 int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const quality_id &id, const bool strict_boiling )
 {
+    return ccb::domains::items::get_quality_nonrecursive( item_self, id, strict_boiling,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const quality_id &id,
+        const bool strict_boiling, const ccb::sim::WorldRuntime *world )
+{
     /**
      * EXCEPTION: Items with quality BOIL only count as such if they are empty.
      */
@@ -493,8 +500,9 @@ int ccb::domains::items::get_quality_nonrecursive( const item &item_self,  const
 
     // If tool has charged qualities and enough charge to use at least once
     // (using ammo_remaining() with player character to include bionic/UPS power)
+    const Character *const player_character = world != nullptr ? &world->player() : nullptr;
     if( !item_self.type->charged_qualities.empty() &&
-        ccb::domains::items::ammo_sufficient( item_self, &g->runtime().player() ) ) {
+        ccb::domains::items::ammo_sufficient( item_self, player_character ) ) {
         // see if any charged qualities are better than the current one
         for( const auto &quality : item_self.type->charged_qualities ) {
             if( quality.first == id ) {

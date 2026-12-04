@@ -155,7 +155,8 @@ void register_horde_query_functions(
         [cb]( sol::this_state lua_state,
     const script_tripoint_coord & position ) {
         cb.require_read();
-        return horde_summary( lua_state, position );
+        return horde_summary(
+                   lua_state, cb.current_runtime_generation().world_runtime(), position );
     } );
 }
 
@@ -191,7 +192,8 @@ void register_horde_mutation_functions(
               const script_tripoint_coord & center,
     const sol::object & signal_power ) {
         cb.require_write();
-        return broadcast_signal( lua_state, center, signal_power );
+        return broadcast_signal(
+                   lua_state, cb.current_runtime_generation().world_runtime(), center, signal_power );
     } );
     hordes.set_function(
         "remove_entity",

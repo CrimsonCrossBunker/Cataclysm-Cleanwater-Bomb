@@ -7,6 +7,7 @@
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "avatar_action.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "contents_change_handler.h"
@@ -72,8 +73,8 @@ std::optional<equipment_intent> query_equipment( avatar &who, item_location sour
     auto intent = make_equipment_intent( who, source, operation, unseal );
     intent.quantity = quantity;
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    map &here = who.world()->current_map();
     const auto context = here.get_context_reference();
     const auto current = [&]() {
         return lifetime && context && source && who.pos_abs() == intent.origin &&
@@ -274,8 +275,8 @@ bool start_owned_wear( Character &who, map &here, std::vector<equipment_intent> 
 void do_owned_wear( player_activity &activity, Character &who,
                     std::vector<equipment_intent> &pending )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    map &here = who.world()->current_map();
     const character_action_guard actor( who );
     const auto context = here.get_context_reference();
     const auto generation = activity.identity_generation();
@@ -314,26 +315,47 @@ void do_owned_wear( player_activity &activity, Character &who,
 void client_select_equipment( const std::string &operation, item_location source, bool unseal,
                               int quantity )
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
+    ccb::sim::WorldRuntime *const world = source.world();
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &who = world->u();
+    cata_mp::world_session &session = *world->multiplayer_session();
+    if( !is_client_mode( session ) || who.get_moves() <= 0 ||
+        is_client_waiting_for_ack( session ) ) {
         return;
     }
     if( const auto intent = query_equipment( who, source, operation, unseal, quantity ) ) {
-        client_request_equipment( *intent );
+        client_request_equipment( *world, *intent );
     }
 }
 
 void client_select_wear( const std::vector<item_location> &sources,
                          const std::vector<int> &quantities )
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ||
-        sources.size() != quantities.size() || sources.size() > max_wear_selection ) {
+    if( sources.empty() || sources.size() != quantities.size() ||
+        sources.size() > max_wear_selection ) {
+        return;
+    }
+    ccb::sim::WorldRuntime *world = nullptr;
+    for( const item_location &src : sources ) {
+        if( src && src.world() != nullptr ) {
+            world = src.world();
+            break;
+        }
+    }
+    if( world == nullptr || world->primary_avatar() == nullptr ||
+        world->active_map_context() == nullptr ) {
+        return;
+    }
+    avatar &who = world->u();
+    cata_mp::world_session &session = *world->multiplayer_session();
+    if( !is_client_mode( session ) || who.get_moves() <= 0 ||
+        is_client_waiting_for_ack( session ) ) {
         return;
     }
     const character_action_guard actor( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = world->current_map();
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
     const int64_t weapon = wielded_uid( who );
@@ -348,14 +370,18 @@ void client_select_wear( const std::vector<item_location> &sources,
     }
     if( !selected.empty() && actor && context && who.pos_abs() == origin &&
         wielded_uid( who ) == weapon ) {
-        client_start_owned_wear( selected );
+        client_start_owned_wear( *world, selected );
     }
 }
 
-void client_request_equipment( const equipment_intent &intent )
+void client_request_equipment( ccb::sim::WorldRuntime &rt, const equipment_intent &intent )
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
+    if( rt.primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &who = rt.u();
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ) {
         return;
     }
     std::ostringstream encoded;
@@ -364,11 +390,19 @@ void client_request_equipment( const equipment_intent &intent )
     out.member( "type", "action" );
     out.member( "action", "equipment" );
     out.member( "equipment", intent );
-    out.member( "inventory_revision", g->multiplayer_session().client_pickup.revision );
-    out.member( "grant_seq", g->multiplayer_session().client_turn.client_last_grant_seq );
+    out.member( "inventory_revision", session.client_pickup.revision );
+    out.member( "grant_seq", session.client_turn.client_last_grant_seq );
     out.end_object();
-    client_send( encoded.str() );
+    client_send( session, encoded.str() );
     who.set_moves( 0 );
-    client_mark_action_sent();
+    client_mark_action_sent( session );
+}
+
+// STEP3-LEGACY-WRAPPER
+void client_request_equipment( const equipment_intent &intent )
+{
+    if( g != nullptr ) {
+        client_request_equipment( g->runtime(), intent );
+    }
 }
 } // namespace cata_mp

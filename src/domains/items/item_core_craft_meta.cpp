@@ -532,7 +532,7 @@ size_t ccb::domains::items::num_item_stacks( const item &item_self )
 
 bool is_preferred_component( const item &component )
 {
-    return is_preferred_component( component, g->runtime().player() );
+    return is_preferred_component( component, g->runtime().player() ); // STEP3-LEGACY-WRAPPER
 }
 
 bool is_preferred_component( const item &component, const Character &crafter )

@@ -135,8 +135,10 @@ bool can_place_craft( const Character &ch, const item &craft,
         return true;
     }
 
-    map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) ?
-                ch.world()->current_map() : g->runtime().current_map();
+    if( ch.world() == nullptr || ch.world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    map &here = ch.world()->current_map();
     const tripoint_bub_ms pos = target.value_or( ch.pos_bub() );
     if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
         if( !vp->part().is_broken() && !vp->part().get_base().is_gun() &&
@@ -215,8 +217,8 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
         { "stash", _( "Store it in your inventory." ), enabled( craft_placement::stash ) },
         { "drop", _( "Drop it on the ground." ), enabled( craft_placement::drop ) }
     };
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        who.world(),
         ccb::protocol::ChoiceSpec::select_one(
             "crafting::place_craft_or_disassembly", prompt_text, options ) );
     if( ans == nullptr || ans->cancelled ) {
@@ -298,8 +300,7 @@ item_location place_craft_or_disassembly(
         if( !ccb::domains::character::has_two_arms_lifting( ch ) ) {
             craft_in_world = set_item_map_or_vehicle( ch, ch.pos_bub(), craft );
         } else if( !ch.has_wield_conflicts( craft ) ||
-                   !( ch.world() != nullptr ? &ch == &ch.world()->player() :
-                      ( g != nullptr && &ch == &g->runtime().player() ) ) ) {
+                   !( ch.world() != nullptr && &ch == &ch.world()->player() ) ) {
             craft_wield();
         } else {
             enum option : int {
@@ -325,8 +326,8 @@ item_location place_craft_or_disassembly(
                 { "stash", _( "Store it in your inventory." ), can_stash },
                 { "drop", _( "Drop it on the ground." ), true }
             };
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    ch.world() != nullptr ? ch.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ch.world(),
                 ccb::protocol::ChoiceSpec::select_one(
                     "crafting::place_craft_or_disassembly", prompt_text, options ) );
             option choice = DROP;

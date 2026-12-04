@@ -132,12 +132,9 @@ bool ccb::domains::vehicles::fuel::do_environmental_effects( const vehicle &veh_
          * - The weather is any effect that would cause the player to be wet. */
         if( vp.part().blood > 0 && here.is_outside( vp.pos_bub( here ) ) ) {
             needed = true;
-            if( ( *( veh_self.world() != nullptr &&
-                     veh_self.world()->weather() != nullptr ? veh_self.world()->weather() :
-                     g->runtime().weather() ) ).weather_id->rains &&
-                ( *( veh_self.world() != nullptr &&
-                     veh_self.world()->weather() != nullptr ? veh_self.world()->weather() :
-                     g->runtime().weather() ) ).weather_id->precip != precip_class::very_light ) {
+            if( veh_self.world() != nullptr && veh_self.world()->weather() != nullptr &&
+                veh_self.world()->weather()->weather_id->rains &&
+                veh_self.world()->weather()->weather_id->precip != precip_class::very_light ) {
                 vp.part().blood--;
             }
         }
@@ -284,9 +281,9 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
 
             if( ccb::sim::random::chance( here.world(),  vp.info().durability ) ) {
                 Character *driver = veh_self.get_driver( here );
-                Character &pc = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                  ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
-                if( driver == &pc || pc.sees( here, part_bub_pos ) ) {
+                const Character *const pc = veh_self.world() != nullptr ? veh_self.world()->primary_character() :
+                                            ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
+                if( driver == pc || ( pc != nullptr && pc->sees( here, part_bub_pos ) ) ) {
                     ccb::sim::messages::push( ( driver != nullptr ? driver->world() : nullptr ),
                                               _( "The %s is damaged by driving with a flat!" ), vp.name() );
                 }
@@ -309,8 +306,9 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     veh_self.avg_velocity = ( veh_self.velocity + veh_self.avg_velocity ) / 2;
 
     ccb::domains::vehicles::power_grid::power_parts( veh_self,  here );
-    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    Character *const player_character = veh_self.world() != nullptr ?
+                                        veh_self.world()->primary_character() :
+                                        ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
     if( veh_self.engine_on && ccb::domains::vehicles::kinematics::total_power( veh_self,  here ) > 0_W ) {
         // Consume fuel at here only if the vehicle is not thrusting.
         // See the condition under which vehicle::thrust() is called in vehicle::gain_moves().
@@ -342,10 +340,12 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     // Returned string intentionally discarded!
     // TODO: move it to planter function that tries to plant, and maybe cache it there
     // (warm_enough_to_plant() is very expensive)
-    if( !veh_self.planters.empty() && calendar::once_every( veh_self.world(), 5_minutes ) ) {
-        ret_val < void > can_plant = warm_enough_to_plant( *( veh_self.world() != nullptr ? veh_self.world()
-            : &g->runtime() )->weather(), player_character.pos_bub(),
-            itype_seed_buckwheat );
+    if( !veh_self.planters.empty() && calendar::once_every( veh_self.world(), 5_minutes ) &&
+        veh_self.world() != nullptr && veh_self.world()->weather() != nullptr ) {
+        const tripoint_bub_ms check_pos = player_character != nullptr ? player_character->pos_bub() :
+                                          veh_self.pos_bub( here );
+        ret_val < void > can_plant = warm_enough_to_plant( *veh_self.world()->weather(), check_pos,
+                                     itype_seed_buckwheat );
         if( !can_plant.success() ) {
             for( int i : veh_self.planters ) {
                 vehicle_part &vp = veh_self.parts[ i ];
@@ -409,14 +409,16 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     }
 
     // Notify player about status of all turrets if they're at controls
-    bool player_at_controls = !veh_self.get_parts_at( player_character.pos_abs(), "CONTROLS",
-        part_status_flag::working ).empty();
+    bool player_at_controls = player_character != nullptr &&
+                              !veh_self.get_parts_at( player_character->pos_abs(), "CONTROLS",
+                                      part_status_flag::working ).empty();
 
     for( vehicle_part *turret : ccb::domains::vehicles::interaction::turrets( veh_self ) ) {
         item_location base = ccb::domains::vehicles::interaction::turret_query( veh_self,  *turret ).base();
         // Notify player about status of a turret if they're on the same tile
-        if( player_at_controls || player_character.pos_abs( ) == base.pos_abs() ) {
-            ccb::domains::items::process( *(base),  here, &player_character, base.pos_bub( here ) );
+        if( player_at_controls ||
+            ( player_character != nullptr && player_character->pos_abs() == base.pos_abs() ) ) {
+            ccb::domains::items::process( *(base),  here, player_character, base.pos_bub( here ) );
         } else {
             ccb::domains::items::process( *(base),  here, nullptr, base.pos_bub( here ) );
         }
@@ -466,14 +468,14 @@ void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here 
         return;
     }
 
-    Character &pc = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                      ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
-    cata::event e = cata::event::make < event_type::vehicle_moves > (
-                        veh_self.is_passenger( pc ), veh_self.player_in_control( here, pc ), veh_self.remote_controlled( pc ),
-                        veh_self.is_flying_in_air(), veh_self.is_watercraft() && veh_self.can_float( here ), veh_self.can_use_rails( here ),
-                        veh_self.is_falling, veh_self.is_in_water( true ) && !veh_self.can_float( here ),
-                        veh_self.skidding, veh_self.velocity, veh_self.sm_pos.z() );
-    ( *( veh_self.world() != nullptr &&
-         veh_self.world()->events() != nullptr ? veh_self.world()->events() :
-         g->runtime().events() ) ).send_with_talker( ( &veh_self ), vehicle_operator( veh_self, here ), e );
+    Character *const pc = veh_self.world() != nullptr ? veh_self.world()->primary_character() :
+                          ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
+    if( pc != nullptr && veh_self.world() != nullptr && veh_self.world()->events() != nullptr ) {
+        cata::event e = cata::event::make < event_type::vehicle_moves > (
+                            veh_self.is_passenger( *pc ), veh_self.player_in_control( here, *pc ), veh_self.remote_controlled( *pc ),
+                            veh_self.is_flying_in_air(), veh_self.is_watercraft() && veh_self.can_float( here ), veh_self.can_use_rails( here ),
+                            veh_self.is_falling, veh_self.is_in_water( true ) && !veh_self.can_float( here ),
+                            veh_self.skidding, veh_self.velocity, veh_self.sm_pos.z() );
+        veh_self.world()->events()->send_with_talker( ( &veh_self ), vehicle_operator( veh_self, here ), e );
+    }
 }

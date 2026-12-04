@@ -238,11 +238,16 @@ void io_item_components_and_attachments( item &it, Archive &archive, item_load_c
     }
     static const cata::value_ptr<item::link_data> null_link_ptr = nullptr;
     archive.io( "link_data", rt.link_, null_link_ptr );
-    if( Archive::is_input::value && ccb::domains::items::has_link_data( it ) ) {
-        const optional_vpart_position vp =
-            g->runtime().current_map().veh_at( ccb::domains::items::link( it ).t_abs_pos );
-        if( vp ) {
-            ccb::domains::items::link( it ).t_veh = vp.value().vehicle().get_safe_reference();
+    if constexpr( Archive::is_input::value ) {
+        if( ccb::domains::items::has_link_data( it ) ) {
+            ccb::sim::WorldRuntime *const world = archive.world();
+            if( world != nullptr && world->active_map_context() != nullptr ) {
+                const optional_vpart_position vp =
+                    world->current_map().veh_at( ccb::domains::items::link( it ).t_abs_pos );
+                if( vp ) {
+                    ccb::domains::items::link( it ).t_veh = vp.value().vehicle().get_safe_reference();
+                }
+            }
         }
     }
     if( Archive::is_input::value && context == item_load_context::saved_game ) {

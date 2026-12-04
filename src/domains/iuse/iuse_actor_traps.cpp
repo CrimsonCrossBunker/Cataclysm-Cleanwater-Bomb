@@ -19,6 +19,7 @@
 #include <limits>
 #include <list>
 #include <memory>
+#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -128,7 +129,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -246,6 +247,13 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
         debugmsg( "place_trap_actor::use cannot act on non reality bubble map." );
         return std::nullopt;
     }
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world = p->world() != nullptr ? p->world() : here->world();
+    if( world == nullptr || world->creatures() == nullptr ) {
+        throw std::logic_error( "place_trap_actor::use requires WorldRuntime creatures" );
+    }
 
     const tripoint_bub_ms p_pos = p->pos_bub( *here );
 
@@ -256,9 +264,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     if( ccb::domains::character::cant_do_mounted( *( p ) ) ) {
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+        world,
         ccb::protocol::ChoiceSpec::target_coord(
             "iuse_actor::place_trap_pos", string_format( _( "Place %s where?" ), it.tname() ) ) );
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
@@ -294,9 +301,8 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     bool bury = false;
     if( could_bury && has_shovel && is_diggable ) {
         const std::string bury_msg = bury_question.translated();
-        const ccb::protocol::ChoiceAnswer *const bury_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const bury_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::place_trap_bury", bury_msg ) );
         if( !bury_ans ) {
             return std::nullopt;
@@ -359,9 +365,17 @@ void deploy_tent_actor::load( const JsonObject &obj, const std::string & )
 std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     if( !here || !here->is_reality_bubble() ) { // Or make 'choose_direction' map aware.
         debugmsg( "deply_tent_actor::use can only be called from the reality bubble" );
         return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world =
+        p->world() != nullptr ? p->world() : here->world();
+    if( world == nullptr || world->creatures() == nullptr ) {
+        throw std::logic_error( "deploy_tent_actor::use requires active world runtime" );
     }
 
     int diam = 2 * radius + 1;
@@ -372,9 +386,8 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
         "iuse_actor::deploy_tent_dir",
         string_format( _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
     dir_spec.prompt_key = "relative_dir";
-    const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active(
+        world,
         std::move( dir_spec ) );
     if( !dir_ans || dir_ans->cancelled || !dir_ans->target_coord ) {
         return std::nullopt;
@@ -387,27 +400,26 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     // First check there's enough room.
     const tripoint_bub_ms center = p->pos_bub( *here ) + point_rel_ms( ( radius + 1 ) * direction.x(),
         ( radius + 1 ) * direction.y() );
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker &creatures = *world->creatures();
     for( const tripoint_bub_ms &dest : here->points_in_radius( center, radius ) ) {
         if( const optional_vpart_position vp = here->veh_at( dest ) ) {
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+            ccb::sim::messages::push( world, m_info,
                                       _( "The %s is in the way." ), vp->vehicle().name );
             return std::nullopt;
         }
         if( const Creature *const c = creatures.creature_at( dest ) ) {
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+            ccb::sim::messages::push( world, m_info,
                                       _( "The %s is in the way." ), c->disp_name() );
             return std::nullopt;
         }
         if( here->impassable( dest ) || !here->has_flag( ter_furn_flag::TFLAG_FLAT, dest ) ) {
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+            ccb::sim::messages::push( world, m_info,
                                       _( "The %s in that direction isn't suitable for placing the %s." ),
                                       here->name( dest ), it.tname() );
             return std::nullopt;
         }
         if( here->has_furn( dest ) ) {
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+            ccb::sim::messages::push( world, m_info,
                                       _( "There is already furniture (%s) there." ), here->furnname( dest ) );
             return std::nullopt;
         }
@@ -416,16 +428,13 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     //checks done start activity:
     tent_placement_activity_actor actor( to_moves<int>( 20_minutes ), direction, radius, it, wall,
                                          floor, floor_center, door_closed );
-    ( ( p != nullptr &&
-        p->world() != nullptr ) ? p->world()->player() : ( here->world() != nullptr ?
-                here->world()->player() : g->runtime().player() ) ).assign_activity( actor );
+    world->player().assign_activity( actor );
     p->i_rem( &it );
     return 0;
 }
 
-bool deploy_tent_actor::check_intact( const tripoint_bub_ms &center ) const
+bool deploy_tent_actor::check_intact( map &here, const tripoint_bub_ms &center ) const
 {
-    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &dest : here.points_in_radius( center, radius ) ) {
         const furn_id &fid = here.furn( dest );
         if( dest == center && floor_center ) {

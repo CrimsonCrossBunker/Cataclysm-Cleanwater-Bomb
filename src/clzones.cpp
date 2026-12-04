@@ -81,8 +81,11 @@ namespace
 
 map &zone_map( const zone_manager &mgr )
 {
-    return ( mgr.world() != nullptr && mgr.world()->active_map_context() != nullptr ) ?
-           mgr.world()->current_map() : g->runtime().current_map();
+    if( mgr.world() != nullptr && mgr.world()->active_map_context() != nullptr ) {
+        return mgr.world()->current_map();
+    }
+    // WAVE2-CROSS-SHARD
+    return g->runtime().current_map();
 }
 
 } // namespace
@@ -515,6 +518,7 @@ unload_options::query_unload_result unload_options::query_unload()
 
 plot_options::query_seed_result plot_options::query_seed()
 {
+    // STEP3-LEGACY-WRAPPER
     Character &player_character = g->runtime().player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with(
             player_character,  "is_seed",
@@ -531,7 +535,7 @@ plot_options::query_seed_result plot_options::query_seed()
         tripoint_bub_ms elem_loc = here.get_bub( elem );
         for( item &it : here.i_at( elem_loc ) ) {
             if( it.is_seed() ) {
-                seed_inv.emplace_back( map_cursor( elem_loc ), &it );
+                seed_inv.emplace_back( map_cursor( here, elem_loc ), &it );
             }
         }
     }
@@ -575,6 +579,7 @@ plot_options::query_seed_result plot_options::query_seed()
 
 bool plot_options::query_fertilizer()
 {
+    // STEP3-LEGACY-WRAPPER
     std::optional<itype_id> selected_fertilizer =
         multi_farm_activity_actor::query_fertilizer( g->runtime().player() );
     itype_id previous_fertilizer = fertilizer;
@@ -970,6 +975,7 @@ zone_data zone_data::make_edit_draft() const
 
 bool zone_data::set_name()
 {
+    // STEP3-LEGACY-WRAPPER
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
     if( mgr == nullptr ) {
         return false;
@@ -990,6 +996,7 @@ bool zone_data::set_name( const std::string &new_name )
     if( name == new_name ) {
         return false;
     }
+    // STEP3-LEGACY-WRAPPER
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
     if( mgr == nullptr || !mgr->zone_edited( *this ) ) {
         return false;
@@ -1000,6 +1007,7 @@ bool zone_data::set_name( const std::string &new_name )
 
 bool zone_data::set_type()
 {
+    // STEP3-LEGACY-WRAPPER
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
     if( mgr == nullptr ) {
         return false;
@@ -1051,6 +1059,8 @@ void zone_data::set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> 
     }
 
     if( !editing_draft && !skip_cache_update ) {
+        // STEP3-LEGACY-WRAPPER
+        // STEP3-LEGACY-WRAPPER
         if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
             mgr->cache_data( update_avatar );
         }
@@ -1084,6 +1094,8 @@ void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> 
     }
 
     if( !editing_draft && !skip_cache_update ) {
+        // STEP3-LEGACY-WRAPPER
+        // STEP3-LEGACY-WRAPPER
         if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
             mgr->cache_data( update_avatar );
         }
@@ -1092,6 +1104,7 @@ void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> 
 
 void zone_data::set_enabled( const bool enabled_arg )
 {
+    // STEP3-LEGACY-WRAPPER
     zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
     if( mgr == nullptr || !mgr->zone_edited( *this ) ) {
         return;
@@ -1102,6 +1115,8 @@ void zone_data::set_enabled( const bool enabled_arg )
 void zone_data::set_temporary_disabled( const bool enabled_arg )
 {
     if( temporarily_disabled != enabled_arg && !editing_draft ) {
+        // STEP3-LEGACY-WRAPPER
+        // STEP3-LEGACY-WRAPPER
         if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
             mgr->invalidate_zone_queries();
         }
@@ -1132,6 +1147,7 @@ void zone_data::refresh_display() const
         return;
     }
 
+    // STEP3-LEGACY-WRAPPER
     std::unique_ptr<tinymap> p_update_tmap = std::make_unique<tinymap>( &g->runtime() );
     tinymap &update_tmap = *p_update_tmap;
 
@@ -1215,6 +1231,7 @@ void zone_data::toggle_display()
 
         const inclusive_rectangle<point_abs_ms> zone_rectangle( start, end );
 
+        // STEP3-LEGACY-WRAPPER
         if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
             for( zone_manager::ref_zone_data zone : mgr->get_zones() ) {
                 // Assumes zones are a single Z level only. Also, inclusive_cuboid doesn't have an overlap function...
@@ -1291,8 +1308,7 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
           scope != zone_scope::personal_only ) ) {
         return false;
     }
-    zone_manager *const mgr = who.world() != nullptr ? who.world()->zones() :
-                              ( g != nullptr ? g->runtime().zones() : nullptr );
+    zone_manager *const mgr = who.world() != nullptr ? who.world()->zones() : nullptr;
     if( mgr == nullptr ) {
         return false;
     }
@@ -1311,7 +1327,7 @@ zone_query_context zone_query_context::for_character( const Character &who,
         who.getID(), origin, scope,
         ( who.world() != nullptr && who.world()->controls() != nullptr ?
           who.world()->controls()->controlled( who ) : who.has_native_player_control() ),
-        g != nullptr && &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u()
+        who.world() != nullptr && &who == &who.world()->u()
     };
 }
 
@@ -1369,7 +1385,10 @@ void zone_manager::cache_data( bool update_avatar )
 {
     invalidate_zone_queries();
     area_cache.clear();
-    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
+    if( world() == nullptr ) {
+        return;
+    }
+    avatar &player_character = world()->u();
     tripoint_abs_ms cached_shift = player_character.pos_abs();
     for( zone_data &elem : zones ) {
         if( !elem.get_enabled() || ( elem.get_is_personal() && elem.get_personal_owner().is_valid() &&
@@ -1413,11 +1432,11 @@ void zone_manager::reset_disabled()
 
 void zone_manager::cache_avatar_location()
 {
-    if( personal_shift_frozen ) {
+    if( personal_shift_frozen || world() == nullptr ) {
         return;
     }
 
-    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
+    avatar &player_character = world()->u();
     tripoint_abs_ms cached_shift = player_character.pos_abs();
     for( zone_data &elem : zones ) {
         // update the current cached locations for each personal zone
@@ -2126,8 +2145,8 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
 {
     zone_data new_zone = zone_data( name, type, fac, invert, enabled, start, end, options );
 
-    new_zone.personal_owner = owner.is_valid() ? owner : ( world() != nullptr ? world()->u() :
-        g->runtime().u() ).getID();
+    new_zone.personal_owner = owner.is_valid() ? owner : ( world() != nullptr ? world()->u().getID() :
+                              character_id() );
 
     //Create a regular zone
     zones.push_back( new_zone );
@@ -2729,6 +2748,7 @@ void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end
                         map *pmap )
 {
     zone_manager *const mgr = ( pmap != nullptr && pmap->world() != nullptr ) ? pmap->world()->zones() :
+                              // WAVE2-CROSS-SHARD
                               ( g != nullptr ? g->runtime().zones() : nullptr );
     if( mgr == nullptr ) {
         return;

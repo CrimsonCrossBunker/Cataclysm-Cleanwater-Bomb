@@ -249,7 +249,11 @@ std::string map_entity_stack<Creature>::get_category() const
 {
     const Creature *mon = get_selected_entity();
     if( mon ) {
-        const Character &you = g->runtime().player();
+        const ccb::sim::WorldRuntime *const wr = mon->world();
+        if( wr == nullptr || wr->primary_character() == nullptr ) {
+            return std::string();
+        }
+        const Character &you = wr->player();
         if( you.has_trait( trait_INATTENTIVE ) ) {
             return _( "Unknown" );
         }
@@ -334,9 +338,18 @@ bool map_entity_stack<Creature>::compare( const map_entity_stack<Creature> &rhs,
         return compare_dist;
     }
 
-    Character &you = g->runtime().player();
-    const Creature::Attitude att_lhs = get_selected_entity()->attitude_to( you );
-    const Creature::Attitude att_rhs = rhs.get_selected_entity()->attitude_to( you );
+    const Creature *const lhs = get_selected_entity();
+    const Creature *const rhs_ent = rhs.get_selected_entity();
+    const ccb::sim::WorldRuntime *const wr =
+        ( lhs != nullptr && lhs->world() != nullptr ) ? lhs->world() :
+        ( rhs_ent != nullptr ? rhs_ent->world() : nullptr );
+    if( lhs == nullptr || rhs_ent == nullptr || wr == nullptr ||
+        wr->primary_character() == nullptr ) {
+        return compare_dist;
+    }
+    Character &you = wr->player();
+    const Creature::Attitude att_lhs = lhs->attitude_to( you );
+    const Creature::Attitude att_rhs = rhs_ent->attitude_to( you );
 
     if( att_lhs == att_rhs ) {
         return compare_dist;

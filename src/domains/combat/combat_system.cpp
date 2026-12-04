@@ -63,9 +63,9 @@ void record_combat_event( ccb::sim::WorldMutationLog *const log, const Character
 Creature *resolve_victim( const map &here, const tripoint_abs_ms &target )
 {
     return here.inbounds( target )
-           ? ( *( here.world() != nullptr &&
-                  here.world()->creatures() != nullptr ? here.world()->creatures() :
-                  g->runtime().creatures() ) ).creature_at( here.get_bub( target ), true )
+           ? ( ( here.world() != nullptr && here.world()->creatures() != nullptr )
+               ? here.world()->creatures()->creature_at( here.get_bub( target ), true )
+               : nullptr )
            : nullptr;
 }
 

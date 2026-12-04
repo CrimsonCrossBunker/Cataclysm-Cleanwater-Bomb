@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <set>
 #include <spell_casting_choice.h>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "activities/activity_host_context.h"
@@ -81,8 +82,10 @@ void workout_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
+    }
+    map &here = who.world()->current_map();
     // free training requires all limbs intact, but specialized workout machines
     // train upper or lower parts of body only and may permit workout with
     // broken limbs as long as they are not involved by the machine
@@ -173,9 +176,11 @@ void workout_activity_actor::start( player_activity &act, Character &who )
     act.moves_total = to_moves<int>( duration );
     act.moves_left = act.moves_total;
     if( who.identity().male ) {
-        sfx::play_activity_sound( "plmove", "sleepiness_m_med", sfx::get_heard_volume( location ) );
+        sfx::play_activity_sound( "plmove", "sleepiness_m_med",
+                                  sfx::get_heard_volume( who.world(), location ) );
     } else {
-        sfx::play_activity_sound( "plmove", "sleepiness_f_med", sfx::get_heard_volume( location ) );
+        sfx::play_activity_sound( "plmove", "sleepiness_f_med",
+                                  sfx::get_heard_volume( who.world(), location ) );
     }
     who.add_msg_if_player( _( "You start your workout session." ) );
 }
@@ -210,11 +215,11 @@ void workout_activity_actor::do_turn( player_activity &act, Character &who )
             who.add_morale( morale_feeling_good, intensity_modifier, 20, 6_hours, 30_minutes );
         }
         if( calendar::once_every( who.world(), 2_minutes ) ) {
-            add_msg_debug_if( who.world() != nullptr ? &who == &who.world()->player() :
-                              ( g != nullptr && &who == &g->runtime().player() ),
+            const bool is_primary_player =
+                who.world() != nullptr && &who == who.world()->primary_character();
+            add_msg_debug_if( is_primary_player,
                               debugmode::DF_ACT_WORKOUT, ccb::domains::character::activity_level_str( who ) );
-            add_msg_debug_if( who.world() != nullptr ? &who == &who.world()->player() :
-                              ( g != nullptr && &who == &g->runtime().player() ),
+            add_msg_debug_if( is_primary_player,
                               debugmode::DF_ACT_WORKOUT, act.id().c_str() );
         }
     } else if( !rest_mode ) {
@@ -241,9 +246,7 @@ void workout_activity_actor::canceled( player_activity &/*act*/, Character &who 
 
 bool workout_activity_actor::query_keep_training( player_activity &act, Character &who )
 {
-    if( disable_query ||
-        ( who.world() != nullptr ? &who != &who.world()->player() :
-          ( g == nullptr || &who != &g->runtime().player() ) ) ) {
+    if( disable_query || who.world() == nullptr || &who != who.world()->primary_character() ) {
         elapsed += act.moves_total - act.moves_left;
         act.moves_total = to_moves<int>( 60_minutes );
         act.moves_left = act.moves_total;

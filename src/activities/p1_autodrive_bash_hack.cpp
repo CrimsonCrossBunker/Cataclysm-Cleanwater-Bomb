@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <set>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 #include "action.h"
@@ -56,6 +57,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -69,10 +71,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -204,8 +206,7 @@ void bash_activity_actor::do_turn( player_activity &act, Character &who )
     map &here = target_map( who );
     const bool owned = owned_target.has_value();
     if( ( owned && !can_smash_at( who, here ) ) ||
-        ( !owned && ( who.world() != nullptr ? &who != &who.world()->player() :
-                      ( g == nullptr || &who != &g->runtime().player() ) ) ) ) {
+        ( !owned && ( who.world() == nullptr || &who != who.world()->primary_character() ) ) ) {
         who.cancel_activity();
         return;
     }
@@ -281,11 +282,11 @@ std::unique_ptr<activity_actor> bash_activity_actor::deserialize( JsonValue &jsi
 
 void contextual_action_activity_actor::do_turn( player_activity &act, Character &you )
 {
-    if( next_action >= actions.size() ) {
+    if( next_action >= actions.size() || you.world() == nullptr ) {
         act.set_to_null();
         return;
     }
-    if( !g->check_safe_mode_allowed() ) {
+    if( !ccb::domains::game::check_safe_mode_allowed( *you.world() ) ) {
         you.add_msg_if_player( m_warning,
                                _( "Queued actions paused because a hostile creature is nearby." ) );
         act.set_to_null();
@@ -301,8 +302,11 @@ void contextual_action_activity_actor::do_turn( player_activity &act, Character 
 
     const action_id action = actions[next_action];
     const tripoint_bub_ms local_target = target_map( you ).get_bub( target );
+    ccb::sim::WorldRuntime *const world = you.world();
     act.set_to_null();
-    g->execute_contextual_action( action, local_target );
+    if( world != nullptr ) {
+        ccb::domains::game::execute_contextual_action( *world, action, local_target );
+    }
 }
 
 void contextual_action_activity_actor::serialize( JsonOut &jsout ) const
@@ -438,8 +442,9 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
         case hack_result::FAIL:
             // currently all things that can be hacked have equivalent alarm failure states.
             // this may not always be the case with new hackable things.
-            ( *( who.world() != nullptr ? *who.world() :
-                 g->runtime() ).events() ).send<event_type::triggers_alarm>( who.getID() );
+            if( who.world() != nullptr && who.world()->events() != nullptr ) {
+                who.world()->events()->send<event_type::triggers_alarm>( who.getID() );
+            }
             sounds::sound( who.pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::music, _( "an alarm sound!" ),
                            true,
                            "environment", "alarm" );
@@ -451,15 +456,15 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
             if( type == hack_type::GAS ) {
                 int tankUnits;
                 fuel_station_fuel_type fuelType;
-                const std::optional<tripoint_bub_ms> pTank_ = iexamine::getNearFilledGasTank( examp, tankUnits,
-                    fuelType );
+                const std::optional<tripoint_bub_ms> pTank_ = iexamine::getNearFilledGasTank(
+                            here, examp, tankUnits, fuelType );
                 if( !pTank_ ) {
                     break;
                 }
                 const tripoint_bub_ms pTank = *pTank_;
-                const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( examp,
-                    uistate.ags_pay_gas_selected_pump );
-                if( pGasPump && iexamine::toPumpFuel( pTank, *pGasPump, tankUnits ) ) {
+                const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber(
+                            here, examp, uistate.ags_pay_gas_selected_pump );
+                if( pGasPump && iexamine::toPumpFuel( here, pTank, *pGasPump, tankUnits ) ) {
                     who.add_msg_if_player( _( "You hack the terminal and route all available fuel to your pump!" ) );
                     sounds::sound( examp, 6, sounds::sound_t::activity,
                                    _( "Glug Glug Glug Glug Glug Glug Glug Glug Glug" ), true, "tool", "gaspump" );

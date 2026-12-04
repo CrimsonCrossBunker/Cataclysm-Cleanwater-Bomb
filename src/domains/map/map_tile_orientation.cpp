@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
+#include "game.h"
 
 
 uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const tripoint_bub_ms &p,
@@ -14,18 +15,21 @@ uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const t
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
     std::function<bool( const tripoint_bub_ms & )> is_memorized;
-    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    avatar *const player_character = map_self.world() != nullptr ?
+                                   map_self.world()->primary_avatar() : nullptr;
 #ifdef TILES
     if( use_tiles ) {
         is_memorized =
         [&]( const tripoint_bub_ms & q ) {
-            return !player_character.get_memorized_tile( map_self.get_abs( q ) ).get_ter_id().empty();
+            return player_character != nullptr &&
+                   !player_character->get_memorized_tile( map_self.get_abs( q ) ).get_ter_id().empty();
         };
     } else {
 #endif
         is_memorized =
         [&]( const tripoint_bub_ms & q ) {
-            return player_character.get_memorized_tile( map_self.get_abs( q ) ).symbol != 0;
+            return player_character != nullptr &&
+                   player_character->get_memorized_tile( map_self.get_abs( q ) ).symbol != 0;
         };
 #ifdef TILES
     }
@@ -102,16 +106,19 @@ uint8_t ccb::domains::maps::get_known_connections_f( const map &map_self,  const
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
     std::function<bool( const tripoint_bub_ms & )> is_memorized;
-    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    avatar *const player_character = map_self.world() != nullptr ?
+                                   map_self.world()->primary_avatar() : nullptr;
 #ifdef TILES
     if( use_tiles ) {
         is_memorized = [&]( const tripoint_bub_ms & q ) {
-            return !player_character.get_memorized_tile( map_self.get_abs( q ) ).get_dec_id().empty();
+            return player_character != nullptr &&
+                   !player_character->get_memorized_tile( map_self.get_abs( q ) ).get_dec_id().empty();
         };
     } else {
 #endif
         is_memorized = [&]( const tripoint_bub_ms & q ) {
-            return player_character.get_memorized_tile( map_self.get_abs( q ) ).symbol != 0;
+            return player_character != nullptr &&
+                   player_character->get_memorized_tile( map_self.get_abs( q ) ).symbol != 0;
         };
 #ifdef TILES
     }
@@ -393,36 +400,36 @@ int ccb::domains::maps::get_rotation_unconnected(  const char rot_to )
 }
 
 
-void ccb::domains::maps::get_connect_values(  const tripoint_bub_ms &p, int &subtile, int &rotation,
-                              const std::bitset<NUM_TERCONN> &connect_group,
-                              const std::bitset<NUM_TERCONN> &rotate_to_group,
-                              const std::map<tripoint_bub_ms, ter_id> &ter_override )
+void ccb::domains::maps::get_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile,
+        int &rotation,
+        const std::bitset<NUM_TERCONN> &connect_group,
+        const std::bitset<NUM_TERCONN> &rotate_to_group,
+        const std::map<tripoint_bub_ms, ter_id> &ter_override )
 {
-    map &here = g->runtime().current_map();
     uint8_t connections = ccb::domains::maps::get_known_connections( here,  p, connect_group, ter_override );
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to( here,  p, rotate_to_group, ter_override );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
 }
 
 
-void ccb::domains::maps::get_furn_connect_values(  const tripoint_bub_ms &p, int &subtile, int &rotation,
-                                   const std::bitset<NUM_TERCONN> &connect_group,
-                                   const std::bitset<NUM_TERCONN> &rotate_to_group,
-                                   const std::map<tripoint_bub_ms, furn_id> &furn_override )
+void ccb::domains::maps::get_furn_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile,
+        int &rotation,
+        const std::bitset<NUM_TERCONN> &connect_group,
+        const std::bitset<NUM_TERCONN> &rotate_to_group,
+        const std::map<tripoint_bub_ms, furn_id> &furn_override )
 {
-    map &here = g->runtime().current_map();
     uint8_t connections = ccb::domains::maps::get_known_connections_f( here,  p, connect_group, furn_override );
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to_f( here,  p, rotate_to_group, {}, {} );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
 }
 
 
-void ccb::domains::maps::get_terrain_orientation(  const tripoint_bub_ms &p, int &rota, int &subtile,
-                                   const std::map<tripoint_bub_ms, ter_id> &ter_override,
-                                   const std::array<bool, 5> &invisible,
-                                   const std::bitset<NUM_TERCONN> &rotate_group )
+void ccb::domains::maps::get_terrain_orientation( const map &here, const tripoint_bub_ms &p, int &rota,
+        int &subtile,
+        const std::map<tripoint_bub_ms, ter_id> &ter_override,
+        const std::array<bool, 5> &invisible,
+        const std::bitset<NUM_TERCONN> &rotate_group )
 {
-    map &here = g->runtime().current_map();
     const bool overridden = ter_override.find( p ) != ter_override.end();
     const auto ter = [&]( const tripoint_bub_ms & q, const bool invis ) -> ter_str_id {
         const auto override_it = ter_override.find( q );
@@ -471,11 +478,11 @@ void ccb::domains::maps::get_tile_values(  const int t, const std::array<int, 4>
 }
 
 
-void ccb::domains::maps::get_tile_values_with_ter( 
+void ccb::domains::maps::get_tile_values_with_ter(
+    const map &here,
     const tripoint_bub_ms &p, const int t, const std::array<int, 4> &tn, int &subtile, int &rotation,
     const std::bitset<NUM_TERCONN> &rotate_to_group )
 {
-    map &here = g->runtime().current_map();
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to_f( here,  p, rotate_to_group, {} );
     //check if furniture should connect to itself
     if( here.has_flag( ter_furn_flag::TFLAG_NO_SELF_CONNECT, p ) ||
@@ -600,4 +607,46 @@ int ccb::domains::maps::determine_wall_corner( const map &map_self,  const tripo
             // this shall not happen
             return '?';
     }
+}
+
+// WAVE2-CROSS-SHARD
+void ccb::domains::maps::get_connect_values( const tripoint_bub_ms &p, int &subtile, int &rotation,
+        const std::bitset<NUM_TERCONN> &connect_group,
+        const std::bitset<NUM_TERCONN> &rotate_to_group,
+        const std::map<tripoint_bub_ms, ter_id> &ter_override )
+{
+    ccb::domains::maps::get_connect_values(
+        g->runtime().current_map(), p, subtile, rotation, connect_group, rotate_to_group, ter_override );
+}
+
+// WAVE2-CROSS-SHARD
+void ccb::domains::maps::get_furn_connect_values( const tripoint_bub_ms &p, int &subtile,
+        int &rotation,
+        const std::bitset<NUM_TERCONN> &connect_group,
+        const std::bitset<NUM_TERCONN> &rotate_to_group,
+        const std::map<tripoint_bub_ms, furn_id> &furn_override )
+{
+    ccb::domains::maps::get_furn_connect_values(
+        g->runtime().current_map(), p, subtile, rotation, connect_group, rotate_to_group, furn_override );
+}
+
+// WAVE2-CROSS-SHARD
+void ccb::domains::maps::get_terrain_orientation( const tripoint_bub_ms &p, int &rota,
+        int &subtile,
+        const std::map<tripoint_bub_ms, ter_id> &ter_override,
+        const std::array<bool, 5> &invisible,
+        const std::bitset<NUM_TERCONN> &rotate_group )
+{
+    ccb::domains::maps::get_terrain_orientation(
+        g->runtime().current_map(), p, rota, subtile, ter_override, invisible, rotate_group );
+}
+
+// WAVE2-CROSS-SHARD
+void ccb::domains::maps::get_tile_values_with_ter(
+    const tripoint_bub_ms &p, const int t, const std::array<int, 4> &tn, int &subtile,
+    int &rotation,
+    const std::bitset<NUM_TERCONN> &rotate_to_group )
+{
+    ccb::domains::maps::get_tile_values_with_ter(
+        g->runtime().current_map(), p, t, tn, subtile, rotation, rotate_to_group );
 }

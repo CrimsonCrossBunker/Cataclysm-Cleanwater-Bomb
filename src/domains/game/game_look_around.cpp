@@ -230,8 +230,8 @@ bool game::apply_view_action( const view_action &selection )
         }
     } else if( selection.action == view_action::kind::rename ) {
         if( monster *mon = selection.subject ? selection.subject->as_monster() : nullptr ) {
-            if( cata_mp::is_client_mode() ) {
-                return cata_mp::client_name_monster( *mon, selection.origin, selection.name,
+            if( cata_mp::is_client_mode( multiplayer_session() ) ) {
+                return cata_mp::client_name_monster( runtime(), *mon, selection.origin, selection.name,
                                                      selection.observation );
             }
             mon->nickname = selection.name;

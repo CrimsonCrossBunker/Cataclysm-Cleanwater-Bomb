@@ -43,6 +43,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "game_constants.h"
 #include "sim/world/world_runtime.h"
@@ -292,14 +293,15 @@ void Character::apply_damage( Creature *source, bodypart_id hurt, int dam,
         mod_part_hp_cur( part_to_damage, - dam_to_bodypart );
     }
 
-    if( source ) {
-        cata::event e = cata::event::make<event_type::character_takes_damage>( getID(), dam_to_bodypart,
-            part_to_damage.id(), pain );
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this, source, e );
-    } else {
-        ( *( world() != nullptr ? *world() :
-             g->runtime() ).events() ).send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
-                     part_to_damage.id(), pain );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        if( source ) {
+            cata::event e = cata::event::make<event_type::character_takes_damage>( getID(), dam_to_bodypart,
+                part_to_damage.id(), pain );
+            world()->events()->send_with_talker( this, source, e );
+        } else {
+            world()->events()->send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
+                    part_to_damage.id(), pain );
+        }
     }
     if( !lifetime || mind_.activity.identity_generation() != activity_generation ) {
         return;
@@ -361,7 +363,7 @@ void ccb::domains::character::apply_random_wound( Character &char_self,  bodypar
 {
     if( ccb::sim::random::ratio( char_self.world(),
                                  1.0f - options_manager::get_option<float>( char_self.world() != nullptr ?
-                                         char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+                                         char_self.world()->options() : nullptr,
                                          "WOUND_CHANCE" ), 1.0f ) ) {
         return;
     }
@@ -388,9 +390,7 @@ void ccb::domains::character::apply_random_wound( Character &char_self,  bodypar
 dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const damage_instance &d, const weakpoint_attack &attack, const weakpoint & )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
 
     if( has_effect( effect_incorporeal ) || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return dealt_damage_instance();
@@ -404,8 +404,8 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     const tripoint_bub_ms pos = pos_bub( here );
 
     // TODO: Pre or post blit hit tile onto "this"'s location here
-    if( dam > 0 && ( ( world() != nullptr && world()->player_view() != nullptr ) ?
-                     *world()->player_view() : *g->runtime().player_view() ).sees( here, pos ) ) {
+    if( dam > 0 && world() != nullptr && world()->player_view() != nullptr &&
+        world()->player_view()->sees( here, pos ) ) {
         // Scale the reaction by damage relative to TOTAL max HP, matching the
         // monster path (draw_hit_mon). Using a single body part's max HP here
         // would make limb hits over-react and torso hits under-react.
@@ -413,7 +413,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const float frac = max_hp > 0 ? static_cast<float>( dam ) / max_hp : 1.0f;
         ccb::sim::session::draw_hit_player( *this, dam, frac, source );
 
-        if( source && this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
+        if( source && world()->primary_avatar() == this ) {
             const tripoint_bub_ms source_pos = source->pos_bub( here );
 
             //monster hits player melee
@@ -424,30 +424,32 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
     }
 
     // And slimespawners too
-    if( has_trait( trait_SLIMESPAWNER ) && ( dam >= 10 ) &&
-        ccb::sim::random::chance( ( source != nullptr ? source->world() : nullptr ),  20 - dam ) ) {
-        if( monster *const slime = g->place_critter_around( mon_player_blob, pos, 1 ) ) {
+    if( has_trait( trait_SLIMESPAWNER ) && ( dam >= 10 ) && world() != nullptr &&
+        ccb::sim::random::chance( ( source != nullptr ? source->world() : world() ), 20 - dam ) ) {
+        if( monster *const slime = ccb::domains::game::place_critter_around( *world(), mon_player_blob, pos,
+                                   1 ) ) {
             slime->friendly = -1;
             add_msg_if_player( m_warning, _( "A mass of slime is torn from you, and moves on its own!" ) );
         }
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character *const player_character = world() != nullptr ? world()->primary_character() : nullptr;
     //Acid blood effects.
     // FIXME: Hardcoded damage type
     int cut_dam = dealt_dams.type_damage( damage_cut );
-    if( source && has_flag( json_flag_ACIDBLOOD ) && !bp->has_flag( json_flag_BIONIC_LIMB ) &&
-        !ccb::sim::random::chance( player_character.world(),  3 ) &&
-        ( dam >= 4 || cut_dam > 0 ) && ( rl_dist( player_character.pos_abs(), source->pos_abs() ) <= 1 ) ) {
+    if( player_character != nullptr && source && has_flag( json_flag_ACIDBLOOD ) &&
+        !bp->has_flag( json_flag_BIONIC_LIMB ) &&
+        !ccb::sim::random::chance( player_character->world(), 3 ) &&
+        ( dam >= 4 || cut_dam > 0 ) && ( rl_dist( player_character->pos_abs(), source->pos_abs() ) <= 1 ) ) {
         add_msg_player_or_npc( m_good,
                                _( "Your acidic blood splashes %s in mid-attack!" ),
                                _( "<npcname>'s acidic blood splashes on %s in mid-attack!" ),
                                source->disp_name() );
         damage_instance acidblood_damage;
         // FIXME: Hardcoded damage type
-        acidblood_damage.add_damage( damage_acid, ccb::sim::random::range( player_character.world(),  4,
+        acidblood_damage.add_damage( damage_acid, ccb::sim::random::range( player_character->world(), 4,
                                      16 ) );
-        if( !ccb::sim::random::chance( player_character.world(),  4 ) ) {
+        if( !ccb::sim::random::chance( player_character->world(), 4 ) ) {
             source->deal_damage( this, body_part_arm_l, acidblood_damage );
             source->deal_damage( this, body_part_arm_r, acidblood_damage );
         } else {
@@ -495,7 +497,8 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
                                  dealt_dams.type_damage( damage_stab );
         const int combined_dam = dealt_dams.type_damage( damage_bash ) + ( cut_type_dam * 4 );
         const int infection_chance = ( combined_dam * sum_cover ) / 100;
-        if( ccb::sim::random::ratio( player_character.world(),  infection_chance, 100 ) ) {
+        if( ccb::sim::random::ratio( player_character != nullptr ? player_character->world() : world(),
+                                     infection_chance, 100 ) ) {
             if( has_effect( effect_bite, bp.id() ) ) {
                 add_effect( effect_bite, 40_minutes, bp, true );
             } else if( has_effect( effect_infected, bp.id() ) ) {
@@ -531,16 +534,17 @@ void Character::hurtall( int dam, Creature *source, bool disturb /*= true*/ )
         const int dam_to_bodypart = std::min( dam, get_part_hp_cur( bp ) );
         mod_part_hp_cur( bp, - dam_to_bodypart );
 
-        if( source ) {
-            cata::event e = cata::event::make<event_type::character_takes_damage>( getID(), dam_to_bodypart,
-                bp.id(), pain / body_parts.size() );
-            ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this,
-                    source == nullptr ? nullptr : source, e );
-        } else {
-            ( *( world() != nullptr ? *world() :
-                 g->runtime() ).events() ).send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
-                         bp.id(),
-                         pain / body_parts.size() );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            if( source ) {
+                cata::event e = cata::event::make<event_type::character_takes_damage>( getID(), dam_to_bodypart,
+                    bp.id(), pain / body_parts.size() );
+                world()->events()->send_with_talker( this,
+                        source == nullptr ? nullptr : source, e );
+            } else {
+                world()->events()->send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
+                        bp.id(),
+                        pain / body_parts.size() );
+            }
         }
 
     }
@@ -562,12 +566,10 @@ int ccb::domains::character::hitall( Character &char_self,  int dam, int vary, C
 
 void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
 
     // If we actually know the source, and the source is the player, flag the NPC as being unjustly attacked
-    if( source && source == &( world() != nullptr ? world()->player() : g->runtime().player() ) ) {
+    if( source && world() != nullptr && source == world()->primary_character() ) {
         mark_hit_by_player_if_not_hostile();
     }
 
@@ -582,18 +584,19 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
             wake_up();
         }
         if( uistate.distraction_attack &&
-            this == &( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+            world() != nullptr && world()->primary_avatar() == this &&
             !has_effect( effect_narcosis ) ) {
             if( source != nullptr ) {
                 if( sees( here, *source ) ) {
-                    g->cancel_activity_or_ignore_query( distraction_type::attacked,
-                                                        string_format( _( "You were attacked by %s!" ), source->disp_name() ) );
+                    ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::attacked,
+                            string_format( _( "You were attacked by %s!" ), source->disp_name() ) );
                 } else {
-                    g->cancel_activity_or_ignore_query( distraction_type::attacked,
-                                                        _( "You were attacked by something you can't see!" ) );
+                    ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::attacked,
+                            _( "You were attacked by something you can't see!" ) );
                 }
             } else {
-                g->cancel_activity_or_ignore_query( distraction_type::attacked, _( "You were hurt!" ) );
+                ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::attacked,
+                        _( "You were hurt!" ) );
             }
         }
     }

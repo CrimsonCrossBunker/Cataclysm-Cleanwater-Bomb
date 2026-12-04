@@ -11,7 +11,6 @@
 #include "weakpoint.h"
 #include "character.h"
 #include "player_control.h"
-#include "game.h"
 
 static const damage_type_id damage_bash( "bash" );
 
@@ -347,9 +346,10 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
         return std::nullopt;
     }
-    map &here = ( owner->world_runtime != nullptr &&
-                  owner->world_runtime->active_map_context() != nullptr )
-                ? owner->world_runtime->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const world =
+        ( attacker.world() != nullptr && attacker.world()->active_map_context() != nullptr )
+        ? attacker.world() : owner->world_runtime;
+    map &here = world->current_map();
     sol::table payload = owner->lua->create_table();
     payload["technique_id"] = std::string( technique_id );
     payload["phase"] = std::string( phase );

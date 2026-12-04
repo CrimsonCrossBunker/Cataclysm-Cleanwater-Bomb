@@ -1,7 +1,6 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
-
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "rng.h"
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
@@ -15,10 +14,12 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         group.clear();
         return;
     }
-    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                  g->runtime().player();
-    const int s_range = std::min( HALF_MAPSIZE_X,
-                                  player_character.sight_range( g->light_level( player_character.posz() ) ) );
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    Character *const player_character = rt != nullptr ? rt->primary_character() : nullptr;
+    const int s_range = ( rt != nullptr && player_character != nullptr ) ?
+                        std::min( HALF_MAPSIZE_X,
+                                  player_character->sight_range( ccb::domains::game::light_level( *rt,
+                                          player_character->posz() ) ) ) : 0;
     int pop = group.population;
     std::vector<tripoint_bub_ms> locations;
     if( !ignore_sight ) {
@@ -29,7 +30,7 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         }
     }
 
-    if( gp.z() != player_character.posz() ) {
+    if( player_character == nullptr || gp.z() != player_character->posz() ) {
         // Note: this is only OK because 3D vision isn't a thing yet. 3D vision is a thing! Is this still OK?
         ignore_sight = true;
     }
@@ -65,13 +66,12 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         ignore_inside_checks = true;
     }
 
-    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker *const creatures = rt != nullptr ? rt->creatures() : nullptr;
     for( int x = 0; x < SEEX; ++x ) {
         for( int y = 0; y < SEEY; ++y ) {
             point_bub_ms f( x + SEEX * gp.x(), y + SEEY * gp.y() );
             tripoint_bub_ms fp{ f, gp.z()};
-            if( creatures.creature_at( fp ) != nullptr ) {
+            if( creatures != nullptr && creatures->creature_at( fp ) != nullptr ) {
                 continue; // there is already some creature
             }
 
@@ -79,7 +79,7 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
                 continue; // solid area, impassable
             }
 
-            if( !ignore_sight && map_self.sees( player_character.pos_bub(), fp, s_range ) ) {
+            if( !ignore_sight && map_self.sees( player_character->pos_bub(), fp, s_range ) ) {
                 continue; // monster must spawn outside the viewing range of the player
             }
 
@@ -114,12 +114,13 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         for( int m = 0; m < pop; m++ ) {
             std::vector<MonsterGroupResult> spawn_details =
                 MonsterGroupManager::GetResultFromGroup( group.type, &pop, nullptr, false, nullptr, false,
-                        player_character.world() );
+                        rt );
             for( const MonsterGroupResult &mgr : spawn_details ) {
                 if( !mgr.id ) {
                     continue;
                 }
                 monster tmp( north_america::regional_monster( mgr.id, spawn_area ) );
+                tmp.bind_world( rt );
 
                 // If a monster came from a horde population, configure them to always be willing to rejoin a horde.
                 if( group.horde ) {
@@ -134,19 +135,20 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
 
     // Find horde's target submap
     for( monster &tmp : group.monsters ) {
+        tmp.bind_world( rt );
         if( tmp.is_nemesis() && group.nemesis_mission_id >= 0 ) {
             tmp.mission_ids.insert( group.nemesis_mission_id );
         }
         for( int tries = 0; tries < 10 && !locations.empty(); tries++ ) {
-            const tripoint_bub_ms local_pos = random_entry_removed( player_character.world(),  locations );
+            const tripoint_bub_ms local_pos = random_entry_removed( rt, locations );
             const tripoint_abs_ms abs_pos = map_self.get_abs( local_pos );
             if( !tmp.can_move_to( local_pos ) ) {
                 continue; // target can not contain the monster
             }
             if( group.horde ) {
                 // Give monster a random point near horde's expected destination
-                const tripoint_sm_ms pos_in_sm( ccb::sim::random::range( player_character.world(),  0, SEEX ),
-                                                ccb::sim::random::range( player_character.world(),  0, SEEY ), local_pos.z() );
+                const tripoint_sm_ms pos_in_sm( ccb::sim::random::range( rt, 0, SEEX ),
+                                                ccb::sim::random::range( rt, 0, SEEY ), local_pos.z() );
                 const tripoint_abs_ms rand_dest = project_combine( group.target, pos_in_sm );
 
                 // The monster will wander to the rand_dest for several turns which is determined by the distance and interest
@@ -156,8 +158,8 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
                                tmp.wander_pos.to_string_writable() );
             }
 
-            monster *const placed = g->place_critter_at( make_shared_fast<monster>( tmp ),
-                local_pos );
+            monster *const placed = rt != nullptr ?
+                                    ccb::domains::game::place_critter_at( *rt, make_shared_fast<monster>( tmp ), local_pos ) : nullptr;
             if( placed ) {
                 placed->on_load();
             }
@@ -172,14 +174,16 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
 void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_rel_sm &gp, bool ignore_sight, bool spawn_nonlocal )
 {
     const tripoint_abs_sm submap_pos( gp + map_self.abs_sub.xy() );
-    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
-                         *map_self.world()->overmaps() : *g->runtime().overmaps();
-    // Load unloaded monsters
-    omb.spawn_monster( submap_pos, spawn_nonlocal );
-    // Only spawn new monsters after existing monsters are loaded.
-    std::vector<mongroup *> groups = omb.groups_at( submap_pos );
-    for( mongroup *&mgp : groups ) {
-        ccb::domains::maps::spawn_monsters_submap_group( map_self,  gp, *mgp, ignore_sight );
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    overmapbuffer *const omb = rt != nullptr ? rt->overmaps() : nullptr;
+    if( omb != nullptr ) {
+        // Load unloaded monsters
+        omb->spawn_monster( submap_pos, spawn_nonlocal );
+        // Only spawn new monsters after existing monsters are loaded.
+        std::vector<mongroup *> groups = omb->groups_at( submap_pos );
+        for( mongroup *&mgp : groups ) {
+            ccb::domains::maps::spawn_monsters_submap_group( map_self,  gp, *mgp, ignore_sight );
+        }
     }
 
     submap *const current_submap = map_self.get_submap_at_grid( gp );
@@ -202,6 +206,7 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
         for( int j = 0; j < i.count; j++ ) {
             monster tmp( i.mission_id > 0 ? i.type :
                          north_america::regional_monster( i.type, map_self.get_abs( center ).xy() ) );
+            tmp.bind_world( rt );
 
             if( tmp.type->in_species( species_FERAL ) ) {
                 if( ccb::sim::random::chance( map_self.world(),  100 ) ) {
@@ -215,9 +220,8 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
                 }
             }
 
-            if( i.mission_id > 0 ) {
-                mission *found_mission = ( map_self.world() != nullptr ? *map_self.world() :
-                                           g->runtime() ).missions()->find( i.mission_id );
+            if( i.mission_id > 0 && rt != nullptr && rt->missions() != nullptr ) {
+                mission *found_mission = rt->missions()->find( i.mission_id );
                 if( found_mission != nullptr ) {
                     tmp.mission_ids = { i.mission_id };
                     if( found_mission->get_type().goal == MGOAL_KILL_MONSTERS ) {
@@ -241,8 +245,9 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
 
             // This can fail, but there isn't much we can do about it if it does. We could output some
             // kind of info message, but, again, it's unlikely to result in anything that can be acted on.
-            monster *const placed =
-                g->place_critter_at_or_within( make_shared_fast<monster>( tmp ), (&map_self), center, points );
+            monster *const placed = rt != nullptr ?
+                ccb::domains::game::place_critter_at_or_within( *rt, make_shared_fast<monster>( tmp ),
+                        &map_self, center, points ) : nullptr;
             // CCB: mapgen spawns must catch up with world time, as 0.G/0.H did by calling on_load()
             // right here. The 0.I spawn-placement rework dropped that call, so in a world started
             // long after the Cataclysm freshly generated monsters stayed unevolved until the

@@ -41,7 +41,6 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "sim/world/world_runtime.h"
@@ -336,9 +335,10 @@ std::vector<tripoint_bub_ms> spell::targetable_locations( const Character &sourc
     const tripoint_bub_ms char_pos = source.pos_bub();
     const bool select_ground = is_valid_target( spell_target::ground );
     const bool ignore_walls = has_flag( spell_flag::NO_PROJECTILE );
-    map &here = ( source.world() != nullptr &&
-                  source.world()->active_map_context() != nullptr ) ? source.world()->current_map() :
-                g->runtime().current_map();
+    if( source.world() == nullptr || source.world()->active_map_context() == nullptr ) {
+        return {};
+    }
+    map &here = source.world()->current_map();
 
     // TODO: put this in a namespace for reuse
     const auto has_obstruction = [&]( const tripoint_bub_ms & at ) {

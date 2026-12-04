@@ -48,8 +48,12 @@ class mapgen_basic_container
             return mapgens_.size() - 1;
         }
         bool generate( mapgendata &dat, const int hardcoded_weight ) {
+            ccb::sim::WorldRuntime *const wr = dat.m.world();
             for( const std::shared_ptr<mapgen_function> &ptr : mapgens_to_recalc_ ) {
-                dialogue d( talker::create( g->runtime().u() ), std::make_unique<talker>() );
+                dialogue d( ( wr != nullptr && wr->primary_avatar() != nullptr ) ?
+                            talker::create( wr->primary_avatar() ) : std::make_unique<talker>(),
+                            std::make_unique<talker>() );
+                d.bind_world( wr );
                 int const weight = ptr->weight.evaluate( d );
                 if( weight >= 1 ) {
                     weights_.add_or_replace( ptr, weight );
@@ -131,6 +135,7 @@ class mapgen_factory
                 }
             }
             const std::vector<std::string> candidates( result.begin(), result.end() );
+            // STEP3-LEGACY-WRAPPER: check_mapgen_definitions() in mapgen.h lacks WorldRuntime*
             const std::vector<std::string> script_usages =
                 ccb::sim::scripting::domain_script_port( g != nullptr ? &g->runtime() : nullptr )
                 .collect_native_mapgen_factory_usages( candidates );

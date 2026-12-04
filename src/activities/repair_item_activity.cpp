@@ -1,6 +1,7 @@
 #include "activities/repair_item_activity.h"
 #include "sim/prompts/inventory_prompt_port.h"
 
+#include <stdexcept>
 #include <utility>
 
 #include "calendar.h"
@@ -156,8 +157,10 @@ void repair_item_activity_actor::do_turn( player_activity &act, Character &who )
 
 void repair_item_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
+    }
+    map &here = who.world()->current_map();
     weldrig_hack w_hack( here );
     item_location *ploc = has_tool_loc ? &tool_loc : nullptr;
 

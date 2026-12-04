@@ -15,10 +15,11 @@
 #include <utility>
 #include <vector>
 
-#include "game.h"
 #include "lua_platform_mapgen.h"
 #include "mapgen.h"
 #include "mapgendata.h"
+#include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 
 namespace cata::lua_platform::rt_services_detail
 {
@@ -51,8 +52,8 @@ std::uint64_t platform_mapgen_seed(
     seed = fnv1a( std::to_string( data.pos().y() ), seed );
     seed = fnv1a( std::to_string( data.pos().z() ), seed );
     seed = fnv1a( salt, seed );
-    if( g != nullptr ) {
-        seed ^= static_cast<std::uint64_t>( g->get_seed() );
+    if( owner.world_runtime != nullptr && owner.world_runtime->sim_ops() != nullptr ) {
+        seed ^= static_cast<std::uint64_t>( owner.world_runtime->sim_ops()->seed() );
     }
     return seed;
 }

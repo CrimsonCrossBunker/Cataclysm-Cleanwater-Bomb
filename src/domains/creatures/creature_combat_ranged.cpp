@@ -11,6 +11,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "coordinates.h"
@@ -36,17 +37,14 @@
 #include "viewer.h"
 #include "weakpoint.h"
 #include "domains/character/char_combat_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -149,8 +147,8 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
             time_duration duration = ccb::sim::random::range( target.world(),  6_turns, 8_turns );
             target.add_effect( effect_source( source ), effect_stunned, duration );
             target.add_effect( effect_source( source ), effect_sensor_stun, duration );
-            ccb::sim::messages::push( target.world(), ( source != nullptr && g != nullptr &&
-                                      source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
+            ccb::sim::messages::push( target.world(), ( source != nullptr && source->world() != nullptr &&
+                                      source == source->world()->primary_avatar() ) ?
                                       _( "You land a clean shot on the %1$s sensors, stunning it." ) :
                                       _( "The %1$s is stunned!" ),
                                       target.disp_name( true ) );
@@ -285,32 +283,31 @@ void Creature::messaging_projectile_attack( const Creature *source,
 
     const tripoint_bub_ms pos = pos_bub( here );
     const tripoint_bub_ms source_pos = source->pos_bub( here );
-    const viewer &player_view = ( world() != nullptr &&
-                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
-    const bool u_see_this = player_view.sees( here, *this );
+    const ccb::sim::WorldRuntime *const rt = world();
+    const viewer *const player_view = rt != nullptr ? rt->player_view() : nullptr;
+    const bool u_see_this = player_view != nullptr && player_view->sees( here, *this );
 
     if( u_see_this ) {
         if( hit_selection.damage_mult == 0 ) {
             if( source != nullptr ) {
-                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
-                                          ( g != nullptr &&
-                                            source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
+                ccb::sim::messages::push( source->world(), m_bad,
+                                          ( source->world() != nullptr &&
+                                            source == source->world()->primary_avatar() ) ?
                                           _( "You miss!" ) : _( "The shot misses!" ) );
             }
         } else if( total_damage == 0 ) {
             if( hit_selection.wp_hit.empty() ) {
                 //~ 1$ - monster name, 2$ - character's bodypart or monster's skin/armor
-                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                ccb::sim::messages::push( source != nullptr ? source->world() : nullptr, m_bad,
                                           _( "The shot reflects off %1$s %2$s!" ), disp_name( true ),
                                           reflected_hit_surface_name( hit_selection.bp_hit ) );
             } else {
                 //~ %1$s: creature name, %2$s: weakpoint hit
-                ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_bad,
+                ccb::sim::messages::push( source != nullptr ? source->world() : nullptr, m_bad,
                                           _( "The shot hits %1$s in %2$s but deals no damage." ),
                                           disp_name(), hit_selection.wp_hit );
             }
-        } else if( g != nullptr &&
-                   this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
+        } else if( rt != nullptr && this == rt->primary_avatar() ) {
             //monster hits player ranged
             if( has_flag( json_flag_DISTRIBUTED_DAMAGE ) ) {
                 //~ Hit message. 2$d is damage value.
@@ -322,8 +319,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
                                    total_damage );
             }
         } else if( source != nullptr ) {
-            if( g != nullptr &&
-                source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) {
+            if( source->world() != nullptr && source == source->world()->primary_avatar() ) {
                 //player hits monster ranged
                 SCT.add( pos.xy().raw(),
                          direction_from( point::zero, point( pos.x() - source_pos.x(), pos.y() - source_pos.y() ) ),
@@ -380,16 +376,14 @@ void Creature::print_proj_avoid_msg( Creature *source, viewer &player_view ) con
         add_msg_player_or_npc(
             m_warning,
             _( "You avoid %s projectile!" ),
-            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                    ( g != nullptr ? g->runtime().options() : nullptr ) ),
+            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
                                                "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids %s projectile." ) : "",
             source->disp_name( true ) );
     } else {
         add_msg_player_or_npc(
             m_warning,
             _( "You avoid an incoming projectile!" ),
-            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                    ( g != nullptr ? g->runtime().options() : nullptr ) ),
+            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
                                                "LOG_MONSTER_ATTACK_MONSTER" ) ? _( "<npcname> avoids an incoming projectile." ) :
             "" );
     }
@@ -420,15 +414,17 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
     dealt_damage_instance &dealt_dam = attack.dealt_dam;
     const auto &proj_effects = proj.proj_effects;
 
-    viewer &player_view = ( world() != nullptr &&
-                            world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = world();
+    viewer *const player_view = rt != nullptr ? rt->player_view() : nullptr;
     if( !magic ) {
         double range_dodge_chance = enchantment_cache->modify_value( enchant_vals::mod::RANGE_DODGE,
                                     1.0f ) - 1.0f;
-        if( ccb::sim::random::ratio( ( source != nullptr ? source->world() : nullptr ),  range_dodge_chance,
+        if( ccb::sim::random::ratio( ( source != nullptr ? source->world() : nullptr ), range_dodge_chance,
                                      1.0f ) ) {
             on_try_dodge();
-            print_proj_avoid_msg( source, player_view );
+            if( player_view != nullptr ) {
+                print_proj_avoid_msg( source, *player_view );
+            }
             return;
         }
     }
@@ -446,7 +442,9 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
         if( !print_messages ) {
             return;
         }
-        print_proj_avoid_msg( source, player_view );
+        if( player_view != nullptr ) {
+            print_proj_avoid_msg( source, *player_view );
+        }
         return;
     }
 

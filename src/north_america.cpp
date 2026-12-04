@@ -10,6 +10,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "init.h"
 #include "mongroup.h"
 #include "mp_client_conn.h"
 #include "options.h"
@@ -404,15 +405,15 @@ class water_grid
 
 bool available()
 {
-    return options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() :
-            nullptr ),  "WORLD_MAP_GENERATION" ) == "north_america" &&
-           options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                   "OVERMAP_PREGENERATED_PATH" ).empty() &&
-           options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                   "DEFAULT_REGION" ) == "default" && city::get_all().empty() &&
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
+    return options_manager::get_option<std::string>( opts, "WORLD_MAP_GENERATION" ) == "north_america" &&
+           options_manager::get_option<std::string>( opts, "OVERMAP_PREGENERATED_PATH" ).empty() &&
+           options_manager::get_option<std::string>( opts, "DEFAULT_REGION" ) == "default" &&
+           city::get_all().empty() &&
            get_atlas().loaded;
 }
 
+// WAVE2-CROSS-SHARD
 bool active()
 {
     static const dimension_id earth( "default" );
@@ -501,6 +502,7 @@ mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
            variant : type;
 }
 
+// WAVE2-CROSS-SHARD
 bool offer_starting_city()
 {
     WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;

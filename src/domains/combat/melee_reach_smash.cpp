@@ -108,10 +108,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -259,10 +256,10 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         smash_floor = true;
     }
 
-    ( *( here.world() != nullptr &&
-         here.world()->events() != nullptr ? here.world()->events() :
-         g->runtime().events() ) ).send<event_type::character_smashes_tile>(
-             char_self.getID(), here.ter( smashp ).id(), here.furn( smashp ).id() );
+    if( here.world() != nullptr && here.world()->events() != nullptr ) {
+        here.world()->events()->send<event_type::character_smashes_tile>(
+            char_self.getID(), here.ter( smashp ).id(), here.furn( smashp ).id() );
+    }
     if( !actor || !context || char_self.pos_abs() != origin || char_self.is_dead_state() ) {
         return ret;
     }
@@ -411,10 +408,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     // Fighting is hard work
     ccb::domains::character::set_activity_level( char_self,  EXTRA_EXERCISE );
 
-    creature_tracker &creatures = ( *( char_self.world() != nullptr &&
-                                       char_self.world()->creatures() != nullptr ? char_self.world()->creatures() :
-                                       g->runtime().creatures() ) );
-    Creature *critter = creatures.creature_at( p );
+    Creature *critter = ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr ) ?
+                        char_self.world()->creatures()->creature_at( p ) : nullptr;
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;
     // Reset last target pos
@@ -429,7 +424,9 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     path.pop_back(); // Last point is our critter
     for( const tripoint_bub_ms &path_point : path ) {
         // Possibly hit some unintended target instead
-        Creature *inter = creatures.creature_at( path_point );
+        Creature *inter = ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr )
+                          ? char_self.world()->creatures()->creature_at( path_point )
+                          : nullptr;
         /** @EFFECT_MELEE decreases chance of hitting intervening target on reach attack */
         if( inter != nullptr &&
             !ccb::sim::random::ratio( char_self.world(), ( target_size * target_size + 1 ) * skill,
@@ -442,8 +439,8 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
                 if( allow_collateral ) {
                     proceed = *allow_collateral;
                 } else {
-                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                            char_self.world(),
                         ccb::protocol::ChoiceSpec::confirm(
                             "melee::reach_collateral",
                             _( "Your attack may cause accidental injury, continue?" ) ) );

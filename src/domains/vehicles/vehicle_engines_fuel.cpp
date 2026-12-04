@@ -265,13 +265,15 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
             }
         } else if( vpi.fuel_type == fuel_type_wind ) {
             /// wind-powered vehicles have differing power depending on wind direction
-            const weather_manager &weather = ( *( veh_self.world() != nullptr &&
-                                                  veh_self.world()->weather() != nullptr ? veh_self.world()->weather() : g->runtime().weather() ) );
-            const double raddir = ( ( weather.winddirection + 180 ) % 360 ) * ( M_PI / 180 );
-            const rl_vec2d windvec( std::sin( raddir ), -std::cos( raddir ) );
-            const double dot = windvec.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh_self ) );
-            const units::power windeffectint = units::from_watt( weather.windspeed * dot * 200 );
-            pwr = std::max( 1_W, pwr + windeffectint );
+            if( veh_self.world() != nullptr && veh_self.world()->weather() != nullptr ) {
+                const weather_manager &weather = *veh_self.world()->weather();
+                const double raddir = ( ( weather.winddirection + 180 ) % 360 ) * ( M_PI / 180 );
+                const rl_vec2d windvec( std::sin( raddir ), -std::cos( raddir ) );
+                // wind_dir is angle against movement vector
+                const double dot = windvec.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh_self ) );
+                const units::power windeffectint = units::from_watt( weather.windspeed * dot * 200 );
+                pwr = std::max( 1_W, pwr + windeffectint );
+            }
         }
     }
 
@@ -637,8 +639,9 @@ void ccb::domains::vehicles::fuel::consume_fuel( vehicle &veh_self,  map &here, 
         int eff_load = load / 10;
         int mod = 4 * st; // strain
         const int base_staminaRegen = static_cast < int >
-                                      ( options_manager::get_option<float>( veh_self.world() != nullptr ? veh_self.world()->options() :
-                                          ( g != nullptr ? g->runtime().options() : nullptr ),  "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
+                                      ( options_manager::get_option<float>( veh_self.world() != nullptr ?
+                                              veh_self.world()->options() : nullptr,
+                                              "PLAYER_BASE_STAMINA_REGEN_RATE" ) );
         const int actual_staminaRegen = static_cast < int >( base_staminaRegen *
             ccb::domains::character::get_cardiofit( *(driver) ) / ccb::domains::character::get_cardio_acc_base( *(driver) ) );
         int base_burn = actual_staminaRegen - 3;

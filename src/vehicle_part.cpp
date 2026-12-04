@@ -15,6 +15,7 @@
 
 #include "ammo.h"
 #include "character.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
 #include "fault.h"
@@ -685,17 +686,23 @@ void vehicle_part::unload_furniture( map &here, const tripoint_bub_ms &to )
     here.furn_set( to, carried_furn );
 }
 
-npc *vehicle_part::crew() const
+npc *vehicle_part::crew( const ccb::sim::WorldRuntime *world ) const
 {
-    if( is_broken() || !crew_id.is_valid() ) {
+    if( is_broken() || !crew_id.is_valid() || world == nullptr || world->creatures() == nullptr ) {
         return nullptr;
     }
 
-    npc *const res = g->critter_by_id<npc>( crew_id );
+    npc *const res = world->creatures()->critter_by_id<npc>( crew_id );
     if( !res ) {
         return nullptr;
     }
     return res->is_player_ally() ? res : nullptr;
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 0-arg vehicle_part::crew().
+npc *vehicle_part::crew() const
+{
+    return crew( g != nullptr ? &g->runtime() : nullptr );
 }
 
 bool vehicle_part::set_crew( const npc &who )
@@ -829,9 +836,8 @@ bool vehicle::mod_hp( vehicle_part &pt, int qty )
 
 bool vehicle::can_enable( map &here, const vehicle_part &pt, bool alert ) const
 {
-    return can_enable_vehicle_part( ( world() != nullptr ? world()->player() :
-                                      ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                                    here, *this, pt, alert );
+    const ccb::sim::WorldRuntime *wr = world() != nullptr ? world() : here.world();
+    return wr != nullptr && can_enable_vehicle_part( wr->player(), here, *this, pt, alert );
 }
 
 bool can_enable_vehicle_part( const Character &who, map &here, const vehicle &target,
@@ -851,8 +857,11 @@ bool can_enable_vehicle_part( const Character &who, map &here, const vehicle &ta
 
     if( pt.info().has_flag( "PLANTER" ) ) {
         // FIXME/HACK: Always checks buckwheat seeds!
-        const ret_val<void> can_plant = warm_enough_to_plant( *( who.world() != nullptr ? who.world() :
-            &g->runtime() )->weather(), who.pos_bub(), itype_seed_buckwheat );
+        if( who.world() == nullptr || who.world()->weather() == nullptr ) {
+            return false;
+        }
+        const ret_val<void> can_plant = warm_enough_to_plant( *who.world()->weather(), who.pos_bub(),
+                                        itype_seed_buckwheat );
         if( !can_plant.success() ) {
             if( alert ) {
                 who.add_msg_if_player( m_bad, can_plant.c_str() );
@@ -887,7 +896,7 @@ bool vehicle::assign_seat( vehicle_part &pt, const npc &who )
         }
 
         if( e.is_seat() ) {
-            const npc *n = e.crew();
+            const npc *n = e.crew( who.world() );
             if( n && n->getID() == who.getID() ) {
                 e.unset_crew();
             }

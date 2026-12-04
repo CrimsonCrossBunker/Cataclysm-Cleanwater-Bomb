@@ -158,9 +158,14 @@ sol::table inventory_has_items_sum(
     }
     temp_crafting_inventory available_inventory = character->crafting_inventory(
             character->pos_bub(), pickup_range );
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     std::set<vehicle *> vehicles_found;
     for( const wrapped_vehicle &wv : here.get_vehicles() ) {
         if( wv.v->owner == character->get_faction_id() ) {

@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -156,7 +157,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -166,7 +167,7 @@ static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
 
 std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+    if( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) {
         ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::EYES );
     }
     return std::nullopt;
@@ -174,7 +175,7 @@ std::optional<int> iuse::change_eyes( Character *p, item *, const tripoint_bub_m
 
 std::optional<int> iuse::change_skin( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+    if( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) {
         ccb::domains::character::customize_appearance( *(p),  customize_appearance_choice::SKIN );
     }
     return std::nullopt;
@@ -511,9 +512,8 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
     }
 
     map &here = target_map( p );
-    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::target_coord( "iuse::afs_translocator", _( "Create buoy where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
@@ -614,9 +614,8 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     }
     const std::string scan_title =
         _( "The device found these items have resonant properties.\nChoose one to scan." );
-    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::measure_resonance_select", scan_title, std::move( scan_options ) ) );
     const int choice = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )

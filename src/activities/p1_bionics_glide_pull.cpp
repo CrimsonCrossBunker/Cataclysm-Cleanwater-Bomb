@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <list>
 #include <optional>
+#include <stdexcept>
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "avatar.h"
@@ -23,6 +24,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "domains/character/character_actions.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "event.h"
 #include "fault.h"
@@ -88,10 +90,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 
 struct bionic_operation_guard {
@@ -266,13 +268,13 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
     const int skill = operation_skill;
     const int difficulty = operation_difficulty;
     const bionic_uid removal_uid = uninstalled_bionic;
-    Character &player_character = who.world() != nullptr ? who.world()->player() :
-                                  g->runtime().player();
+    Character *player_character = who.world() != nullptr ? who.world()->primary_character() : nullptr;
     const tripoint_bub_ms actor_pos = who.pos_bub( here );
-    const bool u_see = player_character.sees( here, actor_pos ) &&
-                       ( !player_character.has_effect( effect_narcosis ) ||
-                         player_character.has_bionic( bio_painkiller ) ||
-                         player_character.has_flag( json_flag_PAIN_IMMUNE ) );
+    const bool u_see = player_character != nullptr &&
+                       player_character->sees( here, actor_pos ) &&
+                       ( !player_character->has_effect( effect_narcosis ) ||
+                         player_character->has_bionic( bio_painkiller ) ||
+                         player_character->has_flag( json_flag_PAIN_IMMUNE ) );
 
     const std::vector<bodypart_id> bps = get_occupied_bodyparts( bid );
     const time_duration half_op_duration = difficulty * 10_minutes;
@@ -475,7 +477,7 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     if( target.z() != current.z() || square_dist( target.xy(), current.xy() ) != 1 ||
         !ccb::domains::maps::is_open_air( here,  target ) ||
         !ccb::domains::maps::valid_move( here,  current, target, false, true ) ||
-        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( target ) ) {
+        ( who.world()->creatures() != nullptr && who.world()->creatures()->creature_at( target ) ) ) {
         act.set_to_null();
         return;
     }
@@ -510,7 +512,7 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     if( who.pos_abs() != origin || !here.inbounds( entry ) ||
         !ccb::domains::maps::is_open_air( here,  here.get_bub( entry ) ) ||
         !ccb::domains::maps::valid_move( here,  who.pos_bub( here ), here.get_bub( entry ), false, true ) ||
-        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( entry ) ) {
+        ( who.world()->creatures() != nullptr && who.world()->creatures()->creature_at( entry ) ) ) {
         finish_gliding( act, who );
         return;
     }
@@ -572,8 +574,11 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
         finish_gliding( act, who );
         return;
     }
-    creature_tracker &creatures = ( *( who.world() != nullptr ? *who.world() :
-                                       g->runtime() ).creatures() );
+    if( who.world() == nullptr || who.world()->creatures() == nullptr ) {
+        finish_gliding( act, who );
+        return;
+    }
+    creature_tracker &creatures = *who.world()->creatures();
     Creature *ahead = creatures.creature_at( newpos );
     if( ahead && ahead->get_size() >= creature_size::medium &&
         who.get_size() >= creature_size::medium ) {
@@ -627,7 +632,9 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
         if( ccb::domains::maps::is_open_air( here,  who.pos_bub( here ) ) && here.inbounds( below ) &&
             ccb::domains::maps::valid_move( here,  who.pos_bub( here ), below, false, true ) ) {
             const tripoint_abs_ms below_position = here.get_abs( below );
-            g->vertical_move( who, -1, true, false );
+            if( who.world() != nullptr ) {
+                ccb::domains::game::vertical_move( *who.world(), who, -1, true, false );
+            }
             if( !still_current() ) {
                 return;
             }
@@ -642,9 +649,8 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
     }
     who.mod_moves( -who.get_speed() * 0.5 );
     here.set_seen_cache_dirty( who.posz() );
-    if( g != nullptr && ( who.world() != nullptr ? &who == &who.world()->u() :
-                          &who == &g->runtime().u() ) ) {
-        g->update_map( who );
+    if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
+        ccb::domains::game::update_map( *who.world(), who );
     }
 }
 
@@ -685,9 +691,8 @@ void glide_activity_actor::finish( player_activity &act, Character &who )
     who.add_msg_player_or_npc( m_good, _( "You come to a gentle landing." ),
                                _( "<npcname> comes to a gentle landing." ) );
     finish_gliding( act, who );
-    if( lifetime && g != nullptr &&
-        ( who.world() != nullptr ? &who == &who.world()->u() : &who == &g->runtime().u() ) ) {
-        g->update_map( who );
+    if( lifetime && who.world() != nullptr && &who == who.world()->primary_avatar() ) {
+        ccb::domains::game::update_map( *who.world(), who );
     }
 }
 

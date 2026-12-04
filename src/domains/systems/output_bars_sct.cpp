@@ -24,8 +24,8 @@
 #include "color.h"
 #include "game_constants.h"
 #include "item.h"
+#include "init.h"
 #include "line.h"
-#include "game.h"
 #include "options.h"
 #include "point.h"
 #include "rng.h"
@@ -44,7 +44,7 @@ void calcStartPos( int &iStartPos, const int iCurrentLine, const int iContentHei
 {
     if( iNumEntries <= iContentHeight ) {
         iStartPos = 0;
-    } else if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    } else if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
             "MENU_SCROLL" ) ) {
         iStartPos = iCurrentLine - ( iContentHeight - 1 ) / 2;
         if( iStartPos < 0 ) {
@@ -376,7 +376,7 @@ void scrollingcombattext::add( const point &pos, direction p_oDir,
     if( test_mode ) {
         return;
     }
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "ANIMATION_SCT" ) ) {
 
         int iCurStep = 0;

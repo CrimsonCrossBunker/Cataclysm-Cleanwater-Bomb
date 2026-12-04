@@ -10,6 +10,7 @@
 #include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "coordinates.h"
@@ -139,8 +140,10 @@ int Character::get_env_resist( bodypart_id bp ) const
 
 void destroyed_armor_msg( Character &who, const std::string &pre_damage_name )
 {
-    if( &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
-        ( who.world() != nullptr ? who.world() : &g->runtime() )->memorial()->add(
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() &&
+        wr->memorial() != nullptr ) {
+        wr->memorial()->add(
             //~ %s is armor name
             pgettext( "memorial_male", "Worn %s was completely destroyed." ),
             pgettext( "memorial_female", "Worn %s was completely destroyed." ),
@@ -236,9 +239,9 @@ void ccb::domains::character::absorb_damage( Character &char_self,  const bodypa
         char_self.adjust_taken_damage_by_enchantments_post_absorbed( elem );
         elem.amount = std::max( elem.amount, 0.0f );
     }
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     for( item &remain : worn_remains ) {
         here.add_item_or_charges( char_self.pos_bub(), remain );
     }
@@ -341,9 +344,9 @@ bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &
 bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  damage_unit &du, item &armor, const sub_bodypart_id &bp,
                                        int roll, bool damage_armor )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
 
     item::cover_type ctype = ccb::domains::items::get_cover_type( du.type );
     const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
@@ -388,7 +391,7 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
                     }
                     char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
 
-                    if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
+                    if( wr->primary_avatar() != nullptr && &char_self == &wr->u() ) {
                         SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                                  m_neutral,
                                  damage_verb,
@@ -415,10 +418,7 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
                 if( damaged == item::armor_status::DESTROYED ) {
                     //the plate is damaged like normal armor but also ends up destroyed
                     ccb::domains::character::describe_damage( char_self,  du, ablative_armor );
-                    viewer &player_view = ( char_self.world() != nullptr &&
-                                            char_self.world()->player_view() != nullptr ) ?
-                                          *char_self.world()->player_view() : *g->runtime().player_view();
-                    if( player_view.sees( here, char_self ) ) {
+                    if( wr->player_view() != nullptr && wr->player_view()->sees( here, char_self ) ) {
                         SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( ablative_armor.tname() ),
                                  m_neutral, _( "destroyed" ), m_info );
                     }
@@ -442,9 +442,9 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
 
 void ccb::domains::character::describe_damage( const Character &char_self,  damage_unit &du, item &armor )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
 
     const material_type &material = ccb::domains::items::get_random_material( armor );
     // FIXME: Hardcoded damage types
@@ -460,7 +460,7 @@ void ccb::domains::character::describe_damage( const Character &char_self,  dama
                                 _( "Your %1$s is %2$s further!" ) : _( "Your %1$s is %2$s!" );
     char_self.add_msg_if_player( m_bad, format_string, pre_damage_name, damage_verb );
     //item is damaged
-    if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
+    if( wr->primary_avatar() != nullptr && &char_self == &wr->u() ) {
         SCT.add( char_self.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                  m_neutral,
                  damage_verb,

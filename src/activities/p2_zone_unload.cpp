@@ -2,6 +2,7 @@
 #include "activity_actor_definitions.h"
 
 #include <cstddef>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "character_action_guard.h"
@@ -20,6 +21,7 @@
 #include "translations.h"
 #include "vpart_range.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/crafting/crafting_internal.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/world/world_runtime.h"
@@ -28,10 +30,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -147,7 +149,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     ensure_zone_origin( you );
-    update_vehicle_zone_cache();
+    update_vehicle_zone_cache( target_map( you ) );
 
     //Prepare activity stage
     if( stage == UNINIT ) {
@@ -223,10 +225,12 @@ void zone_activity_actor::finish( player_activity &, Character & )
     //unused, zone activities do not have precalculated moves
 }
 
-void zone_activity_actor::update_vehicle_zone_cache()
+void zone_activity_actor::update_vehicle_zone_cache( map &here )
 {
-    map &here = g->runtime().current_map();
-    zone_manager &mgr = *( here.world() != nullptr ? *here.world() : g->runtime() ).zones();
+    if( here.world() == nullptr || here.world()->zones() == nullptr ) {
+        return;
+    }
+    zone_manager &mgr = *here.world()->zones();
 
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
@@ -246,7 +250,10 @@ void unload_loot_activity_actor::stage_init( player_activity &, Character &you )
 
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
 
@@ -270,7 +277,10 @@ bool unload_loot_activity_actor::stage_think( player_activity &act, Character &y
 
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return false;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     map &here = target_map( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
@@ -307,7 +317,8 @@ bool unload_loot_activity_actor::stage_think( player_activity &act, Character &y
 
         //nothing to sort?
         bool cargo_empty = true;
-        for( const vpart_reference &vpr : zone_sorting::cargo_parts_at( src_bub ) ) {
+        for( const vpart_reference &vpr :
+             ccb::internal::crafting_split::zone_cargo_parts_at( here, src_bub ) ) {
             if( !vpr.items().empty() ) {
                 cargo_empty = false;
                 break;
@@ -337,7 +348,10 @@ void unload_loot_activity_actor::stage_do( player_activity &, Character &you )
 
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const map &here = target_map( you );
     const tripoint_abs_ms src( placement );
     const tripoint_bub_ms src_bub = here.get_bub( src );
@@ -357,7 +371,7 @@ void unload_loot_activity_actor::stage_do( player_activity &, Character &you )
         return;
     }
 
-    zone_sorting::zone_items items = zone_sorting::populate_items( src_bub );
+    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here, src_bub );
 
     zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
         false, &query );
@@ -384,7 +398,8 @@ void unload_loot_activity_actor::stage_do( player_activity &, Character &you )
 
         if( !zone_sorting::unload_item( you, src,
                                         zone_unload_options,
-                                        it->second ? zone_sorting::cargo_part_from_index( src_bub, *it->second ) : std::nullopt,
+                                        it->second ? ccb::internal::crafting_split::zone_cargo_part_from_index(
+                                            here, src_bub, *it->second ) : std::nullopt,
                                         it->first, dest_set, num_processed, &query ) ) {
             // Starting gunmod removal replaces this actor.  Resume from the
             // saved zone activity instead of continuing through destroyed state.

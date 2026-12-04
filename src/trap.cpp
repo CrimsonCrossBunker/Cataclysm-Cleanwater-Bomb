@@ -345,16 +345,34 @@ bool trap::can_see( const tripoint_bub_ms &pos, const Character &p ) const
     return visibility < 0 || ccb::domains::character::knows_trap( p,  pos );
 }
 
+void trap::trigger( map &here, const tripoint_bub_ms &pos ) const
+{
+    trigger( here, pos, nullptr, nullptr );
+}
+
+void trap::trigger( map &here, const tripoint_bub_ms &pos, Creature &creature ) const
+{
+    trigger( here, pos, &creature, nullptr );
+}
+
+void trap::trigger( map &here, const tripoint_bub_ms &pos, item &item ) const
+{
+    trigger( here, pos, nullptr, &item );
+}
+
+// WAVE2-CROSS-SHARD
 void trap::trigger( const tripoint_bub_ms &pos ) const
 {
     trigger( pos, nullptr, nullptr );
 }
 
+// WAVE2-CROSS-SHARD
 void trap::trigger( const tripoint_bub_ms &pos, Creature &creature ) const
 {
     trigger( pos, &creature, nullptr );
 }
 
+// WAVE2-CROSS-SHARD
 void trap::trigger( const tripoint_bub_ms &pos, item &item ) const
 {
     trigger( pos, nullptr, &item );
@@ -362,11 +380,12 @@ void trap::trigger( const tripoint_bub_ms &pos, item &item ) const
 
 void Character::on_triggered_trap( const trap &tr, const tripoint_bub_ms &/*pos*/ )
 {
-    ( *( world() != nullptr ? *world() :
-         g->runtime() ).events() ).send<event_type::character_triggers_trap>( getID(), tr.id );
+    if( ccb::sim::WorldRuntime *const wr = world(); wr != nullptr && wr->events() != nullptr ) {
+        wr->events()->send<event_type::character_triggers_trap>( getID(), tr.id );
+    }
 }
 
-void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
+void trap::trigger( map &here, const tripoint_bub_ms &pos, Creature *creature,
                     item *triggering_item ) const
 {
     if( is_null() ) {
@@ -376,16 +395,13 @@ void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
     if( creature != nullptr && !is_real_creature ) {
         return;
     }
-    map &here = ( creature != nullptr && creature->world() != nullptr &&
-                  creature->world()->active_map_context() != nullptr ) ?
-                creature->world()->current_map() : g->runtime().current_map();
     const bool consume_on_trigger = has_flag( json_flag_CONSUME_ON_TRIGGER );
     const std::optional<bool> continue_native =
         cata::lua_platform::invoke_trap_trigger_handler(
             id.str(), lua_platform_mod, lua_platform_trigger_handler,
             here.get_abs( pos ), creature, triggering_item );
     const bool triggered = continue_native && !*continue_native ?
-                           true : act( pos, creature, triggering_item );
+                           true : trapfunc::invoke( act, here, pos, creature, triggering_item );
     if( !triggered ) {
         return;
     }
@@ -395,6 +411,16 @@ void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
     if( is_real_creature ) {
         creature->on_triggered_trap( *this, pos );
     }
+}
+
+// WAVE2-CROSS-SHARD
+void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
+                    item *triggering_item ) const
+{
+    map &here = ( creature != nullptr && creature->world() != nullptr &&
+                  creature->world()->active_map_context() != nullptr ) ?
+                creature->world()->current_map() : g->runtime().current_map();
+    trigger( here, pos, creature, triggering_item );
 }
 
 bool trap::is_null() const

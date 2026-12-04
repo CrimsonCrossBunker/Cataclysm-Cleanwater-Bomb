@@ -11,6 +11,7 @@
 #include "avatar.h"
 #include "ballistics.h"
 #include "bodypart.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "coordinates.h"
@@ -41,9 +42,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-           ? who.world()->current_map()
-           : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -98,13 +99,14 @@ void mdefense::zapback( monster &m, Creature *const source,
         return;
     }
 
-    const viewer &player_view = ( m.world() != nullptr &&
-                                  m.world()->player_view() != nullptr ) ? *m.world()->player_view() : *g->runtime().player_view();
-    if( player_view.sees( here, source->pos_bub( here ) ) ) {
-        const game_message_type msg_type = ( g != nullptr &&
-                                             source == &( source->world() != nullptr ? source->world() : &g->runtime() )->u() ) ?
+    ccb::sim::WorldRuntime *const wr = m.world();
+    if( wr != nullptr && wr->player_view() != nullptr &&
+        wr->player_view()->sees( here, source->pos_bub( here ) ) ) {
+        ccb::sim::WorldRuntime *const rt = source->world();
+        const game_message_type msg_type = ( rt != nullptr && rt->primary_avatar() != nullptr &&
+                                             source == &rt->u() ) ?
                                            m_bad : m_info;
-        ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  msg_type,
+        ccb::sim::messages::push( rt, msg_type,
                                   _( "Striking the %1$s shocks %2$s!" ),
                                   m.name(), source->disp_name() );
     }
@@ -174,10 +176,10 @@ void mdefense::acidsplash( monster &m, Creature *const source,
         projectile_attack( atk, prj, m.pos_bub( here ), target, dispersion_sources{ 1200 }, &m );
     }
 
-    const viewer &player_view = ( m.world() != nullptr &&
-                                  m.world()->player_view() != nullptr ) ? *m.world()->player_view() : *g->runtime().player_view();
-    if( player_view.sees( here, m.pos_bub( here ) ) ) {
-        ccb::sim::messages::push( ( source != nullptr ? source->world() : nullptr ),  m_warning,
+    ccb::sim::WorldRuntime *const wr = m.world();
+    if( wr != nullptr && wr->player_view() != nullptr &&
+        wr->player_view()->sees( here, m.pos_bub( here ) ) ) {
+        ccb::sim::messages::push( source->world(), m_warning,
                                   _( "Acid sprays out of %s as it is hit!" ), m.disp_name() );
     }
 }

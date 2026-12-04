@@ -31,7 +31,6 @@ extern "C" {
 #include "stats_tracker.h"
 
 #include "scripting/lua_platform/statistics/statistics_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -325,6 +324,7 @@ sol::table snapshot_event_multiset(
 
 sol::table get_transformation(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_game_id &id,
     const sol::optional<sol::table> &requested )
 {
@@ -336,10 +336,14 @@ sol::table get_transformation(
         read_page_options(
             requested,
             "services.statistics.transformation" );
-    event_multiset events =
-        ( *g->runtime().stats() ).get_events(
-            entry.id );
     sol::state_view state( lua );
+    if( world == nullptr || world->stats() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Statistics require an active world" } );
+    }
+    event_multiset events =
+        world->stats()->get_events(
+            entry.id );
     sol::table value =
         snapshot_transformation_definition(
             state, entry );
@@ -369,6 +373,7 @@ event_type resolve_event_type(
 
 sol::table snapshot_event_type(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *world,
     const event_type type )
 {
     sol::table result =
@@ -412,13 +417,14 @@ sol::table snapshot_event_type(
     result["fields"] =
         std::move( field_items );
     result["count"] =
-        ( *g->runtime().stats() ).get_events(
-            type ).count();
+        world != nullptr && world->stats() != nullptr ?
+        world->stats()->get_events( type ).count() : 0;
     return result;
 }
 
 sol::table list_event_types(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
     const page_options options =
@@ -463,7 +469,7 @@ sol::table list_event_types(
          index < last; ++index ) {
         items[index - first + 1] =
             snapshot_event_type(
-                state, matches[index] );
+                state, world, matches[index] );
     }
     sol::table result =
         state.create_table();
@@ -484,6 +490,7 @@ sol::table list_event_types(
 
 sol::table get_event_history(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const std::string &name,
     const sol::optional<sol::table> &requested )
 {
@@ -500,13 +507,17 @@ sol::table get_event_history(
             "services.statistics.event does not accept option 'query'" );
     }
     sol::state_view state( lua );
+    if( world == nullptr || world->stats() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Statistics require an active world" } );
+    }
     sol::table value =
         snapshot_event_type(
-            state, type );
+            state, world, type );
     value["events"] =
         snapshot_event_multiset(
             state,
-            ( *g->runtime().stats() ).get_events(
+            world->stats()->get_events(
                 type ),
             options );
     return make_game_value_result(
@@ -516,12 +527,15 @@ sol::table get_event_history(
 }
 
 std::unordered_set<string_id<score>>
-valid_score_ids()
+valid_score_ids( const ccb::sim::WorldRuntime *world )
 {
     std::unordered_set <
     string_id<score >> result;
+    if( world == nullptr || world->stats() == nullptr ) {
+        return result;
+    }
     for( const score *entry :
-         ( *g->runtime().stats() ).valid_scores() ) {
+         world->stats()->valid_scores() ) {
         if( entry != nullptr ) {
             result.insert( entry->id );
         }
@@ -531,6 +545,7 @@ valid_score_ids()
 
 sol::table snapshot_score(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *world,
     const score &entry,
     const std::unordered_set <
     string_id<score >> &valid_ids )
@@ -542,11 +557,11 @@ sol::table snapshot_score(
             "score", entry.id.str() );
     result["description"] =
         entry.description(
-            ( *g->runtime().stats() ) );
+            *world->stats() );
     result["value"] =
         snapshot_variant(
             lua, entry.value(
-                ( *g->runtime().stats() ) ) );
+                *world->stats() ) );
     result["valid"] =
         valid_ids.count(
             entry.id ) != 0;
@@ -587,12 +602,18 @@ std::vector<const score *> matching_scores(
 
 sol::table list_scores(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
     const page_options options =
         read_page_options(
             requested,
             "services.statistics.scores" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->stats() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Statistics require an active world" } );
+    }
     const std::vector <
     const score * > matches =
         matching_scores(
@@ -607,8 +628,7 @@ sol::table list_scores(
             matches.size() );
     const std::unordered_set <
     string_id<score >> valid_ids =
-                        valid_score_ids();
-    sol::state_view state( lua );
+                        valid_score_ids( world );
     sol::table items =
         state.create_table(
             static_cast<int>(
@@ -617,7 +637,7 @@ sol::table list_scores(
          index < last; ++index ) {
         items[index - first + 1] =
             snapshot_score(
-                state, *matches[index],
+                state, world, *matches[index],
                 valid_ids );
     }
     sol::table value =
@@ -642,6 +662,7 @@ sol::table list_scores(
 
 sol::table get_score(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_game_id &id )
 {
     if( id.kind() != "score" ||
@@ -649,18 +670,22 @@ sol::table get_score(
         throw std::invalid_argument(
             "services.statistics.score requires a valid GameId<score>" );
     }
+    sol::state_view state( lua );
+    if( world == nullptr || world->stats() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Statistics require an active world" } );
+    }
     const score &entry =
         string_id<score>(
             id.value() ).obj();
     const std::unordered_set <
     string_id<score >> valid_ids =
-                        valid_score_ids();
-    sol::state_view state( lua );
+                        valid_score_ids( world );
     return make_game_value_result(
                state, sol::make_object(
                    state,
                    snapshot_score(
-                       state, entry,
+                       state, world, entry,
                        valid_ids ) ) );
 }
 
@@ -668,7 +693,8 @@ sol::table get_score(
 
 void install_statistics_api(
     sol::table &services,
-    std::function<void()> require_read )
+    std::function<void()> require_read,
+    std::function<ccb::sim::WorldRuntime *()> world_runtime )
 {
     sol::state_view lua(
         services.lua_state() );
@@ -692,19 +718,19 @@ void install_statistics_api(
     } );
     statistics.set_function(
         "values",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
         return list_statistic_values(
-                   state, options );
+                   state, world_runtime ? world_runtime() : nullptr, options );
     } );
     statistics.set_function(
         "value",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const script_game_id & id ) {
         require_read();
         return get_statistic_value(
-                   state, id );
+                   state, world_runtime ? world_runtime() : nullptr, id );
     } );
     statistics.set_function(
         "transformations",
@@ -716,45 +742,45 @@ void install_statistics_api(
     } );
     statistics.set_function(
         "transformation",
-        [require_read]( sol::this_state state,
-                        const script_game_id & id,
+        [require_read, world_runtime]( sol::this_state state,
+                         const script_game_id & id,
     const sol::optional<sol::table> &options ) {
         require_read();
         return get_transformation(
-                   state, id, options );
+                   state, world_runtime ? world_runtime() : nullptr, id, options );
     } );
     statistics.set_function(
         "event_types",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
         return list_event_types(
-                   state, options );
+                   state, world_runtime ? world_runtime() : nullptr, options );
     } );
     statistics.set_function(
         "event",
-        [require_read]( sol::this_state state,
-                        const std::string & name,
+        [require_read, world_runtime]( sol::this_state state,
+                         const std::string & name,
     const sol::optional<sol::table> &options ) {
         require_read();
         return get_event_history(
-                   state, name, options );
+                   state, world_runtime ? world_runtime() : nullptr, name, options );
     } );
     statistics.set_function(
         "scores",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
         return list_scores(
-                   state, options );
+                   state, world_runtime ? world_runtime() : nullptr, options );
     } );
     statistics.set_function(
         "score",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const script_game_id & id ) {
         require_read();
         return get_score(
-                   state, id );
+                   state, world_runtime ? world_runtime() : nullptr, id );
     } );
     services["statistics"] =
         std::move( statistics );

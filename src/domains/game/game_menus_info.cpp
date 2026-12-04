@@ -164,7 +164,9 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
     };
     std::vector<npc_menu_entry> entries;
 #ifdef MP_ENABLED
-    if( !cata_mp::is_partner_npc( who.getID() ) ) {
+    const ccb::sim::WorldRuntime *const world = u.world();
+    const bool partner_npc = world != nullptr && cata_mp::is_partner_npc( *world, who.getID() );
+    if( !partner_npc ) {
 #endif
         entries.push_back( { npc_choice_talk, true, 't', "talk", _( "Talk" ) } );
 #ifdef MP_ENABLED
@@ -173,19 +175,19 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
     entries.push_back( { npc_choice_swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
     entries.push_back( { npc_choice_push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), 'p', "push", _( "Push away" ) } );
 #ifdef MP_ENABLED
-    if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
-        cata_mp::is_partner_npc( who.getID() ) &&
-        cata_mp::is_partner_in_wait_activity( who.getID() ) ) {
+    const bool mp_active = world != nullptr &&
+                           ( cata_mp::is_client_mode( *world->multiplayer_session() ) ||
+                             cata_mp::is_hosting( *world->multiplayer_session() ) );
+    if( mp_active && partner_npc &&
+        cata_mp::is_partner_in_wait_activity( *world, who.getID() ) ) {
         entries.push_back( { npc_choice_tap_shoulder, true, 't', "tap_shoulder", _( "Tap on shoulder" ) } );
     }
-    if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
-        cata_mp::is_partner_npc( who.getID() ) &&
-        cata_mp::partner_activity_accepts_help( who.getID() ) &&
+    if( mp_active && partner_npc &&
+        cata_mp::partner_activity_accepts_help( *world, who.getID() ) &&
         !u.mind().activity ) {
         entries.push_back( { npc_choice_help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
     }
-    if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
-        cata_mp::is_partner_npc( who.getID() ) ) {
+    if( mp_active && partner_npc ) {
         entries.push_back( { npc_choice_pass_item, true, 'g', "pass_item", _( "Pass item" ) } );
         entries.push_back( { npc_choice_high_five, true, 'f', "high_five", _( "High five" ) } );
     }
@@ -194,8 +196,7 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
     entries.push_back( { npc_choice_examine_status, true, 'e', "examine_status", _( "Examine status" ) } );
     entries.push_back( { npc_choice_use_item, true, 'i', "use_item", _( "Use item on" ) } );
 #ifdef MP_ENABLED
-    const bool partner = cata_mp::is_partner_npc( who.getID() );
-    if( !partner ) {
+    if( !partner_npc ) {
 #endif
         entries.push_back( { npc_choice_sort_armor, true, 'r', "sort_armor", _( "Sort armor" ) } );
         entries.push_back( { npc_choice_attack, true, 'a', "attack", _( "Attack" ) } );
@@ -221,7 +222,9 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
 {
     avatar &u = gm.sim_world().u;
 #ifdef MP_ENABLED
-    const bool mp_partner = cata_mp::is_client_mode() && cata_mp::is_partner_npc( who.getID() );
+    cata_mp::world_session &session = gm.multiplayer_session();
+    const bool mp_partner = cata_mp::is_client_mode( session ) &&
+                            cata_mp::is_partner_npc( gm.runtime(), who.getID() );
 #endif
     if( choice == npc_choice_swap_pos ) {
         if( !gm.prompt_dangerous_tile( who.pos_bub() ) ) {
@@ -233,8 +236,9 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
 #ifdef MP_ENABLED
             if( mp_partner ) {
                 ccb::sim::messages::push( u.world(),  _( "You swap places with %s." ), who.get_name() );
-                cata_mp::client_send( cata_mp::client_partner_action( "swap_with_partner", who.getID() ) );
-                cata_mp::client_mark_action_sent();
+                cata_mp::client_send( session,
+                                      cata_mp::client_partner_action( gm.runtime(), "swap_with_partner", who.getID() ) );
+                cata_mp::client_mark_action_sent( session );
                 u.mod_moves( -200 );
             } else {
 #endif
@@ -242,8 +246,8 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
                 gm.swap_critters( u, who );
                 u.mod_moves( -200 );
 #ifdef MP_ENABLED
-                if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
-                    cata_mp::mark_partner_swap_pending( who.getID() );
+                if( cata_mp::is_hosting( session ) && cata_mp::is_partner_npc( gm.runtime(), who.getID() ) ) {
+                    cata_mp::mark_partner_swap_pending( gm.runtime(), who.getID() );
                 }
             }
 #endif
@@ -264,8 +268,9 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
 #ifdef MP_ENABLED
     if( mp_partner ) {
         ccb::sim::messages::push( u.world(),  _( "You push %s." ), who.get_name() );
-        cata_mp::client_send( cata_mp::client_partner_action( "push_partner", who.getID() ) );
-        cata_mp::client_mark_action_sent();
+        cata_mp::client_send( session,
+                              cata_mp::client_partner_action( gm.runtime(), "push_partner", who.getID() ) );
+        cata_mp::client_mark_action_sent( session );
         u.mod_moves( -20 );
     } else {
 #endif
@@ -275,8 +280,8 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
         if( oldpos != who.pos_bub() ) {
             ccb::sim::messages::push( u.world(),  _( "%s moves out of the way." ), who.get_name() );
 #ifdef MP_ENABLED
-            if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
-                cata_mp::mark_partner_push_pending( who.getID() );
+            if( cata_mp::is_hosting( session ) && cata_mp::is_partner_npc( gm.runtime(), who.getID() ) ) {
+                cata_mp::mark_partner_push_pending( gm.runtime(), who.getID() );
             }
 #endif
         } else {
@@ -352,8 +357,8 @@ void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
     } else if( choice == npc_choice_attack ) {
         if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_attack",
                 _( "You may be attacked!  Proceed?" ) ) ) {
-            if( cata_mp::is_client_mode() ) {
-                cata_mp::client_request_melee( who.pos_bub(), cata_mp::melee_action::strike );
+            if( u.world() != nullptr && cata_mp::is_client_mode( *u.world()->multiplayer_session() ) ) {
+                cata_mp::client_request_melee( *u.world(), who.pos_bub(), cata_mp::melee_action::strike );
             } else {
                 u.melee_attack( who, true );
                 who.on_attacked( u );
@@ -395,8 +400,8 @@ bool game::npc_menu( npc &who )
     const int choice = ccb::sim::prompts::choose_gameplay_menu(
                            "game::npc_menu", cfg, options );
 #ifdef MP_ENABLED
-    const bool mp_partner = cata_mp::is_client_mode() &&
-                            cata_mp::is_partner_npc( who.getID() );
+    const bool mp_partner = cata_mp::is_client_mode( multiplayer_session() ) &&
+                            cata_mp::is_partner_npc( runtime(), who.getID() );
 #endif
     if( choice == npc_choice_talk ) {
         sim_world().u.talk_to( talker::create( who ) );
@@ -406,10 +411,12 @@ bool game::npc_menu( npc &who )
 #ifdef MP_ENABLED
         if( mp_partner ) {
             ccb::sim::messages::push( who.world(),  _( "You tap %s on the shoulder." ), who.get_name() );
-            cata_mp::client_send( cata_mp::client_partner_action( "tap_partner", who.getID() ) );
-            cata_mp::client_mark_action_sent();
+            cata_mp::client_send( multiplayer_session(),
+                                  cata_mp::client_partner_action( runtime(), "tap_partner", who.getID() ) );
+            cata_mp::client_mark_action_sent( multiplayer_session() );
             sim_world().u.mod_moves( -10 );
-        } else if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
+        } else if( cata_mp::is_hosting( multiplayer_session() ) &&
+                   cata_mp::is_partner_npc( runtime(), who.getID() ) ) {
             const std::string name = who.get_name();
             if( cata_mp::tap_waiting_partner( sim_world().u, who ) ) {
                 ccb::sim::messages::push( who.world(),  _( "You tap %s on the shoulder." ), name );
@@ -419,18 +426,18 @@ bool game::npc_menu( npc &who )
 #endif
     } else if( choice == npc_choice_help_with_task ) {
 #ifdef MP_ENABLED
-        if( cata_mp::start_helping_partner( who.getID() ) ) {
+        if( cata_mp::start_helping_partner( runtime(), who.getID() ) ) {
             ccb::sim::messages::push( who.world(),  m_info, _( "You join %s to help with their task." ),
                                       who.identity().name );
         }
 #endif
     } else if( choice == npc_choice_pass_item ) {
 #ifdef MP_ENABLED
-        cata_mp::mp_handle_pass_item( who.getID() );
+        cata_mp::mp_handle_pass_item( runtime(), who.getID() );
 #endif
     } else if( choice == npc_choice_high_five ) {
 #ifdef MP_ENABLED
-        cata_mp::mp_high_five( who.getID() );
+        cata_mp::mp_high_five( runtime(), who.getID() );
 #endif
     } else if( choice == npc_choice_use_item ) {
         return handle_npc_menu_use_item( sim_world().u, who );
@@ -461,16 +468,18 @@ ccb::internal::game_split::collect_climb_down_options( Character &you,
         const tripoint_bub_ms &examp )
 {
     std::vector<ccb::internal::game_split::climb_down_option_entry> entries;
-    map &here = ( you.world() != nullptr &&
-                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world = you.world();
+    if( world == nullptr ) {
+        return entries;
+    }
+    map &here = world->active_map_context() != nullptr ? world->current_map() :
+                *world->primary_map();
 
     if( !ccb::domains::maps::valid_move( here,  you.pos_bub(), examp, false, true ) ) {
         return entries;
     }
 
-    const climbing_aid::fall_scan fall( *( here.world() != nullptr ? here.world() : &g->runtime() ),
-                                        examp );
+    const climbing_aid::fall_scan fall( *world, examp );
     add_msg_debug( debugmode::DF_IEXAMINE, "Ledge height %d", fall.height );
     if( fall.height == 0 ) {
         you.add_msg_if_player( _( "You can't climb down there." ) );

@@ -125,6 +125,7 @@ using ccb::internal::crafting_split::craft_note_reservation_pause;
 using ccb::internal::crafting_split::craft_refresh_reservation_lease;
 using ccb::internal::crafting_split::env_check_result;
 using ccb::internal::crafting_split::finalize_passive_craft;
+using ccb::internal::crafting_split::fire_step_complete_distraction;
 using ccb::internal::crafting_split::place_craft_or_disassembly;
 using ccb::internal::crafting_split::release_step_resources;
 using ccb::internal::crafting_split::reserve_step_resources;
@@ -175,7 +176,7 @@ static bool recipe_result_is_liquid( const recipe &rec )
 
 // Clear passive timing and wakeups so nothing re-arms the step; the craft holds
 // at full progress until the player collects it via an explicit continue/activate.
-static void park_craft_for_collection( item &craft )
+static void park_craft_for_collection( ccb::sim::WorldRuntime *rt, item &craft )
 {
     release_step_resources( craft );
     ccb::domains::items::set_awaiting_collection( craft,  true );
@@ -189,10 +190,13 @@ static void park_craft_for_collection( item &craft )
     ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
     ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
     ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
-    g->runtime().item_wakeups()->cancel_all( craft.uid().get_value() );
+    if( rt != nullptr ) {
+        rt->item_wakeups()->cancel_all( craft.uid().get_value() );
+    }
 }
 
-void craft_actualize_ready( item &craft, time_point now, const item_location &loc )
+void craft_actualize_ready( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                            const item_location &loc )
 {
     if( ccb::domains::items::get_ready_at( craft ) == calendar::before_time_starts ) {
         return;
@@ -206,7 +210,12 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         return;
     }
     const recipe_step &step = rec.steps()[step_idx];
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    if( rt == nullptr ) {
+        rt = loc.world();
+    }
+    if( rt == nullptr ) {
+        return;
+    }
     // Recipe-edit migration: stale passive state on what is now an active step
     // would otherwise advance/finalize the wrong step.  Clear and bail.
     if( step.attention != step_attention::unattended ) {
@@ -232,7 +241,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     // overdue fail must short-circuit instead of advancing the step.
     if( ccb::domains::items::get_fail_at( craft ) != calendar::before_time_starts &&
         now >= ccb::domains::items::get_fail_at( craft ) ) {
-        craft_actualize_fail( craft, now, loc );
+        craft_actualize_fail( rt, craft, now, loc );
         return;
     }
 
@@ -240,25 +249,25 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     const bool was_paused = ccb::domains::items::get_pause_started_at( craft ) != calendar::before_time_starts;
     // The gate treats a bound group as covered, which is only sound once that binding
     // has been checked this tick; otherwise a lost provider completes the step.
-    const acquire_outcome ready_reservation = reserve_step_resources( craft, loc, now );
+    const acquire_outcome ready_reservation = reserve_step_resources( rt, craft, loc, now );
     if( ready_reservation != acquire_outcome::ok ) {
         craft_note_reservation_pause( rt, craft, ready_reservation );
-        craft_enter_env_pause( craft, now, loc );
+        craft_enter_env_pause( rt, craft, now, loc );
         return;
     }
 
-    const env_check_result env_result = craft_check_env_step( craft, now, loc );
+    const env_check_result env_result = craft_check_env_step( rt, craft, now, loc );
     if( env_result == env_check_result::paused ) {
         return;
     }
 
     // Verify before debit so a rejected closure does not burn charges first.
-    Character *consumer = resolve_consume_crafter( craft, loc );
+    Character *consumer = resolve_consume_crafter( rt, craft, loc );
     if( consumer != nullptr ) {
-        const step_source_context src = resolve_step_source( craft, loc );
+        const step_source_context src = resolve_step_source( rt, craft, loc );
         if( !ccb::domains::character::verify_step_tools( *(consumer),  craft, step_idx, src.origin, src.radius,
                                           /*pin_to_map=*/src.present_char == nullptr, !was_paused ) ) {
-            craft_enter_env_pause( craft, now, loc );
+            craft_enter_env_pause( rt, craft, now, loc );
             return;
         }
     }
@@ -269,7 +278,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     // for missing charges must not clear while the charges are still short.
     if( consumer != nullptr ) {
         if( !ccb::domains::character::craft_consume_passive_step_tools( *(consumer),  craft, now, loc, !was_paused ) ) {
-            craft_enter_env_pause( craft, now, loc );
+            craft_enter_env_pause( rt, craft, now, loc );
             return;
         }
     }
@@ -290,26 +299,26 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
 
     if( was_last_step ) {
         if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination ) {
-            park_craft_for_collection( craft );
-            fire_step_complete_distraction( completion_msg, flavor_msg, loc );
+            park_craft_for_collection( rt, craft );
+            fire_step_complete_distraction( rt, completion_msg, flavor_msg, loc );
             return;
         }
-        const bool was_on_craft = activity_targets_loc( g->runtime().u(), loc );
+        const bool was_on_craft = activity_targets_loc( rt->u(), loc );
         // A liquid result has no non-interactive home: auto-finalizing pops a pour
         // prompt while the player is away.  Park for explicit collection.  NPCs
         // finalize silently (handle_npc_liquid).
         const bool crafter_is_avatar = ccb::domains::items::get_crafter_id( craft ) ==
-                                       g->runtime().u().getID();
+                                       rt->u().getID();
         if( crafter_is_avatar && recipe_result_is_liquid( rec ) ) {
-            park_craft_for_collection( craft );
+            park_craft_for_collection( rt, craft );
             if( !was_on_craft ) {
-                fire_step_complete_distraction( completion_msg, flavor_msg, loc );
+                fire_step_complete_distraction( rt, completion_msg, flavor_msg, loc );
             }
             return;
         }
-        finalize_passive_craft( craft, loc );
+        finalize_passive_craft( rt, craft, loc );
         if( !was_on_craft ) {
-            fire_step_complete_distraction( completion_msg, flavor_msg, loc );
+            fire_step_complete_distraction( rt, completion_msg, flavor_msg, loc );
         }
         return;
     }
@@ -324,16 +333,16 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
                                  rec.steps()[next_idx].attention == step_attention::unattended;
     Character *next_crafter = nullptr;
     if( next_is_passive ) {
-        next_crafter = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
+        next_crafter = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
         if( next_crafter == nullptr && !ccb::domains::items::get_crafter_id( craft ).is_valid() ) {
             // A craft with no crafter recorded can only be the avatar's.
-            next_crafter = &g->runtime().u();
+            next_crafter = &rt->u();
             ccb::domains::items::set_crafter_id( craft,  next_crafter->getID() );
         }
         if( next_crafter == nullptr ) {
             // An NPC crafter outside the bubble: poll until they are reachable.
             ccb::domains::items::set_ready_at( craft,  now + 1_minutes );
-            g->runtime().item_wakeups()->rebuild_for_item( loc );
+            rt->item_wakeups()->rebuild_for_item( loc );
             return;
         }
     }
@@ -341,8 +350,33 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     if( next_is_passive ) {
         craft_stamp_passive_entry( craft, *next_crafter, step_end, loc );
     } else {
-        g->runtime().item_wakeups()->rebuild_for_item( loc );
-        fire_step_complete_distraction( completion_msg, flavor_msg, loc );
+        rt->item_wakeups()->rebuild_for_item( loc );
+        fire_step_complete_distraction( rt, completion_msg, flavor_msg, loc );
+    }
+}
+
+void craft_actualize_scheduled( ccb::sim::WorldRuntime *rt, item &craft, item_wakeup_kind kind,
+                                time_point now, const item_location &loc )
+{
+    if( !craft.is_craft() ||
+        ccb::domains::items::get_craft_results( craft ).stage != craft_completion_stage::not_started ) {
+        return;
+    }
+    switch( kind ) {
+        case item_wakeup_kind::alarm:
+            craft_actualize_alarm( rt, craft, now, loc );
+            return;
+        case item_wakeup_kind::env_check:
+            craft_actualize_env( rt, craft, now, loc );
+            return;
+        case item_wakeup_kind::ready_check:
+            craft_actualize_ready( rt, craft, now, loc );
+            return;
+        case item_wakeup_kind::fail_check:
+            craft_actualize_fail( rt, craft, now, loc );
+            return;
+        case item_wakeup_kind::last:
+            return;
     }
 }
 
@@ -353,6 +387,8 @@ void craft_resolve_overdue_passive( item &craft, time_point now, item_location &
     if( !craft.is_craft() ) {
         return;
     }
+    ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
     // Each iteration either advances the step (and the ready handler chains
     // the next unattended step inline) or terminates.  Bounded by step count.
     const int max_iters = static_cast < int >( ccb::domains::items::get_making( craft ).steps().size() ) + 1;
@@ -367,7 +403,8 @@ void craft_resolve_overdue_passive( item &craft, time_point now, item_location &
         if( now < ccb::domains::items::get_ready_at( *(cur) ) ) {
             return;
         }
-        craft_actualize_scheduled( *cur, item_wakeup_kind::ready_check, now, loc );
+        ccb::internal::crafting_split::craft_actualize_scheduled( rt, *cur, item_wakeup_kind::ready_check,
+                now, loc );
         // Terminal step finalization removes the craft via complete_craft.
         cur = loc.get_item();
         if( cur == nullptr ) {
@@ -383,7 +420,9 @@ void craft_collect_finalized( item_location &loc )
         return;
     }
     ccb::domains::items::set_awaiting_collection( *(craft),  false );
-    finalize_passive_craft( *craft, loc );
+    ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    finalize_passive_craft( rt, *craft, loc );
 }
 
 void craft_stamp_passive_entry( item &craft, const Character &crafter, time_point now,
@@ -458,7 +497,8 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     // schedules a poll past completion.
     // Before the entry debit, which is irreversible: a step whose provider was already
     // taken would otherwise spend charges and pause immediately.
-    const acquire_outcome reservation_result = reserve_step_resources( craft, loc, now );
+    ccb::sim::WorldRuntime *const rt = crafter.world();
+    const acquire_outcome reservation_result = reserve_step_resources( rt, craft, loc, now );
 
     // After acquiring, since the condition reads the bindings.
     if( step_wants_env_poll( craft, cur_step, idx ) ) {
@@ -495,19 +535,23 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     ccb::domains::items::set_passive_start_counter( craft,  start_counter );
     ccb::domains::items::set_passive_end_counter( craft,  end_counter );
     if( reservation_result != acquire_outcome::ok ) {
-        craft_note_reservation_pause( crafter.world(), craft, reservation_result );
-        craft_enter_env_pause( craft, now, loc );
-        g->runtime().item_wakeups()->rebuild_for_item( loc );
+        craft_note_reservation_pause( rt, craft, reservation_result );
+        craft_enter_env_pause( rt, craft, now, loc );
+        if( rt != nullptr ) {
+            rt->item_wakeups()->rebuild_for_item( loc );
+        }
         return;
     }
     // Drain the entry (bucket 0) charges now so a passive step pays its entry
     // debit like an active one.  A shortfall pauses the step.
-    if( Character *consumer = resolve_consume_crafter( craft, loc ) ) {
+    if( Character *consumer = resolve_consume_crafter( rt, craft, loc ) ) {
         if( !ccb::domains::character::craft_consume_passive_step_tools( *(consumer),  craft, now, loc ) ) {
-            craft_enter_env_pause( craft, now, loc );
+            craft_enter_env_pause( rt, craft, now, loc );
         }
     }
-    g->runtime().item_wakeups()->rebuild_for_item( loc );
+    if( rt != nullptr ) {
+        rt->item_wakeups()->rebuild_for_item( loc );
+    }
 }
 
 void craft_apply_resume_replan( item_location &loc )
@@ -548,32 +592,19 @@ void craft_apply_resume_replan( item_location &loc )
         ccb::domains::items::set_alarm_at( *(craft),  calendar::before_time_starts );
         ccb::domains::items::set_saved_alarm_at( *(craft),  calendar::before_time_starts );
     }
-    g->runtime().item_wakeups()->rebuild_for_item( loc );
+    ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    if( rt != nullptr ) {
+        rt->item_wakeups()->rebuild_for_item( loc );
+    }
 }
 
 void craft_actualize_scheduled( item &craft, item_wakeup_kind kind, time_point now,
                                 const item_location &loc )
 {
-    if( !craft.is_craft() ||
-        ccb::domains::items::get_craft_results( craft ).stage != craft_completion_stage::not_started ) {
-        return;
-    }
-    switch( kind ) {
-        case item_wakeup_kind::alarm:
-            craft_actualize_alarm( craft, now, loc );
-            return;
-        case item_wakeup_kind::env_check:
-            craft_actualize_env( craft, now, loc );
-            return;
-        case item_wakeup_kind::ready_check:
-            craft_actualize_ready( craft, now, loc );
-            return;
-        case item_wakeup_kind::fail_check:
-            craft_actualize_fail( craft, now, loc );
-            return;
-        case item_wakeup_kind::last:
-            return;
-    }
+    ccb::sim::WorldRuntime *const rt = loc.world() != nullptr ? loc.world() :
+                                       ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    ccb::internal::crafting_split::craft_actualize_scheduled( rt, craft, kind, now, loc );
 }
 
 void ccb::domains::character::start_craft( Character &char_self,  craft_command &command, const std::optional < tripoint_bub_ms > &loc,
@@ -612,8 +643,8 @@ void ccb::domains::character::start_craft( Character &char_self,  craft_command 
         return;
     }
 
-    if( ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-          ( g != nullptr && &char_self == &g->runtime().player() ) ) || command.is_owned_start() ) {
+    if( ( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) ||
+        command.is_owned_start() ) {
         char_self.assign_activity( craft_activity_actor( craft_in_world, command.is_long(),
                                                command.is_owned_start() ? (&char_self) : nullptr ) );
     } else {

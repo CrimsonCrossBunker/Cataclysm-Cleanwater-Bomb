@@ -138,6 +138,7 @@ std::function<bool( const item & )> basic_item_filter( std::string filter )
         // by book skill
         case 's':
             return [filter]( const item & i ) {
+                // WAVE2-CROSS-SHARD
                 if( g->runtime().u().has_identified( i.typeId() ) ) {
                     return lcmatch( ccb::domains::items::get_book_skill( i ), filter );
                 }

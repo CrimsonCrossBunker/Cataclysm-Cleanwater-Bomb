@@ -26,9 +26,9 @@ extern "C" {
 #include <vector>
 
 #include "coordinates.h"
-#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
+#include "sim/world/world_runtime.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
@@ -258,7 +258,8 @@ sol::table spawn_legacy_group(
     apply_legacy_settings(
         created, settings,
         std::string( api_name ) );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     mongroup *inserted = omb != nullptr
                          ? omb->add_mongroup_existing(
                              created )
@@ -344,7 +345,8 @@ sol::table remove_legacy_group(
                            state, *resolved,
                            runtime_generation,
                            world_generation );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const bool removed = omb != nullptr &&
                          omb->remove_mongroup_existing(
                              token.native_position(), resolved );
@@ -365,6 +367,7 @@ sol::table remove_legacy_group(
 
 sol::table horde_summary(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position )
 {
     constexpr std::string_view api_name =
@@ -375,13 +378,13 @@ sol::table horde_summary(
     horde_query_options entity_options;
     const entity_scan entities =
         scan_entities(
-            native_position, entity_options,
+            world, native_position, entity_options,
             std::string( api_name ) );
     horde_query_options legacy_options;
     legacy_options.horde_only = true;
     const legacy_scan legacy =
         scan_legacy_groups(
-            native_position, legacy_options,
+            world, native_position, legacy_options,
             std::string( api_name ) );
 
     std::size_t active = 0;

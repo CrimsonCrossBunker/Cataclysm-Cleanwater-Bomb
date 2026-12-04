@@ -20,9 +20,8 @@ int detail::get_current_language_version()
 
 #if defined(LOCALIZE)
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "init.h"
 #include "options.h"
-#include "game.h"
-#include "sim/world/world_runtime.h"
 #include "system_locale.h"
 
 std::string select_language( const options_manager &opts )
@@ -80,7 +79,7 @@ std::string locale_dir()
 void set_language_from_options()
 {
 #if defined(LOCALIZE)
-    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
     const std::string system_lang = SystemLocale::Language( opts ).value_or( "en" );
     const std::string configured_lang = opts != nullptr ?
                                         opts->get_option( "USE_LANG" ).value_as<std::string>() :

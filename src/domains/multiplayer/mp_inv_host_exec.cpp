@@ -36,6 +36,7 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -234,7 +235,9 @@ bool dispatch_inventory_activity_operation( Character &who, map &here, const Jso
             for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
                 state.changed_tiles.emplace_back( coord.x, coord.y, coord.z );
             }
-            publish_mutation_log( *( who.world() != nullptr ? who.world() : &g->runtime() ), action_log );
+            if( ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world() ) {
+                publish_mutation_log( *world, action_log );
+            }
         }
     }
     return true;
@@ -253,10 +256,12 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
     out.member( "type", "inventory_activity_result" );
     out.member( "request", sequence );
     if( zone_editor_requested ) {
-        out.member( "zone_actions", zone_action_menu );
-        out.member( "zone_editor" );
-        zone_edit_session( who, *( ( who.world() != nullptr ? who.world() :
-                                     &g->runtime() )->zones() ) ).write_view( out );
+        ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+        if( world != nullptr && world->zones() != nullptr ) {
+            out.member( "zone_actions", zone_action_menu );
+            out.member( "zone_editor" );
+            zone_edit_session( who, *world->zones() ).write_view( out );
+        }
     }
     if( vertical_prompt ) {
         out.member( "vertical_prompt", *vertical_prompt );

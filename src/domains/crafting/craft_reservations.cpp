@@ -40,7 +40,9 @@
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "disassembly.h"
 #include "dialogue.h"
 #include "enum_traits.h"
@@ -384,8 +386,8 @@ static bool compute_binding_coverage(
 }
 
 // Validate every established binding, then bind any group not yet covered.  Idempotent.
-acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
-                                        time_point now )
+acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
+                                        const item_location &loc, time_point now )
 {
     if( !craft.is_craft() ) {
         return acquire_outcome::ok;
@@ -410,8 +412,15 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
         return acquire_outcome::ok;
     }
 
-    const step_source_context src = resolve_step_source( craft, loc );
-    const std::vector<provider_candidate> admitted = enumerate_admitted_providers( src );
+    if( rt == nullptr ) {
+        rt = loc.world();
+    }
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return acquire_outcome::provider_lost;
+    }
+    map &here = rt->current_map();
+    const step_source_context src = resolve_step_source( rt, craft, loc );
+    const std::vector<provider_candidate> admitted = enumerate_admitted_providers( here, src );
 
     ccb::sim::items::InventoryTransaction tx;
     tx.add_precheck( "established_bindings", [&]() {
@@ -449,8 +458,9 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     ctx.bindable = &bindable;
     ctx.classes = &classes;
     ctx.requests = &requests;
-    ctx.pool_feasible = [&craft, &src, &available]( const std::vector<craft_reservation::binding> &selected ) {
-        return charged_pool_feasible_without( craft, src, available, selected );
+    ctx.pool_feasible = [&here, &craft, &src, &available](
+    const std::vector<craft_reservation::binding> &selected ) {
+        return charged_pool_feasible_without( here, craft, src, available, selected );
     };
     for( const auto &[group, count] : needed ) {
         const int have = covered.count( group ) > 0 ? covered.at( group ) : 0;
@@ -518,9 +528,16 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     return acquire_outcome::ok;
 }
 
-void craft_actualize_alarm( item &craft, time_point now, const item_location &loc )
+void craft_actualize_alarm( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                            const item_location &loc )
 {
     if( ccb::domains::items::get_alarm_at( craft ) == calendar::before_time_starts ) {
+        return;
+    }
+    if( rt == nullptr ) {
+        rt = loc.world();
+    }
+    if( rt == nullptr ) {
         return;
     }
     // Same-turn collision: ready_check fires next in (kind, when, uid) order
@@ -528,7 +545,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
     if( ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts
         && now >= ccb::domains::items::get_ready_at( craft ) ) {
         ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
-        g->runtime().item_wakeups()->rebuild_for_item( loc );
+        rt->item_wakeups()->rebuild_for_item( loc );
         return;
     }
     ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
@@ -540,24 +557,25 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
                                   : string_format( _( "%s is ready." ), rec.result_name() );
     const std::string alarm_msg = string_format( _( "Your timer goes off: %s" ), ready_msg );
 
-    avatar &u = g->runtime().u();
+    avatar &u = rt->u();
     if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination && ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
-        Character *owner = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
-        sounds::sound( owner ? owner->pos_bub() : loc.pos_bub( g->runtime().current_map() ), 16,
-                       sounds::sound_t::alarm,
+        Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
+        const tripoint_bub_ms sound_pos = owner ? owner->pos_bub() :
+                                          ( rt->active_map_context() != nullptr ? loc.pos_bub( rt->current_map() ) : u.pos_bub() );
+        sounds::sound( sound_pos, 16, sounds::sound_t::alarm,
                        _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
         cata_mp::notify_craft_owner( ccb::domains::items::get_crafter_id( craft ), alarm_msg, true );
-        g->runtime().item_wakeups()->rebuild_for_item( loc );
+        rt->item_wakeups()->rebuild_for_item( loc );
         return;
     }
     sounds::sound( u.pos_bub(), 16, sounds::sound_t::alarm,
                    _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
     if( !u.mind().activity.id().is_null() ) {
-        g->cancel_activity_or_ignore_query( distraction_type::noise, alarm_msg );
+        ccb::domains::game::cancel_activity_or_ignore_query( *rt, distraction_type::noise, alarm_msg );
     } else if( !u.has_destination() ) {
         ccb::sim::messages::push( u.world(),  m_info, alarm_msg );
     }
-    g->runtime().item_wakeups()->rebuild_for_item( loc );
+    rt->item_wakeups()->rebuild_for_item( loc );
 }
 
 } // namespace ccb::internal::crafting_split
@@ -586,7 +604,12 @@ void craft_relocated( const item_location &landed )
         return;
     }
 
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime *const rt_ptr = landed.world() != nullptr ? landed.world() :
+                                           ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+    if( rt_ptr == nullptr ) {
+        return;
+    }
+    ccb::sim::WorldRuntime &rt = *rt_ptr;
     for( item *craft : crafts ) {
         const item_location craft_loc = craft == root.get_item()
                                         ? root
@@ -608,16 +631,22 @@ void craft_relocated( const item_location &landed )
 
 bool craft_available_to( const Character &who, const item_location &workpiece )
 {
+    if( who.world() == nullptr ) {
+        return true;
+    }
+    const ccb::sim::WorldRuntime &rt = *who.world();
     const auto occupied = [&]( const Character & other ) {
         return other.getID() != who.getID() &&
                ccb::internal::crafting_split::activity_targets_loc( other, workpiece );
     };
-    if( occupied( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+    if( occupied( rt.u() ) ) {
         return false;
     }
-    for( const npc &other : g->all_npcs() ) {
-        if( occupied( other ) ) {
-            return false;
+    if( rt.creatures() != nullptr ) {
+        for( const npc &other : rt.creatures()->all_npcs() ) {
+            if( occupied( other ) ) {
+                return false;
+            }
         }
     }
     return true;

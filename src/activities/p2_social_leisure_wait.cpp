@@ -4,10 +4,12 @@
 #include <cmath>
 #include <functional>
 #include <queue>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "bodypart.h"
 #include "character_id.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -66,10 +68,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -124,9 +126,10 @@ void tree_communion_activity_actor::do_turn( player_activity &act, Character &wh
         // FIXME: this is terrible and should be a property instead of a name check...
         return ter.obj().is_wooded() || ter.obj().get_name( om_vision_level::full ) == _( "field" );
     };
-    overmapbuffer &omb = ( who.world() && who.world()->overmaps() )
-                         ? *who.world()->overmaps()
-                         : *g->runtime().overmaps();
+    if( who.world() == nullptr || who.world()->overmaps() == nullptr ) {
+        return;
+    }
+    overmapbuffer &omb = *who.world()->overmaps();
     while( !q.empty() ) {
         tripoint_abs_omt tpt = q.front();
         if( omb.reveal( tpt, 3, filter ) ) {
@@ -193,9 +196,9 @@ void socialize_activity_actor::start( player_activity &act, Character & )
 
 void socialize_activity_actor::finish( player_activity &act, Character &who )
 {
-    if( who.world() != nullptr ? &who == &who.world()->player() :
-        ( g != nullptr && &who == &g->runtime().player() ) ) {
-        npc *valid_socialize_partner = g->critter_by_id<npc>( socialize_partner );
+    if( who.world() != nullptr && &who == who.world()->primary_character() ) {
+        npc *valid_socialize_partner = who.world()->creatures() != nullptr ?
+                                       who.world()->creatures()->critter_by_id<npc>( socialize_partner ) : nullptr;
         if( valid_socialize_partner ) {
             if( ccb::sim::random::chance( who.world(),  3 ) ) {
                 valid_socialize_partner->say( SNIPPET.random_from_category( "npc_socialize", who.world() ).value_or(
@@ -320,7 +323,8 @@ void training_activity_actor::train_skill( Character &who, skill_id trained_skil
     const Skill &skill = trained_skill.obj();
     std::string skill_name = skill.name();
     int old_skill_level = who.get_knowledge_level( trained_skill );
-    Character *teacher_valid = g->critter_by_id<Character>( teacher );
+    Character *teacher_valid = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                               who.world()->creatures()->critter_by_id<Character>( teacher ) : nullptr;
     int teacher_quality = 0;
     if( teacher_valid ) {
         // Teacher intelligence, subject matter knowledge, and social skill matters most.
@@ -337,9 +341,10 @@ void training_activity_actor::train_skill( Character &who, skill_id trained_skil
     if( old_skill_level != new_skill_level ) {
         who.add_msg_if_player( m_good, _( "You finish training %s to level %d." ),
                                skill_name, new_skill_level );
-        ( *( who.world() != nullptr ? *who.world() :
-             g->runtime() ).events() ).send<event_type::gains_skill_level>( who.getID(), trained_skill,
-                     new_skill_level );
+        if( who.world() != nullptr && who.world()->events() != nullptr ) {
+            who.world()->events()->send<event_type::gains_skill_level>( who.getID(), trained_skill,
+                    new_skill_level );
+        }
     } else {
         who.add_msg_if_player( m_good, _( "You get some training in %s." ), skill_name );
     }
@@ -354,12 +359,12 @@ void training_activity_actor::train_proficiency( Character &who,
 
 void training_activity_actor::train_martial_art( Character &who, matype_id trained_martial_art )
 {
-    ( *( who.world() != nullptr ? *who.world() :
-         g->runtime() ).events() ).send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
+    }
     who.progression().martial_arts_data->learn_style(
         trained_martial_art,
-        who.world() != nullptr ? &who == &who.world()->player() :
-        ( g != nullptr && &who == &g->runtime().player() ),
+        who.world() != nullptr && &who == who.world()->primary_character(),
         who.world() );
 }
 
@@ -371,7 +376,8 @@ void training_activity_actor::train_spell( Character &who, spell_id trained_spel
     if( knows ) {
         spell &studying = who.progression().magic->get_spell( sp_id );
 
-        Character *teacher_valid = g->critter_by_id<Character>( teacher );
+        Character *teacher_valid = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                                   who.world()->creatures()->critter_by_id<Character>( teacher ) : nullptr;
         int expert_multiplier = 0;
         if( teacher_valid ) {
             const spell &temp_spell = teacher_valid->progression().magic->get_spell( sp_id );
@@ -393,11 +399,12 @@ void training_activity_actor::train_spell( Character &who, spell_id trained_spel
     }
 }
 
-void training_activity_actor::canceled( player_activity &act, Character & )
+void training_activity_actor::canceled( player_activity &act, Character &who )
 {
     if( teaching ) {
         for( const character_id trainee : trainees ) {
-            Character *trainee_valid = g->critter_by_id<Character>( trainee );
+            Character *trainee_valid = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                                       who.world()->creatures()->critter_by_id<Character>( trainee ) : nullptr;
             if( trainee_valid && trainee_valid->mind().activity.id() == ACT_TRAIN ) {
                 trainee_valid->cancel_activity();
             }
@@ -411,7 +418,8 @@ void training_activity_actor::do_turn( player_activity &, Character &who )
     if( teaching ) {
         bool all_students_done = true;
         for( const character_id trainee : trainees ) {
-            Character *trainee_valid = g->critter_by_id<Character>( trainee );
+            Character *trainee_valid = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                                       who.world()->creatures()->critter_by_id<Character>( trainee ) : nullptr;
             /*
             because activities handled by NPCs are not continuous like the avatar's,
             this activity check isn't useful for an avatar teaching.
@@ -445,8 +453,7 @@ void training_activity_actor::finish( player_activity &act, Character &who )
         }
     } else {
         const std::string subject_name = subject.to_string();
-        if( who.world() != nullptr ? &who == &who.world()->player() :
-            ( g != nullptr && &who == &g->runtime().player() ) ) {
+        if( who.world() != nullptr && &who == who.world()->primary_character() ) {
             ccb::sim::messages::push( who.world(),  m_good, _( "You finish teaching %s." ), subject_name );
         } else {
             ccb::sim::messages::push( who.world(),  m_good, _( "%s finishes teaching %s." ), who.disp_name(),
@@ -520,7 +527,9 @@ void generic_entertainment_activity_actor::finish( player_activity &act, Charact
 {
     if( winner_index > -1 ) {
 
-        const Character *winner_character = g->critter_by_id<Character>( entertain_players[winner_index] );
+        const Character *winner_character =
+            ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+            who.world()->creatures()->critter_by_id<Character>( entertain_players[winner_index] ) : nullptr;
         const int entertain_player_count = entertain_players.size();
         // Apply small morale bonus with diminishing returns for playing with friends
         float mod = 1.f;
@@ -709,15 +718,18 @@ std::unique_ptr<activity_actor> wait_stamina_activity_actor::deserialize( JsonVa
 
 void wait_weather_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    if( ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).weather_changed ) {
+    if( who.world() != nullptr && who.world()->weather() != nullptr &&
+        who.world()->weather()->weather_changed ) {
         finish( act, who );
     }
 }
 
 void wait_weather_activity_actor::finish( player_activity &act, Character &who )
 {
-    who.add_msg_if_player( string_format( _( "The weather changed to %s!" ),
-                                          ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).weather_id->name ) );
+    if( who.world() != nullptr && who.world()->weather() != nullptr ) {
+        who.add_msg_if_player( string_format( _( "The weather changed to %s!" ),
+                                              who.world()->weather()->weather_id->name ) );
+    }
     wait_activity_actor::finish( act, who );
 }
 
@@ -728,7 +740,10 @@ std::unique_ptr<activity_actor> wait_weather_activity_actor::deserialize( JsonVa
 
 std::vector<npc *> wait_followers_activity_actor::get_absent_followers( Character &you )
 {
-    return g->get_npcs_if( [&you]( const npc & n ) -> bool {
+    if( you.world() == nullptr || you.world()->creatures() == nullptr ) {
+        return {};
+    }
+    return you.world()->creatures()->get_npcs_if( [&you]( const npc & n ) -> bool {
         const npc_attitude att = n.get_attitude();
         return &n != &you && !cata_mp::is_player_proxy( n ) &&
         ( att == NPCATT_FOLLOW || att == NPCATT_ACTIVITY ) &&

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
 #include "effect.h"
@@ -21,9 +22,9 @@ namespace
 {
 map &target_map( const vehicle &veh )
 {
-    return ( veh.world() != nullptr && veh.world()->active_map_context() != nullptr )
-           ? veh.world()->current_map()
-           : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = veh.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -126,8 +127,9 @@ int talker_vehicle_const::get_unloaded_weight() const
 bool talker_vehicle_const::is_driven() const
 {
     //When/if npcs can drive this will need updating
-    return me_veh_const->player_in_control( target_map( *me_veh_const ),
-                                            ( me_veh_const->world() != nullptr ? me_veh_const->world()->u() : g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const wr = me_veh_const->world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    return me_veh_const->player_in_control( target_map( *me_veh_const ), wr->u() );
 }
 
 int talker_vehicle_const::get_vehicle_facing() const
@@ -197,8 +199,9 @@ bool talker_vehicle_const::is_on_rails() const
 
 bool talker_vehicle_const::is_remote_controlled() const
 {
-    return me_veh_const->remote_controlled( ( me_veh_const->world() != nullptr ?
-            me_veh_const->world()->u() : g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const wr = me_veh_const->world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    return me_veh_const->remote_controlled( wr->u() );
 }
 
 bool talker_vehicle_const::is_passenger( Character &you ) const

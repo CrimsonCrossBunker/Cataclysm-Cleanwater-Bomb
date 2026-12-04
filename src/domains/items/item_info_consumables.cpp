@@ -30,7 +30,7 @@ static const std::string flag_NO_DISPLAY( "NO_DISPLAY" );
 
 // Generates a long-form description of the freshness of the given rottable food item.
 // NB: Doesn't check for non-rottable!
-static std::string get_freshness_description( const item &food_item )
+static std::string get_freshness_description( const item &food_item, Character &player_character )
 {
     // So, skilled characters looking at food that is neither super-fresh nor about to rot
     // can guess its age as one of {quite fresh,midlife,past midlife,old soon}, and also
@@ -45,7 +45,6 @@ static std::string get_freshness_description( const item &food_item )
         time_left = shelf_life;
     }
 
-    Character &player_character = g->runtime().player();
     if( ccb::domains::items::is_fresh( food_item ) ) {
         // Fresh food is assumed to be obviously so regardless of skill.
         if( ccb::domains::character::can_estimate_rot( player_character ) ) {
@@ -100,12 +99,22 @@ static std::string get_freshness_description( const item &food_item )
 void ccb::domains::items::med_info( const item &item_self,  const item *med_item, std::vector<iteminfo> &info, const iteminfo_query *parts,
                      int batch, bool debug )
 {
+    ccb::domains::items::med_info( item_self, med_item, info, parts, batch, debug,
+                                   g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::med_info( const item &item_self,  const item *med_item, std::vector<iteminfo> &info, const iteminfo_query *parts,
+                     int batch, bool debug, const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
     const cata::value_ptr<islot_comestible> &med_com = med_item->get_comestible();
     if( med_com->quench != 0 && parts->test( iteminfo_parts::MED_QUENCH ) ) {
         info.emplace_back( "MED", _( "Quench: " ), med_com->quench );
     }
 
-    Character &player_character = g->runtime().player();
+    Character &player_character = world->player();
     if( ccb::domains::items::get_comestible_fun( *(med_item) ) != 0 && parts->test( iteminfo_parts::MED_JOY ) ) {
         info.emplace_back( "MED", _( "Enjoyability: " ),
                            ccb::domains::character::fun_for( player_character,  *med_item ).first );
@@ -241,10 +250,21 @@ void append_food_safety_info( Character &player_character, const item *food_item
 void ccb::domains::items::food_info( const item &item_self,  const item *food_item, std::vector<iteminfo> &info,
                       const iteminfo_query *parts, int batch, bool debug )
 {
+    ccb::domains::items::food_info( item_self, food_item, info, parts, batch, debug,
+                                    g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::food_info( const item &item_self,  const item *food_item, std::vector<iteminfo> &info,
+                      const iteminfo_query *parts, int batch, bool debug,
+                      const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
     nutrients min_nutr;
     nutrients max_nutr;
 
-    Character &player_character = g->runtime().player();
+    Character &player_character = world->player();
     std::string recipe_exemplar = item_self.get_var( "recipe_exemplar", std::string{} );
     if( recipe_exemplar.empty() ) {
         min_nutr = max_nutr = ccb::domains::character::compute_effective_nutrients( player_character,  *food_item );
@@ -347,13 +367,24 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
 
     insert_separation_line( info );
     append_food_safety_info( player_character, food_item, info, parts );
-    ccb::domains::items::rot_info( item_self,  food_item, info, parts, batch, debug );
+    ccb::domains::items::rot_info( item_self, food_item, info, parts, batch, debug, world );
+}
+
+void ccb::domains::items::rot_info( const item &item_self,  const item *const food_item, std::vector<iteminfo> &info,
+                     const iteminfo_query *const parts, const int batch, const bool debug )
+{
+    ccb::domains::items::rot_info( item_self, food_item, info, parts, batch, debug,
+                                   g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *const food_item, std::vector<iteminfo> &info,
-                     const iteminfo_query *const parts, const int /*batch*/, const bool /*debug*/ )
+                     const iteminfo_query *const parts, const int /*batch*/, const bool /*debug*/,
+                     const ccb::sim::WorldRuntime *world )
 {
-    Character &player_character = g->runtime().player();
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
+    Character &player_character = world->player();
 
     if( ccb::domains::items::goes_bad( *(food_item) ) && parts->test( iteminfo_parts::FOOD_ROT ) ) {
         const std::string rot_time = to_string_clipped( ccb::domains::items::get_shelf_life( *(food_item) ) );
@@ -363,7 +394,7 @@ void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *con
                                              "shelf life of <info>%s</info>." ), rot_time ) );
 
         if( !ccb::domains::items::rotten( *(food_item) ) ) {
-            info.emplace_back( "DESCRIPTION", get_freshness_description( *food_item ) );
+            info.emplace_back( "DESCRIPTION", get_freshness_description( *food_item, player_character ) );
         }
 
         if( food_item->has_flag( flag_FREEZERBURN ) && !ccb::domains::items::rotten( *(food_item) ) &&
@@ -403,8 +434,15 @@ void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *con
     }
 }
 
+void ccb::domains::items::magazine_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                          bool debug )
+{
+    ccb::domains::items::magazine_info( item_self, info, parts, batch, debug,
+                                        g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
 void ccb::domains::items::magazine_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                          bool /*debug*/ )
+                          bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( !item_self.is_magazine() || item_self.has_flag( flag_NO_RELOAD ) || item_self.is_tool() ) {
         return;
@@ -419,7 +457,7 @@ void ccb::domains::items::magazine_info( const item &item_self,  std::vector<ite
 
         for( const itype_id &gun_type_id : islot_magazine::compatible_guns[item_self.typeId()] ) {
             const itype &gun_type = gun_type_id.obj();
-            if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            if( options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                                                    "SHOW_GUN_VARIANTS" ) ) {
                 if( gun_type.variants.empty() ) {
                     compatible_guns.insert( gun_type.nname( 1 ) );
@@ -441,10 +479,10 @@ void ccb::domains::items::magazine_info( const item &item_self,  std::vector<ite
     if( parts->test( iteminfo_parts::MAGAZINE_CAPACITY ) ) {
         for( const ammotype &at : item_self.ammo_types() ) {
             const std::string fmt = string_format( n_gettext( "<num> round of %s",
-                "<num> rounds of %s", ccb::domains::items::ammo_capacity( item_self,  at ) ),
+                "<num> rounds of %s", ccb::domains::items::ammo_capacity( item_self, at, false, world ) ),
                                                    at->name() );
             info.emplace_back( "MAGAZINE", _( "Capacity: " ), fmt, iteminfo::no_flags,
-                               ccb::domains::items::ammo_capacity( item_self,  at ) );
+                               ccb::domains::items::ammo_capacity( item_self, at, false, world ) );
         }
     }
     if( parts->test( iteminfo_parts::MAGAZINE_COMPATABILITY ) ) {

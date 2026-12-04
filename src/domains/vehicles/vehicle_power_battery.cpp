@@ -219,20 +219,23 @@ units::power ccb::domains::vehicles::power_grid::total_engine_epower( const vehi
 
 units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehicle &veh_self,  map &here )
 {
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     units::power epower = 0_W;
     for( const int p : veh_self.solar_panels ) {
         const vehicle_part &vp = veh_self.parts[p];
         const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-        if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
+        if( vp.is_unavailable() || !is_sm_tile_outside( wr, here.get_abs( pos ) ) ) {
             continue;
         }
 
         epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
     }
+    if( wr == nullptr || wr->weather() == nullptr ) {
+        return 0_W;
+    }
     // Weather doesn't change much across the area of the vehicle, so just
     // sample it once.
-    weather_type_id wtype = current_weather( *( veh_self.world() != nullptr ? veh_self.world() :
-                            &g->runtime() )->weather(), veh_self.pos_abs() );
+    weather_type_id wtype = current_weather( *wr->weather(), veh_self.pos_abs() );
     const float intensity = incident_sun_irradiance( wtype,
                             calendar::now( veh_self.world() ) ) / max_sun_irradiance();
     return epower * intensity;
@@ -241,25 +244,27 @@ units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehic
 units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicle &veh_self,
         map &here )
 {
-    overmapbuffer &omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
-                         *veh_self.world()->overmaps() :
-                         ( ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
-                           *here.world()->overmaps() : *g->runtime().overmaps() );
-    const oter_id &cur_om_ter = omb.ter( veh_self.pos_abs_omt() );
-    weather_manager &weather = ( *( veh_self.world() != nullptr &&
-                                    veh_self.world()->weather() != nullptr ? veh_self.world()->weather() : g->runtime().weather() ) );
-    const w_point weatherPoint = *weather.weather_precise;
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    overmapbuffer *const omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
+                               veh_self.world()->overmaps() :
+                               ( here.world() != nullptr ? here.world()->overmaps() : nullptr );
+    weather_manager *const weather = wr != nullptr ? wr->weather() : nullptr;
+    if( omb == nullptr || weather == nullptr ) {
+        return 0_W;
+    }
+    const oter_id &cur_om_ter = omb->ter( veh_self.pos_abs_omt() );
+    const w_point weatherPoint = *weather->weather_precise;
     units::power epower = 0_W;
     for( const int p : veh_self.wind_turbines ) {
         const vehicle_part &vp = veh_self.parts[p];
         const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-        if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
+        if( vp.is_unavailable() || !is_sm_tile_outside( wr, here.get_abs( pos ) ) ) {
             continue;
         }
 
-        int windpower = get_local_windpower( weather.windspeed, cur_om_ter, here.get_abs( pos ),
-                                             weather.winddirection, false );
-        if( windpower <= ( weather.windspeed / 10.0 ) ) {
+        int windpower = get_local_windpower( weather->windspeed, cur_om_ter, here.get_abs( pos ),
+                                             weather->winddirection, false );
+        if( windpower <= ( weather->windspeed / 10.0 ) ) {
             continue;
         }
         epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp ) * windpower;
@@ -269,11 +274,12 @@ units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicl
 
 units::power ccb::domains::vehicles::power_grid::total_water_wheel_epower( const vehicle &veh_self,  map &here )
 {
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     units::power epower = 0_W;
     for( const int p : veh_self.water_wheels ) {
         const vehicle_part &vp = veh_self.parts[p];
         const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-        if( vp.is_unavailable() || !is_sm_tile_over_water( here.get_abs( pos ) ) ) {
+        if( vp.is_unavailable() || !is_sm_tile_over_water( wr, here.get_abs( pos ) ) ) {
             continue;
         }
 
@@ -431,8 +437,10 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
     units::power epower = engine_epower + ccb::domains::vehicles::power_grid::total_accessory_epower( veh_self ) + ccb::domains::vehicles::power_grid::total_alternator_epower( veh_self,  here );
 
     int delta_energy_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( veh_self,  epower, 1_turns );
-    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    const Character *const player_character = veh_self.world() != nullptr ?
+            veh_self.world()->primary_character() :
+            ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
 
     if( !veh_self.reactors.empty() ) {
         // Reactors trigger only on demand -- that is, if they can fill up a battery in the vehicle or any connected vehicles.
@@ -473,7 +481,7 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
                     // Fuel consumed in actual units of the resource
                     int fuel_consumed = reactors_output_bat / efficiency;
                     // Remainder has a chance of resulting in more fuel consumption
-                    fuel_consumed += ccb::sim::random::ratio( player_character.world(),
+                    fuel_consumed += ccb::sim::random::ratio( wr,
                                      reactors_output_bat % efficiency, efficiency ) ? 1 : 0;
                     fuel_source.ammo_consume( fuel_consumed, &here, veh_self.bub_part_pos( here, fuel_source ) );
                     ccb::domains::vehicles::kinematics::invalidate_mass( veh_self );
@@ -487,8 +495,9 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
                 for( int elem : veh_self.reactors ) {
                     veh_self.parts[ elem ].enabled = false;
                 }
-                if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
-                    ccb::sim::messages::push( player_character.world(),  _( "The %s's reactor dies!" ), veh_self.name );
+                if( veh_self.player_is_driving_this_veh( &here ) ||
+                    ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
+                    ccb::sim::messages::push( wr, _( "The %s's reactor dies!" ), veh_self.name );
                 }
             }
         }
@@ -525,14 +534,16 @@ void ccb::domains::vehicles::power_grid::power_parts( vehicle &veh_self,  map &h
 
         veh_self.is_alarm_on = false;
         veh_self.camera_on = false;
-        if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
-            ccb::sim::messages::push( player_character.world(),  _( "The %s's battery dies!" ), veh_self.name );
+        if( veh_self.player_is_driving_this_veh( &here ) ||
+            ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
+            ccb::sim::messages::push( wr, _( "The %s's battery dies!" ), veh_self.name );
         }
         if( engine_epower < 0_W ) {
             // Not enough epower to run gas engine ignition system
             veh_self.engine_on = false;
-            if( veh_self.player_is_driving_this_veh( &here ) || player_character.sees( here, veh_self.pos_bub( here ) ) ) {
-                ccb::sim::messages::push( player_character.world(),  _( "The %s's engine dies!" ), veh_self.name );
+            if( veh_self.player_is_driving_this_veh( &here ) ||
+                ( player_character != nullptr && player_character->sees( here, veh_self.pos_bub( here ) ) ) ) {
+                ccb::sim::messages::push( wr, _( "The %s's engine dies!" ), veh_self.name );
             }
         }
         ccb::domains::vehicles::fuel::noise_and_smoke( veh_self,  here, 0, 1_turns ); // refreshes this->vehicle_noise

@@ -41,6 +41,7 @@
 #include "type_id.h"
 #include "weather.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 
 diary_page::diary_page() = default;
 
@@ -126,6 +127,7 @@ void diary::update_change_list( const size_t index, const std::string &entry,
 
 void diary::open_summary_page()
 {
+    // STEP3-LEGACY-WRAPPER
     avatar &you = g->runtime().u();
     const time_point now = calendar::now( you.world() );
     add_to_change_list( _( "It is currently:" ) );
@@ -207,14 +209,15 @@ void diary::changes( Container diary_page::* member, Fn &&get_entry,
     changes( member, get_entry, heading_first, headings_first, heading_first, headings_first );
 }
 
-static diary_entry_opt spell_change( const std::pair<const string_id<spell_type>, int> &elem,
+static diary_entry_opt spell_change( const ccb::sim::WorldRuntime &wr,
+                                     const std::pair<const string_id<spell_type>, int> &elem,
                                      diary_page *const prevpage )
 {
-    avatar *u = &g->runtime().u();
+    const avatar &u = wr.u();
     const bool improved = prevpage && prevpage->known_spells.count( elem.first ) > 0;
     const int prevlvl = improved ? prevpage->known_spells[ elem.first ] : -1;
     if( elem.second != prevlvl ) {
-        const spell s = u->progression().magic->get_spell( elem.first );
+        const spell s = u.progression().magic->get_spell( elem.first );
         return { {
                 improved ?
                 string_format( _( "%s: %d -> %d" ), s.name(), prevlvl, elem.second ) :
@@ -228,19 +231,24 @@ static diary_entry_opt spell_change( const std::pair<const string_id<spell_type>
 
 void diary::spell_changes()
 {
+    // STEP3-LEGACY-WRAPPER
+    const ccb::sim::WorldRuntime &wr = g->runtime();
     changes( &diary_page::known_spells,
-             spell_change,
-             _( "Known spell: " ), _( "Known spells: " ),
-             _( "Improved/new spell: " ), _( "Improved/new spells: " )
+    [&wr]( const std::pair<const string_id<spell_type>, int> &elem, diary_page *const prevpage ) {
+        return spell_change( wr, elem, prevpage );
+    },
+    _( "Known spell: " ), _( "Known spells: " ),
+    _( "Improved/new spell: " ), _( "Improved/new spells: " )
            );
 }
 
-static diary_entry_opt mission_change( const int &elem, diary_page *const prevpage )
+static diary_entry_opt mission_change( const ccb::sim::WorldRuntime &wr, const int &elem,
+                                       diary_page *const prevpage )
 {
     if( !prevpage ||
         std::find( prevpage->mission_active.begin(), prevpage->mission_active.end(),
                    elem ) != prevpage->mission_active.end() ) {
-        const mission *miss = ( *g->runtime().missions() ).find( elem );
+        const mission *miss = wr.missions() != nullptr ? wr.missions()->find( elem ) : nullptr;
         if( miss != nullptr ) {
             return { { miss->name(), miss->get_description() } };
         }
@@ -250,18 +258,23 @@ static diary_entry_opt mission_change( const int &elem, diary_page *const prevpa
 
 void diary::mission_changes()
 {
+    // STEP3-LEGACY-WRAPPER
+    const ccb::sim::WorldRuntime &wr = g->runtime();
+    const auto by_mission = [&wr]( const int &elem, diary_page *const prevpage ) {
+        return mission_change( wr, elem, prevpage );
+    };
     changes( &diary_page::mission_active,
-             mission_change,
+             by_mission,
              _( "Active mission: " ), _( "Active missions: " ),
              _( "New mission: " ), _( "New missions: " )
            );
     changes( &diary_page::mission_completed,
-             mission_change,
+             by_mission,
              _( "Completed mission: " ), _( "Completed missions: " ),
              _( "New completed mission: " ), _( "New completed missions: " )
            );
     changes( &diary_page::mission_failed,
-             mission_change,
+             by_mission,
              _( "Failed mission: " ), _( "Failed missions: " ),
              _( "New failed mission: " ), _( "New failed missions: " )
            );
@@ -537,6 +550,7 @@ void diary::add_summary_page()
 
 diary::diary()
 {
+    // STEP3-LEGACY-WRAPPER
     owner = g->runtime().u().identity().name;
     add_summary_page();
 }
@@ -548,6 +562,7 @@ void diary::set_page_text( std::string text )
 
 time_accuracy diary::time_acc() const
 {
+    // STEP3-LEGACY-WRAPPER
     avatar *u = &g->runtime().u();
     return u->has_watch() ? time_accuracy::FULL : is_creature_outside( *u ) ? time_accuracy::PARTIAL :
            time_accuracy::NONE;
@@ -557,10 +572,11 @@ void diary::new_page()
 {
     std::unique_ptr<diary_page> page = std::make_unique<diary_page>();
     page -> m_text = std::string();
+    // STEP3-LEGACY-WRAPPER
     avatar *u = &g->runtime().u();
     page -> turn = calendar::now( u->world() );
-    page -> kills = g ->get_kill_tracker().monster_kills();
-    page -> npc_kills = g->get_kill_tracker().character_kills();
+    page -> kills = ccb::domains::character::get_kill_statistics( *u ).monster_kills();
+    page -> npc_kills = ccb::domains::character::get_kill_statistics( *u ).character_kills();
     page -> time_acc = time_acc();
     page -> mission_completed = mission::to_uid_vector( u->get_completed_missions() );
     page -> mission_active = mission::to_uid_vector( u->get_active_missions() );
@@ -625,6 +641,7 @@ void diary::export_to_txt( bool lastexport )
 
 bool diary::store() const
 {
+    // STEP3-LEGACY-WRAPPER
     std::string name = base64_encode( g->runtime().u().get_save_id() + "_diary" );
     cata_path path = PATH_INFO::world_base_save_path() / ( name + ".json" );
     const bool iswriten = write_to_file( path, [&]( std::ostream & fout ) {
@@ -679,6 +696,7 @@ void diary::serialize( JsonOut &jsout ) const
 
 void diary::load()
 {
+    // STEP3-LEGACY-WRAPPER
     std::string name = base64_encode( g->runtime().u().get_save_id() + "_diary" );
     cata_path path = PATH_INFO::world_base_save_path() / ( name + ".json" );
     if( file_exist( path ) ) {

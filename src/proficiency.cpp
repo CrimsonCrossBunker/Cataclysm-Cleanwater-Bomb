@@ -15,13 +15,11 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "json.h"
 #include "localized_comparator.h"
 #include "lua_platform_content.h"
 #include "options.h"
-
-#include "sim/world/world_runtime.h"
-#include "game.h"
 const float book_proficiency_bonus::default_time_factor = 0.5f;
 const float book_proficiency_bonus::default_fail_factor = 0.5f;
 const bool book_proficiency_bonus::default_include_prereqs = true;
@@ -172,8 +170,8 @@ const std::vector<proficiency_category> &proficiency_category::get_all()
 bool proficiency::can_learn() const
 {
     if( _can_learn ) {
-        const double scaling = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
-            nullptr ),  "PROFICIENCY_TRAINING_SPEED" );
+        const double scaling = options_manager::get_option<float>(
+                                   DynamicDataLoader::get_instance().options(), "PROFICIENCY_TRAINING_SPEED" );
         return scaling != 0.0;
     } else {
         return false;
@@ -232,8 +230,8 @@ float proficiency::default_weakpoint_penalty() const
 
 time_duration proficiency::time_to_learn() const
 {
-    const double scaling = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
-        nullptr ),  "PROFICIENCY_TRAINING_SPEED" );
+    const double scaling = options_manager::get_option<float>(
+                               DynamicDataLoader::get_instance().options(), "PROFICIENCY_TRAINING_SPEED" );
     if( scaling != 1.0 && scaling != 0.0 ) {
         return _time_to_learn / scaling;
     } else {

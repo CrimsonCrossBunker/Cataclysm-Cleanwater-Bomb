@@ -14,6 +14,7 @@
 
 #include "activity_type.h"
 #include "calendar.h"
+#include "creature_tracker.h"
 #include "item_location.h"
 #include "lua_platform_activities.h"
 #include "lua_platform_handle.h"
@@ -21,6 +22,7 @@
 #include "memory_fast.h"
 #include "npctalk.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 
 class Character;
 class player_activity;
@@ -43,9 +45,12 @@ struct pickup_at_options {
 
 
 template<typename T>
-shared_ptr_fast<T> retain_activity_target( T &target )
+shared_ptr_fast<T> retain_activity_target( const ccb::sim::WorldRuntime *world, T &target )
 {
-    return g == nullptr ? shared_ptr_fast<T>() : g->shared_from( target );
+    const ccb::sim::WorldRuntime *const rt =
+        target.world() != nullptr ? target.world() : world;
+    return rt == nullptr || rt->creatures() == nullptr ?
+           shared_ptr_fast<T>() : rt->creatures()->shared_from( target );
 }
 
 

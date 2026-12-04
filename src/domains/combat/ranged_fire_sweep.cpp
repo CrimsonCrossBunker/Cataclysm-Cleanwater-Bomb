@@ -230,18 +230,20 @@ std::optional<firearm_sweep> find_firearm_sweep( const Character &shooter, map &
     }
     std::vector<tripoint_bub_ms> zombies;
     std::vector<tripoint_bub_ms> protected_positions;
-    for( const Creature &critter : g->all_creatures() ) {
-        const tripoint_bub_ms pos = critter.pos_bub( here );
-        if( pos == origin || pos.z() != origin.z() || critter.is_dead_state() ||
-            rl_dist( origin, pos ) > range ) {
-            continue;
-        }
-        if( shooter.attitude_to( critter ) != Creature::Attitude::HOSTILE ||
-            critter.attitude_to( shooter ) == Creature::Attitude::FRIENDLY ) {
-            protected_positions.push_back( pos );
-        } else if( rl_dist( origin, pos ) <= limit && critter.in_species( species_ZOMBIE ) &&
-                   shooter.sees( here, critter ) && here.clear_path( origin, pos, limit, 1, 100 ) ) {
-            zombies.push_back( pos );
+    if( here.world() != nullptr && here.world()->creatures() != nullptr ) {
+        for( const Creature &critter : here.world()->creatures()->all_creatures() ) {
+            const tripoint_bub_ms pos = critter.pos_bub( here );
+            if( pos == origin || pos.z() != origin.z() || critter.is_dead_state() ||
+                rl_dist( origin, pos ) > range ) {
+                continue;
+            }
+            if( shooter.attitude_to( critter ) != Creature::Attitude::HOSTILE ||
+                critter.attitude_to( shooter ) == Creature::Attitude::FRIENDLY ) {
+                protected_positions.push_back( pos );
+            } else if( rl_dist( origin, pos ) <= limit && critter.in_species( species_ZOMBIE ) &&
+                       shooter.sees( here, critter ) && here.clear_path( origin, pos, limit, 1, 100 ) ) {
+                zombies.push_back( pos );
+            }
         }
     }
     if( zombies.size() < 3 || std::find( zombies.begin(), zombies.end(), primary ) == zombies.end() ) {
@@ -320,9 +322,7 @@ double firearm_burst_recoil::after_shot( int gun_recoil )
 
 int Character::fire_gun( const tripoint_bub_ms &target, int shots )
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
-                ? world()->current_map()
-                : g->runtime().current_map();
+    map &here = active_map();
 
     item_location gun = get_wielded_item();
     if( !gun ) {
@@ -504,7 +504,7 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         }
         ccb::domains::character::burn_energy_arms( char_self, -ccb::domains::items::get_min_str( gun ) *
                 static_cast<int>( 0.006f * options_manager::get_option<int>( ( char_self.world() != nullptr ?
-                        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                        char_self.world()->options() : nullptr ),
                         "PLAYER_MAX_STAMINA_BASE" ) ) );
     }
     if( !ccb::domains::character::handle_gun_damage( char_self, gun ) ||
@@ -556,9 +556,9 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         }
     }
     if( shot.headshot ) {
-        ( *( here.world() != nullptr &&
-             here.world()->events() != nullptr ? here.world()->events() :
-             g->runtime().events() ) ).send<event_type::character_gets_headshot>( char_self.getID() );
+        if( here.world() != nullptr && here.world()->events() != nullptr ) {
+            here.world()->events()->send<event_type::character_gets_headshot>( char_self.getID() );
+        }
     }
     curshot++;
     if( !gun.is_gun() ) {
@@ -613,8 +613,7 @@ void finalize_fire_gun_burst( Character &char_self, map &here, item &gun,
     char_self.practice( gun_skill, ( practice_units + 1 ) * 5 );
 
     if( curshot > 0 ) {
-        ccb::sim::scripting::domain_script_port( ( char_self.world() != nullptr ? char_self.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
         "on_shoot", {
             { "character", static_cast<const Character *>( &char_self ) },
             { "weapon", static_cast<const item *>( &gun ) },
@@ -748,10 +747,11 @@ void monster::emit_ranged_attack_event( const Character &attacker, const itype_i
 {
     const cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>(
                               attacker.getID(), weapon_id, ammo_id, is_thrown, type->id );
-    ( *( world() != nullptr &&
-         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
-             const_cast<Character *>( &attacker ),
-             const_cast<monster *>( this ), e );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        world()->events()->send_with_talker(
+            const_cast<Character *>( &attacker ),
+            const_cast<monster *>( this ), e );
+    }
 }
 
 void Character::emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id,
@@ -759,10 +759,11 @@ void Character::emit_ranged_attack_event( const Character &attacker, const itype
 {
     const cata::event e = cata::event::make<event_type::character_ranged_attacks_character>(
                               attacker.getID(), weapon_id, ammo_id, is_thrown, getID(), get_name() );
-    ( *( world() != nullptr &&
-         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
-             const_cast<Character *>( &attacker ),
-             const_cast<Character *>( this ), e );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        world()->events()->send_with_talker(
+            const_cast<Character *>( &attacker ),
+            const_cast<Character *>( this ), e );
+    }
 }
 
 void send_ranged_attack_event( Character &attacker, Creature &target,

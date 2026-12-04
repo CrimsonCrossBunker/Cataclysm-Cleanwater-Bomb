@@ -68,29 +68,32 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void send_post_action_state( server &host, remote_player_session &recipient )
+void send_post_action_state( ccb::sim::WorldRuntime &rt, server &host,
+                             remote_player_session &recipient )
 {
     if( !recipient.connected || recipient.detach_pending ) {
         return;
     }
-    if( mp_session().has_regions() ) {
-        const std::string terrain = build_map_sync( recipient );
+    if( rt.multiplayer_session()->has_regions() ) {
+        const std::string terrain = build_map_sync( rt, recipient );
         if( !terrain.empty() ) {
             host.post_send( recipient.admission, terrain + "\n" );
         }
     }
-    host.post_send( recipient.admission, serialize_remote_player_state( recipient ) + "\n" );
+    host.post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) + "\n" );
 }
 
-void send_inventory_activity_observers( const remote_player_session &initiator )
+void send_inventory_activity_observers( const ccb::sim::WorldRuntime &rt,
+                                        const remote_player_session &initiator )
 {
-    if( const auto server = get_active_server() ) {
-        const auto *patient = mp_session().find_remote( initiator.inventory_activity.healing_patient );
-        for( const auto &entry : mp_session().remote_players ) {
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    if( const auto server = get_active_server( session ) ) {
+        const auto *patient = session.find_remote( initiator.inventory_activity.healing_patient );
+        for( const auto &entry : session.remote_players ) {
             cata_mp::remote_player_session &observer = *entry.second;
             if( &observer != &initiator && observer.connected && !observer.detach_pending &&
                 ( initiator.inventory_activity.refresh_observers || &observer == patient ) ) {
-                server->post_send( observer.admission, serialize_remote_player_state( observer,
+                server->post_send( observer.admission, serialize_remote_player_state( rt, observer,
                         initiator.inventory_activity.changed_tiles ) + "\n" );
             }
         }
@@ -110,38 +113,41 @@ void finish_remote_grant( remote_player_session &recipient, const char *action_n
     ccb::sim::session::invalidate_main_ui();
 }
 
-void srv_emit_ack( remote_player_session &recipient, const char *action_name )
+void srv_emit_ack( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                   const char *action_name )
 {
     finish_remote_grant( recipient, action_name );
-    host_broadcast_post_action();
+    host_broadcast_post_action( rt );
 }
 
-void publish_inventory_update( remote_player_session &recipient )
+void publish_inventory_update( const ccb::sim::WorldRuntime &rt,
+                               remote_player_session &recipient )
 {
-    if( npc *actor = mp_remote_actor( recipient ) ) {
+    if( npc *actor = mp_remote_actor( rt, recipient ) ) {
         const std::string message = make_inventory_update( *actor, recipient.pickup );
-        if( const auto server = get_active_server() ) {
+        if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
             server->post_send( recipient.admission, message + "\n" );
         }
     }
 }
 
-Character *resolve_partner_target( remote_player_session &sender, const JsonObject &message )
+Character *resolve_partner_target( const ccb::sim::WorldRuntime &rt,
+                                   remote_player_session &sender, const JsonObject &message )
 {
     const player_id requested( message.get_string( "target_player", "" ) );
-    npc *actor = mp_remote_actor( sender );
+    npc *actor = mp_remote_actor( rt, sender );
     if( !actor || !requested.valid() || requested == sender.credentials.id ) {
         return nullptr;
     }
     Character *target = nullptr;
-    avatar &u = g->runtime().u();
+    avatar &u = rt.u();
     if( requested == u.get_player_id() ) {
         target = &u;
     } else {
-        for( const auto &entry : mp_session().remote_players ) {
+        for( const auto &entry : rt.multiplayer_session()->remote_players ) {
             cata_mp::remote_player_session &other = *entry.second;
             if( other.connected && !other.detach_pending && requested == other.credentials.id ) {
-                target = mp_remote_actor( other );
+                target = mp_remote_actor( rt, other );
                 break;
             }
         }
@@ -158,16 +164,17 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void host_broadcast_vehicle_step()
+void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt )
 {
-    if( !is_hosting() || mp_session().remote_players.empty() ) {
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    if( !is_hosting( session ) || session.remote_players.empty() ) {
         return;
     }
-    auto srv = get_active_server();
+    auto srv = get_active_server( session );
     if( !srv ) {
         return;
     }
-    map &vmap = g->runtime().current_map();
+    map &vmap = rt.current_map();
     std::string vehicles_json = "[";
     bool vfirst = true;
     for( const wrapped_vehicle &wv : vmap.get_vehicles() ) {
@@ -176,7 +183,7 @@ void host_broadcast_vehicle_step()
             continue;
         }
         v->ensure_uid();
-        const uint32_t nid = mp_session().replication.entity_ids.assign( *v );
+        const uint32_t nid = session.replication.entity_ids.assign( *v );
         const tripoint_abs_ms vabs = v->pos_abs();
         const int face_deg     = static_cast<int>( std::lround( to_degrees( v->face.dir() ) ) );
         const int turn_dir_deg = static_cast<int>( std::lround( to_degrees( v->turn_dir ) ) );
@@ -200,10 +207,10 @@ void host_broadcast_vehicle_step()
     // by act_on_map(), which floods the client with dozens of duplicate packets
     // per host turn and stretches the grant→ack cycle to ~500ms.  Same
     // baseline-diff pattern as the cargo broadcast.
-    for( const auto &entry : mp_session().remote_players ) {
+    for( const auto &entry : session.remote_players ) {
         cata_mp::remote_player_session &recipient = *entry.second;
         if( !recipient.connected || recipient.detach_pending ||
-            ( mp_session().has_regions() && &recipient_map( recipient ) != &vmap ) ||
+            ( session.has_regions() && &recipient_map( rt, recipient ) != &vmap ) ||
             vehicles_json == recipient.replication.last_vehicle_step_payload ) {
             continue;
         }
@@ -213,41 +220,60 @@ void host_broadcast_vehicle_step()
     }
 }
 
-void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log )
+// WAVE2-CROSS-SHARD
+void host_broadcast_vehicle_step()
+{
+    if( g != nullptr ) {
+        host_broadcast_vehicle_step( g->runtime() );
+    }
+}
+
+void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt,
+                                  const ccb::sim::WorldMutationLog &mutation_log )
 {
     if( ccb::sim::vehicles::collect_dirty_vehicle_uids( mutation_log ).empty() ) {
         return;
     }
-    host_broadcast_vehicle_step();
+    host_broadcast_vehicle_step( rt );
 }
 
-void host_broadcast_post_action()
+// WAVE2-CROSS-SHARD
+void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log )
 {
-    if( const auto srv = get_active_server() ) {
-        for( const auto &entry : mp_session().remote_players ) {
-            send_post_action_state( *srv, *entry.second );
+    if( g != nullptr ) {
+        host_broadcast_vehicle_step( g->runtime(), mutation_log );
+    }
+}
+
+void host_broadcast_post_action( ccb::sim::WorldRuntime &rt )
+{
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    if( const auto srv = get_active_server( session ) ) {
+        for( const auto &entry : session.remote_players ) {
+            send_post_action_state( rt, *srv, *entry.second );
         }
     }
 }
 
-void process_mp_events()
+void process_mp_events( ccb::sim::WorldRuntime &rt )
 {
-    map &here = g->runtime().current_map();
-    if( mp_session().refreshing_regions ||
-        ( is_hosting() && here.world() != nullptr && !here.is_reality_bubble() ) ) {
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    map &here = rt.current_map();
+    if( session.refreshing_regions ||
+        ( is_hosting( session ) && here.world() != nullptr && !here.is_reality_bubble() ) ) {
         return;
     }
     // Menu and CLI hosting both start on the first world turn, after the
     // avatar exists and an incoming client can be spawned into the world.
-    mp_start_pending_host();
+    mp_start_pending_host( rt );
 
     // Client: drain a budget of queued overmap-sync cells this turn (no-op when
     // nothing is pending). Keeps the ~32k-cell apply off the single-frame hot path.
-    mp_drain_pending_omsync();
+    mp_drain_pending_omsync( rt );
 
     // Stamp this world as MP-touched so the world pickers can badge it.
-    mp_world_marker_update();
-    refresh_resident_regions();
+    mp_world_marker_update( rt );
+    refresh_resident_regions( rt );
 
     // Queue depth is intentionally capped at 1 game-turn action per call.
     // Draining the whole queue in a loop caused unexpected back-to-back move
@@ -275,18 +301,18 @@ void process_mp_events()
         }
         state_sync = false;
         if( queued.evt_type != mp_event::type::action ||
-            !mp_session().accepts_remote_event( queued.admission ) ) {
+            !session.accepts_remote_event( queued.admission ) ) {
             return true;
         }
         state_sync = is_state_sync_message( queued.data );
         return acted_peers.count( queued.admission.peer_id() ) == 0 || state_sync;
     };
-    while( get_mp_queue().pop_if( event, can_drain ) ) {
+    while( get_mp_queue( session ).pop_if( event, can_drain ) ) {
         ++drained_events;
         drained_bytes += event.data.size();
         // A late disconnect/action from a former transport peer must not act on
         // the currently bound character. Display names are not connection IDs.
-        remote_player_session *recipient = mp_session().find_remote( event.admission );
+        remote_player_session *recipient = session.find_remote( event.admission );
         if( event.evt_type != mp_event::type::connect && !recipient ) {
             continue;
         }
@@ -300,44 +326,53 @@ void process_mp_events()
             case mp_event::type::connect:
                 if( event.admission.active() ) {
                     try {
-                        spawn_remote_player( event.display_name, event.admission, event.player );
+                        spawn_remote_player( rt, event.display_name, event.admission, event.player );
                     } catch( const std::exception & ) {
-                        if( const auto server = get_active_server() ) {
+                        if( const auto server = get_active_server( session ) ) {
                             server->post_reject( event.admission,
                                                  "Could not restore player identity; host must check the saved character" );
                         }
-                        ccb::sim::messages::push( mp_session().world(), m_bad,
+                        ccb::sim::messages::push( &rt, m_bad,
                                                   _( "Multiplayer join rejected: identity, saved character, or legacy association failed.  No saved character was replaced." ) );
                     }
                 }
                 break;
             case mp_event::type::disconnect:
-                remove_remote_player( *recipient );
+                remove_remote_player( rt, *recipient );
                 break;
             case mp_event::type::action:
-                handle_remote_action( *recipient, event.display_name, event.data );
+                handle_remote_action( rt, *recipient, event.display_name, event.data );
                 if( !state_sync ) {
                     acted_peers.insert( event.admission.peer_id() );
                 }
                 break;
         }
-        refresh_resident_regions();
+        refresh_resident_regions( rt );
     }
 }
 
-void process_session_turn()
+// STEP3-LEGACY-WRAPPER
+void process_mp_events()
 {
-    process_mp_events();
+    if( g != nullptr ) {
+        process_mp_events( g->runtime() );
+    }
+}
 
-    if( is_client_mode() ) {
-        client_process_incoming();
+void process_session_turn( ccb::sim::WorldRuntime &rt )
+{
+    process_mp_events( rt );
+
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    if( is_client_mode( session ) ) {
+        client_process_incoming( rt );
     }
 
-    if( is_hosting() ) {
-        grant_client_turn();
+    if( is_hosting( session ) ) {
+        grant_client_turn( rt );
     }
 
-    if( is_client_mode() || is_host_mode() ) {
+    if( is_client_mode( session ) || is_host_mode( session ) ) {
         ccb::sim::session::ensure_mp_hud();
     }
 }

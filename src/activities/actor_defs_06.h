@@ -476,7 +476,9 @@ class build_construction_activity_actor : public activity_actor
         void canceled( player_activity &, Character & ) override;
 
         void complete_construction( player_activity &act, Character &you );
-        std::string get_progress_message( const player_activity & ) const override;
+        std::string get_progress_message( const player_activity &act,
+                                          const Character &who ) const;
+        std::string get_progress_message( const player_activity & ) const override; // WAVE2-CROSS-SHARD
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<build_construction_activity_actor>( *this );

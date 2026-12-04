@@ -36,6 +36,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "disease.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "effect_source.h"
 #include "enums.h"
@@ -116,8 +117,8 @@ static const trait_id trait_WATERSLEEP( "WATERSLEEP" );
 bool ccb::domains::character::needs_food( const Character &char_self )
 {
     return !( char_self.respects_npc_needs_option() &&
-              options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() :
-                      ( g != nullptr ? g->runtime().options() : nullptr ),  "NO_NPC_FOOD" ) );
+              options_manager::get_option<bool>( char_self.world() != nullptr ? char_self.world()->options() : nullptr,
+                      "NO_NPC_FOOD" ) );
 }
 
 
@@ -226,17 +227,19 @@ void check_overdose_and_starvation_extremes( Character &char_self )
         char_self.add_msg_player_or_npc( m_bad,
                                          _( "You have a sudden heart attack!" ),
                                          _( "<npcname> has a sudden heart attack!" ) );
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send<event_type::dies_from_drug_overdose>( char_self.getID(),
-                     efftype_id() );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_from_drug_overdose>( char_self.getID(),
+                    efftype_id() );
+        }
         char_self.set_part_hp_cur( body_part_torso, 0 );
     } else if( char_self.get_stim() < -200 || char_self.get_painkiller() > 240 ) {
         char_self.add_msg_player_or_npc( m_bad,
                                          _( "Your breathing stops completely." ),
                                          _( "<npcname>'s breathing stops completely." ) );
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send<event_type::dies_from_drug_overdose>( char_self.getID(),
-                     efftype_id() );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_from_drug_overdose>( char_self.getID(),
+                    efftype_id() );
+        }
         char_self.set_part_hp_cur( body_part_torso, 0 );
     } else if( char_self.has_effect( effect_jetinjector ) &&
                char_self.get_effect_dur( effect_jetinjector ) > 40_minutes ) {
@@ -248,25 +251,28 @@ void check_overdose_and_starvation_extremes( Character &char_self )
             char_self.add_msg_player_or_npc( _( "Your heart spasms and stops." ),
                                              _( "<npcname>'s heart spasms and stops." ) );
         }
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send<event_type::dies_from_drug_overdose>( char_self.getID(),
-                     effect_jetinjector );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_from_drug_overdose>( char_self.getID(),
+                    effect_jetinjector );
+        }
         char_self.set_part_hp_cur( body_part_torso, 0 );
     } else if( char_self.get_effect_dur( effect_adrenaline ) > 50_minutes ) {
         char_self.add_msg_player_or_npc( m_bad,
                                          _( "Your heart spasms and stops." ),
                                          _( "<npcname>'s heart spasms and stops." ) );
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send<event_type::dies_from_drug_overdose>( char_self.getID(),
-                     effect_adrenaline );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_from_drug_overdose>( char_self.getID(),
+                    effect_adrenaline );
+        }
         char_self.set_part_hp_cur( body_part_torso, 0 );
     } else if( char_self.get_effect_int( effect_drunk ) > 4 ) {
         char_self.add_msg_player_or_npc( m_bad,
                                          _( "Your breathing slows down to a stop." ),
                                          _( "<npcname>'s breathing slows down to a stop." ) );
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send<event_type::dies_from_drug_overdose>( char_self.getID(),
-                     effect_drunk );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_from_drug_overdose>( char_self.getID(),
+                    effect_drunk );
+        }
         char_self.set_part_hp_cur( body_part_torso, 0 );
     }
 
@@ -274,8 +280,9 @@ void check_overdose_and_starvation_extremes( Character &char_self )
     if( ccb::domains::character::needs_food( char_self ) ) {
         if( char_self.get_stored_kcal() <= 0 ) {
             char_self.add_msg_if_player( m_bad, _( "You have starved to death." ) );
-            ( *( char_self.world() != nullptr ? *char_self.world() :
-                 g->runtime() ).events() ).send<event_type::dies_of_starvation>( char_self.getID() );
+            if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+                char_self.world()->events()->send<event_type::dies_of_starvation>( char_self.getID() );
+            }
             char_self.set_part_hp_cur( body_part_torso, 0 );
         } else if( calendar::once_every( char_self.world(), 12_hours ) ) {
             std::string category;
@@ -315,8 +322,9 @@ void check_overdose_and_starvation_extremes( Character &char_self )
           char_self.metabolism().guts.get_water() == 0_ml ) ) {
         if( char_self.get_thirst() >= 1200 ) {
             char_self.add_msg_if_player( m_bad, _( "You have died of dehydration." ) );
-            ( *( char_self.world() != nullptr ? *char_self.world() :
-                 g->runtime() ).events() ).send<event_type::dies_of_thirst>( char_self.getID() );
+            if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+                char_self.world()->events()->send<event_type::dies_of_thirst>( char_self.getID() );
+            }
             char_self.set_part_hp_cur( body_part_torso, 0 );
         } else if( char_self.get_thirst() >= 1000 &&
                    calendar::once_every( char_self.world(), 30_minutes ) ) {
@@ -468,9 +476,8 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
         if( !char_self.mind().activity ) {
             char_self.add_msg_if_player( m_warning, _( "You're feeling tired.  %s to lie down for sleep." ),
                                          press_x( ACTION_SLEEP ) );
-        } else if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
-                                    g->runtime().u() ) ) {
-            g->cancel_activity_query( _( "You're feeling tired." ) );
+        } else if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self ) {
+            ccb::domains::game::cancel_activity_query( *char_self.world(), _( "You're feeling tired." ) );
         }
     }
     if( current_stim < 0 ) {
@@ -518,19 +525,16 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
 
     rates.kcal = ccb::domains::character::get_bmr( char_self );
 
-    add_msg_debug_if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
-                                       g->runtime().u() ), debugmode::DF_CHAR_CALORIES,
-                      "Metabolic rate: %.2f", rates.hunger );
+    add_msg_debug_if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self,
+                      debugmode::DF_CHAR_CALORIES, "Metabolic rate: %.2f", rates.hunger );
 
     static const std::string player_thirst_rate( "PLAYER_THIRST_RATE" );
     rates.thirst = options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
-        player_thirst_rate );
+        char_self.world()->options() : nullptr, player_thirst_rate );
 
     static const std::string player_sleepiness_rate( "PLAYER_SLEEPINESS_RATE" );
     rates.sleepiness = options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
-        player_sleepiness_rate );
+        char_self.world()->options() : nullptr, player_sleepiness_rate );
 
     if( asleep ) {
         ccb::domains::character::calc_sleep_recovery_rate( char_self,  rates );
@@ -548,11 +552,11 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
         }
     }
 
-    if( char_self.has_trait( trait_TRANSPIRATION ) ) {
+    if( char_self.has_trait( trait_TRANSPIRATION ) && char_self.world() != nullptr &&
+        char_self.world()->weather() != nullptr ) {
         // Transpiration, the act of moving nutrients with evaporating water, can take a very heavy toll on your thirst when it's really hot.
-        rates.thirst *= ( ( units::to_fahrenheit( ( *( char_self.world() != nullptr ? *char_self.world() :
-            g->runtime() ).weather() ).get_temperature(
-                char_self.pos_bub() ) ) - 32.5f ) / 40.0f );
+        rates.thirst *= ( ( units::to_fahrenheit( char_self.world()->weather()->get_temperature(
+            char_self.pos_bub() ) ) - 32.5f ) / 40.0f );
     }
 
     rates.hunger = char_self.enchantment_cache->modify_value( enchant_vals::mod::HUNGER, rates.hunger );
@@ -605,8 +609,9 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
         if( char_self.get_sleepiness() >= sleepiness_levels::MASSIVE_SLEEPINESS &&
             !char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
             char_self.add_msg_if_player( m_bad, _( "Survivor sleep now." ) );
-            ( *( char_self.world() != nullptr ? *char_self.world() :
-                 g->runtime() ).events() ).send<event_type::falls_asleep_from_exhaustion>( char_self.getID() );
+            if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+                char_self.world()->events()->send<event_type::falls_asleep_from_exhaustion>( char_self.getID() );
+            }
             char_self.mod_sleepiness( -10 );
             char_self.fall_asleep();
         } else if( char_self.get_sleepiness() >= 800 &&

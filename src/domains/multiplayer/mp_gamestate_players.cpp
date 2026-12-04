@@ -69,6 +69,7 @@
 
 #include "current_map.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 
@@ -78,36 +79,42 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-static cata_path mp_npc_cleanup_path()
+static cata_path world_base_save_path( const ccb::sim::WorldRuntime &rt )
 {
-    return PATH_INFO::world_base_save_path() / "mp_npc_cleanup.json";
+    WORLD *cur = rt.current_world();
+    return cur != nullptr ? cur->folder_path() : PATH_INFO::savedir_path();
+}
+
+static cata_path mp_npc_cleanup_path( const ccb::sim::WorldRuntime &rt )
+{
+    return world_base_save_path( rt ) / "mp_npc_cleanup.json";
 }
 
 static void release_guest_seat( npc &guest )
 {
-    if( !guest.body_state().in_vehicle ) {
+    if( !guest.body_state().in_vehicle || guest.world() == nullptr ||
+        guest.world()->active_map_context() == nullptr ) {
         return;
     }
-    map &here = ( guest.world() != nullptr &&
-                  guest.world()->active_map_context() != nullptr ) ? guest.world()->current_map() :
-                g->runtime().current_map();
+    map &here = guest.world()->current_map();
     const auto seat = here.veh_at( guest.pos_bub( here ) ).part_with_feature( VPFLAG_BOARDABLE,
         false );
     if( seat && seat->part().passenger_id == guest.getID() ) {
-        ccb::domains::maps::unboard_vehicle( here,  *seat, &guest );
+        ccb::domains::maps::unboard_vehicle( here, *seat, &guest );
     }
 }
 
-static player_store &world_players()
+static player_store &world_players( ccb::sim::WorldRuntime &rt )
 {
-    if( !mp_session().players ) {
-        auto players = std::make_unique<player_store>( PATH_INFO::world_base_save_path() );
+    world_session &session = *rt.multiplayer_session();
+    if( !session.players ) {
+        auto players = std::make_unique<player_store>( world_base_save_path( rt ) );
         for( character_id id : players->actor_ids() ) {
-            g->observe_npc_id( id );
+            ccb::domains::game::observe_npc_id( rt, id );
         }
-        mp_session().players = std::move( players );
+        session.players = std::move( players );
     }
-    return *mp_session().players;
+    return *session.players;
 }
 
 static std::string serialize_player( const npc &remote )
@@ -118,30 +125,32 @@ static std::string serialize_player( const npc &remote )
     return output.str();
 }
 
-static bool save_remote_player( remote_player_session &recipient )
+static bool save_remote_player( ccb::sim::WorldRuntime &rt,
+                                remote_player_session &recipient )
 {
     if( !recipient.connected || recipient.awaiting_character ) {
         return true;
     }
-    const npc *remote = recipient.actor.retained( g->npc_lifetimes() );
+    const npc *remote = recipient.actor.retained( *rt.npc_lifetimes() );
     if( !remote ) {
         return false;
     }
     try {
-        world_players().save( recipient.credentials, serialize_player( *remote ) );
+        world_players( rt ).save( recipient.credentials, serialize_player( *remote ) );
         return true;
     } catch( const std::exception & ) {
         // A malformed record may contain private credentials in its parser
         // excerpt. Keep the on-screen failure actionable without exposing it.
-        ccb::sim::messages::push( ( remote != nullptr ? remote->world() : nullptr ),  m_bad,
+        ccb::sim::messages::push( &rt, m_bad,
                  _( "Could not save the multiplayer character.  Keep the world open and check the save directory." ) );
         return false;
     }
 }
 
-static std::optional<std::string> restore_player( const player_credentials &player )
+static std::optional<std::string> restore_player( ccb::sim::WorldRuntime &rt,
+        const player_credentials &player )
 {
-    player_store &store = world_players();
+    player_store &store = world_players( rt );
     auto saved = store.load( player );
     const auto legacy = saved ? std::vector<cata_path>() : store.legacy_records();
     if( !legacy.empty() ) {
@@ -158,7 +167,7 @@ static std::optional<std::string> restore_player( const player_credentials &play
             } );
         }
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                g != nullptr ? &g->runtime() : nullptr,
+                &rt,
                 ccb::protocol::ChoiceSpec::select_one(
                     "mp::restore_player", prompt_text, std::move( options ) ) );
         const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
@@ -168,11 +177,13 @@ static std::optional<std::string> restore_player( const player_credentials &play
         }
         if( chosen_ret > 0 && static_cast<size_t>( chosen_ret ) <= legacy.size() ) {
             const auto &source = legacy[chosen_ret - 1];
-            const JsonObject legacy_json = json_loader::from_path( source ).get_object();
+            JsonValue legacy_val = json_loader::from_path( source );
+            legacy_val.bind_world( &rt );
+            const JsonObject legacy_json = legacy_val.get_object();
             legacy_json.allow_omitted_members();
             const character_id id( legacy_json.get_int( "id" ) );
-            if( id == g->runtime().u().getID() || g->critter_by_id<npc>( id ) ||
-                g->runtime().overmaps()->find_npc( id ) ) {
+            if( id == rt.u().getID() || rt.creatures()->critter_by_id<npc>( id ) ||
+                rt.overmaps()->find_npc( id ) ) {
                 throw std::runtime_error( "Legacy actor ID is still occupied; association refused" );
             }
             store.import_legacy( player, source );
@@ -186,9 +197,9 @@ static bool guest_spawn_tile_is_free( const map &here, const tripoint_abs_ms &po
 {
     const tripoint_bub_ms local = here.get_bub( pos );
     return here.has_loaded_submap( local ) && !here.impassable( local ) &&
-           ccb::domains::maps::has_floor_or_water( here,  local ) &&
-           !( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at<Creature>
-           ( pos );
+           ccb::domains::maps::has_floor_or_water( here, local ) &&
+           here.world() != nullptr && here.world()->creatures() != nullptr &&
+           !here.world()->creatures()->creature_at<Creature>( pos );
 }
 
 static std::optional<tripoint_abs_ms> find_guest_spawn( const map &here,
@@ -219,28 +230,29 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void mp_save_npc_ids()
+void mp_save_npc_ids( const ccb::sim::WorldRuntime &rt )
 {
-    if( is_client_mode() ) {
+    const world_session &session = *rt.multiplayer_session();
+    if( is_client_mode( session ) ) {
         return;
     }
     std::vector<int> ids;
     std::vector<std::string> names;
-    for( const auto &entry : mp_session().remote_players ) {
+    for( const auto &entry : session.remote_players ) {
         cata_mp::remote_player_session &recipient = *entry.second;
         if( recipient.actor.id().is_valid() ) {
             ids.push_back( recipient.actor.id().get_value() );
-            npc *rn = mp_remote_actor( recipient );
+            npc *rn = mp_remote_actor( rt, recipient );
             if( rn && !rn->identity().name.empty() ) {
                 names.push_back( rn->identity().name );
             }
         }
     }
     if( ids.empty() && names.empty() ) {
-        remove_file( mp_npc_cleanup_path() );
+        remove_file( mp_npc_cleanup_path( rt ) );
         return;
     }
-    write_to_file( mp_npc_cleanup_path(), [&]( std::ostream & fout ) {
+    write_to_file( mp_npc_cleanup_path( rt ), [&]( std::ostream & fout ) {
         JsonOut jo( fout );
         jo.start_object();
         jo.member( "ids" );
@@ -259,31 +271,32 @@ void mp_save_npc_ids()
     }, "mp npc cleanup list" );
 }
 
-void mp_cleanup_stale_npcs()
+void mp_cleanup_stale_npcs( ccb::sim::WorldRuntime &rt )
 {
-    if( mp_session().stale_proxy_cleanup_done ) {
+    world_session &session = *rt.multiplayer_session();
+    if( session.stale_proxy_cleanup_done ) {
         return;
     }
-    mp_session().stale_proxy_cleanup_done = true;
+    session.stale_proxy_cleanup_done = true;
     // Only explicit ownership tags authorize removal, never names or IDs
     // copied from a cleanup file.
     std::vector<character_id> active;
-    for( npc &candidate : g->all_npcs() ) {
+    for( npc &candidate : rt.creatures()->all_npcs() ) {
         if( is_player_proxy( candidate ) ) {
             release_guest_seat( candidate );
-            g->remove_npc_follower( candidate.getID() );
+            ccb::domains::game::remove_npc_follower( rt, candidate.getID() );
             active.push_back( candidate.getID() );
         }
     }
     for( character_id id : active ) {
-        g->remove_npc( id );
+        ccb::domains::game::remove_npc( rt, id );
     }
     std::vector<character_id> stored;
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     for( const auto &candidate : omb.get_npcs_near_player( 500 ) ) {
         if( candidate && is_player_proxy( *candidate ) ) {
             release_guest_seat( *candidate );
-            g->remove_npc_follower( candidate->getID() );
+            ccb::domains::game::remove_npc_follower( rt, candidate->getID() );
             stored.push_back( candidate->getID() );
         }
     }
@@ -291,73 +304,77 @@ void mp_cleanup_stale_npcs()
         omb.remove_npc( id );
     }
     if( !active.empty() || !stored.empty() ) {
-        g->cleanup_dead();
+        ccb::domains::game::cleanup_dead( rt );
     }
-    remove_file( mp_npc_cleanup_path() );
+    remove_file( mp_npc_cleanup_path( rt ) );
 }
 
-void mp_cull_local_npcs()
+void mp_cull_local_npcs( ccb::sim::WorldRuntime &rt )
 {
-    if( !is_client_mode() ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) ) {
         return;
     }
-    const auto is_synced_view = []( const npc & candidate ) {
-        if( mp_session().client_host_actor.owns_instance( &candidate, g->npc_lifetimes() ) ) {
+    const auto is_synced_view = [&rt, &session]( const npc & candidate ) {
+        if( session.client_host_actor.owns_instance( &candidate, *rt.npc_lifetimes() ) ) {
             return true;
         }
-        for( const auto &entry : mp_session().client_player_views ) {
-            if( entry.second && entry.second->actor.owns_instance( &candidate, g->npc_lifetimes() ) ) {
+        for( const auto &entry : session.client_player_views ) {
+            if( entry.second && entry.second->actor.owns_instance( &candidate, *rt.npc_lifetimes() ) ) {
                 return true;
             }
         }
-        for( const auto &entry : mp_session().client_npc_views ) {
-            if( entry.second && entry.second->actor.owns_instance( &candidate, g->npc_lifetimes() ) ) {
+        for( const auto &entry : session.client_npc_views ) {
+            if( entry.second && entry.second->actor.owns_instance( &candidate, *rt.npc_lifetimes() ) ) {
                 return true;
             }
         }
         return false;
     };
     std::vector<character_id> to_remove;
-    for( npc &n : g->all_npcs() ) {
+    for( npc &n : rt.creatures()->all_npcs() ) {
         if( is_synced_view( n ) ) {
             continue;
         }
         to_remove.push_back( n.getID() );
     }
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     for( const character_id &id : to_remove ) {
-        if( const npc *n = g->critter_by_id<npc>( id ) ) {
+        if( const npc *n = rt.creatures()->critter_by_id<npc>( id ) ) {
             mp_log( "[cdda-mp] CLI-NPC-CULL-LOCAL: id=" +
                     std::to_string( id.get_value() ) + " name=\"" + n->identity().name + "\"" );
         }
-        g->remove_npc( id );             // active (loaded) copy
+        ccb::domains::game::remove_npc( rt, id ); // active (loaded) copy
         omb.remove_npc( id ); // overmap copy, so it can't re-load
     }
     if( !to_remove.empty() ) {
-        g->cleanup_dead();
+        ccb::domains::game::cleanup_dead( rt );
     }
 }
 
 namespace
 {
 
-shared_ptr_fast<npc> build_remote_player_actor( const avatar &u,
+shared_ptr_fast<npc> build_remote_player_actor( ccb::sim::WorldRuntime &rt, const avatar &u,
         const std::optional<std::string> &saved, const JsonObject *initial,
         bool &saved_in_current_dimension )
 {
     shared_ptr_fast<npc> remote = make_shared_fast<npc>();
     remote->bind_world( u.world() );
     if( saved ) {
-        const JsonObject record = json_loader::from_string( *saved ).get_object();
+        JsonValue saved_val = json_loader::from_string( *saved );
+        saved_val.bind_world( &rt );
+        const JsonObject record = saved_val.get_object();
         remote->deserialize( record );
         const std::string dimension = remote->get_value( "mp_saved_dimension" ).str();
-        saved_in_current_dimension = dimension.empty() || dimension == g->get_dimension_prefix().str();
+        saved_in_current_dimension = dimension.empty() ||
+                                     dimension == ccb::domains::game::get_dimension_prefix( rt ).str();
         if( remote->is_dead_state() || !remote->getID().is_valid() || remote->getID() == u.getID() ||
-            g->runtime().overmaps()->find_npc( remote->getID() ) ||
-            g->critter_by_id<npc>( remote->getID() ) ) {
+            rt.overmaps()->find_npc( remote->getID() ) ||
+            rt.creatures()->critter_by_id<npc>( remote->getID() ) ) {
             throw std::runtime_error( "Saved multiplayer actor ID is already in use" );
         }
-        g->observe_npc_id( remote->getID() );
+        ccb::domains::game::observe_npc_id( rt, remote->getID() );
         mp_log( "[ccb-mp] restored persistent actor=" + std::to_string( remote->getID().get_value() ) );
     } else {
         remote->normalize();
@@ -369,25 +386,28 @@ shared_ptr_fast<npc> build_remote_player_actor( const avatar &u,
     return remote;
 }
 
-tripoint_abs_ms select_remote_spawn_position( const avatar &u, map &primary,
-        const player_credentials &player, const npc &remote,
+tripoint_abs_ms select_remote_spawn_position( ccb::sim::WorldRuntime &rt, const avatar &u,
+        map &primary, const player_credentials &player, const npc &remote,
         const bool saved_in_current_dimension, map *&spawn_map, bool &created_region )
 {
+    world_session &session = *rt.multiplayer_session();
     std::optional<tripoint_abs_ms> spawn_pos;
     if( saved_in_current_dimension && primary.inbounds_z( remote.posz() ) ) {
         const tripoint_abs_ms saved_pos = remote.pos_abs();
-        if( is_hosting() && !primary.has_loaded_submap( remote.pos_abs_sm() ) ) {
-            created_region = !mp_session().find_region( player.id );
-            spawn_map = mp_session().load_region( *g, primary, player.id, remote.pos_abs_sm() ).terrain.get();
+        if( is_hosting( session ) && !primary.has_loaded_submap( remote.pos_abs_sm() ) ) {
+            created_region = !session.find_region( player.id );
+            // WAVE2-WORLD-OPS
+            spawn_map = session.load_region( *rt.legacy_host_game(), primary, player.id,
+                                             remote.pos_abs_sm() ).terrain.get();
             const swap_map context( *spawn_map );
-            g->load_npcs( spawn_map );
+            ccb::domains::game::load_npcs( rt, spawn_map );
         }
         spawn_pos = find_guest_spawn( *spawn_map, saved_pos, saved_pos );
     }
     if( !spawn_pos ) {
         if( created_region ) {
-            mp_session().retire_region( primary, player.id );
-            g->unload_creatures_outside_resident_maps();
+            session.retire_region( primary, player.id );
+            ccb::domains::game::unload_creatures_outside_resident_maps( rt );
             created_region = false;
         }
         spawn_map = &primary;
@@ -399,69 +419,73 @@ tripoint_abs_ms select_remote_spawn_position( const avatar &u, map &primary,
     return *spawn_pos;
 }
 
-void publish_and_sync_remote_player( remote_player_session &recipient,
+void publish_and_sync_remote_player( ccb::sim::WorldRuntime &rt,
+                                     remote_player_session &recipient,
                                      std::unique_ptr<remote_player_session> pending,
                                      const shared_ptr_fast<npc> &remote, map &primary,
                                      map *spawn_map, const peer_admission &admission,
                                      bool &published )
 {
-    npc *rn = mp_remote_actor( recipient );
+    world_session &session = *rt.multiplayer_session();
+    npc *rn = mp_remote_actor( rt, recipient );
     if( rn ) {
         rn->set_attitude( NPCATT_FOLLOW );
         rn->set_fac( faction_id( "your_followers" ) );
         rn->chatbin.first_topic = "TALK_FRIEND";
         rn->op_of_u.trust = 10;
         rn->op_of_u.value = 10;
-        g->add_npc_follower( rn->getID() );
+        ccb::domains::game::add_npc_follower( rt, rn->getID() );
     }
     recipient.admission = admission;
     recipient.connected = true;
-    recipient.turn.grant_seq = ++mp_session().grant_sequence;
-    mp_session().remote_players.emplace( admission.peer_id(), std::move( pending ) );
+    recipient.turn.grant_seq = ++session.grant_sequence;
+    session.remote_players.emplace( admission.peer_id(), std::move( pending ) );
     published = true;
     if( spawn_map != &primary ) {
-        const map_simulation_regions regions = mp_session().simulation_regions( primary );
+        const map_simulation_regions regions = session.simulation_regions( primary );
         const swap_map context( *spawn_map );
         spawn_map->spawn_monsters( true, true, &regions );
     }
     recipient.turn.remote_moves = rn ? rn->get_speed() : 100;
     recipient.turn.client_acted_this_turn = false;
-    mp_save_npc_ids();
+    mp_save_npc_ids( rt );
 
-    ccb::sim::messages::push( primary.world(),  m_good, _( "%s has connected and joined the game." ),
+    ccb::sim::messages::push( &rt, m_good, _( "%s has connected and joined the game." ),
                               remote->identity().name );
     const std::string resumed = rn ? make_player_resume_result( *rn, recipient.pickup ) : "";
-    auto srv = get_active_server();
+    auto srv = get_active_server( session );
     if( srv ) {
-        const std::string terrain = build_map_sync( recipient, true );
+        const std::string terrain = build_map_sync( rt, recipient, true );
         if( !terrain.empty() ) {
             srv->post_send( recipient.admission, terrain + "\n" );
         }
         if( !resumed.empty() ) {
             srv->post_send( recipient.admission, resumed + "\n" );
         }
-        srv->post_send( recipient.admission, serialize_remote_player_state( recipient ) + "\n" );
+        srv->post_send( recipient.admission, serialize_remote_player_state( rt, recipient ) + "\n" );
     }
-    mp_templates_sync_on_join( admission );
+    mp_templates_sync_on_join( session, admission );
 }
 
 } // namespace
 
-void spawn_remote_player( const std::string &name, const peer_admission &admission,
+void spawn_remote_player( ccb::sim::WorldRuntime &rt, const std::string &name,
+                          const peer_admission &admission,
                           const player_credentials &player, const JsonObject *initial )
 {
-    if( mp_session().remote_players.count( admission.peer_id() ) != 0 ) {
+    world_session &session = *rt.multiplayer_session();
+    if( session.remote_players.count( admission.peer_id() ) != 0 ) {
         throw std::runtime_error( "A live or unsaved multiplayer actor already owns this slot" );
     }
-    if( g->player_controls().is_reserved( player.id ) ) {
+    if( rt.controls()->is_reserved( player.id ) ) {
         throw std::runtime_error( "Player already has a controller in this world" );
     }
-    for( const auto &entry : mp_session().remote_players ) {
+    for( const auto &entry : session.remote_players ) {
         if( entry.second->credentials.id == player.id ) {
             throw std::runtime_error( "Player already has a pending admission" );
         }
     }
-    const auto saved = restore_player( player );
+    const auto saved = restore_player( rt, player );
     auto pending = std::make_unique<remote_player_session>();
     cata_mp::remote_player_session &recipient = *pending;
     recipient.admission = admission;
@@ -471,18 +495,18 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
         recipient.awaiting_character = true;
         recipient.turn.client_acted_this_turn = true;
         recipient.observation.partner_name_cached = name;
-        mp_session().remote_players.emplace( admission.peer_id(), std::move( pending ) );
-        if( const auto server = get_active_server() ) {
+        session.remote_players.emplace( admission.peer_id(), std::move( pending ) );
+        if( const auto server = get_active_server( session ) ) {
             server->post_send( admission, "{\"type\":\"player_create_request\"}\n" );
         }
         return;
     }
 
-    avatar &u = g->runtime().u();
-    map &primary = u.world() != nullptr ? u.bubble_map() : *g->runtime().primary_map();
+    avatar &u = rt.u();
+    map &primary = u.world() != nullptr ? u.bubble_map() : *rt.primary_map();
     bool saved_in_current_dimension = false;
     shared_ptr_fast<npc> remote =
-        build_remote_player_actor( u, saved, initial, saved_in_current_dimension );
+        build_remote_player_actor( rt, u, saved, initial, saved_in_current_dimension );
     recipient.player_state_initialized = true;
     recipient.observation.partner_name_cached = remote->identity().name;
 
@@ -492,35 +516,36 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     const on_out_of_scope retire_failed_region( [&]() {
         if( created_region && !published ) {
             try {
-                mp_session().retire_region( primary, player.id );
-                g->unload_creatures_outside_resident_maps();
+                session.retire_region( primary, player.id );
+                ccb::domains::game::unload_creatures_outside_resident_maps( rt );
             } catch( const std::exception &error ) {
                 mp_log_host( std::string( "[ccb-mp] could not retire failed guest region: " ) + error.what() );
             }
         }
     } );
     const tripoint_abs_ms spawn_pos = select_remote_spawn_position(
-                                          u, primary, player, *remote, saved_in_current_dimension,
+                                          rt, u, primary, player, *remote, saved_in_current_dimension,
                                           spawn_map, created_region );
 
     if( !remote->getID().is_valid() ) {
-        ccb::domains::character::setID( *remote, g->assign_npc_id() );
+        ccb::domains::character::setID( *remote, ccb::domains::game::assign_npc_id( rt ) );
     }
     remote->body_state().in_vehicle = false;
     remote->body_state().controlling_vehicle = false;
     remote->spawn_at_precise( spawn_pos );
 
-    player_control control = g->player_controls().claim( player.id, *remote );
+    player_control control = rt.controls()->claim( player.id, *remote );
     remote->set_value( "mp_player_id", player.id.str() );
     remote->set_value( "mp_proxy", std::string( "1" ) );
-    remote->set_value( "mp_saved_dimension", g->get_dimension_prefix().str() );
+    remote->set_value( "mp_saved_dimension",
+                       ccb::domains::game::get_dimension_prefix( rt ).str() );
     recipient.credentials = player;
 
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     const on_out_of_scope rollback( [&]() {
         if( !published ) {
-            if( g->shared_from( *remote ) ) {
-                g->remove_npc( remote->getID() );
+            if( rt.creatures()->shared_from( *remote ) ) {
+                ccb::domains::game::remove_npc( rt, remote->getID() );
             }
             if( omb.find_npc( remote->getID() ).get() == remote.get() ) {
                 omb.remove_npc( remote->getID() );
@@ -528,47 +553,48 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
         }
     } );
     omb.insert_npc( remote );
-    g->load_npcs( spawn_map );
-    if( !g->shared_from( *remote ) ) {
+    ccb::domains::game::load_npcs( rt, spawn_map );
+    if( !rt.creatures()->shared_from( *remote ) ) {
         throw std::runtime_error( "Could not activate the multiplayer actor at its selected tile" );
     }
 
-    recipient.actor.bind_player( *remote, player.id, g->npc_lifetimes(), std::move( control ) );
-    world_players().save( player, serialize_player( *remote ) );
+    recipient.actor.bind_player( *remote, player.id, *rt.npc_lifetimes(), std::move( control ) );
+    world_players( rt ).save( player, serialize_player( *remote ) );
     mp_log( "[cdda-mp] spawn: remote_player_npc_id=" +
             std::to_string( recipient.actor.id().get_value() ) +
             " valid=" + std::to_string( recipient.actor.id().is_valid() ) +
             " tagged mp_proxy=1" );
 
-    publish_and_sync_remote_player( recipient, std::move( pending ), remote, primary, spawn_map,
+    publish_and_sync_remote_player( rt, recipient, std::move( pending ), remote, primary, spawn_map,
                                     admission, published );
 }
 
-void release_remote_player( remote_player_session &recipient )
+void release_remote_player( ccb::sim::WorldRuntime &rt, remote_player_session &recipient )
 {
     if( !recipient.connected ) {
         return;
     }
-    npc *remote = mp_remote_actor( recipient );
+    world_session &session = *rt.multiplayer_session();
+    npc *remote = mp_remote_actor( rt, recipient );
     if( remote ) {
-        const swap_map context( remote_actor_map( recipient, *remote ) );
+        const swap_map context( remote_actor_map( rt, recipient, *remote ) );
         release_guest_seat( *remote );
-        g->remove_npc_follower( remote->getID() );
+        ccb::domains::game::remove_npc_follower( rt, remote->getID() );
         // Clean despawn — the partner quit/disconnected, they are NOT dead.
         // die() drops a corpse carrying all their gear (a pickup-able loot dupe).
-        g->remove_npc( recipient.actor.id() );
+        ccb::domains::game::remove_npc( rt, recipient.actor.id() );
     }
     // Remove from overmap buffer so the NPC doesn't get written back into the
     // world save, which would cause a stale NPC to appear on next load.
     // Guard with find_npc(): the proxy is normally an in-bubble ACTIVE npc
-    // (already despawned by g->remove_npc above) and was never registered as an
+    // (already despawned by remove_npc above) and was never registered as an
     // overmap NPC, so an unconditional remove_npc() hits its internal "NPC not
     // found" debugmsg — a BLOCKING modal popup on the host EVERY time the client
     // disconnects ("client quit drags the host down", 2026-06-21). find_npc()
     // returns null without complaint, so we only remove when it's actually there.
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     const auto retained = omb.find_npc( recipient.actor.id() );
-    if( recipient.actor.owns_instance( retained.get(), g->npc_lifetimes() ) ) {
+    if( recipient.actor.owns_instance( retained.get(), *rt.npc_lifetimes() ) ) {
         omb.remove_npc( recipient.actor.id() );
     }
 
@@ -583,32 +609,32 @@ void release_remote_player( remote_player_session &recipient )
     // join path) always sees seq > 0 and accepts the first new grant.  Resetting
     // to 0 here caused a deadlock: client last_seq=N, server restarts at seq=1..N
     // which were all skipped as "old seq".
-    for( auto it = mp_session().remote_players.begin(); it != mp_session().remote_players.end();
+    for( auto it = session.remote_players.begin(); it != session.remote_players.end();
          ++it ) {
         if( it->second.get() == &recipient ) {
-            mp_session().remote_players.erase( it );
+            session.remote_players.erase( it );
             break;
         }
     }
-    mp_save_npc_ids();
-    mp_cancel_help_if_partner_done();
-    ccb::sim::messages::push( omb.world(),  m_bad, _( "The other player has disconnected." ) );
+    mp_save_npc_ids( rt );
+    mp_cancel_help_if_partner_done( rt );
+    ccb::sim::messages::push( &rt, m_bad, _( "The other player has disconnected." ) );
     std::cout << "[cdda-mp] Remote player removed from world." << std::endl;
 }
 
-void remove_remote_player( remote_player_session &recipient )
+void remove_remote_player( ccb::sim::WorldRuntime &rt, remote_player_session &recipient )
 {
     if( !recipient.connected ) {
         return;
     }
-    if( !save_remote_player( recipient ) ) {
+    if( !save_remote_player( rt, recipient ) ) {
         // Retain ownership and freeze NPC AI until an explicit world-save retry
         // succeeds. The departed peer must no longer receive turns or actions.
         recipient.admission = {};
         recipient.detach_pending = true;
         return;
     }
-    release_remote_player( recipient );
+    release_remote_player( rt, recipient );
 }
 } // namespace ccb::internal::mp_split
 
@@ -616,32 +642,43 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void mp_cleanup_stale_npcs_after_load()
+void mp_cleanup_stale_npcs_after_load( ccb::sim::WorldRuntime &rt )
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
-    if( is_client_mode() || mp_session().stale_proxy_cleanup_done || cur == nullptr ) {
+    world_session &session = *rt.multiplayer_session();
+    WORLD *cur = rt.current_world();
+    if( is_client_mode( session ) || session.stale_proxy_cleanup_done || cur == nullptr ) {
         return;
     }
 
     const std::string &worldname = cur->world_name;
-    if( worldname.empty() || !mp_world_has_history( worldname ) ) {
+    if( worldname.empty() || !ccb::internal::mp_split::mp_world_has_history( rt.worlds(),
+            worldname ) ) {
         // A world with no co-op marker or legacy MP state cannot contain one of
         // our saved proxy NPCs.  Latch the migration for this load without
         // scanning the active NPC list or nearby overmaps.
-        mp_session().stale_proxy_cleanup_done = true;
+        session.stale_proxy_cleanup_done = true;
         return;
     }
 
     // Reserve disconnected players as well, before solo play can allocate a
     // new NPC ID. Corrupt ownership data must be repaired, never overwritten.
-    world_players();
-    mp_cleanup_stale_npcs();
+    world_players( rt );
+    mp_cleanup_stale_npcs( rt );
 }
 
-void mp_on_world_exit()
+// STEP3-LEGACY-WRAPPER
+void mp_cleanup_stale_npcs_after_load()
 {
-    mp_clear_pending_host_start();
-    avatar &u = g->runtime().u();
+    if( g != nullptr ) {
+        mp_cleanup_stale_npcs_after_load( g->runtime() );
+    }
+}
+
+void mp_on_world_exit( ccb::sim::WorldRuntime &rt )
+{
+    world_session &session = *rt.multiplayer_session();
+    mp_clear_pending_host_start( session );
+    avatar &u = rt.u();
     if( u.has_guest_map_memory() ) {
         if( !u.save_map_memory() ) {
             mp_log_client( "Could not save this player's map memory before disconnect" );
@@ -649,22 +686,37 @@ void mp_on_world_exit()
     }
     u.use_local_map_memory();
     // One owner stops/joins producers before discarding simulation and UI state.
-    mp_session().reset();
+    session.reset();
 }
 
-bool mp_save_remote_player()
+// STEP3-LEGACY-WRAPPER
+void mp_on_world_exit()
 {
+    if( g != nullptr ) {
+        mp_on_world_exit( g->runtime() );
+    }
+}
+
+bool mp_save_remote_player( ccb::sim::WorldRuntime &rt )
+{
+    world_session &session = *rt.multiplayer_session();
     bool saved = true;
-    for( auto it = mp_session().remote_players.begin(); it != mp_session().remote_players.end(); ) {
+    for( auto it = session.remote_players.begin(); it != session.remote_players.end(); ) {
         cata_mp::remote_player_session &recipient = *it++->second;
         // Successful retry may release a disconnected actor and erase its entry.
-        if( !save_remote_player( recipient ) ) {
+        if( !save_remote_player( rt, recipient ) ) {
             saved = false;
         } else if( recipient.detach_pending ) {
-            release_remote_player( recipient );
+            release_remote_player( rt, recipient );
         }
     }
     return saved;
+}
+
+// STEP3-LEGACY-WRAPPER
+bool mp_save_remote_player()
+{
+    return g != nullptr && mp_save_remote_player( g->runtime() );
 }
 } // namespace cata_mp
 

@@ -6,6 +6,7 @@
 #include <string>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "item_group.h"
@@ -21,7 +22,6 @@
 #include "type_id.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "game.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
@@ -86,10 +86,9 @@ bool talk_function::scavenging_patrol_return( npc &p )
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_patrol_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
-                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
-                                     *comp->world()->overmaps() :
-                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                const ccb::sim::WorldRuntime *const rt = comp->world() != nullptr ? comp->world() : p.world();
+                cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+                overmapbuffer &omb = *rt->overmaps();
                 omb.remove_npc( comp->getID() );
                 return false;
             }
@@ -118,8 +117,8 @@ bool talk_function::scavenging_patrol_return( npc &p )
     }
 
     item merch = item( itype_FMCNote );
-    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
-            merch_amount );
+    cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+    p.world()->player().i_add_or_drop( merch, merch_amount );
 
     companion_return( *comp );
     return true;
@@ -159,20 +158,20 @@ bool talk_function::scavenging_raid_return( npc &p )
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::scavenging_raid_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
-                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
-                                     *comp->world()->overmaps() :
-                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                const ccb::sim::WorldRuntime *const rt = comp->world() != nullptr ? comp->world() : p.world();
+                cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+                overmapbuffer &omb = *rt->overmaps();
                 omb.remove_npc( comp->getID() );
                 return false;
             }
         }
     }
-    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
+    Character &player_character = rt->player();
     tripoint_abs_omt loot_location = player_character.pos_abs_omt();
     std::set<item> all_returned_items;
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *rt->overmaps();
 
     for( int i = 0; i < ccb::sim::random::range( player_character.world(),  2, 3 ); i++ ) {
         tripoint_abs_omt site = omb.find_closest(
@@ -202,7 +201,8 @@ bool talk_function::scavenging_raid_return( npc &p )
             }
 
             omb.reveal( site, 2 );
-            std::set<item> returned_items = loot_building( site, looted_replacement );
+            std::set<item> returned_items = ccb::internal::mission_split::loot_building(
+                                                p.world(), site, looted_replacement );
             all_returned_items.insert( returned_items.begin(), returned_items.end() );
         }
     }
@@ -288,24 +288,25 @@ bool talk_function::hospital_raid_return( npc &p )
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::hospital_raid_return",
                     _( "Unfortunately they were overpowered by the undead…  I'm sorry." ) );
-                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
-                                     *comp->world()->overmaps() :
-                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                const ccb::sim::WorldRuntime *const rt = comp->world() != nullptr ? comp->world() : p.world();
+                cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+                overmapbuffer &omb = *rt->overmaps();
                 omb.remove_npc( comp->getID() );
 
                 // Let the player retry if everybody dies
-                ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).set_value(
+                cata_assert( rt->primary_character() != nullptr );
+                rt->player().set_value(
                     ccb::internal::mission_split::var_SCAVENGER_HOSPITAL_RAID_STARTED, "no" );
                 return false;
             }
         }
     }
-    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
+    Character &player_character = rt->player();
     tripoint_abs_omt loot_location = player_character.pos_abs_omt();
     std::set<item> all_returned_items;
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *rt->overmaps();
     for( int i = 0; i < ccb::sim::random::range( player_character.world(),  2, 3 ); i++ ) {
         tripoint_abs_omt site = omb.find_closest(
                                     loot_location, "hospital", 0, false, ot_match_type::prefix );
@@ -329,7 +330,8 @@ bool talk_function::hospital_raid_return( npc &p )
                 }
 
                 omb.reveal( site, 2 );
-                std::set<item> returned_items = loot_building( site, looted_replacement );
+                std::set<item> returned_items = ccb::internal::mission_split::loot_building(
+                                                    p.world(), site, looted_replacement );
                 all_returned_items.insert( returned_items.begin(), returned_items.end() );
             }
         }
@@ -410,8 +412,8 @@ bool talk_function::labor_return( npc &p )
     }
 
     item merch = item( itype_FMCNote );
-    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
-            merch_amount );
+    cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+    p.world()->player().i_add_or_drop( merch, merch_amount );
 
     return true;
 }
@@ -466,10 +468,9 @@ bool talk_function::carpenter_return( npc &p )
             ccb::sim::prompts::notify_gameplay_popup(
                 "talk_function::carpenter_return",
                 _( "I'm sorry, there is nothing we could do." ) );
-            overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
-                                 *comp->world()->overmaps() :
-                                 ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                                   *p.world()->overmaps() : *g->runtime().overmaps() );
+            const ccb::sim::WorldRuntime *const rt = comp->world() != nullptr ? comp->world() : p.world();
+            cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+            overmapbuffer &omb = *rt->overmaps();
             omb.remove_npc( comp->getID() );
             return false;
         }
@@ -487,8 +488,8 @@ bool talk_function::carpenter_return( npc &p )
                           "experience…" ), comp->get_name(), merch_amount ) );
 
     item merch = item( itype_FMCNote );
-    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
-            merch_amount );
+    cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+    p.world()->player().i_add_or_drop( merch, merch_amount );
 
     companion_return( *comp );
     return true;
@@ -560,17 +561,17 @@ bool talk_function::forage_return( npc &p )
                         "talk_function::forage_return",
                         _( "I fear your companion won't be returning." ) );
                 }
-                overmapbuffer &omb = ( comp->world() != nullptr && comp->world()->overmaps() != nullptr ) ?
-                                     *comp->world()->overmaps() :
-                                     ( ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                                       *p.world()->overmaps() : *g->runtime().overmaps() );
+                const ccb::sim::WorldRuntime *const rt = comp->world() != nullptr ? comp->world() : p.world();
+                cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+                overmapbuffer &omb = *rt->overmaps();
                 omb.remove_npc( comp->getID() );
                 return false;
             }
         }
     }
 
-    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
+    cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+    Character &player_character = p.world()->player();
     float hours = to_hours<float>( calendar::now( p.world() ) - comp->companion_mission_time );
     int merch_amount = 4 * hours;
 

@@ -99,7 +99,7 @@ map &target_map( const Character *carrier )
         carrier->world()->active_map_context() != nullptr ) {
         return carrier->world()->current_map();
     }
-    return g->runtime().current_map();
+    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 
 map &target_map( const vehicle &veh )
@@ -107,7 +107,7 @@ map &target_map( const vehicle &veh )
     if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
         return veh.world()->current_map();
     }
-    return g->runtime().current_map();
+    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 } // namespace
 
@@ -579,7 +579,11 @@ int ccb::domains::items::get_to_hit( const item &item_self )
 
 int ccb::domains::items::get_min_str( const item &item_self )
 {
-    const Character &p = g->runtime().player();
+    return ccb::domains::items::get_min_str( item_self, g->runtime().player() ); // WAVE2-CROSS-SHARD
+}
+
+int ccb::domains::items::get_min_str( const item &item_self, const Character &p )
+{
     if( item_self.type->gun ) {
         // Installed turrets are supported by their mount. part_to_item clears
         // VEHICLE on removal, restoring the handheld strength requirement.

@@ -13,6 +13,7 @@
 #include "sim/world/world_runtime.h"
 
 map_selector::map_selector( const tripoint_bub_ms &pos, int radius, bool accessible )
+    // STEP3-LEGACY-WRAPPER
     : map_selector( g->runtime().current_map(), pos, radius, accessible )
 {
 }
@@ -85,6 +86,7 @@ int rng_map_coord( const ccb::sim::WorldRuntime *const world, const int border )
     return ccb::sim::random::range( world, border, SEEX * 2 - 1 - border );
 }
 
+// STEP3-LEGACY-WRAPPER
 map_cursor::map_cursor( const tripoint_bub_ms &pos ) : pos_abs_( g ?
             g->runtime().current_map().get_abs( pos ) : tripoint_abs_ms::invalid ),
     pos_bub_( g ? tripoint_bub_ms::zero : pos ),
@@ -104,6 +106,7 @@ map_cursor::map_cursor( map &here, const tripoint_bub_ms &pos ) :
 {
 }
 
+// STEP3-LEGACY-WRAPPER
 map_cursor::map_cursor( const tripoint_abs_ms &pos ) : pos_abs_( pos ),
     pos_bub_( tripoint_bub_ms::zero ),
     world_( g ? &g->runtime() : nullptr ) { }

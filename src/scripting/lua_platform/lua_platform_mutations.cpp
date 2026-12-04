@@ -32,7 +32,6 @@ extern "C" {
 #include "units.h"
 
 #include "scripting/lua_platform/mutations/mutations_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -159,8 +158,12 @@ sol::table grant_state(
             "The engine rejected mutation '" + id.str() + "'"
         } );
     }
-    ( *g->runtime().events() ).send<event_type::gains_mutation>(
-        character->getID(), id );
+    ccb::sim::WorldRuntime *const world =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( world != nullptr && world->events() != nullptr ) {
+        ( *world->events() ).send<event_type::gains_mutation>(
+            character->getID(), id );
+    }
     character = resolve_exact_character(
                     handle, runtime_generation,
                     world_generation, error );
@@ -247,8 +250,12 @@ sol::table remove_state(
         if( character->has_base_trait( id ) ) {
             character->toggle_trait( id, mutation_variant_id( *character, id, false ) );
         } else {
-            ( *g->runtime().events() ).send<event_type::loses_mutation>(
-                character->getID(), id );
+            ccb::sim::WorldRuntime *const world =
+                character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+            if( world != nullptr && world->events() != nullptr ) {
+                ( *world->events() ).send<event_type::loses_mutation>(
+                    character->getID(), id );
+            }
             character = resolve_exact_character(
                             handle, runtime_generation,
                             world_generation, error );

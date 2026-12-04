@@ -24,6 +24,7 @@
 #include "submap.h"
 #include "translations.h"
 #include "weighted_dbl_or_var_list.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
 
 static const std::string missing_update_operation =
@@ -170,6 +171,7 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
         return ret_val<void>::make_failure( _( "invalid position (not vehicle/appliance)" ) );
     }
 
+    // WAVE2-CROSS-SHARD: mapgen.h lacks WorldRuntime* on update_map_internal
     ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     std::unique_ptr<smallmap> p_update_smap = std::make_unique<smallmap>( rt );
     smallmap &update_smap = *p_update_smap;
@@ -188,7 +190,9 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
     map *const primary = !platform_transaction && rt != nullptr ? rt->primary_map() : nullptr;
     if( primary != nullptr && primary->inbounds( project_to<coords::ms>( omt_pos ) ) ) {
         p_update_smap.reset();
-        g->place_player( g->runtime().u().pos_bub(), true );
+        if( rt->primary_avatar() != nullptr ) {
+            ccb::domains::game::place_player( *rt, rt->primary_avatar()->pos_bub(), true );
+        }
     }
 
     if( !platform_transaction && omt_pos.z() < OVERMAP_HEIGHT ) {
@@ -203,9 +207,9 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
                                     flags_.test( jmapgen_flags::erase_all_before_placing_terrain ) ||
                                     flags_.test( jmapgen_flags::dismantle_furniture_before_placing_terrain ) ||
                                     flags_.test( jmapgen_flags::erase_furniture_before_placing_terrain );
-    if( !platform_transaction && is_original_furn_removed ) {
-        avatar &player_character = g->runtime().u();
-        player_character.translocators.remove_translocator( omt_pos );
+    if( !platform_transaction && is_original_furn_removed && rt != nullptr &&
+        rt->primary_avatar() != nullptr ) {
+        rt->primary_avatar()->translocators.remove_translocator( omt_pos );
     }
 
     return u;
@@ -418,6 +422,7 @@ ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *acti
     const ret_val<void> result = prepared.update_map( position, {}, tripoint_rel_ms::zero,
         active_mission,
         cancel_on_collision );
+    // WAVE2-CROSS-SHARD: mapgen.h mapgen_patch::run lacks WorldRuntime*
     if( map *const bubble = g != nullptr ? g->runtime().primary_map() : nullptr ) {
         for( int offset = min_z_offset_; offset <= max_z_offset_; ++offset ) {
             if( offset != 0 ) {
@@ -481,10 +486,13 @@ ret_val<void> run_mapgen_update_func( const update_mapgen_id &update_mapgen_id, 
             cancel_on_collision );
 }
 
-bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
-                                const tripoint_abs_omt &omt_pos,
-                                const mapgen_arguments &args, bool mirror_horizontal,
-                                bool mirror_vertical, int rotation, bool apply )
+namespace
+{
+
+bool apply_construction_marker(
+    ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
+    const tripoint_abs_omt &omt_pos, const mapgen_arguments &args, bool mirror_horizontal,
+    bool mirror_vertical, int rotation, bool apply )
 {
     const auto update_function = update_mapgens.find( update_mapgen_id );
 
@@ -492,7 +500,6 @@ bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
         return false;
     }
 
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     small_fake_map tmp_map( ccb::internal::mapgen_split::ter_t_grass );
     tmp_map.bind_world( rt );
 
@@ -534,8 +541,24 @@ bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
     return true;
 }
 
+} // namespace
+
+bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,
+                                const tripoint_abs_omt &omt_pos,
+                                const mapgen_arguments &args, bool mirror_horizontal,
+                                bool mirror_vertical, int rotation, bool apply )
+{
+    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
+    return apply_construction_marker(
+               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, args,
+               mirror_horizontal, mirror_vertical, rotation, apply );
+}
+
+namespace
+{
+
 std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
-    const update_mapgen_id &update_mapgen_id,
+    ccb::sim::WorldRuntime *const rt, const update_mapgen_id &update_mapgen_id,
     const mapgen_arguments &mapgen_args, ter_id const &base_ter )
 {
     std::map<ter_id, int> terrains;
@@ -548,9 +571,7 @@ std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_up
     }
 
     small_fake_map tmp_map( base_ter );
-    if( g != nullptr ) {
-        tmp_map.bind_world( &g->runtime() );
-    }
+    tmp_map.bind_world( rt );
 
     mapgendata base_fake_md( *tmp_map.cast_to_map(), mapgendata::dummy_settings );
     mapgendata fake_md( base_fake_md, mapgen_args );
@@ -591,4 +612,15 @@ std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_up
         }
     }
     return std::make_pair( terrains, furnitures );
+}
+
+} // namespace
+
+std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
+    const update_mapgen_id &update_mapgen_id,
+    const mapgen_arguments &mapgen_args, ter_id const &base_ter )
+{
+    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
+    return get_changed_ids_from_update(
+               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, mapgen_args, base_ter );
 }

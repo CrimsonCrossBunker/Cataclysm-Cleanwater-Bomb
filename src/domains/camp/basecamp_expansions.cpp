@@ -17,7 +17,6 @@
 #include "color.h"
 #include "debug.h"
 #include "faction.h"
-#include "game.h"
 #include "mapgen_functions.h"
 #include "npc.h"
 #include "overmap.h"
@@ -140,17 +139,17 @@ void basecamp::define_camp( const tripoint_abs_omt &p, std::string_view camp_typ
             return;
         }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).retire_camp_handle_identity( *this );
+        ccb::sim::scripting::domain_script_port( world() ).retire_camp_handle_identity( *this );
 #endif
     }
     omt_pos = p;
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     const oter_id &omt_ref = omb.ter( omt_pos );
     // purging the regions guarantees all entries will start with faction_base_
     for( const std::pair<std::string, tripoint_abs_omt> &expansion :
-         talk_function::om_building_region( omt_pos, 1, true ) ) {
+         ccb::internal::camp_split::om_building_region( rt, omt_pos, 1, true ) ) {
         add_expansion( expansion.first, expansion.second );
     }
     const std::string om_cur = omt_ref.id().c_str();
@@ -195,7 +194,9 @@ std::string basecamp::om_upgrade_description( const std::string &bldg, const map
         skills = &bld_reqs.skills;
     } else {
         reqs = &making.simple_requirements();
-        Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+        Character &who = rt->player();
         base_time = making.batch_duration( who,
                                            crafting_cost_context::for_recipe( who, making ) );
         skills = &making.required_skills;

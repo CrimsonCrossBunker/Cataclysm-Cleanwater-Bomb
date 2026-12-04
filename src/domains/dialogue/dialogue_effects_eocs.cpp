@@ -1,7 +1,7 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -122,10 +122,11 @@ talk_effect_fun_t::func f_run_inv_eocs( const JsonObject &jo,
                 if( candidates.empty() ) {
                     return item_location{};
                 }
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                        g != nullptr ? &g->runtime() : nullptr ),                     ccb::protocol::ChoiceSpec::select_one(
-                        "dialogue::run_inv_eoc_single",
-                        title.evaluate( d ).translated(), std::move( options ) ) );
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                            guy->world() != nullptr ? guy->world() : d.world(),
+                            ccb::protocol::ChoiceSpec::select_one(
+                                "dialogue::run_inv_eoc_single",
+                                title.evaluate( d ).translated(), std::move( options ) ) );
                 if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
                     static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
                     return item_location{};
@@ -145,11 +146,11 @@ talk_effect_fun_t::func f_run_inv_eocs( const JsonObject &jo,
                 if( candidates.empty() ) {
                     return selected;
                 }
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                        g != nullptr ? &g->runtime() : nullptr ),
-                    ccb::protocol::ChoiceSpec::select_many(
-                        "dialogue::run_inv_eoc_multi",
-                        title.evaluate( d ).translated(), std::move( options ) ) );
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                            guy->world() != nullptr ? guy->world() : d.world(),
+                            ccb::protocol::ChoiceSpec::select_many(
+                                "dialogue::run_inv_eoc_multi",
+                                title.evaluate( d ).translated(), std::move( options ) ) );
                 if( ans && !ans->cancelled ) {
                     for( const int idx : ans->selected_indices ) {
                         if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
@@ -195,22 +196,27 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
         std::vector < item_location > items;
         talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
         const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
-        map &here = ( actor_creature != nullptr && actor_creature->world() != nullptr &&
-                      actor_creature->world()->active_map_context() != nullptr )
-                    ? actor_creature->world()->current_map()
-                    : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const map_rt =
+            ( actor_creature != nullptr && actor_creature->world() != nullptr )
+            ? actor_creature->world()
+            : d.world();
+        cata_assert( map_rt != nullptr && map_rt->active_map_context() != nullptr );
+        map &here = map_rt->current_map();
         tripoint_bub_ms center = here.get_bub( target_location );
         int max_radius = dov_max_radius.evaluate( d );
         int min_radius = dov_min_radius.evaluate( d );
         for( const tripoint_bub_ms &pos : here.points_in_radius( center, max_radius ) ) {
             if( rl_dist( center, pos ) >= min_radius && here.inbounds( pos ) ) {
                 for( item &it : here.i_at( pos ) ) {
-                    items.emplace_back( map_cursor( pos ), &it );
+                    items.emplace_back( map_cursor( here, pos ), &it );
                 }
             }
         }
         Character *guy = d.actor( is_npc )->get_character();
-        guy = guy ? guy : &( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
+        ccb::sim::WorldRuntime *const rt =
+            guy != nullptr && guy->world() != nullptr ? guy->world() : d.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+        guy = guy ? guy : &rt->player();
         const auto f = [d, guy, title, center, min_radius,
         max_radius, accessible]( const item_location_filter & filter ) {
             return prompt_inv_pick_map_item(

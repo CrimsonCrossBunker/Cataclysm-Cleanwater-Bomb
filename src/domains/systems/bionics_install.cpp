@@ -26,6 +26,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -224,15 +225,20 @@ int ccb::domains::character::bionics_pl_skill( const Character &char_self,  bool
 
 int bionic_success_chance( bool autodoc, int skill_level, int difficulty, const Character &target )
 {
-    return bionic_manip_cos( ccb::domains::character::bionics_adjusted_skill( target,  autodoc, skill_level ), difficulty );
+    return ccb::internal::bionics_split::bionic_manip_cos(
+               target, ccb::domains::character::bionics_adjusted_skill( target, autodoc, skill_level ),
+               difficulty );
 }
 
 // bionic manipulation chance of success
-int bionic_manip_cos( float adjusted_skill, int bionic_difficulty )
+int ccb::internal::bionics_split::bionic_manip_cos(
+    const Character &char_self, float adjusted_skill, int bionic_difficulty )
 {
-    const Character &player_character = g->runtime().player();
-    if( player_character.has_trait( trait_DEBUG_BIONICS ) ||
-        player_character.has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
+    const Character *const player_character =
+        ( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr ) ?
+        static_cast<const Character *>( char_self.world()->primary_avatar() ) : &char_self;
+    if( player_character->has_trait( trait_DEBUG_BIONICS ) ||
+        player_character->has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         return 100;
     }
 
@@ -381,8 +387,9 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
         return false;
     }
 
-    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
-                                  g->runtime().player();
+    const Character &player_character =
+        ( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr ) ?
+        static_cast<const Character &>( *char_self.world()->primary_avatar() ) : char_self;
     if( chance_of_success >= 100 ) {
         if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::install_confirm",
@@ -405,9 +412,10 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
 float ccb::domains::character::env_surgery_bonus( const Character &char_self,  int radius )
 {
     float bonus = 1.0f;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return bonus;
+    }
+    map &here = char_self.world()->current_map();
     for( const tripoint_bub_ms &cell : here.points_in_radius( char_self.pos_bub(), radius ) ) {
         const furn_id &f = here.furn( cell );
         if( f->surgery_skill_multiplier ) {
@@ -486,9 +494,9 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
     float cached_healthy_kcal = get_healthy_kcal();
 
     if( success > 0 ) {
-        ( *( world() != nullptr &&
-             world()->events() != nullptr ? world()->events() :
-             g->runtime().events() ) ).send<event_type::installs_cbm>( getID(), bid );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::installs_cbm>( getID(), bid );
+        }
         if( !character_reference ) {
             return;
         }
@@ -529,9 +537,9 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
                            cached_healthy_kcal ) );
 
     } else {
-        ( *( world() != nullptr &&
-             world()->events() != nullptr ? world()->events() :
-             g->runtime().events() ) ).send<event_type::fails_to_install_cbm>( getID(), bid );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::fails_to_install_cbm>( getID(), bid );
+        }
         if( !character_reference ) {
             return;
         }
@@ -549,10 +557,10 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
     if( !character_reference ) {
         return;
     }
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
-    here.invalidate_map_cache( here.get_abs_sub().z() );
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        map &here = world()->current_map();
+        here.invalidate_map_cache( here.get_abs_sub().z() );
+    }
 }
 
 void ccb::domains::character::bionics_install_failure( Character &char_self,  const bionic_id &bid, const std::string &installer,
@@ -627,9 +635,9 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
                     if( !character_reference ) {
                         return;
                     }
-                    ( *( char_self.world() != nullptr &&
-                         char_self.world()->events() != nullptr ? char_self.world()->events() :
-                         g->runtime().events() ) ).send<event_type::installs_faulty_cbm>( char_self.getID(), id );
+                    if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+                        char_self.world()->events()->send<event_type::installs_faulty_cbm>( char_self.getID(), id );
+                    }
                     if( !character_reference ) {
                         return;
                     }
@@ -674,10 +682,9 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         cbm.set_flag( flag_NO_STERILE );
         cbm.set_flag( flag_NO_PACKED );
         ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
-        map &here = ( char_self.world() != nullptr &&
-                      char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                    g->runtime().current_map();
-        here.add_item( patient_pos, cbm );
+        if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+            char_self.world()->current_map().add_item( patient_pos, cbm );
+        }
     }
 }
 
@@ -735,5 +742,12 @@ void ccb::domains::character::introduce_into_anesthesia( Character &char_self,  
         char_self.add_effect( effect_narcosis, duration );
         char_self.fall_asleep( duration );
     }
+}
+
+// STEP3-LEGACY-WRAPPER: bionics.h root interface lacks Character&
+int bionic_manip_cos( float adjusted_skill, int bionic_difficulty )
+{
+    return ccb::internal::bionics_split::bionic_manip_cos(
+               g->runtime().player(), adjusted_skill, bionic_difficulty );
 }
 

@@ -12,7 +12,8 @@ static sol::table follower_mutation(
     const std::size_t world_generation )
 {
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->sim_ops() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
@@ -27,16 +28,19 @@ static sol::table follower_mutation(
     }
 
     const character_id id = follower->getID();
-    const std::set<character_id> before =
-        g->get_follower_list();
-    const bool was_follower = before.count( id ) != 0;
+    const std::vector<int> before =
+        world->sim_ops()->follower_ids();
+    const bool was_follower =
+        std::find( before.begin(), before.end(), id.get_value() ) != before.end();
     if( add ) {
-        g->add_npc_follower( id );
+        world->sim_ops()->add_npc_follower( id.get_value() );
     } else {
-        g->remove_npc_follower( id );
+        world->sim_ops()->remove_npc_follower( id.get_value() );
     }
+    const std::vector<int> after =
+        world->sim_ops()->follower_ids();
     const bool is_follower =
-        g->get_follower_list().count( id ) != 0;
+        std::find( after.begin(), after.end(), id.get_value() ) != after.end();
 
     sol::table value = state.create_table();
     value["id"] = id.get_value();
@@ -54,27 +58,29 @@ static sol::table follower_list(
     const std::size_t world_generation )
 {
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->sim_ops() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    const std::set<character_id> followers =
-        g->get_follower_list();
+    const std::vector<int> followers =
+        world->sim_ops()->follower_ids();
     const std::size_t returned = std::min(
                                      followers.size(),
                                      maximum_follower_results );
     sol::table items = state.create_table(
                            static_cast<int>( returned ), 0 );
     std::size_t index = 0;
-    for( const character_id &id : followers ) {
+    for( const int raw_id : followers ) {
         if( index >= returned ) {
             break;
         }
+        const character_id id( raw_id );
         sol::table entry = state.create_table();
         entry["id"] = id.get_value();
-        npc *follower = g->find_npc( id );
+        npc *follower = ( *world->creatures() ).find_npc( id );
         entry["available"] = follower != nullptr;
         if( follower != nullptr ) {
             entry["name"] = follower->get_name();

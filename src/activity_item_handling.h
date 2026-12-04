@@ -7,9 +7,11 @@
 #include <vector>
 
 #include "activities/activity_helpers.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
 #include "core/item_fwd.h"
+#include "domains/game/world_ops.h"
 #include "point.h"
 #include "game.h"
 #include "map.h"
@@ -64,15 +66,16 @@ struct unload_sort_options {
 template <typename T>
 bool sorter_out_of_bounds( Character &you, const T &act )
 {
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     if( !here.inbounds( you.pos_bub() ) ) {
         // p is implicitly an NPC that has been moved off the map, so reset the activity
         // and unload them
         you.cancel_activity();
         you.assign_activity( act );
         you.set_moves( 0 );
-        g->reload_npcs();
+        ccb::domains::game::reload_npcs( *wr );
         return true;
     }
     return false;

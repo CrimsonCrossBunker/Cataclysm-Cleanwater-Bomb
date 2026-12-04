@@ -53,6 +53,7 @@
 #include "domains/combat/combat_system.h"
 #include "domains/game/legacy_command_bridge.h"
 #include "domains/game/world_command_handlers.h"
+#include "domains/game/world_ops.h"
 #include "mp_combat_result.h"
 #include "mp_equipment.h"
 #include "mp_firearm.h"
@@ -75,8 +76,8 @@ using namespace cata_mp;
 namespace
 {
 
-void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remote,
-                                   const JsonObject &jo )
+void handle_remote_firearm_cancel( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                                   npc *&remote, const JsonObject &jo )
 {
     // Cancellation can arrive while AP is exhausted; the owned preparation
     // identity makes retries harmless, without accepting client mutations.
@@ -88,7 +89,6 @@ void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remot
         ( jo.has_member( "request" ) ? jo.get_int64( "request" ) : 0 ) > aim.last_request ) {
         recipient.firearm.last_request = jo.get_int64( "request" );
         remote->set_moves( recipient.turn.remote_moves );
-        ccb::sim::WorldRuntime &rt = g->runtime();
         ccb::sim::CommandDispatcher &commands = rt.commands();
         ccb::sim::WorldMutationLog action_log;
         ccb::domains::game::WorldCommandExecContext ctx;
@@ -109,7 +109,7 @@ void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remot
         };
         commands.dispatch( rt, action_log, cancel_cmd );
         publish_mutation_log( rt, action_log );
-        remote = mp_remote_actor( recipient );
+        remote = mp_remote_actor( rt, recipient );
         if( !remote ) {
             return;
         }
@@ -118,9 +118,9 @@ void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remot
         recipient.observation.partner_activity.clear();
     }
     const std::string result = make_combat_result( *remote, recipient.pickup );
-    if( const auto server = get_active_server() ) {
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
         server->post_send( recipient.admission, result + "\n" );
-        std::string state = serialize_remote_player_state( recipient );
+        std::string state = serialize_remote_player_state( rt, recipient );
         if( !recipient.turn.client_acted_this_turn && recipient.turn.granted_this_turn &&
             !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
@@ -129,14 +129,14 @@ void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remot
     }
 }
 
-void handle_remote_pickup( remote_player_session &recipient, npc *remote, const JsonObject &jo )
+void handle_remote_pickup( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                           npc *remote, const JsonObject &jo )
 {
     // An intent must not first apply client tile/inventory mutations.
     // Resolve exact source identities against the authoritative map.
     try {
         remote->set_moves( recipient.turn.remote_moves );
         const int64_t previous = recipient.pickup.last_request;
-        ccb::sim::WorldRuntime &rt = g->runtime();
         ccb::sim::WorldMutationLog action_log;
         ccb::domains::game::WorldCommandExecContext ctx;
         ctx.actor_override = remote;
@@ -152,32 +152,33 @@ void handle_remote_pickup( remote_player_session &recipient, npc *remote, const 
         };
         rt.commands().dispatch( rt, action_log, pickup_cmd );
         publish_mutation_log( rt, action_log );
-        if( const auto srv = get_active_server() ) {
+        if( const auto srv = get_active_server( *rt.multiplayer_session() ) ) {
             srv->post_send( recipient.admission, ctx.raw_response );
         }
         if( previous != recipient.pickup.last_request ) {
-            mp_session().presentation.last_client_action_label = "pickup";
-            srv_emit_ack( recipient, "pickup" );
+            rt.multiplayer_session()->presentation.last_client_action_label = "pickup";
+            srv_emit_ack( rt, recipient, "pickup" );
         }
     } catch( const JsonError & ) {
-        if( const auto srv = get_active_server() ) {
+        if( const auto srv = get_active_server( *rt.multiplayer_session() ) ) {
             srv->post_reject( recipient.admission,
                               "Invalid pickup request; reconnect to resynchronize." );
         }
     }
 }
 
-void handle_remote_give_item( remote_player_session &recipient, npc *remote, const JsonObject &jo )
+void handle_remote_give_item( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                              npc *remote, const JsonObject &jo )
 {
     try {
-        Character *target = resolve_partner_target( recipient, jo );
-        remote_player_session *other = target ? mp_session().find_remote( target->getID() ) : nullptr;
+        Character *target = resolve_partner_target( rt, recipient, jo );
+        remote_player_session *other = target ? rt.multiplayer_session()->find_remote(
+                                           target->getID() ) : nullptr;
         if( other && other->pickup.revision >= std::numeric_limits<int64_t>::max() - 1 ) {
             target = nullptr;
         }
         const int64_t previous = recipient.pickup.last_request;
         remote->set_moves( recipient.turn.remote_moves );
-        ccb::sim::WorldRuntime &rt = g->runtime();
         ccb::sim::WorldMutationLog action_log;
         ccb::domains::game::WorldCommandExecContext ctx;
         ctx.actor_override = remote;
@@ -196,22 +197,23 @@ void handle_remote_give_item( remote_player_session &recipient, npc *remote, con
         rt.commands().dispatch( rt, action_log, give_cmd );
         publish_mutation_log( rt, action_log );
         if( ctx.partner_transferred && other ) {
-            publish_inventory_update( *other );
+            publish_inventory_update( rt, *other );
         }
-        if( const auto server = get_active_server() ) {
+        if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
             server->post_send( recipient.admission, ctx.raw_response + "\n" );
         }
         if( previous != recipient.pickup.last_request ) {
-            srv_emit_ack( recipient, "give_item" );
+            srv_emit_ack( rt, recipient, "give_item" );
         }
     } catch( const std::exception & ) {
-        if( const auto server = get_active_server() ) {
+        if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
             server->post_reject( recipient.admission, "Invalid inventory request; reconnect to synchronize." );
         }
     }
 }
 
-void handle_remote_equipment( remote_player_session &recipient, npc *&remote, const JsonObject &jo )
+void handle_remote_equipment( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                              npc *&remote, const JsonObject &jo )
 {
     remote->set_moves( recipient.turn.remote_moves );
     ccb::sim::WorldMutationLog action_log;
@@ -230,24 +232,23 @@ void handle_remote_equipment( remote_player_session &recipient, npc *&remote, co
             };
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
-            ccb::sim::WorldRuntime &rt = g->runtime();
             const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             rt.commands().dispatch( rt, action_log, eq_cmd );
         }
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected equipment intent: " ) + error.what() );
     }
-    publish_mutation_log( g->runtime(), action_log );
-    remote = mp_remote_actor( recipient );
+    publish_mutation_log( rt, action_log );
+    remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
         return;
     }
     recipient.turn.remote_moves = remote->get_moves();
     recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
     const std::string result = make_combat_result( *remote, recipient.pickup );
-    if( const auto server = get_active_server() ) {
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
         server->post_send( recipient.admission, result + "\n" );
-        std::string state = serialize_remote_player_state( recipient );
+        std::string state = serialize_remote_player_state( rt, recipient );
         if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
         }
@@ -256,7 +257,8 @@ void handle_remote_equipment( remote_player_session &recipient, npc *&remote, co
     ccb::sim::session::invalidate_main_ui();
 }
 
-void handle_remote_throw( remote_player_session &recipient, npc *&remote, const JsonObject &jo )
+void handle_remote_throw( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                          npc *&remote, const JsonObject &jo )
 {
     remote->set_moves( recipient.turn.remote_moves );
     const auto paid_peek = std::exchange( recipient.inventory_activity.peek, std::nullopt );
@@ -296,7 +298,6 @@ void handle_remote_throw( remote_player_session &recipient, npc *&remote, const 
                 ccb::domains::game::WorldCommandExecContext ctx;
                 ctx.actor_override = remote;
                 ctx.peek = paid_peek ? &*paid_peek : nullptr;
-                ccb::sim::WorldRuntime &rt = g->runtime();
                 const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
                 if( rt.commands().dispatch( rt, action_log, throw_cmd ).status ==
                     ccb::protocol::CommandStatus::applied &&
@@ -310,23 +311,23 @@ void handle_remote_throw( remote_player_session &recipient, npc *&remote, const 
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected throw intent: " ) + error.what() );
     }
-    publish_mutation_log( g->runtime(), action_log );
+    publish_mutation_log( rt, action_log );
     std::vector<tripoint_abs_ms> dirty_tiles;
     dirty_tiles.reserve( action_log.dirty_tiles().size() );
     for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
         dirty_tiles.emplace_back( coord.x, coord.y, coord.z );
     }
-    remote = mp_remote_actor( recipient );
+    remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
         return;
     }
     recipient.turn.remote_moves = remote->get_moves();
     recipient.turn.client_acted_this_turn = recipient.turn.remote_moves <= 0;
     const std::string result = make_combat_result( *remote, recipient.pickup );
-    g->cleanup_dead();
-    if( const auto server = get_active_server() ) {
+    ccb::domains::game::cleanup_dead( rt );
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
         server->post_send( recipient.admission, result + "\n" );
-        std::string state = serialize_remote_player_state( recipient, dirty_tiles );
+        std::string state = serialize_remote_player_state( rt, recipient, dirty_tiles );
         if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
         }
@@ -335,7 +336,8 @@ void handle_remote_throw( remote_player_session &recipient, npc *&remote, const 
     ccb::sim::session::invalidate_main_ui();
 }
 
-void handle_remote_firearm( remote_player_session &recipient, npc *&remote, const JsonObject &jo )
+void handle_remote_firearm( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                            npc *&remote, const JsonObject &jo )
 {
     const int budget = recipient.turn.remote_moves;
     remote->set_moves( budget );
@@ -362,7 +364,6 @@ void handle_remote_firearm( remote_player_session &recipient, npc *&remote, cons
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
             ctx.firearm_state = &recipient.firearm;
-            ccb::sim::WorldRuntime &rt = g->runtime();
             const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             rt.commands().dispatch( rt, action_log, fire_cmd );
             outcome = ctx.firearm_result;
@@ -370,13 +371,13 @@ void handle_remote_firearm( remote_player_session &recipient, npc *&remote, cons
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected firearm intent: " ) + error.what() );
     }
-    publish_mutation_log( g->runtime(), action_log );
+    publish_mutation_log( rt, action_log );
     std::vector<tripoint_abs_ms> dirty_tiles;
     dirty_tiles.reserve( action_log.dirty_tiles().size() );
     for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
         dirty_tiles.emplace_back( coord.x, coord.y, coord.z );
     }
-    remote = mp_remote_actor( recipient );
+    remote = mp_remote_actor( rt, recipient );
     if( !remote ) {
         return;
     }
@@ -408,10 +409,10 @@ void handle_remote_firearm( remote_player_session &recipient, npc *&remote, cons
     out.member( "inventory_revision", recipient.pickup.revision );
     out.member( "recoil", remote->body_state().recoil );
     out.end_object();
-    g->cleanup_dead();
-    if( const auto server = get_active_server() ) {
+    ccb::domains::game::cleanup_dead( rt );
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
         server->post_send( recipient.admission, encoded.str() + "\n" );
-        std::string state = serialize_remote_player_state( recipient, dirty_tiles );
+        std::string state = serialize_remote_player_state( rt, recipient, dirty_tiles );
         if( !recipient.turn.client_acted_this_turn && !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
         }
@@ -420,7 +421,8 @@ void handle_remote_firearm( remote_player_session &recipient, npc *&remote, cons
     ccb::sim::session::invalidate_main_ui();
 }
 
-void handle_remote_melee( remote_player_session &recipient, npc *remote, const JsonObject &jo )
+void handle_remote_melee( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                          npc *remote, const JsonObject &jo )
 {
     const int budget = recipient.turn.remote_moves;
     remote->set_moves( budget );
@@ -439,9 +441,9 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
         intent.allow_collateral = jo.get_bool( "allow_collateral", false );
         map &here = ( remote != nullptr && remote->world() != nullptr &&
                       remote->world()->active_map_context() != nullptr ) ? remote->world()->current_map() :
-                    g->runtime().current_map();
+                    rt.current_map();
         creature_tracker &tracker = *( ( remote != nullptr && remote->world() != nullptr ) ?
-                                       remote->world()->creatures() : g->runtime().creatures() );
+                                       remote->world()->creatures() : rt.creatures() );
         Creature *target = here.inbounds( intent.target ) ?
                            tracker.creature_at( here.get_bub( intent.target ), true ) : nullptr;
         const std::string player = jo.get_string( "target_player", "" );
@@ -451,12 +453,12 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
         bool identity_matches = false;
         if( jo.has_member( "target_monster" ) ) {
             identity_matches = monster_id > 0 && monster_id <= std::numeric_limits<uint32_t>::max() &&
-                               target && target == mp_session().replication.entity_ids.find_monster(
+                               target && target == rt.multiplayer_session()->replication.entity_ids.find_monster(
                                    static_cast<uint32_t>( monster_id ), tracker );
         } else if( !player.empty() ) {
             const std::optional<int> target_id = target != nullptr ? target->character_stable_id() : std::nullopt;
             identity_matches = target_id.has_value() &&
-                               partner_identity( character_id( *target_id ) ).str() == player;
+                               partner_identity( rt, character_id( *target_id ) ).str() == player;
         } else if( npc_id >= 0 ) {
             identity_matches = target != nullptr &&
                                target->can_converse_with_player() &&
@@ -474,14 +476,13 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
             };
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
-            ccb::sim::WorldRuntime &rt = g->runtime();
             const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             rt.commands().dispatch( rt, action_log, melee_cmd );
         }
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected melee intent: " ) + error.what() );
     }
-    publish_mutation_log( g->runtime(), action_log );
+    publish_mutation_log( rt, action_log );
     std::vector<tripoint_abs_ms> dirty_tiles;
     dirty_tiles.reserve( action_log.dirty_tiles().size() );
     for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
@@ -494,10 +495,10 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
     recipient.turn.client_acted_this_turn = turn_ended;
     const std::string result = make_combat_result( *remote, recipient.pickup );
     // Cleanup may delete an attacker killed by retaliation; do not use it afterward.
-    g->cleanup_dead();
-    if( const auto server = get_active_server() ) {
+    ccb::domains::game::cleanup_dead( rt );
+    if( const auto server = get_active_server( *rt.multiplayer_session() ) ) {
         server->post_send( recipient.admission, result + "\n" );
-        std::string state = serialize_remote_player_state( recipient, dirty_tiles );
+        std::string state = serialize_remote_player_state( rt, recipient, dirty_tiles );
         if( !turn_ended && !state.empty() && state.back() == '}' ) {
             state.insert( state.size() - 1, ",\"free\":true" );
         }
@@ -508,35 +509,36 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
 
 } // namespace
 
-bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote,
-                                  const std::string &action, const JsonObject &jo )
+bool handle_remote_combat_action( ccb::sim::WorldRuntime &rt, remote_player_session &recipient,
+                                  npc *&remote, const std::string &action, const JsonObject &jo )
 {
+    jo.bind_world( &rt );
     if( action == "firearm_cancel" ) {
-        handle_remote_firearm_cancel( recipient, remote, jo );
+        handle_remote_firearm_cancel( rt, recipient, remote, jo );
         return true;
     }
     if( action == "pickup" ) {
-        handle_remote_pickup( recipient, remote, jo );
+        handle_remote_pickup( rt, recipient, remote, jo );
         return true;
     }
     if( action == "give_item" ) {
-        handle_remote_give_item( recipient, remote, jo );
+        handle_remote_give_item( rt, recipient, remote, jo );
         return true;
     }
     if( action == "equipment" ) {
-        handle_remote_equipment( recipient, remote, jo );
+        handle_remote_equipment( rt, recipient, remote, jo );
         return true;
     }
     if( action == "throw" ) {
-        handle_remote_throw( recipient, remote, jo );
+        handle_remote_throw( rt, recipient, remote, jo );
         return true;
     }
     if( action == "firearm" ) {
-        handle_remote_firearm( recipient, remote, jo );
+        handle_remote_firearm( rt, recipient, remote, jo );
         return true;
     }
     if( action == "melee" ) {
-        handle_remote_melee( recipient, remote, jo );
+        handle_remote_melee( rt, recipient, remote, jo );
         return true;
     }
     return false;

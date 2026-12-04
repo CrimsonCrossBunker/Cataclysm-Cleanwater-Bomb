@@ -74,8 +74,8 @@
 #include "weather.h"
 #include "widget.h"
 #include "worldfactory.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 
 namespace
@@ -240,13 +240,15 @@ template<typename T>
 void _write_var_value( var_type type, const std::string &name, dialogue *d,
                        T const &value )
 {
-    global_variables &globvars = ( *( d != nullptr && d->world() != nullptr &&
-                                      d->world()->global_vars() != nullptr ? d->world()->global_vars() : g->runtime().global_vars() ) );
+    global_variables *const globvars = ( d != nullptr && d->world() != nullptr ) ?
+                                       d->world()->global_vars() : nullptr;
     std::string ret;
     var_info vinfo( var_type::global, "" );
     switch( type ) {
         case var_type::global:
-            globvars.set_global_value( name, value );
+            if( globvars != nullptr ) {
+                globvars->set_global_value( name, value );
+            }
             break;
         case var_type::var:
             ret = d->get_value( name ).str();
@@ -350,9 +352,9 @@ static std::function<T( const_dialogue const & )> get_get_str_( const JsonObject
     } else if( mutator == "game_option" ) {
         str_or_var option = get_str_or_var( jo.get_member( "option" ), "option" );
         return [option, ret_func]( const_dialogue const & d ) {
-            return ret_func( options_manager::get_option<std::string>( ( d.world() != nullptr ?
-                    d.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-                    option.evaluate( d ) ) );
+            return ret_func( options_manager::get_option<std::string>(
+                                 d.world() != nullptr ? d.world()->options() : nullptr,
+                                 option.evaluate( d ) ) );
         };
     } else if( mutator == "valid_technique" ) {
         std::vector<str_or_var> blacklist;
@@ -535,7 +537,8 @@ double  conditional_t::get_legacy_dbl( const_dialogue const &d, std::string_view
         if( is_npc ) {
             throw math::runtime_error( "Can't get allies count for NPCs" );
         }
-        return static_cast<double>( g->allies().size() );
+        return d.world() != nullptr ? static_cast<double>( ccb::domains::game::allies( *d.world() ).size() )
+               : 0.0;
     } else if( checked_value == "dodge" ) {
         return d.const_actor( is_npc )->get_const_character()->get_dodge();
     } else if( checked_value == "power_percentage" ) {

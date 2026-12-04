@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
@@ -44,7 +45,9 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
             if( u.check_open_door_schizo_hallucination() &&
                 !ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT ) ) {
                 tripoint_bub_ms mp = p + point_rel_ms( -2 * u.pos_bub().xy().raw() ) + tripoint_rel_ms{ 2 * p.x(), 2 * p.y(), p.z() };
-                g->spawn_hallucination( mp );
+                if( world() != nullptr ) {
+                    ccb::domains::game::spawn_hallucination( *world(), mp );
+                }
             }
         }
 
@@ -289,7 +292,7 @@ basecamp ccb::domains::maps::hoist_submap_camp( map &map_self,  const tripoint_b
     }
     basecamp hoisted = *pcamp;
     if( hoisted.world() == nullptr ) {
-        hoisted.bind_world( map_self.world() ? map_self.world() : ( g ? &g->runtime() : nullptr ) );
+        hoisted.bind_world( map_self.world() );
     }
     return hoisted;
 }
@@ -298,17 +301,17 @@ basecamp ccb::domains::maps::hoist_submap_camp( map &map_self,  const tripoint_b
 void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bool need_validate )
 {
     basecamp temp_camp = basecamp( name, omt_pos );
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = world();
     temp_camp.bind_world( rt );
-    overmapbuffer &omb = ( rt != nullptr && rt->overmaps() != nullptr ) ? *rt->overmaps() :
-                         *g->runtime().overmaps();
-    omb.add_camp( temp_camp );
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
-    player_character.identity().camps.insert( omt_pos );
+    if( rt != nullptr && rt->overmaps() != nullptr ) {
+        rt->overmaps()->add_camp( temp_camp );
+    }
+    if( rt != nullptr && rt->primary_character() != nullptr ) {
+        rt->primary_character()->identity().camps.insert( omt_pos );
+    }
     // Mapgen-spawned camps never need or want to validate, since they'll always be on newly generated OMTs
-    if( need_validate ) {
-        g->validate_camps();
+    if( need_validate && rt != nullptr ) {
+        ccb::domains::game::validate_camps( *rt );
     }
 }
 

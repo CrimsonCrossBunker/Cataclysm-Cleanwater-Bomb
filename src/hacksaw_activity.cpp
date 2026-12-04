@@ -5,6 +5,7 @@
 
 #include "activity_actor_definitions.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -34,8 +35,9 @@ namespace
 std::optional<player_activity> proposed_work( Character &who, const item_location &portable,
         const tripoint_abs_ms &target, const mounted_tool_source *mounted, const item &tool )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( who.is_dead_state() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         !valid_adjacent_tool_target( adjacent_tool_action::saw, who, here, tool, target ) ||
         !ccb::domains::items::ammo_sufficient( tool,  mounted ? nullptr : &who, "HACKSAW" ) ||
@@ -103,8 +105,9 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
 bool start_hacksaw_work( Character &who, const item_location &tool,
                          const tripoint_abs_ms &target, const mounted_tool_source *mounted )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto proxy = mounted ? mounted_tool_item( who, here, *mounted ) : std::nullopt;
     const item *used = mounted ? ( proxy ? &*proxy : nullptr ) : ( tool ? tool.get_item() : nullptr );
     if( !used || who.mind().activity ) {

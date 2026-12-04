@@ -45,12 +45,16 @@ static sol::table spawn_monster(
         throw std::invalid_argument(
             "services.spawns.monster radius must be within 0..60" );
     }
-    map &here = require_active_map( api_name );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms position = require_loaded_position(
                                          here, requested_position, api_name );
-    monster *placed = g->place_critter_around(
-                          mtype_id( requested_type.value() ),
-                          position, radius );
+    monster *placed = world->sim_ops() != nullptr
+                      ? world->sim_ops()->place_critter_around(
+                          requested_type.value(),
+                          ccb::protocol::world_coord{ position.x(), position.y(), position.z() },
+                          radius )
+                      : nullptr;
 
     sol::state_view state( lua );
     if( placed == nullptr ) {
@@ -284,7 +288,8 @@ population_spawn_request read_population_spawn_request(
 } // namespace
 
 static sol::table spawn_monster_population(
-    sol::this_state lua, const script_game_id &requested_type,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_game_id &requested_type,
     const script_tripoint_coord &requested_position, const sol::optional<sol::table> &requested )
 {
     constexpr std::string_view api_name = "services.spawns.population";
@@ -293,7 +298,7 @@ static sol::table spawn_monster_population(
     sol::state_view state( lua );
     population_spawn_request request = read_population_spawn_request( state, requested, api_name );
     const monster_spawn_options &options = request.options;
-    map *here = &require_active_map( api_name );
+    map *here = &require_active_map( world, api_name );
     tripoint_bub_ms target = require_loaded_position( *here, requested_position, api_name );
     // Native construction can roll special attack cooldowns before the population count.
     monster prototype;
@@ -312,7 +317,7 @@ static sol::table spawn_monster_population(
                 "services.spawns.population count provider must return an integer" );
         }
         request.real_count = read_population_count( result.get<sol::object>() );
-        here = &require_active_map( api_name );
+        here = &require_active_map( world, api_name );
         target = require_loaded_position( *here, requested_position, api_name );
     }
     const auto lifespan = [&]() -> std::optional<time_duration> {
@@ -336,18 +341,24 @@ static sol::table spawn_monster_population(
     std::int64_t visible = 0;
     for( int index = 0; index < request.hallucination_count; ++index ) {
         const mtype_id &type = placement_type();
-        tripoint_bub_ms point;
-        if( g->find_nearby_spawn_point( target, type, options.min_radius,
-                                        options.max_radius, point, options.outdoor_only,
-                                        options.indoor_only, options.open_air_allowed ) &&
-            g->spawn_hallucination( point, type, lifespan() ) ) {
-            if( Creature *critter = ( *g->runtime().creatures() ).creature_at( point ) ) {
+        ccb::protocol::world_coord point_wc;
+        const std::optional<time_duration> span = lifespan();
+        const std::optional<std::int64_t> span_turns =
+            span ? std::optional<std::int64_t>( to_turns<std::int64_t>( *span ) ) : std::nullopt;
+        if( world->sim_ops() != nullptr &&
+            world->sim_ops()->find_nearby_spawn_point(
+                ccb::protocol::world_coord{ target.x(), target.y(), target.z() },
+                type.str(), options.min_radius, options.max_radius, point_wc,
+                options.outdoor_only, options.indoor_only, options.open_air_allowed ) &&
+            world->sim_ops()->spawn_hallucination( point_wc, type.str(), span_turns ) ) {
+            const tripoint_bub_ms point( point_wc.x, point_wc.y, point_wc.z );
+            if( Creature *critter = ( *world->creatures() ).creature_at( point ) ) {
                 if( options.friendly ) {
                     critter->make_friendly_to_player( -1 );
                 }
                 ++spawned;
                 if( ( ( here != nullptr &&
-                        here->world() != nullptr ) ? here->world()->u() : g->runtime().u() ).sees( *here, *critter ) ) {
+                        here->world() != nullptr ) ? here->world()->u() : world->u() ).sees( *here, *critter ) ) {
                     ++visible;
                 }
             }
@@ -355,19 +366,21 @@ static sol::table spawn_monster_population(
     }
     for( int index = 0; index < request.real_count; ++index ) {
         const mtype_id &type = placement_type();
-        tripoint_bub_ms point;
-        if( !g->find_nearby_spawn_point( target, type, options.min_radius,
-                                         options.max_radius, point, options.outdoor_only,
-                                         options.indoor_only, options.open_air_allowed ) ) {
+        ccb::protocol::world_coord point_wc;
+        if( world->sim_ops() == nullptr ||
+            !world->sim_ops()->find_nearby_spawn_point(
+                ccb::protocol::world_coord{ target.x(), target.y(), target.z() },
+                type.str(), options.min_radius, options.max_radius, point_wc,
+                options.outdoor_only, options.indoor_only, options.open_air_allowed ) ) {
             continue;
         }
-        if( monster *critter = g->place_critter_at( type, point ) ) {
+        if( monster *critter = world->sim_ops()->place_critter_at( type.str(), point_wc ) ) {
             if( options.friendly ) {
                 critter->friendly = -1;
             }
             ++spawned;
             if( ( ( here != nullptr &&
-                    here->world() != nullptr ) ? here->world()->u() : g->runtime().u() ).sees( *here, *critter ) ) {
+                    here->world() != nullptr ) ? here->world()->u() : world->u() ).sees( *here, *critter ) ) {
                 ++visible;
             }
             const std::optional<time_duration> duration = lifespan();
@@ -385,6 +398,7 @@ static sol::table spawn_monster_population(
 }
 
 static bool spawn_hostile_hallucination(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position, const int target_range,
     const script_time_duration &requested_lifespan )
 {
@@ -394,11 +408,12 @@ static bool spawn_hostile_hallucination(
         throw std::invalid_argument(
             "services.spawns.hostile_hallucination lifespan must be within 0 turns..10000 days" );
     }
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms center = require_loaded_position( here, position, api_name );
-    const avatar &observer = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    const avatar &observer = ( here.world() != nullptr ? here.world()->u() : world->u() );
     const tripoint_bub_ms origin = observer.pos_bub();
-    const std::vector<Creature *> candidates = g->get_creatures_if( [&]( const Creature & candidate ) {
+    const std::vector<Creature *> candidates = ( *world->creatures() ).get_creatures_if(
+    [&]( const Creature & candidate ) {
         return candidate.monster_type_id().has_value() && candidate.pos_bub() != origin &&
                std::round( rl_dist_exact( origin, candidate.pos_bub() ) ) <= target_range &&
                observer.attitude_to( candidate ) == Creature::Attitude::HOSTILE;
@@ -409,11 +424,14 @@ static bool spawn_hostile_hallucination(
     const int choice = candidates.size() == 1 ? 0 : ccb::sim::random::range( here.world(),  0,
                        candidates.size() - 1 );
     const mtype_id type = *candidates[choice]->monster_type_id();
-    const std::optional<time_duration> lifespan = duration == 0_turns ?
-        std::nullopt : std::optional<time_duration>( duration );
-    tripoint_bub_ms point;
-    return g->find_nearby_spawn_point( center, type, 1, 10, point, false, false, false ) &&
-           g->spawn_hallucination( point, type, lifespan );
+    const std::optional<std::int64_t> lifespan_turns = duration == 0_turns ?
+            std::nullopt : std::optional<std::int64_t>( to_turns<std::int64_t>( duration ) );
+    ccb::protocol::world_coord point_wc;
+    return world->sim_ops() != nullptr &&
+           world->sim_ops()->find_nearby_spawn_point(
+               ccb::protocol::world_coord{ center.x(), center.y(), center.z() },
+               type.str(), 1, 10, point_wc, false, false, false ) &&
+           world->sim_ops()->spawn_hallucination( point_wc, type.str(), lifespan_turns );
 }
 
 static sol::table spawn_configured_monster(
@@ -428,7 +446,8 @@ static sol::table spawn_configured_monster(
     require_game_id( requested_type, "monster", api_name );
     const monster_spawn_options options =
         read_monster_spawn_options( requested_options );
-    map &here = require_active_map( api_name );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms target = require_loaded_position(
                                        here, requested_position, api_name );
     Creature *summoner = nullptr;
@@ -444,30 +463,33 @@ static sol::table spawn_configured_monster(
         summoner = resolved.value;
     }
     const mtype_id type( requested_type.value() );
-    tripoint_bub_ms spawn_point;
-    if( !g->find_nearby_spawn_point(
-            target, type, options.min_radius,
-            options.max_radius, spawn_point,
-            options.outdoor_only, options.indoor_only,
-            options.open_air_allowed ) ) {
+    ccb::protocol::world_coord spawn_wc;
+    if( world->sim_ops() == nullptr ||
+        !world->sim_ops()->find_nearby_spawn_point(
+            ccb::protocol::world_coord{ target.x(), target.y(), target.z() },
+            type.str(), options.min_radius, options.max_radius, spawn_wc,
+            options.outdoor_only, options.indoor_only, options.open_air_allowed ) ) {
         return make_game_error_result( state, {
             "blocked",
             "No valid monster spawn position was available"
         } );
     }
+    const tripoint_bub_ms spawn_point( spawn_wc.x, spawn_wc.y, spawn_wc.z );
     monster *placed = nullptr;
     if( options.hallucination ) {
-        if( !g->spawn_hallucination(
-                spawn_point, type, options.lifespan ) ) {
+        const std::optional<std::int64_t> span_turns = options.lifespan
+                ? std::optional<std::int64_t>( to_turns<std::int64_t>( *options.lifespan ) )
+                : std::nullopt;
+        if( !world->sim_ops()->spawn_hallucination( spawn_wc, type.str(), span_turns ) ) {
             return make_game_error_result( state, {
                 "spawn_rejected",
                 "Native hallucination spawning rejected the request"
             } );
         }
-        placed = ( *g->runtime().creatures() ).creature_at<monster>(
+        placed = ( *world->creatures() ).creature_at<monster>(
                      spawn_point, true );
     } else {
-        placed = g->place_critter_at( type, spawn_point );
+        placed = world->sim_ops()->place_critter_at( type.str(), spawn_wc );
     }
     if( placed == nullptr ) {
         return make_game_error_result( state, {
@@ -583,11 +605,13 @@ void register_monster_spawn_services(
     } );
     spawns.set_function(
         "choose_monster_from_group",
-    [require_read]( const script_game_id & monster_group ) {
+    [current_runtime_generation, require_read]( const script_game_id & monster_group ) {
         require_read();
         return random_monster_from_group(
                    monster_group,
-                   require_active_map( "services.spawns.choose_monster_from_group" ).world() );
+                   require_active_map(
+                       current_runtime_generation().world_runtime(),
+                       "services.spawns.choose_monster_from_group" ).world() );
     } );
     spawns.set_function(
         "monster",
@@ -609,19 +633,25 @@ void register_monster_spawn_services(
     } );
     spawns.set_function(
         "population",
-        [require_write, has_active_callback]( sol::this_state lua, const script_game_id & type,
+        [current_runtime_generation, require_write, has_active_callback](
+            sol::this_state lua, const script_game_id & type,
     const script_tripoint_coord & position, const sol::optional<sol::table> &options ) {
         require_write();
         require_active_callback( has_active_callback, "services.spawns.population" );
-        return spawn_monster_population( lua, type, position, options );
+        return spawn_monster_population(
+                   lua, current_runtime_generation().world_runtime(),
+                   type, position, options );
     } );
     spawns.set_function(
         "hostile_hallucination",
-        [require_write, has_active_callback]( const script_tripoint_coord & position, const int range,
+        [current_runtime_generation, require_write, has_active_callback](
+            const script_tripoint_coord & position, const int range,
     const script_time_duration & lifespan ) {
         require_write();
         require_active_callback( has_active_callback, "services.spawns.hostile_hallucination" );
-        return spawn_hostile_hallucination( position, range, lifespan );
+        return spawn_hostile_hallucination(
+                   current_runtime_generation().world_runtime(),
+                   position, range, lifespan );
     } );
     spawns.set_function(
         "monster_configured",
@@ -656,13 +686,16 @@ void register_monster_spawn_services(
         require_active_callback(
             has_active_callback,
             "services.spawns.monster_from_group" );
+        const game_handle_runtime runtime_generation = current_runtime_generation();
         return spawn_configured_monster(
                    lua,
                    random_monster_from_group(
                        monster_group,
-                       require_active_map( "services.spawns.monster_from_group" ).world() ),
+                       require_active_map(
+                           runtime_generation.world_runtime(),
+                           "services.spawns.monster_from_group" ).world() ),
                    position, options,
-                   current_runtime_generation(),
+                   runtime_generation,
                    current_world_generation() );
     } );
 }

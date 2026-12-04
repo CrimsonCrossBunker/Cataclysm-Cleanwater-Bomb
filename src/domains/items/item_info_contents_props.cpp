@@ -5,6 +5,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "creature_tracker.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
@@ -31,12 +32,21 @@ std::vector<std::pair<const item *, int>> get_item_duplicate_counts(
 
 
 void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                          bool /*debug*/ )
+                          bool debug )
+{
+    ccb::domains::items::contents_info( item_self, info, parts, batch, debug,
+                                        g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::contents_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                          bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( ( ccb::domains::items::toolmods( item_self ).empty() && ccb::domains::items::gunmods( item_self ).empty() && item_self.get_contents().empty() ) ||
         !parts->test( iteminfo_parts::DESCRIPTION_CONTENTS ) ) {
         return;
     }
+    const Character *const viewer = ( world != nullptr && world->primary_avatar() != nullptr )
+                                    ? &world->player() : nullptr;
     const std::string space = "  ";
 
     for( const item *mod : item_self.is_gun() ? ccb::domains::items::gunmods( item_self ) : ccb::domains::items::toolmods( item_self ) ) {
@@ -77,14 +87,16 @@ void ccb::domains::items::contents_info( const item &item_self,  std::vector<ite
         if( contents_item->made_of_from_type( phase_id::LIQUID ) ) {
             units::volume contents_volume = contents_item->volume() * batch;
             info.emplace_back( "DESCRIPTION",
-                               colorize( contents_item->display_name(), ccb::domains::items::color_in_inventory( *(contents_item) ) ) );
+                               colorize( contents_item->display_name(),
+                                         ccb::domains::items::color_in_inventory( *(contents_item), viewer ) ) );
             info.emplace_back( vol_to_info( "CONTAINER", description + space, contents_volume ) );
         } else {
             std::string name;
             if( count > 1 ) {
                 name += std::to_string( count ) + " ";
             }
-            name += colorize( contents_item->display_name( count ), ccb::domains::items::color_in_inventory( *(contents_item) ) );
+            name += colorize( contents_item->display_name( count ),
+                              ccb::domains::items::color_in_inventory( *(contents_item), viewer ) );
             info.emplace_back( "DESCRIPTION", name );
             info.emplace_back( "DESCRIPTION", description.translated() );
         }
@@ -235,6 +247,13 @@ void ccb::domains::items::throwing_info( const item &item_self,  std::vector<ite
 void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
                             bool debug )
 {
+    ccb::domains::items::properties_info( item_self, info, parts, batch, debug,
+                                          g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::properties_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                            bool debug, const ccb::sim::WorldRuntime *world )
+{
     if( item_self.is_null() ) {
         return;
     }
@@ -302,7 +321,7 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
         }
     }
 
-    ccb::domains::items::armor_fit_info( item_self,  info, parts, batch, debug );
+    ccb::domains::items::armor_fit_info( item_self, info, parts, batch, debug, world );
 
     if( item_self.ethereal ) {
         info.emplace_back( "DESCRIPTION",
@@ -362,10 +381,13 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
         const craft_reservation_index::record *rec =
             get_craft_reservations().record_for_item_uid( item_self.uid().get_value() );
         const character_id claimant = rec != nullptr ? rec->crafter : character_id();
-        if( claimant.is_valid() && claimant == g->runtime().player().getID() ) {
+        const character_id player_id = ( world != nullptr && world->primary_avatar() != nullptr )
+                                       ? world->player().getID() : character_id();
+        if( claimant.is_valid() && claimant == player_id ) {
             info.emplace_back( "DESCRIPTION",
                                _( "* This item is <info>reserved</info> by a craft of yours left running." ) );
-        } else if( npc *who = claimant.is_valid() ? g->find_npc( claimant ) : nullptr ) {
+        } else if( npc *who = ( claimant.is_valid() && world != nullptr && world->creatures() != nullptr )
+                              ? world->creatures()->find_npc( claimant ) : nullptr ) {
             info.emplace_back( "DESCRIPTION",
                                string_format(
                                    _( "* This item is <info>reserved</info> by a craft %s left running." ),

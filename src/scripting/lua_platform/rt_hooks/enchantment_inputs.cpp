@@ -18,7 +18,6 @@
 #include "proficiency.h"
 #include "sim/world/world_runtime.h"
 #include "weather.h"
-#include "game.h"
 
 namespace cata::lua_platform::detail
 {
@@ -128,10 +127,8 @@ overmapbuffer *enchantment_overmaps(
     if( speaker_rt != nullptr && speaker_rt->overmaps() != nullptr ) {
         return speaker_rt->overmaps();
     }
-    ccb::sim::WorldRuntime *const rt = ( owner_ptr != nullptr && owner_ptr->world_runtime != nullptr )
-                                       ? owner_ptr->world_runtime
-                                       : ( g ? &g->runtime() : nullptr );
-    return rt ? rt->overmaps() : nullptr;
+    return ( owner_ptr != nullptr && owner_ptr->world_runtime != nullptr )
+           ? owner_ptr->world_runtime->overmaps() : nullptr;
 }
 
 void populate_enchantment_overmap_environment(
@@ -227,8 +224,9 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
 {
     sol::state &lua = *owner.lua;
     sol::table environment = lua.create_table();
-    const time_point now = calendar::now( owner.world_runtime != nullptr ? owner.world_runtime :
-                                          speaker.world() );
+    const ccb::sim::WorldRuntime *const world =
+        owner.world_runtime != nullptr ? owner.world_runtime : speaker.world();
+    const time_point now = calendar::now( world );
     if( requested.position_z ) {
         environment["position_z"] = speaker.posz();
     }
@@ -242,12 +240,12 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         environment["season"] = seasons[season_of_year( now )];
     }
     if( requested.weather ) {
-        environment["weather"] = ( *( owner.world_runtime != nullptr &&
-                                      owner.world_runtime->weather() != nullptr ? owner.world_runtime->weather() :
-                                      g->runtime().weather() ) ).weather_id.str();
+        environment["weather"] = ( world != nullptr && world->weather() != nullptr )
+                                 ? world->weather()->weather_id.str() : std::string();
     }
     if( requested.dimension ) {
-        environment["dimension"] = g->get_dimension_prefix().str();
+        environment["dimension"] = ( world != nullptr && world->sim_ops() != nullptr )
+                                   ? world->sim_ops()->dimension_prefix_str() : std::string();
     }
     if( requested.moon_phase ) {
         environment["moon_phase"] = static_cast<int>( get_moon_phase( now ) );
@@ -256,15 +254,15 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         environment["turns_since_midnight"] = to_turns<int>( time_past_midnight( now ) );
     }
     if( requested.temperature_fahrenheit ) {
-        const double kelvin = units::to_kelvin( ( *( owner.world_runtime != nullptr &&
-            owner.world_runtime->weather() != nullptr ? owner.world_runtime->weather() :
-            g->runtime().weather() ) ).weather_precise->temperature );
+        const double kelvin = ( world != nullptr && world->weather() != nullptr )
+                              ? units::to_kelvin( world->weather()->weather_precise->temperature )
+                              : 0.0;
         environment["temperature_fahrenheit"] = units::to_fahrenheit( units::from_kelvin( kelvin ) );
     }
     if( requested.temperature_kelvin ) {
-        environment["temperature_kelvin"] = units::to_kelvin( ( *( owner.world_runtime != nullptr &&
-            owner.world_runtime->weather() != nullptr ? owner.world_runtime->weather() :
-            g->runtime().weather() ) ).weather_precise->temperature );
+        environment["temperature_kelvin"] =
+            ( world != nullptr && world->weather() != nullptr )
+            ? units::to_kelvin( world->weather()->weather_precise->temperature ) : 0.0;
     }
     if( requested.outside ) {
         const Creature *creature = speaker.get_const_creature();
@@ -274,9 +272,11 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         !requested.terrain_flags.empty() ||
         !requested.fields.empty() ) {
         const Creature *speaker_creature = speaker.get_const_creature();
-        const map &here = ( speaker_creature->world() != nullptr &&
-                            speaker_creature->world()->active_map_context() != nullptr ) ?
-                          speaker_creature->world()->current_map() : g->runtime().current_map();
+        const ccb::sim::WorldRuntime *const rt =
+            ( speaker_creature != nullptr && speaker_creature->world() != nullptr &&
+              speaker_creature->world()->active_map_context() != nullptr )
+            ? speaker_creature->world() : world;
+        const map &here = rt->current_map();
         const tripoint_bub_ms local_pos = speaker.pos_bub( here );
         if( requested.divable ) {
             environment["divable"] = here.is_divable( local_pos );
@@ -544,16 +544,21 @@ void populate_enchantment_body_and_vitamins( sol::state &lua, sol::table &inputs
     }
 }
 
-void populate_enchantment_nearby_and_vars( sol::state &lua, sol::table &inputs,
+void populate_enchantment_nearby_and_vars( const runtime &owner,
+        sol::state &lua, sol::table &inputs,
         const const_dialogue &dialogue,
         const const_talker *speaker,
         const enchantment_character_inputs &requested )
 {
+    const ccb::sim::WorldRuntime *const world =
+        ( speaker != nullptr && speaker->world() != nullptr ) ?
+        speaker->world() : owner.world_runtime;
     if( !requested.nearby_characters.empty() ) {
         sol::table counts = lua.create_table(
                                 0, static_cast<int>( requested.nearby_characters.size() ) );
         for( const auto &[key, query] : requested.nearby_characters ) {
-            counts[key] = speaker ? count_native_nearby_characters( speaker->pos_abs(), query.radius,
+            counts[key] = speaker ? count_native_nearby_characters( world,
+                          speaker->pos_abs(), query.radius,
                           query.attitude, speaker->get_const_character(), query.allow_hallucinations ) : 0;
         }
         inputs["nearby_characters"] = std::move( counts );
@@ -567,7 +572,7 @@ void populate_enchantment_nearby_and_vars( sol::state &lua, sol::table &inputs,
             for( const std::string &id : query.species ) {
                 species.emplace_back( id );
             }
-            counts[key] = speaker ? count_native_nearby_monsters(
+            counts[key] = speaker ? count_native_nearby_monsters( world,
             speaker->pos_abs(), query.radius, query.attitude, [&]( const monster & candidate ) {
                 return ( query.types.empty() || std::find( query.types.begin(), query.types.end(),
                          candidate.type->id.str() ) != query.types.end() ) &&
@@ -682,16 +687,18 @@ sol::table collect_enchantment_character_inputs( runtime &owner,
     populate_enchantment_core_maps( *owner.lua, inputs, speaker, requested );
     populate_enchantment_equipment_and_magic_maps( *owner.lua, inputs, speaker, requested );
     populate_enchantment_body_and_vitamins( *owner.lua, inputs, speaker, requested );
-    populate_enchantment_nearby_and_vars( *owner.lua, inputs, dialogue, speaker, requested );
+    populate_enchantment_nearby_and_vars(
+        owner, *owner.lua, inputs, dialogue, speaker, requested );
     if( speaker ) {
         populate_enchantment_speaker_scalars( owner, inputs, *speaker, requested );
     }
     return inputs;
 }
 
-sol::table collect_enchantment_vision_target( sol::state &lua, const const_dialogue &dialogue,
+sol::table collect_enchantment_vision_target( runtime &owner, const const_dialogue &dialogue,
         const enchantment_vision_target_inputs &requested )
 {
+    sol::state &lua = *owner.lua;
     sol::table inputs = lua.create_table();
     if( !dialogue.has_beta ) {
         return inputs;
@@ -735,17 +742,24 @@ sol::table collect_enchantment_vision_target( sol::state &lua, const const_dialo
         const Creature *observer = dialogue.has_alpha ?
                                    dialogue.const_actor( false )->get_const_creature() : nullptr;
         const Creature *creature = target.get_const_creature();
-        inputs["line_of_sight"] = observer && creature &&
-                                  ( ( ( observer->world() != nullptr &&
-                                        observer->world()->active_map_context() != nullptr ) ? observer->world()->current_map() :
-                                      g->runtime().current_map() ).sees(
-                                        observer->pos_bub(), creature->pos_bub(), MAX_VIEW_DISTANCE ) );
+        const ccb::sim::WorldRuntime *const world =
+            ( observer != nullptr && observer->world() != nullptr &&
+              observer->world()->active_map_context() != nullptr ) ? observer->world() :
+            ( creature != nullptr && creature->world() != nullptr &&
+              creature->world()->active_map_context() != nullptr ) ? creature->world() :
+            owner.world_runtime;
+        inputs["line_of_sight"] = observer && creature && world != nullptr &&
+                                  world->active_map_context() != nullptr &&
+                                  world->current_map().sees(
+                                      observer->pos_bub(), creature->pos_bub(), MAX_VIEW_DISTANCE );
     }
     if( requested.divable ) {
         const Creature *creature = target.get_const_creature();
-        const map &here = ( creature->world() != nullptr &&
-                            creature->world()->active_map_context() != nullptr ) ? creature->world()->current_map() :
-                          g->runtime().current_map();
+        const ccb::sim::WorldRuntime *const world =
+            ( creature != nullptr && creature->world() != nullptr &&
+              creature->world()->active_map_context() != nullptr ) ?
+            creature->world() : owner.world_runtime;
+        const map &here = world->current_map();
         inputs["divable"] = here.is_divable( target.pos_bub( here ) );
     }
     if( requested.warm ) {

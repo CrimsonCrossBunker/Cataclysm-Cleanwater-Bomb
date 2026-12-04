@@ -155,10 +155,9 @@ namespace
 {
 map &target_map( const Character *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who != nullptr ? who->world() : nullptr;
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -167,7 +166,8 @@ static const ter_str_id ter_t_grave_new( "t_grave_new" );
 
 std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p == nullptr || p != &( p->world() != nullptr ? p->world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = p != nullptr ? p->world() : nullptr;
+    if( p == nullptr || wr == nullptr || wr->primary_avatar() == nullptr || p != &wr->u() ) {
         return std::nullopt;
     }
     if( ccb::domains::items::get_container_pockets( *( it ) ).empty() ) {

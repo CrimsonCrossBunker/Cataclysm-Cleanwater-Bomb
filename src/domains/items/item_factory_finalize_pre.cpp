@@ -293,7 +293,7 @@ void pre_stage_usages_and_defaults( void *raw )
             obj.gunmod->field_of_view = 480 - 30 * ( 6 - obj.gunmod->aim_speed );
         }
     }
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "NO_FAULTS" ) ) {
         obj.faults.clear();
     }
@@ -551,7 +551,7 @@ void pre_stage_flags_vitamins_and_trailing( void *raw )
     ctx.apply_flags( obj );
     if( obj.comestible && ctx.comestible_nutrition != nullptr ) {
         std::map<vitamin_id, int> vitamins = ctx.comestible_nutrition->vitamins();
-        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                                "NO_VITAMINS" ) ) {
             for( auto &vit : vitamins ) {
                 if( vit.first->type() == vitamin_type::VITAMIN ) {

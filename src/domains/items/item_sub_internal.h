@@ -134,6 +134,12 @@ void collect_nearby_pocket_item_names(
     const cata::flat_set<itype_id> &listed_itypes,
     std::vector<std::pair<itype_id, std::string>> &listed_names,
     std::vector<std::pair<itype_id, std::string>> &nearby_names );
+void collect_nearby_pocket_item_names(
+    const item_pocket *selected_pocket,
+    const cata::flat_set<itype_id> &listed_itypes,
+    std::vector<std::pair<itype_id, std::string>> &listed_names,
+    std::vector<std::pair<itype_id, std::string>> &nearby_names,
+    const Character &viewer );
 std::vector<item_category> sorted_pocket_categories(
     const cata::flat_set<item_category_id> &listed_cat );
 void whitelist_pocket_contents( item_pocket *selected_pocket );

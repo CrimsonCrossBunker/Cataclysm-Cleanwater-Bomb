@@ -213,7 +213,9 @@ void visit_unload_liquids( const unload_selection &selection, const time_point &
 unload_liquid_choice query_liquid_destination( const item &liquid, const item *target,
         int64_t identity, bool allow_consume )
 {
-    const Character &avatar_char = g->runtime().u();
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime &wr = g->runtime();
+    const Character &avatar_char = wr.u();
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( avatar_char.world() ) );
     item preview = liquid;
     const liquid_dest_opt selected = liquid_handler::query_liquid_target( preview,
@@ -225,7 +227,7 @@ unload_liquid_choice query_liquid_destination( const item &liquid, const item *t
     map &here = ( avatar_char.world() != nullptr &&
                   avatar_char.world()->active_map_context() != nullptr )
                 ? avatar_char.world()->current_map()
-                : g->runtime().current_map();
+                : wr.current_map();
     if( selected.dest_opt == LD_VEH && selected.veh ) {
         const std::optional<int> tank_idx = ccb::sim::prompts::select_vehicle_part_index(
             here, *selected.veh,
@@ -275,6 +277,7 @@ bool resolve_liquid_destination( Character &who, const unload_liquid_choice &cho
     destination.dest_opt = choice.kind;
     map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
                 ? who.world()->current_map()
+                // WAVE2-CROSS-SHARD
                 : g->runtime().current_map();
     if( choice.kind == LD_ITEM ) {
         destination.item_loc = resolve_item_source( who, here, choice.container );

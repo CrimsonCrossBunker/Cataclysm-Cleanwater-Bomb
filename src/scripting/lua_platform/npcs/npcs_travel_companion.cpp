@@ -14,7 +14,7 @@ overmapbuffer &actor_overmaps( const Character &who )
     if( who.world() && who.world()->overmaps() ) {
         return *who.world()->overmaps();
     }
-    return *g->runtime().overmaps();
+    throw std::runtime_error( "services.npcs requires an active overmap buffer" );
 }
 
 tripoint_abs_omt require_npc_goal_position(
@@ -136,8 +136,12 @@ sol::table list_npc_destinations(
         return make_game_error_result( state, *error );
     }
 
-    const Character &player = ( entry->world() != nullptr ? entry->world()->player() :
-                                g->runtime().player() );
+    const ccb::sim::WorldRuntime *const world =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( world == nullptr || world->primary_character() == nullptr ) {
+        throw std::runtime_error( "services.npcs requires an active world runtime" );
+    }
+    const Character &player = world->player();
     const tripoint_abs_omt npc_position = entry->pos_abs_omt();
     std::vector<npc_destination_entry> destinations;
     destinations.reserve( player.identity().camps.size() + 2 );

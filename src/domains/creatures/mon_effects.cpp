@@ -1,10 +1,11 @@
 #include "calendar.h"
+#include "cata_assert.h"
 #include "mon_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/game/world_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "options.h"
 #include "messages.h"
 #include "rng.h"
@@ -12,10 +13,8 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -73,12 +72,13 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
                                  mon.type->in_species( species_MOLLUSK ) ||
                                  mon.type->in_species( species_ROBOT ) ||
                                  mon.type->bodytype == "snake" || mon.type->bodytype == "blob";
+    const ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
+    const options_manager *const opts = rt != nullptr ? rt->options() : nullptr;
     if( !immediate_break &&
         ccb::sim::random::range( here.world(),  0,
                                  900 ) > mon.type->melee_dice * mon.type->melee_sides * 1.5 ) {
         if( u_see_me &&
-            options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                                               ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+            options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
             ccb::sim::messages::push( here.world(),  _( "The %s struggles to break free of its bonds." ),
                                       mon.name() );
         }
@@ -86,8 +86,7 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
         mon.remove_effect( effect_tied );
         if( mon.tied_item ) {
             if( u_see_me &&
-                options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s easily slips out of its bonds." ), mon.name() );
             }
             here.add_item_or_charges( mon.pos_bub(), *mon.tied_item );
@@ -103,8 +102,7 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
             }
             mon.tied_item.reset();
             if( u_see_me &&
-                options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                                                   ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),
                                           broken ? _( "The %s snaps the bindings holding it down." ) :
                                           _( "The %s breaks free of the bindings holding it down." ), mon.name() );
@@ -116,8 +114,10 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
 
 static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_me )
 {
-    creature_tracker &creatures = ( *( mon.world() != nullptr ? *mon.world() :
-                                       g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const options_manager *const opts = rt->options();
+    creature_tracker &creatures = *rt->creatures();
     const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( mon.pos_bub(), 1, 0 );
     for( const effect &grab : mon.get_effects_with_flag( json_flag_GRAB ) ) {
         monster *grabber = nullptr;
@@ -136,8 +136,7 @@ static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_
             mon.remove_effect( grab.get_id() );
             add_msg_debug( debugmode::DF_MATTACK, "Orphan grab found and removed" );
             if( u_see_me &&
-                options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s is no longer grabbed!" ), mon.name() );
             }
             continue;
@@ -150,8 +149,7 @@ static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_
             return false;
         }
         if( u_see_me &&
-            options_manager::get_option<bool>( ( mon.world() != nullptr ? mon.world()->options() :
-                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+            options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
             ccb::sim::messages::push( here.world(),  _( "The %s breaks free from the %s's grab!" ), mon.name(),
                                       grabber->name() );
         }
@@ -173,8 +171,10 @@ bool monster::move_effects( bool )
     }
 
     map &here = target_map( *this );
-    const viewer &player_view = ( world() != nullptr &&
-                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
+    const options_manager *const opts = rt->options();
     const bool u_see_me = player_view.sees( here, *this );
     if( has_effect( effect_tied ) ) {
         monster_try_escape_tied( *this, here, u_see_me );
@@ -184,14 +184,12 @@ bool monster::move_effects( bool )
     if( has_effect( effect_downed ) ) {
         if( ccb::sim::random::range( here.world(),  0, 40 ) > melee_power * 1.5 ) {
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s struggles to stand." ), name() );
             }
         } else {
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s climbs to its feet!" ), name() );
             }
             remove_effect( effect_downed );
@@ -201,8 +199,7 @@ bool monster::move_effects( bool )
     if( has_effect( effect_webbed ) ) {
         if( ccb::sim::random::ratio( here.world(),  melee_power, 6 * get_effect_int( effect_webbed ) ) ) {
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s breaks free of the webs!" ), name() );
             }
             remove_effect( effect_webbed );
@@ -213,8 +210,7 @@ bool monster::move_effects( bool )
         if( ccb::sim::random::ratio( here.world(),  melee_power, 12 ) ) {
             remove_effect( effect_lightsnare );
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s escapes the light snare!" ), name() );
             }
         }
@@ -226,8 +222,7 @@ bool monster::move_effects( bool )
             here.spawn_item( pos_bub(), itype_rope_6 );
             here.spawn_item( pos_bub(), itype_snare_trigger );
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s escapes the heavy snare!" ), name() );
             }
         }
@@ -238,8 +233,7 @@ bool monster::move_effects( bool )
             remove_effect( effect_beartrap );
             here.spawn_item( pos_bub(), itype_beartrap );
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s escapes the bear trap!" ), name() );
             }
         }
@@ -249,8 +243,7 @@ bool monster::move_effects( bool )
         if( ccb::sim::random::ratio( here.world(),  melee_power, 100 ) ) {
             remove_effect( effect_crushed );
             if( u_see_me &&
-                options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                        ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+                options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s frees itself from the rubble!" ), name() );
             }
         }
@@ -264,8 +257,7 @@ bool monster::move_effects( bool )
             return false;
         }
         if( u_see_me &&
-            options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                    ( g != nullptr ? g->runtime().options() : nullptr ) ), "LOG_MONSTER_MOVE_EFFECTS" ) ) {
+            options_manager::get_option<bool>( opts, "LOG_MONSTER_MOVE_EFFECTS" ) ) {
             ccb::sim::messages::push( here.world(),  _( "The %s escapes the pit!" ), name() );
         }
         remove_effect( effect_in_pit );
@@ -355,7 +347,9 @@ void monster::process_one_effect( effect &it, bool is_new )
                            "cough" );
         }
 
-        avatar &you = world() != nullptr ? world()->u() : g->runtime().u(); // No NPCs for now.
+        const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+        avatar &you = rt->u(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you,  false );
         }
@@ -368,7 +362,9 @@ void monster::process_one_effect( effect &it, bool is_new )
                            "cough" );
         }
 
-        avatar &you = world() != nullptr ? world()->u() : g->runtime().u(); // No NPCs for now.
+        const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+        avatar &you = rt->u(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you,  true );
         }
@@ -409,8 +405,7 @@ void monster::process_one_effect( effect &it, bool is_new )
         },
         { "intensity", std::int64_t { it.get_intensity() } }
     };
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
     const bool dispatch_added =
         it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
         ccb::sim::scripting::domain_script_port( rt ).has_native_hook( "on_mon_effect_added" );
@@ -450,7 +445,9 @@ static void monster_apply_regeneration( monster &mon, map &here )
         add_msg_if_player_sees( mon, m_warning, healing_format_string, mon.name() );
     }
 
-    if( mon.type->regenerates_in_dark && !g->is_in_sunlight( mon.pos_bub() ) ) {
+    ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
+    cata_assert( rt != nullptr );
+    if( mon.type->regenerates_in_dark && !ccb::domains::game::is_in_sunlight( *rt, mon.pos_bub() ) ) {
         const float light = here.ambient_light_at( mon.pos_bub() );
         const float dHP = 50.0 * std::exp( -light * light / 10000 );
         if( mon.heal( static_cast<int>( dHP ) ) > 0 && ccb::sim::random::chance( here.world(),  2 ) ) {
@@ -498,8 +495,9 @@ static void monster_apply_morale_and_cornered( monster &mon, map &here,
             mon.anger = mon.type->agro;
         }
     };
-    creature_tracker &creatures = ( *( mon.world() != nullptr ? *mon.world() :
-                                       g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() : here.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &p : here.points_in_radius( mon.pos_bub(), 2 ) ) {
         const monster *const other = creatures.creature_at<monster>( p );
         const Character *const guy = creatures.creature_at<Character>( p );
@@ -526,8 +524,8 @@ void monster::process_effects()
         std::string body_part;
         int intensity;
     };
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
     const bool has_lua_effect_hook = ccb::sim::scripting::domain_script_port( rt )
                                      .has_native_hook( "on_mon_effect" );
     std::vector<lua_effect_tick> lua_effect_ticks;
@@ -560,8 +558,7 @@ void monster::process_effects()
     }
 
     monster_apply_regeneration( *this, here );
-    monster_apply_morale_and_cornered( *this, here,
-                                       world() != nullptr ? world()->player() : g->runtime().player(), hp );
+    monster_apply_morale_and_cornered( *this, here, rt->player(), hp );
 
     if( is_nemesis() ) {
         add_effect( effect_nemesis_buff, 1000_turns, true );
@@ -570,7 +567,7 @@ void monster::process_effects()
         add_msg_if_player_sees( *this, m_good, _( "The shadow withers in the light!" ), name() );
         add_effect( effect_photophobia, 5_turns, true );
     }
-    if( has_flag( mon_flag_SUNDEATH ) && g->is_in_sunlight( pos_bub() ) ) {
+    if( has_flag( mon_flag_SUNDEATH ) && ccb::domains::game::is_in_sunlight( *rt, pos_bub() ) ) {
         add_msg_if_player_sees( *this, m_good, _( "The %s burns horribly in the sunlight!" ), name() );
         apply_damage( nullptr, bodypart_id( "torso" ), 100 );
         if( hp < 0 ) {

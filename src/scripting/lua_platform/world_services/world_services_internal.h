@@ -48,7 +48,6 @@ extern "C" {
 #include "creature.h"
 #include "creature_tracker.h"
 #include "current_map.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "lua_platform_bindings_coords.h"
@@ -66,6 +65,7 @@ extern "C" {
 #include "point.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "submap.h"
 #include "teleport.h"
 #include "type_id.h"
@@ -110,7 +110,9 @@ void require_active_callback(
 void require_game_id(
     const script_game_id &id, std::string_view kind,
     std::string_view api_name );
-map &require_active_map( std::string_view api_name );
+map &require_active_map(
+    ccb::sim::WorldRuntime *world,
+    std::string_view api_name );
 tripoint_abs_ms require_absolute_ms(
     const script_tripoint_coord &position,
     std::string_view api_name );
@@ -136,7 +138,7 @@ script_tripoint_coord absolute_position( const Creature &creature );
 
 // Relocation shared helpers (ws_relocation_helpers.cpp).
 sol::table relocation_snapshot(
-    sol::state_view state, bool changed );
+    sol::state_view state, ccb::sim::WorldRuntime *world, bool changed );
 character_teleport_options read_character_teleport_options(
     const sol::optional<sol::table> &requested_options, std::string_view api_name );
 relocation_move_options read_relocation_move_options(
@@ -155,6 +157,7 @@ sol::table vehicle_relocation_snapshot(
     const game_handle_runtime &runtime_generation,
     std::size_t world_generation );
 std::optional<item_location> locate_relocation_item(
+    ccb::sim::WorldRuntime *world,
     const game_handle &handle, item &resolved );
 void translate_vehicle_item_links(
     vehicle &entry, const tripoint_rel_ms &offset );
@@ -180,6 +183,7 @@ sol::table travel_avatar_to_omt(
     std::size_t world_generation );
 
 creature_teleport_outcome perform_creature_teleport(
+    ccb::sim::WorldRuntime *world,
     Creature &creature, const tripoint_abs_ms &destination,
     const character_teleport_options &options, std::string_view api_name );
 sol::table teleport_creature_to_position(

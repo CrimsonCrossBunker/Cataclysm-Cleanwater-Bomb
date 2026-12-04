@@ -11,6 +11,7 @@
 #include <string>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "condition.h"
@@ -1758,9 +1759,9 @@ void enchant_cache::activate_passive( Character &guy ) const
                                        guy.get_num_free_dodges() ) - guy.get_num_free_dodges() );
 
     if( emitter ) {
-        map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr )
-                    ? guy.world()->current_map()
-                    : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = guy.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &here = wr->current_map();
         here.emit_field( guy.pos_bub(), *emitter );
     }
     for( const std::pair<const efftype_id, int> &eff : ench_effects ) {

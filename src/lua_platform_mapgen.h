@@ -19,6 +19,10 @@
 
 class mapgendata;
 struct platform_mapgen_transaction_report;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -83,6 +87,9 @@ class script_mapgen_context
         bool valid() const noexcept;
         void invalidate() noexcept;
         // Native-only publication after the map transaction commits. Never exposed to Lua.
+        bool publish_deferred( const platform_mapgen_transaction_report &report,
+                               ccb::sim::WorldRuntime *world );
+        // STEP3-LEGACY-WRAPPER
         bool publish_deferred( const platform_mapgen_transaction_report &report );
         std::size_t operations_used() const;
         std::size_t operations_remaining() const;

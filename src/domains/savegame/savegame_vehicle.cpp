@@ -13,13 +13,16 @@
 #include "character_id.h"
 #include "colony.h"
 #include "coordinates.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "effect.h"
 #include "faction.h"
 #include "inventory.h"
 #include "itype.h"
 #include "json.h"
+#include "map.h"
 #include "mp_actor_binding.h"
+#include "npc.h"
 #include "point.h"
 #include "tileray.h"
 #include "type_id.h"
@@ -29,8 +32,8 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
+#include "domains/game/world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -133,32 +136,38 @@ void vehicle_part::deserialize( const JsonObject &data )
     }
 }
 
-void vehicle_part::serialize( JsonOut &json ) const
+namespace
 {
-    const npc *passenger = g && passenger_id.is_valid() && has_flag( vp_flag::passenger_flag )
-                           ? g->critter_by_id<npc>( passenger_id ) : nullptr;
+namespace ops
+{
+
+void serialize( const vehicle_part &part, const ccb::sim::WorldRuntime *world, JsonOut &json )
+{
+    const npc *passenger = world != nullptr && world->creatures() != nullptr &&
+                           part.passenger_id.is_valid() && part.has_flag( vp_flag::passenger_flag )
+                           ? world->creatures()->critter_by_id<npc>( part.passenger_id ) : nullptr;
     // Co-op guests are restored by the player store, independently of vehicles.
     const bool guest_seat = passenger && cata_mp::is_player_proxy( *passenger );
     json.start_object();
-    json.member( "id", info_->id.str() );
-    if( !variant.empty() ) {
-        json.member( "variant", variant );
+    json.member( "id", part.info_->id.str() );
+    if( !part.variant.empty() ) {
+        json.member( "variant", part.variant );
     }
-    json.member( "base", base );
-    json.member( "mount_dx", mount.x() );
-    json.member( "mount_dy", mount.y() );
-    if( mount_level != 0 ) {
-        json.member( "mount_level", mount_level );
+    json.member( "base", part.base );
+    json.member( "mount_dx", part.mount.x() );
+    json.member( "mount_dy", part.mount.y() );
+    if( part.mount_level != 0 ) {
+        json.member( "mount_level", part.mount_level );
     }
-    json.member( "open", open );
-    json.member( "direction", std::lround( to_degrees( direction ) ) );
-    json.member( "blood", blood );
-    json.member( "enabled", enabled );
-    json.member( "power_disabled", power_disabled );
-    json.member( "flags", guest_seat ? flags & ~static_cast<uint32_t>( vp_flag::passenger_flag )
-                 : flags );
-    if( !carried_stack.empty() ) {
-        std::stack<vehicle_part::carried_part_data> carried_copy = carried_stack;
+    json.member( "open", part.open );
+    json.member( "direction", std::lround( to_degrees( part.direction ) ) );
+    json.member( "blood", part.blood );
+    json.member( "enabled", part.enabled );
+    json.member( "power_disabled", part.power_disabled );
+    json.member( "flags", guest_seat ? part.flags & ~static_cast<uint32_t>( vp_flag::passenger_flag )
+                 : part.flags );
+    if( !part.carried_stack.empty() ) {
+        std::stack<vehicle_part::carried_part_data> carried_copy = part.carried_stack;
         json.member( "carried_stack" );
         json.start_array();
         while( !carried_copy.empty() ) {
@@ -167,30 +176,38 @@ void vehicle_part::serialize( JsonOut &json ) const
         }
         json.end_array();
     }
-    json.member( "passenger_id", guest_seat ? character_id() : passenger_id );
-    json.member( "crew_id", crew_id );
-    if( precalc[0].z() ) {
-        json.member( "z_offset", precalc[0].z() );
+    json.member( "passenger_id", guest_seat ? character_id() : part.passenger_id );
+    json.member( "crew_id", part.crew_id );
+    if( part.precalc[0].z() ) {
+        json.member( "z_offset", part.precalc[0].z() );
     }
-    json.member( "items", items );
-    json.member( "tools", tools );
-    json.member( "salvageable", salvageable );
-    if( target.first != tripoint_abs_ms::invalid ) {
-        json.member( "target_first_x", target.first.x() );
-        json.member( "target_first_y", target.first.y() );
-        json.member( "target_first_z", target.first.z() );
+    json.member( "items", part.items );
+    json.member( "tools", part.tools );
+    json.member( "salvageable", part.salvageable );
+    if( part.target.first != tripoint_abs_ms::invalid ) {
+        json.member( "target_first_x", part.target.first.x() );
+        json.member( "target_first_y", part.target.first.y() );
+        json.member( "target_first_z", part.target.first.z() );
     }
-    if( target.second != tripoint_abs_ms::invalid ) {
-        json.member( "target_second_x", target.second.x() );
-        json.member( "target_second_y", target.second.y() );
-        json.member( "target_second_z", target.second.z() );
+    if( part.target.second != tripoint_abs_ms::invalid ) {
+        json.member( "target_second_x", part.target.second.x() );
+        json.member( "target_second_y", part.target.second.y() );
+        json.member( "target_second_z", part.target.second.z() );
     }
-    json.member( "ammo_pref", ammo_pref );
-    json.member( "locked", locked );
-    json.member( "last_disconnected", last_disconnected );
-    json.member( "last_charged", last_charged );
-    json.member( "hidden", hidden );
+    json.member( "ammo_pref", part.ammo_pref );
+    json.member( "locked", part.locked );
+    json.member( "last_disconnected", part.last_disconnected );
+    json.member( "last_charged", part.last_charged );
+    json.member( "hidden", part.hidden );
     json.end_object();
+}
+
+} // namespace ops
+} // namespace
+
+void vehicle_part::serialize( JsonOut &json ) const
+{
+    ops::serialize( *this, nullptr, json );
 }
 
 void vehicle_part::carried_part_data::deserialize( const JsonObject &data )
@@ -255,6 +272,11 @@ void smart_controller_config::serialize( JsonOut &json ) const
 void vehicle::deserialize( const JsonObject &data )
 {
     data.allow_omitted_members();
+    if( world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( world() );
+    } else if( world() == nullptr && data.world() != nullptr ) {
+        bind_world( data.world() );
+    }
 
     int fdir = 0;
     int mdir = 0;
@@ -262,8 +284,8 @@ void vehicle::deserialize( const JsonObject &data )
     int64_t loaded_uid = 0;
     if( data.read( "uid", loaded_uid ) ) {
         uid_.deserialize( loaded_uid );
-        if( g ) {
-            g->observe_vehicle_uid( uid_.get_value() );
+        if( world() != nullptr ) {
+            ccb::domains::game::observe_vehicle_uid( *world(), uid_.get_value() );
         }
     }
 
@@ -395,8 +417,6 @@ void vehicle::deserialize_parts( const JsonArray &data )
 
 void vehicle::serialize( JsonOut &json ) const
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      world()->current_map() : g->runtime().current_map();
     json.start_object();
     json.member( "uid", uid_ );
     json.member( "type", type );
@@ -425,7 +445,12 @@ void vehicle::serialize( JsonOut &json ) const
     json.member( "owner", owner );
     json.member( "old_owner", old_owner );
     json.member( "theft_time", theft_time );
-    json.member( "parts", real_parts() );
+    json.member( "parts" );
+    json.start_array();
+    for( const vehicle_part &part : real_parts() ) {
+        ops::serialize( part, world(), json );
+    }
+    json.end_array();
     json.member( "tags", tags );
     json.member( "fuel_remainder", fuel_remainder );
     json.member( "fuel_used_last_turn", fuel_used_last_turn );
@@ -441,9 +466,10 @@ void vehicle::serialize( JsonOut &json ) const
     }
     json.end_array();
     tripoint_bub_ms other_tow_temp_point;
-    if( is_towed() ) {
+    if( is_towed() && world() != nullptr && world()->active_map_context() != nullptr ) {
         vehicle *tower = tow_data.get_towed_by();
         if( tower ) {
+            const map &here = world()->current_map();
             other_tow_temp_point = tower->bub_part_pos( here, ccb::domains::vehicles::kinematics::get_tow_part( *(tower) ) );
         }
     }

@@ -11,6 +11,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "condition.h"
@@ -339,15 +340,15 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
 
     if( ccb::sim::random::ratio( target.world(),  ccb::sim::random::range( target.world(),
                                  instant_death_chance.first, instant_death_chance.second ), 100 ) ) {
-        map &here = ( target.world() != nullptr &&
-                      target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
-                    g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = target.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &here = wr->current_map();
         target.die( &here, attack.source == nullptr ? nullptr : attack.source );
     }
 
-    if( !get_message().empty() && g != nullptr && attack.source != nullptr &&
-        attack.source == &( attack.source->world() != nullptr ? attack.source->world() :
-                            &g->runtime() )->u() ) {
+    ccb::sim::WorldRuntime *const wr = attack.source != nullptr ? attack.source->world() : nullptr;
+    if( !get_message().empty() && attack.source != nullptr && wr != nullptr &&
+        wr->primary_avatar() != nullptr && attack.source == &wr->u() ) {
         add_msg_if_player_sees( target, m_good, get_message(), target.get_name() );
     }
     add_msg_debug( debugmode::DF_WEAKPOINTS, "applying effect: %s", effect.str() );

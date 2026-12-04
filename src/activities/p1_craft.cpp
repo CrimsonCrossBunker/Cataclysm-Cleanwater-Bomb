@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,6 +28,7 @@
 #include "units.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/crafting/crafting_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/items/inventory_transaction.h"
 #include "sim/world/world_runtime.h"
@@ -35,10 +37,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -346,7 +348,8 @@ bool handle_unattended_craft_step(
     if( ccb::domains::items::get_passive_started_at( craft ) != calendar::before_time_starts &&
         ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts &&
         now >= ccb::domains::items::get_ready_at( craft ) ) {
-        craft_actualize_scheduled( craft, item_wakeup_kind::ready_check, now, craft_item );
+        ccb::internal::crafting_split::craft_actualize_scheduled(
+            crafter.world(), craft, item_wakeup_kind::ready_check, now, craft_item );
         return true;
     }
 
@@ -360,11 +363,13 @@ bool handle_unattended_craft_step(
         mode_out = derive_craft_mode( craft, rec );
         if( ccb::domains::items::get_alarm_at( craft ) != calendar::before_time_starts &&
             now >= ccb::domains::items::get_alarm_at( craft ) ) {
-            craft_actualize_scheduled( craft, item_wakeup_kind::alarm, now, craft_item );
+            ccb::internal::crafting_split::craft_actualize_scheduled(
+                crafter.world(), craft, item_wakeup_kind::alarm, now, craft_item );
         }
         if( ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts &&
             now >= ccb::domains::items::get_ready_at( craft ) ) {
-            craft_actualize_scheduled( craft, item_wakeup_kind::ready_check, now, craft_item );
+            ccb::internal::crafting_split::craft_actualize_scheduled(
+                crafter.world(), craft, item_wakeup_kind::ready_check, now, craft_item );
             return true;
         }
     }
@@ -372,7 +377,8 @@ bool handle_unattended_craft_step(
     if( plan.choice == step_choice::do_wait ) {
         const time_point env_at = ccb::domains::items::get_env_check_at( craft );
         if( env_at != calendar::before_time_starts && now >= env_at ) {
-            craft_actualize_scheduled( craft, item_wakeup_kind::env_check, now, craft_item );
+            ccb::internal::crafting_split::craft_actualize_scheduled(
+                crafter.world(), craft, item_wakeup_kind::env_check, now, craft_item );
         }
         crafter.set_moves( 0 );
         return true;
@@ -465,16 +471,14 @@ void complete_local_craft_turn(
     const std::optional<tripoint_bub_ms> &location, bool &is_long )
 {
     if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 ) {
-        if( crafter.world() != nullptr ? &crafter == &crafter.world()->player() :
-            ( g != nullptr && &crafter == &g->runtime().player() ) ) {
+        if( crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
             const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
             const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
+                ccb::sim::ChoiceSession::consume_active( crafter.world(),
                     ccb::protocol::ChoiceSpec::confirm( "activity::keep_practicing", prompt_msg ) );
             if( !ans &&
-                ccb::sim::active_choice_session( ( g != nullptr ? &g->runtime() : nullptr ) ) != nullptr &&
-                ccb::sim::active_choice_session( ( g != nullptr ? &g->runtime() :
-                                                   nullptr ) )->has_pending_choice() ) {
+                ccb::sim::active_choice_session( crafter.world() ) != nullptr &&
+                ccb::sim::active_choice_session( crafter.world() )->has_pending_choice() ) {
                 return;
             }
             if( ans && ans->confirmed && !ans->cancelled ) {
@@ -605,11 +609,10 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         if( server_owned ) {
             input_needed = "practice_stop";
             return;
-        } else if( crafter.world() != nullptr ? &crafter == &crafter.world()->player() :
-                   ( g != nullptr && &crafter == &g->runtime().player() ) ) {
+        } else if( crafter.world() != nullptr && &crafter == crafter.world()->primary_character() ) {
             const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
             const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
+                ccb::sim::ChoiceSession::consume_active( crafter.world(),
                     ccb::protocol::ChoiceSpec::confirm( "activity::stop_practicing", prompt_msg ) );
             if( ans && ans->confirmed && !ans->cancelled ) {
                 crafter.cancel_activity();

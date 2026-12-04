@@ -265,18 +265,17 @@ void update_nomad_overmap_time( Character &guy )
         } else if( guy.has_trait( trait_NOMAD3 ) ) {
             decay_time = 28_days;
         }
-        overmapbuffer &omb = ( guy.world() && guy.world()->overmaps() ) ? *guy.world()->overmaps() :
-                             *g->runtime().overmaps();
+        overmapbuffer *const omb = guy.world() != nullptr ? guy.world()->overmaps() : nullptr;
         auto &overmap_time = guy.progression().overmap_time;
         auto it = overmap_time.begin();
-        while( it != overmap_time.end() ) {
+        while( omb != nullptr && it != overmap_time.end() ) {
             if( it->first == ompos.xy() ) {
                 ++it;
                 continue;
             }
             // Find the amount of time passed since the player touched any of the overmap tile's submaps.
             const tripoint_abs_omt tpt( it->first, 0 );
-            const time_point last_touched = omb.scent_at( tpt ).creation_time;
+            const time_point last_touched = omb->scent_at( tpt ).creation_time;
             const time_duration since_visit = now - last_touched;
             // If the player has spent little time in this overmap tile, let it decay after just an hour instead of the usual extended decay time.
             const time_duration modified_decay_time = it->second > 5_minutes ? decay_time : 1_hours;
@@ -301,9 +300,7 @@ void update_nomad_overmap_time( Character &guy )
 
 void Character::process_turn()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     // Has to happen before reset_stats
     ccb::domains::character::clear_miss_reasons( *this );
     ccb::domains::character::migrate_items_to_storage( *this, false );
@@ -378,8 +375,7 @@ void Character::process_turn()
     update_nomad_overmap_time( *this );
     ccb::domains::character::process_turn_tasks( *this );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).runtime_process_character_recurring( *this );
+    ccb::sim::scripting::domain_script_port( world() ).runtime_process_character_recurring( *this );
 #endif
 }
 
@@ -457,8 +453,9 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         int new_theoretical_level = get_knowledge_level( id );
         std::string skill_name = skill.name();
         if( new_practical_level > old_practical_level ) {
-            ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::gains_skill_level>
-            ( getID(), id, new_practical_level );
+            if( world() != nullptr && world()->events() != nullptr ) {
+                world()->events()->send<event_type::gains_skill_level>( getID(), id, new_practical_level );
+            }
         }
         const bool controlled = world() != nullptr && world()->controls() != nullptr ?
                                 world()->controls()->controlled( *this ) : has_native_player_control();
@@ -570,8 +567,7 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
         return;
     }
 
-    const bool is_u = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
-                                       g->runtime().u() );
+    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self;
     // Mutations make shouting louder, they also define the default message
     if( char_self.has_trait( trait_SHOUT3 ) ) {
         base = 20;
@@ -632,9 +628,9 @@ void ccb::domains::character::signal_nemesis( Character &char_self )
 #endif
     const tripoint_abs_omt ompos = char_self.pos_abs_omt();
     const tripoint_abs_sm smpos = project_to < coords::sm > ( ompos );
-    overmapbuffer &omb = ( char_self.world() && char_self.world()->overmaps() ) ?
-                         *char_self.world()->overmaps() : *g->runtime().overmaps();
-    omb.signal_nemesis( smpos, char_self.getID() );
+    if( char_self.world() != nullptr && char_self.world()->overmaps() != nullptr ) {
+        char_self.world()->overmaps()->signal_nemesis( smpos, char_self.getID() );
+    }
 }
 
 
@@ -642,9 +638,7 @@ void ccb::domains::character::pause( Character &char_self )
 {
     char_self.set_moves( 0 );
     char_self.body_state().recoil = MAX_RECOIL;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     // effects of being partially/fully underwater
     if( !char_self.body_state().in_vehicle && !here.has_flag_furn( "BRIDGE", char_self.pos_bub( ) ) ) {

@@ -1,7 +1,9 @@
 #include "calendar.h"
 #include "npc_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
@@ -23,9 +25,9 @@ static bool good_for_pickup( const item &it, npc &who, const tripoint_bub_ms &th
 
 void npc::see_item_say_smth( const itype_id &object, const std::string &smth )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
         if( ccb::domains::maps::sees_some_items( here,  p, *this ) && sees( here, p ) ) {
             for( const item &it : here.i_at( p ) ) {
@@ -87,7 +89,11 @@ static bool consider_npc_pickup_item( npc_find_item_scan &scan, const item &it,
 
 static void scan_npc_pickup_tile( npc_find_item_scan &scan, const tripoint_bub_ms &p )
 {
-    if( scan.who.is_player_ally() && g->check_zone( zone_type_NO_NPC_PICKUP, p ) ) {
+    const ccb::sim::WorldRuntime *const rt =
+        scan.who.world() != nullptr ? scan.who.world() : scan.here.world();
+    cata_assert( rt != nullptr );
+    if( scan.who.is_player_ally() &&
+        ccb::domains::game::check_zone( *rt, zone_type_NO_NPC_PICKUP, p ) ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI,
                        "%s didn't pick up an item because it's in a no-pickup zone.",
                        scan.who.identity().name );
@@ -117,7 +123,7 @@ static void scan_npc_pickup_tile( npc_find_item_scan &scan, const tripoint_bub_m
         can_see = true;
         for( item &it : m_stack ) {
             if( consider_npc_pickup_item( scan, it, p ) ) {
-                scan.who.wanted_item = item_location{ map_cursor{ tripoint_bub_ms( p ) }, &it };
+                scan.who.wanted_item = item_location{ map_cursor{ scan.here, tripoint_bub_ms( p ) }, &it };
             }
         }
     }
@@ -186,9 +192,9 @@ void npc::find_item()
         return;
     }
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     npc_find_item_scan scan{
         *this, here, ai_cache, attitude == NPCATT_FOLLOW ? follower_leader() : nullptr,
         volume_allowed, is_player_ally() ? 0.0 : minimum_item_value(), {}, false,
@@ -210,7 +216,7 @@ void npc::find_item()
     fetching_item = true;
     const int dist_to_item = rl_dist( wanted_item_pos, pos_bub() );
     if( const std::optional<tripoint_bub_ms> dest =
-            ccb::internal::npc_split::nearest_passable( wanted_item_pos, pos_bub() ) ) {
+            ccb::internal::npc_split::nearest_passable( here, wanted_item_pos, pos_bub() ) ) {
         if( !update_path( *dest ) && dist_to_item > 1 ) {
             path.clear();
         }
@@ -248,16 +254,17 @@ void npc::pick_up_item()
         return;
     }
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr );
+    map &here = rt->current_map();
     const std::optional<vpart_reference> vp = here.veh_at( wanted_item_pos ).part_with_feature(
             VPFLAG_CARGO, false );
     const bool has_cargo = vp && !vp->has_feature( "LOCKED" );
 
     if( ( !here.has_items( wanted_item_pos ) && !has_cargo &&
           !ccb::domains::maps::is_harvestable( here,  wanted_item_pos ) && sees( here, wanted_item_pos ) ) ||
-        ( is_player_ally() && g->check_zone( zone_type_NO_NPC_PICKUP, wanted_item_pos ) ) ) {
+        ( is_player_ally() &&
+          ccb::domains::game::check_zone( *rt, zone_type_NO_NPC_PICKUP, wanted_item_pos ) ) ) {
         // Items we wanted no longer exist and we can see it
         // Or player who is leading us doesn't want us to pick it up
         fetching_item = false;
@@ -284,7 +291,7 @@ void npc::pick_up_item()
                    get_name(),
                    pos_bub().to_string_writable(), wanted_item_pos.to_string_writable() );
     if( const std::optional<tripoint_bub_ms> dest = ccb::internal::npc_split::nearest_passable(
-            wanted_item_pos, pos_bub() ) ) {
+            here, wanted_item_pos, pos_bub() ) ) {
         update_path( *dest );
     }
 
@@ -323,8 +330,7 @@ void npc::pick_up_item()
             return;
         }
     }
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
+    viewer &player_view = *rt->player_view();
     // Describe the pickup to the player
     bool u_see = player_view.sees( here, *this ) || player_view.sees( here, wanted_item_pos );
     if( u_see ) {
@@ -464,9 +470,11 @@ bool npc::wants_take_that( const item &it )
 
 bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr && rt->player_view() != nullptr &&
+                 rt->overmaps() != nullptr );
+    const map &here = rt->current_map();
 
     const bool is_stealing = !it.is_owned_by( *this, true );
     if( is_player_ally() && is_stealing ) {
@@ -475,7 +483,7 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
     if( !is_stealing ) {
         return true;
     }
-    Character &player = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player = rt->player();
     // Actual numeric relations are only relative to player faction
     if( it.is_owned_by( player ) ) {
         bool would_always_steal = false;
@@ -499,14 +507,12 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
         }
 
         /*Handle player and follower vision*/
-        viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                              *world()->player_view() : *g->runtime().player_view();
+        viewer &player_view = *rt->player_view();
         if( player_view.sees( here, this->pos_bub( here ) ) || player_view.sees( here,  p ) ) {
             return false;
         }
         std::vector<npc *> followers;
-        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                             *g->runtime().overmaps();
+        overmapbuffer &omb = *rt->overmaps();
         omb.populate_followers_vec( followers );
         for( npc *&elem : followers ) {
             if( elem->sees( here, this->pos_bub( here ) ) || elem->sees( here,  p ) ) {
@@ -527,9 +533,9 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
 
 std::list<item> npc::pick_up_item_map( const tripoint_bub_ms &where )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     map_stack stack = here.i_at( where );
     return npc_pickup_from_stack( *this, stack );
 }

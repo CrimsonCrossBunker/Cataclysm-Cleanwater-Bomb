@@ -14,7 +14,6 @@
 #include "generic_factory.h"
 #include "map.h"
 #include "overmap.h"
-#include "game.h"
 #include "overmapbuffer.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
@@ -215,9 +214,11 @@ mapgen_arguments mapgen_parameters::get_args(
         }
         if( param.scope() == mapgen_parameter_scope::omt_stack && scope == mapgen_parameter_scope::omt ) {
             const point_abs_omt &p_scope = md.pos().xy();
-            overmapbuffer &omb = ( md.m.world() != nullptr && md.m.world()->overmaps() != nullptr ) ?
-                                 *md.m.world()->overmaps() : *g->runtime().overmaps();
-            overmap *om = omb.get_existing_om_global( p_scope ).om;
+            overmapbuffer *const omb = md.m.world() != nullptr ? md.m.world()->overmaps() : nullptr;
+            if( omb == nullptr ) {
+                continue;
+            }
+            overmap *om = omb->get_existing_om_global( p_scope ).om;
             std::optional<cata_variant> v = om->get_existing_omt_stack_argument( p_scope, param_name );
             if( !!v ) {
                 result.emplace( param_name, *v );

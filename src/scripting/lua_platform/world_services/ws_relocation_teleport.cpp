@@ -8,10 +8,11 @@ namespace cata::lua_platform::world_services_detail
 {
 
 creature_teleport_outcome perform_creature_teleport(
+    ccb::sim::WorldRuntime *world,
     Creature &creature, const tripoint_abs_ms &destination, const character_teleport_options &options,
     const std::string_view api_name )
 {
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const std::optional<tripoint_bub_ms> target_local =
         map_bubble_position_if_representable( here, destination );
     if( !target_local ) {
@@ -96,8 +97,8 @@ sol::table teleport_creature_to_position(
     }
 
     const auto reference = value->get_safe_reference();
-    const creature_teleport_outcome outcome = perform_creature_teleport( *value, destination, options,
-        api_name );
+    const creature_teleport_outcome outcome = perform_creature_teleport(
+                runtime_generation.world_runtime(), *value, destination, options, api_name );
     value = reference.get();
     if( !value ) {
         return make_game_error_result( state, {
@@ -181,6 +182,7 @@ std::optional<game_handle_error> validate_npc_relocation_source(
 }
 
 std::optional<game_handle_error> validate_npc_relocation_target(
+    ccb::sim::WorldRuntime *world,
     map &here, const tripoint_abs_ms &source_abs,
     const tripoint_abs_ms &target_abs, const tripoint_bub_ms &target_local )
 {
@@ -217,7 +219,9 @@ std::optional<game_handle_error> validate_npc_relocation_target(
             "services.relocation.move target tile is not passable"
         };
     }
-    if( !g->is_empty( &here, target_abs ) ) {
+    if( world->sim_ops() == nullptr ||
+        !world->sim_ops()->is_empty_abs(
+            &here, ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() } ) ) {
         return game_handle_error{
             "occupied",
             "services.relocation.move target tile contains another Creature"
@@ -326,9 +330,17 @@ sol::table relocate_npc(
         } );
     }
 
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable",
+            "No active game is available"
+        } );
+    }
+
     map &here = ( value->world() != nullptr &&
                   value->world()->active_map_context() != nullptr ) ? value->world()->current_map() :
-                g->runtime().current_map();
+                world->current_map();
     const tripoint_abs_ms target_abs = target_token.native_position();
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();
@@ -343,7 +355,7 @@ sol::table relocate_npc(
                    world_generation );
     }
     if( const std::optional<game_handle_error> target_error =
-            validate_npc_relocation_target( here, source_abs, target_abs, target_local ) ) {
+            validate_npc_relocation_target( world, here, source_abs, target_abs, target_local ) ) {
         return make_game_error_result( state, *target_error );
     }
     if( const std::optional<game_handle_error> state_error =

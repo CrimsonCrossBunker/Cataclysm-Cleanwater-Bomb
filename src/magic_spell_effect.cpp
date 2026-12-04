@@ -40,6 +40,7 @@
 #include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
+#include "init.h"
 #include "item.h"
 #include "item_group.h"
 #include "itype.h"
@@ -85,6 +86,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -99,10 +101,12 @@ namespace
 {
 ::map &target_map( const Creature *who )
 {
-    return ( who != nullptr && who->world() != nullptr &&
-             who->world()->active_map_context() != nullptr )
-           ? who->world()->current_map()
-           : g->runtime().current_map();
+    if( who != nullptr && who->world() != nullptr &&
+        who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    // WAVE2-CROSS-SHARD
+    return g->runtime().current_map();
 }
 } // namespace
 
@@ -186,7 +190,7 @@ static bool between_or_on( const point_rel_ms &a0, const point_rel_ms &a1, const
 // Builds line until obstructed or outside of region bound by near and far lines. Stores result in set
 static void build_line( spell_detail::line_iterable line, const tripoint_bub_ms &source,
                         const point_rel_ms &delta, const point_rel_ms &delta_perp,
-                        bool ( *test )( const tripoint_bub_ms & ),
+                        const std::function<bool( const tripoint_bub_ms & )> &test,
                         std::set<tripoint_bub_ms> &result )
 {
     while( between_or_on( point_rel_ms::zero, delta, delta_perp, line.get() ) ) {
@@ -227,16 +231,22 @@ void spell_effect::short_range_teleport( const spell &sp, Creature &caster,
 static void swap_pos( Creature &caster, const tripoint_bub_ms &target )
 {
     map &here = target_map( &caster );
+    ccb::sim::WorldRuntime *const wr = caster.world() != nullptr ? caster.world() : here.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
 
-    Creature *const critter = ( *( caster.world() != nullptr ? *caster.world() :
-                                   g->runtime() ).creatures() ).creature_at<Creature>( target );
+    Creature *const critter = wr->creatures()->creature_at<Creature>( target );
+    if( critter == nullptr ) {
+        return;
+    }
     critter->setpos( caster.pos_abs() );
     caster.setpos( here, target );
 
     //update map in case a monster swapped positions with the player
-    Character &you = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
+    Character &you = wr->player();
     ccb::domains::maps::vertical_shift( here,  you.posz() );
-    g->update_map( you );
+    ccb::domains::game::update_map( *wr, you );
 }
 
 static bool spell_target_has_limbs( const Creature &cr )
@@ -265,7 +275,8 @@ void spell_effect::pain_split( const spell &sp, Creature &caster, const tripoint
     caster.set_all_parts_hp_cur( hp_each );
 }
 
-static bool in_spell_aoe( const tripoint_bub_ms &start, const tripoint_bub_ms &end,
+static bool in_spell_aoe( const map &here, const tripoint_bub_ms &start,
+                          const tripoint_bub_ms &end,
                           const int &radius, const bool ignore_walls )
 {
     if( rl_dist( start, end ) > radius ) {
@@ -274,7 +285,6 @@ static bool in_spell_aoe( const tripoint_bub_ms &start, const tripoint_bub_ms &e
     if( ignore_walls ) {
         return true;
     }
-    map &here = g->runtime().current_map();
     const std::vector<tripoint_bub_ms> trajectory = line_to( start, end );
     for( const tripoint_bub_ms &pt : trajectory ) {
         if( here.impassable( pt ) ) {
@@ -284,23 +294,31 @@ static bool in_spell_aoe( const tripoint_bub_ms &start, const tripoint_bub_ms &e
     return true;
 }
 
-std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const override_parameters &params,
+static std::set<tripoint_bub_ms> spell_effect_blast_on_map( const map &here,
+        const spell_effect::override_parameters &params,
         const tripoint_bub_ms &, const tripoint_bub_ms &target )
 {
     std::set<tripoint_bub_ms> targets;
     // TODO: Make this breadth-first
-    for( const tripoint_bub_ms &potential_target : g->runtime().current_map().points_in_radius( target,
+    for( const tripoint_bub_ms &potential_target : here.points_in_radius( target,
             params.aoe_radius ) ) {
-        if( in_spell_aoe( target, potential_target, params.aoe_radius, params.ignore_walls ) ) {
+        if( in_spell_aoe( here, target, potential_target, params.aoe_radius, params.ignore_walls ) ) {
             targets.emplace( potential_target );
         }
     }
     return targets;
 }
 
+std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
+{
+    // WAVE2-CROSS-SHARD
+    return spell_effect_blast_on_map( g->runtime().current_map(), params, source, target );
+}
+
 static std::set<tripoint_bub_ms> spell_effect_cone_range_override(
-    const spell_effect::override_parameters &params, const tripoint_bub_ms &source,
-    const tripoint_bub_ms &target )
+    const map *here, const spell_effect::override_parameters &params,
+    const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
     std::set<tripoint_bub_ms> targets;
     const units::angle initial_angle = coord_to_angle( source.raw(), target.raw() );
@@ -319,12 +337,11 @@ static std::set<tripoint_bub_ms> spell_effect_cone_range_override(
             }
         }
     }
-    if( !params.ignore_walls ) {
-        map &here = g->runtime().current_map();
+    if( !params.ignore_walls && here != nullptr ) {
         for( const tripoint_bub_ms &ep : end_points ) {
             std::vector<tripoint_bub_ms> trajectory = line_to( source, ep );
             for( const tripoint_bub_ms &tp : trajectory ) {
-                if( here.passable( tp ) ) {
+                if( here->passable( tp ) ) {
                     targets.emplace( tp );
                 } else {
                     break;
@@ -341,19 +358,14 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_cone( const override_parame
         const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
     // cones go all the way to end (if they don't hit an obstacle)
-    return spell_effect_cone_range_override( params, source, target );
+    // WAVE2-CROSS-SHARD
+    return spell_effect_cone_range_override(
+               params.ignore_walls ? nullptr : &g->runtime().current_map(),
+               params, source, target );
 }
 
-static bool test_always_true( const tripoint_bub_ms & )
-{
-    return true;
-}
-static bool test_passable( const tripoint_bub_ms &p )
-{
-    return g->runtime().current_map().passable( p );
-}
-
-std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parameters &params,
+static std::set<tripoint_bub_ms> spell_effect_line_on_map( const map *here,
+        const spell_effect::override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
     const point_rel_ms delta = ( target - source ).xy();
@@ -384,7 +396,9 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parame
     // is delta aligned with, cw, or ccw of primary axis
     int delta_side = spell_detail::side_of( point_rel_ms::zero, axis_delta, delta );
 
-    bool ( *test )( const tripoint_bub_ms & ) = params.ignore_walls ? test_always_true : test_passable;
+    const auto test = [&]( const tripoint_bub_ms & p ) {
+        return params.ignore_walls || ( here != nullptr && here->passable( p ) );
+    };
 
     // Canonical path from source to target, offset to local space
     std::vector<point_rel_ms> path_to_target = line_to( point_rel_ms::zero, delta );
@@ -482,6 +496,15 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parame
     return result;
 }
 
+std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
+{
+    // WAVE2-CROSS-SHARD
+    return spell_effect_line_on_map(
+               params.ignore_walls ? nullptr : &g->runtime().current_map(),
+               params, source, target );
+}
+
 // spells do not reduce in damage the further away from the epicenter the targets are
 // rather they do their full damage in the entire area of effect
 std::set<tripoint_bub_ms> calculate_spell_effect_area( const spell &sp,
@@ -571,11 +594,13 @@ static std::set<tripoint_bub_ms> spell_effect_area( const spell &sp, const tripo
 
 static void add_effect_to_target( const tripoint_bub_ms &target, const spell &sp, Creature &caster )
 {
+    if( caster.world() == nullptr || caster.world()->creatures() == nullptr ) {
+        return;
+    }
     const int dur_moves = sp.duration( caster );
     const time_duration dur_td = time_duration::from_moves( dur_moves );
 
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker &creatures = *caster.world()->creatures();
     Creature *const critter = creatures.creature_at<Creature>( target );
     Character *const guy = creatures.creature_at<Character>( target );
     efftype_id spell_effect( sp.effect_data() );
@@ -605,8 +630,11 @@ static void damage_targets( const spell &sp, Creature &caster,
                             const std::set<tripoint_bub_ms> &targets )
 {
     map &here = target_map( &caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &target : targets ) {
 
         if( !sp.is_valid_target( caster, target ) ) {
@@ -623,8 +651,7 @@ static void damage_targets( const spell &sp, Creature &caster,
         if( sp.has_flag( spell_flag::IGNITE_FLAMMABLE ) && ccb::domains::maps::is_flammable( here,  target ) ) {
             here.add_field( target, fd_fire, 1, 10_minutes );
 
-            Character &player_character = ( here.world() != nullptr ? here.world()->player() :
-                                            g->runtime().player() );
+            Character &player_character = wr->player();
             if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
                 ccb::domains::character::fulfill_pyromania_sees( player_character,  here, target );
             }
@@ -832,11 +859,12 @@ void spell_effect::targeted_polymorph( const spell &sp, Creature &caster,
                                        const tripoint_bub_ms &target )
 {
     //we only target monsters for now.
-    if( monster *const victim = ( *( caster.world() != nullptr ? *caster.world() :
-                                     g->runtime() ).creatures() ).creature_at<monster>( target ) ) {
-        if( victim->get_hp() < sp.damage( caster ) ) {
-            magical_polymorph( *victim, caster, sp );
-            return;
+    if( caster.world() != nullptr && caster.world()->creatures() != nullptr ) {
+        if( monster *const victim = caster.world()->creatures()->creature_at<monster>( target ) ) {
+            if( victim->get_hp() < sp.damage( caster ) ) {
+                magical_polymorph( *victim, caster, sp );
+                return;
+            }
         }
     }
     //victim had high hp, or isn't a monster.
@@ -873,10 +901,11 @@ bool area_expander::enqueue( const tripoint_bub_ms &from, const tripoint_bub_ms 
     return true;
 }
 
-// Run wave propagation
-int area_expander::run( const tripoint_bub_ms &center )
+namespace
 {
-    enqueue( center, center, 0.0 );
+int run_area_expander( area_expander &exp, const ::map &here, const tripoint_bub_ms &center )
+{
+    exp.enqueue( center, center, 0.0 );
 
     static constexpr std::array<int, 8> x_offset = {{ -1, 1,  0, 0,  1, -1, -1, 1  }};
     static constexpr std::array<int, 8> y_offset = {{  0, 0, -1, 1, -1,  1, -1, 1  }};
@@ -884,13 +913,12 @@ int area_expander::run( const tripoint_bub_ms &center )
     // Number of nodes expanded.
     int expanded = 0;
 
-    map &here = g->runtime().current_map();
-    while( !frontier.empty() ) {
-        int best_index = frontier.top();
-        frontier.pop();
+    while( !exp.frontier.empty() ) {
+        int best_index = exp.frontier.top();
+        exp.frontier.pop();
 
         for( size_t i = 0; i < 8; i++ ) {
-            node &best = area[best_index];
+            area_expander::node &best = exp.area[best_index];
             const tripoint_bub_ms &pt = best.position + point( x_offset[ i ], y_offset[ i ] );
 
             if( here.impassable( pt ) ) {
@@ -898,22 +926,38 @@ int area_expander::run( const tripoint_bub_ms &center )
             }
 
             float center_range = static_cast<float>( rl_dist( center, pt ) );
-            if( max_range > 0 && center_range > max_range ) {
+            if( exp.max_range > 0 && center_range > exp.max_range ) {
                 continue;
             }
 
-            if( max_expand > 0 && expanded > max_expand && contains( pt ) ) {
+            if( exp.max_expand > 0 && expanded > exp.max_expand && exp.contains( pt ) ) {
                 continue;
             }
 
             float delta_range = trig_dist( best.position, pt );
+            if( delta_range == 0.0f ) {
+                continue;
+            }
 
-            if( enqueue( best.position, pt, best.cost + delta_range ) ) {
+            if( best.cost + delta_range > exp.max_range && exp.max_range > 0 ) {
+                continue;
+            }
+
+            if( exp.enqueue( best.position, pt, best.cost + delta_range ) ) {
                 expanded++;
             }
         }
     }
+
     return expanded;
+}
+} // namespace
+
+// Run wave propagation
+int area_expander::run( const tripoint_bub_ms &center )
+{
+    // STEP3-LEGACY-WRAPPER
+    return run_area_expander( *this, g->runtime().current_map(), center );
 }
 
 // Sort nodes by its cost.
@@ -977,11 +1021,10 @@ static void spell_move( const spell &sp, const Creature &caster,
     const bool can_target_hostile = sp.is_valid_target( spell_target::hostile );
     const bool can_target_creature = can_target_self || can_target_ally || can_target_hostile;
 
-    if( can_target_creature ) {
-        if( Creature *victim = ( *( caster.world() != nullptr ? *caster.world() :
-                                    g->runtime() ).creatures() ).creature_at<Creature>( from ) ) {
-            Creature::Attitude cr_att = victim->attitude_to( ( caster.world() != nullptr ?
-                caster.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = caster.world() != nullptr ? caster.world() : here.world();
+    if( can_target_creature && wr != nullptr && wr->creatures() != nullptr ) {
+        if( Creature *victim = wr->creatures()->creature_at<Creature>( from ) ) {
+            Creature::Attitude cr_att = victim->attitude_to( wr->player() );
             bool valid = cr_att != Creature::Attitude::FRIENDLY && can_target_hostile;
             if( victim == &caster ) {
                 valid = can_target_self;
@@ -1015,7 +1058,7 @@ static std::pair<field, tripoint_bub_ms> spell_remove_field( const spell &sp,
     area_expander expander;
 
     expander.max_range = sp.aoe( caster );
-    expander.run( center );
+    run_area_expander( expander, here, center );
     expander.sort_ascending();
 
     field field_removed = field();
@@ -1124,7 +1167,7 @@ void spell_effect::area_pull( const spell &sp, Creature &caster, const tripoint_
     area_expander expander;
 
     expander.max_range = sp.aoe( caster );
-    expander.run( center );
+    run_area_expander( expander, target_map( &caster ), center );
     expander.sort_ascending();
 
     for( const area_expander::node &node : expander.area ) {
@@ -1142,7 +1185,7 @@ void spell_effect::area_push( const spell &sp, Creature &caster, const tripoint_
     area_expander expander;
 
     expander.max_range = sp.aoe( caster );
-    expander.run( center );
+    run_area_expander( expander, target_map( &caster ), center );
     expander.sort_descending();
 
     for( const area_expander::node &node : expander.area ) {
@@ -1167,9 +1210,10 @@ static void character_push_effects( Creature *caster, Character &guy, tripoint_b
             guy.hurtall( dist_left * 4, caster );
             push_dest = old_pushed_point;
             break;
-        } else if( ( *( caster != nullptr &&
-                        caster->world() != nullptr ? *caster->world() : g->runtime() ).creatures() ).creature_at(
-                       pushed_point ) ) {
+        } else if( const ccb::sim::WorldRuntime *const wr = ( caster != nullptr &&
+                   caster->world() != nullptr ? caster->world() : here.world() );
+                   wr != nullptr && wr->creatures() != nullptr &&
+                   wr->creatures()->creature_at( pushed_point ) ) {
             push_dest = old_pushed_point;
             break;
         } else {
@@ -1200,8 +1244,11 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
         targets_ordered_by_range.emplace( sign * rl_dist( pt, caster.pos_bub() ), pt );
     }
 
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const std::pair<const int, tripoint_bub_ms> &pair : targets_ordered_by_range ) {
         const tripoint_bub_ms &push_point = pair.second;
         const units::angle angle = coord_to_angle( caster.pos_bub(), target );
@@ -1272,9 +1319,8 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
     }
 
     // deferred avatar pushing
-    if( player_pushed ) {
-        character_push_effects( &caster,
-                                ( caster.world() != nullptr ? caster.world()->u() : g->runtime().u() ), push_to, pushed_distance,
+    if( player_pushed && caster.world() != nullptr ) {
+        character_push_effects( &caster, caster.world()->u(), push_to, pushed_distance,
                                 pushed_vec );
     }
 }
@@ -1282,8 +1328,9 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
 void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
                                         const tripoint_bub_ms &center )
 {
-    Character *character_at_target = ( *( caster.world() != nullptr ? *caster.world() :
-                                          g->runtime() ).creatures() ).creature_at<Character>( center );
+    Character *character_at_target = ( caster.world() != nullptr && caster.world()->creatures() != nullptr ) ?
+                                     caster.world()->creatures()->creature_at<Character>( center ) :
+                                     nullptr;
 
     std::vector<item> granted;
 
@@ -1343,8 +1390,8 @@ void spell_effect::recover_energy( const spell &sp, Creature &caster,
     const int healing = sp.damage( caster );
     const std::string energy_source = sp.effect_data();
     // current limitation is that Character does not have stamina or power_level members
-    Character *you = ( *( caster.world() != nullptr ? *caster.world() :
-                          g->runtime() ).creatures() ).creature_at<Character>( target );
+    Character *you = ( caster.world() != nullptr && caster.world()->creatures() != nullptr ) ?
+                     caster.world()->creatures()->creature_at<Character>( target ) : nullptr;
     if( !you ) {
         return;
     }
@@ -1399,8 +1446,10 @@ void spell_effect::timed_event( const spell &sp, Creature &caster, const tripoin
     }
 
     sp.make_sound( caster.pos_bub(), caster );
-    ( *( caster.world() != nullptr ? *caster.world() : g->runtime() ).timed_events() ).add( spell_event,
-            calendar::now( caster.world() ) + sp.duration_turns( caster ) );
+    if( caster.world() != nullptr && caster.world()->timed_events() != nullptr ) {
+        caster.world()->timed_events()->add( spell_event,
+                                             calendar::now( caster.world() ) + sp.duration_turns( caster ) );
+    }
 }
 
 static bool is_summon_friendly( const spell &sp, const ccb::sim::WorldRuntime *world )
@@ -1425,7 +1474,8 @@ static bool add_summoned_mon( const tripoint_bub_ms &pos, const time_duration &t
     }
 
     const mtype_id mon_id( monster_id );
-    monster *const mon_ptr = g->place_critter_at( mon_id, pos );
+    monster *const mon_ptr = caster.world() != nullptr ?
+                             ccb::domains::game::place_critter_at( *caster.world(), mon_id, pos ) : nullptr;
 
     if( !mon_ptr ) {
         return false;
@@ -1539,9 +1589,10 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
             continue;
         }
         const float growth_multiplier = furn.plant->growth_multiplier;
-        const float crop_growth_speed = ::options_manager::get_option<float>( (
-                caster.world() != nullptr ? caster.world()->options() : ( g != nullptr ? g->runtime().options() :
-                    nullptr ) ),  "CROP_GROWTH_SPEED" );
+        const float crop_growth_speed = ::options_manager::get_option<float>(
+                                              caster.world() != nullptr ? caster.world()->options() :
+                                              DynamicDataLoader::get_instance().options(),
+                                              "CROP_GROWTH_SPEED" );
         const time_duration current_effective = iexamine::get_plant_effective_growth_time(
                 *synced_seed, growth_multiplier, calendar::now( here.world() ) );
 
@@ -1564,10 +1615,11 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
         synced_seed = iexamine::get_seed_at( here, tile );
         if( synced_seed != nullptr ) {
             const furn_str_id furn_id = here.furn( tile ).id();
-            ( *( caster.world() != nullptr ? *caster.world() :
-                 g->runtime() ).events() ).send<event_type::character_fertilizes_plant>(
-                     planter->getID(), here.get_abs( tile ).raw(), synced_seed->typeId(), furn_id,
-                     itype_fertilizer, to_turns<int>( advance ) );
+            if( caster.world() != nullptr && caster.world()->events() != nullptr ) {
+                caster.world()->events()->send<event_type::character_fertilizes_plant>(
+                    planter->getID(), here.get_abs( tile ).raw(), synced_seed->typeId(), furn_id,
+                    itype_fertilizer, to_turns<int>( advance ) );
+            }
 
             const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here, tile );
             const std::string stage = stage_idx >= 0 ?
@@ -1617,8 +1669,11 @@ void spell_effect::noise( const spell &sp, Creature &caster, const tripoint_bub_
 void spell_effect::vomit( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
@@ -1660,8 +1715,11 @@ void spell_effect::flashbang( const spell &sp, Creature &caster, const tripoint_
 void spell_effect::mod_moves( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
@@ -1683,10 +1741,9 @@ void spell_effect::map( const spell &sp, Creature &caster, const tripoint_bub_ms
         return;
     }
     const tripoint_abs_omt center = caster.pos_abs_omt();
-    overmapbuffer &omb = ( caster.world() && caster.world()->overmaps() )
-                         ? *caster.world()->overmaps()
-                         : *g->runtime().overmaps();
-    omb.reveal( center.xy(), sp.aoe( caster ), center.z() );
+    if( caster.world()->overmaps() != nullptr ) {
+        caster.world()->overmaps()->reveal( center.xy(), sp.aoe( caster ), center.z() );
+    }
 }
 
 void spell_effect::morale( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
@@ -1702,8 +1759,11 @@ void spell_effect::morale( const spell &sp, Creature &caster, const tripoint_bub
                   sp.effect_data() );
         return;
     }
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         Character *player_target;
         if( !( sp.is_valid_target( caster, potential_target ) &&
@@ -1720,8 +1780,11 @@ void spell_effect::morale( const spell &sp, Creature &caster, const tripoint_bub
 void spell_effect::charm_monster( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
@@ -1764,7 +1827,8 @@ void spell_effect::revive( const spell &sp, Creature &caster, const tripoint_bub
                    !mt->has_flag( mon_flag_NO_NECRO ) ) ) {
                 continue;
             }
-            if( g->revive_corpse( aoe, corpse ) ) {
+            if( here.world() != nullptr &&
+                ccb::domains::game::revive_corpse( *here.world(), aoe, corpse ) ) {
                 here.i_rem( aoe, &corpse );
                 break;
             }
@@ -1787,7 +1851,8 @@ void spell_effect::revive_dormant( const spell &sp, Creature &caster,
                 continue;
             }
             // relaxed revive with radius.
-            if( g->revive_corpse( aoe, corpse, 3 ) ) {
+            if( here.world() != nullptr &&
+                ccb::domains::game::revive_corpse( *here.world(), aoe, corpse, 3 ) ) {
                 here.i_rem( aoe, &corpse );
                 break;
             }
@@ -1807,8 +1872,11 @@ void spell_effect::add_trap( const spell &sp, Creature &caster, const tripoint_b
 void spell_effect::upgrade( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &aoe : area ) {
         monster *mon = creatures.creature_at<monster>( aoe );
         if( mon != nullptr && ccb::sim::random::range( caster.world(),  1, 10000 ) < sp.damage( caster ) ) {
@@ -1827,8 +1895,11 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
         return;
     }
     const mtype &caster_mtype = caster_mtype_id->obj();
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &aoe : area ) {
         Character *guilt_target = creatures.creature_at<Character>( aoe );
         if( guilt_target == nullptr ) {
@@ -1921,8 +1992,11 @@ void spell_effect::guilt( const spell &sp, Creature &caster, const tripoint_bub_
 void spell_effect::remove_effect( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &aoe : area ) {
         if( Creature *critter = creatures.creature_at( aoe ) ) {
             critter->remove_effect( efftype_id( sp.effect_data() ) );
@@ -1950,8 +2024,11 @@ void spell_effect::fungalize( const spell &sp, Creature &caster, const tripoint_
 void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
@@ -2008,13 +2085,15 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
     for( const tripoint_bub_ms &local_point : trajectory_local ) {
         trajectory.push_back( here.get_abs( local_point ) );
     }
-    const bool is_local_player = &caster == &( caster.world() != nullptr ? *caster.world() :
-        g->runtime() ).player();
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    const bool is_local_player = &caster == &wr->player();
     tripoint_abs_ms last_reached = source_abs;
     // save the amount of moves the caster has so we can restore them after the dash
     const int cur_moves = caster.get_moves();
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_abs_ms &step : trajectory ) {
         if( is_local_player ) {
             const tripoint_bub_ms next = here.get_bub( step );
@@ -2033,7 +2112,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
         // the ledge menu, whose climb action can move the caster off the path
         // before the remaining steps run. Apply gravity and landing effects
         // only at the reachable endpoint, using the normal placement routine.
-        g->place_player( here.get_bub( last_reached ), true );
+        ccb::domains::game::place_player( *wr, here.get_bub( last_reached ), true );
         ccb::sim::session::draw_ter_default();
     }
     caster.set_moves( cur_moves );
@@ -2045,7 +2124,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
 
     spell_effect::override_parameters params( sp, caster );
     params.range = sp.aoe( caster );
-    const std::set<tripoint_bub_ms> hit_area = spell_effect_cone_range_override( params,
+    const std::set<tripoint_bub_ms> hit_area = spell_effect_cone_range_override( &here, params,
         here.get_bub( source_abs ),
         far_target );
     damage_targets( sp, caster, hit_area );
@@ -2062,8 +2141,11 @@ void spell_effect::banishment( const spell &sp, Creature &caster, const tripoint
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
 
     std::vector<monster *> target_mons;
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
@@ -2162,8 +2244,11 @@ void spell_effect::for_each_impact( const spell &sp, Creature &caster,
                                     const std::function<void( const tripoint_bub_ms &, Creature * )> &callback )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr ? *caster.world() :
-                                       g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const wr = caster.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
             continue;
@@ -2207,8 +2292,10 @@ void spell_effect::slime_split_on_death( const spell &sp, Creature &caster,
 
             shared_ptr_fast<monster> mon = make_shared_fast<monster>( slime_id );
             mon->ammo = mon->type->starting_ammo;
-            if( mon->will_move_to( dest ) && mon->know_danger_at( dest ) ) {
-                if( monster *const blob = g->place_critter_around( mon, dest, 0 ) ) {
+            if( mon->will_move_to( dest ) && mon->know_danger_at( dest ) &&
+                caster.world() != nullptr ) {
+                if( monster *const blob = ccb::domains::game::place_critter_around( *caster.world(), mon, dest,
+                                          0 ) ) {
                     sp.make_sound( dest, caster );
                     if( !permanent ) {
                         blob->set_summon_time( sp.duration_turns( caster ) );
@@ -2239,10 +2326,9 @@ void spell_effect::slime_split_on_death( const spell &sp, Creature &caster,
     }
 
     // Last resort: Find a slime nearby that will absorb part of this mass
-    if( mass > 3 ) {
+    if( mass > 3 && caster.world() != nullptr && caster.world()->creatures() != nullptr ) {
         for( const tripoint_bub_ms &dest : pts ) {
-            if( monster *mon = ( *( caster.world() != nullptr ? *caster.world() :
-                                    g->runtime() ).creatures() ).creature_at<monster>( dest ) ) {
+            if( monster *mon = caster.world()->creatures()->creature_at<monster>( dest ) ) {
                 if( mon->type->in_species( species_SLIME ) ) {
                     // The mass discarded here should prevent issues when surrounded
                     // by big blobs that keep trading mass and spawning medium slimes

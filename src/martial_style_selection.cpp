@@ -129,8 +129,9 @@ bool character_martial_arts::pick_style( Character &you )
     if( !lifetime || !choice || !valid_martial_style_choice( you, *choice ) ) {
         return false;
     }
+    ccb::sim::WorldRuntime *const wr = you.world();
     if( cata_mp::is_client_mode() &&
-        &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
+        wr != nullptr && wr->primary_avatar() != nullptr && &you == &wr->u() ) {
         return cata_mp::client_select_martial_style( *choice );
     }
     return execute_martial_style_choice( you, *choice );

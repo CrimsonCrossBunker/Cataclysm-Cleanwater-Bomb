@@ -179,8 +179,7 @@ static const std::set<material_id> ferric = { material_iron, material_steel, mat
 
 static bool fcl_mod_is_active( const Character &who )
 {
-    ccb::sim::WorldRuntime *rt = who.world() != nullptr ? who.world() :
-                                 ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *rt = who.world();
     WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
     return cur != nullptr &&
            std::find( cur->active_mod_order.begin(),
@@ -372,15 +371,16 @@ double ccb::domains::character::aim_factor_from_volume( const Character & /*char
 
 double ccb::domains::character::aim_factor_from_length( const Character &char_self,  const item &gun )
 {
+    const map &here = char_self.active_map();
     tripoint_bub_ms cur_pos = char_self.pos_bub();
-    bool nw_to_se = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::south_east ) &&
-                    ccb::internal::character_split::is_obstacle( cur_pos + tripoint::north_west );
-    bool w_to_e = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::west ) &&
-                  ccb::internal::character_split::is_obstacle( cur_pos + tripoint::east );
-    bool sw_to_ne = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::south_west ) &&
-                    ccb::internal::character_split::is_obstacle( cur_pos + tripoint::north_east );
-    bool n_to_s = ccb::internal::character_split::is_obstacle( cur_pos + tripoint::north ) &&
-                  ccb::internal::character_split::is_obstacle( cur_pos + tripoint::south );
+    bool nw_to_se = ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::south_east ) &&
+                    ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::north_west );
+    bool w_to_e = ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::west ) &&
+                  ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::east );
+    bool sw_to_ne = ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::south_west ) &&
+                    ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::north_east );
+    bool n_to_s = ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::north ) &&
+                  ccb::internal::character_split::is_obstacle( here, cur_pos + tripoint::south );
     double wielded_length = gun.length() / 1_mm;
     double factor = 1.0;
 
@@ -670,9 +670,7 @@ double ccb::domains::character::recoil_vehicle( const Character &char_self )
     // TODO: vary penalty dependent upon vehicle part on which player is boarded
 
     if( char_self.body_state().in_vehicle ) {
-        const map &here = ( char_self.world() != nullptr &&
-                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                          g->runtime().current_map();
+        const map &here = char_self.active_map();
         if( const optional_vpart_position vp = here.veh_at( char_self.pos_bub() ) ) {
             return static_cast < double >( std::abs( vp->vehicle().velocity ) ) * 3 / 100;
         }

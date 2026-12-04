@@ -31,10 +31,11 @@ bool view_action::visible_to( Character &who, map &here ) const
         return false;
     }
     const bool targets_creature = action == kind::fire || action == kind::rename;
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : who.world();
     if( targets_creature && ( !subject || subject->is_dead_state() ||
-                              subject->pos_abs() != target ||
-                              ( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at( here.get_bub(
-                                          target ), true ) != subject.get() ) ) {
+                              subject->pos_abs() != target || wr == nullptr ||
+                              wr->creatures() == nullptr ||
+                              wr->creatures()->creature_at( here.get_bub( target ), true ) != subject.get() ) ) {
         return false;
     }
     const auto visible = [&]() {
@@ -49,7 +50,7 @@ bool view_action::visible_to( Character &who, map &here ) const
         const scoped_map_viewpoint view( here, who, observation->position,
                                          observation->standing, observation->z_range );
         ccb::domains::maps::build_map_cache( here,  observation->position.z() );
-        if( &who == &( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) {
+        if( wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
             here.update_visibility_cache( observation->position.z() );
         }
         return visible();

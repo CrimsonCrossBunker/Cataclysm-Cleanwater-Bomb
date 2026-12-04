@@ -7,6 +7,7 @@
 
 #include "activity_actor_definitions.h"
 #include "bodypart.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "craft_reservation.h"
@@ -50,10 +51,10 @@ maple_tree_items inspect_maple_tree( map &here, const tripoint_abs_ms &position 
     }
     for( item &value : here.i_at( here.get_bub( position ) ) ) {
         if( !result.tap && ccb::domains::items::get_quality_nonrecursive( value,  quality_id( "TREE_TAP" ) ) > 0 ) {
-            result.tap = item_location( map_cursor( position ), &value );
+            result.tap = item_location( map_cursor( here, position ), &value );
         }
         if( !result.container && ( ccb::domains::items::will_spill( value ) || ccb::domains::items::is_watertight_container( value ) ) ) {
-            result.container = item_location( map_cursor( position ), &value );
+            result.container = item_location( map_cursor( here, position ), &value );
             for( item *contained : value.all_items_top() ) {
                 if( contained->typeId() == itype_id( "maple_sap" ) && contained->charges > 0 ) {
                     result.sap = item_location( result.container, contained );
@@ -91,8 +92,10 @@ item_location stage_maple_item( map &here, item_location source,
     if( !context ) {
         return item_location();
     }
-    item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( destination ), std::move( value ) );
-    return placed.is_null() ? item_location() : item_location( map_cursor( destination ), &placed );
+    item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( destination ),
+        std::move( value ) );
+    return placed.is_null() ? item_location() : item_location( map_cursor( here, destination ),
+            &placed );
 }
 
 bool work_maple_tree( Character &who, map &here, const farming_command &command )
@@ -240,8 +243,11 @@ void stage_vegetation_product( map &here, const tripoint_abs_ms &origin,
         if( collect ) {
             value.emplace( type );
             if( ccb::domains::items::has_temperature( *( value ) ) ) {
-                ccb::domains::items::set_item_temperature( *( value ),
-                        ( *( here.world() != nullptr ? *here.world() : g->runtime() ).weather() ).get_temperature( tile ) );
+                const ccb::sim::WorldRuntime *const wr = here.world();
+                if( wr != nullptr && wr->weather() != nullptr ) {
+                    ccb::domains::items::set_item_temperature( *( value ),
+                            wr->weather()->get_temperature( tile ) );
+                }
             }
         } else {
             value = here.prepare_spawn_item( tile, type, charges, calendar::now( here.world() ) );
@@ -249,7 +255,7 @@ void stage_vegetation_product( map &here, const tripoint_abs_ms &origin,
         if( value ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( *value ) );
             if( !stored.is_null() ) {
-                products.emplace_back( item_location( map_cursor( origin ), &stored ), collect );
+                products.emplace_back( item_location( map_cursor( here, origin ), &stored ), collect );
             }
         }
     }
@@ -360,10 +366,11 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         if( resist < 10 ) {
             who.add_msg_if_player( m_warning, _( "This flower has a heady aroma." ) );
         }
-        const ccb::sim::WorldRuntime &rt = who.world() != nullptr ? *who.world() : g->runtime();
-        const time_point now = calendar::now( rt );
-        const weather_sum recent = sum_conditions( *rt.weather(), now - 10_minutes, now, origin );
-        if( ccb::sim::random::chance( &rt,  recent.rain_amount > 1 ? 6 : 3 ) && resist < 5 ) {
+        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+        const time_point now = calendar::now( wr );
+        const int rain_chance = ( wr != nullptr && wr->weather() != nullptr &&
+                                  sum_conditions( *wr->weather(), now - 10_minutes, now, origin ).rain_amount > 1 ) ? 6 : 3;
+        if( ccb::sim::random::chance( wr,  rain_chance ) && resist < 5 ) {
             who.add_msg_if_player( m_bad, _( "The flower's fragrance makes you extremely drowsy…" ) );
             who.fall_asleep( 2_hours );
             // Falling asleep cancels our nectar activity. A callback-created
@@ -391,10 +398,12 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         }
         who.apply_damage( nullptr, bodypart_id( "arm_r" ), 4 );
     } else if( marloss ) {
-        ( *( who.world() != nullptr ? *who.world() :
-             g->runtime() ).events() ).send<event_type::character_harvests_plant>( who.getID(),
-                     command.target.position.raw(), itype_id( "marloss_seed" ),
-                     command.target.furniture, 0, 0 );
+        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+        if( wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::character_harvests_plant>( who.getID(),
+                    command.target.position.raw(), itype_id( "marloss_seed" ),
+                    command.target.furniture, 0, 0 );
+        }
     }
     if( valid() ) {
         deliver_vegetation_products( who, here, origin, products );
@@ -516,7 +525,7 @@ farming_command capture_farming_command( Character &who, map &here,
     const tripoint_bub_ms tile = here.get_bub( position );
     if( here.inbounds( tile ) && here.furn( tile )->plant ) {
         if( item *seed = iexamine::get_seed_at( here, tile ) ) {
-            result.seed = capture_item_source( who, item_location( map_cursor( position ), seed ) );
+            result.seed = capture_item_source( who, item_location( map_cursor( here, position ), seed ) );
             result.seed_type = seed->typeId();
         }
     }
@@ -540,8 +549,9 @@ item *resolve_planted_seed( map &here, const item_source &source )
 
 bool execute_farming_command( Character &who, const farming_command &command )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const tripoint_abs_ms position = command.target.position;
     if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !here.inbounds( position ) ||
@@ -610,8 +620,8 @@ bool execute_farming_command( Character &who, const farming_command &command )
             if( command.seed || !command.material.is_valid() || !command.material->seed ||
                 !here.i_at( tile ).empty() ||
                 !here.has_flag_ter_or_furn( command.material->seed->required_terrain_flag, tile ) ||
-                !warm_enough_to_plant( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather(), tile,
-                                       command.material ).success() ) {
+                wr->weather() == nullptr ||
+                !warm_enough_to_plant( *wr->weather(), tile, command.material ).success() ) {
                 return false;
             }
             const bool available = command.material->count_by_charges() ?

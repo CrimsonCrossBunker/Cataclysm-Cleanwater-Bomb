@@ -163,9 +163,7 @@ static const efftype_id effect_incorporeal( "incorporeal" );
 std::vector<item_location> ccb::domains::character::nearby( const Character &char_self,  const
         std::function<bool( const item *, const item * )> &func, int radius )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     std::vector<item_location> res;
 
     char_self.visit_items( [&]( const item * e, const item * parent ) {
@@ -175,7 +173,7 @@ std::vector<item_location> ccb::domains::character::nearby( const Character &cha
         return VisitResponse::NEXT;
     } );
 
-    for( const map_cursor &cur : map_selector( char_self.pos_bub( here ), radius ) ) {
+    for( const map_cursor &cur : map_selector( here, char_self.pos_bub( here ), radius ) ) {
         cur.visit_items( [&]( const item * e, const item * parent ) {
             if( func( e, parent ) ) {
                 res.emplace_back( cur, const_cast<item *>( e ) );
@@ -371,17 +369,13 @@ bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
 {
     const character_action_guard lifetime( *this );
     if( !lifetime || used == nullptr ||
-        !ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).has_platform_item_use_handler(
+        !ccb::sim::scripting::domain_script_port( world() ).has_platform_item_use_handler(
             used->typeId().str() ) ) {
         return false;
     }
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     const std::optional < int > result =
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_platform_item_use_handler(
+        ccb::sim::scripting::domain_script_port( world() ).invoke_platform_item_use_handler(
             this, *used, &here, ccb::sim::scripting::to_domain_point3( pt ) );
     if( !lifetime ) {
         return false;
@@ -466,9 +460,7 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     }
     const auto used_reference = actually_used->get_safe_reference();
     const itype_id used_type = actually_used->typeId();
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     const auto context = here.get_context_reference();
     const std::uint64_t activity_generation = mind_.activity.identity_generation();
     std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
@@ -550,9 +542,7 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         if( char_self.has_item( used ) ) {
             char_self.i_rem( &used );
         } else {
-            map &here = ( char_self.world() != nullptr &&
-                          char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                        g->runtime().current_map();
+            map &here = char_self.active_map();
             map_stack items = here.i_at( char_self.pos_bub() );
             for( item_stack::iterator iter = items.begin(); iter != items.end(); iter++ ) {
                 if( &( *iter ) == &used ) {
@@ -578,8 +568,8 @@ void ccb::domains::character::use_wielded( Character &char_self )
             return;
         }
     }
-    if( cata_mp::is_client_mode() &&
-        &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
+    if( cata_mp::is_client_mode() && char_self.world() != nullptr &&
+        char_self.world()->primary_avatar() == &char_self ) {
         item_location source = char_self.get_wielded_item();
         std::string method;
         if( source && cata_mp::client_activate_item( source, method ) ) {
@@ -641,9 +631,7 @@ void Character::use( int inventory_position )
 
 void Character::use( item_location loc, int pre_obtain_moves, std::string const &method )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
 
     if( has_effect( effect_incorporeal ) ) {
         add_msg_if_player( m_bad, _( "You can't use anything while incorporeal." ) );
@@ -663,7 +651,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     item &used = *loc;
     inventory_.last_item = used.typeId();
 
-    const bool is_u = this == &( world() != nullptr ? world()->u() : g->runtime().u() );
+    const bool is_u = world() != nullptr && world()->primary_avatar() == this;
     if( is_u && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !ccb::domains::items::has_relic_activation( used ) ) {
         uistate.reopen_gunmod_loc = loc;

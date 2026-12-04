@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "behavior.h"
+#include "cata_assert.h"
 #include "coordinates.h"
 #include "item.h"
 #include "map.h"
@@ -20,10 +21,9 @@ namespace
 {
 map &target_map( const Creature *who )
 {
-    return ( who != nullptr && who->world() != nullptr &&
-             who->world()->active_map_context() != nullptr )
-           ? who->world()->current_map()
-           : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who != nullptr ? who->world() : nullptr;
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 

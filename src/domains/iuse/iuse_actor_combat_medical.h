@@ -53,7 +53,7 @@ class firestarter_actor : public iuse_actor
         /** Modifier on speed - higher is better, 0 means it won't work. */
         float light_mod( map *here, const tripoint_bub_ms &pos ) const override;
         /** Checks quality of fuel on the tile and interpolates move cost based on that. */
-        int moves_cost_by_fuel( const tripoint_bub_ms &pos ) const;
+        int moves_cost_by_fuel( map &here, const tripoint_bub_ms &pos ) const;
 
         explicit firestarter_actor( const std::string &type = "firestarter" ) : iuse_actor( type ) {}
 

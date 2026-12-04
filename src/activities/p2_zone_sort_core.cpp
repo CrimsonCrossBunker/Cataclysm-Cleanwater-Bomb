@@ -4,6 +4,7 @@
 
 #include <climits>
 #include <cstddef>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "activity_liquid_handling.h"
@@ -11,6 +12,7 @@
 #include "cached_options.h"
 #include "character_action_guard.h"
 #include "construction.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
@@ -27,6 +29,7 @@
 #include "output.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/crafting/crafting_internal.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
@@ -35,10 +38,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -60,20 +63,27 @@ int zone_sort_activity_actor::batch_handling_cost( Character &you, const item &i
     return cost;
 }
 
-void zone_sort_activity_actor::update_other_activity_items()
+void zone_sort_activity_actor::update_other_activity_items( const ccb::sim::WorldRuntime *world )
 {
     other_activity_items.clear();
+    if( world == nullptr ) {
+        return;
+    }
 
     //store other activity items so they aren't sorted later
-    for( const npc &guy : g->all_npcs() ) {
-        if( !guy.mind().activity.targets.empty() ) {
-            for( const item_location &target : guy.mind().activity.targets ) {
-                other_activity_items.push_back( target );
+    if( world->creatures() != nullptr ) {
+        for( const npc &guy : world->creatures()->all_npcs() ) {
+            if( !guy.mind().activity.targets.empty() ) {
+                for( const item_location &target : guy.mind().activity.targets ) {
+                    other_activity_items.push_back( target );
+                }
             }
         }
     }
-    for( const item_location &target : g->runtime().player().mind().activity.targets ) {
-        other_activity_items.push_back( target );
+    if( const Character *player = world->primary_character() ) {
+        for( const item_location &target : player->mind().activity.targets ) {
+            other_activity_items.push_back( target );
+        }
     }
 }
 
@@ -153,7 +163,7 @@ void zone_sort_activity_actor::do_turn( player_activity &act, Character &you )
     if( !personal_origin ) {
         personal_origin = you.pos_abs();
     }
-    update_other_activity_items();
+    update_other_activity_items( you.world() );
     // Save viewport state before base call. For NPCs, revert_after_activity()
     // replaces the activity and destroys this actor before returning.
     const bool had_viewport = viewport_was_active;
@@ -190,8 +200,7 @@ void zone_sort_activity_actor::canceled( player_activity &, Character &you )
 void zone_sort_activity_actor::restore_viewport( Character &you )
 {
     if( !viewport_was_active ||
-        ( you.world() != nullptr ? &you != &you.world()->u() :
-          ( g == nullptr || &you != &g->runtime().u() ) ) ) {
+        you.world() == nullptr || &you != you.world()->primary_avatar() ) {
         return;
     }
     if( !test_mode ) {
@@ -206,7 +215,10 @@ void zone_sort_activity_actor::restore_viewport( Character &you )
 
 void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
 {
-    zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return;
+    }
+    zone_manager &mgr = *you.world()->zones();
     if( !personal_origin ) {
         personal_origin = you.pos_abs();
     }
@@ -404,7 +416,8 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
         zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
                 true, &query );
 
-        const zone_sorting::zone_items items = zone_sorting::populate_items( src_bub );
+        const zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items(
+                here, src_bub );
 
         // check if there is valid destination for any item of the tile
         bool pickup_failure;
@@ -548,7 +561,10 @@ bool zone_sort_activity_actor::find_dropoff_destination( Character &you,
 {
     ( void )src_bub;
     map &here = target_map( you );
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return false;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
 
@@ -562,7 +578,8 @@ bool zone_sort_activity_actor::find_dropoff_destination( Character &you,
         mgr.has_vehicle( current_dropoff_zt_id, here.get_abs( dest_bub ), fac_id, &query ) &&
            !mgr.has_terrain( current_dropoff_zt_id, here.get_abs( dest_bub ), fac_id, &query );
         units::volume avail = 0_ml;
-        for( const vpart_reference &vp_dest : zone_sorting::cargo_parts_at( dest_bub ) )
+        for( const vpart_reference &vp_dest :
+             ccb::internal::crafting_split::zone_cargo_parts_at( here, dest_bub ) )
         {
             avail += vp_dest.items().free_volume();
         }
@@ -623,12 +640,16 @@ void zone_sort_activity_actor::serialize( JsonOut &jsout ) const
     // Purge stale item_locations before serializing - items on vehicles that
     // are no longer on the map would trigger debugmsg during serialization.
     std::vector<item_location> valid_picked;
-    const VehicleList &vehicles = g->runtime().current_map().get_vehicles();
     for( const item_location &loc : picked_up_stuff ) {
         if( !loc.get_item() ) {
             continue;
         }
         if( const vehicle_cursor *vc = loc.veh_cursor() ) {
+            const ccb::sim::WorldRuntime *const world = vc->veh.world();
+            if( world == nullptr || world->active_map_context() == nullptr ) {
+                continue;
+            }
+            const VehicleList &vehicles = world->current_map().get_vehicles();
             bool on_map = std::any_of( vehicles.begin(), vehicles.end(),
             [vc]( const wrapped_vehicle & wv ) {
                 return wv.v == &vc->veh;

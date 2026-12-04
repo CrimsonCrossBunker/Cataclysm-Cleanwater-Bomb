@@ -3,8 +3,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
-
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "rng.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
@@ -261,7 +260,9 @@ void ccb::domains::maps::forget_vehicle_projection( map &map_self,  vehicle &veh
 void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicle &veh, const tripoint_abs_sm &old_pos,
         const submap *old_storage )
 {
-    if( !g || !g->multiplayer_session().has_regions() ) {
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    if( rt == nullptr || rt->multiplayer_session() == nullptr ||
+        !rt->multiplayer_session()->has_regions() ) {
         return;
     }
     const auto submap_at = []( const map & view, const tripoint_abs_sm & pos ) -> const submap * {
@@ -279,13 +280,11 @@ void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicl
     if( !old_storage && !new_storage ) {
         return;
     }
-    ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
+    map *const primary = rt->primary_map();
     if( primary == nullptr ) {
         return;
     }
-    for( const auto &entry : g->multiplayer_session().active_maps( *primary ) ) {
+    for( const auto &entry : rt->multiplayer_session()->active_maps( *primary ) ) {
         map &view = entry.get();
         if( &view == (&map_self) ) {
             continue;
@@ -347,8 +346,9 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
                 if( map_self.inbounds( pt ) ) {
                     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( pt ), true );
                 }
-                avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
-                u.memorize_clear_decoration( pt, "vp_" );
+                if( avatar *const u = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr ) {
+                    u->memorize_clear_decoration( pt, "vp_" );
+                }
             }
             ch.vehicle_list.erase( veh );
             ch.zone_vehicles.erase( veh );
@@ -356,11 +356,12 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
             current_submap->vehicles.erase( current_submap->vehicles.begin() + i );
             ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  *veh, veh->sm_pos, current_submap );
             if( veh->tracking_on ) {
-                overmapbuffer &omb = ( veh->world() != nullptr && veh->world()->overmaps() != nullptr ) ?
-                                     *veh->world()->overmaps() :
-                                     ( ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
-                                       *map_self.world()->overmaps() : *g->runtime().overmaps() );
-                omb.remove_vehicle( veh );
+                overmapbuffer *const omb = ( veh->world() != nullptr && veh->world()->overmaps() != nullptr ) ?
+                                           veh->world()->overmaps() :
+                                           ( map_self.world() != nullptr ? map_self.world()->overmaps() : nullptr );
+                if( omb != nullptr ) {
+                    omb->remove_vehicle( veh );
+                }
             }
             map_self.dirty_vehicle_list.erase( veh );
             ccb::domains::maps::rebuild_vehicle_level_caches( map_self );
@@ -492,9 +493,9 @@ void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &p
 
     const std::optional<vpart_reference> vp = map_self.veh_at( pos ).part_with_feature( VPFLAG_BOARDABLE,
         true );
+    ccb::sim::WorldRuntime *const rt = ( p != nullptr && p->world() != nullptr ) ? p->world() : map_self.world();
     if( !vp ) {
-        if( g != nullptr && p != nullptr &&
-            p == &( p->world() != nullptr ? p->world() : &g->runtime() )->u() &&
+        if( p != nullptr && rt != nullptr && rt->primary_avatar() == p &&
             p->body_state().grab_point.x() == 0 && p->body_state().grab_point.y() == 0 ) {
             debugmsg( "map::board_vehicle: vehicle with unbroken and BOARDABLE part not found" );
         }
@@ -517,8 +518,8 @@ void ccb::domains::maps::board_vehicle( map &map_self,  const tripoint_bub_ms &p
 
     p->body_state().in_vehicle = true;
     p->setpos( map_self, pos );
-    if( g != nullptr && p == &( p->world() != nullptr ? p->world() : &g->runtime() )->u() ) {
-        g->update_map( *p );
+    if( p != nullptr && rt != nullptr && rt->primary_avatar() == p ) {
+        ccb::domains::game::update_map( *rt, *p );
     }
 }
 
@@ -552,8 +553,8 @@ void ccb::domains::maps::unboard_vehicle( map &map_self,  const tripoint_bub_ms 
 {
     const std::optional<vpart_reference> vp = map_self.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE,
         false );
-    Character *occupant = ( *( map_self.world() != nullptr ? *map_self.world() :
-                               g->runtime() ).creatures() ).creature_at<Character>( p );
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    Character *occupant = creatures != nullptr ? creatures->creature_at<Character>( p ) : nullptr;
     if( !vp ) {
         if( occupant && occupant->body_state().in_vehicle ) {
             DebugLog( D_WARNING, D_MAP ) << "Clearing stale passenger state without a vehicle at " << p;

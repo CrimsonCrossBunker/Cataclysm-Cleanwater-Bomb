@@ -17,6 +17,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_compiler_support.h"
 #include "cata_utility.h"
 #include "cata_variant.h"
@@ -25,6 +26,7 @@
 #include "condition.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -145,8 +147,9 @@ void u_val_ass( double val, dialogue &d, char scope, std::vector<diag_value> con
 double option_eval( const_dialogue const &d, char /* scope */,
                     std::vector<diag_value> const &params, diag_kwargs const & /* kwargs */ )
 {
-    return options_manager::get_option<float>( ( d.world() != nullptr ? d.world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  params[0].str( d ), true );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    return options_manager::get_option<float>( wr != nullptr ? wr->options() : nullptr,
+            params[0].str( d ), true );
 }
 
 double event_statistic_eval( const_dialogue const &d, char /* scope */,
@@ -157,8 +160,11 @@ double event_statistic_eval( const_dialogue const &d, char /* scope */,
     if( !stat_id.is_valid() ) {
         throw math::runtime_error( R"(Unknown event_statistic "%s")", stat_id.str() );
     }
-    cata_variant val = ( *( d.world() != nullptr ? *d.world() : g->runtime() ).stats() ).value_of(
-                           stat_id );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    if( wr == nullptr || wr->stats() == nullptr ) {
+        throw math::runtime_error( "event_statistic() requires a bound world stats tracker" );
+    }
+    cata_variant val = wr->stats()->value_of( stat_id );
     return diag_value( val ).dbl( d );
 }
 
@@ -276,16 +282,6 @@ double coverage_eval( const_dialogue const &d, char scope, std::vector<diag_valu
     return d.const_actor( is_beta( scope ) )->coverage_at( bp );
 }
 
-const ccb::sim::WorldRuntime *diag_world( const_dialogue const &d )
-{
-    return d.world() != nullptr ? d.world() : ( g != nullptr ? &g->runtime() : nullptr );
-}
-
-ccb::sim::WorldRuntime *diag_mut_world( dialogue &d )
-{
-    return d.world() != nullptr ? d.world() : ( g != nullptr ? &g->runtime() : nullptr );
-}
-
 itype_id resolve_eats_like( const itype_id &id )
 {
     if( id->comestible && !id->comestible->eats_like.is_empty() ) {
@@ -308,7 +304,7 @@ double consumption_count_eval( const_dialogue const & d, char scope,
     const time_duration window = hours_val.is_empty()
                                  ? 48_hours
                                  : time_duration::from_hours( hours_val.dbl( d ) );
-    const time_point now = calendar::now( diag_world( d ) );
+    const time_point now = calendar::now( d.world() );
     int count = 0;
     for( const consumption_event &event : ch->metabolism().consumption_history ) {
         if( event.time > now - window &&
@@ -331,7 +327,7 @@ double consumption_count_total_eval( const_dialogue const & d, char scope,
     const time_duration window = hours_val.is_empty()
                                  ? 48_hours
                                  : time_duration::from_hours( hours_val.dbl( d ) );
-    const time_point now = calendar::now( diag_world( d ) );
+    const time_point now = calendar::now( d.world() );
     int count = 0;
     for( const consumption_event &event : ch->metabolism().consumption_history ) {
         if( event.time > now - window ) {
@@ -344,7 +340,9 @@ double consumption_count_total_eval( const_dialogue const & d, char scope,
 double light_level_eval( const_dialogue const & d, char /* scope */,
                          std::vector<diag_value> const & params, diag_kwargs const &/* kwargs */ )
 {
-    const map &here = g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     tripoint_abs_ms loc_val = params[0].tripoint( d );
 
     return static_cast<double>( here.light_at( here.get_bub( loc_val ) ) );
@@ -433,14 +431,18 @@ double encumbrance_eval( const_dialogue const & d, char scope,
 double faction_like_eval( const_dialogue const & d, char /* scope */,
                           std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     return fac->likes_u;
 }
 
 void faction_like_ass( double val, dialogue & d, char /* scope */,
                        std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     fac->likes_u = val;
 }
 
@@ -448,28 +450,36 @@ double faction_respect_eval( const_dialogue const & d, char /* scope */,
                              std::vector<diag_value> const & params,
                              diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     return fac->respects_u;
 }
 
 void faction_respect_ass( double val, dialogue & d, char /* scope */,
                           std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     fac->respects_u = val;
 }
 
 double faction_trust_eval( const_dialogue const & d, char /* scope */,
                            std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     return fac->trusts_u;
 }
 
 void faction_trust_ass( double val, dialogue & d, char /* scope */,
                         std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     fac->trusts_u = val;
 }
 
@@ -477,7 +487,9 @@ double faction_food_supply_eval( const_dialogue const & d, char /* scope */,
                                  std::vector<diag_value> const & params, diag_kwargs const & kwargs )
 {
     diag_value vit_val = kwargs.kwarg_or( "vitamin" );
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     if( !vit_val.is_empty() ) {
         return static_cast<double>(
                    fac->food_supply().get_vitamin( vitamin_id( vit_val.str( d ) ) ) );
@@ -489,42 +501,54 @@ double faction_wealth_eval( const_dialogue const & d, char /* scope */,
                             std::vector<diag_value> const & params,
                             diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     return fac->wealth;
 }
 
 void faction_wealth_ass( double val, dialogue & d, char /* scope */,
                          std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     fac->wealth = val;
 }
 
 double faction_power_eval( const_dialogue const & d, char /* scope */,
                            std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     return fac->power;
 }
 
 void faction_power_ass( double val, dialogue & d, char /* scope */,
                         std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     fac->power = val;
 }
 
 double faction_size_eval( const_dialogue const & d, char /* scope */,
                           std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     return fac->size;
 }
 
 void faction_size_ass( double val, dialogue & d, char /* scope */,
                        std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->factions() != nullptr );
+    faction *fac = wr->factions()->get( faction_id( params[0].str( d ) ) );
     fac->size = val;
 }
 
@@ -545,7 +569,9 @@ double field_strength_eval( const_dialogue const & d, char scope,
         loc = d.const_actor( is_beta( scope ) )->pos_abs();
     }
 
-    map &here = g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     field_type_id ft = field_type_id( params[0].str( d ) );
     field_entry *fp = here.field_at( here.get_bub( loc ) ).find_field( ft );
@@ -923,7 +949,8 @@ double mod_order_eval( const_dialogue const & d, char /* scope */,
 {
     int count = 0;
     mod_id our_mod_id( params[0].str( d ) );
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    WORLD *cur = wr != nullptr ? wr->current_world() : nullptr;
     if( cur == nullptr ) {
         return -1;
     }
@@ -951,16 +978,18 @@ bool _friend_match_filter_character( Character const & beta, Character const & g
             return guy.is_ally( beta );
         case character_filter::not_allies:
             return !guy.is_ally( beta );
-        case character_filter::hostile:
+        case character_filter::hostile: {
             if( guy.attitude_to( beta ) == Creature::Attitude::HOSTILE ) {
                 return true;
             }
-            if( ( ( beta.world() != nullptr && beta.world()->controls() != nullptr ) ?
-                  beta.world()->controls()->controlled( beta ) :
-                  ( g != nullptr && &beta == &g->runtime().u() ) ) ) {
+            const ccb::sim::WorldRuntime *const wr = beta.world();
+            if( ( ( wr != nullptr && wr->controls() != nullptr ) ?
+                  wr->controls()->controlled( beta ) :
+                  ( wr != nullptr && wr->primary_avatar() != nullptr && &beta == &wr->u() ) ) ) {
                 return guy.is_guaranteed_hostile_npc();
             }
             return false;
+        }
         case character_filter::any:
             return true;
     }
@@ -1022,12 +1051,15 @@ double _characters_nearby_eval( const_dialogue const & d, char scope,
         allow_hallucinations = true;
     }
 
-    std::vector<Character *> const targets = g->get_characters_if(
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    std::vector<Character *> const targets =
+        ( wr != nullptr && wr->creatures() != nullptr ) ?
+        wr->creatures()->get_characters_if(
     [beta, &d, radius, &loc, filter, allow_hallucinations]( const Character & guy ) {
         const_talker const *const tk = d.const_actor( beta );
         return _filter_character( tk->get_const_character(), guy, radius, loc, filter,
                                   allow_hallucinations );
-    } );
+    } ) : std::vector<Character *> {};
     return static_cast<double>( targets.size() );
 }
 
@@ -1129,10 +1161,12 @@ double _monsters_nearby_eval( const_dialogue const & d, char scope,
                                    filter_str );
     }
 
+    const ccb::sim::WorldRuntime *const wr = d.world();
     std::vector<Creature *> const targets =
-    g->get_creatures_if( [&mids, &radius, &loc, f, filter]( const Creature & critter ) {
+        ( wr != nullptr && wr->creatures() != nullptr ) ?
+    wr->creatures()->get_creatures_if( [&mids, &radius, &loc, f, filter]( const Creature & critter ) {
         return _filter_monster( critter, mids, radius, loc, f, filter );
-    } );
+    } ) : std::vector<Creature *> {};
     return static_cast<double>( targets.size() );
 }
 
@@ -1160,7 +1194,7 @@ double moon_phase_eval( const_dialogue const &d, char /* scope */,
                         std::vector<diag_value> const & /* params */,
                         diag_kwargs const & /* kwargs */ )
 {
-    return static_cast<int>( get_moon_phase( calendar::now( diag_world( d ) ) ) );
+    return static_cast<int>( get_moon_phase( calendar::now( d.world() ) ) );
 }
 
 double oxygen_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &/*params*/,
@@ -1519,7 +1553,7 @@ double time_eval( const_dialogue const & d, char /* scope */,
     diag_value unit_val = kwargs.kwarg_or( "unit" );
 
     std::string const &val_str = params[0].str( d );
-    const time_point now = calendar::now( diag_world( d ) );
+    const time_point now = calendar::now( d.world() );
     double ret{};
     if( val_str == "now" ) {
         ret = to_turns<double>( now - calendar::turn_zero );
@@ -1538,7 +1572,7 @@ void time_ass( double val, dialogue &d, char /* scope */,
     // intentionally duplicate check for str to avoid the `Expected str, got ...` error and get the
     // nicer one below
     if( params[0].is_str() && params[0].str() == "now" ) {
-        if( ccb::sim::WorldRuntime *rt = diag_mut_world( d ) ) {
+        if( ccb::sim::WorldRuntime *rt = d.world() ) {
             calendar::set_now( *rt, calendar::turn_zero + time_duration::from_turns<double>( val ) );
         }
     } else {
@@ -1551,7 +1585,7 @@ double time_since_eval( const_dialogue const & d, char /* scope */,
 {
     diag_value unit_val = kwargs.kwarg_or( "unit" );
 
-    const time_point now = calendar::now( diag_world( d ) );
+    const time_point now = calendar::now( d.world() );
     double ret{};
     diag_value const &val = params[0];
     if( val.is_empty() ) {
@@ -1580,7 +1614,7 @@ double time_until_eval( const_dialogue const & d, char /* scope */,
 {
     diag_value unit_val = kwargs.kwarg_or( "unit" );
 
-    const time_point now = calendar::now( diag_world( d ) );
+    const time_point now = calendar::now( d.world() );
     double ret{};
     diag_value const &val = params[0];
     if( val.is_empty() ) {
@@ -1842,9 +1876,10 @@ double vision_range_eval( const_dialogue const & d, char scope,
     if( Character const *const chr = actor->get_const_character(); chr != nullptr ) {
         return chr->unimpaired_range();
     } else if( monster const *const mon = actor->get_const_monster(); mon != nullptr ) {
-        const map &here = ( mon->world() != nullptr &&
-                            mon->world()->active_map_context() != nullptr ) ? mon->world()->current_map() :
-                          g->runtime().current_map();
+        const ccb::sim::WorldRuntime *const wr =
+            mon->world() != nullptr ? mon->world() : d.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        const map &here = wr->current_map();
         return mon->sight_range( here.ambient_light_at( mon->pos_bub() ) );
     }
     throw math::runtime_error( "Tried to access vision range of a non-Character talker" );
@@ -2118,25 +2153,23 @@ double weather_eval( const_dialogue const & d, char /* scope */,
                      std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
     std::string const &aspect = params[0].str( d );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->weather() != nullptr );
+    const weather_manager &wm = *wr->weather();
     if( aspect == "temperature" ) {
-        return units::to_kelvin( ( *( d.world() != nullptr ? *d.world() :
-                                      g->runtime() ).weather() ).weather_precise->temperature );
+        return units::to_kelvin( wm.weather_precise->temperature );
     }
     if( aspect == "windpower" ) {
-        return ( *( d.world() != nullptr ? *d.world() :
-                    g->runtime() ).weather() ).weather_precise->windpower;
+        return wm.weather_precise->windpower;
     }
     if( aspect == "humidity" ) {
-        return ( *( d.world() != nullptr ? *d.world() :
-                    g->runtime() ).weather() ).weather_precise->humidity;
+        return wm.weather_precise->humidity;
     }
     if( aspect == "pressure" ) {
-        return ( *( d.world() != nullptr ? *d.world() :
-                    g->runtime() ).weather() ).weather_precise->pressure;
+        return wm.weather_precise->pressure;
     }
     if( aspect == "precipitation" ) {
-        return precip_mm_per_hour( ( *( d.world() != nullptr ? *d.world() :
-                                        g->runtime() ).weather() ).weather_id->precip );
+        return precip_mm_per_hour( wm.weather_id->precip );
     }
     throw math::syntax_error( "Unknown weather aspect %s", aspect );
 }
@@ -2146,7 +2179,9 @@ void weather_ass( double val, dialogue & d, char /* scope */,
                   diag_kwargs const & /* kwargs */ )
 {
     std::string const &aspect = params[0].str( d );
-    weather_manager &wm = *diag_mut_world( d )->weather();
+    ccb::sim::WorldRuntime *const wr = d.world();
+    cata_assert( wr != nullptr && wr->weather() != nullptr );
+    weather_manager &wm = *wr->weather();
     if( aspect == "temperature" ) {
         wm.weather_precise->temperature = units::from_kelvin( val );
         wm.temperature = units::from_kelvin( val );

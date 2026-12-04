@@ -18,6 +18,7 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "field_type.h"
 #include "game.h"
@@ -70,8 +71,7 @@ namespace
 {
 bool fungal_player( const Creature &who )
 {
-    const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
-        ( g != nullptr ? &g->runtime() : nullptr );
+    const ccb::sim::WorldRuntime *const rt = who.world();
     return rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( who );
 }
 } // namespace
@@ -81,20 +81,28 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
     if( cata_mp::is_client_mode() ) {
         return;
     }
-    map &here = ( origin != nullptr && origin->world() != nullptr &&
-                  origin->world()->active_map_context() != nullptr ) ?
-                origin->world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr =
+        ( origin != nullptr && origin->world() != nullptr &&
+          origin->world()->active_map_context() != nullptr ) ?
+        origin->world() :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime() : nullptr );
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     const safe_reference<Creature> origin_reference = origin ? origin->get_safe_reference() :
             safe_reference<Creature>();
-    Character *player = ( *g->runtime().creatures() ).creature_at<Character>( p );
+    creature_tracker *const ct = wr->creatures();
+    Character *player = ct != nullptr ? ct->creature_at<Character>( p ) : nullptr;
     if( player && !fungal_player( *player ) ) {
         player = nullptr; // Preserve ordinary NPC handling until their fungal AI exists.
     }
-    if( monster *mon = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
+    if( monster *mon = ( ct != nullptr ? ct->creature_at<monster>( p ) : nullptr ) ) {
         const auto monster_reference = mon->get_safe_reference();
         if( !mon->type->in_species( species_FUNGUS ) ) {
-            add_msg_if_player_sees( p, _( "The %s is covered in tiny spores!" ), mon->name() );
+            add_msg_if_player_sees( wr, p, _( "The %s is covered in tiny spores!" ), mon->name() );
         }
         if( !mon->make_fungus() && context && monster_reference.get() == mon ) {
             // Don't insta-kill non-fungables. Jabberwocks, for example.
@@ -132,9 +140,9 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
         if( hit && lifetime && context ) {
             player->add_msg_if_player( m_warning, _( "You're covered in tiny spores!" ) );
         }
-    } else if( g->num_creatures() < 250 &&
+    } else if( ct != nullptr && ct->num_creatures() < 250 &&
                ccb::sim::random::ratio( here.world(),  spore_chance, 1.0 ) ) {
-        if( monster *spore = g->place_critter_at( mon_spore, p ) ) {
+        if( monster *spore = ccb::domains::game::place_critter_at( *wr, mon_spore, p ) ) {
             Creature *live_origin = origin_reference.get();
             if( !context || ( origin && !live_origin ) ) {
                 return;
@@ -159,7 +167,9 @@ void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
     }
     map &here = ( origin != nullptr && origin->world() != nullptr &&
                   origin->world()->active_map_context() != nullptr ) ?
-                origin->world()->current_map() : g->runtime().current_map();
+                origin->world()->current_map() :
+                // WAVE2-CROSS-SHARD
+                g->runtime().current_map();
     const auto context = here.get_context_reference();
     const safe_reference<Creature> source = origin ? origin->get_safe_reference() :
                                             safe_reference<Creature>();
@@ -177,6 +187,7 @@ void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
 
 void fungal_effects::marlossify( const tripoint_bub_ms &p )
 {
+    // WAVE2-CROSS-SHARD
     map &here = g->runtime().current_map();
     const ter_t &terrain = here.ter( p ).obj();
     if( ccb::sim::random::chance( here.world(),  25 ) && terrain.movecost != 0 && !here.has_furn( p )
@@ -196,6 +207,7 @@ void fungal_effects::marlossify( const tripoint_bub_ms &p )
 
 void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int growth )
 {
+    // WAVE2-CROSS-SHARD
     map &here = g->runtime().current_map();
     bool converted = false;
     // Terrain conversion
@@ -239,8 +251,10 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
             if( here.get_field_intensity( p, fd_fungal_haze ) != 0 ) {
                 if( ccb::sim::random::ratio( here.world(),  growth * 10, 800 ) ) { // young trees are vulnerable
                     here.ter_set( p, ter_t_fungus );
-                    if( g->place_critter_at( mon_fungal_blossom, p ) ) {
-                        add_msg_if_player_sees( p, m_warning, _( "The young tree blooms forth into a fungal blossom!" ) );
+                    if( here.world() != nullptr &&
+                        ccb::domains::game::place_critter_at( *here.world(), mon_fungal_blossom, p ) ) {
+                        add_msg_if_player_sees( here.world(), p, m_warning,
+                                                _( "The young tree blooms forth into a fungal blossom!" ) );
                     }
                 } else if( ccb::sim::random::ratio( here.world(),  growth * 10, 400 ) ) {
                     here.ter_set( p, ter_t_marloss_tree );
@@ -255,8 +269,10 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
             if( here.get_field_intensity( p, fd_fungal_haze ) != 0 ) {
                 if( ccb::sim::random::ratio( here.world(),  growth * 10, 100 ) ) {
                     here.ter_set( p, ter_t_fungus );
-                    if( g->place_critter_at( mon_fungal_blossom, p ) ) {
-                        add_msg_if_player_sees( p, m_warning, _( "The tree blooms forth into a fungal blossom!" ) );
+                    if( here.world() != nullptr &&
+                        ccb::domains::game::place_critter_at( *here.world(), mon_fungal_blossom, p ) ) {
+                        add_msg_if_player_sees( here.world(), p, m_warning,
+                                                _( "The tree blooms forth into a fungal blossom!" ) );
                     }
                 } else if( ccb::sim::random::ratio( here.world(),  growth * 10, 600 ) ) {
                     here.ter_set( p, ter_t_marloss_tree );
@@ -303,6 +319,7 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
 void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
 {
     int growth = 1;
+    // WAVE2-CROSS-SHARD
     map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 1 ) ) {
         if( tmp == p ) {

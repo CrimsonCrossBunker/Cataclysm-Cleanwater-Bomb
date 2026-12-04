@@ -19,9 +19,10 @@
 #include "coordinates.h"
 #include "craft_reservation.h"
 #include "debug.h"
+#include "cata_assert.h"
 #include "dialogue_chatbin.h"
+#include "domains/game/world_ops.h"
 #include "faction.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "item.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -95,8 +96,8 @@ Character *talker_npc_const::interlocutor_character() const
 {
     if( !has_bound_interlocutor_ ) {
         // Explicit local compatibility for talkers created outside a dialogue.
-        return &( ( me_npc != nullptr &&
-                    me_npc->world() != nullptr ) ? me_npc->world()->player() : g->runtime().player() );
+        ccb::sim::WorldRuntime *const wr = me_npc != nullptr ? me_npc->world() : nullptr;
+        return ( wr != nullptr && wr->primary_character() != nullptr ) ? &wr->player() : nullptr;
     }
     return interlocutor_lifetime_ ? interlocutor_lifetime_->get() : nullptr;
 }
@@ -143,8 +144,8 @@ bool talker_npc::will_talk_to_u( const Character &you, bool force ) const
         me_npc->set_attitude( NPCATT_NULL );
         return false;
     }
-    if( ( you.world() != nullptr ? you.world()->player() : g->runtime().player() ).getID() ==
-        you.getID() ) {
+    if( ccb::sim::WorldRuntime *const wr = you.world();
+        wr != nullptr && wr->primary_character() != nullptr && wr->player().getID() == you.getID() ) {
         if( me_npc->get_faction() ) {
             me_npc->get_faction()->known_by_u = true;
         }
@@ -381,9 +382,12 @@ void talker_npc::store_chosen_training( const skill_id &c_skill, const matype_id
     } else if( c_proficiency != proficiency_id() ) {
         chosen_proficiency_ = c_proficiency;
     }
-    if( is_valid() && interlocutor_character() == &( ( me_npc != nullptr &&
-            me_npc->world() != nullptr ) ? me_npc->world()->u() : g->runtime().u() ) ) {
-        me_npc->chatbin.store_chosen_training( c_skill, c_style, c_spell, c_proficiency );
+    if( is_valid() ) {
+        ccb::sim::WorldRuntime *const wr = me_npc != nullptr ? me_npc->world() : nullptr;
+        if( wr != nullptr && wr->primary_avatar() != nullptr &&
+            interlocutor_character() == &wr->u() ) {
+            me_npc->chatbin.store_chosen_training( c_skill, c_style, c_spell, c_proficiency );
+        }
     }
 }
 
@@ -574,8 +578,11 @@ static consumption_result try_consume( npc &p, Character &giver, item &it,
 
 std::string talker_npc::give_item_to( const bool to_use )
 {
-    avatar &player_character = ( ( me_npc != nullptr &&
-                                   me_npc->world() != nullptr ) ? me_npc->world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const wr = me_npc != nullptr ? me_npc->world() : nullptr;
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return _( "You cannot offer an item right now." );
+    }
+    avatar &player_character = wr->u();
     if( interlocutor_character() != &player_character ) {
         return _( "You cannot offer an item right now." );
     }
@@ -607,9 +614,11 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         const std::optional<bool> replace_armor )
 {
     Character *donor = interlocutor_character();
-    if( !is_valid() || !donor || donor == me_npc ||
-        ( donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) &&
-          !donor->has_native_player_control() ) ) {
+    ccb::sim::WorldRuntime *const wr = donor != nullptr ? donor->world() : nullptr;
+    const bool donor_is_u = wr != nullptr && wr->primary_avatar() != nullptr && donor == &wr->u();
+    if( !is_valid() || !donor || donor == me_npc || wr == nullptr ||
+        wr->active_map_context() == nullptr ||
+        ( !donor_is_u && !donor->has_native_player_control() ) ) {
         return { _( "You cannot offer an item right now." ) };
     }
     const character_action_guard giver( *donor );
@@ -618,11 +627,11 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         return { _( "You cannot offer an item right now." ) };
     }
     const auto donor_map = [donor]() -> map & {
-        return ( donor->world() != nullptr && donor->world()->active_map_context() != nullptr )
-        ? donor->world()->current_map()
-        : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const donor_wr = donor->world();
+        cata_assert( donor_wr != nullptr && donor_wr->active_map_context() != nullptr );
+        return donor_wr->current_map();
     };
-    if( donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) &&
+    if( !donor_is_u &&
         !can_offer_npc_item( *donor, *me_npc, donor_map() ) ) {
         return { _( "Move closer to hand over the item." ) };
     }
@@ -742,8 +751,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
     }
     const ret_val<void> fits = me_npc->can_wear( *loc );
     if( !fits.success() ) {
-        if( !replace_armor &&
-            donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) ) {
+        if( !replace_armor && !donor_is_u ) {
             return { fits.str(), true };
         }
         const bool replace = replace_armor ? *replace_armor :
@@ -823,8 +831,11 @@ void talker_npc::add_mission( const mission_type_id &mission_id )
     if( !interlocutor_guard || !npc_guard ) {
         return;
     }
-    mission *miss = ( world() != nullptr ? *world() : g->runtime() ).missions()->reserve_new(
-                        mission_id, me_npc->getID() );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->missions() == nullptr ) {
+        return;
+    }
+    mission *miss = wr->missions()->reserve_new( mission_id, me_npc->getID() );
     if( miss == nullptr ) {
         return;
     }
@@ -1147,7 +1158,9 @@ bool talker_npc::enslave_mind()
     if( !is_valid() ) {
         return false;
     }
-    bool not_following = g->get_follower_list().count( me_npc->getID() ) == 0;
+    ccb::sim::WorldRuntime *const wr = me_npc->world();
+    bool not_following = wr != nullptr &&
+                         ccb::domains::game::get_follower_list( *wr ).count( me_npc->getID() ) == 0;
     me_npc->companion_mission_role_id.clear();
     if( Character *master = interlocutor_character() ) {
         talk_function::follow( *me_npc, *master );
@@ -1170,9 +1183,11 @@ bool talker_npc_const::is_safe() const
 void talker_npc::die( map *here )
 {
     me_npc->die( here, nullptr );
-    overmapbuffer &omb = ( me_npc->world() && me_npc->world()->overmaps() ) ?
-                         *me_npc->world()->overmaps() : *g->runtime().overmaps();
-    const shared_ptr_fast<npc> guy = omb.find_npc( me_npc->getID() );
+    ccb::sim::WorldRuntime *const wr = me_npc->world();
+    if( wr == nullptr || wr->overmaps() == nullptr ) {
+        return;
+    }
+    const shared_ptr_fast<npc> guy = wr->overmaps()->find_npc( me_npc->getID() );
     if( guy && !guy->is_dead() ) {
         guy->marked_for_death = true;
     }

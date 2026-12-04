@@ -2,6 +2,7 @@
 #include "activity_actor_definitions.h"
 
 #include <cata_scope_helpers.h>
+#include <stdexcept>
 #include <vehicle_uid.h>
 
 #include "bionics.h"
@@ -41,10 +42,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -185,7 +186,7 @@ bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only
     if( placed.is_null() ) {
         return false;
     }
-    item_location result( map_cursor( output ), &placed );
+    item_location result( map_cursor( here, output ), &placed );
     const std::string name = target->name;
     const std::unique_ptr<vehicle> removed = ccb::domains::maps::detach_vehicle( here,  target );
     if( !removed ) {
@@ -356,8 +357,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
     veh->name = it.get_var( "vehicle_name" );
     veh->set_owner( p );
     ccb::domains::maps::add_vehicle_to_cache( here,  veh );
-    if( ( p.world() != nullptr ? &p == &p.world()->player() :
-          ( g != nullptr && &p == &g->runtime().player() ) ) &&
+    if( p.world() != nullptr && &p == p.world()->primary_character() &&
         it.get_var( "tracking", 0 ) == 1 ) {
         veh->toggle_tracking(); // restore position tracking state
     }
@@ -411,7 +411,7 @@ static void return_folded_vehicle_item( Character &who, item value )
     const tripoint_bub_ms position = who.pos_bub();
     item &placed = here.add_item( position, std::move( value ) );
     if( !placed.is_null() ) {
-        finish_folded_item_drop( who, item_location( map_cursor( position ), &placed ) );
+        finish_folded_item_drop( who, item_location( map_cursor( here, position ), &placed ) );
     }
 }
 

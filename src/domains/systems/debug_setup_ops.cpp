@@ -26,9 +26,11 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "filesystem.h"
 #include "game.h"
+#include "sim/world/world_runtime.h"
 #include "item.h"
 #include "map_iterator.h"
 #include "messages.h"
@@ -199,9 +201,12 @@ bool _discard_temporary( std::filesystem::path const &dep )
     return !dep.has_extension() || dep.extension() != std::filesystem::u8path( ".temp" );
 }
 
-void write_min_archive()
+void write_min_archive( const ccb::sim::WorldRuntime *const rt )
 {
-    const avatar &u = g->runtime().u();
+    if( rt == nullptr || rt->primary_avatar() == nullptr ) {
+        return;
+    }
+    const avatar &u = *rt->primary_avatar();
     tripoint_abs_seg const seg = project_to<coords::seg>( u.pos_abs() );
     tripoint_range<tripoint> const segs = points_in_radius( tripoint{ seg.xy().raw(), 0 }, 1 );
     point sm = project_to<coords::sm>( u.pos_abs() ).raw().xy();
@@ -303,21 +308,34 @@ const std::vector<trait_id> &get_setup_traits()
     return setup_traits;
 }
 
-bool is_debug_character()
+namespace
+{
+namespace ops
+{
+
+bool is_debug_character( const ccb::sim::WorldRuntime *const rt )
 {
     static const std::unordered_set<std::string> debug_names = {
         "Debug", "Test", "Sandbox", "Staging", "QA", "UAT"
     };
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
-    return debug_names.count( first_word( g->runtime().player().identity().name ) ) ||
+    WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
+    const Character *const u = rt != nullptr ? rt->primary_avatar() : nullptr;
+    return ( u != nullptr && debug_names.count( first_word( u->identity().name ) ) ) ||
            ( cur != nullptr && debug_names.count( first_word( cur->world_name ) ) );
 }
 
-void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p )
+void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
+                 const std::optional<tripoint_abs_omt> &p = std::nullopt )
 {
+    if( rt == nullptr ) {
+        return;
+    }
+    if( p && rt->overmaps() == nullptr ) {
+        return;
+    }
     const om_vision_level reveal_level = static_cast<om_vision_level>( reveal_level_int );
-    overmap &om = !p ? g->get_cur_om() :
-                  g->runtime().overmaps()->get( project_to<coords::om>( *p ).xy() );
+    overmap &om = !p ? ccb::domains::game::get_cur_om( *rt ) :
+                  rt->overmaps()->get( project_to<coords::om>( *p ).xy() );
     for( int i = 0; i < OMAPX; i++ ) {
         for( int j = 0; j < OMAPY; j++ ) {
             for( int k = -OVERMAP_DEPTH; k <= OVERMAP_HEIGHT; k++ ) {
@@ -327,6 +345,21 @@ void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p 
     }
     ccb::sim::messages::push( om.world(),  m_good,
                               !p ? _( "Current overmap revealed." ) : _( "Overmap revealed." ) );
+}
+
+} // namespace ops
+} // namespace
+
+bool is_debug_character()
+{
+    // STEP3-LEGACY-WRAPPER: debug_menu.h is_debug_character lacks WorldRuntime*
+    return ops::is_debug_character( g != nullptr ? &g->runtime() : nullptr );
+}
+
+void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p )
+{
+    // STEP3-LEGACY-WRAPPER: debug_menu.h map_reveal lacks WorldRuntime*
+    ops::map_reveal( g != nullptr ? &g->runtime() : nullptr, reveal_level_int, p );
 }
 
 void normalize_body( Character &u )
@@ -373,24 +406,34 @@ void show_game_report()
     ccb::sim::prompts::notify_gameplay_popup( "debug_menu::game_report", popup_msg );
 }
 
-void export_save_archive_and_game_report()
+namespace
 {
-    g->quicksave();
+namespace ops
+{
+
+void export_save_archive_and_game_report( ccb::sim::WorldRuntime *const rt )
+{
+    if( rt != nullptr ) {
+        ccb::domains::game::quicksave( *rt );
+    }
 
     ccb::sim::prompts::ScopedGameplayStatusPopup status_popup;
     status_popup.update( _( "Writing archive, this may take a while." ) );
     ccb::sim::prompts::redraw_gameplay_ui();
     ccb::sim::session::refresh_display();
 
-    write_min_archive();
+    write_min_archive( rt );
     show_game_report();
 }
 
-void do_debug_quick_setup()
+void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
 {
     debug_mode = true;
 
-    Character &u = g->runtime().u();
+    if( rt == nullptr || rt->primary_avatar() == nullptr ) {
+        return;
+    }
+    Character &u = *rt->primary_avatar();
     normalize_body( u );
     ccb::domains::character::set_mutations( u, get_setup_traits() );
     u.remove_weapon();
@@ -400,7 +443,22 @@ void do_debug_quick_setup()
     for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
         u.set_skill_level( pair.first, 10 );
     }
-    map_reveal( static_cast<int>( om_vision_level::full ) );
+    ops::map_reveal( rt, static_cast<int>( om_vision_level::full ) );
+}
+
+} // namespace ops
+} // namespace
+
+void export_save_archive_and_game_report()
+{
+    // STEP3-LEGACY-WRAPPER: debug_menu.h export_save_archive_and_game_report lacks WorldRuntime*
+    ops::export_save_archive_and_game_report( g != nullptr ? &g->runtime() : nullptr );
+}
+
+void do_debug_quick_setup()
+{
+    // STEP3-LEGACY-WRAPPER: debug_menu.h do_debug_quick_setup lacks WorldRuntime*
+    ops::do_debug_quick_setup( g != nullptr ? &g->runtime() : nullptr );
 }
 
 } // namespace debug_menu

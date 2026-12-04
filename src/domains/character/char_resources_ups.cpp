@@ -244,9 +244,7 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
 
     // UPS from nearby map
     if( qty != 0_kJ && radius > 0 ) {
-        map &here = ( char_self.world() != nullptr &&
-                      char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                    g->runtime().current_map();
+        map &here = char_self.active_map();
         qty -= ccb::domains::maps::consume_ups( here,  char_self.pos_bub(), radius, qty );
     }
 
@@ -287,9 +285,7 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     } );
 
     if( radius >= 0 ) {
-        map &here = ( world() != nullptr &&
-                      world()->active_map_context() != nullptr ) ? world()->current_map() :
-                    g->runtime().current_map();
+        map &here = active_map();
         here.use_charges( pos_bub(), radius, what, qty, filter, nullptr, in_tools );
     }
     if( qty > 0 ) {
@@ -353,11 +349,14 @@ std::map < mtype_id, int > const &ccb::domains::character::get_moncams( const Ch
 Character::moncam_cache_t ccb::domains::character::get_active_moncams( const Character &char_self )
 {
     Character::moncam_cache_t ret;
-    for( monster const &mon : g->all_monsters() ) {
+    if( char_self.world() == nullptr || char_self.world()->creatures() == nullptr ||
+        char_self.world()->primary_avatar() == nullptr ) {
+        return ret;
+    }
+    for( monster const &mon : char_self.world()->creatures()->all_monsters() ) {
         for( const std::pair < const mtype_id, int > &moncam : ccb::domains::character::get_moncams( char_self ) ) {
             if( mon.type->id == moncam.first && mon.friendly != 0 &&
-                rl_dist( ( char_self.world() != nullptr ? char_self.world()->u() :
-                           g->runtime().u() ).pos_abs(), mon.pos_abs() ) < moncam.second ) {
+                rl_dist( char_self.world()->primary_avatar()->pos_abs(), mon.pos_abs() ) < moncam.second ) {
                 ret.insert( { &mon, mon.pos_abs() } );
             }
         }
@@ -374,9 +373,7 @@ void ccb::domains::character::use_fire( Character &char_self,  const int quantit
     // (home made, military), hotplate, welder in that order.
     // bio_lighter, bio_laser, bio_tools, has_active_bionic("bio_tools"
 
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = char_self.active_map();
     if( ccb::domains::maps::has_nearby_fire( here,  char_self.pos_bub() ) ) {
         return;
     }
@@ -477,8 +474,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  map *here )
 
 void ccb::domains::character::place_corpse( Character &char_self,  const tripoint_abs_omt &om_target )
 {
-    ccb::sim::WorldRuntime *rt = char_self.world() != nullptr ? char_self.world() :
-                                 ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *rt = char_self.world();
     tinymap bay( rt );
     bay.load( om_target, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
@@ -520,9 +516,7 @@ void ccb::domains::character::place_corpse( Character &char_self,  const tripoin
 
 void ccb::domains::character::echo_pulse( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     int echo_volume = 0;
     int pulse_range = 10;
     // Sound travels farther underwater
@@ -542,7 +536,7 @@ void ccb::domains::character::echo_pulse( Character &char_self )
             sounds::sound( origin, 5, sounds::sound_t::sensory, _( "clack." ), true,
                            "none", "none" );
             // This only counts obstacles which can be moved through, so the echo is pretty quiet.
-        } else if( ccb::internal::character_split::is_obstacle( origin ) &&
+        } else if( ccb::internal::character_split::is_obstacle( here, origin ) &&
                    here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             sounds::sound( origin, 1, sounds::sound_t::sensory, _( "click." ), true,
                            "none", "none" );
@@ -554,8 +548,8 @@ void ccb::domains::character::echo_pulse( Character &char_self )
                                          tr.name(), direction );
             ccb::domains::character::add_known_trap( char_self,  origin, tr );
         }
-        Creature *critter = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                 g->runtime() ).creatures() ).creature_at( origin, true );
+        Creature *critter = ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr ) ?
+                            char_self.world()->creatures()->creature_at( origin, true ) : nullptr;
         if( critter && here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             switch( critter->get_size() ) {
                 case creature_size::tiny:

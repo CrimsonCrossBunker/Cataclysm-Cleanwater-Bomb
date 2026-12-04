@@ -30,6 +30,7 @@
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
 #include "event.h"
@@ -77,6 +78,7 @@
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
 
 static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
@@ -93,14 +95,17 @@ using ccb::internal::crafting_split::excavated_pit_floor;
 namespace ccb::internal::crafting_split
 {
 
-bool construct::check_nothing( const tripoint_bub_ms & )
+bool construct::check_nothing( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & )
 {
     return true;
 }
 
-bool construct::check_channel( const tripoint_bub_ms &p )
+bool construct::check_channel( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
     const tripoint_abs_ms abs_p = here.get_abs( p );
     // Treat this proposed tile as one more excavated section.  Existing dry
     // channels remain open parts of the route and will fill automatically if
@@ -127,37 +132,51 @@ bool construct::check_channel( const tripoint_bub_ms &p )
     return false;
 }
 
-bool construct::check_empty_lite( const tripoint_bub_ms &p )
+bool construct::check_empty_lite( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    map &here = g->runtime().current_map();
-    return ( !here.has_furn( p ) && g->is_empty( p ) && here.tr_at( p ).is_null() &&
-             here.i_at( p ).empty() && !here.veh_at( p ) );
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    map &here = world->current_map();
+    return ( !here.has_furn( p ) &&
+             ccb::domains::game::is_empty( *const_cast<ccb::sim::WorldRuntime *>( world ), p ) &&
+             here.tr_at( p ).is_null() && here.i_at( p ).empty() && !here.veh_at( p ) );
 }
 
-bool construct::check_empty( const tripoint_bub_ms &p )
+bool construct::check_empty( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    map &here = world->current_map();
     // @TODO should check for *visible* traps only. But calling code must
     // first know how to handle constructing on top of an invisible trap!
     return here.has_flag( ter_furn_flag::TFLAG_FLAT, p ) && !here.has_furn( p ) &&
-           g->is_empty( p ) && here.tr_at( p ).is_null() &&
-           here.i_at( p ).empty() && !here.veh_at( p );
+           ccb::domains::game::is_empty( *const_cast<ccb::sim::WorldRuntime *>( world ), p ) &&
+           here.tr_at( p ).is_null() && here.i_at( p ).empty() && !here.veh_at( p );
 }
 
-bool construct::check_unblocked( const tripoint_bub_ms &p )
+bool construct::check_unblocked( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    map &here = world->current_map();
     // @TODO should check for *visible* traps only. But calling code must
     // first know how to handle constructing on top of an invisible trap!
     // Should also check for empty space rather than open air, when such a check exists.
     return !here.has_furn( p ) &&
-           ( g->is_empty( p ) || here.ter( p ) == ter_t_open_air ) && here.tr_at( p ).is_null() &&
-           here.i_at( p ).empty() && !here.veh_at( p );
+           ( ccb::domains::game::is_empty( *const_cast<ccb::sim::WorldRuntime *>( world ), p ) ||
+             here.ter( p ) == ter_t_open_air ) &&
+           here.tr_at( p ).is_null() && here.i_at( p ).empty() && !here.veh_at( p );
 }
 
-bool construct::check_support( const tripoint_bub_ms &p )
+bool construct::check_support( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
     // need two or more orthogonally adjacent supports
     if( here.impassable( p ) ) {
         return false;
@@ -189,13 +208,16 @@ bool construct::check_support( const tripoint_bub_ms &p )
     return num_supports >= 2;
 }
 
-bool construct::check_support_below( const tripoint_bub_ms &p )
+bool construct::check_support_below( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    bool blocking_creature = g->get_creature_if( [&]( const Creature & creature ) {
+    if( world == nullptr || !world->active_map_context() || world->creatures() == nullptr ) {
+        return false;
+    }
+    bool blocking_creature = world->creatures()->get_creature_if( [&]( const Creature & creature ) {
         return creature.pos_bub() == p;
     } ) != nullptr;
 
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     // These checks are based on check_empty_lite, but accept no floor and the traps associated
     // with it, i.e. ledge, and various forms of pits.
     // - Check if there's nothing in the way. The "passable" check rejects tiles you can't
@@ -223,34 +245,46 @@ bool construct::check_support_below( const tripoint_bub_ms &p )
     return num_supports >= 2;
 }
 
-bool construct::check_single_support( const tripoint_bub_ms &p )
+bool construct::check_single_support( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
     if( here.impassable( p ) ) {
         return false;
     }
     return here.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p + tripoint::below );
 }
 
-bool construct::check_stable( const tripoint_bub_ms &p )
+bool construct::check_stable( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF,
-            p + tripoint::below );
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    return world->current_map().has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF,
+                                          p + tripoint::below );
 }
 
-bool construct::check_floor_above( const tripoint_bub_ms &p )
+bool construct::check_floor_above( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    return !check_nofloor_above( p );
+    return !check_nofloor_above( world, p );
 }
 
-bool construct::check_nofloor_above( const tripoint_bub_ms &p )
+bool construct::check_nofloor_above( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p + tripoint::above );
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    return world->current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p + tripoint::above );
 }
 
-bool construct::check_deconstruct( const tripoint_bub_ms &p )
+bool construct::check_deconstruct( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
     if( here.has_furn( p ) ) {
         // Can deconstruct furniture here, make sure regular deconstruction isn't available if easy deconstruction is possible
         if( here.has_flag_furn( ter_furn_flag::TFLAG_EASY_DECONSTRUCT, p ) ) {
@@ -262,31 +296,46 @@ bool construct::check_deconstruct( const tripoint_bub_ms &p )
     return !!here.ter( p ).obj().deconstruct || !here.furn( p ).obj().base_item.is_null();
 }
 
-bool construct::check_up_OK( const tripoint_bub_ms & )
+bool construct::check_up_OK( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms & )
 {
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
     // You're not going above +OVERMAP_HEIGHT.
-    return ( g->runtime().current_map().get_abs_sub().z() < OVERMAP_HEIGHT );
+    return ( world->current_map().get_abs_sub().z() < OVERMAP_HEIGHT );
 }
 
-bool construct::check_down_OK( const tripoint_bub_ms & )
+bool construct::check_down_OK( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms & )
 {
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
     // You're not going below -OVERMAP_DEPTH.
-    return ( g->runtime().current_map().get_abs_sub().z() > -OVERMAP_DEPTH );
+    return ( world->current_map().get_abs_sub().z() > -OVERMAP_DEPTH );
 }
 
-bool construct::check_dig_pit( const tripoint_bub_ms &p )
+bool construct::check_dig_pit( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    return excavated_pit_floor( p ).has_value();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    return excavated_pit_floor( world->current_map(), p ).has_value();
 }
 
-bool construct::check_no_trap( const tripoint_bub_ms &p )
+bool construct::check_no_trap( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    return g->runtime().current_map().tr_at( p ).is_null();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    return world->current_map().tr_at( p ).is_null();
 }
 
-bool construct::check_ramp_high( const tripoint_bub_ms &p )
+bool construct::check_ramp_high( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
     for( const point &offset : four_adjacent_offsets ) {
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, p + offset + tripoint::above ) ) {
             return true;
@@ -295,9 +344,12 @@ bool construct::check_ramp_high( const tripoint_bub_ms &p )
     return false;
 }
 
-bool construct::check_no_wiring( const tripoint_bub_ms &p )
+bool construct::check_no_wiring( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const optional_vpart_position vp = g->runtime().current_map().veh_at( p );
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const optional_vpart_position vp = world->current_map().veh_at( p );
     if( !vp ) {
         return true;
     }
@@ -306,9 +358,12 @@ bool construct::check_no_wiring( const tripoint_bub_ms &p )
     return !veh_target.has_tag( flag_WIRING );
 }
 
-bool construct::check_matching_down_above( const tripoint_bub_ms &p )
+bool construct::check_matching_down_above( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    if( world == nullptr || !world->active_map_context() ) {
+        return false;
+    }
+    const map &here = world->current_map();
     const std::string ter_here = here.ter( p ).id().str();
     const std::string ter_above = here.ter( p + tripoint::above ).id().str();
     const size_t separation = ter_here.find_last_of( '_' );
@@ -318,18 +373,19 @@ bool construct::check_matching_down_above( const tripoint_bub_ms &p )
 
 void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world = who.world();
+    if( world == nullptr || !world->active_map_context() ) {
+        return;
+    }
+    map &here = world->current_map();
     const std::optional<bool> owned_confirm =
         who.mind().activity.actor ?
         who.mind().activity.actor->owned_construction_confirmation( "deconstruct" ) :
         std::nullopt;
     // Only run once at the start of construction
     if( ccb::domains::maps::partial_con_at( here,  p )->counter == 0 &&
-        ( ( who.world() != nullptr ? &who == &who.world()->player() :
-            ( g != nullptr && &who == &g->runtime().player() ) ) || owned_confirm.has_value() ) &&
-        options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "QUERY_DECONSTRUCT" ) ) {
+        ( &who == world->primary_character() || owned_confirm.has_value() ) &&
+        options_manager::get_option<bool>( world->options(), "QUERY_DECONSTRUCT" ) ) {
         bool cancel_construction = false;
 
         auto deconstruct_query = [&]( const std::string & info ) {
@@ -337,8 +393,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
             if( owned_confirm.has_value() ) {
                 ok = *owned_confirm;
             } else {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                        who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( world,
                     ccb::protocol::ChoiceSpec::confirm(
                         "construction::deconstruct",
                         string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
@@ -368,15 +423,15 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 
 void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
 {
-    sfx::play_activity_sound( "tool", "shovel", sfx::get_heard_volume( p ) );
+    sfx::play_activity_sound( "tool", "shovel", sfx::get_heard_volume( who.world(), p ) );
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a shovel digging a pit at work!
         sounds::sound( p, 10, sounds::sound_t::activity, _( "hsh!" ) );
     }
-    if( !ccb::domains::character::knows_trap( who,  p ) ) {
-        const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                          who.world()->current_map() : g->runtime().current_map();
-        ccb::domains::maps::maybe_trigger_trap( here,  p, who, true );
+    if( !ccb::domains::character::knows_trap( who, p ) && who.world() != nullptr &&
+        who.world()->active_map_context() ) {
+        const map &here = who.world()->current_map();
+        ccb::domains::maps::maybe_trigger_trap( here, p, who, true );
     }
 }
 
@@ -393,8 +448,8 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
             if( owned_confirm.has_value() ) {
                 proceed = *owned_confirm;
             } else {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                        who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                            who.world(),
                     ccb::protocol::ChoiceSpec::confirm(
                         "construction::exhume",
                         _( "Would you really touch the sacred resting place of the dead?" ) ) );

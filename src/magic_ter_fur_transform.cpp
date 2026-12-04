@@ -9,6 +9,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "lua_platform_content.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -66,9 +67,9 @@ void sync_plant_seed_after_furniture_transform( map &m, const tripoint_bub_ms &l
     if( growth_multiplier <= 0.0f ) {
         return;
     }
-    const float crop_growth_speed = ::options_manager::get_option<float>( (
-            m.world() != nullptr ? m.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "CROP_GROWTH_SPEED" );
+    const float crop_growth_speed = ::options_manager::get_option<float>(
+                                        m.world() != nullptr ? m.world()->options() : nullptr,
+                                        "CROP_GROWTH_SPEED" );
     const time_duration threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
                                     new_stage_idx );
     const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
@@ -283,7 +284,9 @@ std::optional<std::pair<trap_str_id, std::pair<translation, bool>>> ter_furn_tra
 
 void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) const
 {
-    avatar &you = ( m.world() != nullptr ? m.world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const wr = m.world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    avatar &you = wr->u();
     const ter_id &ter_at_loc = m.ter( location );
     std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> ter_potential = next_ter(
                 ter_at_loc->id, m.world() );

@@ -41,7 +41,6 @@
 #include "weather_type.h"
 
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::snapshots_detail
@@ -187,9 +186,12 @@ sol::table time_snapshot( sol::this_state lua, const ::time_point &now )
     return result;
 }
 
-sol::table weather_snapshot( sol::this_state lua )
+sol::table weather_snapshot( sol::this_state lua, const ccb::sim::WorldRuntime *world )
 {
-    const weather_manager &weather = ( *g->runtime().weather() );
+    if( world == nullptr || world->weather() == nullptr ) {
+        throw std::runtime_error( "services.weather_snapshot requires an active world runtime" );
+    }
+    const weather_manager &weather = *world->weather();
     sol::state_view state( lua );
     sol::table result = state.create_table();
     result["id"] = weather.weather_id.str();

@@ -7,7 +7,6 @@
 #include "profession.h"
 #include "scenario.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 namespace cata::lua_platform
 {
@@ -85,8 +84,14 @@ std::optional<bool> invoke_shop_condition_handler(
         return std::nullopt;
     }
 
+    const ccb::sim::WorldRuntime *const world =
+        owner->world_runtime != nullptr ? owner->world_runtime :
+        ( shopkeeper.world() != nullptr ? shopkeeper.world() : customer.world() );
     sol::table payload = platform_callback_payload( *owner, {
-        { "avatar", static_cast<const Character *>( &( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() ) ) },
+        {
+            "avatar", world != nullptr ?
+            static_cast<const Character *>( world->primary_avatar() ) : nullptr
+        },
         { "customer", &customer },
         { "shopkeeper", static_cast<const Character *>( &shopkeeper ) },
         { "item", candidate },
@@ -367,7 +372,9 @@ void invoke_character_start_handler(
     } else {
         payload["profession_id"] = sol::lua_nil;
     }
-    if( const scenario *selected = ( g->runtime().scenario() ) ) {
+    const ccb::sim::WorldRuntime *const world =
+        owner->world_runtime != nullptr ? owner->world_runtime : character.world();
+    if( const scenario *selected = ( world != nullptr ? world->scenario() : nullptr ) ) {
         payload["scenario_id"] = selected->ident().str();
     } else {
         payload["scenario_id"] = sol::lua_nil;

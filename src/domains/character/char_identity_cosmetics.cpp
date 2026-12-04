@@ -416,9 +416,7 @@ nc_color Character::symbol_color() const
         return cyan_background( basic );
     }
 
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
     const field &fields = here.field_at( pos_bub() );
 
     // Priority: electricity, fire, acid, gases
@@ -548,7 +546,7 @@ void ccb::domains::character::mod_base_height( Character &char_self,  int mod )
 std::string ccb::domains::character::height_string( const Character &char_self )
 {
     const bool metric = options_manager::get_option<std::string>( char_self.world() != nullptr ?
-        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
+        char_self.world()->options() : nullptr,
         "DISTANCE_UNITS" ) == "metric";
 
     if( metric ) {

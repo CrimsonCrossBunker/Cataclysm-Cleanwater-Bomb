@@ -1,7 +1,7 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
-#include "game.h"
 #include "mission.h"
 #include "rng.h"
 
@@ -58,8 +58,9 @@ talk_effect_fun_t::func dialogue_action::assign_mission( str_or_var mission_name
         if( !mission_type.is_valid() ) {
             return;
         }
-        mission *new_mission = ( d.world() != nullptr ? d.world() :
-                                 &g->runtime() )->missions()->reserve_new( mission_type, character_id() );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->missions() != nullptr );
+        mission *new_mission = rt->missions()->reserve_new( mission_type, character_id() );
         if( new_mission == nullptr ) {
             return;
         }
@@ -69,7 +70,8 @@ talk_effect_fun_t::func dialogue_action::assign_mission( str_or_var mission_name
         if( !player_guard ) {
             return;
         }
-        mission *live_mission = mission_dialogue::resolve_live_mission( identity );
+        mission *live_mission = ccb::internal::dialogue_split::resolve_live_mission(
+                                    d.world(), identity );
         if( live_mission == nullptr ||
             live_mission->get_assigned_player_id() != player_character->getID() ) {
             return;
@@ -229,9 +231,11 @@ std::function<bool( dialogue & )> dialogue_action::transfer_items( str_or_var it
         int current_count = count.evaluate( d );
         itype_id current_item_name = itype_id( item_name.evaluate( d ) );
         Character *alpha = mission_dialogue::resolve_dialogue_character( d, false );
+        ccb::sim::WorldRuntime *const rt =
+            ( alpha != nullptr && alpha->world() != nullptr ) ? alpha->world() : d.world();
         const bool is_local_avatar =
-            alpha == &( ( alpha != nullptr && alpha->world() != nullptr ) ? alpha->world()->u() :
-                        g->runtime().u() );
+            alpha != nullptr && rt != nullptr && rt->primary_avatar() != nullptr &&
+            alpha == &rt->u();
         if( item::count_by_charges( current_item_name ) &&
             d.actor( false )->has_charges( current_item_name, current_count ) ) {
             for( item &it : d.actor( false )->use_charges( current_item_name, current_count ) ) {
@@ -289,11 +293,14 @@ talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_
             omt_pos = mission_util::get_om_terrain_pos( update_params, d );
         }
         time_duration future = dov_time_in_future.evaluate( d );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr );
         if( future > 0_seconds ) {
-            time_point tif = calendar::now( d.world() ) + future + 1_seconds;
+            time_point tif = calendar::now( rt ) + future + 1_seconds;
             //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
+            cata_assert( rt->timed_events() != nullptr );
             for( const str_or_var &mapgen_update_id : update_ids ) {
-                ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                rt->timed_events()->add(
                     timed_event_type::UPDATE_MAPGEN, tif, -1,
                     project_to < coords::ms > ( omt_pos ),
                     0, mapgen_update_id.evaluate( d ), key.evaluate( d ) );
@@ -303,9 +310,9 @@ talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_
             for( const str_or_var &mapgen_update_id : update_ids ) {
                 run_mapgen_update_func( update_mapgen_id( mapgen_update_id.evaluate( d ) ), omt_pos, {},
                                         d.actor( d.has_beta )->selected_mission() );
-                set_queued_points( d.world() != nullptr ? *d.world() : g->runtime() );
+                set_queued_points( *rt );
             }
-            if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
+            if( map *bubble = rt->primary_map() ) {
                 bubble->invalidate_map_cache( omt_pos.z() );
             }
         }
@@ -336,8 +343,9 @@ talk_effect_fun_t::func dialogue_action::set_actor_value( bool is_npc, std::stri
     return [is_npc, key = std::move( key ), choices = std::move( choices )]( dialogue & d ) {
         const std::string &value = choices[ccb::sim::random::range( d.world(),  0, choices.size() - 1 )];
         d.actor( is_npc )->set_value( key, value );
-        ( d.world() != nullptr ? d.world() : &g->runtime() )->events()->send<event_type::u_var_changed>
-        ( key, value );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->events() != nullptr );
+        rt->events()->send<event_type::u_var_changed>( key, value );
     };
 }
 
@@ -359,8 +367,10 @@ talk_effect_fun_t::func dialogue_action::notify_player( translation_or_var messa
                            *actor ) : actor->has_native_player_control() ) ) {
             std::string text = message.evaluate( d ).translated();
             expand_dialogue_variable_tags( text, d );
-            if( actor == &( actor->world() != nullptr ? *actor->world() : g->runtime() ).player() ) {
-                popup_dialogue_message( actor->world(), text, PF_NONE );
+            ccb::sim::WorldRuntime *const rt =
+                actor->world() != nullptr ? actor->world() : d.world();
+            if( rt != nullptr && rt->primary_avatar() != nullptr && actor == &rt->player() ) {
+                popup_dialogue_message( rt, text, PF_NONE );
             }
             actor->add_msg_if_player( severity, text );
         }
@@ -372,12 +382,13 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
     return [topic = std::move( topic )]( const dialogue & d ) {
         const std::string actual_topic = topic.evaluate( d );
         Character *speaker = d.actor( false )->get_character();
-        if( !speaker ||
-            !( speaker == &( speaker->world() != nullptr ? *speaker->world() : g->runtime() ).player() ) ) {
+        ccb::sim::WorldRuntime *const rt =
+            ( speaker != nullptr && speaker->world() != nullptr ) ? speaker->world() : d.world();
+        if( !speaker || rt == nullptr || rt->primary_avatar() == nullptr ||
+            speaker != &rt->player() ) {
             return false;
         }
-        avatar &player_character = ( speaker->world() != nullptr ? speaker->world()->u() :
-                                     g->runtime().u() );
+        avatar &player_character = rt->u();
         if( actual_topic.empty() ) {
             player_character.talk_to( d.actor( true )->clone() );
         } else {

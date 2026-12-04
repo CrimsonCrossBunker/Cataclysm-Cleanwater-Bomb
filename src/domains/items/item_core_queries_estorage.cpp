@@ -158,8 +158,12 @@ bool ccb::domains::items::ready_to_revive( const item &item_self,  map &here, co
         // If we're a special revival zombie, wait to get up until the player is nearby.
         const bool isReviveSpecial = item_self.has_flag( flag_REVIVE_SPECIAL );
         if( isReviveSpecial ) {
-            const int distance = rl_dist( pos,
-                                          ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ).pos_bub() );
+            const Character *const player_character =
+                here.world() != nullptr ? here.world()->primary_character() : nullptr;
+            if( player_character == nullptr ) {
+                return false;
+            }
+            const int distance = rl_dist( pos, player_character->pos_bub() );
             if( distance > 3 ) {
                 return false;
             }
@@ -556,6 +560,13 @@ bool ccb::domains::items::possible_itype_variant( const item &item_self,  const 
 
 bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_option )
 {
+    return ccb::domains::items::has_itype_variant( item_self, check_option,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_option,
+        const ccb::sim::WorldRuntime *world )
+{
     if( item_self.runtime_state()._itype_variant == nullptr ) {
         return false;
     } else if( !check_option ) {
@@ -564,10 +575,10 @@ bool ccb::domains::items::has_itype_variant( const item &item_self,  bool check_
 
     switch( item_self.type->variant_kind ) {
         case itype_variant_kind::gun:
-            return options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            return options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                     "SHOW_GUN_VARIANTS" );
         case itype_variant_kind::drug:
-            return options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            return options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                     "SHOW_DRUG_VARIANTS" );
         default:
             return true;

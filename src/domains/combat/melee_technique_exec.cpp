@@ -99,6 +99,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
 
@@ -106,10 +107,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -294,9 +292,10 @@ bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  
     int dx = std::max( -1, std::min( 1, t_pos.x() - pos.x() ) );
     int lookup = dy + 1 + 3 * ( dx + 1 );
 
-    creature_tracker &creatures = ( *( char_self.world() != nullptr &&
-                                       char_self.world()->creatures() != nullptr ? char_self.world()->creatures() :
-                                       g->runtime().creatures() ) );
+    if( char_self.world() == nullptr || char_self.world()->creatures() == nullptr ) {
+        return false;
+    }
+    creature_tracker &creatures = *char_self.world()->creatures();
     //wide hits all targets adjacent to the attacker and the target
     if( technique.aoe == "wide" ) {
         //check if either (or both) of the squares next to our target contain a possible victim
@@ -482,8 +481,7 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
                           time_duration::from_turns( technique.stun_dur ) ) );
         }
 
-        ccb::sim::scripting::domain_script_port( ( attacker.world() != nullptr ? attacker.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_technique_application_handler(
+        ccb::sim::scripting::domain_script_port( attacker.world() ).invoke_technique_application_handler(
                     technique.id.str(), technique.lua_platform_apply_mod,
                     technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
                     di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
@@ -518,7 +516,7 @@ static void apply_technique_ammo_and_side_switch( Character &attacker, map &here
         new_.y() = b.y() > pos.y() ? pos.y() - 1 : ( b.y() < pos.y() ? pos.y() + 1 : b.y() );
 
         const tripoint_bub_ms dest{ new_, b.z() };
-        if( g->is_empty( dest ) ) {
+        if( here.world() != nullptr && ccb::domains::game::is_empty( *here.world(), dest ) ) {
             t.setpos( here, dest );
         }
     }
@@ -556,18 +554,19 @@ static void apply_technique_knockback( Character &attacker, map &here,
         bool to_deepwater = here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, prev_pos );
 
         bool move_issue =
-            g->is_dangerous_tile( prev_pos ) || // Tile contains fire, etc
+            ( here.world() != nullptr && ccb::domains::game::is_dangerous_tile( *here.world(), prev_pos ) ) ||
+            // Tile contains fire, etc
             ( to_swimmable && to_deepwater ) || // Dive into deep water
             attacker.is_mounted() ||
             ( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) || // Diving from moving vehicle
-            ( veh0 != nullptr &&
-              veh0->player_in_control( here,
-                                       ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) ) || // Player is driving
+            ( veh0 != nullptr && here.world() != nullptr &&
+              here.world()->primary_character() != nullptr &&
+              veh0->player_in_control( here, *here.world()->primary_character() ) ) || // Player is driving
             attacker.has_effect( effect_amigara ) ||
             attacker.has_flag( json_flag_GRAB );
-        if( !move_issue && t_pos != prev_pos ) {
-            g->place_player( prev_pos );
-            g->on_move_effects();
+        if( !move_issue && t_pos != prev_pos && here.world() != nullptr ) {
+            ccb::domains::game::place_player( *here.world(), prev_pos );
+            ccb::domains::game::on_move_effects( *here.world() );
         }
     }
     // Remove our grab if we knocked back our grabber (if we can do so is handled by tech conditions)
@@ -591,8 +590,7 @@ static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Crea
 {
     if( technique.take_weapon && !attacker.has_weapon() && target_char != nullptr &&
         target_char->is_armed() && !target_char->is_hallucination() ) {
-        if( target_char == &( target_char->world() != nullptr ? *target_char->world() :
-                              g->runtime() ).player() ) {
+        if( target_char->world() != nullptr && target_char->world()->primary_character() == target_char ) {
             attacker.add_msg_if_npc( _( "<npcname> disarms you and takes your weapon!" ) );
         } else {
             attacker.add_msg_player_or_npc( _( "You disarm %s and take their weapon!" ),
@@ -606,8 +604,7 @@ static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Crea
         !target_char->is_hallucination() ) {
         item weap = target_char->remove_weapon();
         here.add_item_or_charges( target_char->pos_bub(), weap );
-        if( target_char == &( target_char->world() != nullptr ? *target_char->world() :
-                              g->runtime() ).player() ) {
+        if( target_char->world() != nullptr && target_char->world()->primary_character() == target_char ) {
             attacker.add_msg_if_npc( _( "<npcname> disarms you!" ) );
         } else {
             attacker.add_msg_player_or_npc( _( "You disarm %s!" ),
@@ -659,8 +656,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
     apply_technique_knockback( *this, here, pos, t_pos, t, target_char, technique );
     apply_technique_disarm_and_aoe( *this, here, t, target_char, technique );
 
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook(
     "on_creature_performed_technique", {
         { "creature", static_cast<const Character *>( this ) },
         { "target", static_cast<const Creature *>( &t ) },

@@ -39,6 +39,7 @@
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "disassembly.h"
 #include "dialogue.h"
@@ -118,16 +119,17 @@ static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
 
 std::vector < Character * > ccb::domains::character::get_crafting_helpers( const Character &char_self )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
-    return g->get_characters_if( [&char_self, &here]( const Character & guy ) {
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ||
+        char_self.world()->creatures() == nullptr ) {
+        return {};
+    }
+    const map &here = char_self.world()->current_map();
+    return char_self.world()->creatures()->get_characters_if( [&char_self, &here]( const Character & guy ) {
         // NPCs can help craft if awake, taking orders, within pickup range and have clear path
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
         return char_self.getID() != guy.getID()
-               && !( guy.world() != nullptr ? &guy == &guy.world()->player() :
-                     ( g != nullptr && &guy == &g->runtime().player() ) )
+               && !( guy.world() != nullptr && &guy == &guy.world()->player() )
                && ( is_mp_partner ? cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) :
                     !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
                        guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) )
@@ -149,10 +151,12 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
 
 std::vector < Character * > ccb::domains::character::get_crafting_group( const Character &char_self )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
-    return g->get_characters_if( [&char_self, &here]( const Character & guy ) {
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ||
+        char_self.world()->creatures() == nullptr ) {
+        return {};
+    }
+    const map &here = char_self.world()->current_map();
+    return char_self.world()->creatures()->get_characters_if( [&char_self, &here]( const Character & guy ) {
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
         return guy.is_ally( char_self )
@@ -167,9 +171,13 @@ std::vector < Character * > ccb::domains::character::get_crafting_group( const C
     } );
 }
 
-static bool is_anyone_crafting( const item_location &itm, const Character *you = nullptr )
+static bool is_anyone_crafting( ccb::sim::WorldRuntime *rt, const item_location &itm,
+                                const Character *you = nullptr )
 {
-    for( const npc &guy : g->all_npcs() ) {
+    if( rt == nullptr || rt->creatures() == nullptr ) {
+        return false;
+    }
+    for( const npc &guy : rt->creatures()->all_npcs() ) {
         if( !( you && you->getID() == guy.getID() ) &&
             ( guy.mind().activity.id() == ACT_CRAFT || guy.mind().activity.id() == ACT_CRAFT_WAIT ) &&
             !guy.mind().activity.targets.empty() ) {
@@ -189,7 +197,7 @@ item_location npc::get_item_to_craft()
     visit_items( [ this, &to_craft ]( item * itm, item * ) {
         if( itm->get_var( "crafter", "" ) == identity_.name ) {
             to_craft = item_location( *this, itm );
-            if( !is_anyone_crafting( to_craft, this ) ) {
+            if( !is_anyone_crafting( world(), to_craft, this ) ) {
                 return VisitResponse::ABORT;
             }
         }
@@ -200,16 +208,18 @@ item_location npc::get_item_to_craft()
     }
 
     // check items around npc
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return to_craft;
+    }
+    map &here = world()->current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( pos_bub(), 1 ) ) {
         if( here.dangerous_field_at( adj ) ) {
             continue;
         }
         for( item &itm : here.i_at( adj ) ) {
             if( itm.get_var( "crafter", "" ) == identity_.name ) {
-                to_craft = item_location( map_cursor( adj ), &itm );
-                if( !is_anyone_crafting( to_craft, this ) ) {
+                to_craft = item_location( map_cursor( here, adj ), &itm );
+                if( !is_anyone_crafting( world(), to_craft, this ) ) {
                     return to_craft;
                 }
             }
@@ -218,7 +228,7 @@ item_location npc::get_item_to_craft()
             for( item &itm : vp->items() ) {
                 if( itm.get_var( "crafter", "" ) == identity_.name ) {
                     to_craft = item_location( vehicle_cursor( vp->vehicle(), vp->part_index() ), &itm );
-                    if( !is_anyone_crafting( to_craft, this ) ) {
+                    if( !is_anyone_crafting( world(), to_craft, this ) ) {
                         return to_craft;
                     }
                 }
@@ -236,33 +246,34 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     visit_items( [ this, &craft_item_list, &dummy ]( item * itm, item * ) {
         if( itm->is_craft() && ccb::domains::items::get_making( *(itm) ).npc_can_craft( dummy ) ) {
             item_location to_craft = item_location( *this, itm );
-            if( !is_anyone_crafting( to_craft, this ) ) {
+            if( !is_anyone_crafting( world(), to_craft, this ) ) {
                 craft_item_list.push_back( to_craft );
             }
         }
         return VisitResponse::NEXT;
     } );
 
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
-    for( const tripoint_bub_ms &adj : here.points_in_radius( pos_bub(), 1 ) ) {
-        if( here.dangerous_field_at( adj ) ) {
-            continue;
-        }
-        for( item &itm : here.i_at( adj ) ) {
-            if( itm.is_craft() && ccb::domains::items::get_making( itm ).npc_can_craft( dummy ) ) {
-                item_location to_craft = item_location( map_cursor( adj ), &itm );
-                if( !is_anyone_crafting( to_craft, this ) ) {
-                    craft_item_list.push_back( to_craft );
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        map &here = world()->current_map();
+        for( const tripoint_bub_ms &adj : here.points_in_radius( pos_bub(), 1 ) ) {
+            if( here.dangerous_field_at( adj ) ) {
+                continue;
+            }
+            for( item &itm : here.i_at( adj ) ) {
+                if( itm.is_craft() && ccb::domains::items::get_making( itm ).npc_can_craft( dummy ) ) {
+                    item_location to_craft = item_location( map_cursor( here, adj ), &itm );
+                    if( !is_anyone_crafting( world(), to_craft, this ) ) {
+                        craft_item_list.push_back( to_craft );
+                    }
                 }
             }
-        }
-        if( const std::optional < vpart_reference > vp = here.veh_at( adj ).cargo() ) {
-            for( item &itm : vp->items() ) {
-                if( itm.is_craft() && ccb::domains::items::get_making( itm ).npc_can_craft( dummy ) ) {
-                    item_location to_craft = item_location( vehicle_cursor( vp->vehicle(), vp->part_index() ), &itm );
-                    if( !is_anyone_crafting( to_craft, this ) ) {
-                        craft_item_list.push_back( to_craft );
+            if( const std::optional < vpart_reference > vp = here.veh_at( adj ).cargo() ) {
+                for( item &itm : vp->items() ) {
+                    if( itm.is_craft() && ccb::domains::items::get_making( itm ).npc_can_craft( dummy ) ) {
+                        item_location to_craft = item_location( vehicle_cursor( vp->vehicle(), vp->part_index() ), &itm );
+                        if( !is_anyone_crafting( world(), to_craft, this ) ) {
+                            craft_item_list.push_back( to_craft );
+                        }
                     }
                 }
             }
@@ -276,8 +287,9 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
             { "craft_new", _( "Craft new item" ), true },
             { "work_on_craft", _( "Work on craft" ), true }
         };
-        const ccb::protocol::ChoiceAnswer *mode_ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::select_one(
+        const ccb::protocol::ChoiceAnswer *mode_ans = ccb::sim::ChoiceSession::query_active(
+            world(),
+            ccb::protocol::ChoiceSpec::select_one(
                 "crafting::do_npc_craft_mode", _( "Craft what?" ), options ) );
         const int menu_ret = ( mode_ans != nullptr && !mode_ans->cancelled && mode_ans->selected_index )
                              ? *mode_ans->selected_index : -1;
@@ -292,8 +304,9 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
                     std::to_string( idx ), craft_item_list[idx]->tname(), true
                 } );
             }
-            const ccb::protocol::ChoiceAnswer *items_ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),                 ccb::protocol::ChoiceSpec::select_many(
+            const ccb::protocol::ChoiceAnswer *items_ans = ccb::sim::ChoiceSession::query_active(
+                world(),
+                ccb::protocol::ChoiceSpec::select_many(
                     "crafting::do_npc_craft_items", _( "Craft what?" ), std::move( item_opts ) ) );
             if( items_ans != nullptr && !items_ans->cancelled ) {
                 for( const int picked : items_ans->selected_indices ) {

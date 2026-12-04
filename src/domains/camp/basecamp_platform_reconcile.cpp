@@ -9,8 +9,6 @@
 #include "avatar.h"
 #include "character.h"
 #include "faction.h"
-#include "game.h"
-#include "domains/game/sim_world.h"
 #include "npc.h"
 #include "sim/world/world_runtime.h"
 
@@ -73,8 +71,7 @@ bool reconcile_task_manager(
 {
     Character *manager = nullptr;
     npc_ptr manager_npc;
-    avatar *pc = camp.world() != nullptr ? &camp.world()->u() :
-                 ( g != nullptr ? &g->runtime().u() : nullptr );
+    avatar *pc = camp.world() != nullptr ? camp.world()->primary_avatar() : nullptr;
     if( pc != nullptr && pc->getID() == task.manager ) {
         manager = pc;
     } else {
@@ -113,8 +110,8 @@ bool reconcile_task_manager(
                                        "manager has an unsupported Character subtype", error );
         return false;
     }
-    if( owner.is_null() || g == nullptr ||
-        g->sim_world().faction_manager_ptr->get( owner, false ) == nullptr ) {
+    if( owner.is_null() || camp.world() == nullptr || camp.world()->factions() == nullptr ||
+        camp.world()->factions()->get( owner, false ) == nullptr ) {
         task.awaiting_reconciliation = true;
         return false;
     }

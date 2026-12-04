@@ -9,6 +9,8 @@
 #include "activities/activity_helpers.h"
 #include "craft_reservation.h"
 
+#include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "finite_water.h"
@@ -85,8 +87,9 @@ void dispense_furniture_liquid( player_activity &activity, Character &who,
                                 const tool_activity_target &station, const itype_id &expected_type,
                                 const unload_liquid_choice &choice )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( source.path.size() != 1 || source.position != station.position ||
         !reachable_furniture( who, here, station ) ) {
         activity.set_to_null();
@@ -165,8 +168,9 @@ class owned_liquid_transfer_actor : public activity_actor
             } else if( is_vehicle_liquid_source( source ) ) {
                 vehicle_liquid_transfer_turn( act, who, source, destination );
             } else if( source.kind == "map" && furniture_source && operator_id == who.getID() ) {
-                map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                            who.world()->current_map() : g->runtime().current_map();
+                ccb::sim::WorldRuntime *const wr = who.world();
+                cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+                map &here = wr->current_map();
                 if( keg_destination &&
                     ( !here.has_loaded_submap( here.get_bub( keg_destination->position ) ) ||
                       !keg_destination->matches( here ) ) ) {
@@ -285,8 +289,9 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
         return false;
     }
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     switch( target.dest_opt ) {
         case LD_ITEM:

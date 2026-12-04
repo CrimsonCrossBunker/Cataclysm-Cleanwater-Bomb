@@ -1,17 +1,17 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -72,7 +72,7 @@ void talk_function::start_training_npc( npc &p )
     d.prof = p.chatbin.proficiency;
     std::vector<Character *> students;
     students.push_back( &p );
-    start_training_gen( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
+    start_training_gen( p.world()->player(),
                         students, d );
 }
 
@@ -83,8 +83,9 @@ void talk_function::start_training( npc &p )
     d.style = p.chatbin.style;
     d.spell = p.chatbin.dialogue_spell;
     d.prof = p.chatbin.proficiency;
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
     std::vector<Character *> students;
-    students.push_back( &( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    students.push_back( &p.world()->player() );
     start_training_gen( p, students, d );
 }
 
@@ -95,7 +96,10 @@ void talk_function::start_training_seminar( npc &p )
     d.style = p.chatbin.style;
     d.spell = p.chatbin.dialogue_spell;
     d.prof = p.chatbin.proficiency;
-    std::vector<npc *> followers = g->get_npcs_if( [&p]( const npc & n ) {
+    cata_assert( p.world() != nullptr && p.world()->creatures() != nullptr &&
+                 p.world()->primary_avatar() != nullptr );
+    std::vector<npc *> followers =
+        p.world()->creatures()->get_npcs_if( [&p]( const npc & n ) {
         return n.is_player_ally() && n.is_following() && ccb::domains::character::can_hear( n,  p.pos_bub(), ccb::domains::character::get_shout_volume( p ) );
     } );
     std::vector<Character *> students;
@@ -104,7 +108,7 @@ void talk_function::start_training_seminar( npc &p )
             students.push_back( n );
         }
     }
-    students.push_back( &( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    students.push_back( &p.world()->player() );
 
     std::vector<Character *> picked;
     std::function<bool( const Character * )> include_func = [&]( const Character * c ) {
@@ -263,7 +267,10 @@ class training_group
             [payer]( const Character * student ) {
             return student != payer;
         } ) ) {
-                roster = g->get_follower_list();
+                ccb::sim::WorldRuntime *const rt = teacher->world();
+                if( rt != nullptr ) {
+                    roster = ccb::domains::game::get_follower_list( *rt );
+                }
             }
             if( students.empty() || !here.inbounds( teacher->pos_abs() ) ||
                 !within_training_range( *teacher, *payer, here ) ||
@@ -292,8 +299,9 @@ class training_group
             }
             const auto assign = []( Character & participant, const training_activity_actor & actor ) {
                 player_activity activity( actor );
-                if( !( &participant == &( participant.world() != nullptr ? *participant.world() :
-                                          g->runtime() ).player() ) && participant.has_native_player_control() ) {
+                if( ( participant.world() == nullptr || participant.world()->primary_avatar() == nullptr ||
+                      &participant != &participant.world()->player() ) &&
+                    participant.has_native_player_control() ) {
                     activity.set_execution( activity_execution::authoritative );
                 }
                 participant.assign_activity( activity );
@@ -339,13 +347,15 @@ bool start_training_request( Character &teacher, const std::vector<Character *> 
     }
     const auto avatar_student = std::find_if( students.begin(),
     students.end(), []( const Character * student ) {
-        return student == &( student->world() != nullptr ? *student->world() : g->runtime() ).player();
+        return student->world() != nullptr && student->world()->primary_avatar() != nullptr &&
+               student == &student->world()->player();
     } );
     Character &payer = explicit_patron ? *explicit_patron :
                        avatar_student != students.end() ? **avatar_student : *students.front();
     const character_action_guard patron( payer );
     const bool remote = conversation && payer.has_native_player_control() &&
-                        !( &payer == &( payer.world() != nullptr ? *payer.world() : g->runtime() ).player() );
+                        ( payer.world() == nullptr || payer.world()->primary_avatar() == nullptr ||
+                          &payer != &payer.world()->player() );
     if( remote && !group->matches_offer( patron, *terms ) ) {
         return false;
     }
@@ -389,11 +399,13 @@ void request_remote_seminar( dialogue &conversation, npc &teacher, Character &pa
     const character_action_guard instructor( teacher );
     const character_action_guard patron( payer );
     const map &map_at_request = target_map( teacher );
-    const auto follower_ids = g->get_follower_list();
+    ccb::sim::WorldRuntime *const rt = teacher.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const auto follower_ids = ccb::domains::game::get_follower_list( *rt );
     auto offered = std::make_shared<std::vector<character_action_guard>>();
     offered->emplace_back( payer );
     for( const character_id id : follower_ids ) {
-        if( npc *follower = g->critter_by_id<npc>( id );
+        if( npc *follower = rt->creatures()->critter_by_id<npc>( id );
             follower && follower != &payer &&
             is_seminar_follower( teacher, *follower, map_at_request, follower_ids ) ) {
             offered->emplace_back( *follower );
@@ -414,7 +426,9 @@ void request_remote_seminar( dialogue &conversation, npc &teacher, Character &pa
             !within_training_range( *current_teacher, *current_payer, here ) ) {
             return students;
         }
-        const auto roster = g->get_follower_list();
+        ccb::sim::WorldRuntime *const cur_rt = current_teacher->world();
+        cata_assert( cur_rt != nullptr );
+        const auto roster = ccb::domains::game::get_follower_list( *cur_rt );
         for( const character_action_guard &entry : *offered ) {
             Character *student = entry.get();
             if( student && !student->mind().activity &&
@@ -470,8 +484,10 @@ void start_selected_training( dialogue &conversation )
 {
     Character *student = resolve_dialogue_character( conversation, false );
     npc *teacher = resolve_dialogue_npc( conversation );
+    ccb::sim::WorldRuntime *const rt =
+        ( student != nullptr && student->world() != nullptr ) ? student->world() : conversation.world();
     if( !student || !teacher || student == teacher ||
-        ( student != &( student->world() != nullptr ? student->world()->u() : g->runtime().u() ) &&
+        ( ( rt == nullptr || rt->primary_avatar() == nullptr || student != &rt->u() ) &&
           !conversation.const_actor( true )->has_chosen_training() ) ) {
         return;
     }
@@ -488,8 +504,10 @@ void start_selected_training_npc( dialogue &conversation )
 {
     Character *teacher = resolve_dialogue_character( conversation, false );
     npc *student = resolve_dialogue_npc( conversation );
+    ccb::sim::WorldRuntime *const rt =
+        ( teacher != nullptr && teacher->world() != nullptr ) ? teacher->world() : conversation.world();
     if( !teacher || !student || teacher == student ||
-        ( teacher != &( teacher->world() != nullptr ? teacher->world()->u() : g->runtime().u() ) &&
+        ( ( rt == nullptr || rt->primary_avatar() == nullptr || teacher != &rt->u() ) &&
           !conversation.const_actor( true )->has_chosen_training() ) ) {
         return;
     }
@@ -506,7 +524,9 @@ void start_selected_training_seminar( dialogue &conversation )
         return;
     }
     talk_function::teach_domain domain = selected_training_domain( conversation, *teacher );
-    if( student != &( student->world() != nullptr ? student->world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const rt =
+        student->world() != nullptr ? student->world() : conversation.world();
+    if( rt == nullptr || rt->primary_avatar() == nullptr || student != &rt->u() ) {
         if( student->has_native_player_control() &&
             conversation.const_actor( true )->has_chosen_training() ) {
             request_remote_seminar( conversation, *teacher, *student, domain );

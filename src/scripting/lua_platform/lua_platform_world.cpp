@@ -114,87 +114,104 @@ namespace
 
 void install_world_tile_and_spatial_queries(
     sol::table &world,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<void()> &require_read,
     const std::function<void()> &require_write )
 {
     world.set_function(
         "to_absolute",
-    [require_read]( const script_tripoint_coord & position ) {
+        [current_runtime_generation, require_read](
+    const script_tripoint_coord & position ) {
         require_read();
-        return world_to_absolute( position );
+        return world_to_absolute(
+                   current_runtime_generation().world_runtime(), position );
     } );
     world.set_function(
         "to_bubble",
-    [require_read]( const script_tripoint_coord & position ) {
+        [current_runtime_generation, require_read](
+    const script_tripoint_coord & position ) {
         require_read();
-        return world_to_bubble( position );
+        return world_to_bubble(
+                   current_runtime_generation().world_runtime(), position );
     } );
     world.set_function(
         "remove_trap",
-    [require_write]( const script_tripoint_coord & position ) {
+        [current_runtime_generation, require_write](
+    const script_tripoint_coord & position ) {
         require_write();
         static_cast<void>( require_absolute_ms( position, "services.world.remove_trap" ) );
-        const script_tripoint_coord local = world_to_bubble( position );
-        g->runtime().current_map().remove_trap( tripoint_bub_ms( local.to_native() ) );
+        ccb::sim::WorldRuntime *const wr = current_runtime_generation().world_runtime();
+        const script_tripoint_coord local = world_to_bubble( wr, position );
+        wr->current_map().remove_trap( tripoint_bub_ms( local.to_native() ) );
     } );
     world.set_function(
         "bounds",
-    [require_read]( sol::this_state lua_state ) {
+    [current_runtime_generation, require_read]( sol::this_state lua_state ) {
         require_read();
-        return world_bounds( lua_state );
+        return world_bounds(
+                   lua_state, current_runtime_generation().world_runtime() );
     } );
     world.set_function(
         "dimension",
-    [require_read]() {
+    [current_runtime_generation, require_read]() {
         require_read();
-        return g->get_dimension_prefix().str();
+        ccb::sim::WorldRuntime *const wr = current_runtime_generation().world_runtime();
+        if( wr == nullptr || wr->sim_ops() == nullptr ) {
+            throw std::runtime_error( "services.world.dimension requires an active game" );
+        }
+        return wr->sim_ops()->dimension_prefix_str();
     } );
     world.set_function(
         "has_line_of_sight",
-        [require_read](
+        [current_runtime_generation, require_read](
             const script_tripoint_coord & first,
             const script_tripoint_coord & second,
             const sol::optional<int> &range,
     const sol::optional<bool> &with_fields ) {
         require_read();
         return world_has_line_of_sight(
+                   current_runtime_generation().world_runtime(),
                    first, second, range, with_fields );
     } );
     world.set_function(
         "tile_has_flag",
-        [require_read](
+        [current_runtime_generation, require_read](
             const script_tripoint_coord & position,
             const std::string & layer,
     const std::string & flag ) {
         require_read();
         return world_tile_has_flag(
+                   current_runtime_generation().world_runtime(),
                    position, layer, flag );
     } );
     world.set_function(
         "light_level",
-        [require_read](
+        [current_runtime_generation, require_read](
     const script_tripoint_coord & position ) {
         require_read();
-        return world_light_level( position );
+        return world_light_level(
+                   current_runtime_generation().world_runtime(), position );
     } );
     world.set_function(
         "field_strength",
-        [require_read](
+        [current_runtime_generation, require_read](
             const script_tripoint_coord & position,
     const script_game_id & field ) {
         require_read();
-        return world_field_strength( position, field );
+        return world_field_strength(
+                   current_runtime_generation().world_runtime(), position, field );
     } );
     world.set_function(
         "find_location",
-        [require_read](
+        [current_runtime_generation, require_read](
             sol::this_state lua_state,
             const script_tripoint_coord & origin,
             const sol::object & selector,
     const sol::optional<sol::table> &options ) {
         require_read();
         return find_world_location(
-                   lua_state, origin, read_optional_table( selector, "services.world.find_location selector" ),
+                   lua_state, current_runtime_generation().world_runtime(), origin,
+                   read_optional_table( selector, "services.world.find_location selector" ),
                    options );
     } );
 }
@@ -264,22 +281,24 @@ void install_world_area_queries(
 
 void install_world_transform_and_schedule_functions(
     sol::table &world,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<void()> &require_write )
 {
     world.set_function(
         "transform_line",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const script_tripoint_coord & first,
             const script_tripoint_coord & second,
     const script_game_id & transform_id ) {
         require_write();
         return transform_line(
-                   lua_state, first, second, transform_id );
+                   lua_state, current_runtime_generation().world_runtime(),
+                   first, second, transform_id );
     } );
     world.set_function(
         "transform_radius",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const script_tripoint_coord & position,
             const int radius,
@@ -287,23 +306,25 @@ void install_world_transform_and_schedule_functions(
     const sol::optional<sol::table> &options ) {
         require_write();
         return transform_world_radius(
-                   lua_state, position, radius,
+                   lua_state, current_runtime_generation().world_runtime(),
+                   position, radius,
                    transform_id, options );
     } );
     world.set_function(
         "schedule_location_revert",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const script_tripoint_coord & position,
             const script_time_duration & delay,
     const sol::object & key ) {
         require_write();
         return schedule_world_location_revert(
-                   lua_state, position, delay, key );
+                   lua_state, current_runtime_generation().world_runtime(),
+                   position, delay, key );
     } );
     world.set_function(
         "schedule_location_copy",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const script_tripoint_coord & source,
             const script_tripoint_coord & destination,
@@ -311,40 +332,44 @@ void install_world_transform_and_schedule_functions(
     const sol::object & key ) {
         require_write();
         return schedule_world_location_copy(
-                   lua_state, source, destination,
+                   lua_state, current_runtime_generation().world_runtime(),
+                   source, destination,
                    delay, key );
     } );
     world.set_function(
         "override_place_name",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const std::string & name,
             const script_time_duration & duration,
     const sol::optional<std::string> &key ) {
         require_write();
         return override_world_place_name(
-                   lua_state, name, duration, key );
+                   lua_state, current_runtime_generation().world_runtime(),
+                   name, duration, key );
     } );
     world.set_function(
         "reschedule_events",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const std::string & key,
     const script_time_duration & delay ) {
         require_write();
         return reschedule_world_events(
-                   lua_state, key, delay );
+                   lua_state, current_runtime_generation().world_runtime(),
+                   key, delay );
     } );
     world.set_function(
         "emit",
-        [require_write](
+        [current_runtime_generation, require_write](
             sol::this_state lua_state,
             const script_tripoint_coord & position,
             const std::string & emission,
     const sol::optional<double> &chance ) {
         require_write();
         return emit_field_at(
-                   lua_state, position, emission, chance );
+                   lua_state, current_runtime_generation().world_runtime(),
+                   position, emission, chance );
     } );
 }
 
@@ -432,10 +457,12 @@ void install_world_api(
 {
     sol::state_view lua( services.lua_state() );
     sol::table world = lua.create_table();
-    install_world_tile_and_spatial_queries( world, require_read, require_write );
+    install_world_tile_and_spatial_queries(
+        world, current_runtime_generation, require_read, require_write );
     install_world_area_queries(
         world, current_runtime_generation, current_world_generation, require_read );
-    install_world_transform_and_schedule_functions( world, require_write );
+    install_world_transform_and_schedule_functions(
+        world, current_runtime_generation, require_write );
     install_world_item_functions(
         world, current_runtime_generation, current_world_generation, require_write );
     services["world"] = std::move( world );

@@ -33,6 +33,7 @@
 #include "current_map.h"
 #include "damage.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "explosion_light.h"
 #include "field_type.h"
@@ -154,7 +155,7 @@ map *resolve_bubble_map( const map *m, const Creature *critter = nullptr )
     if( critter != nullptr && critter->world() != nullptr ) {
         return &critter->bubble_map();
     }
-    return g ? g->runtime().primary_map() : nullptr;
+    return nullptr;
 }
 
 //reads shrapnel data as object or int
@@ -380,9 +381,11 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
     propagate_blast_wave( m, p, power, distance_factor, fire, closed, bashed, dist_map );
     render_blast_visuals( m, p, power, distance_factor, closed, dist_map, light_effect );
 
-    creature_tracker &creatures = ( *( m != nullptr &&
-                                       m->world() != nullptr ? *m->world() : g->runtime() ).creatures() );
-    Creature *mutable_source = source == nullptr ? nullptr : creatures.creature_at( source->pos_abs() );
+    creature_tracker *creatures = ( m != nullptr &&
+                                    m->world() != nullptr ) ? m->world()->creatures() : nullptr;
+    Creature *mutable_source = ( source == nullptr || creatures == nullptr )
+                               ? nullptr
+                               : creatures->creature_at( source->pos_abs() );
     for( const tripoint_bub_ms &pt : closed ) {
         const float force = ccb::sim::combat::DamagePlan::blast_force( power, distance_factor,
             dist_map.at( pt ) );
@@ -404,7 +407,7 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
         }
 
         const tripoint_abs_ms pt_abs = m->get_abs( pt );
-        Creature *critter = creatures.creature_at( pt_abs, true );
+        Creature *critter = creatures != nullptr ? creatures->creature_at( pt_abs, true ) : nullptr;
         if( critter == nullptr ) {
             continue;
         }
@@ -480,9 +483,11 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
                  update_fragment_cloud, accumulate_fragment_cloud>
                  ( visited_cache, obstacle_cache, src.xy(), 0, initial_cloud );
 
-    creature_tracker &creatures = ( *( m != nullptr &&
-                                       m->world() != nullptr ? *m->world() : g->runtime() ).creatures() );
-    Creature *mutable_source = source == nullptr ? nullptr : creatures.creature_at( source->pos_abs() );
+    creature_tracker *creatures = ( m != nullptr &&
+                                    m->world() != nullptr ) ? m->world()->creatures() : nullptr;
+    Creature *mutable_source = ( source == nullptr || creatures == nullptr )
+                               ? nullptr
+                               : creatures->creature_at( source->pos_abs() );
     // Now visited_caches are populated with density and velocity of fragments.
     for( const tripoint_bub_ms &target : area ) {
         fragment_cloud &cloud = visited_cache[target.x()][target.y()];
@@ -493,7 +498,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
         distrib.emplace_back( target );
         int damage = ballistic_damage( cloud.velocity, fragment_mass );
         const tripoint_abs_ms abs_target = m->get_abs( target );
-        Creature *critter = creatures.creature_at( abs_target );
+        Creature *critter = creatures != nullptr ? creatures->creature_at( abs_target ) : nullptr;
         if( damage > 0 && critter && !critter->is_dead_state() ) {
             std::poisson_distribution<> d( cloud.density );
             int hits = d( ccb::sim::random::engine( ( source != nullptr ? source->world() : nullptr ) ) );
@@ -541,7 +546,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
     return distrib;
 }
 
-void explosion( const Creature *source, const tripoint_bub_ms &p, float power, float factor,
+void explosion( const Creature *source, map *here, const tripoint_bub_ms &p, float power, float factor,
                 bool fire,
                 int casing_mass, float frag_mass )
 {
@@ -551,7 +556,7 @@ void explosion( const Creature *source, const tripoint_bub_ms &p, float power, f
     data.fire = fire;
     data.shrapnel.casing_mass = casing_mass;
     data.shrapnel.fragment_mass = frag_mass;
-    explosion( source, p, data );
+    explosion( source, here, p, data );
 }
 
 // Blocks activation of maps loaded by process_explosions. Activation would trigger a recursive
@@ -572,14 +577,12 @@ queued_explosion::queued_explosion( const Creature *source, const tripoint_abs_m
     , pos( pos )
     , data( data ) {}
 
-void explosion( const Creature *source, const tripoint_bub_ms &p, const explosion_data &ex )
-{
-    _explosions.emplace_back( source, g->runtime().current_map().get_abs( p ), ex );
-}
-
 void explosion( const Creature *source, map *here, const tripoint_bub_ms &p,
                 const explosion_data &ex )
 {
+    if( here == nullptr ) {
+        return;
+    }
     _explosions.emplace_back( source, here->get_abs( p ), ex );
 }
 
@@ -628,10 +631,11 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
         // the blast is on a map other than the player's reality bubble (bubble_pos
         // and pos_bub() can be in different bubble frames). The shake itself is
         // gated/scaled by options inside the helper.
-        const Character &player_character = ( m != nullptr && m->world() != nullptr ) ?
-                                            m->world()->player() : g->runtime().player();
-        const int heard = noise - rl_dist( player_character.pos_abs(), m->get_abs( p ) );
-        maybe_trigger_screen_shake_from_sound( heard );
+        if( m != nullptr && m->world() != nullptr ) {
+            const Character &player_character = m->world()->player();
+            const int heard = noise - rl_dist( player_character.pos_abs(), m->get_abs( p ) );
+            maybe_trigger_screen_shake_from_sound( heard );
+        }
     }
 
     if( ex.distance_factor >= 1.0f ) {
@@ -672,7 +676,8 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
     }
 }
 
-void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radius )
+void flashbang( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, const Creature *immune,
+                const int radius )
 {
 
     auto penalize_char = []( map & here, Character & guy, const tripoint_bub_ms & p,
@@ -711,15 +716,13 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
         }
     };
 
-    map &here = g->runtime().current_map();
+    map &here = rt.current_map();
     // Blinding white light overlay (flashbang_blast: single near-opaque white stop,
     // long hold, strong screen shake, no shockwave). Replaces the legacy expanding
     // white circle — play_vfx routes through the modern overlay on tiles and the
     // legacy shell animation on curses, so a single call covers both and we no
     // longer draw the old animation and the overlay back to back.
-    if( options_manager::get_option<bool>( ( immune != nullptr &&
-            immune->world() != nullptr ? immune->world()->options() : ( g != nullptr ? g->runtime().options() :
-                    nullptr ) ),  "ANIMATIONS" ) ) {
+    if( options_manager::get_option<bool>( rt.options(), "ANIMATIONS" ) ) {
         vfx_emit e;
         e.shape = vfx_shape::disc;
         e.origin = p;
@@ -729,77 +732,80 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
         play_vfx( e );
     }
 
-    Character &you = g->runtime().player();
+    Character &you = rt.player();
     if( &you != immune && rl_dist( you.pos_bub(), p ) <= radius ) {
         penalize_char( here, you, p, radius );
     }
 
-    for( npc &guy : g->all_npcs() ) {
-        if( &guy != immune ) {
-            penalize_char( here, guy, p, radius );
+    if( rt.creatures() != nullptr ) {
+        for( npc &guy : rt.creatures()->all_npcs() ) {
+            if( &guy != immune ) {
+                penalize_char( here, guy, p, radius );
+            }
         }
-    }
 
-    for( monster &critter : g->all_monsters() ) {
-        if( &critter == immune || critter.type->in_species( species_ROBOT ) ||
-            critter.has_flag( mon_flag_FLASHBANGPROOF ) ) {
-            continue;
-        }
-        // TODO: can the following code be called for all types of creatures
-        int dist = rl_dist( critter.pos_bub(), p );
-        if( dist <= radius ) {
-            if( dist <= radius / 2 ) {
-                critter.add_effect( effect_stunned, time_duration::from_turns( radius / 0.8f - dist ) );
+        for( monster &critter : rt.creatures()->all_monsters() ) {
+            if( &critter == immune || critter.type->in_species( species_ROBOT ) ||
+                critter.has_flag( mon_flag_FLASHBANGPROOF ) ) {
+                continue;
             }
-            if( critter.has_flag( mon_flag_SEES ) && here.sees( critter.pos_bub(), p, radius ) ) {
-                critter.add_effect( effect_blind, time_duration::from_turns( radius * 2.5f - dist ) );
-            }
-            if( critter.has_flag( mon_flag_HEARS ) ) {
-                critter.add_effect( effect_deaf, time_duration::from_turns( radius * 7.5f - dist * 4 ) );
+            // TODO: can the following code be called for all types of creatures
+            int dist = rl_dist( critter.pos_bub(), p );
+            if( dist <= radius ) {
+                if( dist <= radius / 2 ) {
+                    critter.add_effect( effect_stunned, time_duration::from_turns( radius / 0.8f - dist ) );
+                }
+                if( critter.has_flag( mon_flag_SEES ) && here.sees( critter.pos_bub(), p, radius ) ) {
+                    critter.add_effect( effect_blind, time_duration::from_turns( radius * 2.5f - dist ) );
+                }
+                if( critter.has_flag( mon_flag_HEARS ) ) {
+                    critter.add_effect( effect_deaf, time_duration::from_turns( radius * 7.5f - dist * 4 ) );
+                }
             }
         }
     }
     sounds::sound( p, 120, sounds::sound_t::combat, _( "a huge boom!" ), false, "misc", "flashbang" );
 }
 
-void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int dam_mult,
-                const Creature *immune )
+void shockwave( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, int radius, int force,
+                int stun, int dam_mult, const Creature *immune )
 {
     draw_explosion( p, radius, c_blue );
 
     sounds::sound( p, force * force * dam_mult / 2, sounds::sound_t::combat, _( "Crack!" ), false,
                    "misc", "shockwave" );
 
-    for( monster &critter : g->all_monsters() ) {
-        if( &critter == immune || critter.posz() != p.z() ) {
-            continue;
+    if( rt.creatures() != nullptr ) {
+        for( monster &critter : rt.creatures()->all_monsters() ) {
+            if( &critter == immune || critter.posz() != p.z() ) {
+                continue;
+            }
+            if( rl_dist( critter.pos_bub(), p ) <= radius ) {
+                ccb::sim::messages::push( &rt, _( "%s is caught in the shockwave!" ), critter.name() );
+                ccb::domains::game::knockback( rt, p, critter.pos_bub(), force, stun, dam_mult );
+            }
         }
-        if( rl_dist( critter.pos_bub(), p ) <= radius ) {
-            ccb::sim::messages::push( critter.world(),  _( "%s is caught in the shockwave!" ), critter.name() );
-            g->knockback( p, critter.pos_bub(), force, stun, dam_mult );
+        // TODO: combine the two loops and the case for avatar using all_creatures()
+        for( npc &guy : rt.creatures()->all_npcs() ) {
+            if( &guy == immune || guy.posz() != p.z() ||
+                ( ( guy.world() != nullptr && guy.world()->controls() != nullptr ?
+                    guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) &&
+                  guy.has_trait( trait_LEG_TENT_BRACE ) &&
+                  ccb::domains::character::is_barefoot( guy ) ) ) {
+                continue;
+            }
+            if( rl_dist( guy.pos_bub(), p ) <= radius ) {
+                ccb::sim::messages::push( &rt, _( "%s is caught in the shockwave!" ), guy.get_name() );
+                ccb::domains::game::knockback( rt, p, guy.pos_bub(), force, stun, dam_mult );
+            }
         }
     }
-    // TODO: combine the two loops and the case for avatar using all_creatures()
-    for( npc &guy : g->all_npcs() ) {
-        if( &guy == immune || guy.posz() != p.z() ||
-            ( ( guy.world() != nullptr && guy.world()->controls() != nullptr ?
-                guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) &&
-              guy.has_trait( trait_LEG_TENT_BRACE ) &&
-              ccb::domains::character::is_barefoot( guy ) ) ) {
-            continue;
-        }
-        if( rl_dist( guy.pos_bub(), p ) <= radius ) {
-            ccb::sim::messages::push( guy.world(),  _( "%s is caught in the shockwave!" ), guy.get_name() );
-            g->knockback( p, guy.pos_bub(), force, stun, dam_mult );
-        }
-    }
-    Character &player_character = g->runtime().player();
+    Character &player_character = rt.player();
     if( rl_dist( player_character.pos_bub(), p ) <= radius && &player_character != immune &&
         ( !player_character.has_trait( trait_LEG_TENT_BRACE ) ||
           !ccb::domains::character::is_barefoot( player_character ) ) ) {
-        ccb::sim::messages::push( player_character.world(),  m_bad,
-                                  _( "You're caught in the shockwave!" ) );
-        g->knockback( p, player_character.pos_bub(), force, stun, dam_mult );
+        ccb::sim::messages::push( &rt, m_bad, _( "You're caught in the shockwave!" ) );
+        ccb::domains::game::knockback( rt, p, player_character.pos_bub(), force, stun, dam_mult );
     }
 }
 
@@ -835,7 +841,9 @@ static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &cr
                     here.spawn_item( p, ammodef.first, 1, ammodef.second, calendar::now( here.world() ) );
                 }
             }
-            g->remove_zombie( critter );
+            if( here.world() != nullptr && here.world()->creatures() != nullptr ) {
+                here.world()->creatures()->remove( critter );
+            }
         } else {
             if( sight ) {
                 ccb::sim::messages::push( here.world(),  _( "The EMP blast fries the %s!" ), critter.name() );
@@ -915,8 +923,8 @@ static void emp_affect_character( Character &affected )
                 continue;
             }
             item &electronic_item = *it.get_item();
-            if( options_manager::get_option<bool>( ( affected.world() != nullptr ? affected.world()->options()
-                    : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "GAME_EMP" ) ) {
+            if( options_manager::get_option<bool>( affected.world() != nullptr ? affected.world()->options()
+                    : nullptr, "GAME_EMP" ) ) {
                 ccb::domains::items::set_fault( electronic_item, fault_emp_reboot );
             } else {
                 ccb::domains::items::set_random_fault_of_type( electronic_item, "shorted" );
@@ -927,8 +935,8 @@ static void emp_affect_character( Character &affected )
 
 void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
 {
-    map &here = g->runtime().current_map();
-    Character &player_character = g->runtime().player();
+    map &here = rt.current_map();
+    Character &player_character = rt.player();
     const bool sight = player_character.sees( here, p );
     if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
         if( sight ) {
@@ -972,7 +980,7 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
                 ccb::sim::messages::push( &rt,  _( "The EMP blast fries the %s!" ), it.tname() );
             }
             it.deactivate();
-            item_location loc = item_location( map_cursor( p ), &it );
+            item_location loc = item_location( map_cursor( here, p ), &it );
             if( options_manager::get_option<bool>( rt.options(),  "GAME_EMP" ) ) {
                 ccb::domains::items::set_fault( it, fault_emp_reboot, true, nullptr );
             } else {
@@ -991,15 +999,15 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
         ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 }
-void resonance_cascade( const tripoint_bub_ms &p )
+void resonance_cascade( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
 {
-    Character &player_character = g->runtime().player();
+    Character &player_character = rt.player();
     const time_duration maxglow = time_duration::from_turns( 100 - 5 * trig_dist( p,
                                   player_character.pos_bub() ) );
     if( maxglow > 0_turns ) {
         const time_duration minglow = std::max( 0_turns, time_duration::from_turns( 60 - 5 * trig_dist( p,
                                                 player_character.pos_bub() ) ) );
-        player_character.add_effect( effect_teleglow, ccb::sim::random::range( player_character.world(),
+        player_character.add_effect( effect_teleglow, ccb::sim::random::range( &rt,
                                      minglow, maxglow ) * 100 );
     }
     int startx = p.x() < 8 ? 0 : p.x() - 8;
@@ -1007,13 +1015,13 @@ void resonance_cascade( const tripoint_bub_ms &p )
     int starty = p.y() < 8 ? 0 : p.y() - 8;
     int endy = p.y() + 8 >= SEEY * 3 ? SEEY * 3 - 1 : p.y() + 8;
     tripoint_bub_ms dest( startx, starty, p.z() );
-    map &here = g->runtime().current_map();
+    map &here = rt.current_map();
     for( int &i = dest.x(); i <= endx; i++ ) {
         for( int &j = dest.y(); j <= endy; j++ ) {
-            switch( ccb::sim::random::range( player_character.world(),  1, 80 ) ) {
+            switch( ccb::sim::random::range( &rt, 1, 80 ) ) {
                 case 1:
                 case 2:
-                    emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), dest );
+                    emp_blast( rt, dest );
                     break;
                 case 3:
                 case 4:
@@ -1021,7 +1029,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
                     for( int k = i - 1; k <= i + 1; k++ ) {
                         for( int l = j - 1; l <= j + 1; l++ ) {
                             field_type_id type = fd_null;
-                            switch( ccb::sim::random::range( player_character.world(),  1, 7 ) ) {
+                            switch( ccb::sim::random::range( &rt, 1, 7 ) ) {
                                 case 1:
                                     type = fd_blood;
                                     break;
@@ -1040,7 +1048,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
                                     type = fd_nuke_gas;
                                     break;
                             }
-                            if( !ccb::sim::random::chance( player_character.world(),  3 ) ) {
+                            if( !ccb::sim::random::chance( &rt, 3 ) ) {
                                 here.add_field( { k, l, p.z()}, type, 3 );
                             }
                         }
@@ -1062,9 +1070,9 @@ void resonance_cascade( const tripoint_bub_ms &p )
                 case 15: {
                     std::vector<MonsterGroupResult> spawn_details =
                         MonsterGroupManager::GetResultFromGroup( GROUP_NETHER, nullptr, nullptr, false, nullptr, false,
-                                player_character.world() );
+                                &rt );
                     for( const MonsterGroupResult &mgr : spawn_details ) {
-                        g->place_critter_at( mgr.id, dest );
+                        ccb::domains::game::place_critter_at( rt, mgr.id, dest );
                     }
                 }
                 break;
@@ -1074,10 +1082,10 @@ void resonance_cascade( const tripoint_bub_ms &p )
                     ccb::domains::maps::destroy( here,  dest );
                     break;
                 case 19:
-                    explosion( &player_character, dest, ccb::sim::random::range( player_character.world(),  1, 10 ),
-                               ccb::sim::random::range( player_character.world(),  0,
-                                                        1 ) * ccb::sim::random::range( player_character.world(),  0, 6 ),
-                               ccb::sim::random::chance( player_character.world(),  4 ) );
+                    explosion( &player_character, &here, dest, ccb::sim::random::range( &rt, 1, 10 ),
+                               ccb::sim::random::range( &rt, 0,
+                                                        1 ) * ccb::sim::random::range( &rt, 0, 6 ),
+                               ccb::sim::random::chance( &rt, 4 ) );
                     break;
                 default:
                     break;
@@ -1086,7 +1094,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
     }
 }
 
-void process_explosions()
+void process_explosions( ccb::sim::WorldRuntime &rt )
 {
     if( _explosions.empty() ) {
         return;
@@ -1105,42 +1113,50 @@ void process_explosions()
 
     for( const queued_explosion &ex : explosions_copy ) {
         const int safe_range = ex.data.safe_range();
-        map &cur_map = g->runtime().current_map();
-        map &primary = *resolve_bubble_map( &cur_map );
-        const auto &session = g->multiplayer_session();
+        map &cur_map = rt.current_map();
+        map *primary_ptr = resolve_bubble_map( &cur_map );
+        map &primary = primary_ptr != nullptr ? *primary_ptr : cur_map;
+        const auto *session = rt.multiplayer_session();
         const tripoint_abs_sm center = project_to<coords::sm>( ex.pos );
-        map &terrain = session.has_regions() ? session.map_for( primary, center ) : primary;
+        map &terrain = ( session != nullptr && session->has_regions() )
+                       ? session->map_for( primary, center ) : primary;
         const tripoint_bub_ms local = terrain.get_bub( ex.pos );
 
         if( local.x() - safe_range < 0 || local.x() + safe_range > MAPSIZE_X ||
             local.y() - safe_range < 0 || local.y() + safe_range > MAPSIZE_Y ) {
             map m;
-            m.bind_world( primary.world() ? primary.world() : &g->runtime() );
+            m.bind_world( primary.world() ? primary.world() : &rt );
             const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
             // Create a map centered around the explosion point to allow an explosion with a radius of up to 5 submaps
             // to be created without being cut off by the map's boundary. That also means there is no need for the map
             // to actually overlap the reality bubble, so a large explosion can be detonated without blowing up the PC
             // or have a vehicle run into a crater suddenly appearing just in front of it.
-            const bool regional = session.has_regions();
+            const bool regional = session != nullptr && session->has_regions();
             std::optional<map_simulation_regions> loaded;
             if( regional ) {
-                loaded.emplace( session.simulation_regions( primary ) );
+                loaded.emplace( session->simulation_regions( primary ) );
             }
             {
                 const restore_on_out_of_scope restore_processing( process_explosions_in_progress );
                 process_explosions_in_progress = true;
                 m.load( origin, true, false, loaded ? &*loaded : nullptr );
-                const swap_map context( m );
+                std::optional<swap_map> context;
+                if( rt.active_map_context() != nullptr ) {
+                    context.emplace( *rt.active_map_context(), m );
+                }
                 m.spawn_monsters( true, true );
-                g->load_npcs( &m );
+                ccb::domains::game::load_npcs( rt, &m );
             }
-            const swap_map context( m );
+            std::optional<swap_map> context;
+            if( rt.active_map_context() != nullptr ) {
+                context.emplace( *rt.active_map_context(), m );
+            }
             _make_explosion( &m, ex.source.get(), m.get_bub( ex.pos ), ex.data );
             ccb::domains::maps::process_falling( m );
         } else {
             std::optional<swap_map> context;
-            if( &cur_map != &terrain ) {
-                context.emplace( terrain );
+            if( &cur_map != &terrain && rt.active_map_context() != nullptr ) {
+                context.emplace( *rt.active_map_context(), terrain );
             }
             _make_explosion( &terrain, ex.source.get(), local, ex.data );
         }
@@ -1279,6 +1295,55 @@ void draw_custom_explosion(
     }
     params.arc_degrees = arc_degrees;
     ccb::sim::session::draw_custom_explosion( params );
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler entry points.
+void explosion( const Creature *source, const tripoint_bub_ms &p, float power, float factor,
+                bool fire, int casing_mass, float frag_mass )
+{
+    explosion( source, g != nullptr ? &g->runtime().current_map() : nullptr, p, power, factor,
+               fire, casing_mass, frag_mass );
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 3-arg explosion_handler::explosion().
+void explosion( const Creature *source, const tripoint_bub_ms &p, const explosion_data &ex )
+{
+    if( g != nullptr ) {
+        explosion( source, &g->runtime().current_map(), p, ex );
+    }
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::flashbang().
+void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radius )
+{
+    if( g != nullptr ) {
+        flashbang( g->runtime(), p, immune, radius );
+    }
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::shockwave().
+void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int dam_mult,
+                const Creature *immune )
+{
+    if( g != nullptr ) {
+        shockwave( g->runtime(), p, radius, force, stun, dam_mult, immune );
+    }
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::resonance_cascade().
+void resonance_cascade( const tripoint_bub_ms &p )
+{
+    if( g != nullptr ) {
+        resonance_cascade( g->runtime(), p );
+    }
+}
+
+// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::process_explosions().
+void process_explosions()
+{
+    if( g != nullptr ) {
+        process_explosions( g->runtime() );
+    }
 }
 
 } // namespace explosion_handler

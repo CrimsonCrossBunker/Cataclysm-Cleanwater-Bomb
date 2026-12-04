@@ -571,8 +571,9 @@ void ccb::domains::character::update_type_of_scent( Character &char_self,  bool 
         }
     }
 
-    if( !init && new_scent != ccb::domains::character::get_type_of_scent( char_self ) ) {
-        ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).scent() ).reset();
+    if( !init && new_scent != ccb::domains::character::get_type_of_scent( char_self ) &&
+        char_self.world() != nullptr && char_self.world()->scent() != nullptr ) {
+        char_self.world()->scent()->reset();
     }
     ccb::domains::character::set_type_of_scent( char_self,  new_scent );
 }
@@ -584,7 +585,9 @@ void ccb::domains::character::update_type_of_scent( Character &char_self,  const
     if( mut_scent ) {
         if( gain && mut_scent.value() != ccb::domains::character::get_type_of_scent( char_self ) ) {
             ccb::domains::character::set_type_of_scent( char_self,  mut_scent.value() );
-            ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).scent() ).reset();
+            if( char_self.world() != nullptr && char_self.world()->scent() != nullptr ) {
+                char_self.world()->scent()->reset();
+            }
         } else {
             ccb::domains::character::update_type_of_scent( char_self );
         }

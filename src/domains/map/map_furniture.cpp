@@ -3,7 +3,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "rng.h"
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
@@ -41,9 +40,8 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
         debugmsg( "map::furn_set %s out of bounds", p.to_string() );
         return false;
     }
-    if( avoid_creatures ) {
-        Creature *c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
-                          get_abs( p ), true );
+    if( avoid_creatures && world() != nullptr && world()->creatures() != nullptr ) {
+        Creature *c = world()->creatures()->creature_at( get_abs( p ), true );
         if( c ) {
             return false;
         }
@@ -97,9 +95,8 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     // A removed/replaced cell is no longer the held object, even if a later
     // operation puts the same furniture type back. Native dragging explicitly
     // transfers only its operator's hold to the destination after the move.
-    map &main_map = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                    world()->current_map() : g->runtime().current_map();
-    if( !cache_state_.mapgen_in_progress && this == &main_map ) {
+    if( !cache_state_.mapgen_in_progress && world() != nullptr &&
+        world()->active_map_context() != nullptr && this == &world()->current_map() ) {
         const auto invalidate = [&]( Character & who ) {
             if( who.get_grab_type() != object_type::FURNITURE ) {
                 return;
@@ -110,14 +107,19 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
                 who.grab( object_type::NONE );
             }
         };
-        invalidate( world() != nullptr ? world()->u() : g->runtime().u() );
-        for( npc &who : g->all_npcs() ) {
-            invalidate( who );
+        if( avatar *const u = world()->primary_avatar() ) {
+            invalidate( *u );
+        }
+        if( creature_tracker *const creatures = world()->creatures() ) {
+            for( npc &who : creatures->all_npcs() ) {
+                invalidate( who );
+            }
         }
     }
     // If a creature was crushed under a rubble -> free it
-    if( old_id == furn_f_rubble && new_target_furniture == furn_str_id::NULL_ID() ) {
-        Creature *c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at( p );
+    if( old_id == furn_f_rubble && new_target_furniture == furn_str_id::NULL_ID() &&
+        world() != nullptr && world()->creatures() != nullptr ) {
+        Creature *c = world()->creatures()->creature_at( p );
         if( c ) {
             c->remove_effect( effect_crushed );
         }
@@ -126,14 +128,17 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     const tripoint_bub_ms & local ) {
         ccb::domains::maps::refresh_furniture_cache( view,  local, old_f, new_f );
     } );
-    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
-    if( player_character.sees( *this, p ) ) {
-        player_character.memorize_clear_decoration( get_abs( p ), "f_" );
+    if( avatar *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
+        if( player_character->sees( *this, p ) ) {
+            player_character->memorize_clear_decoration( get_abs( p ), "f_" );
+        }
     }
     if( ( old_f.movecost < 0 ) != ( new_f.movecost < 0 ) ||
         old_f.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
         new_f.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
-        ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).invalidate_reachability_cache();
+        if( world() != nullptr && world()->creatures() != nullptr ) {
+            world()->creatures()->invalidate_reachability_cache();
+        }
     }
     ccb::domains::maps::support_dirty( *this,  p );
     ccb::domains::maps::support_dirty( *this,  p + tripoint::above );

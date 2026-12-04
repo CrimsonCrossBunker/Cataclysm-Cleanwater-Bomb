@@ -22,6 +22,7 @@
 #include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "effect_source.h"
 #include "enums.h"
 #include "explosion.h"
@@ -875,7 +876,7 @@ void ccb::domains::vehicles::kinematics::turn( vehicle &veh_self,  units::angle 
     }
     if( veh_self.velocity < 0 &&
         !options_manager::get_option<bool>( veh_self.world() != nullptr ? veh_self.world()->options() :
-                                            ( g != nullptr ? g->runtime().options() : nullptr ),  "REVERSE_STEERING" ) ) {
+                                            nullptr, "REVERSE_STEERING" ) ) {
         deg = -deg;
     }
     veh_self.last_turn = deg;
@@ -1055,8 +1056,8 @@ void push_swimmable_critter_aside( vehicle &veh, map &here, int part, int coll_v
     const std::set<tripoint_abs_ms> &cur_points = veh.get_points( true );
     // push the animal out of way until it's no longer in our vehicle and not in
     // anyone else's position
-    while( ( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at(
-               end_pos, true ) ||
+    const creature_tracker *creatures = here.world() != nullptr ? here.world()->creatures() : nullptr;
+    while( ( creatures != nullptr && creatures->creature_at( end_pos, true ) ) ||
            cur_points.find( end_pos ) != cur_points.end() ||
            projected_points.find( end_pos ) != projected_points.end() ) {
         start_pos = end_pos;
@@ -1214,7 +1215,10 @@ bool resolve_body_collision_step( vehicle &veh, const tripoint_abs_ms &p, bool v
             // we're moving backwards and have to adjust the angle accordingly.
             const units::angle angle_sum =
                 angle + veh.move.dir() + ( vel2_a > 0 ? 0_degrees : 180_degrees );
-            g->fling_creature( critter, angle_sum, push_force );
+            ccb::sim::WorldRuntime *wr = driver != nullptr ? driver->world() : veh.world();
+            if( wr != nullptr ) {
+                ccb::domains::game::fling_creature( *wr, critter, angle_sum, push_force );
+            }
         } else if( std::fabs( vel2_a ) > std::fabs( vel2 ) ) {
             vel2 = vel2_a;
         } else {
@@ -1408,8 +1412,9 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
     // Vertical collisions need to be handled differently
     // All collisions have to be either fully vertical or fully horizontal for now
     const bool vert_coll = bash_floor || p.z() != abs_part_pos( part ).z();
-    Creature *critter = ( here.world() != nullptr ? here.world() :
-                          &g->runtime() )->creatures()->creature_at( p, true );
+    Creature *critter = ( here.world() != nullptr && here.world()->creatures() != nullptr )
+                        ? here.world()->creatures()->creature_at( p, true )
+                        : nullptr;
     Character *ph = dynamic_cast<Character *>( critter );
 
     Character *driver = get_driver( here );
@@ -1635,9 +1640,10 @@ void ccb::domains::vehicles::collision::damage_wheel_on_item( const vehicle &veh
 
     if( chance_to_damage > 0.0 && chance_to_damage >= rng_float( veh_self.world(),  0.0, 1.0 ) ) {
         apply_wheel_faults( vp_wheel, messages, veh_self.world() );
-        map &here = ( veh_self.world() != nullptr && veh_self.world()->active_map_context() != nullptr ) ?
-                    veh_self.world()->current_map() : g->runtime().current_map();
-        ccb::domains::vehicles::kinematics::refresh_pivot( veh_self,  here );
+        if( veh_self.world() != nullptr && veh_self.world()->active_map_context() != nullptr ) {
+            map &here = veh_self.world()->current_map();
+            ccb::domains::vehicles::kinematics::refresh_pivot( veh_self, here );
+        }
         return;
     }
 }
@@ -1663,8 +1669,12 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
         return;
     }
 
-    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                    ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                       ( here != nullptr ? here->world() : nullptr );
+    if( wr == nullptr || here == nullptr ) {
+        return;
+    }
+    Character &player_character = wr->player();
     const Character *driver = veh_self.get_driver( *here );
     const bool seen = player_character.sees( *here, p );
     const bool known = tr.can_see( p, player_character );
@@ -1686,7 +1696,7 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
                            veh_data.sound_type, veh_data.sound_variant );
         }
         if( veh_data.do_explosion ) {
-            explosion_handler::explosion( driver, p, veh_data.damage, 0.5f, false, veh_data.shrapnel );
+            explosion_handler::explosion( driver, here, p, veh_data.damage, 0.5f, false, veh_data.shrapnel );
             // Don't damage wheels with very high durability, such as roller drums or rail wheels
         } else if( damage_done ) {
             // Hit the wheel directly since it ran right over the trap.
@@ -1788,8 +1798,7 @@ bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_
     }
     int count = 0;
     int air_count = 0;
-    creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
-                                     &g->runtime() )->creatures();
+    const creature_tracker *creatures = here.world() != nullptr ? here.world()->creatures() : nullptr;
     for( const tripoint_abs_ms &pt : veh_self.get_points( true ) ) {
         const tripoint_bub_ms pos = here.get_bub( pt );
         tripoint_bub_ms below( pos + tripoint::below );
@@ -1798,7 +1807,8 @@ bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_
             return false;
         }
         const optional_vpart_position ovp = here.veh_at( below );
-        if( ccb::domains::maps::impassable_ter_furn( here,  below ) || ovp || creatures.creature_at( below ) ) {
+        if( ccb::domains::maps::impassable_ter_furn( here,  below ) || ovp ||
+            ( creatures != nullptr && creatures->creature_at( below ) ) ) {
             p.add_msg_if_player( m_bad,
                                  _( "It would be unsafe to try and land when there are obstacles below you." ) );
             return false;
@@ -1829,8 +1839,7 @@ bool ccb::domains::vehicles::kinematics::check_heli_ascend( const vehicle &veh_s
     if( veh_self.sm_pos.z() + 1 >= OVERMAP_HEIGHT ) {
         return false; // don't allow trying to ascend to max zlevel
     }
-    creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
-                                     &g->runtime() )->creatures();
+    const creature_tracker *creatures = here.world() != nullptr ? here.world()->creatures() : nullptr;
     for( const tripoint_abs_ms &pt : veh_self.get_points( true ) ) {
         const tripoint_bub_ms pos = here.get_bub( pt );
         const tripoint_bub_ms above( pos + tripoint::above );
@@ -1838,7 +1847,7 @@ bool ccb::domains::vehicles::kinematics::check_heli_ascend( const vehicle &veh_s
             here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, pos ) ||
             ccb::domains::maps::impassable_ter_furn( here,  above ) ||
             here.veh_at( above ) ||
-            creatures.creature_at( above ) ) {
+            ( creatures != nullptr && creatures->creature_at( above ) ) ) {
             p.add_msg_if_player( m_bad,
                                  _( "It would be unsafe to try and ascend when there are obstacles above you." ) );
             return false;
@@ -2554,8 +2563,10 @@ bool ccb::domains::vehicles::topology::level_vehicle( vehicle &veh_self,  map &h
 
 void ccb::domains::vehicles::kinematics::check_falling_or_floating( vehicle &veh_self )
 {
-    map &here = ( veh_self.world() != nullptr && veh_self.world()->active_map_context() != nullptr ) ?
-                veh_self.world()->current_map() : g->runtime().current_map();
+    if( veh_self.world() == nullptr || veh_self.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = veh_self.world()->current_map();
 
     // Buoyancy needs no engine, but rotor lift requires a running, fueled engine.
     const bool has_lift = veh_self.is_airship( here ) || ( veh_self.engine_on && veh_self.is_rotorcraft( here ) );
@@ -2776,8 +2787,8 @@ float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle 
 units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, const int velocity_before,
                                  const units::angle &direction )
 {
-    map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
-                map_self.world()->current_map() : g->runtime().current_map();
+    map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr )
+                ? map_self.world()->current_map() : map_self;
     const int d_vel = std::abs( veh.velocity - velocity_before ) / 100;
 
     std::vector<rider_data> riders = veh.get_riders();
@@ -2880,8 +2891,12 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
                                         rider->disp_name(), veh.name );
             }
             ///\EFFECT_STR reduces distance thrown from seat in a vehicle impact
-            g->fling_creature( rider, direction + rng_float( here.world(),  -30_degrees, 30_degrees ),
-                               std::max( 10, d_vel - move_resist / 100 ) );
+            ccb::sim::WorldRuntime *wr = here.world() != nullptr ? here.world() : map_self.world();
+            if( wr != nullptr ) {
+                ccb::domains::game::fling_creature( *wr, rider,
+                        direction + rng_float( wr, -30_degrees, 30_degrees ),
+                        std::max( 10, d_vel - move_resist / 100 ) );
+            }
         }
     }
 

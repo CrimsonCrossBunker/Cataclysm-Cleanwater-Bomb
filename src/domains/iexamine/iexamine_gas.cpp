@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -143,7 +144,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -173,7 +174,8 @@ static int getNearPumpCount( map &here, const tripoint_bub_ms &p,
     return result;
 }
 
-std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( const tripoint_bub_ms &center,
+std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( map &here,
+        const tripoint_bub_ms &center,
         int &fuel_units,
         fuel_station_fuel_type &fuel_type )
 {
@@ -181,7 +183,6 @@ std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( const tripoint_bu
     int distance = INT_MAX;
     fuel_units = 0;
 
-    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( center, SEEX * 2 ) ) {
 
         const furn_id &check_for_fuel_tank = here.furn( tmp );
@@ -212,6 +213,14 @@ std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( const tripoint_bu
     return tank_loc;
 }
 
+std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( const tripoint_bub_ms &center,
+        int &fuel_units,
+        fuel_station_fuel_type &fuel_type )
+{
+    return getNearFilledGasTank( g->runtime().current_map(), center, fuel_units, // STEP3-LEGACY-WRAPPER
+                                 fuel_type ); // STEP3-LEGACY-WRAPPER
+}
+
 static int getGasDiscountCardQuality( const item &it )
 {
     for( const flag_id &tag : it.type->get_flags() ) {
@@ -239,9 +248,9 @@ static int findBestGasDiscount( Character &you )
     return discount;
 }
 
-static std::string str_to_illiterate_str( std::string s )
+static std::string str_to_illiterate_str( const Character &you, std::string s )
 {
-    if( !g->runtime().player().has_trait( trait_ILLITERATE ) ) {
+    if( !you.has_trait( trait_ILLITERATE ) ) {
         return s;
     } else {
         for( char &i : s ) {
@@ -258,16 +267,16 @@ static std::string str_to_illiterate_str( std::string s )
     }
 }
 
-static std::string getGasDiscountName( int discount )
+static std::string getGasDiscountName( const Character &you, int discount )
 {
     if( discount == 3 ) {
-        return str_to_illiterate_str( _( "Platinum member" ) );
+        return str_to_illiterate_str( you, _( "Platinum member" ) );
     } else if( discount == 2 ) {
-        return str_to_illiterate_str( _( "Gold member" ) );
+        return str_to_illiterate_str( you, _( "Gold member" ) );
     } else if( discount == 1 ) {
-        return str_to_illiterate_str( _( "Silver member" ) );
+        return str_to_illiterate_str( you, _( "Silver member" ) );
     } else {
-        return str_to_illiterate_str( _( "Beloved customer" ) );
+        return str_to_illiterate_str( you, _( "Beloved customer" ) );
     }
 }
 
@@ -282,10 +291,10 @@ static int getGasPricePerLiter( int discount )
     }
 }
 
-std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const tripoint_bub_ms &p, int number )
+std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const map &here,
+        const tripoint_bub_ms &p, int number )
 {
     int k = 0;
-    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 12 ) ) {
         const ter_id &t = here.ter( tmp );
         if( ( t == ter_t_gas_pump || t == ter_t_gas_pump_a
@@ -296,9 +305,14 @@ std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const tripoint_bub_
     return std::nullopt;
 }
 
-bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units )
+std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const tripoint_bub_ms &p, int number )
 {
-    map &here = g->runtime().current_map();
+    return getGasPumpByNumber( g->runtime().current_map(), p, number ); // STEP3-LEGACY-WRAPPER
+}
+
+bool iexamine::toPumpFuel( map &here, const tripoint_bub_ms &src, const tripoint_bub_ms &dst,
+                           int units )
+{
     map_stack items = here.i_at( src );
     for( auto item_it = items.begin(); item_it != items.end(); ++item_it ) {
         if( item_it->made_of( phase_id::LIQUID ) ) {
@@ -321,6 +335,11 @@ bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &ds
     }
 
     return false;
+}
+
+bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units )
+{
+    return toPumpFuel( g->runtime().current_map(), src, dst, units ); // STEP3-LEGACY-WRAPPER
 }
 
 static int fromPumpFuel( map &here, const tripoint_bub_ms &dst, const tripoint_bub_ms &src )
@@ -378,10 +397,11 @@ static void turnOnSelectedPump( map &here, const tripoint_bub_ms &p, int number,
 namespace
 {
 
-void pay_gas_choose_pump( map &here, const tripoint_bub_ms &examp, const int pumpCount,
-                          fuel_station_fuel_type &fuelType, const std::string &fuelTypeStr )
+void pay_gas_choose_pump( const Character &you, map &here, const tripoint_bub_ms &examp,
+                          const int pumpCount, fuel_station_fuel_type &fuelType,
+                          const std::string &fuelTypeStr )
 {
-    const std::string pump_title = str_to_illiterate_str(
+    const std::string pump_title = str_to_illiterate_str( you,
                                        string_format( _( "Please choose %s pump:" ), fuelTypeStr ) );
     std::vector<ccb::sim::prompts::PromptMenuOption> pump_options;
     std::vector<ccb::protocol::world_coord> pumps;
@@ -390,9 +410,10 @@ void pay_gas_choose_pump( map &here, const tripoint_bub_ms &examp, const int pum
     for( int i = 0; i < pumpCount; i++ ) {
         pump_options.emplace_back(
             i, string_format( "pump_%d", i + 1 ),
-            str_to_illiterate_str( _( "Pump " ) ) + std::to_string( i + 1 ),
+            str_to_illiterate_str( you, _( "Pump " ) ) + std::to_string( i + 1 ),
             true );
-        const tripoint_bub_ms pump_pos = iexamine::getGasPumpByNumber( examp, i ).value_or( examp );
+        const tripoint_bub_ms pump_pos =
+            iexamine::getGasPumpByNumber( here, examp, i ).value_or( examp );
         pumps.push_back( { pump_pos.x(), pump_pos.y(), pump_pos.z() } );
     }
     ccb::sim::prompts::PromptMenuConfig pump_cfg;
@@ -408,12 +429,13 @@ void pay_gas_choose_pump( map &here, const tripoint_bub_ms &examp, const int pum
     turnOnSelectedPump( here, examp, uistate.ags_pay_gas_selected_pump, fuelType );
 }
 
-void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripoint_bub_ms &pTank,
+void pay_gas_buy_fuel( Character &you, map &here, const tripoint_bub_ms &examp,
+                       const tripoint_bub_ms &pTank,
                        const int tankUnits, const int pricePerUnit, const std::string &fuelTypeStr )
 {
     int money = you.charges_of( itype_cash_card );
     if( money < pricePerUnit ) {
-        const std::string msg = str_to_illiterate_str(
+        const std::string msg = str_to_illiterate_str( you,
                                     _( "Not enough money, please refill your cash card." ) );
         ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_not_enough_money", msg );
         return;
@@ -421,7 +443,7 @@ void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripo
     const int maximum_liters = std::min( money / pricePerUnit, tankUnits / 1000 );
     int liters = maximum_liters;
     const std::string liters_prompt = string_format(
-                                          str_to_illiterate_str( _( "How many liters of %s to buy?  Max: %d L." ) ).c_str(),
+                                          str_to_illiterate_str( you, _( "How many liters of %s to buy?  Max: %d L." ) ).c_str(),
                                           fuelTypeStr, maximum_liters );
     const std::optional<int> got_liters =
         ccb::sim::prompts::prompt_iexamine_query_int(
@@ -431,9 +453,9 @@ void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripo
     }
     liters = clamp( *got_liters, 0, maximum_liters );
 
-    const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( examp,
+    const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( here, examp,
             uistate.ags_pay_gas_selected_pump );
-    if( !pGasPump || !iexamine::toPumpFuel( pTank, *pGasPump, liters * 1000 ) ) {
+    if( !pGasPump || !iexamine::toPumpFuel( here, pTank, *pGasPump, liters * 1000 ) ) {
         return;
     }
     sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
@@ -446,7 +468,7 @@ void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripo
     you.mod_moves( -to_moves<int>( 5_seconds ) );
 }
 
-void pay_gas_refund_fuel( Character &you, const tripoint_bub_ms &examp,
+void pay_gas_refund_fuel( Character &you, const map &here, const tripoint_bub_ms &examp,
                           const tripoint_bub_ms &pTank )
 {
     std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( you,
@@ -456,7 +478,7 @@ void pay_gas_refund_fuel( Character &you, const tripoint_bub_ms &examp,
             "iexamine::pay_gas_no_card", _( "You do not have a cash card to refund money!" ) );
         return;
     }
-    const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( examp,
+    const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( here, examp,
             uistate.ags_pay_gas_selected_pump );
     const int amount_fuel = pGasPump ? fromPumpFuel( target_map( you ), pTank, *pGasPump ) : -1;
     if( amount_fuel < 0 ) {
@@ -509,23 +531,26 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
     if( pumpCount == 0 ) {
         ccb::sim::prompts::notify_iexamine_popup(
             "iexamine::pay_gas_no_pumps",
-            str_to_illiterate_str( string_format( _( "Failure!  No %s pumps found!" ), fuelTypeStr ) ) );
+            str_to_illiterate_str( you, string_format( _( "Failure!  No %s pumps found!" ),
+                                   fuelTypeStr ) ) );
         return;
     }
 
     int tankUnits;
-    const std::optional<tripoint_bub_ms> pTank_ = getNearFilledGasTank( examp, tankUnits, fuelType );
+    const std::optional<tripoint_bub_ms> pTank_ = getNearFilledGasTank( here, examp, tankUnits,
+            fuelType );
     if( !pTank_ ) {
         ccb::sim::prompts::notify_iexamine_popup(
             "iexamine::pay_gas_no_tank",
-            str_to_illiterate_str( string_format( _( "Failure!  No %s tank found!" ), fuelTypeStr ) ) );
+            str_to_illiterate_str( you, string_format( _( "Failure!  No %s tank found!" ),
+                                   fuelTypeStr ) ) );
         return;
     }
     const tripoint_bub_ms pTank = *pTank_;
     if( tankUnits == 0 ) {
         ccb::sim::prompts::notify_iexamine_popup(
             "iexamine::pay_gas_empty",
-            str_to_illiterate_str( string_format(
+            str_to_illiterate_str( you, string_format(
                                        _( "This station is out of %s.  We apologize for the inconvenience." ),
                                        fuelTypeStr ) ) );
         return;
@@ -536,43 +561,47 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
     }
 
     const int discount = findBestGasDiscount( you );
-    const std::string discountName = getGasDiscountName( discount );
+    const std::string discountName = getGasDiscountName( you, discount );
     const int pricePerUnit = getGasPricePerLiter( discount );
 
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.emplace_back( 0, "info_header", str_to_illiterate_str( _( "What would you like to do?" ) ),
+    options.emplace_back( 0, "info_header", str_to_illiterate_str( you,
+                          _( "What would you like to do?" ) ),
                           false, -1 );
     options.emplace_back( buy_gas, "buy_gas",
-                          str_to_illiterate_str( string_format( _( "Buy %s." ), fuelTypeStr ) ), true, 'b' );
-    options.emplace_back( refund, "refund", str_to_illiterate_str( _( "Refund cash." ) ), true, 'r' );
+                          str_to_illiterate_str( you, string_format( _( "Buy %s." ), fuelTypeStr ) ),
+                          true, 'b' );
+    options.emplace_back( refund, "refund", str_to_illiterate_str( you, _( "Refund cash." ) ),
+                          true, 'r' );
     options.emplace_back( 0, "info_pump",
-                          str_to_illiterate_str( string_format( _( "Current %s pump: " ), fuelTypeStr ) +
+                          str_to_illiterate_str( you, string_format( _( "Current %s pump: " ), fuelTypeStr ) +
                                   std::to_string( uistate.ags_pay_gas_selected_pump + 1 ) ), false, -1 );
     options.emplace_back( choose_pump, "choose_pump",
-                          str_to_illiterate_str( string_format( _( "Choose a %s pump." ), fuelTypeStr ) ),
+                          str_to_illiterate_str( you, string_format( _( "Choose a %s pump." ), fuelTypeStr ) ),
                           true, 'p' );
     options.emplace_back( 0, "info_discount",
-                          str_to_illiterate_str( _( "Your discount: " ) ) + discountName, false, -1 );
+                          str_to_illiterate_str( you, _( "Your discount: " ) ) + discountName, false, -1 );
     options.emplace_back( 0, "info_price",
-                          string_format( str_to_illiterate_str( _( "Your price per %s unit: " ) ), fuelTypeStr ) +
+                          string_format( str_to_illiterate_str( you, _( "Your price per %s unit: " ) ),
+                                         fuelTypeStr ) +
                           format_money( pricePerUnit ), false, -1 );
     if( can_hack( you ) ) {
         options.emplace_back( hack, "hack", _( "Hack console." ), true, 'h' );
     }
 
     ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = str_to_illiterate_str( _( "Welcome to AutoGas!" ) );
+    menu_cfg.text = str_to_illiterate_str( you, _( "Welcome to AutoGas!" ) );
     menu_cfg.initial_selected = 1;
     const int choice = ccb::sim::prompts::choose_iexamine_menu(
                            "iexamine::pay_gas", menu_cfg, options );
 
     if( choose_pump == choice ) {
-        pay_gas_choose_pump( here, examp, pumpCount, fuelType, fuelTypeStr );
+        pay_gas_choose_pump( you, here, examp, pumpCount, fuelType, fuelTypeStr );
     } else if( buy_gas == choice ) {
-        pay_gas_buy_fuel( you, examp, pTank, tankUnits, pricePerUnit, fuelTypeStr );
+        pay_gas_buy_fuel( you, here, examp, pTank, tankUnits, pricePerUnit, fuelTypeStr );
     } else if( hack == choice ) {
         try_start_hacking( you, examp );
     } else if( refund == choice ) {
-        pay_gas_refund_fuel( you, examp, pTank );
+        pay_gas_refund_fuel( you, here, examp, pTank );
     }
 }

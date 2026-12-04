@@ -2,6 +2,8 @@
 
 #include <vector>
 
+#include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -88,9 +90,11 @@ void talker_monster::remove_effect( const efftype_id &old_effect, const std::str
 {
     bodypart_id target_part;
     if( "RANDOM" == bp ) {
-        target_part = ( ( me_mon != nullptr &&
-                          me_mon->world() != nullptr ) ? me_mon->world()->player() : g->runtime().player() ).random_body_part(
-                          true );
+        const ccb::sim::WorldRuntime *const wr = me_mon != nullptr ? me_mon->world() : nullptr;
+        if( wr == nullptr || wr->primary_character() == nullptr ) {
+            return;
+        }
+        target_part = wr->player().random_body_part( true );
     } else {
         target_part = bodypart_str_id( bp );
     }
@@ -194,10 +198,9 @@ int talker_monster_const::get_grab_strength() const
 
 bool talker_monster_const::can_see_location( const tripoint_bub_ms &pos ) const
 {
-    const map &here = ( me_mon_const->world() != nullptr &&
-                        me_mon_const->world()->active_map_context() != nullptr )
-                      ? me_mon_const->world()->current_map()
-                      : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = me_mon_const != nullptr ? me_mon_const->world() : nullptr;
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
 
     return me_mon_const->sees( here, pos );
 }

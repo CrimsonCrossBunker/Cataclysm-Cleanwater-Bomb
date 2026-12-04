@@ -289,7 +289,9 @@ std::optional<int> inscribe_actor::use( Character *p, item &it, map *here,
     item_location loc;
     ccb::sim::prompts::inv_titled_menu_into( ( ( p != nullptr &&
             p->world() != nullptr ) ? p->world()->u() : ( ( here != nullptr &&
-                    here->world() != nullptr ) ? here->world()->u() : g->runtime().u() ) ),
+                    here->world() != nullptr ) ? here->world()->u() :
+                    // WAVE2-CROSS-SHARD
+                    g->runtime().u() ) ),
             _( "Inscribe which item?" ), {}, loc );
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "Never mind." ) );
@@ -330,6 +332,7 @@ void learn_spell_actor::info( const item &, std::vector<iteminfo> &dump ) const
     }
     dump.emplace_back( "DESCRIPTION", message );
     dump.emplace_back( "DESCRIPTION", _( "Spells Contained:" ) );
+    // WAVE2-CROSS-SHARD
     avatar &pc = g->runtime().u();
     for( const std::string &sp_id_str : spells ) {
         const spell_id sp_id( sp_id_str );

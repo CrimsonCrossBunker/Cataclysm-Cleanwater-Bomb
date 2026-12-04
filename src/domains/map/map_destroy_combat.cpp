@@ -2,7 +2,6 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
@@ -97,9 +96,9 @@ void ccb::domains::maps::batter( map &map_self,  const tripoint_bub_ms &p, int p
 
 void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 {
-    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                       g->runtime() ).creatures() );
-    Character *crushed_player = creatures.creature_at<Character>( map_self.get_abs( p ) );
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    Character *crushed_player = creatures != nullptr ? creatures->creature_at<Character>( map_self.get_abs( p ) ) :
+                                nullptr;
 
     if( crushed_player != nullptr ) {
         bool player_inside = false;
@@ -136,7 +135,8 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
         }
     }
 
-    if( monster *const monhit = creatures.creature_at<monster>( p ) ) {
+    if( monster *const monhit = creatures != nullptr ? creatures->creature_at<monster>( p ) :
+                               nullptr ) {
         // 25 ~= 60 * .45 (torso)
         monhit->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash,
                              ccb::sim::random::range( map_self.world(),  0,
@@ -182,10 +182,8 @@ bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_
             }
         }
         if( dam <= 0 ) {
-            const viewer &player_view = ( map_self.world() != nullptr &&
-                                          map_self.world()->player_view() != nullptr ) ?
-                                        *map_self.world()->player_view() : *g->runtime().player_view();
-            if( player_view.sees( map_self, p ) ) {
+            const viewer *const player_view = map_self.world() != nullptr ? map_self.world()->player_view() : nullptr;
+            if( player_view != nullptr && player_view->sees( map_self, p ) ) {
                 ccb::sim::messages::push( map_self.world(),  _( "The shot is stopped by the %s!" ), data.name() );
             }
         }

@@ -17,6 +17,7 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "hash_utils.h"
+#include "init.h"
 #include "json.h"
 #include "line.h"
 #include "map_iterator.h"
@@ -830,8 +831,10 @@ void place_four_way_highway_layout(
 std::vector<Highway_path> overmap::place_highways(
     const std::vector<const overmap *> &neighbor_overmaps )
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        return {};
+    }
+    overmapbuffer &omb = *world()->overmaps();
     highway_intersection_grid &highway_grid =
         omb.global_state.highway_intersections;
 
@@ -1003,8 +1006,10 @@ void overmap::finalize_highways( std::vector<Highway_path> &paths )
 
 std::optional<std::bitset<HIGHWAY_MAX_CONNECTIONS>> overmap::is_highway_overmap() const
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        return std::nullopt;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     highway_intersection_grid &highway_grid =
         omb.global_state.highway_intersections;
 
@@ -1088,19 +1093,18 @@ std::optional<std::bitset<HIGHWAY_MAX_CONNECTIONS>> overmap::is_highway_overmap(
 
 void highway_intersection_grid::set_options()
 {
-    row_separation = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
-        nullptr ),  "HIGHWAY_GRID_ROW_SEPARATION" );
-    column_separation = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
-        nullptr ),  "HIGHWAY_GRID_COLUMN_SEPARATION" );
-    max_offset_variance = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
-        nullptr ),  "HIGHWAY_GRID_VARIANCE" );
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
+    row_separation = options_manager::get_option<int>( opts, "HIGHWAY_GRID_ROW_SEPARATION" );
+    column_separation = options_manager::get_option<int>( opts, "HIGHWAY_GRID_COLUMN_SEPARATION" );
+    max_offset_variance = options_manager::get_option<int>( opts, "HIGHWAY_GRID_VARIANCE" );
 }
 
 void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node,
         const ccb::sim::WorldRuntime *world )
 {
     const int max_offset_variance = this->max_offset_variance;
-    auto no_lakes = [this]( const point_abs_om & pt ) {
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : world_.get();
+    auto no_lakes = [this, wr]( const point_abs_om & pt ) {
         if( north_america::active() ) {
             const auto cached = om_has_lake_cache.emplace( pt, false );
             if( cached.second ) {
@@ -1108,7 +1112,10 @@ void highway_intersection_grid::generate_offset( overmap_feature_grid_node &node
             }
             return cached.first->second;
         }
-        const region_settings &settings = g->runtime().overmaps()->get_settings(
+        if( wr == nullptr || wr->overmaps() == nullptr ) {
+            return true;
+        }
+        const region_settings &settings = wr->overmaps()->get_settings(
                                               project_to<coords::omt>( tripoint_abs_om( pt, 0 ) ) );
         if( !settings.overmap_lake ) {
             return true;

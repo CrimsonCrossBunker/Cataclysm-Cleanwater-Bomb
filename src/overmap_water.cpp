@@ -14,8 +14,8 @@
 #include "cuboid_rectangle.h"
 #include "debug.h"
 #include "enums.h"
+#include "domains/game/world_ops.h"
 #include "flood_fill.h"
-#include "game.h"
 #include "line.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -321,7 +321,8 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
 void overmap::place_lakes( const std::vector<const overmap *> &neighbor_overmaps )
 {
     const point_abs_omt origin = global_base_point();
-    const om_noise::om_noise_layer_lake noise_func( origin, g->get_seed() );
+    const unsigned int seed = world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U;
+    const om_noise::om_noise_layer_lake noise_func( origin, seed );
     const region_settings_lake &settings_lake = settings->get_settings_lake();
     double noise_threshold = settings_lake.noise_threshold_lake;
     const int lake_depth = settings_lake.lake_depth;
@@ -469,7 +470,8 @@ void overmap::place_oceans( const std::vector<const overmap *> &neighbor_overmap
                                  !settings_ocean.ocean_start_east.has_value() &&
                                  !settings_ocean.ocean_start_west.has_value() && !settings_ocean.ocean_start_south.has_value();
 
-    const om_noise::om_noise_layer_ocean f( global_base_point(), g->get_seed() );
+    const unsigned int seed = world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U;
+    const om_noise::om_noise_layer_ocean f( global_base_point(), seed );
     const point_abs_om this_om = pos();
 
     const auto is_ocean = [&]( const point_om_omt & p ) {
@@ -671,9 +673,8 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
 
     //if there wasn't an neighboring river, 1 / (river frequency ^ rivers generated) chance to continue
     bool no_neighboring_rivers = preset_start_nodes == 0 && preset_end_nodes == 0;
-    if( no_neighboring_rivers ) {
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+    if( no_neighboring_rivers && world() != nullptr && world()->overmaps() != nullptr ) {
+        overmapbuffer &omb = *world()->overmaps();
         if( !ccb::sim::random::ratio( omb.world(),  1.0, std::pow( settings_river.river_frequency,
                                     omb.get_major_river_count() ) ) ) {
             return;
@@ -750,10 +751,8 @@ void overmap::place_rivers( const std::vector<const overmap *> &neighbor_overmap
         if( !pa.is_invalid() && !pb.is_invalid() ) {
             overmap_river_node temp_node{ pa, pb, control_start.at( i ), control_end.at( i ) };
             place_river( neighbor_overmaps, temp_node, river_scale, true );
-            if( no_neighboring_rivers ) {
-                overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                                     *world()->overmaps() : *g->runtime().overmaps();
-                omb.inc_major_river_count();
+            if( no_neighboring_rivers && world() != nullptr && world()->overmaps() != nullptr ) {
+                world()->overmaps()->inc_major_river_count();
             }
         }
     }
@@ -766,9 +765,10 @@ overmap_river_border overmap::setup_adjacent_river( const point_rel_om &adjacent
     std::vector<point_om_omt> &border_river_omt = adjacent_border.border_river_omt;
     std::vector<point_om_omt> &border_river_nodes_omt = adjacent_border.border_river_nodes_omt;
     std::vector<const overmap_river_node *> &border_river_nodes = adjacent_border.border_river_nodes;
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    const overmap *adjacent_overmap = omb.get_existing( pos() + adjacent_om );
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        return adjacent_border;
+    }
+    const overmap *adjacent_overmap = world()->overmaps()->get_existing( pos() + adjacent_om );
 
     //if overmap doesn't exist yet, no need to check it
     if( adjacent_overmap == nullptr ) {

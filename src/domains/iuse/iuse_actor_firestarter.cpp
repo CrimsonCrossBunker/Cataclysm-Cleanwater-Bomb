@@ -11,6 +11,7 @@
 #include <translation.h>
 #include <units.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -117,6 +118,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "game.h"
@@ -149,15 +151,18 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
         debugmsg( "Usage outside reality bubble is not supported" );
         return start_type::NONE;
     }
+    ccb::sim::WorldRuntime *const world = here->world() != nullptr ? here->world() : p.world();
+    if( world == nullptr || world->zones() == nullptr ) {
+        throw std::logic_error( "prep_firestarter_use requires bound WorldRuntime zones" );
+    }
 
     if( confirmed && pos == p.pos_bub( *here ) ) {
         return start_type::NONE;
     }
     // checks for fuel are handled by use and the activity, not here
     if( pos == p.pos_bub( *here ) ) {
-        const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active( (
-                here != nullptr &&
-                here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse_actor::firestarter_pos", _( "Light where?" ) ) );
         if( pos_ans && !pos_ans->cancelled && pos_ans->target_coord ) {
@@ -197,8 +202,7 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( here->tr_at( pos ).id == tr_firewood_source ) {
         target_is_firewood = true;
     } else {
-        zone_manager &mgr = ( *( p.world() != nullptr &&
-                                 p.world()->zones() != nullptr ? p.world()->zones() : g->runtime().zones() ) );
+        zone_manager &mgr = *world->zones();
         auto zones = mgr.get_zones( zone_type_SOURCE_FIREWOOD, here->get_abs( pos ) );
         if( !zones.empty() ) {
             target_is_firewood = true;
@@ -206,9 +210,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     }
     if( target_is_firewood && !confirmed ) {
         const std::string prompt_msg = _( "Do you really want to burn your firewood source?" );
-        const ccb::protocol::ChoiceAnswer *const fw_ans = ccb::sim::ChoiceSession::query_active( (
-                here != nullptr &&
-                here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const fw_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::firestarter_firewood", prompt_msg ) );
         if( !fw_ans || fw_ans->cancelled || !fw_ans->confirmed ) {
             return start_type::NONE;
@@ -223,16 +226,15 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
                 continue;
             }
             // Skip positions we've never seen
-            if( &p == &( p.world() != nullptr ? *p.world() : g->runtime() ).player() &&
+            if( &p == &world->player() &&
                 !p.has_memory_at( here->get_abs( query ) ) ) {
                 continue;
             }
             if( here->has_flag_ter_or_furn( "FIRE_CONTAINER", query ) ) {
                 const std::string prompt_msg =
                     _( "Are you sure you want to start fire here?  There's a much more appropriate spot adjacent." );
-                const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active( (
-                        here != nullptr &&
-                        here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                const ccb::protocol::ChoiceAnswer *const adj_ans = ccb::sim::ChoiceSession::query_active(
+                    world,
                     ccb::protocol::ChoiceSpec::confirm(
                         "iuse_actor::firestarter_adjacent_container", prompt_msg ) );
                 if( !adj_ans || adj_ans->cancelled || !adj_ans->confirmed ) {
@@ -254,9 +256,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( !confirmed && has_unactivated_brazier ) {
         const std::string prompt_msg =
             _( "There's a brazier there but you haven't set it up to contain the fire.  Continue?" );
-        const ccb::protocol::ChoiceAnswer *const br_ans = ccb::sim::ChoiceSession::query_active( (
-                here != nullptr &&
-                here->world() != nullptr ? here->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const br_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::confirm(
                 "iuse_actor::firestarter_unactivated_brazier", prompt_msg ) );
         if( !br_ans || br_ans->cancelled || !br_ans->confirmed ) {
@@ -358,22 +359,24 @@ float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) cons
     if( !need_sunlight ) {
         return 1.0f;
     }
-    if( g->is_sheltered( pos ) ) {
+    ccb::sim::WorldRuntime *const world = here->world();
+    if( world == nullptr || world->weather() == nullptr ) {
+        throw std::logic_error( "firestarter_actor::light_mod requires bound WorldRuntime weather" );
+    }
+    if( ccb::domains::game::is_sheltered( *world, here, pos ) ) {
         return 0.0f;
     }
 
-    const ccb::sim::WorldRuntime &rt = here->world() != nullptr ? *here->world() : g->runtime();
-    if( incident_sun_irradiance( ( *rt.weather() ).weather_id,
-                                 calendar::now( rt ) ) > irradiance::moderate ) {
-        return std::pow( g->natural_light_level( pos.z() ) / 80.0f, 8 );
+    if( incident_sun_irradiance( world->weather()->weather_id,
+                                 calendar::now( world ) ) > irradiance::moderate ) {
+        return std::pow( ccb::domains::game::natural_light_level( *world, pos.z() ) / 80.0f, 8 );
     }
 
     return 0.0f;
 }
 
-int firestarter_actor::moves_cost_by_fuel( const tripoint_bub_ms &pos ) const
+int firestarter_actor::moves_cost_by_fuel( map &here, const tripoint_bub_ms &pos ) const
 {
-    map &here = g->runtime().current_map();
     if( ccb::domains::maps::flammable_items_at( here,  pos, 100 ) ) {
         return moves_cost_fast;
     }
@@ -423,13 +426,13 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
             for( item &map_it : here.i_at( p_pos ) ) {
                 if( map_it.has_flag( flag_TINDER ) ) {
                     opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here.get_abs( p_pos ) ), &map_it );
+                    candidates.emplace_back( map_cursor( here, p_pos ), &map_it );
                 }
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                who.world(),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::firestarter_tinder",
                     _( "Select tinder to use for lighting a fire" ), std::move( opts ) ) );
@@ -450,7 +453,7 @@ bool firestarter_actor::query_fire_choices( Character &who, const item &tool, ma
 std::optional<int> firestarter_actor::use( Character *p, item &it, map *here,
         const tripoint_bub_ms &spos ) const
 {
-    if( !p || !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) || !here ) {
+    if( !p || !( p->world() != nullptr && p == &p->world()->player() ) || !here ) {
         return std::nullopt;
     }
     const auto source = it.get_safe_reference();
@@ -512,7 +515,7 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
     double skill_level = p->get_skill_level( skill_survival );
     /** @EFFECT_SURVIVAL speeds up fire starting */
     float moves_modifier = std::pow( 0.8, std::min( 5.0, skill_level ) );
-    const int moves_base = moves_cost_by_fuel( pos );
+    const int moves_base = moves_cost_by_fuel( *here, pos );
     const double moves_per_turn = to_moves<double>( 1_turns );
     const int min_moves = std::min<int>(
                               moves_base, std::sqrt( 1 + moves_base / moves_per_turn ) * moves_per_turn );
@@ -559,9 +562,10 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
 bool firestarter_actor::npc_start_fire( npc &who, item &tool,
                                         const tripoint_bub_ms &fire_pos ) const
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-                ? who.world()->current_map()
-                : g->runtime().current_map();
+    if( who.world() == nullptr || who.world()->active_map_context() == nullptr ) {
+        throw std::logic_error( "firestarter_actor::npc_start_fire requires WorldRuntime map context" );
+    }
+    map &here = who.world()->current_map();
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const auto source = tool.get_safe_reference();
@@ -602,7 +606,7 @@ bool firestarter_actor::npc_start_fire( npc &who, item &tool,
             for( const tripoint_bub_ms &adj : here.points_in_radius( who.pos_bub(), 1 ) ) {
                 for( item &ground_item : here.i_at( adj ) ) {
                     if( ground_item.has_flag( flag_TINDER ) ) {
-                        tinder = item_location( map_cursor( adj ), &ground_item );
+                        tinder = item_location( map_cursor( here, adj ), &ground_item );
                         break;
                     }
                 }
@@ -632,7 +636,7 @@ bool firestarter_actor::npc_start_fire( npc &who, item &tool,
     const float light = light_mod( &here, who.pos_bub() );
     const double skill_level = who.get_skill_level( skill_survival );
     const float moves_modifier = std::pow( 0.8, std::min( 5.0, skill_level ) );
-    const int moves_base = moves_cost_by_fuel( fire_pos );
+    const int moves_base = moves_cost_by_fuel( here, fire_pos );
     const double moves_per_turn = to_moves<double>( 1_turns );
     const int min_moves = std::min<int>(
                               moves_base, std::sqrt( 1 + moves_base / moves_per_turn ) * moves_per_turn );

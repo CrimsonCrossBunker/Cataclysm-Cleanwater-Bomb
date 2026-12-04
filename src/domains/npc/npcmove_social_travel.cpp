@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "player_control.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -33,23 +36,24 @@ void npc::set_guard_pos( const tripoint_abs_ms &p )
 
 bool npc::is_no_go_position( const tripoint_abs_ms &p ) const
 {
-    return ( world() != nullptr ? world() : &g->runtime() )->zones()->has( zone_type_NPC_NO_GO, p,
-            identity_.fac_id );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->zones() != nullptr );
+    return rt->zones()->has( zone_type_NPC_NO_GO, p, identity_.fac_id );
 }
 
 bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    const map &here = rt->current_map();
     if( is_no_go_position( here.get_abs( p ) ) ) {
         return false;
     }
     // Only allow allies to sleep in your vehicle
     if( !is_player_ally() ) {
         const optional_vpart_position vp = here.veh_at( p );
-        if( vp && vp->vehicle().is_owned_by( world() != nullptr ? world()->player() :
-                                             g->runtime().player() ) ) {
+        cata_assert( rt->primary_character() != nullptr );
+        if( vp && vp->vehicle().is_owned_by( rt->player() ) ) {
             return false;
         }
     }
@@ -143,10 +147,10 @@ void npc::worker_downtime()
     if( autonomous_follow_maintenance() ) {
         return;
     }
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
+    map &here = rt->current_map();
+    creature_tracker &creatures = *rt->creatures();
     // are we already in a chair
     if( here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, pos_bub() ) ) {
         // just chill here
@@ -175,8 +179,8 @@ void npc::worker_downtime()
     } else {
         // find a chair
         if( !is_mounted() ) {
-            overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                                 *g->runtime().overmaps();
+            cata_assert( rt->overmaps() != nullptr );
+            overmapbuffer &omb = *rt->overmaps();
             for( const tripoint_bub_ms &elem : here.points_in_radius( pos_bub(), 30 ) ) {
                 if( here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, elem ) && !creatures.creature_at( elem ) &&
                     could_move_onto( elem ) && !!assigned_camp ) {
@@ -202,9 +206,10 @@ void npc::worker_downtime()
 
 void npc::mug_player( Character &mark )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
+    const map &here = rt->current_map();
 
     if( mark.is_armed() ) {
         make_angry();
@@ -216,7 +221,7 @@ void npc::mug_player( Character &mark )
         return;
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     const bool u_see = player_character.sees( here, *this ) || player_character.sees( here, mark );
     if( mark.identity().cash > 0 ) {
         if( !is_hallucination() ) { // hallucinations can't take items
@@ -295,9 +300,9 @@ void npc::mug_player( Character &mark )
 
 void npc::look_for_player( const Character &sought )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( sees( here, sought ) ) {
         last_player_seen_pos = sought.pos_abs();
         autonomy.leader_seen = calendar::now( world() );
@@ -361,7 +366,7 @@ void npc::look_for_player( const Character &sought )
     std::vector<std::pair<int, tripoint_bub_ms>> candidates;
     for( const tripoint_bub_ms &p : here.points_in_radius( origin, 8 ) ) {
         if( !here.inbounds( p ) || p == pos_bub() || !could_move_onto( p ) ||
-            !g->is_empty( p ) || sees_dangerous_field( p ) ||
+            !ccb::domains::game::is_empty( *rt, p ) || sees_dangerous_field( p ) ||
             is_no_go_position( here.get_abs( p ) ) ||
             autonomy.searched_positions.count( here.get_abs( p ) ) ) {
             continue;
@@ -388,9 +393,9 @@ bool npc::saw_player_recently() const
     if( !last_player_seen_pos ) {
         return false;
     }
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    const map &here = rt->current_map();
     return here.inbounds( *last_player_seen_pos ) &&
            last_seen_player_turn > 0 &&
            ( autonomy.leader_seen == calendar::before_time_starts ||
@@ -407,14 +412,15 @@ void npc::reach_omt_destination()
     if( !mind_.omt_path.empty() ) {
         mind_.omt_path.clear();
     }
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( is_travelling() ) {
         guard_pos = pos_abs();
         goal = no_goal_point;
         if( is_player_ally() ) {
-            Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+            cata_assert( rt->primary_character() != nullptr );
+            Character &player_character = rt->player();
             talk_function::assign_guard( *this );
             if( rl_dist( player_character.pos_bub(), pos_bub() ) > SEEX * 2 ) {
                 if( ccb::domains::character::cache_has_item_with_flag( player_character,  flag_TWO_WAY_RADIO, true ) &&
@@ -481,8 +487,9 @@ void npc::set_omt_destination()
     tripoint_abs_omt surface_omt_loc = pos_abs_omt();
     // We need that, otherwise find_closest won't work properly
     surface_omt_loc.z() = 0;
-    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                         *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
 
     decide_needs();
     if( needs.empty() ) { // We don't need anything in particular.
@@ -565,9 +572,9 @@ void npc::set_omt_destination()
 
 void npc::go_to_omt_destination()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( ai_cache.guard_pos ) {
         if( pos_abs() == *ai_cache.guard_pos ) {
             path.clear();
@@ -607,8 +614,8 @@ void npc::go_to_omt_destination()
                 goal = *assigned_camp;
                 tripoint_abs_omt surface = pos_abs_omt();
                 surface.z() = 0;
-                overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                                     *g->runtime().overmaps();
+                cata_assert( rt->overmaps() != nullptr );
+                overmapbuffer &omb = *rt->overmaps();
                 mind_.omt_path = omb.get_travel_path( surface, *assigned_camp,
                     overmap_path_params::for_npc() ).points;
             } else if( !is_player_ally() ) {

@@ -21,6 +21,7 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "json.h"
 #include "lua_platform_content.h"
 #include "magic_enchantment.h"
@@ -34,9 +35,6 @@
 #include "text_snippets.h"
 #include "translations.h"
 #include "units.h"
-
-#include "sim/world/world_runtime.h"
-#include "game.h"
 enum class cata_variant_type : int;
 
 static const efftype_id effect_bandaged( "bandaged" );
@@ -844,7 +842,7 @@ std::string effect::disp_short_desc( bool reduced ) const
 }
 std::string effect::disp_mod_source_info() const
 {
-    if( !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( !options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                             "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         return {};
     }

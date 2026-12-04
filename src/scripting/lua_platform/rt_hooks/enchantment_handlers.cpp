@@ -22,7 +22,10 @@ std::optional<bool> invoke_widget_condition_handler(
         return std::nullopt;
     }
     sol::table payload = platform_callback_payload( *owner, {
-        { "avatar", static_cast<const Character *>( &( owner->world_runtime != nullptr ? owner->world_runtime->u() : g->runtime().u() ) ) },
+        {
+            "avatar", owner->world_runtime != nullptr ?
+            static_cast<const Character *>( owner->world_runtime->primary_avatar() ) : nullptr
+        },
         { "widget", std::string( widget_id_value ) },
         { "clause", std::string( clause_id ) },
         { "bodypart", std::string( bodypart ) }
@@ -139,7 +142,7 @@ std::optional<bool> invoke_enchantment_condition_handler(
             *load_character_inputs );
     }
     if( target_inputs ) {
-        payload["target_inputs"] = collect_enchantment_vision_target( *owner->lua, dialogue,
+        payload["target_inputs"] = collect_enchantment_vision_target( *owner, dialogue,
             *target_inputs );
     }
     sol::protected_function callback = handler->second.callback;

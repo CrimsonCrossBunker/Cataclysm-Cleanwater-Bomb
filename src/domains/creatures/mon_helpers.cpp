@@ -1,6 +1,7 @@
 #include "mon_internal.h"
-#include "sim/world/world_runtime.h"
+#include "cata_assert.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::mon_split
 {
@@ -8,10 +9,9 @@ namespace ccb::internal::mon_split
 bool within_target_range( const monster *const z, const Creature *const target, int range )
 {
     const Creature *const owner = z != nullptr ? static_cast<const Creature *>( z ) : target;
-    const map &here = ( owner != nullptr && owner->world() != nullptr &&
-                        owner->world()->active_map_context() != nullptr )
-                      ? owner->world()->current_map()
-                      : g->runtime().current_map();
+    cata_assert( owner != nullptr && owner->world() != nullptr &&
+                 owner->world()->active_map_context() != nullptr );
+    const map &here = owner->world()->current_map();
 
     return target != nullptr &&
            rl_dist( z->pos_abs(), target->pos_abs() ) <= range &&

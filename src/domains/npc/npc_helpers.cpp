@@ -112,10 +112,9 @@ void print_action( const char *prepend, npc_action action )
 
 
 
-std::optional<tripoint_bub_ms> nearest_passable( const tripoint_bub_ms &p,
+std::optional<tripoint_bub_ms> nearest_passable( const map &here, const tripoint_bub_ms &p,
         const tripoint_bub_ms &closest_to )
 {
-    map &here = g->runtime().current_map();
     if( here.passable_through( p ) ) {
         return p;
     }

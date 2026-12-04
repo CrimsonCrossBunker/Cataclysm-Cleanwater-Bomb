@@ -41,6 +41,7 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "game_constants.h"
 #include "gun_mode.h"
@@ -528,9 +529,7 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
             const use_function *usef = it.type->get_use( "firestarter" );
             if( usef != nullptr && usef->get_actor_ptr() != nullptr &&
                 usef->get_actor_ptr()->is_firestarter() ) {
-                map &here = ( char_self.world() != nullptr &&
-                              char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                            g->runtime().current_map();
+                map &here = char_self.active_map();
                 if( usef->get_actor_ptr()->can_use( char_self, it, &here, tripoint_bub_ms::zero ).success() ) {
                     ret = it;
                     return true;
@@ -548,9 +547,7 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
 bool ccb::domains::character::has_fire( const Character &char_self,  const int quantity )
 {
     // TODO: Replace this with a "tool produces fire" flag.
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = char_self.active_map();
 
     if( ccb::domains::maps::has_nearby_fire( here,  char_self.pos_bub() ) ) {
         return true;
@@ -593,8 +590,8 @@ void ccb::domains::character::on_item_takeoff( Character &char_self,  const item
 
 void ccb::domains::character::on_item_acquire( Character &char_self,  const item &it )
 {
-    bool check_for_zoom = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
-                                           g->runtime().u() );
+    bool check_for_zoom = char_self.world() != nullptr &&
+                          char_self.world()->primary_avatar() == &char_self;
     bool update_overmap_seen = false;
 
     it.visit_items( [&char_self, &check_for_zoom, &update_overmap_seen]( item * cont_it, item * ) {
@@ -607,8 +604,8 @@ void ccb::domains::character::on_item_acquire( Character &char_self,  const item
 
     char_self.invalidate_weight_carried_cache();
 
-    if( update_overmap_seen ) {
-        g->update_overmap_seen();
+    if( update_overmap_seen && char_self.world() != nullptr ) {
+        ccb::domains::game::update_overmap_seen( *char_self.world() );
     }
 }
 

@@ -9,8 +9,8 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -63,10 +63,11 @@ static const update_mapgen_id update_mapgen_faction_wall_level_W_1( "faction_wal
 
 using namespace ccb::internal::camp_split;
 
-static void change_cleared_terrain( tripoint_abs_omt forest )
+static void change_cleared_terrain( tripoint_abs_omt forest, const ccb::sim::WorldRuntime *world )
 {
-    if( om_cutdown_trees_est( forest ) < 5 ) {
-        overmapbuffer &omb = *g->runtime().overmaps();
+    if( om_cutdown_trees_est( forest, 100, world ) < 5 ) {
+        cata_assert( world != nullptr && world->overmaps() != nullptr );
+        overmapbuffer &omb = *world->overmaps();
         const oter_id &omt_trees = omb.ter( forest );
 
         // Oter types before and after clear cutting, if value (after) is linear, key (before) should also be linear, otherwise any combination of rotatable/linear/not rotatable should work
@@ -116,15 +117,17 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
 {
     tripoint_abs_omt forest = om_target_tile( omt_pos, 1, 50, terrains_forest, true,
         tripoint_abs_omt::invalid, false,
-        _( "Select a forest (or road/trail) from %d to %d tiles away." ) );
+        _( "Select a forest (or road/trail) from %d to %d tiles away." ), world() );
     if( !forest.is_invalid() ) {
         standard_npc sample_npc( "Temp" );
         sample_npc.set_fake( true );
-        const int tree_est = om_cutdown_trees_est( forest, 50 );
+        sample_npc.bind_world( world() );
+        const int tree_est = om_cutdown_trees_est( forest, 50, world() );
         const int tree_young_est = om_harvest_ter_est( sample_npc, forest,
             ter_t_tree_young, 50 );
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
         //Very roughly what the player does  + 6 hours for prep, clean up
@@ -150,14 +153,14 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
                                       _( "departs to cut logs…" ), false, {},
                                       skill_fabrication, 2, exertion_level, travel_time );
         if( comp != nullptr ) {
-            om_cutdown_trees_logs( forest, 50 );
+            om_cutdown_trees_logs( forest, 50, world() );
             om_harvest_ter( *comp, forest, ter_t_tree_young, 50 );
             const mass_volume results = om_harvest_itm( comp, forest, 95 );
             const int trips = om_carry_weight_to_trips( results.wgt, results.vol, comp );
             const time_duration travel_time = companion_travel_time_calc( path, trips );
             const time_duration total_time = base_camps::to_workdays( travel_time + chop_time );
             comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
-            change_cleared_terrain( forest );
+            change_cleared_terrain( forest, world() );
         }
     }
 }
@@ -167,15 +170,18 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
     ccb::sim::prompts::notify_gameplay_popup(
         "basecamp::start_clearcut",
         _( "Forests are the only valid cutting locations, with forest dirt roads, forest rural roads, and trails being valid as well.  Note that it's likely both forest and field roads look exactly the same after having been cleared." ) );
-    tripoint_abs_omt forest = om_target_tile( omt_pos, 1, 50, terrains_forest );
+    tripoint_abs_omt forest = om_target_tile( omt_pos, 1, 50, terrains_forest, true,
+        tripoint_abs_omt::invalid, false, std::nullopt, world() );
     if( !forest.is_invalid() ) {
         standard_npc sample_npc( "Temp" );
         sample_npc.set_fake( true );
-        const int tree_est = om_cutdown_trees_est( forest, 95 );
+        sample_npc.bind_world( world() );
+        const int tree_est = om_cutdown_trees_est( forest, 95, world() );
         const int tree_young_est = om_harvest_ter_est( sample_npc, forest,
             ter_t_tree_young, 95 );
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
         //Very roughly what the player does + 6 hours for prep, clean up
@@ -195,9 +201,9 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
                                       true, _( "departs to clear a forest…" ), false, {},
                                       skill_fabrication, 1, exertion_level, travel_time );
         if( comp != nullptr ) {
-            om_cutdown_trees_trunks( forest, 95 );
+            om_cutdown_trees_trunks( forest, 95, world() );
             om_harvest_ter_break( *comp, forest, ter_t_tree_young, 95 );
-            change_cleared_terrain( forest );
+            change_cleared_terrain( forest, world() );
         }
     }
 }
@@ -205,13 +211,14 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
 void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_level )
 {
     tripoint_abs_omt forest = om_target_tile( omt_pos, 10, 90, terrains_field_swamp_forest, true,
-        omt_pos, true, _( "Select a forest, swamp, or field from %d to %d tiles away." ) );
+        omt_pos, true, _( "Select a forest, swamp, or field from %d to %d tiles away." ), world() );
     if( !forest.is_invalid() ) {
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
-        Character *pc = &( world() != nullptr ? world()->player() : g->runtime().player() );
+        Character *pc = &rt->player();
         const auto equipment_filter = []( const item_location & location ) {
             return !ccb::domains::items::can_revive( *(location) ) && !ccb::domains::items::will_spill( *(location) );
         };
@@ -262,13 +269,15 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
 {
     const std::unordered_set<oter_type_str_id> hide_locations = { oter_type_faction_hide_site_0 };
     tripoint_abs_omt forest = om_target_tile( omt_pos, 10, 90, hide_locations, true, omt_pos, true,
-        string_format( _( "Select an existing hide site from %d to %d tiles away." ), 10, 90 ) );
+        string_format( _( "Select an existing hide site from %d to %d tiles away." ), 10, 90 ),
+        world() );
     if( !forest.is_invalid() ) {
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         pf::simple_path<tripoint_abs_omt> path = omb.get_travel_path( omt_pos, forest,
             overmap_path_params::for_npc() );
-        Character *pc = &( world() != nullptr ? world()->player() : g->runtime().player() );
+        Character *pc = &rt->player();
         const auto equipment_filter = []( const item_location & location ) {
             return !ccb::domains::items::can_revive( *(location) ) && !ccb::domains::items::will_spill( *(location) );
         };
@@ -289,7 +298,8 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
         total_export_mass = units::from_gram( total_export_mass_gram );
 
         //Check items in improvised shelters at hide site
-        tinymap target_bay( world() ? world() : &g->runtime() );
+        cata_assert( world() != nullptr );
+        tinymap target_bay( world() );
         target_bay.load( forest, false );
         // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
         swap_map swap( *target_bay.cast_to_map() );
@@ -412,12 +422,13 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
            "swamps are valid fortification locations.  In addition to existing fortification "
            "constructions." ) );
     tripoint_abs_omt start = om_target_tile( omt_pos, 2, 90, terrains_field_swamp_forest, true, omt_pos,
-        false, _( "Select a start point from %d to %d tiles away." ) );
+        false, _( "Select a start point from %d to %d tiles away." ), world() );
     if( start.is_invalid() ) {
         return;
     }
     tripoint_abs_omt stop = om_target_tile( omt_pos, 2, 90, terrains_field_swamp_forest, true, start,
-                                            false, _( "Select an end point from %d to %d tiles away." ) );
+                                            false, _( "Select an end point from %d to %d tiles away." ),
+                                            world() );
     if( stop.is_invalid() ) {
         return;
     }
@@ -463,8 +474,9 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
     time_duration build_time = 0_hours;
     time_duration travel_time = 0_hours;
     int dist = 0;
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     for( tripoint_abs_omt &fort_om : fortify_om ) {
         const oter_type_str_id &omt_ref = omb.ter( fort_om )->get_type_id();
         if( terrains_field_swamp_forest.find( omt_ref ) == terrains_field_swamp_forest.end() ) {
@@ -482,7 +494,7 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
             travel_time += companion_travel_time_calc( path, 2 );
             dist += path.dist * 2;
         }
-        Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+        Character &who = rt->player();
         build_time += making.batch_duration( who,
                                              crafting_cost_context::for_recipe( who,
                                                  making ) ); // TODO calculate for NPC, not player
@@ -546,7 +558,7 @@ void basecamp::start_combat_mission( const mission_id &miss_id, float exertion_l
            "to end.  Cancel to undo a selection." ) );
     tripoint_abs_omt start = omt_pos;
     const pf::simple_path<tripoint_abs_omt> &scout_path = om_companion_path( start, 90,
-        true );
+        true, world() );
     const std::vector<tripoint_abs_omt> &scout_points = scout_path.points;
     if( scout_points.empty() ) {
         return;

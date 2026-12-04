@@ -23,7 +23,6 @@
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 namespace cata::lua_platform::zones_detail
 {
@@ -242,10 +241,12 @@ sol::table snapshot_zone(
     result["type"] =
         script_game_id(
             "zone", entry.get_type().str() );
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
     result["type_name"] =
-        ( *g->runtime().zones() ).
-        get_name_from_type(
-            entry.get_type() );
+        ( world != nullptr && world->zones() != nullptr )
+        ? world->zones()->get_name_from_type(
+            entry.get_type() )
+        : entry.get_type().str();
     result["faction"] =
         script_game_id(
             "faction",
@@ -370,8 +371,14 @@ sol::table create_zone(
             absolute_bounds->second;
     }
 
-    zone_manager &manager =
-        ( *g->runtime().zones() );
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->zones() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active game is available"
+        } );
+    }
+    zone_manager &manager = *world->zones();
     for( zone_data &entry :
          manager.get_zones(
              options.faction ) ) {
@@ -448,11 +455,15 @@ sol::table create_zone(
 }
 
 bool duplicate_zone_exists(
+    const ccb::sim::WorldRuntime *world,
     const script_zone_token &identity,
     const zone_data *excluded )
 {
+    if( world == nullptr || world->zones() == nullptr ) {
+        return false;
+    }
     for( zone_data &candidate :
-         ( *g->runtime().zones() ).get_zones(
+         world->zones()->get_zones(
              faction_id(
                  identity.faction ) ) ) {
         if( &candidate != excluded &&
@@ -465,10 +476,13 @@ bool duplicate_zone_exists(
 }
 
 void recache_zone_state(
+    const ccb::sim::WorldRuntime *world,
     const bool vehicle )
 {
-    zone_manager &manager =
-        ( *g->runtime().zones() );
+    if( world == nullptr || world->zones() == nullptr ) {
+        return;
+    }
+    zone_manager &manager = *world->zones();
     if( vehicle ) {
         manager.cache_vzones();
     } else {

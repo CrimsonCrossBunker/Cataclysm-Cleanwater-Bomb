@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -160,7 +161,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -224,9 +225,8 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
             p->add_msg_if_player( m_info, _( "There is nothing to pry nearby." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const pry_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const pry_ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse::pry", _( "Pry where?" ), std::move( pry_hints ) ) );
         if( pry_ans && !pry_ans->cancelled && pry_ans->target_coord ) {
@@ -296,7 +296,7 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
     map &here = target_map( who );
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
     if( !authority &&
-        !( who == &( who->world() != nullptr ? *who->world() : g->runtime() ).player() ) ) {
+        !( who == &here.world()->player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -305,13 +305,14 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
            std::optional<int>( 1 ) : std::nullopt;
 }
 
-static void start_construction_from_groups( const std::vector<construction_group_str_id> &groups )
+static void start_construction_from_groups( Character &who,
+                                            const std::vector<construction_group_str_id> &groups )
 {
-    avatar &player_character = g->runtime().u();
+    map &here = target_map( &who );
+    avatar &player_character = here.world()->u();
     const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
     auto valid_pair = ccb::internal::crafting_split::valid_constructions_near_player(
                           groups, total_inv, player_character );
-    map &here = target_map( &player_character );
     std::vector<ccb::protocol::ChoiceOption> hints;
     hints.reserve( valid_pair.first.size() );
     for( const auto &[pt, con_ptr] : valid_pair.first ) {
@@ -320,15 +321,17 @@ static void start_construction_from_groups( const std::vector<construction_group
         const std::string cid = string_format( "%d,%d,%d", abs_p.x(), abs_p.y(), abs_p.z() );
         hints.push_back( { cid, cid, true } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),         ccb::protocol::ChoiceSpec::target_coord(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            here.world(),
+            ccb::protocol::ChoiceSpec::target_coord(
             "iuse::place_construction", _( "Construct where?" ), std::move( hints ) ) );
     if( !ans || ans->cancelled || !ans->target_coord ) {
         return;
     }
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
         ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
-    ccb::internal::crafting_split::finish_place_construction( pnt, valid_pair.first, valid_pair.second );
+    ccb::internal::crafting_split::finish_place_construction(
+        player_character, pnt, valid_pair.first, valid_pair.second );
 }
 
 std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
@@ -350,7 +353,7 @@ std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
         return it.id == construction_constr_pit_shallow;
     } );
 
-    start_construction_from_groups( { build->group, build_shallow->group } );
+    start_construction_from_groups( *p, { build->group, build_shallow->group } );
 
     return 0;
 }
@@ -371,7 +374,7 @@ std::optional<int> iuse::dig_channel( Character *p, item *it, const tripoint_bub
         return it.id == construction_constr_water_channel;
     } );
 
-    start_construction_from_groups( { build->group } );
+    start_construction_from_groups( *p, { build->group } );
     return 0;
 }
 
@@ -391,7 +394,7 @@ std::optional<int> iuse::fill_pit( Character *p, item *it, const tripoint_bub_ms
         return it.id == construction_constr_fill_pit;
     } );
 
-    start_construction_from_groups( { build->group } );
+    start_construction_from_groups( *p, { build->group } );
     return 0;
 }
 
@@ -411,7 +414,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
         return it.id == construction_constr_clear_rubble;
     } );
 
-    start_construction_from_groups( { build->group } );
+    start_construction_from_groups( *p, { build->group } );
     return 0;
 }
 
@@ -458,9 +461,8 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
             p->add_msg_if_player( m_info, _( "There is nothing to siphon from nearby." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const siph_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const siph_ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
             ccb::protocol::ChoiceSpec::target_coord(
                 "iuse::siphon_veh", _( "Siphon from where?" ), std::move( veh_hints ) ) );
         if( !siph_ans || siph_ans->cancelled || !siph_ans->target_coord ) {
@@ -497,9 +499,8 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
     }
     int tank_idx = 0;
     if( tanks.size() > 1 ) {
-        const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::siphon_tank", _( "Select tank to siphon:" ), std::move( tank_opts ) ) );
         if( !tank_ans || tank_ans->cancelled || !tank_ans->selected_index ||
@@ -552,9 +553,8 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     tripoint_bub_ms pnt( target );
     // This should only be true when called through activating the item directly. That is, the player activated it.
     if( target == p->pos_bub() ) {
-        const ccb::protocol::ChoiceAnswer *const dig_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const dig_ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
             ccb::protocol::ChoiceSpec::target_coord( "iuse::dig_tool", prompt ) );
         if( !dig_ans || dig_ans->cancelled || !dig_ans->target_coord ) {
             return std::nullopt;
@@ -632,7 +632,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
     map &here = target_map( p );
     std::optional<tripoint_bub_ms> target = pos;
     if( pos == p->pos_bub() ) {
-        if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ||
+        if( !( p == &here.world()->player() ) ||
             p->mind().activity.execution() == activity_execution::authoritative ) {
             return std::nullopt;
         }

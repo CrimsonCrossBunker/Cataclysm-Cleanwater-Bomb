@@ -31,6 +31,7 @@
 #include "harvest.h"
 #include "iexamine.h"
 #include "iexamine_actors.h"
+#include "init.h"
 #include "item.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
@@ -611,32 +612,43 @@ void map_furn_deconstruct_info::load( const JsonObject &jo, const bool was_loade
     map_common_deconstruct_info::load( jo, was_loaded, context );
 }
 
-std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
-        &ter_furn ) const
+namespace
 {
-    Character &who = g->runtime().u();
+std::string potential_deconstruct_items_for( const map_common_deconstruct_info &info,
+        const map_data_common_t &ter_furn, const Character *who )
+{
     std::string ret;
-    bool will_practice_skill = !!skill && who.get_skill_level( skill->id ) >= skill->min &&
-                               who.get_skill_level( skill->id ) < skill->max;
+    bool will_practice_skill = who != nullptr && !!info.skill &&
+                               who->get_skill_level( info.skill->id ) >= info.skill->min &&
+                               who->get_skill_level( info.skill->id ) < info.skill->max;
 
-    if( !ter_furn.base_item.is_null() && drop_group.is_empty() ) {
+    if( !ter_furn.base_item.is_null() && info.drop_group.is_empty() ) {
         ret += string_format( _( "Deconstructing the %s would yield:\n- <color_cyan>1 %s</color>\n" ),
                               ter_furn.name(), item::nname( ter_furn.base_item ) );
     } else {
         ret += string_format( _( "Deconstructing the %s would yield:\n%s" ),
-                              ter_furn.name(), item_group::potential_items( drop_group ) );
+                              ter_furn.name(), item_group::potential_items( info.drop_group ) );
     }
 
     if( will_practice_skill ) {
         ret += string_format(
                    _( "\nYou feel you might also learn something about <color_cyan>%s</color>." ),
-                   skill->id.obj().name() );
+                   info.skill->id.obj().name() );
     }
     // Remove extra newline
     if( !ret.empty() && ret.back() == '\n' ) {
         ret.pop_back();
     }
     return ret;
+}
+} // namespace
+
+std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
+        &ter_furn ) const
+{
+    // WAVE2-CROSS-SHARD
+    const Character *const who = g != nullptr ? &g->runtime().u() : nullptr;
+    return potential_deconstruct_items_for( *this, ter_furn, who );
 }
 
 bool map_shoot_info::load( const JsonObject &jsobj, std::string_view member, bool was_loaded )
@@ -880,7 +892,7 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
 
     // if NPC, pick the very first option
     // TODO, but i have no idea how to approach it for generic use cases
-    if( g == nullptr || &you != &( you.world() != nullptr ? you.world() : &g->runtime() )->u() ) {
+    if( you.world() == nullptr || &you != &you.world()->u() ) {
         if( examine_actor.size() > 0 ) {
             examine_actor.front()->call( you, examp );
         } else {
@@ -985,7 +997,7 @@ std::vector<std::string> ter_t::extended_description( const time_point &now ) co
 {
     std::vector<std::string> ret;
 
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         ret.emplace_back( get_origin( src ) );
         ret.emplace_back( "--" );
@@ -1016,7 +1028,7 @@ std::vector<std::string> furn_t::extended_description( const time_point &now ) c
 {
     std::vector<std::string> ret;
 
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         ret.emplace_back( get_origin( src ) );
         ret.emplace_back( "--" );
@@ -1061,6 +1073,57 @@ std::vector<std::string> furn_t::extended_description( const time_point &now ) c
     return ret;
 }
 
+namespace
+{
+template <typename HarvestArray>
+void append_harvest_description( const HarvestArray &harvest_by_season, const time_point &now,
+                                 const Character *who, std::vector<std::string> &tmp )
+{
+    tmp.emplace_back( "--" );
+    const int player_skill = who != nullptr ?
+                             ccb::domains::character::get_greater_skill_or_knowledge_level(
+                                 *who, skill_survival ) : 0;
+    tmp.emplace_back( _( "You could harvest the following things from it:" ) );
+    // Group them by identical ids to avoid repeating same blocks of data
+    // First, invert the mapping: season->id to id->seasons
+    std::multimap<harvest_id, season_type> identical_harvest;
+    for( size_t season = SPRING; season <= WINTER; season++ ) {
+        const auto &hv = harvest_by_season[season];
+        if( hv.obj().empty() ) {
+            continue;
+        }
+
+        identical_harvest.insert( std::make_pair( hv, static_cast<season_type>( season ) ) );
+    }
+    // Now print them in order of seasons
+    // TODO: Highlight current season
+    for( size_t season = SPRING; season <= WINTER; season++ ) {
+        const auto range = identical_harvest.equal_range( harvest_by_season[season] );
+        if( range.first == range.second ) {
+            continue;
+        }
+
+        // List the seasons first
+        std::string seasons = enumerate_as_string( range.first, range.second,
+        [now]( const std::pair<harvest_id, season_type> &pr ) {
+            if( pr.second == season_of_year( now ) ) {
+                return "<good>" + calendar::name_season( pr.second ) + "</good>";
+            }
+
+            return "<dark>" + calendar::name_season( pr.second ) + "</dark>";
+        } );
+        seasons += ":";
+        tmp.emplace_back( seasons );
+        // List the drops
+        // They actually describe what player can get from it now, so it isn't spoily
+        // TODO: Allow spoily listing of everything
+        tmp.emplace_back( range.first->first.obj().describe( player_skill ) );
+        // Remove the range from the multimap so that it isn't listed twice
+        identical_harvest.erase( range.first, range.second );
+    }
+}
+} // namespace
+
 std::vector<std::string> map_data_common_t::extended_description( const time_point &now ) const
 {
     std::vector<std::string> tmp;
@@ -1069,47 +1132,9 @@ std::vector<std::string> map_data_common_t::extended_description( const time_poi
     tmp.emplace_back( description.translated() );
 
     if( has_any_harvest( harvest_by_season ) ) {
-        tmp.emplace_back( "--" );
-        int player_skill = ccb::domains::character::get_greater_skill_or_knowledge_level(
-                               g->runtime().player(), skill_survival );
-        tmp.emplace_back( _( "You could harvest the following things from it:" ) );
-        // Group them by identical ids to avoid repeating same blocks of data
-        // First, invert the mapping: season->id to id->seasons
-        std::multimap<harvest_id, season_type> identical_harvest;
-        for( size_t season = SPRING; season <= WINTER; season++ ) {
-            const auto &hv = harvest_by_season[season];
-            if( hv.obj().empty() ) {
-                continue;
-            }
-
-            identical_harvest.insert( std::make_pair( hv, static_cast<season_type>( season ) ) );
-        }
-        // Now print them in order of seasons
-        // TODO: Highlight current season
-        for( size_t season = SPRING; season <= WINTER; season++ ) {
-            const auto range = identical_harvest.equal_range( harvest_by_season[season] );
-            if( range.first == range.second ) {
-                continue;
-            }
-
-            // List the seasons first
-            std::string seasons = enumerate_as_string( range.first, range.second,
-            [now]( const std::pair<harvest_id, season_type> &pr ) {
-                if( pr.second == season_of_year( now ) ) {
-                    return "<good>" + calendar::name_season( pr.second ) + "</good>";
-                }
-
-                return "<dark>" + calendar::name_season( pr.second ) + "</dark>";
-            } );
-            seasons += ":";
-            tmp.emplace_back( seasons );
-            // List the drops
-            // They actually describe what player can get from it now, so it isn't spoily
-            // TODO: Allow spoily listing of everything
-            tmp.emplace_back( range.first->first.obj().describe( player_skill ) );
-            // Remove the range from the multimap so that it isn't listed twice
-            identical_harvest.erase( range.first, range.second );
-        }
+        // WAVE2-CROSS-SHARD
+        const Character *const player = g != nullptr ? &g->runtime().player() : nullptr;
+        append_harvest_description( harvest_by_season, now, player, tmp );
     }
 
     tmp.emplace_back( "--" );

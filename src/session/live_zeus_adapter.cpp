@@ -19,7 +19,7 @@
 #include "creature_tracker.h"
 #include "faction.h"
 #include "field.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "itype.h"
 #include "map.h"
 #include "mapdata.h"
@@ -33,6 +33,7 @@
 #include "point.h"
 #include "session/live_world_adapter.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "type_id.h"
 #include "weather.h"
 #include "weather_type.h"
@@ -80,53 +81,46 @@ core::status fail_st( const core::status_code c, std::string msg )
     return core::status::failure( c, std::move( msg ) );
 }
 
-bool resolve_tile( const world_coord &pos, map *&out_map, tripoint_bub_ms &out_bub,
-                   std::string &err )
+bool resolve_tile( sim::WorldRuntime *world, const world_coord &pos, map *&out_map,
+                   tripoint_bub_ms &out_bub, std::string &err )
 {
-    if( !g ) {
-        return fail_b( err, "Game instance unavailable" );
-    }
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) { return fail_b( err, "Game instance unavailable" ); }
+    map &here = world->current_map();
     out_bub = here.get_bub( to_abs( pos ) );
-    if( !here.inbounds( out_bub ) ) {
-        return fail_b( err, "Target coordinates out of map bounds" );
-    }
+    if( !here.inbounds( out_bub ) ) { return fail_b( err, "Target coordinates out of map bounds" ); }
     out_map = &here;
     return true;
 }
 
-Character *resolve_character( const std::int64_t raw_id, shared_ptr_fast<npc> &keep_npc,
-                              std::string &err )
+Character *resolve_character( sim::WorldRuntime *world, const std::int64_t raw_id,
+                              shared_ptr_fast<npc> &keep_npc, std::string &err )
 {
-    if( !g || raw_id < 0 || raw_id > std::numeric_limits<int>::max() ) {
-        err = g ? "Invalid character handle" : "Game instance unavailable";
+    if( world == nullptr || raw_id < 0 || raw_id > std::numeric_limits<int>::max() ) {
+        err = world != nullptr ? "Invalid character handle" : "Game instance unavailable";
         return nullptr;
     }
     const character_id cid( static_cast<int>( raw_id ) );
-    if( !cid.is_valid() ) {
-        err = "Invalid character id";
-        return nullptr;
-    }
-    avatar &you = g->runtime().u();
+    if( !cid.is_valid() ) { err = "Invalid character id"; return nullptr; }
+    avatar &you = world->u();
     if( you.getID() == cid ) {
         return !you.is_dead_state() ? &you : ( err = "Avatar is dead", nullptr );
     }
-    keep_npc = g->runtime().overmaps()->find_npc( cid );
-    return ( keep_npc &&
-             !keep_npc->is_dead_state() ) ? keep_npc.get() : ( err = "Character not found", nullptr );
+    keep_npc = world->overmaps()->find_npc( cid );
+    return ( keep_npc && !keep_npc->is_dead_state() )
+           ? keep_npc.get() : ( err = "Character not found", nullptr );
 }
 
-monster *resolve_monster( const std::uint64_t raw_id, shared_ptr_fast<monster> &keep_mon,
-                          std::string &err )
+monster *resolve_monster( sim::WorldRuntime *world, const std::uint64_t raw_id,
+                          shared_ptr_fast<monster> &keep_mon, std::string &err )
 {
-    if( !g || raw_id == 0 ||
+    if( world == nullptr || raw_id == 0 ||
         raw_id > static_cast<std::uint64_t>( std::numeric_limits<std::int64_t>::max() ) ) {
-        err = g ? "Invalid monster handle" : "Game instance unavailable";
+        err = world != nullptr ? "Invalid monster handle" : "Game instance unavailable";
         return nullptr;
     }
-    keep_mon = ( *g->runtime().creatures() ).find_by_uid( static_cast<std::int64_t>( raw_id ) );
-    return ( keep_mon &&
-             !keep_mon->is_dead() ) ? keep_mon.get() : ( err = "Monster not found", nullptr );
+    keep_mon = ( *world->creatures() ).find_by_uid( static_cast<std::int64_t>( raw_id ) );
+    return ( keep_mon && !keep_mon->is_dead() )
+           ? keep_mon.get() : ( err = "Monster not found", nullptr );
 }
 
 struct resolved_creature {
@@ -138,29 +132,26 @@ struct resolved_creature {
     entity_ref handle;
 };
 
-bool resolve_target_creature( const world_target &target, resolved_creature &out, std::string &err )
+bool resolve_target_creature( sim::WorldRuntime *world, const world_target &target,
+                              resolved_creature &out, std::string &err )
 {
-    if( !g ) {
-        return fail_b( err, "Game instance unavailable" );
-    }
+    if( world == nullptr ) { return fail_b( err, "Game instance unavailable" ); }
     if( const auto *actor = std::get_if<actor_handle>( &target ) ) {
-        out.creature = out.character = resolve_character( actor->value, out.keep_npc, err );
+        out.creature = out.character = resolve_character( world, actor->value, out.keep_npc, err );
         out.handle = make_handle( entity_kind::character, actor->value );
         return out.creature != nullptr;
     }
     if( const auto *ent = std::get_if<entity_ref>( &target ) ) {
         out.handle = *ent;
         if( ent->kind() == entity_kind::monster ) {
-            out.creature = out.mon = resolve_monster( ent->raw_id(), out.keep_mon, err );
+            out.creature = out.mon = resolve_monster( world, ent->raw_id(), out.keep_mon, err );
             return out.creature != nullptr;
         }
         if( ent->kind() == entity_kind::character ) {
             const std::optional<int> cid = ent->as_character_id();
-            if( !cid.has_value() ) {
-                return fail_b( err, "Invalid character entity handle" );
-            }
-            out.creature = out.character =
-                               resolve_character( static_cast<std::int64_t>( *cid ), out.keep_npc, err );
+            if( !cid.has_value() ) { return fail_b( err, "Invalid character entity handle" ); }
+            out.creature = out.character = resolve_character(
+                               world, static_cast<std::int64_t>( *cid ), out.keep_npc, err );
             return out.creature != nullptr;
         }
         return fail_b( err, "Unsupported entity_kind for creature lookup" );
@@ -168,86 +159,72 @@ bool resolve_target_creature( const world_target &target, resolved_creature &out
     const auto *coord = std::get_if<world_coord>( &target );
     map *here = nullptr;
     tripoint_bub_ms bub;
-    if( !coord || !resolve_tile( *coord, here, bub, err ) ) {
+    if( !coord || !resolve_tile( world, *coord, here, bub, err ) ) {
         return coord ? false : fail_b( err, "Invalid or empty world_target" );
     }
-    Creature *c = ( *g->runtime().creatures() ).creature_at( bub, true );
+    Creature *c = ( *world->creatures() ).creature_at( bub, true );
     if( !c || c->is_dead_state() ) {
         return fail_b( err, "No living creature at target coordinates" );
     }
     if( const std::optional<std::uint64_t> mon_uid = c->ensure_monster_uid() ) {
-        out.creature = out.mon = resolve_monster( *mon_uid, out.keep_mon, err );
+        out.creature = out.mon = resolve_monster( world, *mon_uid, out.keep_mon, err );
         out.handle = make_handle( entity_kind::monster, static_cast<std::int64_t>( *mon_uid ) );
         return out.creature != nullptr;
     }
     const std::optional<int> char_id = c->character_stable_id();
-    if( !char_id ) {
-        return fail_b( err, "Character has invalid id" );
-    }
-    out.creature = out.character =
-                       resolve_character( static_cast<std::int64_t>( *char_id ), out.keep_npc, err );
+    if( !char_id ) { return fail_b( err, "Character has invalid id" ); }
+    out.creature = out.character = resolve_character(
+                       world, static_cast<std::int64_t>( *char_id ), out.keep_npc, err );
     out.handle = make_handle( entity_kind::character, *char_id );
     return out.creature != nullptr;
 }
 
 template<typename Fn>
-void for_each_nearby_npc( const tripoint_abs_ms &center_abs, const int sm_radius, Fn &&fn )
+void for_each_nearby_npc( sim::WorldRuntime *world, const tripoint_abs_ms &center_abs,
+                          const int sm_radius, Fn &&fn )
 {
-    for( npc &cand : g->all_npcs() ) {
-        fn( cand );
-    }
+    for( npc &cand : ( *world->creatures() ).all_npcs() ) { fn( cand ); }
     for( const shared_ptr_fast<npc> &cand :
-         g->runtime().overmaps()->get_npcs_near( project_to<coords::sm>( center_abs ), sm_radius ) ) {
-        if( cand ) {
-            fn( *cand );
-        }
+         world->overmaps()->get_npcs_near( project_to<coords::sm>( center_abs ), sm_radius ) ) {
+        if( cand ) { fn( *cand ); }
     }
 }
 
-std::unordered_set<int> collect_npc_ids( const tripoint_abs_ms &center_abs )
+std::unordered_set<int> collect_npc_ids( sim::WorldRuntime *world,
+                                         const tripoint_abs_ms &center_abs )
 {
     std::unordered_set<int> ids;
-    for_each_nearby_npc( center_abs, 4, [&]( const npc & ex ) {
-        if( ex.getID().is_valid() ) {
-            ids.insert( ex.getID().get_value() );
-        }
+    for_each_nearby_npc( world, center_abs, 4, [&]( const npc & ex ) {
+        if( ex.getID().is_valid() ) { ids.insert( ex.getID().get_value() ); }
     } );
     return ids;
 }
 
-npc *find_new_npc( const tripoint_bub_ms &spawn_pt, const tripoint_abs_ms &center_abs,
-                   const std::unordered_set<int> &existing_ids )
+npc *find_new_npc( sim::WorldRuntime *world, const tripoint_bub_ms &spawn_pt,
+                   const tripoint_abs_ms &center_abs, const std::unordered_set<int> &existing_ids )
 {
     auto is_new = [&]( const npc & c ) {
         return c.getID().is_valid() && !c.is_dead() && existing_ids.count( c.getID().get_value() ) == 0;
     };
-    if( npc *at_tile = ( *g->runtime().creatures() ).creature_at<npc>( spawn_pt, true );
-        at_tile && is_new( *at_tile ) ) {
-        return at_tile;
-    }
+    if( npc *at_tile = ( *world->creatures() ).creature_at<npc>( spawn_pt, true );
+        at_tile && is_new( *at_tile ) ) { return at_tile; }
     npc *found = nullptr;
-    for_each_nearby_npc( center_abs, 4, [&]( npc & cand ) {
-        if( !found && is_new( cand ) ) {
-            found = &cand;
-        }
+    for_each_nearby_npc( world, center_abs, 4, [&]( npc & cand ) {
+        if( !found && is_new( cand ) ) { found = &cand; }
     } );
     return found;
 }
 
-core::status delete_npc_by_id( const character_id cid, sim::creatures::ai_order_registry &orders )
+core::status delete_npc_by_id( sim::WorldRuntime *world, const character_id cid,
+                               sim::creatures::ai_order_registry &orders )
 {
-    if( !cid.is_valid() ) {
-        return fail_st( core::status_code::invalid_argument, "Invalid character id" );
-    }
-    if( g->runtime().u().getID() == cid ) {
-        return fail_st( core::status_code::invalid_argument, "Cannot delete the player avatar" );
-    }
-    overmapbuffer &omb = *g->runtime().overmaps();
-    if( !omb.find_npc( cid ) ) {
-        return fail_st( core::status_code::not_found, "NPC not found" );
-    }
-    g->remove_npc_follower( cid );
-    g->remove_npc( cid );
+    if( world == nullptr ) { return fail_st( core::status_code::precondition_failed, "Game instance unavailable" ); }
+    if( !cid.is_valid() ) { return fail_st( core::status_code::invalid_argument, "Invalid character id" ); }
+    if( world->u().getID() == cid ) { return fail_st( core::status_code::invalid_argument, "Cannot delete the player avatar" ); }
+    overmapbuffer &omb = *world->overmaps();
+    if( !omb.find_npc( cid ) ) { return fail_st( core::status_code::not_found, "NPC not found" ); }
+    world->sim_ops()->remove_npc_follower( cid.get_value() );
+    world->sim_ops()->remove_npc( cid.get_value() );
     omb.remove_npc( cid );
     orders.clear_order( make_handle( entity_kind::character, cid.get_value() ) );
     return core::status::success();
@@ -260,15 +237,12 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
                                         std::string &out_error ) const
 {
     out_snapshot = protocol::inspect_snapshot{};
-    if( !g ) {
-        return fail_b( out_error, "Game instance unavailable" );
-    }
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    if( world == nullptr ) { return fail_b( out_error, "Game instance unavailable" ); }
     if( const auto *coord = std::get_if<world_coord>( &target ) ) {
         map *here = nullptr;
         tripoint_bub_ms bub;
-        if( !resolve_tile( *coord, here, bub, out_error ) ) {
-            return false;
-        }
+        if( !resolve_tile( world, *coord, here, bub, out_error ) ) { return false; }
         const std::string ter_id_str = here->ter( bub ).id().str();
         out_snapshot.target = target;
         out_snapshot.type_id = ter_id_str;
@@ -284,9 +258,7 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
     }
 
     resolved_creature rc;
-    if( !resolve_target_creature( target, rc, out_error ) ) {
-        return false;
-    }
+    if( !resolve_target_creature( world, target, rc, out_error ) ) { return false; }
     out_snapshot.target = target;
     if( rc.mon ) {
         out_snapshot.type_id = rc.mon->type->id.str();
@@ -329,7 +301,8 @@ bool live_zeus_adapter::apply_patch( const world_target &target,
                                      property_value &out_previous_value,
                                      std::string &out_error )
 {
-    if( !g ) {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    if( !world ) {
         return fail_b( out_error, "Game instance unavailable" );
     }
     if( const auto *coord = std::get_if<world_coord>( &target ) ) {
@@ -360,7 +333,7 @@ bool live_zeus_adapter::apply_patch( const world_target &target,
         return st.ok() ? ( out_previous_value = prev_pos, true ) : fail_b( out_error, st.message );
     }
     resolved_creature rc;
-    if( !resolve_target_creature( target, rc, out_error ) ) {
+    if( !resolve_target_creature( world, target, rc, out_error ) ) {
         return false;
     }
     const auto *iv = std::get_if<std::int64_t>( &patch.value );
@@ -400,9 +373,10 @@ bool live_zeus_adapter::apply_patch( const world_target &target,
 sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_entity_cmd &cmd )
 {
     sim::zeus_spawn_result res;
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
     map *here = nullptr;
     tripoint_bub_ms center;
-    if( !resolve_tile( cmd.position, here, center, res.error ) ) {
+    if( !resolve_tile( world, cmd.position, here, center, res.error ) ) {
         return res;
     }
     if( cmd.type_id.empty() || cmd.count <= 0 ) {
@@ -422,7 +396,8 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
             return res;
         }
         for( int i = 0; i < count; ++i ) {
-            monster *placed = g->place_critter_around( mid, center, radius );
+            monster *placed = world->sim_ops() != nullptr ? world->sim_ops()->place_critter_around(
+                                  mid.str(), world_coord{ center.x(), center.y(), center.z() }, radius ) : nullptr;
             if( !placed ) {
                 break;
             }
@@ -448,19 +423,27 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
         for( int i = 0; i < count; ++i ) {
             tripoint_bub_ms pt = center;
             const bool direct = here->passable_ter_furn( center ) &&
-                                !( *g->runtime().creatures() ).creature_at( center, true );
-            if( !direct && ( radius <= 0 ||
-                             !g->find_nearby_spawn_point( center, 0, radius, pt, false, false, false ) ) ) {
-                break;
+                                !( *world->creatures() ).creature_at( center, true );
+            if( !direct ) {
+                world_coord pt_wc;
+                if( radius <= 0 || world->sim_ops() == nullptr ||
+                    !world->sim_ops()->find_nearby_spawn_point(
+                        world_coord{ center.x(), center.y(), center.z() }, std::string_view{},
+                        0, radius, pt_wc, false, false, false ) ) {
+                    break;
+                }
+                pt = tripoint_bub_ms( pt_wc.x, pt_wc.y, pt_wc.z );
             }
             const tripoint_abs_ms abs_spawn = here->get_abs( pt );
-            const std::unordered_set<int> prev_ids = collect_npc_ids( abs_spawn );
+            const std::unordered_set<int> prev_ids = collect_npc_ids( world, abs_spawn );
             std::string uid;
-            std::vector<trait_id> traits;
-            if( !g->spawn_npc( pt, tid, uid, traits, std::nullopt ) ) {
+            std::vector<std::string> traits;
+            if( world->sim_ops() == nullptr ||
+                !world->sim_ops()->spawn_npc(
+                    world_coord{ pt.x(), pt.y(), pt.z() }, tid.str(), uid, traits, std::nullopt ) ) {
                 break;
             }
-            npc *placed = find_new_npc( pt, abs_spawn, prev_ids );
+            npc *placed = find_new_npc( world, pt, abs_spawn, prev_ids );
             if( !placed || !placed->getID().is_valid() ) {
                 break;
             }
@@ -494,23 +477,24 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
 
 core::status live_zeus_adapter::delete_entity( const world_target &target, const int radius )
 {
-    if( !g ) {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    if( !world ) {
         return fail_st( core::status_code::precondition_failed, "Game instance unavailable" );
     }
     if( const auto *actor = std::get_if<actor_handle>( &target ) ) {
         return ( !actor->is_valid() || actor->value > std::numeric_limits<int>::max() )
                ? fail_st( core::status_code::invalid_argument, "Invalid actor handle" )
-               : delete_npc_by_id( character_id( static_cast<int>( actor->value ) ), orders_ );
+               : delete_npc_by_id( world, character_id( static_cast<int>( actor->value ) ), orders_ );
     }
     if( const auto *ent = std::get_if<entity_ref>( &target ) ) {
         if( ent->kind() == entity_kind::monster ) {
             shared_ptr_fast<monster> keep_mon;
             std::string err;
-            monster *mon = resolve_monster( ent->raw_id(), keep_mon, err );
+            monster *mon = resolve_monster( world, ent->raw_id(), keep_mon, err );
             if( !mon ) {
                 return fail_st( core::status_code::not_found, err );
             }
-            g->remove_zombie( *mon );
+            ( *world->creatures() ).remove( *mon );
             orders_.clear_order( *ent );
             return core::status::success();
         }
@@ -518,7 +502,7 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
             const std::optional<int> cid = ent->as_character_id();
             return !cid.has_value()
                    ? fail_st( core::status_code::invalid_argument, "Invalid character handle" )
-                   : delete_npc_by_id( character_id( *cid ), orders_ );
+                   : delete_npc_by_id( world, character_id( *cid ), orders_ );
         }
         return fail_st( core::status_code::unsupported, "Unsupported entity_kind for delete_entity" );
     }
@@ -529,12 +513,12 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
     map *here = nullptr;
     tripoint_bub_ms center;
     std::string err;
-    if( !resolve_tile( *coord, here, center, err ) ) {
+    if( !resolve_tile( world, *coord, here, center, err ) ) {
         return fail_st( core::status_code::invalid_argument, err );
     }
     const int r = std::clamp( radius, 0, 20 );
     std::vector<shared_ptr_fast<monster>> mons;
-    for( const shared_ptr_fast<monster> &mon : ( *g->runtime().creatures() ).get_monsters_list() ) {
+    for( const shared_ptr_fast<monster> &mon : ( *world->creatures() ).get_monsters_list() ) {
         if( mon && !mon->is_dead() && rl_dist( center, mon->pos_bub( *here ) ) <= r ) {
             mons.push_back( mon );
         }
@@ -543,19 +527,19 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
         if( mon->uid().is_valid() ) {
             orders_.clear_order( make_handle( entity_kind::monster, mon->uid().get_value() ) );
         }
-        g->remove_zombie( *mon );
+        ( *world->creatures() ).remove( *mon );
     }
     std::vector<character_id> npcs;
-    const character_id avatar_id = g->runtime().u().getID();
+    const character_id avatar_id = world->u().getID();
     const tripoint_abs_sm center_sm = project_to<coords::sm>( here->get_abs( center ) );
-    for( const shared_ptr_fast<npc> &guy : g->runtime().overmaps()->get_npcs_near( center_sm, 2 ) ) {
+    for( const shared_ptr_fast<npc> &guy : world->overmaps()->get_npcs_near( center_sm, 2 ) ) {
         if( guy && guy->getID().is_valid() && guy->getID() != avatar_id &&
             !guy->is_dead_state() && rl_dist( center, guy->pos_bub( *here ) ) <= r ) {
             npcs.push_back( guy->getID() );
         }
     }
     for( const character_id cid : npcs ) {
-        delete_npc_by_id( cid, orders_ );
+        delete_npc_by_id( world, cid, orders_ );
     }
     for( int dy = -r; dy <= r; ++dy ) {
         for( int dx = -r; dx <= r; ++dx ) {
@@ -572,19 +556,20 @@ core::status live_zeus_adapter::teleport_entity( const world_target &target,
         const world_coord &destination,
         world_coord &out_previous_pos )
 {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
     map *here = nullptr;
     tripoint_bub_ms dest_bub;
     std::string err;
-    if( !resolve_tile( destination, here, dest_bub, err ) ) {
+    if( !resolve_tile( world, destination, here, dest_bub, err ) ) {
         return fail_st( core::status_code::invalid_argument, err );
     }
     resolved_creature rc;
-    if( !resolve_target_creature( target, rc, err ) ) {
+    if( !resolve_target_creature( world, target, rc, err ) ) {
         return fail_st( core::status_code::not_found, err );
     }
     const tripoint_abs_ms prev_abs = rc.creature->pos_abs();
     if( prev_abs != here->get_abs( dest_bub ) &&
-        ( *g->runtime().creatures() ).creature_at( dest_bub, true ) != nullptr ) {
+        ( *world->creatures() ).creature_at( dest_bub, true ) != nullptr ) {
         return fail_st( core::status_code::precondition_failed, "Destination tile is occupied" );
     }
     out_previous_pos = to_wc( prev_abs );
@@ -596,10 +581,11 @@ bool live_zeus_adapter::read_tile( const world_coord &pos,
                                    std::string &out_terrain_id,
                                    std::string &out_furniture_id ) const
 {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
     map *here = nullptr;
     tripoint_bub_ms bub;
     std::string ignored;
-    if( !resolve_tile( pos, here, bub, ignored ) ) {
+    if( !resolve_tile( world, pos, here, bub, ignored ) ) {
         return false;
     }
     out_terrain_id = here->ter( bub ).id().str();
@@ -611,10 +597,11 @@ core::status live_zeus_adapter::write_tile( const world_coord &pos,
         const std::string &terrain_id,
         const std::string &furniture_id )
 {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
     map *here = nullptr;
     tripoint_bub_ms bub;
     std::string err;
-    if( !resolve_tile( pos, here, bub, err ) ) {
+    if( !resolve_tile( world, pos, here, bub, err ) ) {
         return fail_st( core::status_code::invalid_argument, err );
     }
     if( !terrain_id.empty() && !ter_str_id( terrain_id ).is_valid() ) {
@@ -638,9 +625,10 @@ core::status live_zeus_adapter::write_tile( const world_coord &pos,
 
 core::status live_zeus_adapter::set_ai_order( const protocol::set_ai_order_cmd &cmd )
 {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
     resolved_creature rc;
     std::string err;
-    if( !resolve_target_creature( cmd.target, rc, err ) ) {
+    if( !resolve_target_creature( world, cmd.target, rc, err ) ) {
         return fail_st( core::status_code::not_found, err );
     }
     if( rc.mon ) {
@@ -692,7 +680,8 @@ core::status live_zeus_adapter::set_ai_order( const protocol::set_ai_order_cmd &
 
 core::status live_zeus_adapter::set_environment( const protocol::set_environment_cmd &cmd )
 {
-    if( !g ) {
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+    if( !world ) {
         return fail_st( core::status_code::precondition_failed, "Game instance unavailable" );
     }
     if( !cmd.weather_id.empty() && cmd.weather_id != "auto" &&
@@ -700,7 +689,7 @@ core::status live_zeus_adapter::set_environment( const protocol::set_environment
         return fail_st( core::status_code::invalid_argument,
                         "Invalid weather_id: " + cmd.weather_id );
     }
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime &rt = *world;
     if( cmd.turn_delta.has_value() ) {
         calendar::set_now( rt, std::max(
                                calendar::turn_zero, calendar::now( rt ) + time_duration::from_turns( *cmd.turn_delta ) ) );
@@ -716,21 +705,22 @@ core::status live_zeus_adapter::set_environment( const protocol::set_environment
 }
 
 protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
+    sim::WorldRuntime *const rt,
     const sim::player_control_modes &ctrl, const int radius ) const
 {
     const int r = std::clamp( radius, 1, 20 );
-    live_world_adapter world;
+    live_world_adapter world( rt );
     protocol::world_view_snapshot snap;
     snap.turn = world.current_turn();
     snap.origin = ctrl.effective_view_center( world );
     snap.radius = r;
     snap.mode = ctrl.mode();
     snap.active_actor = ctrl.attached_actor();
-    if( !g ) {
+    if( !rt ) {
         return snap;
     }
 
-    const map &here = g->runtime().current_map();
+    const map &here = rt->current_map();
     for( int dy = -r; dy <= r; ++dy ) {
         for( int dx = -r; dx <= r; ++dx ) {
             const world_coord wc{ snap.origin.x + dx, snap.origin.y + dy, snap.origin.z };
@@ -755,7 +745,7 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
         }
         shared_ptr_fast<npc> keep_npc;
         std::string ignored;
-        const Character *ch = resolve_character( actor.handle.value, keep_npc, ignored );
+        const Character *ch = resolve_character( rt, actor.handle.value, keep_npc, ignored );
         snap.entities.push_back( {
             make_handle( entity_kind::character, actor.handle.value ),
             actor.is_player_avatar ? "avatar" : "npc", actor.name, actor.pos,
@@ -764,7 +754,7 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
         } );
     }
 
-    for( const shared_ptr_fast<monster> &mon : ( *g->runtime().creatures() ).get_monsters_list() ) {
+    for( const shared_ptr_fast<monster> &mon : ( *rt->creatures() ).get_monsters_list() ) {
         const world_coord mpos = ( mon && !mon->is_dead() ) ? to_wc( mon->pos_abs() ) : world_coord{};
         if( !mon || mon->is_dead() || mpos.z != snap.origin.z ||
             std::abs( mpos.x - snap.origin.x ) > r || std::abs( mpos.y - snap.origin.y ) > r ) {
@@ -778,6 +768,14 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
         } );
     }
     return snap;
+}
+
+// STEP3-LEGACY-WRAPPER
+protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
+    const sim::player_control_modes &ctrl, const int radius ) const
+{
+    sim::WorldRuntime *const world = runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr );
+    return capture_world_view( world, ctrl, radius );
 }
 
 sim::zeus_executor &shared_live_zeus_executor()

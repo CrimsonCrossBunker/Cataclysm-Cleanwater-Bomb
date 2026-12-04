@@ -39,7 +39,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -80,7 +79,6 @@
 #include "units_utility.h"
 #include "vitamin.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/game/sim_world.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 
@@ -226,12 +224,15 @@ void ccb::domains::character::store_mission_state( const Character &char_self,  
 void ccb::domains::character::load_mission_state( Character &char_self,  const JsonObject &data )
 {
     ccb::domains::character::reset_all_missions( char_self );
+    ccb::sim::WorldRuntime *const world = char_self.world() != nullptr ? char_self.world() :
+                                          data.world();
     const auto read_list = [&]( const char *key, std::vector<mission *> &result ) {
         std::vector<int> ids;
         data.read( key, ids );
-        for( mission *entry : ( *( char_self.world() != nullptr &&
-                                   char_self.world()->missions() != nullptr ? char_self.world()->missions() :
-                                   g->runtime().missions() ) ).to_ptr_vector( ids ) ) {
+        if( world == nullptr || world->missions() == nullptr ) {
+            return;
+        }
+        for( mission *entry : world->missions()->to_ptr_vector( ids ) ) {
             if( std::find( result.begin(), result.end(), entry ) == result.end() ) {
                 result.push_back( entry );
             }
@@ -391,8 +392,10 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "known_monsters", prog.known_monsters );
 
     if( ch.is_mounted() ) {
-        json.member( "mounted_creature",
-                     g->sim_world().critter_tracker->temporary_id( *body.mounted_creature ) );
+        creature_tracker *const creatures = ch.world() != nullptr ? ch.world()->creatures() : nullptr;
+        if( creatures != nullptr ) {
+            json.member( "mounted_creature", creatures->temporary_id( *body.mounted_creature ) );
+        }
     }
 
     mnd.morale->store( json );
@@ -445,10 +448,11 @@ void store_character_traits_and_progression( const Character &ch, JsonOut &json 
     json.member( "book_chapters", prog.book_chapters );
     ccb::domains::character::store_grab_state( ch, json );
     ccb::domains::character::store_mission_state( ch, json );
-    if( ( ( ch.world() != nullptr && ch.world()->controls() != nullptr ) ?
-          ch.world()->controls()->controlled( ch ) :
-          ( g != nullptr && &ch == &g->runtime().u() ) ) ||
-        !ident.faction_representatives.empty() ) {
+    const bool controlled = ch.world() != nullptr &&
+                            ( ch.world()->controls() != nullptr ?
+                              ch.world()->controls()->controlled( ch ) :
+                              ch.world()->primary_avatar() == &ch );
+    if( controlled || !ident.faction_representatives.empty() ) {
         json.member( "faction_representatives", ident.faction_representatives );
     }
     json.member( "kill_tracker", ident.kill_statistics_ );
@@ -478,8 +482,11 @@ void store_character_inventory_and_tasks( const Character &ch, JsonOut &json )
             json.member( "last_target", guy->getID() );
             json.member( "last_target_type", +1 );
         } else if( const monster *const mon = dynamic_cast<const monster *>( lt_ptr.get() ) ) {
-            json.member( "last_target", g->sim_world().critter_tracker->temporary_id( *mon ) );
-            json.member( "last_target_type", -1 );
+            creature_tracker *const creatures = ch.world() != nullptr ? ch.world()->creatures() : nullptr;
+            if( creatures != nullptr ) {
+                json.member( "last_target", creatures->temporary_id( *mon ) );
+                json.member( "last_target_type", -1 );
+            }
         }
     } else {
         json.member( "last_target_pos", mnd.last_target_pos );

@@ -13,6 +13,10 @@
 #include "type_id.h"
 
 class achievement;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -41,8 +45,9 @@ sol::table snapshot_achievement_definition( sol::state_view lua, const achieveme
         const time_point &now );
 achievement_list_options read_list_options( const sol::optional<sol::table> &requested,
         const std::string &api_name );
-std::vector<const achievement *> matching_achievements( const achievement_list_options &options,
-        bool include_live_filters, const std::unordered_set<achievement_id> &valid_ids );
+std::vector<const achievement *> matching_achievements(
+    const ccb::sim::WorldRuntime *world, const achievement_list_options &options,
+    bool include_live_filters, const std::unordered_set<achievement_id> &valid_ids );
 sol::table list_achievement_definitions( sol::this_state lua,
         const sol::optional<sol::table> &requested, const time_point &now );
 sol::table get_achievement_definition( sol::this_state lua, const script_game_id &id,

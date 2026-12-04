@@ -115,9 +115,11 @@ void invoke_ammo_effect_handler( const std::string_view ammo_effect_id,
         sol::table payload = owner->lua->create_table();
         payload["ammo_effect_id"] = std::string( ammo_effect_id );
         payload["dealt_damage"] = dealt_damage;
-        const map &here = ( owner->world_runtime != nullptr &&
-                            owner->world_runtime->active_map_context() != nullptr )
-                          ? owner->world_runtime->current_map() : g->runtime().current_map();
+        const ccb::sim::WorldRuntime *const world =
+            owner->world_runtime != nullptr ? owner->world_runtime :
+            ( source != nullptr && source->world() != nullptr ? source->world() :
+              ( target != nullptr ? target->world() : nullptr ) );
+        const map &here = world->current_map();
         payload["absolute_position"] = script_tripoint_coord::from_native(
                                            coords::origin::abs, coords::scale::map_square,
                                            here.get_abs( position ).raw() );
@@ -282,7 +284,9 @@ std::optional<bool> invoke_weather_type_handler(
         payload["wind_direction"] = sample.winddirection;
         payload["turn"] = to_turn<std::int64_t>( sample.time.t );
         payload["daylight"] = !is_night( calendar::now( owner->world_runtime ) );
-        payload["dimension"] = g->get_dimension_prefix().str();
+        payload["dimension"] = ( owner->world_runtime != nullptr &&
+                                 owner->world_runtime->sim_ops() != nullptr ) ?
+                               owner->world_runtime->sim_ops()->dimension_prefix_str() : std::string();
         if( climate_match ) {
             payload["climate_match"] = *climate_match;
         }

@@ -106,9 +106,7 @@ bool Character::has_alarm_clock() const
     if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_ALARMCLOCK, true ) ) {
         return true;
     }
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
     const optional_vpart_position &vp = here.veh_at( pos_bub() );
     return ( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) ||
            has_flag( json_flag_ALARMCLOCK );
@@ -119,9 +117,7 @@ bool Character::has_watch() const
     if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_WATCH, true ) ) {
         return true;
     }
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
     const optional_vpart_position &vp = here.veh_at( pos_bub() );
     return ( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) ||
            has_flag( json_flag_WATCH );
@@ -395,8 +391,10 @@ units::mass ccb::domains::character::weight_carried_with_tweaks( const Character
     }
 
     // Exclude wielded item if using lifting tool
-    if( ( weaponweight + ret <= char_self.weight_capacity() ) || ( g->sim_world().new_game ||
-            ccb::domains::character::best_nearby_lifting_assist( char_self ) < weaponweight ) ) {
+    if( ( weaponweight + ret <= char_self.weight_capacity() ) ||
+        ( ( char_self.world() != nullptr && char_self.world()->sim_world() != nullptr &&
+            char_self.world()->sim_world()->new_game ) ||
+          ccb::domains::character::best_nearby_lifting_assist( char_self ) < weaponweight ) ) {
         ret += weaponweight;
         char_self.inventory_state().using_lifting_assist = false;
     } else {

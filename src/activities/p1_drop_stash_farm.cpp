@@ -9,6 +9,7 @@
 #include <iterator>
 #include <list>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -92,10 +93,10 @@ namespace
 
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 
 } // namespace
@@ -290,9 +291,15 @@ bool validate_crop_target( player_activity &act, Character &who,
 }
 } // namespace
 
-harvest_activity_actor::harvest_activity_actor( const tripoint_bub_ms &position,
-        bool automatic ) : target( g->runtime().current_map().get_abs( position ) ),
+harvest_activity_actor::harvest_activity_actor( const map &here,
+        const tripoint_bub_ms &position, bool automatic ) : target( here.get_abs( position ) ),
     auto_forage( automatic )
+{
+}
+
+harvest_activity_actor::harvest_activity_actor( const tripoint_bub_ms &position,
+        bool automatic ) : // WAVE2-CROSS-SHARD
+    harvest_activity_actor( g->runtime().current_map(), position, automatic ) // WAVE2-CROSS-SHARD
 {
 }
 
@@ -387,15 +394,15 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
                                          maximum ) ) );
         for( int i = 0; i < count; ++i ) {
             item value( itype_id( entry.drop ) );
-            if( ccb::domains::items::has_temperature( value ) ) {
+            if( ccb::domains::items::has_temperature( value ) &&
+                who.world() != nullptr && who.world()->weather() != nullptr ) {
                 ccb::domains::items::set_item_temperature( value,
-                        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).get_temperature(
-                            here.get_bub( origin ) ) );
+                        who.world()->weather()->get_temperature( here.get_bub( origin ) ) );
             }
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
                 std::move( value ) );
             if( !stored.is_null() ) {
-                products.emplace_back( map_cursor( origin ), &stored );
+                products.emplace_back( map_cursor( here, origin ), &stored );
             }
         }
     }
@@ -438,7 +445,10 @@ std::unique_ptr<activity_actor> harvest_activity_actor::deserialize( JsonValue &
     if( !data.read( "target_abs", actor.target ) ) {
         tripoint_bub_ms legacy;
         data.read( "target", legacy, true );
-        actor.target = g->runtime().current_map().get_abs( legacy );
+        if( input.world() == nullptr ) {
+            throw std::logic_error( "harvest_activity_actor::deserialize legacy target without WorldRuntime" );
+        }
+        actor.target = input.world()->current_map().get_abs( legacy );
     }
     data.read( "operator_id", actor.operator_id );
     data.read( "surface", actor.surface );
@@ -514,7 +524,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     const item_source planted_source = capture_item_source( who,
-        item_location( map_cursor( expected.position ), &planted ) );
+        item_location( map_cursor( here, expected.position ), &planted ) );
     // Finish occupying the plot before notifying listeners.
     if( here.has_flag_furn( seed_id->seed->required_terrain_flag, examp ) &&
         here.furn( examp )->plant != nullptr ) {
@@ -536,9 +546,10 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         here.get_abs( examp ) );
     who.add_msg_player_or_npc( _( "You plant some %s." ), _( "<npcname> plants some %s." ),
                                item::nname( seed_id ) );
-    ( *( who.world() != nullptr ? *who.world() :
-         g->runtime() ).events() ).send<event_type::character_plants_seed>(
-             who.getID(), planted_plot.position.raw(), seed_id, planted_plot.furniture );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::character_plants_seed>(
+            who.getID(), planted_plot.position.raw(), seed_id, planted_plot.furniture );
+    }
     if( !lifetime || !context || !planted_plot.matches( here ) ) {
         return;
     }
@@ -614,8 +625,8 @@ void stash_activity_actor::do_turn( player_activity &, Character &who )
 {
     const tripoint_bub_ms pos = placement + who.pos_bub();
 
-    monster *pet = ( *( who.world() != nullptr ? *who.world() :
-                        g->runtime() ).creatures() ).creature_at<monster>( pos );
+    monster *pet = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                   who.world()->creatures()->creature_at<monster>( pos ) : nullptr;
     if( pet != nullptr && pet->has_effect( effect_pet ) ) {
         stash_on_pet( obtain_activity_items( items, handler, who, current_bulk_unload ),
                       *pet, who );

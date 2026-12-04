@@ -59,10 +59,18 @@ void get_rotation_and_subtile( char val, char rot_to, int &rotation, int &subtil
 int get_rotation_unconnected( char rot_to );
 int get_rotation_edge_ns( char rot_to );
 int get_rotation_edge_ew( char rot_to );
+void get_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &ter_override = {} );
+void get_furn_connect_values( const map &here, const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, furn_id> &furn_override = {} );
+void get_terrain_orientation( const map &here, const tripoint_bub_ms &p, int &rota, int &subtile, const std::map<tripoint_bub_ms, ter_id> &ter_override, const std::array<bool, 5> &invisible, const std::bitset<NUM_TERCONN> &rotate_group );
+void get_tile_values_with_ter( const map &here, const tripoint_bub_ms &p, int t, const std::array<int, 4> &tn, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &rotate_to_group );
+// WAVE2-CROSS-SHARD
 void get_connect_values( const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, ter_id> &ter_override = {} );
+// WAVE2-CROSS-SHARD
 void get_furn_connect_values( const tripoint_bub_ms &p, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &connect_group, const std::bitset<NUM_TERCONN> &rotate_to_group, const std::map<tripoint_bub_ms, furn_id> &furn_override = {} );
+// WAVE2-CROSS-SHARD
 void get_terrain_orientation( const tripoint_bub_ms &p, int &rota, int &subtile, const std::map<tripoint_bub_ms, ter_id> &ter_override, const std::array<bool, 5> &invisible, const std::bitset<NUM_TERCONN> &rotate_group );
 void get_tile_values( int t, const std::array<int, 4> &tn, int &subtile, int &rotation, char rotation_targets );
+// WAVE2-CROSS-SHARD
 void get_tile_values_with_ter( const tripoint_bub_ms &p, int t, const std::array<int, 4> &tn, int &subtile, int &rotation, const std::bitset<NUM_TERCONN> &rotate_to_group );
 const harvest_id &get_harvest( const map &map_self, const tripoint_bub_ms &p );
 const std::set<std::string> &get_harvest_names( const map &map_self, const tripoint_bub_ms &p );

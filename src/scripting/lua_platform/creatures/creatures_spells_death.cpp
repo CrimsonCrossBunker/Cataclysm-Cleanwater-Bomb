@@ -125,14 +125,19 @@ sol::table cast_spell_from_handle(
     }
     spell native_spell = fake.get_spell( *caster, 0 );
     std::optional<tripoint_bub_ms> target;
-    map &here = ( caster->world() != nullptr &&
-                  caster->world()->active_map_context() != nullptr ) ? caster->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        caster->world() != nullptr ? caster->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     if( options.targeted ) {
         target = native_spell.select_target( caster );
     } else {
         target = options.target ?
-                 combat_bub_position( *options.target ) :
+                 combat_bub_position( rt, *options.target ) :
                  caster->pos_bub( here );
     }
     sol::table value = state.create_table();
@@ -232,9 +237,16 @@ sol::table die_character(
         return make_game_error_result( state, *error );
     }
     character->configure_script_death_flags( options.remove_corpse, options.suppress_message );
-    // Fatal/death handlers may remove an NPC. Retain active storage through
-    // the call and verify the native identity before reading its result.
-    const shared_ptr_fast<Character> retained = g->shared_from( *character );
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    const shared_ptr_fast<Character> retained =
+        rt != nullptr && rt->creatures() != nullptr ?
+        rt->creatures()->shared_from( *character ) : shared_ptr_fast<Character>();
+    if( !retained || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "inactive_character", "The death target is not owned by the active game"
+        } );
+    }
     const safe_reference<Creature> reference = character->get_safe_reference();
     const character_id identity = character->getID();
     const auto is_dead = []( const Character & who ) {
@@ -246,9 +258,7 @@ sol::table die_character(
         return ( live && live->getID() == identity ) ? live : nullptr;
     };
     const bool was_dead = is_dead( *character );
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    map &here = rt->current_map();
     character->die( &here, nullptr );
     character = revalidate_character();
     if( !character ) {
@@ -294,8 +304,12 @@ sol::table die_monster(
     if( !entry ) {
         return make_game_error_result( state, *error );
     }
-    const shared_ptr_fast<monster> retained = g->shared_from( *entry );
-    if( !retained ) {
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    const shared_ptr_fast<monster> retained =
+        rt != nullptr && rt->creatures() != nullptr ?
+        rt->creatures()->shared_from( *entry ) : shared_ptr_fast<monster>();
+    if( !retained || rt->active_map_context() == nullptr ) {
         return make_game_error_result( state, {
             "inactive_monster", "The death target is not owned by the active game"
         } );
@@ -307,9 +321,7 @@ sol::table die_monster(
         retained->quiet_death = *options.suppress_message;
     }
     const bool was_dead = retained->is_dead();
-    map &here = ( retained->world() != nullptr &&
-                  retained->world()->active_map_context() != nullptr ) ? retained->world()->current_map() :
-                g->runtime().current_map();
+    map &here = rt->current_map();
     retained->die( &here, nullptr );
     sol::table value = state.create_table();
     value["dead"] = retained->is_dead();

@@ -10,6 +10,7 @@
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
+#include "creature_tracker.h"
 #include "flag.h"
 #include "game.h"
 #include "game_constants.h"
@@ -27,6 +28,7 @@
 #include "units.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -85,7 +87,7 @@ item_location car_at( map &here, const radio_car_binding &binding )
     for( item &candidate : here.i_at( position ) ) {
         if( candidate.uid().get_value() == binding.car && candidate.active &&
             candidate.has_flag( flag_RADIOCAR ) ) {
-            return item_location( map_cursor( position ), &candidate );
+            return item_location( map_cursor( here, position ), &candidate );
         }
     }
     return item_location();
@@ -197,7 +199,11 @@ bool connect_radio_car( Character &who, map &here, const item &controller )
                     continue;
                 }
                 const int64_t uid = candidate.uid().get_value();
-                const bool occupied = !g->get_creatures_if( [&]( const Creature & creature ) {
+                ccb::sim::WorldRuntime *const wr = who.world() != nullptr ?
+                                                   who.world() : here.world();
+                const bool occupied = wr != nullptr && wr->creatures() != nullptr &&
+                                      !wr->creatures()->get_creatures_if(
+                [&]( const Creature & creature ) {
                     const Character *other = creature.as_character();
                     const auto connection = other && other != &who ? read_radio_car_binding( *other, here ) :
                                             std::nullopt;
@@ -251,7 +257,7 @@ bool drive_radio_car( Character &who, map &here, const point_rel_ms &direction,
     const tripoint_bub_ms destination = from + direction;
     if( !here.inbounds( destination ) || here.impassable( destination ) ||
         !here.can_put_items_ter_furn( destination ) || here.has_furn( destination ) ) {
-        sounds::sound( destination, 7, sounds::sound_t::combat,
+        sounds::sound( here.world(), destination, 7, sounds::sound_t::combat,
                        _( "sound of a collision with an obstacle." ), true, "misc", "rc_car_hits_obstacle" );
         return false;
     }
@@ -271,7 +277,8 @@ bool drive_radio_car( Character &who, map &here, const point_rel_ms &direction,
         return true;
     }
     who.mod_moves( -to_moves<int>( 1_seconds ) / 2 );
-    sounds::sound( from, 6, sounds::sound_t::movement, _( "zzz…" ), true, "misc", "rc_car_drives" );
+    sounds::sound( here.world(), from, 6, sounds::sound_t::movement, _( "zzz…" ), true, "misc",
+                   "rc_car_drives" );
     const auto current = read_radio_car_binding( who, here );
     if( current && current->car == binding->car && current->position == binding->position ) {
         radio_car_binding updated = *binding;

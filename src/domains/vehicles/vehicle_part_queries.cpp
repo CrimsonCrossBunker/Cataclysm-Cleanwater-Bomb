@@ -649,7 +649,8 @@ int vehicle::part_displayed_at( const tripoint_rel_ms &dp, bool include_fake, bo
     bool in_vehicle = !roof;
 
     if( roof ) {
-        in_vehicle = is_passenger( world() != nullptr ? world()->player() : g->runtime().player() );
+        in_vehicle = world() != nullptr && world()->primary_character() != nullptr &&
+                     is_passenger( *world()->primary_character() );
     }
 
     int hide_z_at_or_above = in_vehicle ? vpart_location_on_roof->z_order : INT_MAX;

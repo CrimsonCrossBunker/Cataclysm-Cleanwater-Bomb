@@ -4,6 +4,7 @@
 #include "remote_vehicle_activity.h"
 #include "tool_activity_target.h"
 
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "chopping_activity.h"
@@ -23,6 +24,7 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "json.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -83,18 +85,23 @@ bool query_item_activation_choices( const item_location &location, const std::st
     if( method.empty() ) {
         return supports_owned_item_activation( source, method );
     }
-    ccb::sim::WorldRuntime *rt = g != nullptr ? &g->runtime() : nullptr;
+    ccb::sim::WorldRuntime *const wr = location.world();
     if( method == "LUMBER" ) {
-        return query_lumber_choices( rt->u(), choices );
+        return wr != nullptr && wr->primary_avatar() != nullptr &&
+               query_lumber_choices( wr->u(), choices );
     }
     if( method == "link_up" ) {
+        if( wr == nullptr || wr->primary_avatar() == nullptr ||
+            wr->active_map_context() == nullptr ) {
+            return false;
+        }
         const use_function *use = source.type->get_use( method );
         const iuse_actor *link = use ? use->get_actor_ptr() : nullptr;
         cable_link_selection selection;
-        avatar &you = rt->u();
+        avatar &you = wr->u();
         map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
                     ? you.world()->current_map()
-                    : rt->current_map();
+                    : wr->current_map();
         if( !link || !link->query_cable_link_choices( you, here, location, selection ) ) {
             return false;
         }
@@ -102,7 +109,8 @@ bool query_item_activation_choices( const item_location &location, const std::st
         return true;
     }
     if( method == "REMOTEVEH" ) {
-        return query_remote_vehicle_choices( rt->u(), source, choices );
+        return wr != nullptr && wr->primary_avatar() != nullptr &&
+               query_remote_vehicle_choices( wr->u(), source, choices );
     }
     if( method == "RADIOCONTROL" ) {
         const int choice = iuse::query_radiocontrol( source );
@@ -110,13 +118,14 @@ bool query_item_activation_choices( const item_location &location, const std::st
             return false;
         }
         choices.radio = choice;
-        return valid_item_activation_choices( source, method, choices, calendar::now( rt ) );
+        return valid_item_activation_choices( source, method, choices, calendar::now( wr ) );
     }
     const item *used = ccb::domains::items::get_usable_item( source,  method );
     const use_function *use = used ? used->type->get_use( method ) : nullptr;
     if( method == "salvage" ) {
         const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
-        return actor && actor->query_salvage_choices( rt->u(), source, choices );
+        return actor && wr != nullptr && wr->primary_avatar() != nullptr &&
+               actor->query_salvage_choices( wr->u(), source, choices );
     }
     return use && use->get_actor_ptr() && use->get_actor_ptr()->query_activation_choices( choices );
 }
@@ -142,9 +151,9 @@ static bool activate_owned_item( Character &who, item_location source,
                                  bool allow_theft, bool allow_wet,
                                  const item_activation_choices &choices, bool examine_pry )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-                ? who.world()->current_map()
-                : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const character_action_guard lifetime( who );
     if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
         resolve_item_source( who, here, capture_item_source( who, source ) ) != source ||
@@ -164,7 +173,7 @@ static bool activate_owned_item( Character &who, item_location source,
         }
     }
     if( action == adjacent_tool_action::tree && !allow_theft &&
-        !g->local_faction_action_warning( who ).empty() ) {
+        !ccb::domains::game::local_faction_action_warning( *wr, who ).empty() ) {
         return false;
     }
     const bool wet = source->wetness && source->has_flag( flag_WATER_BREAK_ACTIVE );
@@ -234,7 +243,8 @@ static bool activate_owned_item( Character &who, item_location source,
         }
     }
     if( action == adjacent_tool_action::tree &&
-        !g->warn_character_maybe_anger_local_faction( who, true, false, allow_theft ) ) {
+        !ccb::domains::game::warn_character_maybe_anger_local_faction(
+            *wr, who, true, false, allow_theft ) ) {
         return false;
     }
     const bool map_light = in_place && source.where() == item_location::type::map;

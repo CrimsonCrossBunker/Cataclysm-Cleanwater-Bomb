@@ -30,7 +30,7 @@ item_location resolve_pickup_entry( map &here, const protocol::PickupItemEntry &
     const tripoint_bub_ms bub_pos = here.get_bub( abs_pos );
     for( item &it : here.i_at( bub_pos ) ) {
         if( it.uid().get_value() == entry.item_uid ) {
-            return item_location( map_cursor( bub_pos ), &it );
+            return item_location( map_cursor( here, bub_pos ), &it );
         }
     }
     if( const optional_vpart_position vp = here.veh_at( bub_pos ) ) {

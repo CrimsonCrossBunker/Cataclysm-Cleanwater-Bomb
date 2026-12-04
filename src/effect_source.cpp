@@ -4,6 +4,7 @@
 
 #include "character.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "faction.h"
 #include "game.h"
@@ -91,12 +92,15 @@ Creature *effect_source::resolve_creature() const
     // if effect has source try figuring out who to credit
     const std::optional<character_id> eff_source = get_character_id();
     Creature *source_creature;
-    if( !eff_source ) {
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
+    if( !eff_source || wr == nullptr ) {
         source_creature = nullptr;
-    } else if( eff_source.value() == g->runtime().player().getID() ) {
-        source_creature = &g->runtime().player();
+    } else if( eff_source.value() == wr->player().getID() ) {
+        source_creature = &wr->player();
     } else {
-        source_creature = g->find_npc( eff_source.value() );
+        source_creature = wr->creatures() != nullptr ?
+                          wr->creatures()->find_npc( eff_source.value() ) : nullptr;
     }
 
     return source_creature;

@@ -1,6 +1,6 @@
 #include "bionics.h"
+#include "domains/game/world_ops.h"
 #include "domains/systems/systems_internal.h"
-#include "game.h"
 
 #include "radio_car_control.h"
 #include <flat_set.h>
@@ -177,7 +177,7 @@ struct bionic_activation_ctx {
 std::optional<bool> handle_bionic_preactivation( Character &ch, const character_action_guard &lifetime,
         bionic &initial_bio, bool eff_only, bool *close_bionics_ui, const bionic_activation_choices *choices )
 {
-    if( !eff_only && &ch == &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) {
+    if( !eff_only && ch.world() != nullptr && &ch == ch.world()->primary_avatar() ) {
         if( const auto client = cata_mp::client_activate_bionic( initial_bio, choices ) ) {
             if( *client && close_bionics_ui ) {
                 *close_bionics_ui = true;
@@ -188,7 +188,7 @@ std::optional<bool> handle_bionic_preactivation( Character &ch, const character_
     if( choices && !valid_bionic_activation_choices( ch, initial_bio, *choices ) ) {
         return false;
     }
-    const bool is_local_u = &ch == &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() );
+    const bool is_local_u = ch.world() != nullptr && &ch == ch.world()->primary_avatar();
     if( !choices && ( bionic_requires_adjacent_target( initial_bio.id ) || initial_bio.id == bio_water_extractor ||
                       ( is_local_u && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
         if( !is_local_u ) {
@@ -249,7 +249,7 @@ std::optional<bool> activate_gun_or_weapon_bionic( const bionic_activation_ctx &
             // The owned firearm session supplies targeting and retains the fake gun.
             return ctx.finish_activation();
         }
-        if( &ch != &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) {
+        if( ch.world() == nullptr || &ch != ch.world()->primary_avatar() ) {
             return false;
         }
         avatar_action::fire_ranged_bionic( ch, bio.get_weapon(), ctx.activation_uid );
@@ -345,12 +345,14 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
             return false;
         }
         ctx.add_msg_activate( bio );
-        const w_point weatherPoint = *( *( ch.world() != nullptr &&
-                                           ch.world()->weather() != nullptr ? ch.world()->weather() :
-                                           g->runtime().weather() ) ).weather_precise;
-        int humidity = get_local_humidity( weatherPoint.humidity, ( *( ch.world() != nullptr &&
-            ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) ).weather_id,
-                                           g->is_sheltered( ch.pos_bub() ) );
+        weather_manager *const weather = ch.world() != nullptr ? ch.world()->weather() : nullptr;
+        if( weather == nullptr ) {
+            bio.powered = false;
+            return false;
+        }
+        const w_point weatherPoint = *weather->weather_precise;
+        int humidity = get_local_humidity( weatherPoint.humidity, weather->weather_id,
+                                           ccb::domains::game::is_sheltered( *ch.world(), &here, ch.pos_bub() ) );
         // thirst units = 5 mL
         int water_available = std::lround( humidity * 3.0 / 100.0 );
         if( water_available == 0 ) {
@@ -363,7 +365,7 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
     } else if( bio.id == bio_cqb ) {
         ctx.add_msg_activate( bio );
         const bool selected = ctx.choices ? execute_martial_style_choice( ch, *ctx.choices->martial_style ) :
-                              ( &ch != &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) ||
+                              ( ch.world() == nullptr || &ch != ch.world()->primary_avatar() ) ||
                               ch.progression().martial_arts_data->pick_style( ch );
         if( !ctx.lifetime ) {
             return false;
@@ -425,7 +427,7 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
 }
 
 std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_ctx &ctx,
-        bionic &bio, map &here, avatar &player_character )
+        bionic &bio, map &here, avatar *player_character )
 {
     Character &ch = ctx.who;
     if( bio.id == bio_lighter ) {
@@ -461,7 +463,9 @@ std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_
         }
         if( pnt ) {
             ctx.add_msg_activate( bio );
-            explosion_handler::emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), *pnt );
+            if( here.world() != nullptr ) {
+                explosion_handler::emp_blast( *here.world(), *pnt );
+            }
             if( !ctx.lifetime ) {
                 return false;
             }
@@ -495,8 +499,8 @@ std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_
     } else if( bio.id == bio_lockpick ) {
         const std::optional<tripoint_bub_ms> target = ctx.choices ?
             std::make_optional( here.get_bub( *ctx.choices->target ) ) :
-            ( &ch == &( ch.world() != nullptr ? ch.world()->u() : g->runtime().u() ) ) ?
-            lockpick_activity_actor::select_location( player_character ) : std::nullopt;
+            ( player_character != nullptr && &ch == player_character ) ?
+            lockpick_activity_actor::select_location( *player_character ) : std::nullopt;
         if( target.has_value() ) {
             ctx.add_msg_activate( bio );
             ch.assign_activity( lockpick_activity_actor::use_bionic( here.get_abs( *target ), ctx.activation_uid ) );
@@ -539,21 +543,21 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
             // vehicle velocity in mph
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
         }
-        overmapbuffer &omb = ( ch.world() && ch.world()->overmaps() ) ? *ch.world()->overmaps() :
-                             *g->runtime().overmaps();
+        if( ch.world() == nullptr || ch.world()->overmaps() == nullptr || ch.world()->weather() == nullptr ) {
+            return false;
+        }
+        overmapbuffer &omb = *ch.world()->overmaps();
         const oter_id &cur_om_ter = omb.ter( ch.pos_abs_omt() );
-        /* cache g->get_temperature( player location ) since it is used twice. No reason to recalc */
-        weather_manager &weather = ( *( ch.world() != nullptr &&
-                                        ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) );
+        weather_manager &weather = *ch.world()->weather();
+        const bool sheltered = ccb::domains::game::is_sheltered( *ch.world(), &here, ch.pos_bub() );
         const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter, ch.pos_abs(),
-                              weather.winddirection, g->is_sheltered( ch.pos_bub() ) );
+                              weather.winddirection, sheltered );
         ch.add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
         const w_point weatherPoint = *weather.weather_precise;
         ch.add_msg_if_player( m_info, _( "Relative Humidity: %s." ), print_humidity(
-                                  get_local_humidity( weatherPoint.humidity, ( *( ch.world() != nullptr &&
-                                          ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) ).weather_id,
-                                          g->is_sheltered( ch.pos_bub() ) ) ) );
+                                  get_local_humidity( weatherPoint.humidity, weather.weather_id,
+                                          sheltered ) ) );
         ch.add_msg_if_player( m_info, _( "Pressure: %s." ),
                               print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
         ch.add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ), convert_velocity( windpower * 100,
@@ -585,9 +589,6 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
             }
             ( **current_bionic ).powered = ctr.active;
         } else {
-            map &here = ( ch.world() != nullptr &&
-                          ch.world()->active_map_context() != nullptr ) ? ch.world()->current_map() :
-                        g->runtime().current_map();
             bio.powered = get_remote_vehicle( ch, here ) != nullptr || has_radio_car_control( ch, here );
         }
     } else if( bio.info().is_remote_fueled ) {
@@ -711,8 +712,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             recalculate_enchantment_cache();
         }
     }
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-    ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook( "on_bionic_activated", {
+    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook( "on_bionic_activated", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", activated_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( activation_uid ) },
@@ -733,10 +733,11 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         ctx.refund_power();
         return false;
     }
-    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    avatar *const player_character = world()->primary_avatar();
+    map &here = world()->current_map();
     // On activation effects go here
     if( const std::optional<bool> res = activate_gun_or_weapon_bionic( ctx, bio ) ) {
         return *res;

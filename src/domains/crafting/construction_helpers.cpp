@@ -84,11 +84,15 @@ namespace ccb::internal::crafting_split
 
 bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p )
 {
+    return has_pre_terrain( g->runtime().current_map(), con, p ); // STEP3-LEGACY-WRAPPER
+}
+
+bool has_pre_terrain( const map &here, const construction &con, const tripoint_bub_ms &p )
+{
     if( con.pre_terrain.empty() ) {
         return true;
     }
 
-    const map &here = g->runtime().current_map();
     if( con.pre_is_furniture ) {
         furn_id f = here.furn( p );
         for( const auto &pre_terrain : con.pre_terrain ) {
@@ -111,17 +115,18 @@ bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p )
 
 bool has_pre_terrain( const construction &con )
 {
+    return has_pre_terrain( g->runtime().current_map(), g->runtime().player(), con ); // STEP3-LEGACY-WRAPPER
+}
+
+bool has_pre_terrain( const map &here, const Character &you, const construction &con )
+{
     if( con.pre_terrain.empty() ) {
         return true;
     }
 
-    const Character &player_character = g->runtime().player();
-    const map &here = ( player_character.world() != nullptr &&
-                        player_character.world()->active_map_context() != nullptr ) ?
-                      player_character.world()->current_map() : g->runtime().current_map();
-    tripoint_bub_ms avatar_pos = player_character.pos_bub();
+    tripoint_bub_ms avatar_pos = you.pos_bub();
     for( const tripoint_bub_ms &p : here.points_in_radius( avatar_pos, 1 ) ) {
-        if( p != avatar_pos && has_pre_terrain( con, p ) ) {
+        if( p != avatar_pos && has_pre_terrain( here, con, p ) ) {
             return true;
         }
     }
@@ -132,10 +137,21 @@ void load_available_constructions( std::vector<construction_group_str_id> &avail
                                    std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
                                    int filter_mode )
 {
+    load_available_constructions( g->runtime().u(), available, cat_available, filter_mode ); // STEP3-LEGACY-WRAPPER
+}
+
+void load_available_constructions( avatar &player_character,
+                                   std::vector<construction_group_str_id> &available,
+                                   std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
+                                   int filter_mode )
+{
     cat_available.clear();
     available.clear();
 
-    avatar &player_character = g->runtime().u();
+    if( player_character.world() == nullptr || !player_character.world()->active_map_context() ) {
+        return;
+    }
+    const map &here = player_character.world()->current_map();
     for( const construction &it : get_constructions() ) {
         if( !it.on_display || it.is_blacklisted() ) {
             continue;
@@ -148,10 +164,10 @@ void load_available_constructions( std::vector<construction_group_str_id> &avail
             ok = true;
         } else if( filter_mode == 1 ) {
             ok = ::player_can_build( player_character, player_character.crafting_inventory(), it, true ) &&
-                 !can_construct( it );
+                 !can_construct( here, player_character, it );
         } else if( filter_mode == 2 ) {
             ok = ::player_can_build( player_character, player_character.crafting_inventory(), it, true ) &&
-                 can_construct( it );
+                 can_construct( here, player_character, it );
         }
         if( !ok ) {
             continue;
@@ -216,13 +232,14 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
 
 bool can_construct( const construction &con )
 {
-    const Character &player_character = g->runtime().player();
-    const map &here = ( player_character.world() != nullptr &&
-                        player_character.world()->active_map_context() != nullptr ) ?
-                      player_character.world()->current_map() : g->runtime().current_map();
-    tripoint_bub_ms avatar_pos = player_character.pos_bub();
+    return can_construct( g->runtime().current_map(), g->runtime().player(), con ); // STEP3-LEGACY-WRAPPER
+}
+
+bool can_construct( const map &here, const Character &you, const construction &con )
+{
+    tripoint_bub_ms avatar_pos = you.pos_bub();
     for( const tripoint_bub_ms &p : here.points_in_radius( avatar_pos, 1 ) ) {
-        if( p != avatar_pos && ::can_construct( con, p ) ) {
+        if( p != avatar_pos && ::can_construct( here, con, p ) ) {
             return true;
         }
     }
@@ -236,14 +253,15 @@ valid_constructions_near_player( const std::vector<construction_group_str_id> &g
     std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >> ret;
     std::map<tripoint_bub_ms, const construction *> &valid = ret.first;
     std::vector<const construction *> &cons = ret.second;
-    const map &here = ( player_character.world() != nullptr &&
-                        player_character.world()->active_map_context() != nullptr ) ?
-                      player_character.world()->current_map() : g->runtime().current_map();
+    if( player_character.world() == nullptr || !player_character.world()->active_map_context() ) {
+        return ret;
+    }
+    const map &here = player_character.world()->current_map();
     for( construction_group_str_id const &group : groups ) {
         std::vector<const construction *> const temp = constructions_by_group( group );
         for( const tripoint_bub_ms &p : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
             for( const auto *con : temp ) {
-                if( p != player_character.pos_bub() && ::can_construct( *con, p ) &&
+                if( p != player_character.pos_bub() && ::can_construct( here, *con, p ) &&
                     ::player_can_build( player_character, total_inv, *con, true ) ) {
                     valid[ p ] = con;
                 }
@@ -254,9 +272,8 @@ valid_constructions_near_player( const std::vector<construction_group_str_id> &g
     return ret;
 }
 
-std::optional<ter_id> excavated_pit_floor( const tripoint_bub_ms &p )
+std::optional<ter_id> excavated_pit_floor( const map &here, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
     const tripoint_bub_ms below = p + tripoint::below;
     if( !here.supports_zlevels() || p.z() <= -OVERMAP_DEPTH || !here.inbounds( below ) ) {
         return std::nullopt;

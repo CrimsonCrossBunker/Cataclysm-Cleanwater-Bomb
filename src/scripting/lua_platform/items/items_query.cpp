@@ -110,7 +110,11 @@ std::optional<game_handle_error> build_item_query_root(
                                          world_generation ) ) {
             return error;
         }
-        map &here = g->runtime().current_map();
+        ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            return game_handle_error{ "unavailable", "No active game map is available" };
+        }
+        map &here = rt->current_map();
         const tripoint_bub_ms local = here.get_bub(
                                           descriptor.tile->native_position() );
         map_stack stack = here.i_at( local );

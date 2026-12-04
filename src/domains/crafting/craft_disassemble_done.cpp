@@ -215,9 +215,10 @@ disassembly_roll_output roll_disassembly_recovery(
             out.recover_tally[it_type_id] += recovered_count;
 
             item act_item = newit;
-            if( ccb::domains::items::has_temperature( act_item ) ) {
+            if( ccb::domains::items::has_temperature( act_item ) && char_self.world() != nullptr &&
+                char_self.world()->weather() != nullptr ) {
                 ccb::domains::items::set_item_temperature( act_item,
-                        g->runtime().weather()->get_temperature( loc ) );
+                        char_self.world()->weather()->get_temperature( loc ) );
             }
             if( dis_item.has_flag( flag_FIT ) && act_item.has_flag( flag_VARSIZE ) ) {
                 act_item.set_flag( flag_FIT );
@@ -244,8 +245,7 @@ void report_disassembly_outcome(
     Character &char_self, const item &dis_item,
     const disassembly_roll_output &rolled )
 {
-    if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-        ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+    if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
         ccb::sim::messages::push( char_self.world(),  _( "You disassemble the %s into its components." ),
                                   dis_item.tname() );
     } else {
@@ -254,8 +254,7 @@ void report_disassembly_outcome(
     }
     for( const std::pair<const itype_id, int> &destroyed : rolled.destroy_tally ) {
         const std::string it_name = item( destroyed.first ).type_name( destroyed.second );
-        if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-            ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+        if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
             ccb::sim::messages::push( char_self.world(),  m_bad, _( "You fail to recover %1$d %2$s." ),
                                       destroyed.second, it_name );
         } else {
@@ -265,8 +264,7 @@ void report_disassembly_outcome(
     }
     for( const std::pair<const itype_id, int> &recovered : rolled.recover_tally ) {
         const std::string it_name = item( recovered.first ).type_name( recovered.second );
-        if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-            ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+        if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
             ccb::sim::messages::push( char_self.world(),  m_good, _( "You recover %1$d %2$s." ),
                                       recovered.second, it_name );
         } else {
@@ -282,9 +280,10 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
     Character &char_self, item_location &target, const recipe &dis,
     const std::vector<comp_selection<tool_comp>> *selected_tools )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return {};
+    }
+    map &here = char_self.world()->current_map();
     if( !target || target->typeId() != itype_disassembly || !accessible_disassembly( char_self, target ) ) {
         return {};
     }
@@ -319,8 +318,7 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
         for( const auto &group : dis_requirements.get_tools() ) {
             const auto choice = ccb::domains::character::select_tool_component(
                                     char_self, group, 1, nearby, true, true,
-                                    ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-                                      ( g != nullptr && &char_self == &g->runtime().player() ) ) );
+                                    char_self.world() != nullptr && &char_self == &char_self.world()->player() );
             if( choice.use_from == usage_from::cancel ) {
                 return {};
             }
@@ -351,7 +349,7 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
             const bool liquid = value.made_of( phase_id::LIQUID );
             item &stored = ccb::domains::maps::add_item_unprocessed( here, loc, std::move( value ), liquid );
             if( !stored.is_null() ) {
-                ( liquid ? liquids : solids ).emplace_back( map_cursor( loc ), &stored );
+                ( liquid ? liquids : solids ).emplace_back( map_cursor( here, loc ), &stored );
             }
         }
         target.remove_item();

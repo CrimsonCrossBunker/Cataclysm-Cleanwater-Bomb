@@ -10,6 +10,7 @@
 
 #include "character.h"
 #include "clzones.h"
+#include "creature_tracker.h"
 #include "faction.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -153,7 +154,9 @@ bool valid_vehicle_management( Character &who, map &here, vehicle &target,
         if( choice.crew.get_value() == 0 ) {
             return true;
         }
-        const npc *member = g->critter_by_id<npc>( choice.crew );
+        creature_tracker *creatures = who.world() != nullptr ? who.world()->creatures() :
+                                      ( here.world() != nullptr ? here.world()->creatures() : nullptr );
+        const npc *member = creatures != nullptr ? creatures->critter_by_id<npc>( choice.crew ) : nullptr;
         const ccb::sim::WorldRuntime *const rt = member != nullptr ?
             ( member->world() != nullptr ? member->world() : here.world() ) : nullptr;
         return member && member != &who && !member->is_dead_state() && !member->is_hallucination() &&
@@ -212,7 +215,9 @@ bool execute_vehicle_management( Character &who, map &here, vehicle &target,
         if( choice.crew.get_value() == 0 ) {
             selected.unset_crew();
         } else {
-            const npc *member = g->critter_by_id<npc>( choice.crew );
+            creature_tracker *creatures = who.world() != nullptr ? who.world()->creatures() :
+                                      ( here.world() != nullptr ? here.world()->creatures() : nullptr );
+        const npc *member = creatures != nullptr ? creatures->critter_by_id<npc>( choice.crew ) : nullptr;
             return member && target.assign_seat( selected, *member );
         }
     } else if( choice.operation == "hide_wiring" ) {
@@ -354,14 +359,19 @@ Character *vehicle_operator( const vehicle &target, map &here )
     if( empty( target.get_avail_parts( "REMOTE_CONTROLS" ) ) ) {
         return nullptr;
     }
-    Character &avatar = ( target.world() != nullptr ? target.world()->player() :
-                          ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *wr = target.world() != nullptr ? target.world() : here.world();
+    if( wr == nullptr ) {
+        return nullptr;
+    }
+    Character &avatar = wr->player();
     if( !avatar.is_dead_state() && resolve_remote_vehicle( avatar, here ) == &target ) {
         return &avatar;
     }
-    for( npc &candidate : g->all_npcs() ) {
-        if( !candidate.is_dead_state() && resolve_remote_vehicle( candidate, here ) == &target ) {
-            return &candidate;
+    if( wr->creatures() != nullptr ) {
+        for( npc &candidate : wr->creatures()->all_npcs() ) {
+            if( !candidate.is_dead_state() && resolve_remote_vehicle( candidate, here ) == &target ) {
+                return &candidate;
+            }
         }
     }
     return nullptr;
@@ -621,7 +631,12 @@ bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &
           empty( target.get_avail_parts( "CTRL_ELECTRONIC" ) ) ) ) {
         return false;
     }
-    return g->get_creatures_if( [&]( const Creature & creature ) {
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
+                                             ( target.world() != nullptr ? target.world() : here.world() );
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return false;
+    }
+    return wr->creatures()->get_creatures_if( [&]( const Creature & creature ) {
         return &creature != &who && creature.is_controlling_vehicle( here, target );
     } ).empty();
 }
@@ -820,7 +835,12 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
                                                           alarm, smash_alarm ) ) {
         return false;
     }
-    return g->get_creatures_if( [&]( const Creature & creature ) {
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
+                                             ( target.world() != nullptr ? target.world() : here.world() );
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return false;
+    }
+    return wr->creatures()->get_creatures_if( [&]( const Creature & creature ) {
         return &creature != &who && creature.is_controlling_vehicle( here, target );
     } ).empty();
 }
@@ -1034,11 +1054,13 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
     if( selected < 0 ) {
         return std::nullopt;
     }
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
+                                             ( target.world() != nullptr ? target.world() : here.world() );
     if( selected == 0 && !cata_mp::is_client_mode() &&
-        !( *( who.world() != nullptr &&
-              who.world()->zones() != nullptr ? who.world()->zones() : g->runtime().zones() ) ).has_near(
-            zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
-            MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
+        ( wr == nullptr || wr->zones() == nullptr ||
+          !wr->zones()->has_near(
+              zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
+              MAX_VIEW_DISTANCE, who.get_faction()->id ) ) ) {
         // Preserve the local zone editor. A remote request uses server zones;
         // it must never open the host's editor while processing an action.
         ccb::sim::prompts::display_zone_manager_ui();
@@ -1198,8 +1220,10 @@ std::optional<bool> execute_vehicle_subsystem_action( Character &who, map &here,
         return true;
     }
     if( selection.action == "autopilot_patrol" ) {
-        if( !( *( who.world() != nullptr &&
-                  who.world()->zones() != nullptr ? who.world()->zones() : g->runtime().zones() ) ).has_near(
+        const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() :
+                                                 ( target.world() != nullptr ? target.world() : here.world() );
+        if( wr == nullptr || wr->zones() == nullptr ||
+            !wr->zones()->has_near(
                 zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
                 MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
             who.add_msg_if_player( _( "No vehicle patrol zone nearby." ) );

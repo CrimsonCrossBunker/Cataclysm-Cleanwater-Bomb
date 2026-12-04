@@ -9,6 +9,7 @@
 #include "activities/activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "avatar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "bionics.h"
@@ -42,10 +43,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 
 bool reachable_vehicle( Character &who, map &here, const vehicle &target, bool one_action )
@@ -157,8 +157,11 @@ void local_vehicle_action( Character &who, item &controller, vehicle &target )
     if( empty( controls ) && empty( electronics ) ) {
         return;
     }
-    avatar &view = ( who.world() != nullptr ? who.world()->u() :
-                     ( target.world() != nullptr ? target.world()->u() : g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : target.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &view = wr->u();
     const restore_on_out_of_scope restore_view( view.mind().view_offset );
     const tripoint_bub_ms position = empty( controls ) ? electronics.begin()->pos_bub( here ) :
                                      controls.begin()->pos_bub( here );
@@ -212,8 +215,11 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
         choices.remote_vehicle_action = "stop";
         return true;
     }
-    avatar &view = ( who.world() != nullptr ? who.world()->u() :
-                     ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return false;
+    }
+    avatar &view = wr->u();
     const restore_on_out_of_scope restore_view( view.mind().view_offset );
     std::vector<int64_t> targets;
     std::vector<std::string> labels;

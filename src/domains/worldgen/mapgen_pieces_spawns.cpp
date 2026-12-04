@@ -18,7 +18,8 @@
 #include "debug.h"
 #include "enum_conversions.h"
 #include "enums.h"
-#include "game.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "generic_factory.h"
 #include "map_iterator.h"
 #include "messages.h"
@@ -43,9 +44,7 @@ namespace
 
 map *bubble_map_or_null( const map &m )
 {
-    ccb::sim::WorldRuntime *const rt = m.world() != nullptr ? m.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    return rt != nullptr ? rt->primary_map() : nullptr;
+    return m.world() != nullptr ? m.world()->primary_map() : nullptr;
 }
 
 /**
@@ -80,7 +79,8 @@ class jmapgen_npc : public jmapgen_piece
             if( chosen_id.is_null() ) {
                 return;
             }
-            if( !unique_id.empty() && g->unique_npc_exists( unique_id ) ) {
+            if( !unique_id.empty() && dat.m.world() != nullptr &&
+                ccb::domains::game::unique_npc_exists( *dat.m.world(), unique_id ) ) {
                 add_msg_debug( debugmode::DF_NPC, "NPC with unique id %s already exists.", unique_id );
                 return;
             }
@@ -94,7 +94,8 @@ class jmapgen_npc : public jmapgen_piece
             if( dat.mission() && target ) {
                 dat.mission()->set_target_npc_id( npc_id );
             }
-            npc *p = g->find_npc( npc_id );
+            npc *p = ( dat.m.world() != nullptr && dat.m.world()->creatures() != nullptr ) ?
+                     dat.m.world()->creatures()->find_npc( npc_id ) : nullptr;
             if( p != nullptr ) {
                 for( const trait_id &new_trait : traits ) {
                     p->set_mutation( new_trait );
@@ -225,8 +226,9 @@ class jmapgen_monster : public jmapgen_piece
 
             int raw_odds = chance.get( dat.m.world() );
 
-            int odds_after_density = raw_odds * options_manager::get_option<float>( (
-                    g != nullptr ? g->runtime().options() : nullptr ),  "SPAWN_DENSITY" );
+            int odds_after_density = raw_odds * options_manager::get_option<float>(
+                                         dat.m.world() != nullptr ? dat.m.world()->options() : nullptr,
+                                         "SPAWN_DENSITY" );
             int max_odds = ( 100 + raw_odds ) / 2;
             float density_multiplier = 1.0f;
             if( odds_after_density > max_odds ) {
@@ -464,8 +466,10 @@ class jmapgen_remove_npcs : public jmapgen_piece
                     const std::string & /*context*/ ) const override {
             tripoint_abs_omt omt_pos = project_to<coords::omt>( dat.m.get_abs_sub() );
             omt_pos.z() += z.get( dat.m.world() );
-            overmapbuffer &omb = ( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) ?
-                                 *dat.m.world()->overmaps() : *g->runtime().overmaps();
+            if( dat.m.world() == nullptr || dat.m.world()->overmaps() == nullptr ) {
+                return;
+            }
+            overmapbuffer &omb = *dat.m.world()->overmaps();
             for( auto const &npc : omb.get_npcs_near_omt(
                      omt_pos, 0 ) ) {
                 if( !npc->is_dead() &&
@@ -473,12 +477,14 @@ class jmapgen_remove_npcs : public jmapgen_piece
                     ( unique_id.empty() || unique_id == npc->get_unique_id() ) ) {
                     omb.remove_npc( npc->getID() );
                     if( !unique_id.empty() ) {
-                        g->unique_npc_despawn( unique_id );
+                        ccb::domains::game::unique_npc_despawn( *dat.m.world(), unique_id );
                     }
                     map *const bubble = bubble_map_or_null( dat.m );
                     if( bubble != nullptr && bubble->inbounds( npc->pos_abs() ) ) {
-                        g->remove_npc( npc->getID() );
-                        g->runtime().u().get_mon_visible().remove_npc( npc.get() );
+                        ccb::domains::game::remove_npc( *dat.m.world(), npc->getID() );
+                        if( avatar *const u = dat.m.world()->primary_avatar() ) {
+                            u->get_mon_visible().remove_npc( npc.get() );
+                        }
                     }
                 }
             }

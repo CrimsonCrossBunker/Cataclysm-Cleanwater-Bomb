@@ -21,6 +21,11 @@
 
 class vehicle;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::internal::vehicle_split
 {
 
@@ -47,8 +52,10 @@ inline constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
     }
 };
 
-bool is_sm_tile_over_water( const tripoint_abs_ms &real_global_pos );
-bool is_sm_tile_outside( const tripoint_abs_ms &real_global_pos );
+bool is_sm_tile_over_water( const ccb::sim::WorldRuntime *world,
+                             const tripoint_abs_ms &real_global_pos );
+bool is_sm_tile_outside( const ccb::sim::WorldRuntime *world,
+                         const tripoint_abs_ms &real_global_pos );
 int get_turn_from_angle( const units::angle &angle, const tripoint_abs_ms &vehpos,
                          const tripoint_abs_ms &target, bool reverse = false );
 ccb::sim::vehicles::VehicleTopologyGraph build_vehicle_topology_graph( const vehicle &veh );

@@ -1,6 +1,7 @@
 #include "spell_casting_choice.h"
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -20,9 +21,9 @@ namespace
 {
 map &target_map( const Character &who )
 {
-    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-           ? who.world()->current_map()
-           : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -90,8 +91,8 @@ bool valid_spell_casting_choice( Character &who, const spell &selected,
 
 std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who ) const
 {
-    if( g == nullptr ||
-        &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ||
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr || &who != &wr->u() ||
         !preview.id().is_valid() ) {
         return std::nullopt;
     }

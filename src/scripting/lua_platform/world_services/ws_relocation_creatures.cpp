@@ -229,8 +229,8 @@ static sol::table commit_monster_relocation(
                 "services.relocation.move could not update the Monster tracker"
             } );
         }
-        // Keep the raw position write separate: Monster::on_move() calls
-        // g->update_zombie_pos(), which would update the tracker twice and
+        // Keep the raw position write separate: Monster::on_move() triggers
+        // native zombie tracker updates, which would update the tracker twice and
         // break this transaction's rollback boundary.
         value.set_pos_abs_only( target_abs );
         result = monster_relocation_snapshot(
@@ -328,6 +328,7 @@ static std::optional<game_handle_error> avatar_relocation_state_error( const ava
 }
 
 static std::optional<game_handle_error> validate_avatar_relocation_target(
+    ccb::sim::WorldRuntime *world,
     const avatar &value, map &here,
     const tripoint_abs_ms &source_abs, const tripoint_abs_ms &target_abs,
     const tripoint_bub_ms &target_local )
@@ -356,7 +357,9 @@ static std::optional<game_handle_error> validate_avatar_relocation_target(
             "services.relocation.move target tile is not passable"
         };
     }
-    if( !g->is_empty( &here, target_abs ) ) {
+    if( world->sim_ops() == nullptr ||
+        !world->sim_ops()->is_empty_abs(
+            &here, ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() } ) ) {
         return game_handle_error{
             "occupied",
             "services.relocation.move target tile contains another Creature"
@@ -387,10 +390,18 @@ sol::table relocate_monster(
         return make_game_error_result( state, *token_error );
     }
 
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable",
+            "No active game is available"
+        } );
+    }
+
     map &here = ( value->world() != nullptr &&
                   value->world()->active_map_context() != nullptr ) ? value->world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &tracker = ( *g->runtime().creatures() );
+                world->current_map();
+    creature_tracker &tracker = ( *world->creatures() );
     const tripoint_abs_ms target_abs = target_token.native_position();
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();
@@ -438,9 +449,17 @@ sol::table relocate_avatar(
         return make_game_error_result( state, *token_error );
     }
 
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable",
+            "No active game is available"
+        } );
+    }
+
     map &here = ( value->world() != nullptr &&
                   value->world()->active_map_context() != nullptr ) ? value->world()->current_map() :
-                g->runtime().current_map();
+                world->current_map();
     const tripoint_abs_ms target_abs = target_token.native_position();
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();
@@ -456,7 +475,7 @@ sol::table relocate_avatar(
     }
     if( const std::optional<game_handle_error> target_error =
             validate_avatar_relocation_target(
-                *value, here, source_abs, target_abs, target_local ) ) {
+                world, *value, here, source_abs, target_abs, target_local ) ) {
         return make_game_error_result( state, *target_error );
     }
 
@@ -560,7 +579,16 @@ sol::table travel_avatar_to_omt(
         } );
     }
 
-    g->place_player_overmap( target_omt );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->sim_ops() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable",
+            "No active game is available"
+        } );
+    }
+
+    world->sim_ops()->place_player_overmap(
+        ccb::protocol::world_coord{ target_omt.x(), target_omt.y(), target_omt.z() }, true );
     sol::table result = creature_relocation_snapshot(
                             state, *value, true, runtime_generation,
                             world_generation );

@@ -8,6 +8,7 @@
 
 #include "bionics.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -50,8 +51,9 @@ item_location resolve_bionic_water_source( Character &who, const item_source &so
     if( source.kind != "map" || source.path.size() != 1 || source.position != who.pos_abs() ) {
         return item_location();
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     item_location target = resolve_item_source( who, here, source );
     return target && target->is_corpse() && remaining_water( *target ) > 0 ? target : item_location();
 }
@@ -61,12 +63,13 @@ std::optional<item_source> query_bionic_water_source( Character &who )
     const character_action_guard lifetime( who );
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     std::vector<item_source> sources;
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     for( item &entry : here.i_at( who.pos_bub() ) ) {
         if( entry.is_corpse() && remaining_water( entry ) > 0 ) {
             sources.push_back( capture_item_source( who,
-                                                    item_location( map_cursor( who.pos_bub() ), &entry ) ) );
+                                                    item_location( map_cursor( here, who.pos_bub() ), &entry ) ) );
         }
     }
     if( sources.empty() ) {

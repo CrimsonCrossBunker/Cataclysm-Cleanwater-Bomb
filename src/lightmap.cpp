@@ -22,6 +22,7 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "colony.h"
+#include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "debug.h"
 #include "field.h"
@@ -57,13 +58,14 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_types.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
-
+#include "init.h"
 #include "options.h"
 static const dimension_id dimension_world_default( "default" );
 
@@ -113,8 +115,12 @@ static light_color_rgb cached_twilight_color( const time_point &now )
     return cached_color;
 }
 
-static light_color_rgb cached_weather_color( const time_point &now )
+static light_color_rgb cached_weather_color( const ccb::sim::WorldRuntime *const wr,
+        const time_point &now )
 {
+    if( wr == nullptr || wr->weather() == nullptr ) {
+        return {};
+    }
     static time_point cached_turn = calendar::before_time_starts;
     static light_color_rgb cached_color{};
     if( cached_turn == now ) {
@@ -122,7 +128,7 @@ static light_color_rgb cached_weather_color( const time_point &now )
     }
     cached_turn = now;
 
-    const weather_type_id &wid = g->runtime().weather()->weather_id;
+    const weather_type_id &wid = wr->weather()->weather_id;
     if( !wid->tint_color.is_colored() || wid->tint_strength <= 0.0f ) {
         cached_color = {};
         return cached_color;
@@ -194,8 +200,8 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
         }
     }
 
-    const float sight_penalty = ( map_self.world() != nullptr ? map_self.world() :
-                                  &g->runtime() )->weather()->weather_id->sight_penalty;
+    const float sight_penalty = ( map_self.world() != nullptr && map_self.world()->weather() != nullptr )
+                                ? map_self.world()->weather()->weather_id->sight_penalty : 0.0f;
 
     // Traverse the submaps in order
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
@@ -281,9 +287,11 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
 bool ccb::domains::maps::build_vision_transparency_cache( map &map_self,  int zlev )
 {
     CATA_PROFILE_SCOPE();
+    if( map_self.world() == nullptr ) {
+        return false;
+    }
     level_cache &map_cache = map_self.get_cache( zlev );
-    const Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                        g->runtime().player();
+    const Character &player_character = map_self.world()->player();
     const tripoint_bub_ms p = ccb::domains::maps::observer_position( map_self,  player_character );
     const bool is_player_z = p.z() == zlev;
     const bool low_profile = is_player_z && !ccb::domains::maps::observer_standing( map_self,  player_character ) &&
@@ -421,18 +429,22 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
     // when fully below ground: fully_outside=false, fully_inside=true  (fast fill)
 
     // Iterate top to bottom because sunlight cache needs to construct in that order.
-    const avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    const avatar *const u = map_self.world() != nullptr ? &map_self.world()->u() : nullptr;
     for( int zlev = zlev_max; zlev >= zlev_min; zlev-- ) {
-        if( pzlev != u.posz() && zlev == u.posz() ) {
+        if( u != nullptr && pzlev != u->posz() && zlev == u->posz() ) {
             // Don't trash the lighting for the PC when this is called for someone else at a different
             // Z level, as only the specified Z level is being rebuilt with light sources by the caller.
             continue;
         }
         level_cache &map_cache = map_self.get_cache( zlev );
-        map_cache.natural_light_level_cache = g->natural_light_level( zlev );
+        map_cache.natural_light_level_cache = map_self.world() != nullptr ?
+                                              ccb::domains::game::natural_light_level( *map_self.world(), zlev ) :
+                                              LIGHT_AMBIENT_LIT;
         auto &lm = map_cache.lm;
         // Grab illumination at ground level.
-        const float outside_light_level = g->natural_light_level( 0 );
+        const float outside_light_level = map_self.world() != nullptr ?
+                                          ccb::domains::game::natural_light_level( *map_self.world(), 0 ) :
+                                          LIGHT_AMBIENT_LIT;
         // TODO: if zlev < 0 is open to sunlight, this won't calculate correct light, but neither does g->natural_light_level()
         const float inside_light_level = ( zlev >= 0 && outside_light_level > LIGHT_SOURCE_BRIGHT ) ?
                                          LIGHT_AMBIENT_DIM * 0.8 : LIGHT_AMBIENT_LOW;
@@ -476,8 +488,9 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
         const auto &prev_transparency_cache = prev_map_cache.transparency_cache;
         const auto &prev_floor_cache = prev_map_cache.floor_cache;
         const auto &outside_cache = map_cache.outside_cache;
-        const float sight_penalty = ( map_self.world() != nullptr ? map_self.world() :
-                                      &g->runtime() )->weather()->weather_id->sight_penalty;
+        const float sight_penalty = ( map_self.world() != nullptr &&
+                                      map_self.world()->weather() != nullptr ) ?
+                                    map_self.world()->weather()->weather_id->sight_penalty : 0.0f;
         // TODO: Replace these with a lookup inside the four_quadrants class.
         constexpr std::array<point, 5> cardinals = {
             { point::zero, point::north, point::west, point::east, point::south }
@@ -541,13 +554,13 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
 namespace
 {
 
-void apply_sunlight_tint( level_cache &map_cache, int zlev, const light_color_rgb &ddc )
+void apply_sunlight_tint( level_cache &map_cache, int zlev, const light_color_rgb &ddc,
+                         const float outside_light )
 {
     if( !ddc.is_colored() ) {
         return;
     }
     const auto &lm = map_cache.lm;
-    const float outside_light = g->natural_light_level( 0 );
     const float inside_light = ( zlev >= 0 && outside_light > LIGHT_SOURCE_BRIGHT )
                                ? LIGHT_AMBIENT_DIM * 0.8f : LIGHT_AMBIENT_LOW;
     auto &lcc = map_cache.light_color_cache;
@@ -658,7 +671,10 @@ void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zl
 
 void apply_monster_and_mp_lights( map &map_self )
 {
-    for( monster &critter : g->all_monsters() ) {
+    if( map_self.world() == nullptr || map_self.world()->creatures() == nullptr ) {
+        return;
+    }
+    for( monster &critter : map_self.world()->creatures()->all_monsters() ) {
         if( critter.is_hallucination() ) {
             continue;
         }
@@ -811,25 +827,36 @@ void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
     auto &light_source_buffer = map_cache.light_source_buffer;
     light_source_buffer.fill( level_cache::buffered_light_source{} );
 
-    const float natural_light = g->natural_light_level( zlev );
+    const float natural_light = map_self.world() != nullptr ?
+                                ccb::domains::game::natural_light_level( *map_self.world(), zlev ) :
+                                LIGHT_AMBIENT_LIT;
+    const float outside_light = map_self.world() != nullptr ?
+                                ccb::domains::game::natural_light_level( *map_self.world(), 0 ) :
+                                LIGHT_AMBIENT_LIT;
     ccb::domains::maps::build_sunlight_cache( map_self, zlev );
 
     // Dawn/dusk & weather tint on sunlit tiles before artificial sources are applied.
     const time_point now = calendar::now( map_self.world() );
     const light_color_rgb twilight_tint =
-        dawn_dusk_color_for_lightmap( g->get_dimension_prefix(), now );
-    const light_color_rgb weather_tint = cached_weather_color( now );
+        dawn_dusk_color_for_lightmap(
+            map_self.world() != nullptr ?
+            ccb::domains::game::get_dimension_prefix( *map_self.world() ) : dimension_world_default,
+            now );
+    const light_color_rgb weather_tint = cached_weather_color( map_self.world(), now );
     const light_color_rgb ddc = {
         std::max( twilight_tint.r, weather_tint.r ),
         std::max( twilight_tint.g, weather_tint.g ),
         std::max( twilight_tint.b, weather_tint.b )
     };
-    apply_sunlight_tint( map_cache, zlev, ddc );
+    apply_sunlight_tint( map_cache, zlev, ddc, outside_light );
 
-    ccb::domains::maps::apply_character_light(
-        map_self, map_self.world() != nullptr ? map_self.world()->player() : g->runtime().player() );
-    for( npc &guy : g->all_npcs() ) {
-        ccb::domains::maps::apply_character_light( map_self, guy );
+    if( map_self.world() != nullptr ) {
+        ccb::domains::maps::apply_character_light( map_self, map_self.world()->player() );
+        if( map_self.world()->creatures() != nullptr ) {
+            for( npc &guy : map_self.world()->creatures()->all_npcs() ) {
+                ccb::domains::maps::apply_character_light( map_self, guy );
+            }
+        }
     }
 
     std::vector<std::pair<tripoint_bub_ms, float>> lm_override;
@@ -1111,6 +1138,7 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper(  const level_cache &map_cache,
         const tripoint_bub_ms &p )
 {
+    // WAVE2-CROSS-SHARD
     const map &here = g->runtime().current_map();
     const light_observer observer( here, here.world() != nullptr ? here.world()->u() :
                                    g->runtime().u() );
@@ -1120,8 +1148,10 @@ ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helpe
 lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tripoint_bub_ms &p,
                                   const visibility_variables &cache )
 {
-    const light_observer observer( map_self, map_self.world() != nullptr ? map_self.world()->u() :
-                                   g->runtime().u() );
+    if( map_self.world() == nullptr ) {
+        return lit_level::DARK;
+    }
+    const light_observer observer( map_self, map_self.world()->u() );
     const int dist = rl_dist( observer.position, p );
     // Preserve the override's early return, including avoiding a lazy cache
     // allocation for a clairvoyant query on an otherwise uncached level.
@@ -1137,8 +1167,10 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
                                     cata::mdarray<int, point_bub_sm> &sm_squares_seen )
 {
     CATA_PROFILE_SCOPE();
-    const light_observer observer( here, here.world() != nullptr ? here.world()->u() :
-                                   g->runtime().u() );
+    if( here.world() == nullptr ) {
+        return;
+    }
+    const light_observer observer( here, here.world()->u() );
     const auto has_clairvoyant_field = [&]( const tripoint_bub_ms & p ) {
         const submap *const sm = field_submaps[p.x() / SEEX][p.y() / SEEY];
         // Preserve the point-query fallback for small maps and unloaded cells,
@@ -1165,26 +1197,26 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
 
 bool map::pl_sees( const tripoint_bub_ms &t, const int max_range ) const
 {
-    if( !inbounds( t ) ) {
+    if( !inbounds( t ) || world() == nullptr ) {
         return false;
     }
 
     const level_cache &map_cache = get_cache_ref( t.z() );
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = world()->player();
     if( max_range >= 0 && square_dist( t, ccb::domains::maps::observer_position( *this,  player_character ) ) > max_range &&
         map_cache.camera_cache[t.x()][t.y()] == 0 ) {
         return false;    // Out of range!
     }
 
-    const light_observer observer( *this, world() != nullptr ? world()->u() : g->runtime().u() );
+    const light_observer observer( *this, world()->u() );
     const ccb::domains::maps::apparent_light_info a = ::apparent_light_helper( map_cache, t, observer,
                                   rl_dist( observer.position, t ) );
     // avatar might not be on *this* map
     const map &player_map = ( player_character.world() != nullptr &&
                               player_character.world()->active_map_context() != nullptr ) ?
                             player_character.world()->current_map() :
-                            ( ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                              world()->current_map() : g->runtime().current_map() );
+                            ( world()->active_map_context() != nullptr ?
+                              world()->current_map() : *this );
     const float light_at_player = player_map.ambient_light_at(
                                       ccb::domains::maps::observer_position( player_map, player_character ) );
     return !a.obstructed &&
@@ -1413,7 +1445,7 @@ void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_c
     CATA_PROFILE_SCOPE_NAMED( "vision.total" );
     bool prepared = false;
     const int workers = options_manager::get_option<int>( ( map_self.world() != nullptr ?
-        map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        map_self.world()->options() : DynamicDataLoader::get_instance().options() ),
         "VISION_PREPARATION_WORKERS" );
     if( workers > 0 && vision_preparation::should_prepare(
             MAX_VIEW_DISTANCE - penalty, map_self.cache_state().vision_horizontal_cost_ms_,
@@ -1578,8 +1610,10 @@ void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,  array_
                                      const array_of_grids_of<const bool> &floor_caches,
                                      const std::optional<tripoint_bub_ms> &override_p )
 {
-    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                  g->runtime().player();
+    if( map_self.world() == nullptr ) {
+        return;
+    }
+    Character &player_character = map_self.world()->player();
     // If override is not given, use player character for calculations
     const tripoint_bub_ms origin = override_p.value_or( ccb::domains::maps::observer_position( map_self,  player_character ) );
     const int min_z = std::max( origin.z() - ccb::domains::maps::observer_z_range( map_self,  player_character ), -OVERMAP_DEPTH );

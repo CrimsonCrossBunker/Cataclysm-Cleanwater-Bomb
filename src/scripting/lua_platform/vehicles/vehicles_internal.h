@@ -15,6 +15,10 @@
 class npc;
 class vehicle;
 struct vehicle_prototype;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -126,7 +130,8 @@ sol::table snapshot_motion(
 sol::table snapshot_lift(
     sol::state_view lua, map &here, const vehicle &entry );
 sol::table snapshot_live_vehicle(
-    sol::state_view lua, map &here, const vehicle &entry );
+    sol::state_view lua, const ccb::sim::WorldRuntime *world,
+    map &here, const vehicle &entry );
 sol::table get_live_vehicle(
     sol::this_state lua, const game_handle &handle,
     const game_handle_runtime &runtime_generation,
@@ -207,7 +212,8 @@ sol::table vehicle_has_part_flag(
     const std::string &flag, const bool enabled,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation );
-void mark_vehicle_for_service( vehicle &target, const double repair_multiplier,
+void mark_vehicle_for_service( ccb::sim::WorldRuntime *world,
+                               vehicle &target, const double repair_multiplier,
                                const double install_multiplier );
 std::string npc_value_string( const npc &mechanic, const std::string &key );
 int npc_value_integer( const npc &mechanic, const std::string &key );

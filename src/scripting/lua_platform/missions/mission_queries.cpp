@@ -36,7 +36,6 @@ extern "C" {
 #include "type_id.h"
 
 #include "scripting/lua_platform/missions/missions_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::missions_detail
@@ -274,8 +273,14 @@ sol::table list_instances(
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->missions() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Mission store is unavailable without an active world"
+        } );
+    }
     std::vector<mission *> entries =
-        ( *g->runtime().missions() ).get_all_active();
+        world->missions()->get_all_active();
     entries.erase(
         std::remove_if(
             entries.begin(), entries.end(),
@@ -448,7 +453,13 @@ sol::table reserve_instance(
     require_mission_id(
         requested_id, "services.missions.reserve" );
     sol::state_view state( lua );
-    mission *entry = ( *g->runtime().missions() ).reserve_new(
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->missions() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Mission store is unavailable without an active world"
+        } );
+    }
+    mission *entry = world->missions()->reserve_new(
                          mission_type_id(
                              requested_id.value() ),
                          requested_npc_id( npc_id ) );
@@ -482,7 +493,13 @@ sol::table reserve_random_instance(
         require_absolute_omt(
             position, "services.missions.reserve_random" );
     sol::state_view state( lua );
-    mission *entry = ( *g->runtime().missions() ).reserve_random(
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->missions() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Mission store is unavailable without an active world"
+        } );
+    }
+    mission *entry = world->missions()->reserve_random(
                          native_origin, native_position,
                          requested_npc_id( npc_id ) );
     if( entry == nullptr ) {

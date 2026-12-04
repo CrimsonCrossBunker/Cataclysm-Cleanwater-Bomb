@@ -27,6 +27,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "game.h"
+#include "init.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -129,7 +130,7 @@ std::string pre_asterisk( item const &it, unsigned int /* quantity */,
                           segment_bitset const &/* segments */ )
 {
     if( it.is_favorite &&
-        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        options_manager::get_option<std::string>( DynamicDataLoader::get_instance().options(),
                 "ASTERISK_POSITION" ) == "prefix" ) {
         return _( "* " ); // Display asterisk for favorite items, before item's name
     }
@@ -139,8 +140,8 @@ std::string pre_asterisk( item const &it, unsigned int /* quantity */,
 std::string durability( item const &it, unsigned int /* quantity */,
                         segment_bitset const &/* segments */ )
 {
-    const std::string item_health_option = options_manager::get_option<std::string>( (
-            g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_HEALTH" );
+    const std::string item_health_option = options_manager::get_option<std::string>(
+            DynamicDataLoader::get_instance().options(), "ITEM_HEALTH" );
     const bool show_bars = item_health_option == "both" || item_health_option == "bars";
     if( !it.is_null() &&
         ( it.damage() != 0 || ( it.degradation() > 0 && it.degradation() >= it.max_damage() / 5 ) ||
@@ -252,6 +253,7 @@ std::string craft( item const &it, unsigned int /* quantity */,
             // Freeze projection at pause time so a stalled craft does not
             // keep ticking up.
             const time_point pause_start = ccb::domains::items::get_pause_started_at( it );
+            // WAVE2-CROSS-SHARD
             const time_point eff_now = pause_start != calendar::before_time_starts
                                        ? pause_start : ( g != nullptr ? calendar::now( g->runtime() ) : calendar::turn_zero );
             const time_duration step_dur = ready - pstart;
@@ -359,6 +361,7 @@ std::string food_traits( item const &it, unsigned int /* quantity */,
                          segment_bitset const &/* segments */ )
 {
     if( it.is_food() ) {
+        // WAVE2-CROSS-SHARD
         const avatar &u = g->runtime().u();
         if( it.has_flag( flag_HIDDEN_POISON ) &&
             ccb::domains::character::get_greater_skill_or_knowledge_level( u,
@@ -379,6 +382,7 @@ std::string location_hint( item const &it, unsigned int /* quantity */,
     if( it.has_flag( json_flag_HINT_THE_LOCATION ) && it.has_var( "spawn_location" ) ) {
         tripoint_abs_omt loc( coords::project_to<coords::omt>(
                                   it.get_var( "spawn_location", tripoint_abs_ms::zero ) ) );
+        // WAVE2-CROSS-SHARD
         tripoint_abs_omt player_loc( coords::project_to<coords::omt>(
                                          g->runtime().u().pos_abs() ) );
         int dist = rl_dist( player_loc, loc );
@@ -403,6 +407,7 @@ std::string location_closest_city( item const &it, unsigned int /* quantity */,
         if( !map_pos_ms.is_invalid() ) {
             const tripoint_abs_omt map_pos_omt = project_to<coords::omt>( map_pos_ms );
             const tripoint_abs_sm map_pos = project_to<coords::sm>( map_pos_omt );
+            // WAVE2-CROSS-SHARD
             if( g != nullptr ) {
                 const ccb::sim::WorldRuntime &rt = g->runtime();
                 if( rt.overmaps() != nullptr ) {
@@ -482,6 +487,7 @@ std::string temperature( item const &it, unsigned int /* quantity */,
 std::string clothing_size( item const &it, unsigned int /* quantity */,
                            segment_bitset const &/* segments */ )
 {
+    // WAVE2-CROSS-SHARD
     const item::sizing sizing_level = ccb::domains::items::get_sizing( it,  g->runtime().u() );
 
     if( sizing_level == item::sizing::human_sized_small_char ) {
@@ -567,6 +573,7 @@ std::string vars( item const &it, unsigned int /* quantity */,
         }
     }
 
+    // WAVE2-CROSS-SHARD
     if( ccb::domains::items::already_used_by_player( it,  g->runtime().u() ) ) {
         ret += _( " (used)" );
     }
@@ -675,7 +682,7 @@ std::string post_asterisk( item const &it, unsigned int /* quantity */,
                            segment_bitset const &/* segments */ )
 {
     if( it.is_favorite &&
-        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        options_manager::get_option<std::string>( DynamicDataLoader::get_instance().options(),
                 "ASTERISK_POSITION" ) == "suffix" ) {
         return _( " *" );
     }
@@ -710,6 +717,7 @@ std::string relic_charges( item const &it, unsigned int /* quantity */,
 std::string category( item const &it, unsigned int quantity,
                       segment_bitset const &segments )
 {
+    // WAVE2-CROSS-SHARD
     nc_color const &color = segments[tname::segments::FOOD_PERISHABLE] && it.is_food()
                             ? ccb::domains::items::color_in_inventory( it,  &g->runtime().u() )
                             : c_magenta;

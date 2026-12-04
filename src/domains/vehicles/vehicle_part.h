@@ -26,6 +26,11 @@
 #include "type_id.h"
 #include "units.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class JsonObject;
 class JsonOut;
@@ -193,7 +198,8 @@ struct vehicle_part {
          *  @note checks crew member is alive and currently allied to the player
          *  @return nullptr if no valid crew member is currently assigned
          */
-        npc *crew() const;
+        npc *crew( const ccb::sim::WorldRuntime *world ) const;
+        npc *crew() const; // WAVE2-CROSS-SHARD
 
         /** Set crew member for this part (seat, turret etc) who must be a player ally)
          *  @return true if part can have crew members and passed npc was suitable

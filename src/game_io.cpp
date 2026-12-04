@@ -96,6 +96,7 @@
 #include "zzip.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
 
 #if defined(_WIN32)
@@ -108,6 +109,44 @@
 static const dimension_id dimension_world_default( "default" );
 
 static const mod_id MOD_INFORMATION_ccb( "ccb" );
+
+namespace
+{
+
+cata_path world_base_save_path( const ccb::sim::WorldRuntime *const wr )
+{
+    WORLD *cur = wr != nullptr ? wr->current_world() : nullptr;
+    if( cur == nullptr ) {
+        return PATH_INFO::savedir_path();
+    }
+    return cur->folder_path();
+}
+
+cata_path player_base_save_path( const ccb::sim::WorldRuntime &wr )
+{
+    return world_base_save_path( &wr ) / base64_encode( wr.u().get_save_id() );
+}
+
+cata_path dimensions_save_path( const ccb::sim::WorldRuntime &wr )
+{
+    return world_base_save_path( &wr ) / "dimensions";
+}
+
+cata_path current_dimension_save_path( ccb::sim::WorldRuntime &wr )
+{
+    const dimension_id dimension_prefix = ccb::domains::game::get_dimension_prefix( wr );
+    if( dimension_prefix != dimension_world_default ) {
+        return dimensions_save_path( wr ) / dimension_prefix.str();
+    }
+    return world_base_save_path( &wr );
+}
+
+cata_path current_dimension_player_save_path( ccb::sim::WorldRuntime &wr )
+{
+    return current_dimension_save_path( wr ) / base64_encode( wr.u().get_save_id() );
+}
+
+} // namespace
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -272,8 +311,8 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
         bool mod_valid = true;
         try {
             load_core_data();
-            on_out_of_scope restore_options( []() {
-                if( options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr ) {
+            on_out_of_scope restore_options( [this]() {
+                if( options_manager *const opts = runtime().options() ) {
                     opts->restore_mod_world_options();
                 }
             } );
@@ -330,7 +369,7 @@ void game::load_core_data()
     // core data can be loaded only once and must be first
     // anyway.
     DynamicDataLoader::get_instance().unload_data();
-    if( options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr ) {
+    if( options_manager *const opts = runtime().options() ) {
         opts->restore_mod_world_options();
     }
 
@@ -379,7 +418,7 @@ void game::load_map( const tripoint_abs_sm &pos_sm,
 
 void game::move_save_to_graveyard()
 {
-    const cata_path save_dir      = PATH_INFO::world_base_save_path();
+    const cata_path save_dir      = world_base_save_path( &runtime() );
     const cata_path graveyard_dir = PATH_INFO::graveyarddir_path() / timestamp_now();
     const std::string prefix      = base64_encode( sim_world().u.get_save_id() ) + ".";
 
@@ -411,7 +450,7 @@ void game::move_save_to_graveyard()
 
 void game::load_master()
 {
-    const cata_path datafile = PATH_INFO::world_base_save_path() / SAVE_MASTER;
+    const cata_path datafile = world_base_save_path( &runtime() ) / SAVE_MASTER;
     read_from_file_optional( datafile, [this, &datafile]( std::istream & is ) {
         unserialize_master( datafile, is );
     } );
@@ -419,7 +458,7 @@ void game::load_master()
 
 bool game::load_dimension_data()
 {
-    const cata_path datafile = PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA;
+    const cata_path datafile = current_dimension_save_path( runtime() ) / SAVE_DIMENSION_DATA;
     // If dimension_data.gsav doesn't exist, return false
     return read_from_file_optional( datafile, [this, &datafile]( std::istream & is ) {
         unserialize_dimension_data( datafile, is );
@@ -441,10 +480,10 @@ bool game::load( const std::string &world )
 
     try {
         wf->set_active_world( wptr );
-        if( !g->setup() ) {
+        if( !setup() ) {
             return false;
         }
-        g->load( wptr->world_saves.front() );
+        load( wptr->world_saves.front() );
     } catch( const std::exception &err ) {
         debugmsg( "cannot load world '%s': %s", world, err.what() );
         return false;
@@ -463,13 +502,14 @@ void finalize_loaded_world_entities( game &gm, map &here )
     get_safemode().load_character(); // Load character safemode rules
     gm.runtime().zones()->load_zones(); // Load character world zones
     read_from_file_optional_json(
-        PATH_INFO::world_base_save_path() / "uistate.json",
-    []( const JsonValue & jsin ) {
+        world_base_save_path( &gm.runtime() ) / "uistate.json",
+    [&gm]( const JsonValue & jsin ) {
+        jsin.bind_world( &gm.runtime() );
         uistate.deserialize( jsin.get_object() );
     } );
     gm.bind_local_player_control();
     gm.reload_npcs();
-    cata_mp::mp_cleanup_stale_npcs_after_load();
+    cata_mp::mp_cleanup_stale_npcs_after_load( gm.runtime() );
     gm.validate_npc_followers();
     gm.validate_mounted_npcs();
     gm.validate_camps();
@@ -554,10 +594,10 @@ bool game::load( const save_t &name )
     map &here = runtime().current_map();
     WORLD *cur = runtime().current_world();
 
-    const cata_path worldpath = PATH_INFO::world_base_save_path();
+    const cata_path worldpath = world_base_save_path( &runtime() );
     const bool recovering_transition = save_snapshot::dimension_transition_pending( worldpath );
     if( recovering_transition ) {
-        if( cata_mp::is_client_mode() ) {
+        if( cata_mp::is_client_mode( multiplayer_session() ) ) {
             ccb::sim::prompts::notify_gameplay_popup(
                 "game_io::dimension_transition",
                 _( "Load this character in single-player first to recover an interrupted dimension transition." ) );
@@ -568,7 +608,7 @@ bool game::load( const save_t &name )
             return false;
         }
     }
-    const cata_path save_file_path = PATH_INFO::world_base_save_path() /
+    const cata_path save_file_path = world_base_save_path( &runtime() ) /
                                      ( name.base_path() + SAVE_EXTENSION );
 
     cata::lua_platform::on_world_load_started();
@@ -615,7 +655,7 @@ bool game::load( const save_t &name )
             {
                 _( "Map memory" ), [&]()
                 {
-                    if( !cata_mp::is_client_mode() ) {
+                    if( !cata_mp::is_client_mode( multiplayer_session() ) ) {
                         sim_world().u.load_map_memory();
                     }
                 }
@@ -686,8 +726,8 @@ void game::load_world_modfiles()
 {
     WORLD *cur = runtime().current_world();
     auto &mods = cur->active_mod_order;
-    on_out_of_scope restore_options( []() {
-        if( options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr ) {
+    on_out_of_scope restore_options( [this]() {
+        if( options_manager *const opts = runtime().options() ) {
             opts->restore_mod_world_options();
         }
     } );
@@ -709,8 +749,8 @@ void game::load_world_modfiles()
     load_packs( _( "Loading files" ), mods );
 
     // Load additional mods from that world-specific folder
-    load_mod_data_from_dir( PATH_INFO::world_base_save_path() / "mods", "custom" );
-    load_mod_interaction_data_from_dir( PATH_INFO::world_base_save_path() / "mods" /
+    load_mod_data_from_dir( world_base_save_path( &runtime() ) / "mods", "custom" );
+    load_mod_interaction_data_from_dir( world_base_save_path( &runtime() ) / "mods" /
                                         "mod_interactions", "custom" );
 
     std::string platform_error;
@@ -828,7 +868,7 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
 //Saves all factions and missions and npcs.
 bool game::save_factions_missions_npcs()
 {
-    cata_path masterfile = PATH_INFO::world_base_save_path() / SAVE_MASTER;
+    cata_path masterfile = world_base_save_path( &runtime() ) / SAVE_MASTER;
     return write_to_file( masterfile, [&]( std::ostream & fout ) {
         serialize_master( fout );
     }, _( "factions data" ) );
@@ -836,7 +876,7 @@ bool game::save_factions_missions_npcs()
 //Saves per-dimension data like Weather and overmapbuffer state
 bool game::save_dimension_data()
 {
-    cata_path data_file = PATH_INFO::current_dimension_save_path() / SAVE_DIMENSION_DATA;
+    cata_path data_file = current_dimension_save_path( runtime() ) / SAVE_DIMENSION_DATA;
     return write_to_file( data_file, [&]( std::ostream & fout ) {
         serialize_dimension_data( fout );
     }, _( "dimension data" ) );
@@ -871,7 +911,7 @@ bool game::save_maps()
 
 bool game::save_player_data()
 {
-    const cata_path playerfile = PATH_INFO::player_base_save_path();
+    const cata_path playerfile = player_base_save_path( runtime() );
     WORLD *cur = runtime().current_world();
 
     bool saved_data;
@@ -975,7 +1015,7 @@ bool game::save_achievements()
 
 bool game::save_external_options_record()
 {
-    const cata_path externals = PATH_INFO::world_base_save_path() / PATH_INFO::external_options();
+    const cata_path externals = world_base_save_path( &runtime() ) / PATH_INFO::external_options();
     const bool saved_externals = write_to_file( externals, [&]( std::ostream & fout ) {
         JsonOut jout( fout );
         fout << "# This is saved for debugging purposes only.  Nothing in this file is ever read by the game."
@@ -1019,7 +1059,7 @@ bool game::save()
     }
     restore_on_out_of_scope restore_saving( save_in_progress );
     save_in_progress = true;
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         return !sim_world().u.has_guest_map_memory() || sim_world().u.save_map_memory();
     }
     std::optional<swap_map> primary_context;
@@ -1042,7 +1082,7 @@ bool game::save()
     }
     events().send<event_type::game_save>( time_since_load, total_time_played );
     try {
-        if( !cata_mp::mp_save_remote_player() ||
+        if( !cata_mp::mp_save_remote_player( runtime() ) ||
             !save_player_data() ||
             !save_achievements() ||
             !save_factions_missions_npcs() ||
@@ -1053,7 +1093,7 @@ bool game::save()
             !get_auto_notes_settings().save( true ) ||
             !get_safemode().save_character() ||
             !runtime().zones()->save_zones() ||
-            !write_to_file( PATH_INFO::world_base_save_path() / "uistate.json", [&](
+            !write_to_file( world_base_save_path( &runtime() ) / "uistate.json", [&](
         std::ostream & fout ) {
         JsonOut jsout( fout );
             uistate.serialize( jsout );
@@ -1085,7 +1125,7 @@ bool game::save()
             wf->last_character_name = sim_world().u.identity().name;
             wf->save_last_world_info();
             cur->add_save( save_t::from_save_id( sim_world().u.get_save_id() ) );
-            write_to_file( PATH_INFO::world_base_save_path() / ( base64_encode(
+            write_to_file( world_base_save_path( &runtime() ) / ( base64_encode(
             sim_world().u.get_save_id() ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
                 fout.imbue( std::locale::classic() );
                 fout << total_time_played.count();
@@ -1096,7 +1136,7 @@ bool game::save()
             EM_ASM( window.game_unsaved = false; );
 #endif
             if( sim_world().dimension_checkpoint_pending &&
-                !save_snapshot::finish_dimension_transition( PATH_INFO::world_base_save_path() ) ) {
+                !save_snapshot::finish_dimension_transition( world_base_save_path( &runtime() ) ) ) {
                 ccb::sim::messages::push( ( wf != nullptr ? wf->world() : nullptr ),  m_warning,
                          _( "Could not complete the dimension travel checkpoint.  Saving will be retried." ) );
                 if constexpr( cata::lua_platform::is_enabled() ) {
@@ -1242,7 +1282,7 @@ void game::quicksave( bool automatic )
     }
     restore_on_out_of_scope restore_quicksaving( quicksave_in_progress );
     quicksave_in_progress = true;
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         if( !save() ) {
             ccb::sim::messages::push( &runtime(),  m_bad, _( "Could not save your exploration memory." ) );
         }
@@ -1281,7 +1321,7 @@ void game::quicksave( bool automatic )
 
 void game::quickload()
 {
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         return;
     }
     WORLD *cur = runtime().current_world();
@@ -1332,7 +1372,7 @@ void game::quickload()
 
 void game::snapshot_menu()
 {
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "game_io::snapshot_host_only", _( "Only the co-op host can manage world snapshots." ) );
         return;
@@ -1416,7 +1456,7 @@ void game::snapshot_menu()
 
 void game::quit_to_last_snapshot()
 {
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "game_io::quit_snapshot_host_only", _( "Only the co-op host can restore a world snapshot." ) );
         return;
@@ -1475,7 +1515,7 @@ void game::save_pending_dimension_checkpoint()
     WORLD *cur = runtime().current_world();
     if( !sim_world().dimension_checkpoint_pending || cur == nullptr ||
         sim_world().new_game || !should_draw || sim_world().uquit != QUIT_NO || save_in_progress ||
-        cata_mp::is_client_mode() || sim_world().u.is_dead_state() ) {
+        cata_mp::is_client_mode( multiplayer_session() ) || sim_world().u.is_dead_state() ) {
         return;
     }
     // Bypass periodic autosave settings: source maps have already been written,
@@ -1526,37 +1566,34 @@ void game::autosave()
     quicksave( true );    //Driving checks are handled by quicksave()
 }
 
+// WAVE2-CROSS-SHARD
 cata_path PATH_INFO::player_base_save_path()
 {
-    return PATH_INFO::world_base_save_path() / base64_encode( g->runtime().u().get_save_id() );
+    return g != nullptr ? ::player_base_save_path( g->runtime() ) : PATH_INFO::savedir_path();
 }
 
+// WAVE2-CROSS-SHARD
 cata_path PATH_INFO::world_base_save_path()
 {
-    ccb::sim::WorldRuntime *rt = g != nullptr ? &g->runtime() : nullptr;
-    WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
-    if( cur == nullptr ) {
-        return PATH_INFO::savedir_path();
-    }
-    return cur->folder_path();
+    return ::world_base_save_path( g != nullptr ? &g->runtime() : nullptr );
 }
 
+// WAVE2-CROSS-SHARD
 cata_path PATH_INFO::dimensions_save_path()
 {
-    return PATH_INFO::world_base_save_path() / "dimensions";
+    return g != nullptr ? ::dimensions_save_path( g->runtime() ) :
+           ( PATH_INFO::savedir_path() / "dimensions" );
 }
 
+// WAVE2-CROSS-SHARD
 cata_path PATH_INFO::current_dimension_save_path()
 {
-    dimension_id dimension_prefix = g->get_dimension_prefix();
-    if( dimension_prefix != dimension_world_default ) {
-        return PATH_INFO::dimensions_save_path() / dimension_prefix.str();
-    }
-    return PATH_INFO::world_base_save_path();
+    return g != nullptr ? ::current_dimension_save_path( g->runtime() ) : PATH_INFO::savedir_path();
 }
 
-
+// WAVE2-CROSS-SHARD
 cata_path PATH_INFO::current_dimension_player_save_path()
 {
-    return PATH_INFO::current_dimension_save_path() / base64_encode( g->runtime().u().get_save_id() );
+    return g != nullptr ? ::current_dimension_player_save_path( g->runtime() ) :
+           PATH_INFO::savedir_path();
 }

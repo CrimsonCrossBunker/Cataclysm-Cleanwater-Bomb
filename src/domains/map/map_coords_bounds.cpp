@@ -1,7 +1,6 @@
 #include "map_internal.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static level_cache        nullcache;         // Dummy cache for z-levels outside bounds
 
 
@@ -263,11 +262,13 @@ std::list<Creature *> ccb::domains::maps::get_creatures_in_radius( const map &ma
         const tripoint_bub_ms &center, size_t radius,
         size_t radiusz )
 {
-    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
     std::list<Creature *> creature_list;
+    if( creatures == nullptr ) {
+        return creature_list;
+    }
     for( const tripoint_bub_ms &loc : map_self.points_in_radius( center, radius, radiusz ) ) {
-        Creature *tmp_critter = creatures.creature_at( loc );
+        Creature *tmp_critter = creatures->creature_at( loc );
         if( tmp_critter != nullptr ) {
             creature_list.push_back( tmp_critter );
         }
@@ -281,11 +282,13 @@ std::list<Creature *> ccb::domains::maps::get_creatures_in_radius_circ( const ma
         const tripoint_bub_ms &center,
         size_t radius, size_t radiusz )
 {
-    creature_tracker &creatures = *( map_self.world() != nullptr ? *map_self.world() :
-                                     g->runtime() ).creatures();
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
     std::list<Creature *> creature_list;
+    if( creatures == nullptr ) {
+        return creature_list;
+    }
     for( const tripoint_bub_ms &loc : points_in_radius_circ( center, radius, radiusz ) ) {
-        Creature *tmp_critter = creatures.creature_at( loc );
+        Creature *tmp_critter = creatures->creature_at( loc );
         if( tmp_critter != nullptr ) {
             creature_list.push_back( tmp_critter );
         }

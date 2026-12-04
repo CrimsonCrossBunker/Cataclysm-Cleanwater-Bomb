@@ -13,6 +13,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "rng.h"
 #include "units.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -98,8 +99,9 @@ bool valid_bionic_activation_choices( Character &who, const bionic &bio,
     if( !bionic_requires_adjacent_target( bio.id ) ) {
         return !choices.target;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( !choices.target ||
         !here.inbounds( *choices.target ) || choices.target->z() != who.pos_abs().z() ||
         rl_dist( who.pos_abs(), *choices.target ) > 1 ) {
@@ -178,8 +180,9 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
         return bionic_activation_choices{};
     }
     const bionic_id type = bio.id;
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto target = type == bionic_id( "bio_lockpick" ) ?
                         query_adjacent_tool_target( adjacent_tool_action::lockpick, who, here,
                                 null_item_reference() ) :

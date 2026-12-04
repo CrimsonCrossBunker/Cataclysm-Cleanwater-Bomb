@@ -106,14 +106,20 @@ unload_liquid_choice query_owned_liquid_destination( const item &liquid, const i
 
 void client_select_unload( const item_location &root, const item_location &new_container )
 {
-    avatar &u = g->runtime().u();
-    if( !is_client_mode() || is_client_waiting_for_ack() || u.get_moves() <= 0 ) {
+    ccb::sim::WorldRuntime *const world = root.world() != nullptr ? root.world() :
+                                          new_container.world();
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &u = world->u();
+    world_session &session = *world->multiplayer_session();
+    if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) || u.get_moves() <= 0 ) {
         return;
     }
     if( new_container ) {
         unload_intent intent = make_unload_intent( u, root, { root, {} }, {} );
         intent.destination = capture_item_source( u, new_container );
-        client_start_unload( intent );
+        client_start_unload( *world, intent );
         return;
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( u.world() ) );
@@ -130,6 +136,6 @@ void client_select_unload( const item_location &root, const item_location &new_c
         }
         choices.push_back( query_owned_liquid_destination( preview, &*selection->target, identity ) );
     } );
-    client_start_unload( make_unload_intent( u, root, *selection, choices ) );
+    client_start_unload( *world, make_unload_intent( u, root, *selection, choices ) );
 }
 } // namespace cata_mp

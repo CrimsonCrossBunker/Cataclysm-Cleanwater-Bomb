@@ -553,7 +553,9 @@ uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
     std::map<tripoint_abs_ms, int> linked_pools;
     map &here = ( who != nullptr && who->world() != nullptr &&
                   who->world()->active_map_context() != nullptr ) ?
-                who->world()->current_map() : g->runtime().current_map();
+                who->world()->current_map() :
+                // WAVE2-CROSS-SHARD
+                g->runtime().current_map();
     for( const provider_candidate &cand : available ) {
         if( cand.it != nullptr ) {
             pool[ { cand.carried, cand.it->typeId() }] += cand.it->ammo_remaining();

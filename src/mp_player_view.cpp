@@ -8,8 +8,10 @@
 
 #include "avatar.h"
 #include "bodypart.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character_attire.h"
+#include "creature_tracker.h"
 #include "dialogue_chatbin.h"
 #include "enums.h"
 #include "game.h"
@@ -33,6 +35,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 
 namespace cata_mp
@@ -90,60 +93,73 @@ void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
     out.end_object();
 }
 
-void remove_player_view( player_view &view )
+void remove_player_view( ccb::sim::WorldRuntime &rt, player_view &view )
 {
     const character_id id = view.actor.id();
-    npc *actor = view.actor.retained( g->npc_lifetimes() );
-    if( actor && g->shared_from( *actor ) ) {
-        g->remove_npc( id );
+    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
+    if( actor && rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) ) {
+        ccb::domains::game::remove_npc( rt, id );
     }
-    overmapbuffer &omb = *g->runtime().overmaps();
-    const auto retained = omb.find_npc( id );
-    if( view.actor.owns_instance( retained.get(), g->npc_lifetimes() ) ) {
-        omb.remove_npc( id );
+    if( overmapbuffer *const omb = rt.overmaps() ) {
+        const auto retained = omb->find_npc( id );
+        if( view.actor.owns_instance( retained.get(), *rt.npc_lifetimes() ) ) {
+            omb->remove_npc( id );
+        }
     }
     view.actor.reset();
 }
 
-void apply_player_view( const JsonObject &message, player_view &view )
+// STEP3-LEGACY-WRAPPER
+void remove_player_view( player_view &view )
+{
+    if( g != nullptr ) {
+        remove_player_view( g->runtime(), view );
+    }
+}
+
+void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, player_view &view )
 {
     // Rebuilding display objects must not consume the authoritative simulation
     // stream, including normalization and mutation-driven body reconstruction.
+    message.bind_world( &rt );
     message.allow_omitted_members();
     tripoint_abs_ms position;
     if( !message.read( "position", position ) ) {
         message.throw_error_at( "position", "Missing player position" );
     }
-    map &here = g->runtime().current_map();
+    cata_assert( rt.active_map_context() != nullptr );
+    map &here = rt.current_map();
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     bool created = false;
     bool applied = false;
     const on_out_of_scope rollback( [&]() {
         if( created && !applied ) {
-            remove_player_view( view );
+            remove_player_view( rt, view );
         }
     } );
-    npc *actor = view.actor.retained( g->npc_lifetimes() );
+    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
-        fresh->bind_world( here.world() );
+        fresh->bind_world( &rt );
         fresh->normalize();
-        ccb::domains::character::setID( *(fresh),  g->assign_npc_id() );
+        ccb::domains::character::setID( *( fresh ), ccb::domains::game::assign_npc_id( rt ) );
         fresh->set_value( "mp_proxy", std::string( "1" ) );
         fresh->set_value( "mp_player_id", message.get_string( "player" ) );
         fresh->spawn_at_precise( position );
-        view.actor.bind_view( *fresh, g->npc_lifetimes() );
+        view.actor.bind_view( *fresh, *rt.npc_lifetimes() );
         created = true;
-        g->runtime().overmaps()->insert_npc( fresh );
-        g->load_npcs();
+        rt.overmaps()->insert_npc( fresh );
+        ccb::domains::game::load_npcs( rt );
         actor = fresh.get();
     }
     actor->identity().name = message.get_string( "name" );
-    if( here.inbounds( position ) && !g->shared_from( *actor ) ) {
+    if( here.inbounds( position ) &&
+        ( rt.creatures() == nullptr || !rt.creatures()->shared_from( *actor ) ) ) {
         actor->spawn_at_precise( position );
-        g->load_npcs();
+        ccb::domains::game::load_npcs( rt );
     }
-    if( g->shared_from( *actor ) && here.inbounds( position ) ) {
+    if( rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) &&
+        here.inbounds( position ) ) {
         if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
         }
@@ -166,7 +182,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
     actor->chatbin.first_topic = "TALK_FRIEND";
     actor->op_of_u.trust = 10;
     actor->op_of_u.value = 10;
-    g->add_npc_follower( actor->getID() );
+    ccb::domains::game::add_npc_follower( rt, actor->getID() );
 
     if( message.has_object( "appearance" ) ) {
         const JsonObject appearance = message.get_object( "appearance" );
@@ -283,25 +299,35 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     out.end_object();
 }
 
-void remove_npc_view( npc_view &view )
+void remove_npc_view( ccb::sim::WorldRuntime &rt, npc_view &view )
 {
     const character_id id = view.actor.id();
-    g->remove_npc_follower( id );
-    npc *actor = view.actor.retained( g->npc_lifetimes() );
-    if( actor && g->shared_from( *actor ) ) {
-        g->remove_npc( id );
+    ccb::domains::game::remove_npc_follower( rt, id );
+    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
+    if( actor && rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) ) {
+        ccb::domains::game::remove_npc( rt, id );
     }
-    overmapbuffer &omb = *g->runtime().overmaps();
-    const auto retained = omb.find_npc( id );
-    if( view.actor.owns_instance( retained.get(), g->npc_lifetimes() ) ) {
-        omb.remove_npc( id );
+    if( overmapbuffer *const omb = rt.overmaps() ) {
+        const auto retained = omb->find_npc( id );
+        if( view.actor.owns_instance( retained.get(), *rt.npc_lifetimes() ) ) {
+            omb->remove_npc( id );
+        }
     }
     view.actor.reset();
     view.host_id = character_id();
 }
 
-void apply_npc_view( const JsonObject &message, npc_view &view )
+// STEP3-LEGACY-WRAPPER
+void remove_npc_view( npc_view &view )
 {
+    if( g != nullptr ) {
+        remove_npc_view( g->runtime(), view );
+    }
+}
+
+void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_view &view )
+{
+    message.bind_world( &rt );
     message.allow_omitted_members();
     const int raw_id = message.get_int( "npc_id", -1 );
     if( raw_id <= 0 ) {
@@ -312,49 +338,52 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     if( !message.read( "position", position ) ) {
         message.throw_error_at( "position", "Missing NPC position" );
     }
-    map &here = g->runtime().current_map();
+    cata_assert( rt.active_map_context() != nullptr );
+    map &here = rt.current_map();
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     bool created = false;
     bool applied = false;
     const on_out_of_scope rollback( [&]() {
         if( created && !applied ) {
-            remove_npc_view( view );
+            remove_npc_view( rt, view );
         }
     } );
-    npc *actor = view.actor.retained( g->npc_lifetimes() );
+    npc *actor = view.actor.retained( *rt.npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
-        fresh->bind_world( here.world() );
+        fresh->bind_world( &rt );
         fresh->normalize();
         character_id local_id = host_id;
         if( !local_id.is_valid() ||
-            local_id == ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).getID() ||
-            g->find_npc( local_id ) != nullptr ||
-            g->runtime().overmaps()->find_npc( local_id ) != nullptr ) {
-            local_id = g->assign_npc_id();
+            ( rt.primary_avatar() != nullptr && local_id == rt.u().getID() ) ||
+            ( rt.creatures() != nullptr && rt.creatures()->find_npc( local_id ) != nullptr ) ||
+            ( rt.overmaps() != nullptr && rt.overmaps()->find_npc( local_id ) != nullptr ) ) {
+            local_id = ccb::domains::game::assign_npc_id( rt );
         } else {
-            g->observe_npc_id( local_id );
+            ccb::domains::game::observe_npc_id( rt, local_id );
         }
-        ccb::domains::character::setID( *(fresh),  local_id );
+        ccb::domains::character::setID( *( fresh ), local_id );
         fresh->set_value( "mp_npc_replica", std::string( "1" ) );
         fresh->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
         fresh->spawn_at_precise( position );
-        view.actor.bind_view( *fresh, g->npc_lifetimes() );
+        view.actor.bind_view( *fresh, *rt.npc_lifetimes() );
         view.host_id = host_id;
         created = true;
-        g->runtime().overmaps()->insert_npc( fresh );
-        g->load_npcs();
+        rt.overmaps()->insert_npc( fresh );
+        ccb::domains::game::load_npcs( rt );
         actor = fresh.get();
     }
     actor->set_value( "mp_npc_replica", std::string( "1" ) );
     actor->set_value( "mp_host_npc_id", std::to_string( host_id.get_value() ) );
     view.host_id = host_id;
     actor->identity().name = message.get_string( "name" );
-    if( here.inbounds( position ) && !g->shared_from( *actor ) ) {
+    if( here.inbounds( position ) &&
+        ( rt.creatures() == nullptr || !rt.creatures()->shared_from( *actor ) ) ) {
         actor->spawn_at_precise( position );
-        g->load_npcs();
+        ccb::domains::game::load_npcs( rt );
     }
-    if( g->shared_from( *actor ) && here.inbounds( position ) ) {
+    if( rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) &&
+        here.inbounds( position ) ) {
         if( actor->body_state().in_vehicle && here.veh_at( actor->pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             ccb::domains::maps::unboard_vehicle( here,  actor->pos_bub() );
         }
@@ -390,8 +419,9 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     if( message.has_object( "op_of_u" ) ) {
         const JsonObject op = message.get_object( "op_of_u" );
         actor->op_of_u.deserialize( op );
-        const avatar &u = actor->world() != nullptr ? actor->world()->u() : g->runtime().u();
-        actor->opinion_of( u.getID() ) = actor->op_of_u;
+        if( rt.primary_avatar() != nullptr ) {
+            actor->opinion_of( rt.u().getID() ) = actor->op_of_u;
+        }
     }
     if( message.has_object( "appearance" ) ) {
         const JsonObject appearance = message.get_object( "appearance" );
@@ -423,9 +453,9 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     if( actor->is_following() || actor->get_attitude() == NPCATT_FOLLOW ||
         actor->get_attitude() == NPCATT_LEAD || actor->get_attitude() == NPCATT_WAIT ||
         actor->is_player_ally() ) {
-        g->add_npc_follower( actor->getID() );
+        ccb::domains::game::add_npc_follower( rt, actor->getID() );
     } else {
-        g->remove_npc_follower( actor->getID() );
+        ccb::domains::game::remove_npc_follower( rt, actor->getID() );
     }
     for( const JsonObject hp : message.get_array( "hp" ) ) {
         hp.allow_omitted_members();
@@ -437,13 +467,26 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
     applied = true;
 }
 
+// STEP3-LEGACY-WRAPPER
+void apply_npc_view( const JsonObject &message, npc_view &view )
+{
+    ccb::sim::WorldRuntime *const world = message.world() != nullptr ? message.world() :
+                                          ( g != nullptr ? &g->runtime() : nullptr );
+    if( world != nullptr ) {
+        apply_npc_view( *world, message, view );
+    }
+}
+
 void write_mission_view( JsonOut &out, const Character &who )
 {
+    ccb::sim::WorldRuntime *const world = who.world();
     std::map<int, const mission *> records;
     const auto collect = [&]( const std::vector<mission *> &list ) {
+        if( world == nullptr || world->missions() == nullptr ) {
+            return;
+        }
         for( mission *candidate : list ) {
-            if( const mission *live = ( who.world() != nullptr ? *who.world() :
-                                        g->runtime() ).missions()->find_by_address( candidate ) ) {
+            if( const mission *live = world->missions()->find_by_address( candidate ) ) {
                 records.emplace( live->get_id(), live );
             }
         }
@@ -451,18 +494,18 @@ void write_mission_view( JsonOut &out, const Character &who )
     collect( who.get_active_missions() );
     collect( who.get_completed_missions() );
     collect( who.get_failed_missions() );
-    for( const mission *live : ( who.world() != nullptr ? *who.world() :
-                                 g->runtime() ).missions()->get_all_active() ) {
-        if( live != nullptr && live->get_assigned_player_id() == who.getID() ) {
-            records.emplace( live->get_id(), live );
+    if( world != nullptr && world->missions() != nullptr ) {
+        for( const mission *live : world->missions()->get_all_active() ) {
+            if( live != nullptr && live->get_assigned_player_id() == who.getID() ) {
+                records.emplace( live->get_id(), live );
+            }
         }
     }
-    if( g != nullptr ) {
-        for( const npc &guy : g->all_npcs() ) {
+    if( world != nullptr && world->creatures() != nullptr && world->missions() != nullptr ) {
+        for( const npc &guy : world->creatures()->all_npcs() ) {
             collect( guy.chatbin.missions );
             collect( guy.chatbin.missions_assigned );
-            if( const mission *selected = ( who.world() != nullptr ? *who.world() :
-                                            g->runtime() ).missions()->find_by_address( guy.chatbin.mission_selected ) ) {
+            if( const mission *selected = world->missions()->find_by_address( guy.chatbin.mission_selected ) ) {
                 records.emplace( selected->get_id(), selected );
             }
         }
@@ -481,14 +524,18 @@ void write_mission_view( JsonOut &out, const Character &who )
 
 void apply_mission_view( const JsonObject &message, Character &who )
 {
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+    ccb::sim::WorldRuntime *const world = who.world();
+    if( world != nullptr ) {
+        message.bind_world( world );
+    }
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world ) );
     message.allow_omitted_members();
     if( message.has_array( "records" ) ) {
         for( const JsonObject record : message.get_array( "records" ) ) {
             mission synced;
             synced.deserialize( record );
-            if( synced.get_id() > 0 ) {
-                ( who.world() != nullptr ? *who.world() : g->runtime() ).missions()->sync_replica( synced );
+            if( synced.get_id() > 0 && world != nullptr && world->missions() != nullptr ) {
+                world->missions()->sync_replica( synced );
             }
         }
     }
@@ -497,9 +544,11 @@ void apply_mission_view( const JsonObject &message, Character &who )
 
 void write_radio_contacts( JsonOut &out, const Character &who )
 {
+    ccb::sim::WorldRuntime *const world = who.world();
     out.start_array();
     for( const character_id &id : who.identity().faction_representatives ) {
-        const npc *contact = g->find_npc( id );
+        const npc *contact = ( world != nullptr && world->creatures() != nullptr ) ?
+                             world->creatures()->find_npc( id ) : nullptr;
         if( contact == nullptr || contact->is_dead() || contact->is_hallucination() ||
             is_player_proxy( *contact ) || !npc_radio::knows_representative( who, *contact ) ) {
             continue;

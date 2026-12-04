@@ -175,9 +175,14 @@ tripoint_abs_omt om_target_tile(
     const tripoint_abs_omt &omt_pos, int min_range = 1, int range = 1,
     const std::unordered_set<oter_type_str_id> &possible_om_types = {}, bool must_see = true,
     const tripoint_abs_omt &source = tripoint_abs_omt::invalid, bool bounce = false,
-    const std::optional<std::string> &message = std::nullopt );
+    const std::optional<std::string> &message = std::nullopt,
+    const ccb::sim::WorldRuntime *world = nullptr );
 pf::simple_path<tripoint_abs_omt> om_companion_path(
-    const tripoint_abs_omt &start, int range_start = 90, bool bounce = true );
+    const tripoint_abs_omt &start, int range_start = 90, bool bounce = true,
+    const ccb::sim::WorldRuntime *world = nullptr );
+std::vector<std::pair<std::string, tripoint_abs_omt>> om_building_region(
+    const ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omt_pos, int range = 1,
+    bool purge = true );
 time_duration companion_travel_time_calc(
     const pf::simple_path<tripoint_abs_omt> &journey, int trips = 1 );
 int om_carry_weight_to_trips( const units::mass &total_mass,

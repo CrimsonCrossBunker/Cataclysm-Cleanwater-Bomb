@@ -306,21 +306,25 @@ void install_actor_variable_writes(
 
 void install_global_and_context_variables(
     sol::table &variables,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<void()> &require_read,
     const std::function<void()> &require_write,
     const std::function<bool()> &has_active_callback )
 {
     variables.set_function(
         "get_global",
-    [require_read]( sol::this_state lua_state, const std::string & key ) {
+        [current_runtime_generation, require_read](
+    sol::this_state lua_state, const std::string & key ) {
         require_read();
-        return get_global_variable( lua_state, key );
+        return get_global_variable( lua_state, key, current_runtime_generation() );
     } );
     variables.set_function(
         "get_global_string",
-    [require_read]( sol::this_state lua_state, const std::string & key ) {
+        [current_runtime_generation, require_read](
+    sol::this_state lua_state, const std::string & key ) {
         require_read();
-        return get_global_variable_string( lua_state, key );
+        return get_global_variable_string(
+                   lua_state, key, current_runtime_generation() );
     } );
     variables.set_function(
         "get_context_string",
@@ -331,11 +335,13 @@ void install_global_and_context_variables(
     } );
     variables.set_function(
         "get_global_number",
-        [require_read]( sol::this_state lua_state, const std::string & key,
+        [current_runtime_generation, require_read](
+            sol::this_state lua_state, const std::string & key,
     const sol::optional<sol::table> &options ) {
         require_read();
         const bool strict = read_variable_number_strict( options );
-        return get_global_variable_number( lua_state, key, strict );
+        return get_global_variable_number(
+                   lua_state, key, current_runtime_generation(), strict );
     } );
     variables.set_function(
         "get_context_number",
@@ -347,9 +353,11 @@ void install_global_and_context_variables(
     } );
     variables.set_function(
         "get_global_tripoint",
-    [require_read]( sol::this_state lua_state, const std::string & key ) {
+        [current_runtime_generation, require_read](
+    sol::this_state lua_state, const std::string & key ) {
         require_read();
-        return get_global_variable_tripoint( lua_state, key );
+        return get_global_variable_tripoint(
+                   lua_state, key, current_runtime_generation() );
     } );
     variables.set_function(
         "get_context_tripoint",
@@ -360,24 +368,30 @@ void install_global_and_context_variables(
     } );
     variables.set_function(
         "set_global",
-        [require_write, has_active_callback]( sol::this_state lua_state,
-                const std::string & key, const sol::object & value,
+        [current_runtime_generation, require_write, has_active_callback](
+            sol::this_state lua_state,
+            const std::string & key, const sol::object & value,
     const sol::optional<sol::table> &options ) {
         require_write();
         require_active_callback( has_active_callback, "services.variables.set_global" );
         const variable_mutation_options mutation_options =
             read_variable_mutation_options( options );
-        return set_global_variable( lua_state, key, value, mutation_options.include_before );
+        return set_global_variable(
+                   lua_state, key, value, current_runtime_generation(),
+                   mutation_options.include_before );
     } );
     variables.set_function(
         "remove_global",
-        [require_write, has_active_callback]( sol::this_state lua_state,
+        [current_runtime_generation, require_write, has_active_callback](
+            sol::this_state lua_state,
     const std::string & key, const sol::optional<sol::table> &options ) {
         require_write();
         require_active_callback( has_active_callback, "services.variables.remove_global" );
         const variable_mutation_options mutation_options =
             read_variable_mutation_options( options );
-        return remove_global_variable( lua_state, key, mutation_options.include_before );
+        return remove_global_variable(
+                   lua_state, key, current_runtime_generation(),
+                   mutation_options.include_before );
     } );
 }
 
@@ -401,7 +415,7 @@ void install_variable_api(
         variables, current_runtime_generation, current_world_generation,
         require_read, require_write, has_active_callback );
     install_global_and_context_variables(
-        variables, require_read, require_write, has_active_callback );
+        variables, current_runtime_generation, require_read, require_write, has_active_callback );
     services["variables"] = std::move( variables );
 }
 

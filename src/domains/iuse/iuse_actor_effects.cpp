@@ -186,7 +186,8 @@ void consume_drug_iuse::info( const item &, std::vector<iteminfo> &dump ) const
 {
     const std::string vits = enumerate_as_string( vitamins.begin(), vitamins.end(),
     []( const decltype( vitamins )::value_type & v ) {
-        const time_duration rate = g->runtime().player().vitamin_rate( v.first );
+        // iuse_actor::info receives no Character*/WorldRuntime* yet.
+        const time_duration rate = g->runtime().player().vitamin_rate( v.first ); // WAVE2-CROSS-SHARD
         if( rate <= 0_turns ) {
             return std::string();
         }

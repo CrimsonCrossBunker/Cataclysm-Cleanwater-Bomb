@@ -131,10 +131,11 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
                                 const std::optional<tripoint_bub_ms> item_travellers_location,
                                 vehicle *veh )
 {
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         return false;
     }
-    if( cata_mp::is_hosting() && !multiplayer_session().remote_players.empty() ) {
+    if( cata_mp::is_hosting( multiplayer_session() ) &&
+        !multiplayer_session().remote_players.empty() ) {
         ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),  m_info,
                                   _( "Close the co-op room before travelling to another dimension." ) );
         return false;
@@ -306,10 +307,8 @@ void game::vertical_notes( int z_before, int z_after )
     map &here = runtime().current_map();
 
     if( z_before == z_after ||
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "AUTO_NOTES" ) ||
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "AUTO_NOTES_STAIRS" ) ) {
+        !options_manager::get_option<bool>( runtime().options(), "AUTO_NOTES" ) ||
+        !options_manager::get_option<bool>( runtime().options(), "AUTO_NOTES_STAIRS" ) ) {
         return;
     }
 
@@ -357,10 +356,10 @@ point_rel_sm game::update_map( Character &p, bool z_level_changed )
 // reality bubble in the direction of travel, so the next boundary crossing can
 // skip the synchronous disk read. Called after the bubble has already shifted,
 // so `here.get_abs_sub()` is the post-shift top-left grid submap.
-static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_rel_sm &shift )
+static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_rel_sm &shift,
+                                   const options_manager *opts )
 {
-    const int distance = options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
-        nullptr,  "SUBMAP_PREFETCH_DISTANCE" );
+    const int distance = options_manager::get_option<int>( opts, "SUBMAP_PREFETCH_DISTANCE" );
     if( distance <= 0 || shift == point_rel_sm::zero ) {
         return;
     }
@@ -503,7 +502,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     // reality bubble in the direction we're moving, so a subsequent shift can
     // skip the synchronous disk read. Only already-existing chunks are queued;
     // missing terrain is still generated on the main thread when reached.
-    prefetch_leading_edge( here, *runtime().submaps(), shift );
+    prefetch_leading_edge( here, *runtime().submaps(), shift, runtime().options() );
 
     // Shift monsters
     shift_monsters( { shift, 0 } );

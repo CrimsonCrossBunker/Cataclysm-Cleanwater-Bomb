@@ -279,7 +279,7 @@ void game::vehicle_turning_assist()
                                   _( "You must be driving to choose a turning control point." ) );
         return;
     }
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( *runtime().multiplayer_session() ) ) {
         ccb::sim::messages::push( here.world(),  m_info,
                                   _( "Turning control points are not yet supported on multiplayer clients." ) );
         return;
@@ -341,12 +341,13 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
         return std::nullopt;
     }
 #ifdef MP_ENABLED
-    if( cata_mp::is_client_mode() && cata_mp::client_ctrl_veh() ) {
+    const cata_mp::world_session &session = *runtime().multiplayer_session();
+    if( cata_mp::is_client_mode( session ) && cata_mp::client_ctrl_veh( session ) ) {
         vehicle *veh = nullptr;
         if( const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() ) ) {
             veh = &vp->vehicle();
         } else {
-            const tripoint_abs_ms vabs = cata_mp::client_ctrl_veh_abs();
+            const tripoint_abs_ms vabs = cata_mp::client_ctrl_veh_abs( session );
             if( here.inbounds( vabs ) ) {
                 if( const optional_vpart_position cvp = here.veh_at( here.get_bub( vabs ) ) ) {
                     veh = &cvp->vehicle();

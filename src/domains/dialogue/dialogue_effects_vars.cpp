@@ -1,3 +1,4 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "string_input_params.h"
 #include "domains/items/item_crafting_ops.h"
@@ -265,9 +266,9 @@ talk_effect_fun_t::func f_activate( const JsonObject &jo, std::string_view membe
                     return;
                 }
                 if( target_var.has_value() ) {
-                    map &here = ( guy->world() != nullptr && guy->world()->active_map_context() != nullptr )
-                                ? guy->world()->current_map()
-                                : g->runtime().current_map();
+                    ccb::sim::WorldRuntime *const rt = guy->world() != nullptr ? guy->world() : d.world();
+                    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+                    map &here = rt->current_map();
                     tripoint_abs_ms target_pos = read_var_value( *target_var, d ).tripoint();
                     if( here.inbounds( target_pos ) ) {
                         guy->invoke_item( it->get_item(), method_str, here.get_bub( target_pos ) );

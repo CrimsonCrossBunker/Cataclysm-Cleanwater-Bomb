@@ -275,9 +275,8 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     if( !inbounds( p ) ) {
         return false;
     }
-    if( avoid_creatures ) {
-        Creature *c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
-                          get_abs( p ), true );
+    if( avoid_creatures && world() != nullptr && world()->creatures() != nullptr ) {
+        Creature *c = world()->creatures()->creature_at( get_abs( p ), true );
         if( c ) {
             return false;
         }
@@ -395,13 +394,15 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         }
     }
 
-    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
-    if( player_character.sees( *this, p ) ) {
-        player_character.memorize_clear_decoration( get_abs( p ), "t_" );
+    if( avatar *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
+        if( player_character->sees( *this, p ) ) {
+            player_character->memorize_clear_decoration( get_abs( p ), "t_" );
+        }
     }
 
-    if( ( old_t.movecost == 0 ) != ( new_t.movecost == 0 ) ) {
-        ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).invalidate_reachability_cache();
+    if( ( old_t.movecost == 0 ) != ( new_t.movecost == 0 ) &&
+        world() != nullptr && world()->creatures() != nullptr ) {
+        world()->creatures()->invalidate_reachability_cache();
     }
     ccb::domains::maps::support_dirty( *this,  p + tripoint::above );
 
@@ -454,16 +455,20 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
 void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p,
                                         bool remove_corpse )
 {
-    Creature *tmp_critter = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                 g->runtime() ).creatures() ).creature_at( map_self.get_abs( p ), true );
-    if( tmp_critter != nullptr &&
-        ( ( tmp_critter->world() != nullptr && tmp_critter->world()->controls() != nullptr ) ?
-          !tmp_critter->world()->controls()->controlled( *tmp_critter ) :
-          ( g == nullptr || tmp_critter != &g->runtime().u() ) ) ) {
-        if( remove_corpse ) {
-            tmp_critter->suppress_corpse_and_death_message();
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    Creature *tmp_critter = creatures != nullptr ? creatures->creature_at( map_self.get_abs( p ), true ) : nullptr;
+    if( tmp_critter != nullptr ) {
+        const ccb::sim::WorldRuntime *const rt = tmp_critter->world() != nullptr ? tmp_critter->world() :
+                                                 map_self.world();
+        const bool controlled = rt != nullptr && rt->controls() != nullptr ?
+                                rt->controls()->controlled( *tmp_critter ) :
+                                ( rt != nullptr && rt->primary_avatar() == tmp_critter );
+        if( !controlled ) {
+            if( remove_corpse ) {
+                tmp_critter->suppress_corpse_and_death_message();
+            }
+            tmp_critter->die( (&map_self), nullptr );
         }
-        tmp_critter->die( (&map_self), nullptr );
     }
 }
 

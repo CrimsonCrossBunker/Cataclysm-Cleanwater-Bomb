@@ -30,6 +30,11 @@ class item;
 class item_location;
 class mapgendata;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class script_mapgen_context;
@@ -61,7 +66,8 @@ void hash_part( std::uint64_t &state, std::string_view value );
 
 std::string expand_use_context_text( std::string text, const item &used_item,
                                      const Character *character,
-                                     const item_location &used_item_location );
+                                     const item_location &used_item_location,
+                                     const ccb::sim::WorldRuntime *world );
 game_handle make_use_context_item_handle( item &used_item,
         const item_location &used_item_location,
         const game_handle_runtime &handle_runtime,
@@ -107,18 +113,22 @@ std::uint64_t register_platform_declarative_mapgen(
 std::string register_platform_tileset( runtime &owner,
                                        const sol::table &descriptor );
 
-int set_platform_furniture( const tripoint_abs_ms &absolute,
+int set_platform_furniture( ccb::sim::WorldRuntime *world,
+                            const tripoint_abs_ms &absolute,
                             const std::string &furniture_id,
                             double requested_radius, bool square,
                             bool avoid_creatures );
-int set_platform_terrain( const tripoint_abs_ms &absolute,
+int set_platform_terrain( ccb::sim::WorldRuntime *world,
+                          const tripoint_abs_ms &absolute,
                           const std::string &terrain_id,
                           double requested_radius, bool square,
                           bool avoid_creatures );
-int set_platform_trap_area( const tripoint_abs_ms &absolute,
+int set_platform_trap_area( ccb::sim::WorldRuntime *world,
+                            const tripoint_abs_ms &absolute,
                             const std::string &trap_text,
                             double requested_radius, bool square );
-int add_platform_field_area( const tripoint_abs_ms &absolute,
+int add_platform_field_area( ccb::sim::WorldRuntime *world,
+                             const tripoint_abs_ms &absolute,
                              const std::string &field_id,
                              const sol::optional<sol::table> &requested_options );
 

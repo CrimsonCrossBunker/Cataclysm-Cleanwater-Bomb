@@ -47,21 +47,23 @@ struct object_names_collection {
 
 std::string format_object_pair_article( const std::pair<std::string, int> &pair );
 std::string format_object_pair_no_article( const std::pair<std::string, int> &pair );
-std::string colorized_field_description_at( const tripoint_bub_ms &point );
-std::string colorized_trap_name_at( const tripoint_bub_ms &point );
-std::string colorized_ter_name_flags_at( const tripoint_bub_ms &point,
+std::string colorized_field_description_at( map &here, const tripoint_bub_ms &point );
+std::string colorized_trap_name_at( map &here, const Character &viewer,
+                                    const tripoint_bub_ms &point );
+std::string colorized_ter_name_flags_at( map &here, const tripoint_bub_ms &point,
         const std::vector<std::string> &flags = {},
         const std::vector<ter_str_id> &ter_whitelist = {} );
-std::string colorized_feature_description_at( const tripoint_bub_ms &center_point,
+std::string colorized_feature_description_at( map &here, const tripoint_bub_ms &center_point,
         bool &item_found,
         const units::volume &min_visible_volume );
 std::string colorized_item_name( const item &item );
 std::string colorized_item_description( const item &item );
-item get_top_item_at_point( const tripoint_bub_ms &point,
+item get_top_item_at_point( map &here, const tripoint_bub_ms &point,
                             const units::volume &min_visible_volume );
-std::string effects_description_for_creature( Creature *creature, std::string &pose,
+std::string effects_description_for_creature( map &here, Creature *creature, std::string &pose,
         const std::string &pronoun_gender );
-object_names_collection enumerate_objects_around_point( const tripoint_bub_ms &point,
+object_names_collection enumerate_objects_around_point( map &here, const Character &viewer,
+        const tripoint_bub_ms &point,
         int radius, const tripoint_bub_ms &bounds_center_point, int bounds_radius,
         const tripoint_bub_ms &camera_pos, const units::volume &min_visible_volume,
         bool create_figure_desc,

@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -143,6 +144,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -286,17 +288,21 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
                                   _( "You feel a burning sensation slowly radiating throughout your skin." ) );
         }
     }
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
-    if( has_spores && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  2 ) ) {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world = p->world();
+    if( world == nullptr || world->creatures() == nullptr || world->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse::fungicide requires bound WorldRuntime context" );
+    }
+    creature_tracker &creatures = *world->creatures();
+    if( has_spores && ccb::sim::random::chance( world, 2 ) ) {
         if( !p->has_effect( effect_fungus ) ) {
             p->add_msg_if_player( m_warning, _( "Your skin grows warm for a moment." ) );
         }
         p->remove_effect( effect_spores );
-        int spore_count = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  1, 6 );
-        map &here = ( p != nullptr && p->world() != nullptr && p->world()->active_map_context() != nullptr )
-                    ? p->world()->current_map()
-                    : g->runtime().current_map();
+        int spore_count = ccb::sim::random::range( world, 1, 6 );
+        map &here = world->current_map();
         for( const tripoint_bub_ms &dest : here.points_in_radius( p->pos_bub(), 1 ) ) {
             if( spore_count == 0 ) {
                 break;
@@ -305,7 +311,7 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
                 continue;
             }
             if( here.passable( dest ) &&
-                ccb::sim::random::ratio( ( p != nullptr ? p->world() : nullptr ),  spore_count, 8 ) ) {
+                ccb::sim::random::ratio( world, spore_count, 8 ) ) {
                 if( monster *const mon_ptr = creatures.creature_at<monster>( dest ) ) {
                     monster &critter = *mon_ptr;
                     if( !critter.type->in_species( species_FUNGUS ) ) {
@@ -316,7 +322,7 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
                         critter.die( &here, p ); // counts as kill by player
                     }
                 } else {
-                    g->place_critter_at( mon_spore, dest );
+                    ccb::domains::game::place_critter_at( *world, mon_spore, dest );
                 }
                 spore_count--;
             }
@@ -448,13 +454,12 @@ std::optional<int> iuse::poison( Character *p, item *it, const tripoint_bub_ms &
     // NPCs have a magical sense of what is inedible
     // Players can abuse the crafting menu instead...
     if( !it->has_flag( flag_HIDDEN_POISON ) ) {
-        if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+        if( !( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) ) {
             return std::nullopt;
         }
         const std::string prompt_msg = _( "Are you sure you want to eat this?  It looks poisonous…" );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            p->world(),
             ccb::protocol::ChoiceSpec::confirm( "iuse::poison", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
@@ -541,7 +546,7 @@ std::optional<int> iuse::oxygen_bottle( Character *p, item *it, const tripoint_b
 
 std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( !( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) ) {
         return std::nullopt;    // No NPCs for now!
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
@@ -558,9 +563,8 @@ std::optional<int> iuse::blood_draw( Character *p, item *it, const tripoint_bub_
     bool vampire = false;
     units::temperature blood_temp = units::from_kelvin( -1.0f ); //kelvins
     const std::string draw_prompt = _( "Draw your own blood?" );
-    const ccb::protocol::ChoiceAnswer *const draw_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const draw_ans = ccb::sim::ChoiceSession::query_active(
+        p->world(),
         ccb::protocol::ChoiceSpec::confirm( "iuse::vacutainer_draw_blood", draw_prompt ) );
     if( draw_ans && !draw_ans->cancelled && draw_ans->confirmed ) {
         p->add_msg_if_player( m_info, _( "You drew your own blood…" ) );

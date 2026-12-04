@@ -15,7 +15,6 @@
 #include "output.h"
 #include "overmapbuffer.h"
 #include "rng.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "text_snippets.h"
 #include "vehicle.h"
@@ -162,11 +161,11 @@ class jmapgen_sign : public jmapgen_piece_with_has_vehicle_collision
             if( !signtext.empty() ) {
                 std::string cityname = "illegible city name";
                 tripoint_abs_sm abs_sub = dat.m.get_abs_sub();
-                overmapbuffer &omb = ( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) ?
-                                     *dat.m.world()->overmaps() : *g->runtime().overmaps();
-                const city *c = omb.closest_city( abs_sub ).city;
-                if( c != nullptr ) {
-                    cityname = c->name;
+                if( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) {
+                    const city *c = dat.m.world()->overmaps()->closest_city( abs_sub ).city;
+                    if( c != nullptr ) {
+                        cityname = c->name;
+                    }
                 }
                 signtext = apply_all_tags( signtext, cityname, dat.m.world() );
             }
@@ -211,11 +210,11 @@ class jmapgen_graffiti : public jmapgen_piece
             if( !graffiti.empty() ) {
                 std::string cityname = "illegible city name";
                 tripoint_abs_sm abs_sub = dat.m.get_abs_sub();
-                overmapbuffer &omb = ( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) ?
-                                     *dat.m.world()->overmaps() : *g->runtime().overmaps();
-                const city *c = omb.closest_city( abs_sub ).city;
-                if( c != nullptr ) {
-                    cityname = c->name;
+                if( dat.m.world() != nullptr && dat.m.world()->overmaps() != nullptr ) {
+                    const city *c = dat.m.world()->overmaps()->closest_city( abs_sub ).city;
+                    if( c != nullptr ) {
+                        cityname = c->name;
+                    }
                 }
                 graffiti = apply_all_tags( graffiti, cityname, dat.m.world() );
             }

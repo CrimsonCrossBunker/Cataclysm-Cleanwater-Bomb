@@ -21,7 +21,6 @@
 #include "lua_platform_values.h"
 #include "monster.h"
 #include "vehicle.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
 
@@ -140,9 +139,9 @@ void assign_task_actor( runtime &owner, const game_handle &actor, persistent_tas
                 throw std::invalid_argument( "persistent task Monster actor has no stable uid" );
             }
             const shared_ptr_fast<monster> tracked_actor =
-                ( *( owner.world_runtime != nullptr &&
-                     owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
-                     g->runtime().creatures() ) ).find_by_uid( uid );
+                ( owner.world_runtime != nullptr && owner.world_runtime->creatures() != nullptr )
+                ? owner.world_runtime->creatures()->find_by_uid( uid )
+                : shared_ptr_fast<monster>{};
             if( !tracked_actor || tracked_actor.get() != actor_monster ) {
                 throw std::invalid_argument(
                     "persistent task Monster actor is not the exact loaded tracker occupant" );
@@ -190,10 +189,11 @@ void assign_task_actor( runtime &owner, const game_handle &actor, persistent_tas
             throw std::invalid_argument(
                 "persistent task Vehicle actor has no matching stable uid" );
         }
-        map &here = ( owner.world_runtime != nullptr &&
-                      owner.world_runtime->active_map_context() != nullptr )
-                    ? owner.world_runtime->current_map() : g->runtime().current_map();
-        vehicle *loaded_actor = vehicle::find_vehicle_by_uid( here, uid );
+        vehicle *loaded_actor =
+            ( owner.world_runtime != nullptr &&
+              owner.world_runtime->active_map_context() != nullptr )
+            ? vehicle::find_vehicle_by_uid( owner.world_runtime->current_map(), uid )
+            : nullptr;
         if( loaded_actor == nullptr || loaded_actor != resolved.value ) {
             throw std::invalid_argument(
                 "persistent task Vehicle actor is not the exact loaded map occupant" );
@@ -216,9 +216,8 @@ void resolve_task_participant_handle( runtime &owner, const game_handle &handle,
                                  handle, owner.handle_runtime(),
                                  detail::runtime_world_generation_storage(), handle_error );
             if( value == nullptr || !value->uid().is_valid() ||
-                ( *( owner.world_runtime != nullptr &&
-                     owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
-                     g->runtime().creatures() ) ).find_by_uid(
+                owner.world_runtime == nullptr || owner.world_runtime->creatures() == nullptr ||
+                owner.world_runtime->creatures()->find_by_uid(
                     value->uid().get_value() ).get() != value ) {
                 throw std::invalid_argument(
                     handle_error ? handle_error->message :
@@ -253,12 +252,12 @@ void resolve_task_participant_handle( runtime &owner, const game_handle &handle,
         const native_handle_result<vehicle> value =
             handle.resolve_vehicle( owner.handle_runtime(),
                                     detail::runtime_world_generation_storage() );
-        map &here = ( owner.world_runtime != nullptr &&
-                      owner.world_runtime->active_map_context() != nullptr )
-                    ? owner.world_runtime->current_map() : g->runtime().current_map();
         if( !value || !value.value->uid().is_valid() ||
+            owner.world_runtime == nullptr ||
+            owner.world_runtime->active_map_context() == nullptr ||
             vehicle::find_vehicle_by_uid(
-                here, value.value->uid().get_value() ) != value.value ) {
+                owner.world_runtime->current_map(),
+                value.value->uid().get_value() ) != value.value ) {
             throw std::invalid_argument(
                 value.error ? value.error->message :
                 "persistent task participant is not an exact loaded Vehicle" );
@@ -485,9 +484,9 @@ void schedule_avatar_turn_impl( const std::weak_ptr<runtime> &weak, const std::i
     }
     const time_point due = time_point::from_turn( static_cast<int>( now + turns ) );
     if( ensure ) {
-        ensure_avatar_turn_task( due, owner->mod_id, handler );
+        ensure_avatar_turn_task( owner->world_runtime, due, owner->mod_id, handler );
     } else {
-        queue_avatar_turn_task( due, owner->mod_id, handler );
+        queue_avatar_turn_task( owner->world_runtime, due, owner->mod_id, handler );
     }
 }
 
@@ -559,7 +558,7 @@ void register_turn_task_functions( const std::weak_ptr<runtime> &weak, sol::tabl
         if( !owner || !owner->world_is_ready ) {
             throw std::runtime_error( "Avatar turn tasks require an active world" );
         }
-        return has_avatar_turn_task( owner->mod_id, handler );
+        return has_avatar_turn_task( owner->world_runtime, owner->mod_id, handler );
     } );
 }
 

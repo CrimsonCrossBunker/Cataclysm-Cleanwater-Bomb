@@ -161,6 +161,7 @@ std::list<item> item_stack::use_charges( const itype_id &type, int &quantity,
         // Liquid items on the ground could only be used if they're stored on terrain or furniture with LIQUIDCONT flag
         if( ( !a->made_of( phase_id::LIQUID ) ||
               ( a->made_of( phase_id::LIQUID ) &&
+                // WAVE2-CROSS-SHARD
                 g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) ) ) &&
             a->use_charges( type, quantity, ret, pos, filter, nullptr, in_tools ) ) {
             a = this->erase( a );

@@ -225,6 +225,7 @@ static void add_salvagables( std::vector<butcher_menu_entry> &entries,
 
 // Disassemblables stack so we need to pass in a stack vector rather than an item index vector
 static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
+                                 const Character &u,
                                  const std::vector<std::pair<map_stack::iterator, int>> &stacks, size_t &menu_index )
 {
     if( !stacks.empty() ) {
@@ -244,7 +245,7 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
             }
             entries.push_back( {
                 static_cast<int>( menu_index++ ), -1, hotkey, msg,
-                to_string_clipped( uncraft_recipe.time_to_craft( g->runtime().player(),
+                to_string_clipped( uncraft_recipe.time_to_craft( u,
                 {}, recipe_time_flag::ignore_proficiencies ) )
             } );
             hotkey = false;
@@ -337,7 +338,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
     std::vector<butcher_menu_entry> entries;
     size_t i = 0;
     add_corpses( entries, cand.corpses, i );
-    add_disassemblables( entries, disassembly_stacks, i );
+    add_disassemblables( entries, u, disassembly_stacks, i );
     if( cand.salvage_iuse && !cand.salvageables.empty() ) {
         add_salvagables( entries, salvage_stacks, i, *cand.salvage_iuse );
     }
@@ -424,7 +425,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
 }
 
 void execute_butcher_choice(
-    avatar &u, const tripoint_bub_ms &pos,
+    avatar &u, map &here, const tripoint_bub_ms &pos,
     butcher_tile_candidates &cand,
     const std::vector<std::pair<map_stack::iterator, int>> &disassembly_stacks,
     const std::vector<std::pair<map_stack::iterator, int>> &salvage_stacks,
@@ -439,7 +440,7 @@ void execute_butcher_choice(
     const auto butcher_selected = [&]( const std::vector<item_location> &targets, butcher_type action ) {
         std::vector<butchery_selection> selected;
         if( query_butchery_selection( u, targets, action, selected ) &&
-            !cata_mp::client_start_butchery( selected ) ) {
+            !( u.world() != nullptr && cata_mp::client_start_butchery( *u.world(), selected ) ) ) {
             start_owned_butchery( u, selected );
         }
     };
@@ -453,7 +454,9 @@ void execute_butcher_choice(
             return;
         }
         std::string method = "salvage";
-        if( !cata_mp::client_activate_item( cand.salvage_source, method, std::nullopt, &choices ) ) {
+        if( !( cand.salvage_source.world() != nullptr &&
+               cata_mp::client_activate_item( *cand.salvage_source.world(), cand.salvage_source,
+                                              method, std::nullopt, &choices ) ) ) {
             u.invoke_item( cand.salvage_source.get_item(), method, u.pos_bub(), u.get_moves(), &choices );
         }
     };
@@ -464,7 +467,7 @@ void execute_butcher_choice(
                 std::vector<item_location> targets;
                 targets.reserve( cand.salvageables.size() );
                 for( const map_stack::iterator &target : cand.salvageables ) {
-                    targets.emplace_back( map_cursor( pos ), &*target );
+                    targets.emplace_back( map_cursor( here, pos ), &*target );
                 }
                 salvage_selected( targets, true );
             } else if( choice.index == MULTIBUTCHER ) {
@@ -472,7 +475,7 @@ void execute_butcher_choice(
                     std::vector<item_location> targets;
                     targets.reserve( cand.corpses.size() );
                     for( const map_stack::iterator &it : cand.corpses ) {
-                        targets.emplace_back( map_cursor( pos ), &*it );
+                        targets.emplace_back( map_cursor( here, pos ), &*it );
                     }
                     butcher_selected( targets, *bt );
                 }
@@ -487,17 +490,17 @@ void execute_butcher_choice(
         case butcher_menu_kind::corpse:
             if( const std::optional<butcher_type> bt = butcher_submenu( cand.corpses, choice.index );
                 bt.has_value() ) {
-                butcher_selected( { item_location( map_cursor( pos ), &*cand.corpses[choice.index] ) }, *bt );
+                butcher_selected( { item_location( map_cursor( here, pos ), &*cand.corpses[choice.index] ) }, *bt );
             }
             break;
         case butcher_menu_kind::disassemble: {
             item *const target = &*disassembly_stacks[choice.index].first;
-            ccb::domains::character::disassemble( u, item_location( map_cursor( pos ), target ), true );
+            ccb::domains::character::disassemble( u, item_location( map_cursor( here, pos ), target ), true );
             break;
         }
         case butcher_menu_kind::salvage: {
             item *const target = &*salvage_stacks[choice.index].first;
-            salvage_selected( { item_location( map_cursor( pos ), target ) }, false );
+            salvage_selected( { item_location( map_cursor( here, pos ), target ) }, false );
             break;
         }
     }
@@ -580,7 +583,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         ccb::sim::messages::push( u.world(),  m_info, _( "%s helps with this task…" ),
                                   helpers[i]->get_name() );
     }
-    execute_butcher_choice( u, pos, cand, disassembly_stacks, salvage_stacks, *choice );
+    execute_butcher_choice( u, here, pos, cand, disassembly_stacks, salvage_stacks, *choice );
 }
 pulp_data game::calculate_character_ability_to_pulp( const Character &you )
 {
@@ -670,8 +673,8 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
     // we would assume there is some time between attacks, where you try to reach some sweet spot,
     // cut the part with a knife, or plain rest because you are not athletic enough
     // REGEN_RATE + 1 purely to prevent you regening all of your stamina in the process + apply muscle strain when it be implemented
-    pd.pulp_effort = options_manager::get_option<float>( g != nullptr ? g->runtime().options() :
-        nullptr,  "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
+    pd.pulp_effort = options_manager::get_option<float>( runtime().options(),
+        "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
 
     return pd;
 }
@@ -761,8 +764,7 @@ bool game::can_pulp_corpse( const pulp_data &pd )
 bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype )
 {
     if( &you == &sim_world().u &&
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "ACID_DANGER_WARNING" ) ) {
+        !options_manager::get_option<bool>( runtime().options(), "ACID_DANGER_WARNING" ) ) {
         return true;
     }
     const bool acid_immune = you.is_immune_damage( damage_acid ) ||

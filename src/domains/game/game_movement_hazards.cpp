@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 #include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
@@ -172,8 +173,7 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
     }
     // Currently driving around, ignore the monster, they have no chance against a proper car anyway (-:
     if( sim_world().u.body_state().controlling_vehicle &&
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "SAFEMODEVEH" ) ) {
+        !options_manager::get_option<bool>( runtime().options(), "SAFEMODEVEH" ) ) {
         return true;
     }
     // Monsters around and we don't want to run
@@ -400,8 +400,7 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
 
     for( const std::pair<const field_type_id, field_entry> &e : here.field_at( dest_loc ) ) {
         if( ( e.first.obj().has_acid &&
-              !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                      "ACID_DANGER_WARNING" ) ) ||
+              !options_manager::get_option<bool>( runtime().options(), "ACID_DANGER_WARNING" ) ) ||
             !who.is_dangerous_field( e.second ) ) {
             continue;
         }
@@ -679,50 +678,79 @@ namespace ccb::internal::game_split
 
 std::vector<std::string> get_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc )
 {
-    return g->get_dangerous_tile( who, dest_loc );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        return ccb::domains::game::get_dangerous_tile( *world, who, dest_loc );
+    }
+    return {};
 }
 
 bool prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
                             std::vector<std::string> *const harmful_stuff )
 {
-    return g->prompt_dangerous_tile( who, dest_loc, harmful_stuff );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        return ccb::domains::game::prompt_dangerous_tile( *world, who, dest_loc, harmful_stuff );
+    }
+    return true;
 }
 
+bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr )
+{
+    return ccb::domains::game::check_safe_mode_allowed( wr );
+}
+
+// WAVE2-CROSS-SHARD
 bool check_safe_mode_allowed()
 {
-    return g->check_safe_mode_allowed();
+    return g != nullptr ? check_safe_mode_allowed( g->runtime() ) : false;
 }
 
+bool has_no_seen_monsters( ccb::sim::WorldRuntime &wr )
+{
+    return wr.sim_world()->mostseen == 0;
+}
+
+// WAVE2-CROSS-SHARD
 bool has_no_seen_monsters()
 {
-    return g->sim_world().mostseen == 0;
+    return g != nullptr ? has_no_seen_monsters( g->runtime() ) : true;
 }
 
+bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc )
+{
+    return ccb::domains::game::disable_robot( wr, dest_loc );
+}
+
+// WAVE2-CROSS-SHARD
 bool disable_robot( const tripoint_bub_ms &dest_loc )
 {
-    return g->disable_robot( dest_loc );
+    return g != nullptr ? disable_robot( g->runtime(), dest_loc ) : false;
 }
 
 void on_move_effects( Character &who )
 {
-    g->on_move_effects( who );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        ccb::domains::game::on_move_effects( *world, who );
+    }
 }
 
 void start_hauling( Character &who, const tripoint_bub_ms &oldpos )
 {
-    g->start_hauling( who, oldpos );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        ccb::domains::game::start_hauling( *world, who, oldpos );
+    }
 }
 
 autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
         const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &old_abs_pos )
 {
-    if( g->sim_world().safe_mode != SAFE_MODE_ON ) {
+    ccb::sim::WorldRuntime *const world = you.world() != nullptr ? you.world() : here.world();
+    if( world == nullptr || world->sim_world()->safe_mode != SAFE_MODE_ON ) {
         return autopeek_outcome::continue_move;
     }
     ccb::domains::maps::build_map_cache( here,  dest_loc.z() );
     here.update_visibility_cache( dest_loc.z() );
-    g->mon_info_update();
-    if( g->check_safe_mode_allowed() || you.is_hauling() ) {
+    ccb::domains::game::mon_info_update( *world );
+    if( ccb::domains::game::check_safe_mode_allowed( *world ) || you.is_hauling() ) {
         return autopeek_outcome::continue_move;
     }
     const bool ignore_enemy = ccb::sim::prompts::run_autopeek_prompt( [&]() {
@@ -749,7 +777,7 @@ autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
             critter.ignoring = rl_dist( you.pos_bub(), critter.pos_bub() );
         }
     }
-    g->set_safe_mode( SAFE_MODE_ON );
+    ccb::domains::game::set_safe_mode( *world, SAFE_MODE_ON );
     return autopeek_outcome::ignored_enemy;
 }
 

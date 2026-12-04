@@ -95,9 +95,6 @@ static const map &resolve_bubble_map( const map *here )
     if( here != nullptr && here->world() != nullptr ) {
         return here->bubble_map();
     }
-    if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
-        return *bubble;
-    }
     return *here;
 }
 
@@ -219,22 +216,23 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
             do_drop = !ccb::domains::items::activate_thrown( dropped_item,  attack.end_point );
         }
 
-        map &here = g->runtime().current_map();
-        if( do_drop ) {
-            craft_relocated( here.add_item_or_charges_ret_loc( attack.end_point, dropped_item ) );
-        }
-
-        if( effects.count( ammo_effect_HEAVY_HIT ) ) {
-            if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, pt ) ) {
-                sounds::sound( pt, 10, sounds::sound_t::combat, _( "splash!" ), false, "bullet_hit", "hit_water" );
-            } else {
-                sounds::sound( pt, 8, sounds::sound_t::combat, _( "thud." ), false, "bullet_hit", "hit_wall" );
+        if( here != nullptr ) {
+            if( do_drop ) {
+                craft_relocated( here->add_item_or_charges_ret_loc( attack.end_point, dropped_item ) );
             }
-        }
 
-        const trap &tr = here.tr_at( pt );
-        if( tr.triggered_by_item( dropped_item ) ) {
-            tr.trigger( pt, dropped_item );
+            if( effects.count( ammo_effect_HEAVY_HIT ) ) {
+                if( here->has_flag( ter_furn_flag::TFLAG_LIQUID, pt ) ) {
+                    sounds::sound( pt, 10, sounds::sound_t::combat, _( "splash!" ), false, "bullet_hit", "hit_water" );
+                } else {
+                    sounds::sound( pt, 8, sounds::sound_t::combat, _( "thud." ), false, "bullet_hit", "hit_wall" );
+                }
+            }
+
+            const trap &tr = here->tr_at( pt );
+            if( tr.triggered_by_item( dropped_item ) ) {
+                tr.trigger( pt, dropped_item );
+            }
         }
     }
 }
@@ -286,7 +284,7 @@ projectile_attack_aim projectile_attack_roll( const dispersion_sources &dispersi
 // (LASER / PLASMA / LIGHTNING) get a bright coloured beam; anything else drawn as
 // a line — non-energy DRAW_AS_LINE ammo, or ordinary bullets under the
 // BULLETS_AS_LASERS option — gets the faint warm-white tracer, not a red beam.
-static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms &impact,
+static void play_beam_vfx( const map &here, const tripoint_bub_ms &source, const tripoint_bub_ms &impact,
                            const std::set<ammo_effect_str_id> &fx )
 {
     explosion_light_str_id recipe = explosion_lights::bullet_tracer;
@@ -297,11 +295,10 @@ static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms 
     } else if( fx.count( ammo_effect_LIGHTNING ) ) {
         recipe = explosion_lights::beam_lightning;
     }
-    viewer &player_view = *g->runtime().player_view();
-    map &here = g->runtime().current_map();
+    const viewer *const player_view = here.world() != nullptr ? here.world()->player_view() : nullptr;
     // Draw if either endpoint is visible — a beam crossing the screen reads even
     // when one end is in shadow.
-    if( !player_view.sees( here, source ) && !player_view.sees( here, impact ) ) {
+    if( player_view == nullptr || ( !player_view->sees( here, source ) && !player_view->sees( here, impact ) ) ) {
         return;
     }
     vfx_emit e;
@@ -315,11 +312,10 @@ static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms 
 }
 
 // A faint tracer streak along a normal bullet's flight path.
-static void play_tracer_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms &impact )
+static void play_tracer_vfx( const map &here, const tripoint_bub_ms &source, const tripoint_bub_ms &impact )
 {
-    viewer &player_view = *g->runtime().player_view();
-    map &here = g->runtime().current_map();
-    if( !player_view.sees( here, source ) && !player_view.sees( here, impact ) ) {
+    const viewer *const player_view = here.world() != nullptr ? here.world()->player_view() : nullptr;
+    if( player_view == nullptr || ( !player_view->sees( here, source ) && !player_view->sees( here, impact ) ) ) {
         return;
     }
     vfx_emit e;
@@ -334,9 +330,10 @@ static void play_tracer_vfx( const tripoint_bub_ms &source, const tripoint_bub_m
 
 // A small spark of light at the projectile's impact tile (any tile: hit, wall,
 // ground or clean miss).
-static void play_impact_spark_vfx( const tripoint_bub_ms &impact )
+static void play_impact_spark_vfx( const map &here, const tripoint_bub_ms &impact )
 {
-    if( !g->runtime().player_view()->sees( g->runtime().current_map(), impact ) ) {
+    const viewer *const player_view = here.world() != nullptr ? here.world()->player_view() : nullptr;
+    if( player_view == nullptr || !player_view->sees( here, impact ) ) {
         return;
     }
     vfx_emit e;
@@ -352,7 +349,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
                         const weakpoint_attack &wp_attack )
 {
-    projectile_attack( attack, proj_arg, &g->runtime().current_map(), source, target_arg, dispersion,
+    projectile_attack( attack, proj_arg, &g->runtime().current_map(), source, target_arg, dispersion, // WAVE2-CROSS-SHARD
                        origin, in_veh, wp_attack );
 }
 
@@ -445,9 +442,8 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
 {
     ballistics_shot_context ctx;
     const auto &proj_effects = proj_arg.proj_effects;
-    ctx.do_animation = options_manager::get_option<bool>( ( here != nullptr &&
-        here->world() != nullptr ? here->world()->options() : ( g != nullptr ? g->runtime().options() :
-            nullptr ) ),  "ANIMATION_PROJECTILES" );
+    const auto *opts = here != nullptr && here->world() != nullptr ? here->world()->options() : nullptr;
+    ctx.do_animation = options_manager::get_option<bool>( opts, "ANIMATION_PROJECTILES" );
     ctx.stream = proj_effects.count( ammo_effect_STREAM ) > 0 ||
                  proj_effects.count( ammo_effect_STREAM_TINY ) > 0 ||
                  proj_effects.count( ammo_effect_STREAM_BIG ) > 0 ||
@@ -455,12 +451,9 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
     ctx.bullet = ctx.stream ? '#' : '*';
     ctx.no_item_damage = proj_effects.count( ammo_effect_NO_ITEM_DAMAGE ) > 0;
     ctx.do_draw_line = proj_effects.count( ammo_effect_DRAW_AS_LINE ) > 0 ||
-                       options_manager::get_option<bool>( ( here != nullptr &&
-                           here->world() != nullptr ? here->world()->options() : ( g != nullptr ? g->runtime().options() :
-                               nullptr ) ),  "BULLETS_AS_LASERS" );
-    ctx.async_anim = ctx.do_animation && options_manager::get_option<bool>( ( here != nullptr &&
-        here->world() != nullptr ? here->world()->options() : ( g != nullptr ? g->runtime().options() :
-            nullptr ) ),  "ANIMATION_PROJECTILES_ASYNC" );
+                       options_manager::get_option<bool>( opts, "BULLETS_AS_LASERS" );
+    ctx.async_anim = ctx.do_animation && options_manager::get_option<bool>( opts,
+                     "ANIMATION_PROJECTILES_ASYNC" );
     ctx.null_source = proj_effects.count( ammo_effect_NULL_SOURCE ) > 0;
     ctx.is_bullet = proj_arg.speed >= 200 &&
                     !proj_effects.count( ammo_effect_NO_PENETRATE_OBSTACLES );
@@ -519,8 +512,9 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
         const map &bubble_map = resolve_bubble_map( here );
         if( bubble_map.inbounds( here->get_abs( ctx.target ) ) ) {
             const tripoint_bub_ms bub_target = bubble_map.get_bub( here->get_abs( ctx.target ) );
-            sfx::play_variant_sound( "bullet_hit", "hit_wall", sfx::get_heard_volume( bub_target ),
-                                     sfx::get_heard_angle( bub_target ) );
+            sfx::play_variant_sound( "bullet_hit", "hit_wall",
+                                     sfx::get_heard_volume( here->world(), bub_target ),
+                                     sfx::get_heard_angle( here->world(), bub_target ) );
         }
     }
 
@@ -679,11 +673,11 @@ void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *
                                  proj.proj_effects.count( ammo_effect_PLASMA ) > 0 ||
                                  proj.proj_effects.count( ammo_effect_LIGHTNING ) > 0;
         if( ctx.do_draw_line || energy_beam ) {
-            play_beam_vfx( source, tp, proj.proj_effects );
+            play_beam_vfx( *here, source, tp, proj.proj_effects );
         } else if( ctx.is_bullet ) {
-            play_tracer_vfx( source, tp );
+            play_tracer_vfx( *here, source, tp );
         }
-        play_impact_spark_vfx( tp );
+        play_impact_spark_vfx( *here, tp );
     }
 }
 
@@ -774,8 +768,7 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
             return true;
         }
         const ccb::sim::WorldRuntime *const rt = critter->world() != nullptr ? critter->world() :
-            ( here != nullptr && here->world() != nullptr ? here->world() :
-              ( g != nullptr ? &g->runtime() : nullptr ) );
+            ( here != nullptr ? here->world() : nullptr );
         if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh &&
             rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *critter ) ) {
             return true;
@@ -928,10 +921,11 @@ void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile
                                const dispersion_sources &dispersion, Creature *origin,
                                const vehicle *in_veh )
 {
-    if( !proj.proj_effects.count( ammo_effect_BOUNCE ) ) {
+    if( !proj.proj_effects.count( ammo_effect_BOUNCE ) ||
+        here == nullptr || here->world() == nullptr || here->world()->creatures() == nullptr ) {
         return;
     }
-    Creature *mon_ptr = g->get_creature_if( [&]( const Creature & z ) {
+    Creature *mon_ptr = here->world()->creatures()->get_creature_if( [&]( const Creature & z ) {
         if( &z == origin ) {
             return false;
         }
@@ -953,8 +947,8 @@ void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile
         projectile_attack( attack, proj, here, tp, z.pos_bub(), dispersion, origin, in_veh );
         if( here->is_reality_bubble() ) {
             sfx::play_variant_sound( "fire_gun", "bio_lightning_tail",
-                                     sfx::get_heard_volume( z.pos_bub() ),
-                                     sfx::get_heard_angle( z.pos_bub() ) );
+                                     sfx::get_heard_volume( here->world(), z.pos_bub() ),
+                                     sfx::get_heard_angle( here->world(), z.pos_bub() ) );
         }
     }
 }
@@ -971,8 +965,10 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
                         const weakpoint_attack &wp_attack )
 {
-    creature_tracker &creatures = *( here != nullptr &&
-                                     here->world() != nullptr ? here->world() : &g->runtime() )->creatures();
+    if( here == nullptr || here->world() == nullptr || here->world()->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *here->world()->creatures();
     double initial_range = 0.0;
     double target_size = 1.0;
     const projectile_attack_aim aim = compute_ballistics_aim(

@@ -39,6 +39,7 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "distraction_manager.h"
+#include "domains/game/world_ops.h"
 #include "domains/movement/movement_system.h"
 #include "effect.h"
 #include "enums.h"
@@ -154,8 +155,8 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
         critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
         return true;
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            you.world(),
         ccb::protocol::ChoiceSpec::confirm(
             "melee::non_hostile",
             string_format( _( "Really attack the %s?" ), critter.name() ) ) );
@@ -190,8 +191,8 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     const auto at_origin = [&]() {
         return lifetime && you.pos_abs() == origin;
     };
-    if( const Creature *occupant = ( *( m.world() != nullptr ? *m.world() :
-                                        g->runtime() ).creatures() ).creature_at( p ) ) {
+    if( const Creature *occupant = ( m.world() != nullptr && m.world()->creatures() != nullptr ) ?
+                                   m.world()->creatures()->creature_at( p ) : nullptr ) {
         if( occupant != &you ) {
             return;
         }
@@ -225,7 +226,9 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( !at_origin() ) {
         return;
     }
-    g->water_affect_items( you );
+    if( you.world() != nullptr ) {
+        ccb::domains::game::water_affect_items( *you.world(), you );
+    }
     if( !at_origin() ) {
         return;
     }
@@ -269,7 +272,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
             return;
         }
         if( !vp->vehicle().handle_potential_theft( you, false,
-                !choices && &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) ||
+                !choices && you.world() != nullptr && you.world()->primary_avatar() == &you ) ||
             !at_origin() ) {
             return;
         }
@@ -282,8 +285,8 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( !lifetime ) {
         return;
     }
-    if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
-        g->update_map( you );
+    if( you.world() != nullptr && you.world()->primary_avatar() == &you ) {
+        ccb::domains::game::update_map( *you.world(), you );
     }
     cata_event_dispatch::character_moves( old_abs_pos, you, m );
     if( !lifetime ) {
@@ -391,7 +394,7 @@ void avatar_action::autoattack( avatar &you, map &m )
     if( critters.empty() ) {
         ccb::sim::messages::push( you.world(),  m_info,
                                   _( "No hostile creature in reach.  Waiting a turn." ) );
-        if( g->check_safe_mode_allowed() ) {
+        if( you.world() != nullptr && ccb::domains::game::check_safe_mode_allowed( *you.world() ) ) {
             ccb::domains::character::pause( you );
         }
         return;
@@ -450,8 +453,7 @@ void avatar_action::mounted_charge( avatar &you )
         return;
     }
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.active_map();
     const tripoint_bub_ms destination = trajectory.back();
     if( destination == you.pos_bub( here ) || destination.z() != you.pos_bub( here ).z() ) {
         return;
@@ -495,7 +497,8 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
     }
 
     if( selected_mode_is_empty ) {
-        sfx::play_variant_sound( "fire_gun", "empty", sfx::get_heard_volume( you.pos_bub() ) );
+        sfx::play_variant_sound( "fire_gun", "empty",
+                                 sfx::get_heard_volume( m.world(), you.pos_bub() ) );
     }
     for( const std::string &message : messages ) {
         ccb::sim::messages::push( you.world(),  m_info, message );
@@ -577,16 +580,14 @@ void avatar_action::mend( avatar &you, item_location loc )
 
 bool avatar_action::eat_here( Character &you )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.active_map();
     return cata_mp::is_client_mode() ? select_client_ground_food( you, here ) :
            start_ground_food( you, here );
 }
 
 void avatar_action::eat( avatar &you, item_location &loc )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.active_map();
 
     if( !loc ) {
         you.cancel_activity();
@@ -688,8 +689,7 @@ void finish_plthrow_consume_and_throw( avatar &you, item_location &loc, item_loc
 void avatar_action::plthrow( avatar &you, item_location loc,
                              const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.active_map();
 
     const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
                           you.has_active_mutation( trait_SHELL3 );
@@ -809,11 +809,11 @@ void avatar_action::plthrow_wielded( avatar &you,
     avatar_action::plthrow( you, weapon, blind_throw_from_pos );
 }
 
-static void update_lum( item_location loc, bool add )
+static void update_lum( map &here, item_location loc, bool add )
 {
     switch( loc.where() ) {
         case item_location::type::map:
-            ccb::domains::maps::update_lum( g->runtime().current_map(),  loc, add );
+            ccb::domains::maps::update_lum( here, loc, add );
             break;
         default:
             break;
@@ -822,8 +822,7 @@ static void update_lum( item_location loc, bool add )
 
 void avatar_action::use_item( Character &you, item_location &loc, std::string const &method )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.active_map();
     std::string selected_method = method;
 
     if( you.has_effect( effect_incorporeal ) ) {
@@ -845,8 +844,8 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
             options.reserve( 2 );
             options.push_back( { "manage", _( "Manage gun modifications" ), true } );
             options.push_back( { "activate", _( "Activate item" ), true } );
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    you.world(),
                 ccb::protocol::ChoiceSpec::select_one(
                     "item::use_gun_choice", loc->tname(), std::move( options ) ) );
             if( ans == nullptr || ans->cancelled ||
@@ -892,8 +891,8 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     loc.overflow( here );
 
     if( loc->wetness && loc->has_flag( flag_WATER_BREAK_ACTIVE ) ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                you.world(),
             ccb::protocol::ChoiceSpec::confirm(
                 "item::use_wet",
                 _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) );
@@ -950,10 +949,10 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     }
 
     if( use_in_place ) {
-        update_lum( loc, false );
+        update_lum( here, loc, false );
         you.use( loc, pre_obtain_moves, selected_method );
         if( loc ) {
-            update_lum( loc, true );
+            update_lum( here, loc, true );
             loc.make_active();
         }
     } else {

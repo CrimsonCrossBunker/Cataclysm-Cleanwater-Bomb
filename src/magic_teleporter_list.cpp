@@ -14,9 +14,9 @@
 #include "character.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
@@ -49,12 +49,13 @@ void teleporter_list::deactivate_teleporter( const tripoint_abs_omt &omt_pt,
 
 // returns the first valid teleport location near a teleporter
 // returns map square (global coordinates)
-static std::optional<tripoint_abs_ms> find_valid_teleporters_omt( const tripoint_abs_omt &omt_pt )
+static std::optional<tripoint_abs_ms> find_valid_teleporters_omt( ccb::sim::WorldRuntime &rt,
+        const tripoint_abs_omt &omt_pt )
 {
     // this is the top left hand square of the global absolute coordinate
     // of the overmap terrain we want to try to teleport to.
     // an OMT is (2 * SEEX) * (2 * SEEY) in size
-    tinymap checker( &g->runtime() );
+    tinymap checker( &rt );
     checker.load( omt_pt, true );
     for( const tripoint_omt_ms &p : checker.points_on_zlevel() ) {
         if( checker.has_flag_furn( ter_furn_flag::TFLAG_TRANSLOCATOR, p ) ) {
@@ -66,17 +67,21 @@ static std::optional<tripoint_abs_ms> find_valid_teleporters_omt( const tripoint
 
 bool teleporter_list::place_avatar_overmap( Character &you, const tripoint_abs_omt &omt_pt ) const
 {
-    tinymap omt_dest( &g->runtime() );
+    ccb::sim::WorldRuntime *const wr = you.world();
+    if( wr == nullptr ) {
+        return false;
+    }
+    tinymap omt_dest( wr );
     omt_dest.load( omt_pt, true );
-    std::optional<tripoint_abs_ms> global_dest = find_valid_teleporters_omt( omt_pt );
+    std::optional<tripoint_abs_ms> global_dest = find_valid_teleporters_omt( *wr, omt_pt );
     if( !global_dest ) {
         return false;
     }
     tripoint_omt_ms local_dest = omt_dest.get_omt( *global_dest ) + point( 60,
         60 );
     you.add_effect( effect_ignore_fall_damage, 1_seconds, false, 0, true );
-    g->place_player_overmap( omt_pt );
-    g->place_player( rebase_bub( local_dest ) );
+    ccb::domains::game::place_player_overmap( *wr, omt_pt );
+    ccb::domains::game::place_player( *wr, rebase_bub( local_dest ) );
     return true;
 }
 
@@ -108,7 +113,7 @@ void teleporter_list::translocate( ccb::sim::WorldRuntime &rt,
     for( const tripoint_bub_ms &pt : targets ) {
         Character *you = rt.creatures()->creature_at<Character>( pt );
 
-        if( you && you == &( you->world() != nullptr ? you->world()->u() : g->runtime().u() ) ) {
+        if( you && rt.primary_avatar() != nullptr && you == &rt.u() ) {
             valid_targets = true;
             if( !place_avatar_overmap( *you, *omt_dest ) ) {
                 ccb::sim::messages::push( &rt,  _( "Failed to teleport.  Teleporter obstructed or destroyed." ) );

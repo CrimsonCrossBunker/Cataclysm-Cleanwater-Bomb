@@ -69,8 +69,9 @@
 #include <unordered_map>
 #include "lua_platform_sol.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 
 namespace cata::lua_platform
 {
@@ -151,9 +152,12 @@ void notify_avatar_death( const Character &actor )
 {
     // A final death notification carries values, never a usable dead Creature handle.
     const int character_id = actor.getID().get_value();
+    const tripoint_abs_ms actor_pos = actor.pos_abs();
     const script_tripoint_coord position = script_tripoint_coord::from_native(
-            coords::origin::abs, coords::scale::map_square, actor.pos_abs().raw() );
-    const std::string dimension = g->get_dimension_prefix().str();
+            coords::origin::abs, coords::scale::map_square, actor_pos.raw() );
+    const std::string dimension =
+        actor.world() != nullptr && actor.world()->sim_ops() != nullptr ?
+        actor.world()->sim_ops()->dimension_prefix_str() : std::string();
     std::map<std::string, int> whole_body_effects;
     for( const effect &entry : actor.get_effects() ) {
         if( entry.get_bp() == bodypart_str_id::NULL_ID() ) {
@@ -189,7 +193,8 @@ void runtime_world_load_started()
     }
 }
 
-void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load )
+void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
+                          const std::function<void()> &finish_native_load )
 {
     cata::lua_platform::reset_map_tile_tokens();
     cata::lua_platform::reset_overmap_tile_tokens();
@@ -215,12 +220,13 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
     }
     for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
         if( owner ) {
-            if( g ) {
-                owner->world_runtime = &g->runtime();
+            if( world != nullptr ) {
+                owner->world_runtime = world;
             }
-            ( owner->world_runtime != nullptr ? owner->world_runtime->u() :
-              g->runtime().u() ).identity().lua_character_state.migrate_legacy( owner->mod_id,
-                      std::move( owner->character_state ) );
+            if( owner->world_runtime != nullptr && owner->world_runtime->primary_avatar() != nullptr ) {
+                owner->world_runtime->u().identity().lua_character_state.migrate_legacy(
+                    owner->mod_id, std::move( owner->character_state ) );
+            }
             owner->character_state.clear();
             owner->world_is_ready = true;
         }
@@ -228,7 +234,7 @@ void runtime_world_ready( bool new_game, const std::function<void()> &finish_nat
     if( finish_native_load ) {
         finish_native_load();
     }
-    detail::start_runtime_event_bridge();
+    detail::start_runtime_event_bridge( world );
     const auto pending = std::exchange( pending_character_ready_events, {} );
     for( const pending_character_ready &entry : pending ) {
         const std::shared_ptr<runtime> owner = entry.owner.lock();
@@ -525,25 +531,31 @@ bool has_character_turn_task( const Character &actor, std::string_view mod,
     return has_turn_task_entry( actor.identity().lua_turn_tasks, mod, handler );
 }
 
-bool has_avatar_turn_task( std::string_view mod, std::string_view handler )
+bool has_avatar_turn_task( ccb::sim::WorldRuntime *world, std::string_view mod,
+                           std::string_view handler )
 {
-    return g && has_turn_task_entry( cata::lua_platform::game_avatar_turn_tasks( *g ), mod, handler );
+    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
+    return host != nullptr && has_turn_task_entry(
+               cata::lua_platform::game_avatar_turn_tasks( *host ), mod, handler );
 }
 
-void queue_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler )
+void queue_avatar_turn_task( ccb::sim::WorldRuntime *world, time_point due,
+                             std::string_view mod, std::string_view handler )
 {
-    if( !g ) {
+    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
+    if( host == nullptr ) {
         return;
     }
-    cata::lua_platform::game_avatar_turn_tasks( *g ).push_back( lua_turn_task{
+    cata::lua_platform::game_avatar_turn_tasks( *host ).push_back( lua_turn_task{
         due, std::string( mod ), std::string( handler ), {}
     } );
 }
 
-void ensure_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler )
+void ensure_avatar_turn_task( ccb::sim::WorldRuntime *world, time_point due,
+                              std::string_view mod, std::string_view handler )
 {
-    if( !has_avatar_turn_task( mod, handler ) ) {
-        queue_avatar_turn_task( due, mod, handler );
+    if( !has_avatar_turn_task( world, mod, handler ) ) {
+        queue_avatar_turn_task( world, due, mod, handler );
     }
 }
 
@@ -551,17 +563,28 @@ void process_character_turn_tasks( Character &actor )
 {
     const time_point now = calendar::now( actor.world() );
     const bool actor_alive = process_turn_task_queue( actor.identity().lua_turn_tasks, actor, now );
-    if( actor_alive && actor.script_actor_kind() == "avatar" && g ) {
-        process_turn_task_queue( cata::lua_platform::game_avatar_turn_tasks( *g ), actor, now );
+    ccb::sim::WorldRuntime *const world = actor.world();
+    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
+    if( actor_alive && actor.script_actor_kind() == "avatar" && host != nullptr ) {
+        process_turn_task_queue( cata::lua_platform::game_avatar_turn_tasks( *host ), actor, now );
     }
 }
 
 void clear_character_turn_tasks( Character &actor )
 {
     actor.identity().lua_turn_tasks.clear();
-    if( g ) {
-        cata::lua_platform::game_avatar_turn_tasks( *g ).clear();
+    ccb::sim::WorldRuntime *const world = actor.world();
+    ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
+    if( host != nullptr ) {
+        cata::lua_platform::game_avatar_turn_tasks( *host ).clear();
     }
+}
+
+// STEP3-LEGACY-WRAPPER
+void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load )
+{
+    runtime_world_ready( new_game, g != nullptr ? &g->runtime() : nullptr,
+                         finish_native_load ); // STEP3-LEGACY-WRAPPER
 }
 
 } // namespace cata::lua_platform

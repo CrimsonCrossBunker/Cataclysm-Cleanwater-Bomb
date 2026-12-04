@@ -6,13 +6,19 @@
 
 #include "lua_platform_sol.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
 // Install native event history, statistic, transformation, and score queries.
 void install_statistics_api(
     sol::table &services,
-    std::function<void()> require_read );
+    std::function<void()> require_read,
+    std::function<ccb::sim::WorldRuntime *()> world_runtime );
 
 } // namespace cata::lua_platform
 

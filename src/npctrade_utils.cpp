@@ -17,7 +17,6 @@
 #include "clzones.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"
@@ -93,10 +92,8 @@ bool _to_map( item const &it, map &here, tripoint_bub_ms const &dpoint_here )
     return true;
 }
 
-bool _to_veh( item const &it, std::optional<vpart_reference> const &vp )
+bool _to_veh( item const &it, map &here, std::optional<vpart_reference> const &vp )
 {
-    map &here = g->runtime().current_map();
-
     if( vp->items().free_volume() >= it.volume() ) {
         std::optional<vehicle_stack::iterator> const ret = vp->vehicle().add_item( here, vp->part(), it );
         return !ret.has_value();
@@ -108,12 +105,14 @@ bool _to_veh( item const &it, std::optional<vpart_reference> const &vp )
 
 void add_fallback_zone( npc &guy )
 {
-    zone_manager &zmgr = ( *( guy.world() != nullptr &&
-                              guy.world()->zones() != nullptr ? guy.world()->zones() : g->runtime().zones() ) );
+    ccb::sim::WorldRuntime *const wr = guy.world();
+    if( wr == nullptr || wr->zones() == nullptr || wr->active_map_context() == nullptr ) {
+        return;
+    }
+    zone_manager &zmgr = *wr->zones();
     tripoint_abs_ms const loc = guy.pos_abs();
     faction_id const &fac_id = guy.get_fac_id();
-    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                guy.world()->current_map() : g->runtime().current_map();
+    map &here = wr->current_map();
 
     if( zmgr.has_near( zone_type_LOOT_UNSORTED, loc, pickup_range, fac_id ) ) {
         return;
@@ -149,10 +148,12 @@ void add_fallback_zone( npc &guy )
 std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
         std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    zone_manager &zmgr = ( *( guy.world() != nullptr &&
-                              guy.world()->zones() != nullptr ? guy.world()->zones() : g->runtime().zones() ) );
-    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                guy.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = guy.world();
+    if( wr == nullptr || wr->zones() == nullptr || wr->active_map_context() == nullptr ) {
+        return items;
+    }
+    zone_manager &zmgr = *wr->zones();
+    map &here = wr->current_map();
     tripoint_abs_ms const loc_abs = guy.pos_abs();
     faction_id const &fac_id = guy.get_fac_id();
 
@@ -174,7 +175,7 @@ std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
             tripoint_bub_ms const dpoint_here = here.get_bub( dpoint );
             std::optional<vpart_reference> const vp = here.veh_at( dpoint_here ).cargo();
             if( vp && vp->vehicle().get_owner() == fac_id ) {
-                leftover = _to_veh( it, vp );
+                leftover = _to_veh( it, here, vp );
             } else {
                 leftover = _to_map( it, here, dpoint_here );
             }
@@ -195,14 +196,15 @@ std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
 
 void consume_items_in_zones( npc &guy, time_duration const &elapsed )
 {
-    std::unordered_set<tripoint_bub_ms> const src = ( *( guy.world() != nullptr &&
-        guy.world()->zones() != nullptr ? guy.world()->zones() :
-        g->runtime().zones() ) ).get_point_set_loot(
-            guy.pos_abs(), pickup_range, guy.get_fac_id() );
+    ccb::sim::WorldRuntime *const wr = guy.world();
+    if( wr == nullptr || wr->zones() == nullptr || wr->active_map_context() == nullptr ) {
+        return;
+    }
+    std::unordered_set<tripoint_bub_ms> const src = wr->zones()->get_point_set_loot(
+                guy.pos_abs(), pickup_range, guy.get_fac_id() );
 
     consume_cache cache;
-    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                guy.world()->current_map() : g->runtime().current_map();
+    map &here = wr->current_map();
 
     for( tripoint_bub_ms const &pt : src ) {
         consume_queue consumed;

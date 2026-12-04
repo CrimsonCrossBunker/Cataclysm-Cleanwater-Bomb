@@ -174,11 +174,13 @@ bool vehicle::is_old_owner( const Character &c, bool available_to_take ) const
 
 std::string vehicle::get_owner_name() const
 {
-    if( !g->sim_world().faction_manager_ptr->get( owner ) ) {
+    const faction *const fac = ( world() != nullptr && world()->factions() != nullptr ) ?
+                               world()->factions()->get( owner ) : nullptr;
+    if( fac == nullptr ) {
         debugmsg( "vehicle::get_owner_name() vehicle %s has no valid nor null faction id ", disp_name() );
         return _( "no owner" );
     }
-    return g->sim_world().faction_manager_ptr->get( owner )->get_name();
+    return fac->get_name();
 }
 
 void vehicle::set_owner( const Character &c )
@@ -192,28 +194,29 @@ void vehicle::set_owner( const Character &c )
 
 bool vehicle::handle_potential_theft( Character const &you, bool check_only, bool prompt )
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      world()->current_map() : g->runtime().current_map();
+    const map &here = you.active_map();
 
     const npc *you_npc = you.as_npc();
     const ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : world();
+    const avatar *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
     const bool is_owned_by_player =
-        is_owned_by( you ) || ( you_npc != nullptr &&
+        is_owned_by( you ) || ( you_npc != nullptr && u != nullptr &&
                                 !( rt != nullptr && rt->controls() != nullptr ?
                                    rt->controls()->controlled( you ) : you.has_native_player_control() ) &&
-                                is_owned_by( world() != nullptr ? world()->u() : g->runtime().u() ) &&
-                                you_npc->is_friendly( world() != nullptr ? world()->u() : g->runtime().u() ) );
+                                is_owned_by( *u ) &&
+                                you_npc->is_friendly( *u ) );
     // the vehicle is yours, that's fine.
     if( is_owned_by_player ) {
         return true;
     }
-    std::vector < Creature * > witnesses = g->get_creatures_if( [&you, this,
+    std::vector < Creature * > witnesses = ( world() != nullptr && world()->creatures() != nullptr ) ?
+    world()->creatures()->get_creatures_if( [&you, this,
     &here]( Creature const & cr ) {
         Character const *const elem = cr.as_character();
         return elem != nullptr && you.getID() != elem->getID() && is_owned_by( *elem ) &&
                rl_dist( elem->pos_bub( here ), you.pos_bub( here ) ) < MAX_VIEW_DISTANCE &&
                elem->sees( here, you );
-    } );
+    } ) : std::vector<Creature *>();
     if( !has_owner() ||
         ( witnesses.empty() && ( has_old_owner() || you.allows_unwitnessed_vehicle_theft() ) ) ) {
         if( !has_owner() ||

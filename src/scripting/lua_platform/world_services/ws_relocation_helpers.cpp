@@ -7,9 +7,12 @@ namespace cata::lua_platform::world_services_detail
 {
 
 sol::table relocation_snapshot(
-    sol::state_view state, const bool changed )
+    sol::state_view state, ccb::sim::WorldRuntime *world, const bool changed )
 {
-    const avatar &player = g->runtime().u();
+    if( world == nullptr ) {
+        throw std::runtime_error( "services.relocation requires an active game" );
+    }
+    const avatar &player = world->u();
     sol::table value = state.create_table();
     value["changed"] = changed;
     value["position"] = script_tripoint_coord::from_native(
@@ -199,13 +202,14 @@ sol::table vehicle_relocation_snapshot(
 }
 
 std::optional<item_location> locate_relocation_item(
+    ccb::sim::WorldRuntime *world,
     const game_handle &handle, item &resolved )
 {
     const game_handle_locator &locator = handle.locator();
-    if( locator.scope != "map" || !locator.path.empty() ) {
+    if( world == nullptr || locator.scope != "map" || !locator.path.empty() ) {
         return std::nullopt;
     }
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     const tripoint_abs_ms absolute( locator.x, locator.y, locator.z );
     if( !here.inbounds( absolute ) ) {
         return std::nullopt;
@@ -213,7 +217,7 @@ std::optional<item_location> locate_relocation_item(
     map_stack stack = here.i_at( here.get_bub( absolute ) );
     for( item &candidate : stack ) {
         if( &candidate == &resolved ) {
-            return item_location( map_cursor( absolute ), &candidate );
+            return item_location( map_cursor( here, absolute ), &candidate );
         }
     }
     return std::nullopt;

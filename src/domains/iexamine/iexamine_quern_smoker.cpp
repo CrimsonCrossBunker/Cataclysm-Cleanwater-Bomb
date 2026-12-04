@@ -6,6 +6,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -144,7 +145,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -243,7 +244,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     }
     mill::command choice = mill::inspect( who, here, tile );
     const auto dispatch = [&]() {
-        if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+        if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
             !cata_mp::client_mill_command( choice ) ) {
             mill::execute( who, here, choice );
         }
@@ -470,7 +471,7 @@ void smoker_load_fuel_prompt( Character &you, map &here, const furn_id &f,
         return;
     }
     item pseudo( type );
-    item_location target( map_cursor( observed.target.position ), &pseudo );
+    item_location target( map_cursor( here, observed.target.position ), &pseudo );
     item::reload_option selected;
     ccb::sim::prompts::inv_select_ammo_into( you, target, true, false, selected );
     if( !still_at_rack() || !selected || selected.ammo->typeId() != itype_charcoal ) {
@@ -501,7 +502,7 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     using smoking_rack::operation;
-    const bool remote = &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+    const bool remote = you.world() != nullptr && &you == &you.world()->player() &&
                         cata_mp::is_client_mode();
     if( smoking_rack::needs_recovery( here, examp ) ) {
         if( remote ) {

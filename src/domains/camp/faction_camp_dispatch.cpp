@@ -10,6 +10,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "game.h"
 #include "game_constants.h"
 #include "map.h"
@@ -172,14 +173,14 @@ static std::optional<basecamp *> get_basecamp( npc &p,
         std::string_view camp_type = "default" )
 {
     tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->active_map_context() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     std::optional<basecamp *> bcp = omb.find_camp( omt_pos.xy() );
     if( bcp ) {
         return bcp;
     }
-    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr ) ?
-                p.world()->current_map() : g->runtime().current_map();
+    map &here = rt->current_map();
     here.add_camp( omt_pos, "faction_camp" );
     bcp = omb.find_camp( omt_pos.xy() );
     if( !bcp ) {
@@ -195,8 +196,9 @@ static std::optional<basecamp *> get_basecamp( npc &p,
 void talk_function::start_camp( npc &p )
 {
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     const oter_id &omt_ref = omb.ter( omt_pos );
     const std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( omt_pos );
     const auto &pos_camps = recipe_group::get_recipes_by_id( "all_faction_base_types", omt_ref,
@@ -218,7 +220,7 @@ void talk_function::start_camp( npc &p )
         return;
     }
 
-    for( const auto &om_near : om_building_region( omt_pos, 3 ) ) {
+    for( const auto &om_near : ccb::internal::camp_split::om_building_region( rt, omt_pos, 3 ) ) {
         const oter_id &om_type = oter_id( om_near.first );
         if( is_ot_match( "faction_base", om_type, ot_match_type::contains ) ||
             omb.has_camp( om_near.second ) ) {
@@ -263,8 +265,9 @@ void talk_function::basecamp_mission( npc &p )
             string_format( _( "%s isn't under your control!" ), bcp->camp_name() ) );
         return;
     }
-    bcp->set_by_radio( ( bcp->world() != nullptr ? bcp->world()->u() :
-                         g->runtime().u() ).dialogue_by_radio );
+    const ccb::sim::WorldRuntime *const rt = bcp->world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+    bcp->set_by_radio( rt->u().dialogue_by_radio );
     map &here = bcp->get_camp_map();
     bcp->form_storage_zones( here, p.pos_abs() );
     bcp->get_available_missions( mission_key, here );
@@ -508,6 +511,7 @@ std::string talk_function::name_mission_tabs(
     if( role_id != base_camps::id ) {
         return cur_title;
     }
+    // WAVE2-ROOT-HDR: faction_camp.h entry signature needs explicit WorldRuntime*
     std::optional<basecamp *> temp_camp = g->runtime().overmaps()->find_camp( omt_pos.xy() );
     if( !temp_camp ) {
         return cur_title;

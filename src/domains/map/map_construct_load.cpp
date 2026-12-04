@@ -2,9 +2,8 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/game/world_ops.h"
 
-
-#include "game.h"
 // Map stack methods.
 map_stack::iterator map_stack::erase( map_stack::const_iterator it )
 {
@@ -57,7 +56,7 @@ map::~map()
 
         ccb::domains::maps::reset_vehicles_sm_pos( bubble );
         ccb::domains::maps::rebuild_vehicle_level_caches( bubble );
-        g->load_npcs();
+        ccb::domains::game::load_npcs( *rt );
     }
 }
 
@@ -120,14 +119,15 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
     cache_state_.viewpoint_.reset();
     cache_state_.previous_visibility_observer.reset();
     invalidate_visibility_cache();
-    map &main_map = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                    world()->current_map() : g->runtime().current_map();
     // It used to be unsafe to load a map that overlaps with the primary map;
     // Show an info line in tests to help track new errors
-    if( test_mode && this != &main_map && main_map.inbounds( project_to<coords::ms>( w ) ) ) {
-        DebugLog( D_INFO, DC_ALL )
-                << "loading non-main map at " << w.to_string()
-                << " which overlaps with main map (abs_sub = " << main_map.abs_sub.to_string() << ")";
+    if( test_mode && world() != nullptr && world()->active_map_context() != nullptr ) {
+        map &main_map = world()->current_map();
+        if( this != &main_map && main_map.inbounds( project_to<coords::ms>( w ) ) ) {
+            DebugLog( D_INFO, DC_ALL )
+                    << "loading non-main map at " << w.to_string()
+                    << " which overlaps with main map (abs_sub = " << main_map.abs_sub.to_string() << ")";
+        }
     }
     for( auto &traps : indices_.traplocs ) {
         traps.clear();
@@ -172,7 +172,9 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
 
     // A view load cannot clear claims made in other active maps.
     if( !ccb::internal::map_split::is_replica_window( *this ) ) {
-        reconcile_loaded_items( !regions && this == &main_map
+        const bool is_main_map = world() != nullptr && world()->active_map_context() != nullptr &&
+                                 this == &world()->current_map();
+        reconcile_loaded_items( !regions && is_main_map
                                 ? reconcile_scope::full_rebuild
                                 : reconcile_scope::additive );
     }
@@ -181,14 +183,14 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
 
 void map::reconcile_loaded_items( const reconcile_scope scope )
 {
-    item_wakeup_manager &wakeups = ( *( world() != nullptr ? *world() : g->runtime() ).item_wakeups() );
+    item_wakeup_manager *const wakeups = world() != nullptr ? world()->item_wakeups() : nullptr;
     craft_reservation_index &index = get_craft_reservations();
     if( scope == reconcile_scope::full_rebuild ) {
         index.clear();
     }
 
     std::vector<int64_t> seen;
-    auto reconcile_one = [this, &wakeups, &index, &seen]( item_location loc ) {
+    auto reconcile_one = [this, wakeups, &index, &seen]( item_location loc ) {
         item *it = loc.get_item();
         if( it == nullptr ) {
             return;
@@ -213,7 +215,9 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
                 }
             }
         }
-        wakeups.rebuild_for_item( loc );
+        if( wakeups != nullptr ) {
+            wakeups->rebuild_for_item( loc );
+        }
     };
 
     auto walk_recursive = [&reconcile_one]( auto & self, item_location loc ) -> void {
@@ -246,7 +250,7 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
                         for( item &it : sm->get_items( { sx, sy } ) ) {
                             const tripoint_bub_ms p( sx + gridx * SEEX,
                                                      sy + gridy * SEEY, gridz );
-                            item_location loc( map_cursor( get_abs( p ) ), &it );
+                            item_location loc( map_cursor( *this, get_abs( p ) ), &it );
                             walk_recursive( walk_recursive, loc );
                         }
                     }
@@ -278,9 +282,15 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
             }
         }
     };
-    walk_character( world() != nullptr ? world()->u() : g->runtime().u() );
-    for( npc &n : g->all_npcs() ) {
-        walk_character( n );
+    if( world() != nullptr ) {
+        if( avatar *const u = world()->primary_avatar() ) {
+            walk_character( *u );
+        }
+        if( creature_tracker *const creatures = world()->creatures() ) {
+            for( npc &n : creatures->all_npcs() ) {
+                walk_character( n );
+            }
+        }
     }
 
     // Crafts this pass did not walk are left alone: the index retains earlier entries.
@@ -448,14 +458,15 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         }
         // When a submap is loaded into the reality bubble, apply
         // temperature-based phase changes
-        const weather_generator &wgen = ( *( world() != nullptr ? *world() :
-                                             g->runtime() ).weather() ).get_cur_weather_gen();
-        const tripoint_abs_sm pos_sm = { grid_abs_sub.xy(), z };
-        const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
-        const tripoint_bub_ms sm_origin = get_bub( sm_abs_ms );
-        for( int sx = 0; sx < SEEX; ++sx ) {
-            for( int sy = 0; sy < SEEX; ++sy ) {
-                ccb::domains::maps::temp_based_phase_change_at( *this,  sm_origin + point( sx, sy ), wgen );
+        if( world() != nullptr && world()->weather() != nullptr ) {
+            const weather_generator &wgen = world()->weather()->get_cur_weather_gen();
+            const tripoint_abs_sm pos_sm = { grid_abs_sub.xy(), z };
+            const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
+            const tripoint_bub_ms sm_origin = get_bub( sm_abs_ms );
+            for( int sx = 0; sx < SEEX; ++sx ) {
+                for( int sy = 0; sy < SEEX; ++sy ) {
+                    ccb::domains::maps::temp_based_phase_change_at( *this,  sm_origin + point( sx, sy ), wgen );
+                }
             }
         }
     }

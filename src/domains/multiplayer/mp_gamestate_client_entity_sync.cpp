@@ -62,6 +62,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -69,26 +70,24 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void client_teleport_avatar( const tripoint_abs_ms &abs_pos )
+void client_teleport_avatar( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &abs_pos )
 {
-    avatar &u = g->runtime().u();
-    map &terrain = ( u.world() != nullptr &&
-                     u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-                   g->runtime().current_map();
+    avatar &u = rt.u();
+    map &terrain = rt.current_map();
     if( !terrain.inbounds_z( abs_pos.z() ) ) {
         return;
     }
     const tripoint_abs_sm center = project_to<coords::sm>( abs_pos );
     const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
     if( !terrain.has_loaded_submap( center ) ) {
-        mp_client_apply_host_seed();
+        mp_client_apply_host_seed( rt );
         terrain.load( origin, true );
     }
     if( !terrain.has_loaded_submap( center ) ) {
         return;
     }
     if( terrain.get_abs_sub().z() != abs_pos.z() ) {
-        ccb::domains::maps::vertical_shift( terrain,  abs_pos.z() );
+        ccb::domains::maps::vertical_shift( terrain, abs_pos.z() );
     }
     const point_rel_sm displacement = origin.xy() - terrain.get_abs_sub().xy();
     for( point_rel_sm remaining = displacement; remaining != point_rel_sm::zero; ) {
@@ -97,65 +96,67 @@ void client_teleport_avatar( const tripoint_abs_ms &abs_pos )
         terrain.shift( step );
         remaining -= step;
     }
-    apply_pending_terrain();
+    apply_pending_terrain( rt );
     if( u.pos_abs() != abs_pos ) {
         u.setpos( terrain, terrain.get_bub( abs_pos ), false );
     }
-    auto &pending = mp_session().replication.client.pending_terrain;
+    world_session &session = *rt.multiplayer_session();
+    auto &pending = session.replication.client.pending_terrain;
     for( auto it = pending.begin(); it != pending.end(); ) {
         const point_abs_sm p = it->first.xy();
         const bool nearby = square_dist( p, center.xy() ) <= MAPSIZE;
         it = nearby ? std::next( it ) : pending.erase( it );
     }
-    mp_session().replication.client.position_received = true;
+    session.replication.client.position_received = true;
 }
 
-void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &name,
+void update_client_host_npc( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &abs_pos,
+                             const std::string &name,
                              bool host_in_vehicle, bool host_ctrl_veh )
 {
-    map &m = g->runtime().current_map();
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( m.world() ) );
+    map &m = rt.current_map();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
+    world_session &session = *rt.multiplayer_session();
 
-    if( !mp_session().client_host_spawned ) {
+    if( !session.client_host_spawned ) {
         shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();
-        host_npc->bind_world( m.world() );
+        host_npc->bind_world( &rt );
         host_npc->normalize();
-        ccb::domains::character::setID( *(host_npc),  g->assign_npc_id() );
+        ccb::domains::character::setID( *( host_npc ), ccb::domains::game::assign_npc_id( rt ) );
         host_npc->set_value( "mp_proxy", std::string( "1" ) );
         host_npc->identity().name = name.empty() ? "host" : name;
         host_npc->spawn_at_precise( abs_pos );
-        overmapbuffer &omb = ( m.world() && m.world()->overmaps() ) ? *m.world()->overmaps() :
-                             *g->runtime().overmaps();
+        overmapbuffer &omb = *rt.overmaps();
         omb.insert_npc( host_npc );
-        g->load_npcs();
-        mp_session().client_host_actor.bind_view( *host_npc, g->npc_lifetimes() );
-        mp_session().client_host_spawned = true;
+        ccb::domains::game::load_npcs( rt );
+        session.client_host_actor.bind_view( *host_npc, *rt.npc_lifetimes() );
+        session.client_host_spawned = true;
 
         // Apply ally status AFTER load_npcs so the NPC is fully wired into the
         // game state (faction manager, critter tracker, etc.).
-        npc *hn = mp_host_view_actor();
+        npc *hn = mp_host_view_actor( rt );
         if( hn ) {
             hn->set_attitude( NPCATT_FOLLOW );
             hn->set_fac( faction_id( "your_followers" ) );
             hn->chatbin.first_topic = "TALK_FRIEND";
             hn->op_of_u.trust = 10;
             hn->op_of_u.value = 10;
-            g->add_npc_follower( hn->getID() );
+            ccb::domains::game::add_npc_follower( rt, hn->getID() );
         }
         mp_log( "[cdda-mp] HOST-OVERLAY: spawned host NPC '" + host_npc->identity().name +
                 "' at abs " + abs_pos.to_string() );
         return;
     }
 
-    npc *host_npc = mp_host_view_actor();
+    npc *host_npc = mp_host_view_actor( rt );
     if( !host_npc ) {
         // NPC left the reality bubble — still in overmap buffer, just not loaded.
         // Don't reset spawned state or we'll create a duplicate on the next tick.
         // If they're far enough to load, request a map reload in their direction.
         if( m.inbounds( abs_pos ) ) {
-            if( npc *retained = mp_session().client_host_actor.retained( g->npc_lifetimes() ) ) {
+            if( npc *retained = session.client_host_actor.retained( *rt.npc_lifetimes() ) ) {
                 retained->spawn_at_precise( abs_pos );
-                g->load_npcs();
+                ccb::domains::game::load_npcs( rt );
             }
         }
         return;
@@ -171,7 +172,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
         host_npc->chatbin.first_topic = "TALK_FRIEND";
         host_npc->op_of_u.trust = 10;
         host_npc->op_of_u.value = 10;
-        g->add_npc_follower( host_npc->getID() );
+        ccb::domains::game::add_npc_follower( rt, host_npc->getID() );
     }
     const bool host_inb = m.inbounds( abs_pos );
     {
@@ -183,8 +184,8 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
         const std::string s = "recv_abs=" + abs_pos.to_string() +
                               " inbounds=" + std::to_string( host_inb ) +
                               " cur_bub=" + host_npc->pos_bub().to_string();
-        if( s != mp_session().presentation.last_overlay ) {
-            mp_session().presentation.last_overlay = s;
+        if( s != session.presentation.last_overlay ) {
+            session.presentation.last_overlay = s;
             mp_log( "[cdda-mp] HOST-OVERLAY: " + s );
         }
     }
@@ -218,8 +219,10 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
     host_npc->body_state().controlling_vehicle = host_ctrl_veh;
 }
 
-void apply_player_roster( const JsonObject &message )
+void apply_player_roster( ccb::sim::WorldRuntime &rt, const JsonObject &message )
 {
+    message.bind_world( &rt );
+    world_session &session = *rt.multiplayer_session();
     const player_id host( message.get_string( "host_player" ) );
     const player_id self( message.get_string( "self_player" ) );
     std::map<player_id, JsonObject> roster;
@@ -229,31 +232,33 @@ void apply_player_roster( const JsonObject &message )
         if( !id.valid() || id == host || id == self || !roster.emplace( id, member ).second ) {
             throw std::runtime_error( "Invalid multiplayer roster identity" );
         }
-        if( mp_session().client_player_views.count( id ) == 0 && !member.has_object( "appearance" ) ) {
+        if( session.client_player_views.count( id ) == 0 && !member.has_object( "appearance" ) ) {
             throw std::runtime_error( "New player view requires a complete appearance" );
         }
     }
-    mp_session().client_host_player_id = host;
+    session.client_host_player_id = host;
     for( const auto &entry : roster ) {
-        auto &view = mp_session().client_player_views[entry.first];
+        auto &view = session.client_player_views[entry.first];
         if( !view ) {
             view = std::make_unique<player_view>();
         }
-        apply_player_view( entry.second, *view );
+        apply_player_view( rt, entry.second, *view );
     }
-    for( auto it = mp_session().client_player_views.begin();
-         it != mp_session().client_player_views.end(); ) {
+    for( auto it = session.client_player_views.begin();
+         it != session.client_player_views.end(); ) {
         if( roster.count( it->first ) == 0 ) {
-            remove_player_view( *it->second );
-            it = mp_session().client_player_views.erase( it );
+            remove_player_view( rt, *it->second );
+            it = session.client_player_views.erase( it );
         } else {
             ++it;
         }
     }
 }
 
-void apply_npc_roster( const JsonObject &message )
+void apply_npc_roster( ccb::sim::WorldRuntime &rt, const JsonObject &message )
 {
+    message.bind_world( &rt );
+    world_session &session = *rt.multiplayer_session();
     std::map<character_id, JsonObject> roster;
     for( const JsonObject member : message.get_array( "npcs" ) ) {
         member.allow_omitted_members();
@@ -262,36 +267,36 @@ void apply_npc_roster( const JsonObject &message )
         if( raw_id <= 0 || !id.is_valid() || !roster.emplace( id, member ).second ) {
             throw std::runtime_error( "Invalid multiplayer NPC roster identity" );
         }
-        if( mp_session().client_npc_views.count( id ) == 0 && !member.has_object( "appearance" ) ) {
+        if( session.client_npc_views.count( id ) == 0 && !member.has_object( "appearance" ) ) {
             throw std::runtime_error( "New NPC view requires a complete appearance" );
         }
     }
     for( const auto &entry : roster ) {
-        auto &view = mp_session().client_npc_views[entry.first];
+        auto &view = session.client_npc_views[entry.first];
         if( !view ) {
             view = std::make_unique<npc_view>();
         }
-        apply_npc_view( entry.second, *view );
+        apply_npc_view( rt, entry.second, *view );
     }
-    for( auto it = mp_session().client_npc_views.begin();
-         it != mp_session().client_npc_views.end(); ) {
+    for( auto it = session.client_npc_views.begin();
+         it != session.client_npc_views.end(); ) {
         if( roster.count( it->first ) == 0 ) {
-            remove_npc_view( *it->second );
-            it = mp_session().client_npc_views.erase( it );
+            remove_npc_view( rt, *it->second );
+            it = session.client_npc_views.erase( it );
         } else {
             ++it;
         }
     }
 }
 
-void leave_client_replica( const std::string &reason )
+void leave_client_replica( ccb::sim::WorldRuntime &rt, const std::string &reason )
 {
     // Retain the client role until world cleanup. The loaded world contains
     // replica state and must never fall through to the solo simulation.
-    g->runtime().u().set_moves( 0 );
-    g->sim_world().uquit = QUIT_NOSAVED;
+    rt.u().set_moves( 0 );
+    rt.sim_world()->uquit = QUIT_NOSAVED;
     mp_log_client( reason );
-    mp_session().client_turn.exit_reason = reason;
+    rt.multiplayer_session()->client_turn.exit_reason = reason;
 }
 
 namespace
@@ -304,19 +309,21 @@ struct monster_sync_stats {
     std::string culled_log;
 };
 
-void remove_monster_mirror( monster_mirrors &mirrors, std::unordered_set<monster *> &in_region,
+void remove_monster_mirror( ccb::sim::WorldRuntime &rt, monster_mirrors &mirrors,
+                            std::unordered_set<monster *> &in_region,
                             monster_sync_stats &stats, uint32_t id )
 {
-    mp_session().replication.client.ever_seen_nids.erase( id );
+    rt.multiplayer_session()->replication.client.ever_seen_nids.erase( id );
     if( monster *removed = mirrors.unbind( id ) ) {
         stats.culled_log += removed->type->id.str() + "(nid=" + std::to_string( id ) + ") ";
         ++stats.n_culled;
         in_region.erase( removed );
-        g->remove_zombie( *removed );
+        rt.creatures()->remove( *removed );
     }
 }
 
-monster *adopt_or_spawn_monster_mirror( JsonObject &mo, uint32_t nid, int server_hp,
+monster *adopt_or_spawn_monster_mirror( ccb::sim::WorldRuntime &rt, JsonObject &mo,
+                                        uint32_t nid, int server_hp,
                                         const tripoint_abs_ms &target,
                                         const std::vector<shared_ptr_fast<monster>> &mons,
                                         map &m, monster_mirrors &mirrors,
@@ -365,17 +372,17 @@ monster *adopt_or_spawn_monster_mirror( JsonObject &mo, uint32_t nid, int server
             const mtype_id mid( id_str );
             const tripoint_bub_ms bub = m.get_bub( target );
             auto new_mon = make_shared_fast<monster>( mid, bub );
-            new_mon->bind_world( m.world() );
+            new_mon->bind_world( &rt );
             new_mon->set_hp( server_hp );
-            best = g->place_critter_at( new_mon, bub );
+            best = ccb::domains::game::place_critter_at( rt, new_mon, bub );
             if( best != nullptr && !mirrors.bind( nid, *best ) ) {
-                g->remove_zombie( *best );
+                rt.creatures()->remove( *best );
                 best = nullptr;
             }
             if( best != nullptr ) {
                 ++stats.n_spawned;
                 const bool silently_dropped = nid != 0 &&
-                                              mp_session().replication.client.ever_seen_nids.count( nid );
+                                              rt.multiplayer_session()->replication.client.ever_seen_nids.count( nid );
                 mp_log( "[cdda-mp] MON-SPAWN: " + id_str + " nid=" +
                         std::to_string( nid ) + " @ " + std::to_string( target.x() ) +
                         "," + std::to_string( target.y() ) + " hp=" +
@@ -391,13 +398,14 @@ monster *adopt_or_spawn_monster_mirror( JsonObject &mo, uint32_t nid, int server
     return best;
 }
 
-void sync_host_monster_entries( JsonObject &jo, creature_tracker &ct,
+void sync_host_monster_entries( ccb::sim::WorldRuntime &rt, JsonObject &jo, creature_tracker &ct,
                                 const std::vector<shared_ptr_fast<monster>> &mons,
                                 map &m, monster_mirrors &mirrors,
                                 std::unordered_set<monster *> &in_region,
                                 std::unordered_set<monster *> &matched,
                                 monster_sync_stats &stats )
 {
+    world_session &session = *rt.multiplayer_session();
     std::unordered_set<uint32_t> received_ids;
     for( const JsonValue &entry : jo.get_array( "monsters" ) ) {
         JsonObject mo = entry.get_object();
@@ -411,19 +419,19 @@ void sync_host_monster_entries( JsonObject &jo, creature_tracker &ct,
         const uint32_t nid = static_cast<uint32_t>( wire_id );
         const int server_hp = mo.get_int( "hp", -1 );
         if( server_hp == 0 ) {
-            remove_monster_mirror( mirrors, in_region, stats, nid );
+            remove_monster_mirror( rt, mirrors, in_region, stats, nid );
             continue;
         }
         const tripoint_abs_ms target{ mo.get_int( "x" ), mo.get_int( "y" ), mo.get_int( "z" ) };
 
         monster *best = adopt_or_spawn_monster_mirror(
-                            mo, nid, server_hp, target, mons, m, mirrors, matched, stats );
+                            rt, mo, nid, server_hp, target, mons, m, mirrors, matched, stats );
         if( best == nullptr ) {
             continue;
         }
 
         matched.insert( best );
-        mp_session().replication.client.ever_seen_nids.insert( nid );
+        session.replication.client.ever_seen_nids.insert( nid );
 
         if( best->pos_abs() != target && m.inbounds( target ) ) {
             const shared_ptr_fast<monster> occupant = ct.find( target );
@@ -441,7 +449,8 @@ void sync_host_monster_entries( JsonObject &jo, creature_tracker &ct,
     }
 }
 
-void cull_local_in_region_monsters( const std::unordered_set<monster *> &in_region,
+void cull_local_in_region_monsters( ccb::sim::WorldRuntime &rt,
+                                    const std::unordered_set<monster *> &in_region,
                                     monster_mirrors &mirrors,
                                     const std::unordered_set<monster *> &matched,
                                     monster_sync_stats &stats )
@@ -460,11 +469,12 @@ void cull_local_in_region_monsters( const std::unordered_set<monster *> &in_regi
     for( monster *mon : local_cull ) {
         stats.culled_log += mon->type->id.str() + "(local) ";
         ++stats.n_culled;
-        g->remove_zombie( *mon );
+        rt.creatures()->remove( *mon );
     }
 }
 
-void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<monster>> &mons,
+void cull_out_of_region_phantom_monsters( ccb::sim::WorldRuntime &rt,
+        const std::vector<shared_ptr_fast<monster>> &mons,
         monster_mirrors &mirrors,
         const std::unordered_set<monster *> &matched,
         const std::unordered_set<monster *> &in_region,
@@ -476,7 +486,8 @@ void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<mons
     std::vector<monster *> phantom_cull;
     int n_phantom = 0;
     std::string phantom_log;
-    const tripoint_abs_ms av = g->runtime().u().pos_abs();
+    const tripoint_abs_ms av = rt.u().pos_abs();
+    world_session &session = *rt.multiplayer_session();
     for( const auto &ptr : mons ) {
         monster *mon = ptr.get();
         if( !mon || mirrors.known_id( *mon ) != 0 || matched.count( mon ) || mon->is_dead() ) {
@@ -491,8 +502,8 @@ void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<mons
                                 std::to_string( mp.x() ) + "," +
                                 std::to_string( mp.y() ) + "," +
                                 std::to_string( mp.z() );
-        const auto prev = mp_session().replication.client.phantom_strikes.find( key );
-        const int strikes = ( prev != mp_session().replication.client.phantom_strikes.end() ? prev->second :
+        const auto prev = session.replication.client.phantom_strikes.find( key );
+        const int strikes = ( prev != session.replication.client.phantom_strikes.end() ? prev->second :
                               0 ) + 1;
         seen_now[key] = strikes;
         phantom_log += mon->type->id.str() + "@dAvatar" +
@@ -503,14 +514,14 @@ void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<mons
             phantom_cull.push_back( mon );
         }
     }
-    mp_session().replication.client.phantom_strikes.swap( seen_now ); // drop keys not seen this sync
+    session.replication.client.phantom_strikes.swap( seen_now ); // drop keys not seen this sync
     for( monster *mon : phantom_cull ) {
         stats.culled_log += mon->type->id.str() + "(phantom) ";
         ++stats.n_culled;
-        g->remove_zombie( *mon ); // clean despawn, no corpse
+        rt.creatures()->remove( *mon ); // clean despawn, no corpse
     }
-    if( n_phantom != mp_session().presentation.last_phantom || !phantom_cull.empty() ) {
-        mp_session().presentation.last_phantom = n_phantom;
+    if( n_phantom != session.presentation.last_phantom || !phantom_cull.empty() ) {
+        session.presentation.last_phantom = n_phantom;
         if( n_phantom > 0 ) {
             mp_log( "[cdda-mp] MON-PHANTOM: " + std::to_string( n_phantom ) +
                     " client-local monster(s) outside cull region (host has no copy)"
@@ -525,17 +536,19 @@ void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<mons
 
 } // namespace
 
-void apply_monster_sync( JsonObject &jo )
+void apply_monster_sync( ccb::sim::WorldRuntime &rt, JsonObject &jo )
 {
     if( !jo.has_array( "monsters" ) ) {
         return;
     }
+    jo.bind_world( &rt );
 
-    creature_tracker &ct = *g->runtime().creatures();
+    creature_tracker &ct = *rt.creatures();
     const std::vector<shared_ptr_fast<monster>> &mons = ct.get_monsters_list();
-    map &m = g->runtime().current_map();
+    map &m = rt.current_map();
 
-    monster_mirrors &mirrors = mp_session().replication.client.monsters;
+    world_session &session = *rt.multiplayer_session();
+    monster_mirrors &mirrors = session.replication.client.monsters;
     mirrors.begin_sync( ct );
 
     std::optional<peek_authorization> peek;
@@ -544,7 +557,7 @@ void apply_monster_sync( JsonObject &jo )
         jo.read( "peek", *peek, true );
     }
     constexpr int SYNC_RADIUS = 84; // match build_monster_list's broadcast radius
-    const tripoint_abs_ms region_center = mp_session().host_observation.mp_remote_pos;
+    const tripoint_abs_ms region_center = session.host_observation.mp_remote_pos;
 
     // Collect all client monsters inside the sync region for cleanup pass.
     std::unordered_set<monster *> in_region;
@@ -563,16 +576,16 @@ void apply_monster_sync( JsonObject &jo )
 
     std::unordered_set<monster *> matched;
     monster_sync_stats stats;
-    sync_host_monster_entries( jo, ct, mons, m, mirrors, in_region, matched, stats );
-    cull_local_in_region_monsters( in_region, mirrors, matched, stats );
-    cull_out_of_region_phantom_monsters( mons, mirrors, matched, in_region, region_center, stats );
+    sync_host_monster_entries( rt, jo, ct, mons, m, mirrors, in_region, matched, stats );
+    cull_local_in_region_monsters( rt, in_region, mirrors, matched, stats );
+    cull_out_of_region_phantom_monsters( rt, mons, mirrors, matched, in_region, region_center, stats );
 
     // A monster omitted from a delta keeps its existing mirror.
     if( jo.has_array( "removed_monsters" ) ) {
         for( const JsonValue &rv : jo.get_array( "removed_monsters" ) ) {
             const int id = rv.get_int();
             if( id > 0 ) {
-                remove_monster_mirror( mirrors, in_region, stats, static_cast<uint32_t>( id ) );
+                remove_monster_mirror( rt, mirrors, in_region, stats, static_cast<uint32_t>( id ) );
             }
         }
     }

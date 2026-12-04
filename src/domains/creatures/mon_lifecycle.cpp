@@ -1,23 +1,23 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "init.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
 #include "options.h"
-#include "game.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -44,16 +44,18 @@ static bool lays_eggs( const mtype &type )
     return !type.baby_type.baby_egg.is_null() || !type.baby_type.baby_egg_group.is_null();
 }
 
-static float reproduction_speed( const mtype &type )
+static float reproduction_speed( const mtype &type, const ccb::sim::WorldRuntime *world )
 {
-    return options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    const options_manager *const opts = ( world != nullptr && world->options() != nullptr ) ?
+                                        world->options() : DynamicDataLoader::get_instance().options();
+    return options_manager::get_option<float>( opts,
             lays_eggs( type ) ? "EGG_LAYING_SPEED" : "LIVE_BIRTH_SPEED" );
 }
 
-static time_duration reproduction_interval( const mtype &type )
+static time_duration reproduction_interval( const mtype &type, const ccb::sim::WorldRuntime *world )
 {
     const time_duration base_interval = *type.baby_timer;
-    const float speed = reproduction_speed( type );
+    const float speed = reproduction_speed( type, world );
     if( speed <= 0.0f ) {
         return base_interval;
     }
@@ -78,8 +80,11 @@ monster::monster( const mtype_id &id ) : monster()
     moves = type->speed;
     Creature::set_speed_base( type->speed );
     hp = type->hp;
+    const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
+                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
+                talker::create( rt->primary_avatar() ) : nullptr );
+    d.bind_world( world() );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];
         entry.cooldown = ccb::sim::random::range( world(),  0, sa.second->cooldown.evaluate( d ) );
@@ -90,7 +95,7 @@ monster::monster( const mtype_id &id ) : monster()
     upgrades = type->upgrades && ( type->half_life || type->age_grow );
     reproduces = type->reproduces && type->baby_timer && !monster::has_flag( mon_flag_NO_BREED );
     if( reproduces && type->baby_timer ) {
-        baby_timer.emplace( calendar::now( world() ) + reproduction_interval( *type ) );
+        baby_timer.emplace( calendar::now( world() ) + reproduction_interval( *type, world() ) );
     }
     biosignatures = type->biosignatures;
     if( monster::has_flag( mon_flag_AQUATIC ) ) {
@@ -168,7 +173,10 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
     if( old_pos == pos_abs() ) {
         return;
     }
-    g->update_zombie_pos( *this, old_pos, pos_abs() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->creatures() != nullptr ) {
+        rt->creatures()->update_pos( *this, old_pos, pos_abs() );
+    }
     if( has_effect( effect_onfire ) ||
         calculate_by_enchantment( type->luminance, enchant_vals::mod::LUMINATION, true ) > 0 ) {
         map &here = target_map( *this );
@@ -208,8 +216,11 @@ void monster::poly( const mtype_id &id )
     morale = type->morale;
     hp = static_cast<int>( hp_percentage * type->hp );
     special_attacks.clear();
+    const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
+                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
+                talker::create( rt->primary_avatar() ) : nullptr );
+    d.bind_world( world() );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];
         entry.cooldown = sa.second->cooldown.evaluate( d );
@@ -224,8 +235,8 @@ void monster::poly( const mtype_id &id )
 bool monster::can_upgrade() const
 {
     return upgrades &&
-           options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
-                   ( g != nullptr ? g->runtime().options() : nullptr ) ),  "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
+           options_manager::get_option<float>( ( world() != nullptr ? world()->options() : nullptr ),
+                                               "EVOLUTION_INVERSE_MULTIPLIER" ) > 0.0;
 }
 
 void monster::gravity_check()
@@ -248,9 +259,9 @@ void monster::hasten_upgrade()
         return;
     }
 
-    const int scaled_half_life = type->half_life * options_manager::get_option<float>( (
-            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "EVOLUTION_INVERSE_MULTIPLIER" );
+    const int scaled_half_life = type->half_life * options_manager::get_option<float>(
+                                     ( world() != nullptr ? world()->options() : nullptr ),
+                                     "EVOLUTION_INVERSE_MULTIPLIER" );
     upgrade_time -= ccb::sim::random::range( world(),  1, scaled_half_life );
     if( upgrade_time < 0 ) {
         upgrade_time = 0;
@@ -275,9 +286,9 @@ int monster::next_upgrade_time()
     if( type->age_grow > 0 ) {
         return type->age_grow;
     }
-    const int scaled_half_life = type->half_life * options_manager::get_option<float>( (
-            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "EVOLUTION_INVERSE_MULTIPLIER" );
+    const int scaled_half_life = type->half_life * options_manager::get_option<float>(
+                                     ( world() != nullptr ? world()->options() : nullptr ),
+                                     "EVOLUTION_INVERSE_MULTIPLIER" );
     int day = 1; // 1 day of guaranteed evolve time
     for( int i = 0; i < UPGRADE_MAX_ITERS; i++ ) {
         if( ccb::sim::random::chance( world(),  2 ) ) {
@@ -348,9 +359,12 @@ void monster::try_upgrade( bool pin_time )
                         }
                         for( int i = 0; i < mgr.pack_size; i++ ) {
                             tripoint_bub_ms spawn_pos;
-                            if( g->find_nearby_spawn_point( pos_bub(), mgr.id, 1, *type->upgrade_multi_range,
-                                                            spawn_pos, false, false ) ) {
-                                monster *spawned = g->place_critter_at( mgr.id, spawn_pos );
+                            ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+                            cata_assert( rt != nullptr );
+                            if( ccb::domains::game::find_nearby_spawn_point( *rt, pos_bub(), mgr.id, 1,
+                                    *type->upgrade_multi_range,
+                                    spawn_pos, false, false ) ) {
+                                monster *spawned = ccb::domains::game::place_critter_at( *rt, mgr.id, spawn_pos );
                                 if( spawned ) {
                                     spawned->friendly = friendly;
                                 }
@@ -367,7 +381,10 @@ void monster::try_upgrade( bool pin_time )
                 } else {
                     // "upgrading" to mon_null
                     if( type->upgrade_null_despawn ) {
-                        g->remove_zombie( *this );
+                        const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+                        if( rt != nullptr && rt->creatures() != nullptr ) {
+                            rt->creatures()->remove( *this );
+                        }
                     } else {
                         die( &here, nullptr );
                     }
@@ -409,7 +426,7 @@ void monster::try_reproduce()
     if( !type->baby_timer ) {
         return;
     }
-    if( reproduction_speed( *type ) <= 0.0f ) {
+    if( reproduction_speed( *type, world() ) <= 0.0f ) {
         baby_timer.emplace( calendar::now( world() ) + *type->baby_timer );
         return;
     }
@@ -470,7 +487,7 @@ void monster::try_reproduce()
                                   here.world() ) );
             }
         }
-        *baby_timer += reproduction_interval( *type );
+        *baby_timer += reproduction_interval( *type, world() );
     }
 }
 
@@ -562,8 +579,7 @@ void monster::on_load()
             { "creature", static_cast<const Creature *>( this ) },
             { "monster", static_cast<const Creature *>( this ) }
         };
-        ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                           ( g != nullptr ? &g->runtime() : nullptr );
+        ccb::sim::WorldRuntime *const rt = world();
         if( ccb::sim::scripting::domain_script_port( rt ).has_native_hook(
                 "on_creature_loaded" ) ) {
             ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook(

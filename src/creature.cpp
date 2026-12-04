@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
 #include "current_map.h"
@@ -97,9 +98,9 @@ safe_reference<Creature> Creature::get_safe_reference()
 
 tripoint_bub_ms Creature::pos_bub() const
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      world()->current_map() : g->runtime().current_map();
-    return here.get_bub( location );
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map().get_bub( location );
 }
 
 tripoint_bub_ms Creature::pos_bub( const map &here ) const
@@ -215,10 +216,11 @@ void Creature::on_move( const tripoint_abs_ms &old_pos )
     // Register a sprite glide from the old tile to the new one. Cheap and a no-op
     // when the option is off or in non-tiles builds; non-planar/teleport moves are filtered inside.
     const tripoint_abs_ms cur_pos = pos_abs();
+    const ccb::sim::WorldRuntime *const wr = world();
     ccb::sim::session::start_creature_move_anim(
     { old_pos.x(), old_pos.y(), old_pos.z() },
     { cur_pos.x(), cur_pos.y(), cur_pos.z() },
-    world() != nullptr ? ( this == &world()->u() ) : ( g != nullptr && this == &g->runtime().u() ) );
+    wr != nullptr && wr->primary_avatar() != nullptr && this == &wr->u() );
 }
 
 ccb::sim::ActorCapabilities Creature::capabilities() const
@@ -337,8 +339,9 @@ void Creature::check_dead_state( map *here )
 
 void Creature::knock_back_from( const tripoint_bub_ms &p )
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const tripoint_bub_ms pos = pos_bub( here );
 
     if( p == pos ) {

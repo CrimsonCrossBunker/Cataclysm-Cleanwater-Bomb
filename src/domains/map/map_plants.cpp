@@ -3,8 +3,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
-
-#include "game.h"
 #include "options.h"
 #include "rng.h"
 static const itype_id itype_maple_sap( "maple_sap" );
@@ -22,7 +20,7 @@ void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_
     }
 
     const float crop_growth_speed = options_manager::get_option<float>( ( map_self.world() != nullptr ?
-                                    map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                    map_self.world()->options() : nullptr ),
                                     "CROP_GROWTH_SPEED" );
     const time_duration elapsed = calendar::now( map_self.world() ) - state->fertilized_at;
     const time_duration effective_elapsed = elapsed * terrain.terrain_growth->growth_multiplier *
@@ -35,8 +33,8 @@ void ccb::domains::maps::grow_terrain_plant( map &map_self,  const tripoint_bub_
 
 void ccb::domains::maps::grow_plant( map &map_self,  const tripoint_bub_ms &p )
 {
-    avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
-    ccb::domains::maps::grow_plant( map_self,  p, &u );
+    avatar *const u = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    ccb::domains::maps::grow_plant( map_self, p, u );
 }
 
 
@@ -48,9 +46,8 @@ void handle_missing_plant_seed( map &map_self, const tripoint_bub_ms &p,
 {
     const tripoint_abs_ms ms_pos( map_self.get_abs( p ) );
     const tripoint_abs_sm sm_pos = project_to<coords::sm>( ms_pos );
-    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
-                         *map_self.world()->overmaps() : *g->runtime().overmaps();
-    const oter_id ot = omb.ter( project_to<coords::omt>( ms_pos ) );
+    overmapbuffer *const omb = map_self.world() != nullptr ? map_self.world()->overmaps() : nullptr;
+    const oter_id ot = omb != nullptr ? omb->ter( project_to<coords::omt>( ms_pos ) ) : oter_id();
     dbg( D_ERROR ) << "plant furniture has no seed item.  "
                    << "furniture: " << initial_furn.id.str()
                    << ", submap absolute: " << sm_pos
@@ -124,9 +121,9 @@ time_duration simulate_irrigated_plant_growth(
         const int daily_consumption = std::max( 1, static_cast<int>( base_daily_consumption *
             consumption_mult * crop_water_consumption ) );
 
-        if( !ccb::domains::maps::is_roofed( map_self, p ) ) {
-            const weather_type_id w = current_weather( *( map_self.world() != nullptr ? *map_self.world() :
-                g->runtime() ).weather(),
+        if( !ccb::domains::maps::is_roofed( map_self, p ) &&
+            map_self.world() != nullptr && map_self.world()->weather() != nullptr ) {
+            const weather_type_id w = current_weather( *map_self.world()->weather(),
                 map_self.get_abs( p ), last_check + day * 1_days );
             const int rain_water = iexamine::rain_water_for_weather( w );
             if( rain_water > 0 ) {
@@ -288,15 +285,11 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
 
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages =
         seed->type->seed->get_growth_stages();
-    const float crop_growth_speed = options_manager::get_option<float>( ( map_self.world() != nullptr ?
-        map_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "CROP_GROWTH_SPEED" );
-    const float crop_water_consumption = options_manager::get_option<float>( (
-            map_self.world() != nullptr ? map_self.world()->options() : ( g != nullptr ? g->runtime().options()
-                : nullptr ) ),  "CROP_WATER_CONSUMPTION" );
-    const bool crop_overgrown_enabled = options_manager::get_option<bool>( (
-            map_self.world() != nullptr ? map_self.world()->options() : ( g != nullptr ? g->runtime().options()
-                : nullptr ) ),  "CROP_OVERGROWN_ENABLED" );
+    const options_manager *const opts = map_self.world() != nullptr ? map_self.world()->options() : nullptr;
+    const float crop_growth_speed = options_manager::get_option<float>( opts, "CROP_GROWTH_SPEED" );
+    const float crop_water_consumption = options_manager::get_option<float>( opts,
+        "CROP_WATER_CONSUMPTION" );
+    const bool crop_overgrown_enabled = options_manager::get_option<bool>( opts, "CROP_OVERGROWN_ENABLED" );
 
     const time_duration effective_growth_time = compute_plant_effective_growth(
             map_self, p, *seed, initial_furn, growth_stages,
@@ -463,9 +456,10 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
 
     item sap( itype_maple_sap, calendar::now( map_self.world() ) );
 
-    ccb::domains::items::set_item_temperature( sap,
-            ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).weather() ).get_temperature(
-                p ) );
+    if( map_self.world() != nullptr && map_self.world()->weather() != nullptr ) {
+        ccb::domains::items::set_item_temperature( sap,
+                map_self.world()->weather()->get_temperature( p ) );
+    }
     sap.charges = new_charges;
 
     // Is there a proper container?

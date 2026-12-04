@@ -47,7 +47,6 @@
 #include "item_pocket.h"
 #include "item_source.h"
 #include "itype.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "kill_tracker.h"
@@ -84,7 +83,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "domains/game/sim_world.h"
 
 struct mutation_branch;
 
@@ -383,7 +381,9 @@ void load_character_inventory_and_skills( Character &who, const JsonObject &data
         int temp_id;
         if( data.read( "mounted_creature", temp_id ) ) {
             body.mounted_creature_id = temp_id;
-            body.mounted_creature = g->sim_world().critter_tracker->from_temporary_id( temp_id );
+            ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : data.world();
+            creature_tracker *const creatures = world != nullptr ? world->creatures() : nullptr;
+            body.mounted_creature = creatures != nullptr ? creatures->from_temporary_id( temp_id ) : nullptr;
         } else {
             body.mounted_creature = nullptr;
         }
@@ -669,14 +669,18 @@ void load_character_misc_tail( Character &who, const JsonObject &data )
     if( mind.last_target_pos && *mind.last_target_pos == tripoint_abs_ms::min ) {
         mind.last_target_pos = std::nullopt;
     }
+    ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : data.world();
     if( tmptartyp == +1 ) {
         // Use overmap_buffer because game::active_npc is not filled yet.
-        overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
-                             *g->runtime().overmaps();
-        mind.last_target = omb.find_npc( character_id( tmptar ) );
+        if( world != nullptr && world->overmaps() != nullptr ) {
+            mind.last_target = world->overmaps()->find_npc( character_id( tmptar ) );
+        } else {
+            mind.last_target.reset();
+        }
     } else if( tmptartyp == -1 ) {
         // Need to do this *after* the monsters have been loaded!
-        mind.last_target = g->sim_world().critter_tracker->from_temporary_id( tmptar );
+        creature_tracker *const creatures = world != nullptr ? world->creatures() : nullptr;
+        mind.last_target = creatures != nullptr ? creatures->from_temporary_id( tmptar ) : nullptr;
     }
     data.read( "destination_point", mind.destination_point );
     identity.camps.clear();
@@ -736,6 +740,11 @@ void load_character_misc_tail( Character &who, const JsonObject &data )
 void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
 {
     data.allow_omitted_members();
+    if( world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( world() );
+    } else if( world() == nullptr && data.world() != nullptr ) {
+        bind_world( data.world() );
+    }
     identity_.kill_statistics_.clear();
     if( data.has_member( "kill_tracker" ) ) {
         data.read( "kill_tracker", identity_.kill_statistics_ );

@@ -15,6 +15,7 @@
 #include <optional>
 #include <set>
 #include <stack>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -337,9 +338,10 @@ ret_val<void> connect_two_vehicles_with_cable( item &item_self, map &here, vehic
 ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
         const tripoint_rel_ms &mount, link_state link_type )
 {
-    map &here = ( veh.world() != nullptr && veh.world()->active_map_context() != nullptr )
-                ? veh.world()->current_map()
-                : g->runtime().current_map();
+    if( veh.world() == nullptr ) {
+        throw std::logic_error( "ccb::domains::items::link_to requires vehicle bound to WorldRuntime" );
+    }
+    map &here = veh.world()->current_map();
 
     if( !item_self.can_link_up() ) {
         return ret_val<void>::make_failure( _( "The %s doesn't have a cable!" ), item_self.type_name() );

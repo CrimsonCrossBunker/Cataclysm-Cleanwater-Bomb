@@ -305,6 +305,8 @@ struct trap {
          * @param item The item that triggered the trap
          */
         // Don't call from outside this class. Add a wrapper like the ones below instead.
+        void trigger( map &here, const tripoint_bub_ms &pos, Creature *creature, item *item ) const;
+        // WAVE2-CROSS-SHARD
         void trigger( const tripoint_bub_ms &pos, Creature *creature, item *item ) const;
     public:
         /*@{*/
@@ -316,10 +318,16 @@ struct trap {
          * caller has already checked whether the trap should be activated
          * (e.g. the creature has had a chance to avoid the trap, but it failed).
          */
+        void trigger( map &here, const tripoint_bub_ms &pos, Creature &creature ) const;
+        void trigger( map &here, const tripoint_bub_ms &pos, item &item ) const;
+        void trigger( map &here, const tripoint_bub_ms &pos ) const;
+        // WAVE2-CROSS-SHARD
         void trigger( const tripoint_bub_ms &pos, Creature &creature ) const;
+        // WAVE2-CROSS-SHARD
         void trigger( const tripoint_bub_ms &pos, item &item ) const;
         /*@}*/
 
+        // WAVE2-CROSS-SHARD
         void trigger( const tripoint_bub_ms &pos ) const;
 
         /**
@@ -408,6 +416,12 @@ struct trap {
 };
 
 const trap_function &trap_function_from_string( const std::string &function_name );
+
+namespace trapfunc
+{
+bool invoke( const trap_function &fn, map &here, const tripoint_bub_ms &pos, Creature *creature,
+             item *triggering_item );
+} // namespace trapfunc
 
 extern trap_id tr_null;
 

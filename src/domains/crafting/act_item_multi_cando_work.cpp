@@ -149,11 +149,14 @@ static activity_reason_info vehicle_work_can_do( map &here, const activity_id &,
         }
         return std::nullopt;
     };
-    if( const auto blocked = check_character( you.world() != nullptr ? you.world()->u() :
-        g->runtime().u() ) ) {
+    if( you.world() == nullptr || you.world()->primary_avatar() == nullptr ||
+        you.world()->creatures() == nullptr ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    if( const auto blocked = check_character( you.world()->u() ) ) {
         return activity_reason_info::fail( *blocked );
     }
-    for( const npc &other : g->all_npcs() ) {
+    for( const npc &other : you.world()->creatures()->all_npcs() ) {
         if( const auto blocked = check_character( other ) ) {
             return activity_reason_info::fail( *blocked );
         }
@@ -166,8 +169,10 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
     const tripoint_bub_ms &src_loc )
 {
     const activity_id act = get_type();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     std::vector<int> already_working_indexes;
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
@@ -238,8 +243,10 @@ activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do(
         const tripoint_bub_ms &src_loc )
 {
     const activity_id act = get_type();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     std::vector<int> already_working_indexes;
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
@@ -297,8 +304,10 @@ activity_reason_info multi_mine_activity_actor::multi_activity_can_do( Character
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     if( !here.has_flag( ter_furn_flag::TFLAG_MINEABLE, src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
@@ -321,8 +330,10 @@ activity_reason_info multi_mop_activity_actor::multi_activity_can_do( Character 
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     if( !ccb::domains::maps::terrain_moppable( here,  src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
@@ -344,8 +355,10 @@ activity_reason_info multi_fish_activity_actor::multi_activity_can_do( Character
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
@@ -365,8 +378,10 @@ activity_reason_info multi_chop_trees_activity_actor::multi_activity_can_do( Cha
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     const ter_id &t = here.ter( src_loc );
     if( t == ter_t_trunk || t == ter_t_stump || here.has_flag( ter_furn_flag::TFLAG_TREE, src_loc ) ) {
@@ -383,8 +398,10 @@ activity_reason_info multi_chop_trees_activity_actor::multi_activity_can_do( Cha
 activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Character &you,
         const tripoint_bub_ms &src_loc )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     std::vector<item> corpses;
     int big_count = 0;

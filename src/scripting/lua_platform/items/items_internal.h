@@ -13,8 +13,8 @@
 #include <character_id.h>
 #include <enums.h>
 #include <flat_set.h> // IWYU pragma: keep
-#include <game.h> // IWYU pragma: keep
 #include <item_uid.h>
+#include <sim/world/world_runtime.h>
 #include <translations.h>
 #include <vpart_position.h>
 

@@ -305,9 +305,8 @@ bool vehicle::remove_item( vehicle_part &vp, item *it )
 vehicle_stack::iterator vehicle::remove_item( vehicle_part &vp,
         const vehicle_stack::const_iterator &it )
 {
-    if( it->is_emissive() ) {
-        map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                    world()->current_map() : g->runtime().current_map();
+    if( it->is_emissive() && world() != nullptr && world()->active_map_context() != nullptr ) {
+        map &here = world()->current_map();
         ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );
@@ -340,13 +339,15 @@ std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const
     for( const std::pair < itype_id, int > &pair : vp.info().get_pseudo_tools() ) {
         if( pair.first.is_valid() && pair.first->has_flag( flag_NEEDS_SUNLIGHT ) ) {
             const tripoint_bub_ms vp_pos = veh_self.bub_part_pos( here, vp );
-            if( !is_sm_tile_outside( here.get_abs( vp_pos ) ) ) {
+            const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : veh_self.world();
+            if( !is_sm_tile_outside( wr, here.get_abs( vp_pos ) ) ) {
                 continue;
             }
-            const weather_type_id wtype = current_weather( *( veh_self.world() != nullptr ? veh_self.world() :
-                                          &g->runtime() )->weather(), veh_self.pos_abs() );
-            if( incident_sun_irradiance( wtype, calendar::now( veh_self.world() ) ) <= irradiance::high ) {
-                continue;
+            if( wr != nullptr && wr->weather() != nullptr ) {
+                const weather_type_id wtype = current_weather( *wr->weather(), veh_self.pos_abs() );
+                if( incident_sun_irradiance( wtype, calendar::now( veh_self.world() ) ) <= irradiance::high ) {
+                    continue;
+                }
             }
         }
         item it( pair.first, calendar::now( veh_self.world() ) );
@@ -380,8 +381,7 @@ void vehicle::place_spawn_items( map &here )
 
     const float spawn_rate = options_manager::get_option<float>(
                                  world() != nullptr ? world()->options() :
-                                 ( here.world() != nullptr ? here.world()->options() :
-                                   ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                 ( here.world() != nullptr ? here.world()->options() : nullptr ),
                                  "ITEM_SPAWNRATE" );
     for( const vehicle_item_spawn &spawn : type->item_spawns ) {
         int part = part_with_feature( tripoint_rel_ms( spawn.pos, spawn.mount_level ), "CARGO", false );

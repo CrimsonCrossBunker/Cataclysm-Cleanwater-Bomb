@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "game.h"
 #include "npc.h"
 #include "translations.h"
 #include "type_id.h"
@@ -52,7 +52,8 @@ void talk_function::companion_mission( npc &p )
             scavenger_raid( mission_key, p );
         }
 
-        Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
+        cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+        Character &player_character = p.world()->player();
         if( player_character.get_value( var_SCAVENGER_HOSPITAL_RAID ).str() == "yes" ) {
             hospital_raid( mission_key, p );
         }
@@ -153,7 +154,8 @@ void talk_function::scavenger_raid( mission_data &mission_key, npc &p )
 void talk_function::hospital_raid( mission_data &mission_key, npc &p )
 {
     const mission_id miss_id = {Hospital_Raid_Job, "", {}, std::nullopt};
-    if( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).get_value(
+    cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+    if( p.world()->player().get_value(
             ccb::internal::mission_split::var_SCAVENGER_HOSPITAL_RAID_STARTED ).str() !=
         "yes" ) {
         const std::string entry_assign =
@@ -382,7 +384,8 @@ bool talk_function::handle_outpost_mission( const mission_entry &cur_key, npc &p
             } else {
                 npc_ptr npc = individual_mission( p, _( "departs on the hospital raid…" ), cur_key.id.id );
                 if( npc != nullptr ) {
-                    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).set_value(
+                    cata_assert( p.world() != nullptr && p.world()->primary_character() != nullptr );
+                    p.world()->player().set_value(
                         ccb::internal::mission_split::var_SCAVENGER_HOSPITAL_RAID_STARTED, "yes" );
                 }
             }

@@ -60,7 +60,7 @@ template <typename T> struct weighted_dbl_or_var_list {
             }
             if( _is_constant ) {
                 for( const std::pair<T, dbl_or_var> &object : objects ) {
-                    _constant_total_weight += object.second.evaluate( d() );
+                    _constant_total_weight += object.second.constant();
                 }
             }
             _precalced = true;
@@ -140,9 +140,17 @@ template <typename T> struct weighted_dbl_or_var_list {
          * and biased by weight. If the weighted list is empty or all items in it
          * have a weight of zero, it will return a NULL pointer.
          */
+        // WAVE2-CROSS-SHARD
         const T *pick( unsigned int randi ) const {
             if( get_weight() > 0 ) {
                 return &( objects[pick_ent( randi )].first );
+            }
+            return nullptr;
+        }
+
+        const T *pick( unsigned int randi, ccb::sim::WorldRuntime *const world ) const {
+            if( get_weight( world ) > 0 ) {
+                return &( objects[pick_ent( randi, world )].first );
             }
             return nullptr;
         }
@@ -153,9 +161,17 @@ template <typename T> struct weighted_dbl_or_var_list {
          * have a weight of zero, it will return a NULL pointer. This is the
          * non-const version so that the returned result may be modified.
          */
+        // WAVE2-CROSS-SHARD
         T *pick( unsigned int randi ) {
             if( get_weight() > 0 ) {
                 return &( objects[pick_ent( randi )].first );
+            }
+            return nullptr;
+        }
+
+        T *pick( unsigned int randi, ccb::sim::WorldRuntime *const world ) {
+            if( get_weight( world ) > 0 ) {
+                return &( objects[pick_ent( randi, world )].first );
             }
             return nullptr;
         }
@@ -172,6 +188,7 @@ template <typename T> struct weighted_dbl_or_var_list {
          * This will return the weight of a specific object. If the object is not
          * in the weighted list it will return 0.
          */
+        // WAVE2-CROSS-SHARD
         double get_specific_weight( const T &obj ) const {
             for( const std::pair<T, dbl_or_var> &itr : objects ) {
                 if( itr.first == obj ) {
@@ -181,9 +198,19 @@ template <typename T> struct weighted_dbl_or_var_list {
             return 0;
         }
 
+        double get_specific_weight( const T &obj, ccb::sim::WorldRuntime *const world ) const {
+            for( const std::pair<T, dbl_or_var> &itr : objects ) {
+                if( itr.first == obj ) {
+                    return itr.second.evaluate( d( world ) );
+                }
+            }
+            return 0;
+        }
+
         /**
          * This will return the sum of all the object's weights in the list.
          */
+        // WAVE2-CROSS-SHARD
         double get_weight() const {
             if( is_constant() ) {
                 return _constant_total_weight;
@@ -191,6 +218,18 @@ template <typename T> struct weighted_dbl_or_var_list {
                 double ret = 0.0;
                 for( const std::pair<T, dbl_or_var> &itr : objects ) {
                     ret += itr.second.evaluate( d() );
+                }
+                return ret;
+            }
+        }
+
+        double get_weight( ccb::sim::WorldRuntime *const world ) const {
+            if( is_constant() ) {
+                return _constant_total_weight;
+            } else {
+                double ret = 0.0;
+                for( const std::pair<T, dbl_or_var> &itr : objects ) {
+                    ret += itr.second.evaluate( d( world ) );
                 }
                 return ret;
             }
@@ -224,11 +263,22 @@ template <typename T> struct weighted_dbl_or_var_list {
             return objects.empty();
         }
 
+        // WAVE2-CROSS-SHARD
         std::string to_debug_string() const {
             std::ostringstream os;
             os << "[ ";
             for( const std::pair<T, dbl_or_var> &o : objects ) {
                 os << o.first << ":" << o.second.evaluate( d() ) << ", ";
+            }
+            os << "]";
+            return os.str();
+        }
+
+        std::string to_debug_string( ccb::sim::WorldRuntime *const world ) const {
+            std::ostringstream os;
+            os << "[ ";
+            for( const std::pair<T, dbl_or_var> &o : objects ) {
+                os << o.first << ":" << o.second.evaluate( d( world ) ) << ", ";
             }
             os << "]";
             return os.str();
@@ -248,6 +298,7 @@ template <typename T> struct weighted_dbl_or_var_list {
         bool _is_constant = true;
         std::vector<std::pair<T, dbl_or_var>> objects;
 
+        // WAVE2-CROSS-SHARD
         size_t pick_ent( unsigned int randi ) const {
             const double picked = static_cast<double>( randi ) / UINT_MAX * get_weight();
             double accumulated_weight = 0.0;
@@ -270,7 +321,36 @@ template <typename T> struct weighted_dbl_or_var_list {
             return i;
         }
 
+        size_t pick_ent( unsigned int randi, ccb::sim::WorldRuntime *const world ) const {
+            const double picked = static_cast<double>( randi ) / UINT_MAX * get_weight( world );
+            double accumulated_weight = 0.0;
+            size_t i;
+            if( is_constant() ) {
+                for( i = 0; i < objects.size(); i++ ) {
+                    accumulated_weight += objects[i].second.constant();
+                    if( accumulated_weight >= picked ) {
+                        break;
+                    }
+                }
+            } else {
+                for( i = 0; i < objects.size(); i++ ) {
+                    accumulated_weight += objects[i].second.evaluate( d( world ) );
+                    if( accumulated_weight >= picked ) {
+                        break;
+                    }
+                }
+            }
+            return i;
+        }
+
     private:
+        dialogue d( ccb::sim::WorldRuntime *const world ) const {
+            return { world != nullptr && world->primary_character() != nullptr ?
+                     talker::create( world->u() ) : std::make_unique<talker>(),
+                     std::make_unique<talker>() };
+        }
+
+        // WAVE2-CROSS-SHARD
         dialogue d() const {
             return { talker::create( g->runtime().u() ), std::make_unique<talker>() };
         }

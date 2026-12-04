@@ -173,8 +173,7 @@ float spell::spell_fail( const Character &guy ) const
         }
     }
     const std::optional<double> platform_fail_chance = type->magic_type ?
-        ccb::sim::scripting::domain_script_port( ( guy.world() != nullptr ? guy.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_magic_type_number_handler(
+        ccb::sim::scripting::domain_script_port( guy.world() ).invoke_magic_type_number_handler(
             type->magic_type->str(), "failure_chance", id().str(), &guy ) :
         std::nullopt;
     bool has_type_fail_chance = platform_fail_chance.has_value() ||
@@ -276,11 +275,10 @@ void spell::gain_exp( const Character &guy, int nxp )
     const bool controlled = guy.world() != nullptr && guy.world()->controls() != nullptr ?
                             guy.world()->controls()->controlled( guy ) :
                             guy.has_native_player_control();
-    if( controlled && oldLevel != get_level() ) {
-        ( *( guy.world() != nullptr &&
-             guy.world()->events() != nullptr ? guy.world()->events() :
-             g->runtime().events() ) ).send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
-                     spell_class() );
+    if( controlled && oldLevel != get_level() &&
+        guy.world() != nullptr && guy.world()->events() != nullptr ) {
+        guy.world()->events()->send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
+                spell_class() );
     }
 }
 
@@ -415,10 +413,9 @@ void spell::create_field( const tripoint_bub_ms &at, Creature &caster ) const
     if( intensity <= 0 ) {
         return;
     }
-    if( ccb::sim::random::chance( caster.world(),  type->field_chance.evaluate( d ) ) ) {
-        map &here = ( caster.world() != nullptr &&
-                      caster.world()->active_map_context() != nullptr ) ? caster.world()->current_map() :
-                    g->runtime().current_map();
+    if( ccb::sim::random::chance( caster.world(),  type->field_chance.evaluate( d ) ) &&
+        caster.world() != nullptr && caster.world()->active_map_context() != nullptr ) {
+        map &here = caster.world()->current_map();
         field_entry *field = here.get_field( at, *type->field );
         if( field ) {
             field->set_field_intensity( field->get_field_intensity() + intensity );
@@ -527,9 +524,9 @@ std::string spell::failed_target_condition_message() const
 bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) const
 {
     bool valid = false;
-    if( Creature *const cr = ( *( caster.world() != nullptr &&
-                                  caster.world()->creatures() != nullptr ? caster.world()->creatures() :
-                                  g->runtime().creatures() ) ).creature_at<Creature>( p ) ) {
+    Creature *const cr = ( caster.world() != nullptr && caster.world()->creatures() != nullptr ) ?
+                         caster.world()->creatures()->creature_at<Creature>( p ) : nullptr;
+    if( cr != nullptr ) {
         Creature::Attitude cr_att = cr->attitude_to( caster );
         valid = valid || ( cr_att != Creature::Attitude::FRIENDLY &&
                            is_valid_target( spell_target::hostile ) );
@@ -537,24 +534,47 @@ bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) 
                            is_valid_target( spell_target::ally ) &&
                            p != caster.pos_bub() );
         valid = valid || ( is_valid_target( spell_target::self ) && p == caster.pos_bub() );
-        valid = valid && target_by_monster_id( p );
-        valid = valid && target_by_species_id( p );
-        valid = valid && ignore_by_species_id( p );
+        const monster *const mon = dynamic_cast<const monster *>( cr );
+        if( !type->targeted_monster_ids.empty() ) {
+            valid = valid && mon != nullptr &&
+                    type->targeted_monster_ids.find( mon->type->id ) != type->targeted_monster_ids.end();
+        }
+        if( !type->targeted_species_ids.empty() ) {
+            bool species_match = false;
+            if( mon != nullptr ) {
+                for( const species_id &spid : type->targeted_species_ids ) {
+                    if( mon->type->in_species( spid ) ) {
+                        species_match = true;
+                        break;
+                    }
+                }
+            }
+            valid = valid && species_match;
+        }
+        if( !type->ignored_species_ids.empty() && mon != nullptr ) {
+            for( const species_id &spid : type->ignored_species_ids ) {
+                if( mon->type->in_species( spid ) ) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
         valid = valid && valid_target_condition( caster, *cr );
-    } else {
-        const map &here = ( caster.world() != nullptr &&
-                            caster.world()->active_map_context() != nullptr ) ? caster.world()->current_map() :
-                          g->runtime().current_map();
+    } else if( caster.world() != nullptr && caster.world()->active_map_context() != nullptr ) {
+        const map &here = caster.world()->current_map();
         if( const optional_vpart_position vp = here.veh_at( p );
             is_valid_target( spell_target::vehicle ) && vp.has_value() ) {
             valid = valid_target_condition( caster, vp.value().vehicle() );
         } else {
             valid = is_valid_target( spell_target::ground );
         }
+    } else {
+        valid = is_valid_target( spell_target::ground );
     }
     return valid;
 }
 
+// STEP3-LEGACY-WRAPPER: magic.h target_by_monster_id(p) lacks WorldRuntime*
 bool spell::target_by_monster_id( const tripoint_bub_ms &p ) const
 {
     if( type->targeted_monster_ids.empty() ) {
@@ -569,6 +589,7 @@ bool spell::target_by_monster_id( const tripoint_bub_ms &p ) const
     return valid;
 }
 
+// STEP3-LEGACY-WRAPPER: magic.h target_by_species_id(p) lacks WorldRuntime*
 bool spell::target_by_species_id( const tripoint_bub_ms &p ) const
 {
     if( type->targeted_species_ids.empty() ) {
@@ -585,6 +606,7 @@ bool spell::target_by_species_id( const tripoint_bub_ms &p ) const
     return valid;
 }
 
+// STEP3-LEGACY-WRAPPER: magic.h ignore_by_species_id(p) lacks WorldRuntime*
 bool spell::ignore_by_species_id( const tripoint_bub_ms &p ) const
 {
     if( type->ignored_species_ids.empty() ) {

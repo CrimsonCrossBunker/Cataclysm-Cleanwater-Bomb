@@ -28,6 +28,7 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/world_ops.h"
 #include "event.h"
 #include "event_bus.h"
 #include "field.h"
@@ -84,8 +85,10 @@ static const efftype_id effect_nausea( "nausea" );
 
 static bool client_firearm_view( const Character &who, const activity_id &type )
 {
+    ccb::sim::WorldRuntime *const wr = who.world();
     return cata_mp::inventory_activity_view( who.mind().activity ) ||
-           ( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && type == ACT_AIM &&
+           ( wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player() &&
+             type == ACT_AIM &&
              cata_mp::is_client_mode() &&
              cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive );
 }
@@ -181,7 +184,11 @@ std::string player_activity::get_str_value( size_t index, std::string_view def )
 std::optional<std::string> player_activity::get_progress_message( const Character &u ) const
 {
     if( execution_ == activity_execution::presentation ) {
-        return g->multiplayer_session().client_inventory_activity.item_use_progress;
+        ccb::sim::WorldRuntime *const wr = u.world();
+        if( wr != nullptr && wr->multiplayer_session() != nullptr ) {
+            return wr->multiplayer_session()->client_inventory_activity.item_use_progress;
+        }
+        return std::nullopt;
     }
     if( type == ACT_NULL || get_verb().empty() ) {
         return std::optional<std::string>();
@@ -257,9 +264,9 @@ void player_activity::start_or_resume( Character &who, bool resuming )
     // last, as start function may have changed the type
     synchronize_type_with_actor();
     if( !client_firearm_view( who, type ) ) {
-        ( who.world() != nullptr ? who.world() :
-          &g->runtime() )->events()->send<event_type::character_starts_activity>( who.getID(), type,
-                  resuming );
+        if( ccb::sim::WorldRuntime *const wr = who.world(); wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::character_starts_activity>( who.getID(), type, resuming );
+        }
     }
 }
 
@@ -362,7 +369,9 @@ bool handle_low_stamina_interruption( player_activity &act, Character &you,
     }
 
     act.auto_resume = true;
-    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() && !ignoreQuery ) {
+    ccb::sim::WorldRuntime *const wr = you.world();
+    if( wr != nullptr && wr->primary_character() != nullptr && &you == &wr->player() &&
+        !ignoreQuery ) {
         ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = _( "You struggle to continue.  Keep trying?" );
         cfg.text = _( "You struggle to continue.  Keep trying?" );
@@ -428,16 +437,18 @@ bool finish_completed_activity( player_activity &act, Character &you,
                        "Setting activity %s to null for %s, no moves left.",
                        act.id().c_str(), you.identity().name );
         const std::uint64_t finished_identity = act.identity_generation();
-        if( !client_firearm_view( you, act.id() ) ) {
-            ( you.world() != nullptr ? you.world() :
-              &g->runtime() )->events()->send<event_type::character_finished_activity>( you.getID(), act.id(),
-                      false );
+        ccb::sim::WorldRuntime *const wr = you.world();
+        if( !client_firearm_view( you, act.id() ) && wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::character_finished_activity>( you.getID(), act.id(),
+                    false );
         }
         if( !character_reference ||
             ( act && act.identity_generation() != finished_identity ) ) {
             return true;
         }
-        g->wait_popup_reset();
+        if( wr != nullptr ) {
+            ccb::domains::game::wait_popup_reset( *wr );
+        }
         if( act && act.actor ) {
             act.actor->finish( act, you );
         } else if( act ) {
@@ -587,14 +598,16 @@ void player_activity::canceled( Character &who )
         }
     }
     activity_helpers::clean_may_activity_occupancy_items_var( who );
-    if( !view_only ) {
-        ( who.world() != nullptr ? who.world() :
-          &g->runtime() )->events()->send<event_type::character_finished_activity>( who.getID(), type, true );
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( !view_only && wr != nullptr && wr->events() != nullptr ) {
+        wr->events()->send<event_type::character_finished_activity>( who.getID(), type, true );
         if( !lifetime || ( *this && identity_generation() != identity ) ) {
             return;
         }
     }
-    g->wait_popup_reset();
+    if( wr != nullptr ) {
+        ccb::domains::game::wait_popup_reset( *wr );
+    }
 }
 
 float player_activity::exertion_level() const
@@ -694,43 +707,44 @@ void player_activity::inherit_distractions( const player_activity &other )
     }
 }
 
-std::map<distraction_type, std::string> player_activity::get_distractions() const
+std::map<distraction_type, std::string> player_activity::get_distractions(
+    const Character &who ) const
 {
     std::map<distraction_type, std::string> res;
     if( moves_left <= 0 ) {
         return res;
     }
-    if( uistate.distraction_hostile_close &&
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr != nullptr && uistate.distraction_hostile_close &&
         !is_distraction_ignored( distraction_type::hostile_spotted_near ) ) {
-        if( Creature *hostile_critter = g->is_hostile_very_close( true ) ) {
+        if( Creature *hostile_critter = ccb::domains::game::is_hostile_very_close( *wr, true ) ) {
             res.emplace( distraction_type::hostile_spotted_near,
                          string_format( _( "The %s is dangerously close!" ), hostile_critter->get_name() ) );
         }
     }
-    if( uistate.distraction_dangerous_field &&
+    if( wr != nullptr && uistate.distraction_dangerous_field &&
         !is_distraction_ignored( distraction_type::dangerous_field ) ) {
-        if( field_entry *field = g->is_in_dangerous_field() ) {
+        if( field_entry *field = ccb::domains::game::is_in_dangerous_field( *wr ) ) {
             res.emplace( distraction_type::dangerous_field,
                          string_format( _( "You stand in %s!" ), field->name() ) );
         }
     }
-    avatar &u = g->runtime().u();
     if( uistate.distraction_hunger && !is_distraction_ignored( distraction_type::hunger ) ) {
         // Starvation value of 5300 equates to about 5kCal.
-        if( calendar::once_every( u.world(), 2_hours ) &&
-            u.get_hunger() >= 300 &&
-            u.get_starvation() > 5300 ) {
+        if( calendar::once_every( wr, 2_hours ) &&
+            who.get_hunger() >= 300 &&
+            who.get_starvation() > 5300 ) {
             res.emplace( distraction_type::hunger, _( "You are at risk of starving!" ) );
         }
     }
     if( uistate.distraction_thirst && !is_distraction_ignored( distraction_type::thirst ) ) {
-        if( u.get_thirst() > 520 ) {
+        if( who.get_thirst() > 520 ) {
             res.emplace( distraction_type::thirst, _( "You are dangerously dehydrated!" ) );
         }
     }
     if( uistate.distraction_temperature && !is_distraction_ignored( distraction_type::temperature ) ) {
-        for( const bodypart_id &bp : u.get_all_body_parts() ) {
-            const units::temperature bp_temp = u.get_part_temp_cur( bp );
+        for( const bodypart_id &bp : who.get_all_body_parts() ) {
+            const units::temperature bp_temp = who.get_part_temp_cur( bp );
             if( bp_temp > BODYTEMP_VERY_HOT ) {
                 res.emplace( distraction_type::temperature, _( "You are overheating!" ) );
                 break;
@@ -741,6 +755,12 @@ std::map<distraction_type, std::string> player_activity::get_distractions() cons
         }
     }
     return res;
+}
+
+// WAVE2-CROSS-SHARD
+std::map<distraction_type, std::string> player_activity::get_distractions() const
+{
+    return get_distractions( g->runtime().u() );
 }
 
 namespace activity_helpers

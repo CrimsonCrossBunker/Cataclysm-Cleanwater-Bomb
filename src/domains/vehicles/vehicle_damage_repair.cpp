@@ -200,8 +200,8 @@ void ccb::domains::vehicles::collision::smash( vehicle &veh_self,  map &m, float
             if( vpi1.id == vpi2.id ||
                 ( !vpi1.location.is_empty() && vpi1.location == vpi2.location ) ) {
                 if( !handler_ptr ) {
-                    if( g && m.is_reality_bubble() ) {
-                        handler_ptr = std::make_unique<DefaultRemovePartHandler>();
+                    if( m.is_reality_bubble() ) {
+                        handler_ptr = std::make_unique<DefaultRemovePartHandler>( m );
                     } else {
                         handler_ptr = std::make_unique<MapgenRemovePartHandler>( m );
                     }
@@ -369,8 +369,8 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
         }
     };
     std::unique_ptr < RemovePartHandler > handler_ptr;
-    if( g && here.is_reality_bubble() ) { // TODO: Refine logic to determine whether it's mapgen or game play.
-        handler_ptr = std::make_unique < DefaultRemovePartHandler > ();
+    if( here.is_reality_bubble() ) { // TODO: Refine logic to determine whether it's mapgen or game play.
+        handler_ptr = std::make_unique < DefaultRemovePartHandler > ( here );
     } else {
         handler_ptr = std::make_unique < MapgenRemovePartHandler > ( here );
     }
@@ -488,12 +488,15 @@ bool ccb::domains::vehicles::collision::explode_fuel( vehicle &veh_self,  map &h
     int explosion_chance = type == damage_heat ? data.explosion_chance_hot :
                            data.explosion_chance_cold;
     if( ccb::sim::random::chance( here.world(),  explosion_chance ) ) {
-        ( *( veh_self.world() != nullptr &&
-             veh_self.world()->events() != nullptr ? veh_self.world()->events() : g->runtime().events() ) ).send
-        < event_type::fuel_tank_explodes > ( veh_self.name );
+        const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                here.world();
+        if( wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::fuel_tank_explodes>( veh_self.name );
+        }
         const int pow = 120 * ( 1 - std::exp( data.explosion_factor / -5000 *
                                               ( vp.ammo_remaining( ) * data.fuel_size_factor ) ) );
-        explosion_handler::explosion( nullptr, veh_self.bub_part_pos( here, vp ), pow, 0.7, data.fiery_explosion );
+        explosion_handler::explosion( nullptr, &here, veh_self.bub_part_pos( here, vp ), pow, 0.7,
+                                      data.fiery_explosion );
         veh_self.mod_hp( vp, -vp.hp() );
         vp.ammo_unset();
         return true;
@@ -590,11 +593,12 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
             if( !veh_self.magic ) {
                 here.add_item_or_charges( vppos, part_as_item );
             }
-            if( !g || !here.is_reality_bubble() ) { // TODO: Refine logic to determine if this is mapgen or gameplay.
+            if( !here.is_reality_bubble() ) { // TODO: Refine logic to determine if this is mapgen or gameplay.
                 MapgenRemovePartHandler handler( here );
                 ccb::domains::vehicles::topology::remove_part( veh_self,  vp, handler );
             } else {
-                ccb::domains::vehicles::topology::remove_part( veh_self,  vp );
+                DefaultRemovePartHandler handler( here );
+                ccb::domains::vehicles::topology::remove_part( veh_self,  vp, handler );
             }
         }
     }

@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -159,7 +160,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -232,10 +233,8 @@ static std::optional<int> activate_legacy_marloss( Character *person, item *food
         return std::nullopt;
     }
     const int charges = food->type->charges_to_use();
-    ccb::sim::scripting::domain_script_port( ( person != nullptr &&
-            person->world() != nullptr ? person->world() : ( g != nullptr ? &g->runtime() :
-                    nullptr ) ) ).invoke_item_consumption_handler( food->typeId().str(), "ccb",
-                            handler, *person, *food );
+    ccb::sim::scripting::domain_script_port( person->world() ).invoke_item_consumption_handler(
+        food->typeId().str(), "ccb", handler, *person, *food );
     return charges;
 }
 
@@ -263,18 +262,22 @@ std::optional<int> iuse::mycus( Character *person, item *food, const tripoint_bu
 
 std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world = p->world();
     const std::string prompt_msg = _( "Are you sure you want to drink… this?" );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        world,
         ccb::protocol::ChoiceSpec::confirm( "iuse::sewage", prompt_msg ) );
     if( !ans || ans->cancelled || !ans->confirmed ) {
         return std::nullopt;
     }
+    if( world == nullptr || world->events() == nullptr ) {
+        throw std::logic_error( "iuse::sewage requires bound WorldRuntime events" );
+    }
 
-    ( *( p->world() != nullptr &&
-         p->world()->events() != nullptr ? p->world()->events() :
-         g->runtime().events() ) ).send<event_type::eats_sewage>();
+    world->events()->send<event_type::eats_sewage>();
     p->vomit();
     return 1;
 }
@@ -510,20 +513,19 @@ std::optional<int> iuse::datura( Character *p, item *it, const tripoint_bub_ms &
 std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & )
 {
     // TODO: Add more effects?
+    ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
     if( it->made_of( phase_id::LIQUID ) ) {
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to drink it?" );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::confirm( "iuse::blech_drink", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
         }
     } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
         const std::string prompt_msg = _( "This looks unhealthy, sure you want to eat it?" );
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::confirm( "iuse::blech_eat", prompt_msg ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
             return std::nullopt;
@@ -558,7 +560,8 @@ std::optional<int> iuse::blech( Character *p, item *it, const tripoint_bub_ms & 
 
 std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+    ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
+    if( p != nullptr && world != nullptr && p == &world->player() ) {
         if( test_mode ) {
             p->add_msg_if_player( m_info,
                                   _( "Automatically eating the gross food because a test told us to." ) );
@@ -566,18 +569,16 @@ std::optional<int> iuse::blech_because_unclean( Character *p, item *it, const tr
         }
         if( it->made_of( phase_id::LIQUID ) ) {
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to drink it?" );
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    p != nullptr &&
-                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world,
                 ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_drink", prompt_msg ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return std::nullopt;
             }
         } else { //Assume that if a blech consumable isn't a drink, it will be eaten.
             const std::string prompt_msg = _( "This looks unclean; are you sure you want to eat it?" );
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    p != nullptr &&
-                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world,
                 ccb::protocol::ChoiceSpec::confirm( "iuse::blech_unclean_eat", prompt_msg ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return std::nullopt;
@@ -640,9 +641,9 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     for( size_t i = 0; i < valid_names.size(); ++i ) {
         options.push_back( { valid[i].str(), valid_names[i], true } );
     }
-    const ccb::protocol::ChoiceAnswer *const mut_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
+    const ccb::protocol::ChoiceAnswer *const mut_ans = ccb::sim::ChoiceSession::query_active(
+        world,
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::purify_smart", _( "Choose a mutation to purify: " ), std::move( options ) ) );
     const int mutation_index = ( mut_ans && !mut_ans->cancelled && mut_ans->selected_index )
@@ -662,11 +663,11 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     // and one or two more untargeted purifications.
     if( !valid.empty() ) {
         ccb::domains::character::remove_mutation( *( p ),
-                random_entry_removed( ( p != nullptr ? p->world() : nullptr ),  valid ) );
+                random_entry_removed( world, valid ) );
     }
-    if( !valid.empty() && ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  2 ) ) {
+    if( !valid.empty() && ccb::sim::random::chance( world, 2 ) ) {
         ccb::domains::character::remove_mutation( *( p ),
-                random_entry_removed( ( p != nullptr ? p->world() : nullptr ),  valid ) );
+                random_entry_removed( world, valid ) );
     }
 
     p->mod_pain( 3 );
@@ -675,10 +676,11 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
     p->i_add( syringe );
     ccb::domains::character::vitamins_mod( *( p ),
                                            default_character_compute_effective_nutrients( *it ).vitamins() );
-    ( *( p->world() != nullptr &&
-         p->world()->events() != nullptr ? p->world()->events() :
-         g->runtime().events() ) ).send<event_type::administers_mutagen>( p->getID(),
-                 mutagen_technique::injected_smart_purifier );
+    if( world == nullptr || world->events() == nullptr ) {
+        throw std::logic_error( "iuse::purify_smart requires bound WorldRuntime events" );
+    }
+    world->events()->send<event_type::administers_mutagen>( p->getID(),
+            mutagen_technique::injected_smart_purifier );
     return 1;
 }
 

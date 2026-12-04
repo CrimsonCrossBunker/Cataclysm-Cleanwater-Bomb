@@ -8,6 +8,7 @@
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "fault.h"
@@ -195,9 +196,9 @@ bool confirm_target_ownership( Character &who, const item_location &target,
         return false;
     }
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-                ? who.world()->current_map()
-                : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     if( selection.source.kind == "vehicle_part" ) {
         const vehicle_cursor *cursor = target.veh_cursor();
@@ -333,8 +334,9 @@ bool start( Character &you, const item_location &target, const tool_option &opti
         return false;
     }
 #ifdef MP_ENABLED
+    ccb::sim::WorldRuntime *const wr = you.world();
     if( cata_mp::is_client_mode() &&
-        &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
+        wr != nullptr && wr->primary_avatar() != nullptr && &you == &wr->u() ) {
         return cata_mp::client_start_selected_repair( option.tool, option.method, selected );
     }
 #endif

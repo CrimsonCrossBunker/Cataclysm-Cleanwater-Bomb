@@ -37,6 +37,11 @@ class vehicle;
 struct itype;
 struct pocket_consumption_entry;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::domains::items
 {
 units::energy mod_energy( item &item_self, const units::energy &qty );
@@ -60,6 +65,8 @@ std::pair<int, int> reach_range( const item &item_self, const Character &guy );
 std::pair<int, int> current_reach_range( const item &item_self, const Character &guy );
 bool is_magazine_full( const item &item_self );
 bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops );
+bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops, const ccb::sim::WorldRuntime *world );
+int ammo_capacity( const item &item_self, const ammotype &ammo, bool include_linked, const ccb::sim::WorldRuntime *world );
 float damage_adjusted_gun_damage( const item &item_self, float value );
 bool link_has_state( const item &item_self, link_state state );
 bool link_has_states( const item &item_self, link_state source, link_state target );
@@ -169,6 +176,7 @@ int gun_recoil( const item &item_self, const Character &p, bool bipod = false, b
 units::mass gun_base_weight( const item &item_self );
 int min_cycle_recoil( const item &item_self );
 int gun_dispersion( const item &item_self, bool with_ammo = true, bool with_scaling = true );
+int gun_dispersion( const item &item_self, const ccb::sim::WorldRuntime *world, bool with_ammo, bool with_scaling );
 float gun_shot_spread_multiplier( const item &item_self );
 gun_type_type gun_type( const item &item_self );
 std::map < gunmod_location, int > get_mod_locations( const item &item_self );
@@ -179,6 +187,7 @@ units::energy get_gun_energy_drain( const item &item_self );
 units::energy get_gun_ups_drain( const item &item_self );
 units::energy get_gun_bionic_drain( const item &item_self );
 int get_min_str( const item &item_self );
+int get_min_str( const item &item_self, const Character &p );
 bool process_link( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos );
 bool process_linked_item( item &item_self, Character *carrier, const tripoint_bub_ms &pos, link_state required_state );
 bool process_blackpowder_fouling( item &item_self, Character *carrier );

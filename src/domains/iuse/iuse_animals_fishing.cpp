@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -142,6 +143,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
@@ -152,10 +154,10 @@ namespace
 {
 map &target_map( const Character *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
+    if( who == nullptr || who->world() == nullptr || who->world()->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse animal/fishing call requires character with active world map" );
     }
-    return g->runtime().current_map();
+    return who->world()->current_map();
 }
 } // namespace
 #include "domains/items/item_crafting_ops.h"
@@ -172,24 +174,28 @@ static const trait_id trait_THRESH_LUPINE( "THRESH_LUPINE" );
 
 std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr || world->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::petfood requires active creature tracker" );
+    }
 
     if( !it->is_comestible() ) {
         p->add_msg_if_player( _( "You doubt someone would want to eat %1$s." ), it->tname() );
         return std::nullopt;
     }
 
-    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::target_coord(
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        world, ccb::protocol::ChoiceSpec::target_coord(
             "iuse::petfood_target", string_format( _( "Tame which animal with %s?" ), it->tname() ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
 
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker &creatures = *world->creatures();
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
         pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     monster *const mon = creatures.creature_at<monster>( pnt, true );
@@ -263,15 +269,16 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
 
 static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
 {
-    std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
-            MAX_VIEW_DISTANCE, pos );
-    std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
     map &here = target_map( p );
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
-                         ? *here.world()->overmaps()
-                         : ( ( p && p->world() && p->world()->overmaps() )
-                             ? *p->world()->overmaps()
-                             : *g->runtime().overmaps() );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr || world->overmaps() == nullptr ) {
+        throw std::logic_error( "good_fishing_spot requires active overmaps" );
+    }
+    std::unordered_set<tripoint_bub_ms> fishable_locations =
+        ccb::domains::game::get_fishable_locations_bub( *world, MAX_VIEW_DISTANCE, pos );
+    std::vector<monster *> fishables =
+        ccb::domains::game::get_fishable_monsters( *world, fishable_locations );
+    overmapbuffer &omb = *world->overmaps();
     // isolated little body of water with no definite fish population
     const oter_id &cur_omt =
         omb.ter( coords::project_to<coords::omt>( here.get_abs( pos ) ) );
@@ -319,9 +326,12 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
 
+    if( p == nullptr || p->world() == nullptr ) {
+        throw std::logic_error( "iuse::fishing_rod requires character with active world" );
+    }
     p->add_msg_if_player( _( "You cast your line and wait to hook something…" ) );
     p->assign_activity( fish_activity_actor( item_location( *p, it ),
-            g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, *found ), 5_hours ) );
+            ccb::domains::game::get_fishable_locations_abs( *p->world(), MAX_VIEW_DISTANCE, *found ), 5_hours ) );
     return 0;
 }
 
@@ -346,10 +356,8 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::target_coord(
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        here.world(), ccb::protocol::ChoiceSpec::target_coord(
             "iuse::fish_trap_target", _( "Put fish trap where?" ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
@@ -385,33 +393,40 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+    if( world == nullptr || world->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse::fish_trap_tick requires active world map" );
+    }
+    map &here = world->current_map();
     // Handle processing fish trap over time.
     if( it->ammo_remaining( ) == 0 ) {
         it->active = false;
         return 0;
     }
-    if( ccb::domains::items::age( *( it ), calendar::now( here.world() ) ) > 3_hours ) {
+    if( ccb::domains::items::age( *( it ), calendar::now( world ) ) > 3_hours ) {
         it->active = false;
 
         if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pos ) ) {
             return 0;
         }
 
-        avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+        avatar &player = world->u();
 
         int success = -50;
         const float surv = player.get_skill_level( skill_survival );
-        const int attempts = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+        const int attempts = ccb::sim::random::range( world,
                              it->ammo_remaining( ),
                              it->ammo_remaining( ) * it->ammo_remaining( ) );
         for( int i = 0; i < attempts; i++ ) {
             /** @EFFECT_SURVIVAL randomly increases number of fish caught in fishing trap */
-            success += ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  round( surv ),
+            success += ccb::sim::random::range( world, round( surv ),
                                                 round( surv * surv ) );
         }
 
-        int bait_consumed = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0,
+        int bait_consumed = ccb::sim::random::range( world, 0,
                             it->ammo_remaining( ) + 1 );
         if( bait_consumed > it->ammo_remaining( ) ) {
             bait_consumed = it->ammo_remaining( );
@@ -426,33 +441,34 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
         } else if( success < 1500 ) {
             fishes = 2;
         } else {
-            fishes = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  3, 5 );
+            fishes = ccb::sim::random::range( world, 3, 5 );
         }
 
         if( fishes == 0 ) {
-            ccb::domains::items::ammo_consume( *( it ),  it->ammo_remaining( ), pos, nullptr );
-            player.practice( skill_survival, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+            ccb::domains::items::ammo_consume( *( it ), it->ammo_remaining( ), pos, nullptr );
+            player.practice( skill_survival, ccb::sim::random::range( world,
                              5, 15 ) );
 
             return 0;
         }
 
         //get the fishables around the trap's spot
-        std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
-                MAX_VIEW_DISTANCE, pos );
-        std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
+        std::unordered_set<tripoint_bub_ms> fishable_locations =
+            ccb::domains::game::get_fishable_locations_bub( *world, MAX_VIEW_DISTANCE, pos );
+        std::vector<monster *> fishables =
+            ccb::domains::game::get_fishable_monsters( *world, fishable_locations );
         for( int i = 0; i < fishes; i++ ) {
-            player.practice( skill_survival, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+            player.practice( skill_survival, ccb::sim::random::range( world,
                              3, 10 ) );
             if( !fishables.empty() ) {
-                monster *chosen_fish = random_entry( ( p != nullptr ? p->world() : nullptr ),  fishables );
+                monster *chosen_fish = random_entry( world, fishables );
                 // reduce the abstract fish_population marker of that fish
                 chosen_fish->fish_population -= 1;
                 if( chosen_fish->fish_population <= 0 ) {
-                    g->catch_a_monster( chosen_fish, pos, p, 300_hours ); //catch the fish!
+                    ccb::domains::game::catch_a_monster( *world, chosen_fish, pos, p, 300_hours ); //catch the fish!
                 } else {
                     here.add_item_or_charges( pos, item::make_corpse( chosen_fish->type->id,
-                                              calendar::now( here.world() ) + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                                              calendar::now( world ) + ccb::sim::random::range( world,
                                                       0_turns,
                                                       3_hours ) ) );
                 }
@@ -512,8 +528,15 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
         return std::nullopt;
     }
 
-    for( const npc &subject : g->all_npcs() ) {
-        if( !( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ), 3 ) &&
+    if( p->world() == nullptr || p->world()->creatures() == nullptr ||
+        p->world()->player_view() == nullptr ) {
+        throw std::logic_error( "iuse::dog_whistle requires character with active world creatures and view" );
+    }
+    ccb::sim::WorldRuntime *const world = p->world();
+    creature_tracker &creatures = *world->creatures();
+
+    for( const npc &subject : creatures.all_npcs() ) {
+        if( !( ccb::sim::random::chance( world, 3 ) &&
                hearing_check( subject ) ) ) {
             continue;
         }
@@ -521,11 +544,9 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
         std::optional<translation> npc_message;
 
         if( p->attitude_to( subject ) == Creature::Attitude::HOSTILE ) {
-            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_hostile",
-                          ( p != nullptr ? p->world() : nullptr ) );
+            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_hostile", world );
         } else {
-            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_not_hostile",
-                          ( p != nullptr ? p->world() : nullptr ) );
+            npc_message = SNIPPET.random_from_category( "dogwhistle_message_npc_not_hostile", world );
         }
 
         if( npc_message ) {
@@ -533,19 +554,17 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
         }
     }
 
-    if( hearing_check( *p ) &&
-        ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ), 3 ) ) {
+    if( hearing_check( *p ) && ccb::sim::random::chance( world, 3 ) ) {
         std::optional<translation> your_message = SNIPPET.random_from_category( "dogwhistle_message_you",
-                ( p != nullptr ? p->world() : nullptr ) );
+                world );
         if( your_message ) {
             p->add_msg_if_player( m_info, your_message.value().translated() );
         }
     }
 
-    for( monster &critter : g->all_monsters() ) {
+    const viewer &player_view = *world->player_view();
+    for( monster &critter : creatures.all_monsters() ) {
         if( critter.friendly != 0 && critter.has_flag( mon_flag_DOGFOOD ) ) {
-            const viewer &player_view = ( p != nullptr && p->world() != nullptr &&
-                                          p->world()->player_view() != nullptr ) ? *p->world()->player_view() : *g->runtime().player_view();
             bool u_see = player_view.sees( here, critter );
             if( critter.has_effect( effect_docile ) ) {
                 if( u_see ) {
@@ -565,16 +584,14 @@ std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub
 
 std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( p == nullptr || p->world() == nullptr || p != &p->world()->player() ) {
         return 1; //This eats the seed object.
     }
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
                                        colorize( it->tname(), ccb::domains::items::color_in_inventory( *( it ) ) ) );
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        p->world(), ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
     if( ans && !ans->cancelled && ans->confirmed ) {
         return 1; //This eats the seed object.
     }

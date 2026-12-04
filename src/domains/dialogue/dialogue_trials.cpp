@@ -1,11 +1,11 @@
 #include "calendar.h"
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
-#include "game.h"
 #include "rng.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
@@ -150,14 +150,12 @@ const talk_topic &special_talk( const std::string &action )
     return no_topic;
 }
 
-void map_add_item( item &it, tripoint_abs_ms target_pos )
+void map_add_item( map &here, item &it, tripoint_abs_ms target_pos )
 {
-    map &here = g->runtime().current_map();
-
     if( here.inbounds( target_pos ) ) {
         here.add_item_or_charges( here.get_bub( target_pos ), it );
     } else {
-        tinymap target_bay( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
+        tinymap target_bay( here.world() );
         target_bay.load( project_to < coords::omt > ( target_pos ), false );
         // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
         swap_map swap( *target_bay.cast_to_map() );
@@ -179,13 +177,19 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
         new_item.set_flag( flag_id( flag ) );
     }
 
+    auto resolve_map = [&d]() -> map & {
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+        return rt->current_map();
+    };
+
     if( !container_id.is_valid() ) {
         if( new_item.count_by_charges() ) {
             new_item.charges = count;
             if( add_talker ) {
                 d.actor( false )->i_add_or_drop( new_item, force_equip );
             } else {
-                map_add_item( new_item, p );
+                map_add_item( resolve_map(), new_item, p );
             }
         } else {
             for( int i_cnt = 0; i_cnt < count; i_cnt++ ) {
@@ -195,7 +199,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
                 if( add_talker ) {
                     d.actor( false )->i_add_or_drop( new_item, force_equip );
                 } else {
-                    map_add_item( new_item, p );
+                    map_add_item( resolve_map(), new_item, p );
                 }
             }
         }
@@ -220,7 +224,7 @@ void receive_item( const itype_id &item_id, int count, const itype_id &container
         if( add_talker ) {
             d.actor( false )->i_add_or_drop( container, force_equip );
         } else {
-            map_add_item( container, p );
+            map_add_item( resolve_map(), container, p );
         }
         if( add_talker && !suppress_message && d.has_beta && !d.actor( true )->disp_name().empty() ) {
             //~ %1%s is the NPC name, %2$s is an item
@@ -237,6 +241,11 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
 {
     item_group::ItemList new_items;
     new_items = item_group::items_from( group_id, calendar::now( d.world() ) );
+    auto resolve_map = [&d]() -> map & {
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+        return rt->current_map();
+    };
     std::string popup_message;
     for( item &new_item : new_items ) {
         for( const std::string &flag : flags ) {
@@ -248,7 +257,7 @@ void receive_item_group( const item_group_id &group_id, const dialogue &d, bool 
         if( add_talker ) {
             d.actor( false )->i_add_or_drop( new_item, force_equip );
         } else {
-            map_add_item( new_item, p );
+            map_add_item( resolve_map(), new_item, p );
         }
         if( add_talker && !suppress_message && d.has_beta && !d.actor( true )->disp_name().empty() ) {
             if( new_item.count() == 1 ) {

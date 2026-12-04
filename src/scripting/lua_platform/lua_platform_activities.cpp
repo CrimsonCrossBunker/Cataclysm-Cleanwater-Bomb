@@ -37,6 +37,7 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_type.h"
+#include "creature_tracker.h"
 #include "item_location.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_values.h"
@@ -44,6 +45,7 @@
 #include "monster.h"
 #include "npctalk.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "units.h"
 
@@ -129,7 +131,8 @@ sol::table handle_assign_timed(
         return make_game_error_result( state, *error );
     }
     const shared_ptr_fast<Character> character_lifetime =
-        retain_activity_target( *character );
+        retain_activity_target(
+            ctx.current_runtime_generation().world_runtime(), *character );
     if( !character_lifetime ) {
         return make_game_error_result( state, {
             "inactive_character",
@@ -197,8 +200,9 @@ std::optional<sol::table> assign_npc_find_mount_job(
     std::optional<game_handle_error> &error )
 {
     monster *mount = nullptr;
-    if( g != nullptr ) {
-        for( monster &candidate : g->all_monsters() ) {
+    ccb::sim::WorldRuntime *const world = ctx.current_runtime_generation().world_runtime();
+    if( world != nullptr && world->creatures() != nullptr ) {
+        for( monster &candidate : world->creatures()->all_monsters() ) {
             if( worker->can_mount( candidate ) ) {
                 mount = &candidate;
                 break;
@@ -213,8 +217,11 @@ std::optional<sol::table> assign_npc_find_mount_job(
             "no_match", "No mountable creature is available"
         } );
     }
+    const ccb::sim::WorldRuntime *const mount_world =
+        mount->world() != nullptr ? mount->world() : world;
     const shared_ptr_fast<monster> mount_lifetime =
-        g->shared_from( *mount );
+        mount_world != nullptr && mount_world->creatures() != nullptr ?
+        mount_world->creatures()->shared_from( *mount ) : shared_ptr_fast<monster>();
     if( !mount_lifetime ) {
         return make_game_error_result( state, {
             "stale_mount", "The selected mount is no longer active"
@@ -296,7 +303,8 @@ sol::table handle_assign_npc_job(
         return make_game_error_result( state, *error );
     }
     const shared_ptr_fast<npc> worker_lifetime =
-        retain_activity_target( *worker );
+        retain_activity_target(
+            ctx.current_runtime_generation().world_runtime(), *worker );
     if( !worker_lifetime ) {
         return make_game_error_result( state, {
             "inactive_character",
@@ -393,7 +401,8 @@ sol::table handle_drop_nonfavorite_items(
         return make_game_error_result( state, *error );
     }
     const shared_ptr_fast<npc> worker_lifetime =
-        retain_activity_target( *worker );
+        retain_activity_target(
+            ctx.current_runtime_generation().world_runtime(), *worker );
     if( !worker_lifetime ) {
         return make_game_error_result( state, {
             "inactive_character",
@@ -498,7 +507,8 @@ sol::table handle_socialize(
         return make_game_error_result( state, *error );
     }
     const shared_ptr_fast<Character> character_lifetime =
-        retain_activity_target( *character );
+        retain_activity_target(
+            ctx.current_runtime_generation().world_runtime(), *character );
     if( !character_lifetime ) {
         return make_game_error_result( state, {
             "inactive_character",
@@ -565,7 +575,8 @@ sol::table handle_read(
         return make_game_error_result( state, *error );
     }
     const shared_ptr_fast<Character> character_lifetime =
-        retain_activity_target( *character );
+        retain_activity_target(
+            ctx.current_runtime_generation().world_runtime(), *character );
     if( !character_lifetime ) {
         return make_game_error_result( state, {
             "inactive_character",
@@ -670,7 +681,8 @@ sol::table handle_drop_item(
         return make_game_error_result( state, *error );
     }
     const shared_ptr_fast<Character> character_lifetime =
-        retain_activity_target( *character );
+        retain_activity_target(
+            ctx.current_runtime_generation().world_runtime(), *character );
     if( !character_lifetime ) {
         return make_game_error_result( state, {
             "inactive_character",

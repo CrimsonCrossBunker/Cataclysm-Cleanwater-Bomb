@@ -4,6 +4,7 @@
 
 #include "calendar.h"
 #include "cached_options.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -183,8 +184,9 @@ bool confirm_start( Character &who, command &choice )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     const requirement_data &requirements = *sterilization;
     if( !requirements.can_make_with_inventory( &who, who.crafting_inventory(),

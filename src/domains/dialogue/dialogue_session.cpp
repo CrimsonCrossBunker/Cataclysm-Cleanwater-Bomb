@@ -1,8 +1,9 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
@@ -57,13 +58,11 @@ dialogue_start_result dialogue::begin_conversation( const bool radio_contact,
     if( topic_stack.empty() || !mission_dialogue::participants_live( *this ) ) {
         return dialogue_start_result::not_started;
     }
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).begin_dialogue_session( *this );
+    ccb::sim::scripting::domain_script_port( world() ).begin_dialogue_session( *this );
     conversation_active_ = true;
     last_topic_ = topic_stack.back().id;
     const ccb::sim::scripting::DomainHookResult hook =
-        ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_dialogue_hook(
+        ccb::sim::scripting::domain_script_port( world() ).dispatch_native_dialogue_hook(
             "on_dialogue_start", *actor( false ), *actor( true ), last_topic_,
             std::nullopt, by_radio,
             reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
@@ -167,7 +166,8 @@ std::string dialogue::offer_item_to_interlocutor( bool use_item )
         return {};
     }
     Character *donor = mission_dialogue::resolve_dialogue_character( *this );
-    if( donor && donor != &( donor->world() != nullptr ? donor->world()->u() : g->runtime().u() ) &&
+    if( donor && ( donor->world() == nullptr || donor->world()->primary_avatar() == nullptr ||
+                   donor != &donor->world()->u() ) &&
         donor->has_native_player_control() &&
         mission_dialogue::resolve_dialogue_npc( *this ) ) {
         if( !by_radio && queue_remote_request( dialogue_item_offer_request{ use_item } ) ) {
@@ -192,11 +192,9 @@ bool dialogue::advance_conversation( talk_topic next )
     conversation_step_in_progress_ = true;
     topic_prepared_ = false;
     responses_pending_ = false;
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).clear_dialogue_response_callbacks( *this );
+    ccb::sim::scripting::domain_script_port( world() ).clear_dialogue_response_callbacks( *this );
     const ccb::sim::scripting::DomainHookResult hook =
-        ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_dialogue_hook(
+        ccb::sim::scripting::domain_script_port( world() ).dispatch_native_dialogue_hook(
             "on_dialogue_option", *actor( false ), *actor( true ), last_topic_, next.id,
             by_radio, reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
     if( !mission_dialogue::participants_live( *this ) ) {
@@ -239,12 +237,10 @@ void dialogue::finish_conversation()
     remote_request_.reset();
     done = true;
     const on_out_of_scope end_session( [&]() {
-        ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).end_dialogue_session( *this );
+        ccb::sim::scripting::domain_script_port( world() ).end_dialogue_session( *this );
     } );
     if( mission_dialogue::participants_live( *this ) ) {
-        ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_dialogue_hook(
+        ccb::sim::scripting::domain_script_port( world() ).dispatch_native_dialogue_hook(
                     "on_dialogue_end", *actor( false ), *actor( true ), last_topic_, std::nullopt,
                     by_radio, reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
     }
@@ -296,8 +292,7 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
                                    ? d.prepared_challenge()
                                    : string_format( "%s: %s", speaker, d.prepared_challenge() );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( ( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ),                 ccb::protocol::ChoiceSpec::select_one(
+            ccb::sim::ChoiceSession::consume_active( world(), ccb::protocol::ChoiceSpec::select_one(
                     "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
                     prompt, std::move( options ) ) );
         if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
@@ -326,9 +321,12 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
 
     if( uistate.distraction_conversation &&
         !d.actor( true )->has_effect( effect_under_operation, bodypart_str_id::NULL_ID() ) ) {
-        g->cancel_activity_or_ignore_query( distraction_type::talked_to,
-                                            string_format( _( "%s talked to you." ),
-                                                    d.actor( true )->disp_name() ) );
+        ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : d.world();
+        cata_assert( rt != nullptr );
+        ccb::domains::game::cancel_activity_or_ignore_query(
+            *rt, distraction_type::talked_to,
+            string_format( _( "%s talked to you." ),
+                           d.actor( true )->disp_name() ) );
     }
     return avatar_talk_to_result::completed;
 }
@@ -527,8 +525,7 @@ dialogue::dialogue( const dialogue &d )
 
 dialogue::~dialogue() noexcept
 {
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).end_dialogue_session( *this );
+    ccb::sim::scripting::domain_script_port( world() ).end_dialogue_session( *this );
 }
 
 dialogue::dialogue( dialogue &&d ) noexcept
@@ -542,10 +539,8 @@ dialogue &dialogue::operator=( dialogue &&d ) noexcept
         return *this;
     }
 
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).end_dialogue_session( *this );
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).end_dialogue_session( d );
+    ccb::sim::scripting::domain_script_port( world() ).end_dialogue_session( *this );
+    ccb::sim::scripting::domain_script_port( d.world() ).end_dialogue_session( d );
     responses_pending_ = false;
     d.responses_pending_ = false;
     conversation_active_ = false;

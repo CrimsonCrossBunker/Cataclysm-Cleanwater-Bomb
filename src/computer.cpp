@@ -281,7 +281,11 @@ void computer::deserialize( const JsonValue &jv )
             // Backward compatibility code for change made 2025-02-19.
             tripoint_bub_ms temp;
             jo.read( "loc", temp );
-            loc = g->runtime().current_map().get_abs( temp );
+            const map &here = ( jo.world() != nullptr && jo.world()->active_map_context() != nullptr ) ?
+                              jo.world()->current_map() :
+                              // STEP3-LEGACY-WRAPPER
+                              g->runtime().current_map();
+            loc = here.get_abs( temp );
         }
     }
 }

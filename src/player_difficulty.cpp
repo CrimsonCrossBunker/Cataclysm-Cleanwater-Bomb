@@ -12,6 +12,7 @@
 #include "character_martial_arts.h"
 #include "color.h"
 #include "debug.h"
+#include "init.h"
 #include "inventory.h"
 #include "item.h"
 #include "mutation.h"
@@ -36,7 +37,6 @@
 #include "domains/items/item_armor_ops.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const damage_type_id damage_bash( "bash" );
 
 static const itype_id itype_bat( "bat" );
@@ -231,7 +231,7 @@ std::string player_difficulty::format_text_for( OP_level overpowered, float per 
     }
 
     if( per > -9999.9f &&
-        options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "DEBUG_DIFFICULTIES" ) ) {
         output = string_format( "%2f: %s", per, output );
     }
@@ -525,8 +525,8 @@ std::string player_difficulty::difficulty_to_string( const avatar &u )
     std::string combat = get_combat_difficulty( n ).second;
     std::string defense = get_defense_difficulty( n ).second;
 
-    if( options_manager::get_option<bool>( ( u.world() != nullptr ? u.world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SCREEN_READER_MODE" ) ) {
+    if( options_manager::get_option<bool>( u.world() != nullptr ? u.world()->options() :
+                                           DynamicDataLoader::get_instance().options(), "SCREEN_READER_MODE" ) ) {
         //~ Used in new charactor screen
         //~ Put value before label to ensure the screen reader reads the label when the value changes
         return string_format( _( "%s | %s %s, %s %s, %s %s, %s %s, %s %s" ),

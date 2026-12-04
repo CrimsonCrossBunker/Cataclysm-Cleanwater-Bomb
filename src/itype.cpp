@@ -22,6 +22,7 @@
 #include "debug.h"
 #include "game.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "item.h"
 #include "map.h"
 #include "material.h"
@@ -143,8 +144,8 @@ std::string itype::get_item_type_string() const
 
 std::string itype::item_measure_prefix( unsigned int quantity ) const
 {
-    const std::string option = options_manager::get_option<std::string>( (
-            g != nullptr ? g->runtime().options() : nullptr ),  "MEASURE_PREFIX" );
+    const std::string option = options_manager::get_option<std::string>(
+                                   DynamicDataLoader::get_instance().options(), "MEASURE_PREFIX" );
     std::string fmt;
     if( option == "both" ) {
         fmt = "%1$s,%2$d";
@@ -285,7 +286,9 @@ std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms 
 {
     map &here = ( p != nullptr && p->world() != nullptr &&
                   p->world()->active_map_context() != nullptr ) ?
-                p->world()->current_map() : g->runtime().current_map();
+                p->world()->current_map() :
+                // WAVE2-CROSS-SHARD
+                g->runtime().current_map();
     return itype::invoke( p, it, &here, pos );
 }
 
@@ -324,7 +327,9 @@ std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms 
 {
     map &here = ( p != nullptr && p->world() != nullptr &&
                   p->world()->active_map_context() != nullptr ) ?
-                p->world()->current_map() : g->runtime().current_map();
+                p->world()->current_map() :
+                // WAVE2-CROSS-SHARD
+                g->runtime().current_map();
     return itype::invoke( p, it, &here, pos, iuse_name );
 }
 

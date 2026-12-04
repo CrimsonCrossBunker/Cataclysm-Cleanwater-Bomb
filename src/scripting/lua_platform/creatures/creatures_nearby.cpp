@@ -2,7 +2,6 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "character.h"
 #include "player_control.h"
-#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -11,14 +10,15 @@ namespace cata::lua_platform
 
 using namespace creatures_service_detail;
 
-std::size_t detail::count_native_nearby_monsters( const tripoint_abs_ms &origin, const int radius,
+std::size_t detail::count_native_nearby_monsters( const ccb::sim::WorldRuntime *world,
+        const tripoint_abs_ms &origin, const int radius,
         const std::string_view attitude, const std::function<bool( const monster & )> &matches )
 {
     std::size_t count = 0;
-    if( g == nullptr ) {
+    if( world == nullptr || world->creatures() == nullptr ) {
         return count;
     }
-    for( const Creature &creature : g->all_creatures() ) {
+    for( const Creature &creature : world->creatures()->all_creatures() ) {
         const monster *candidate = creature.as_monster();
         if( candidate != nullptr && rl_dist( candidate->pos_abs(), origin ) <= radius &&
             ( attitude == "both" || ( candidate->friendly != 0 ) == ( attitude == "friendly" ) ) &&
@@ -66,16 +66,19 @@ bool nearby_character_attitude_matches(
 
 } // namespace
 
-std::size_t detail::count_native_nearby_characters( const tripoint_abs_ms &origin, const int radius,
+std::size_t detail::count_native_nearby_characters( const ccb::sim::WorldRuntime *world,
+        const tripoint_abs_ms &origin, const int radius,
         const std::string_view attitude, const Character *observer, const bool allow_hallucinations )
 {
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const rt =
+        ( observer != nullptr && observer->world() != nullptr ) ? observer->world() : world;
+    if( rt == nullptr || rt->creatures() == nullptr ) {
         return 0;
     }
     const nearby_character_attitude filter = attitude == "allies" ? nearby_character_attitude::allies :
         attitude == "not_allies" ? nearby_character_attitude::not_allies :
         attitude == "hostile" ? nearby_character_attitude::hostile : nearby_character_attitude::any;
-    return g->get_characters_if( [&]( const Character & candidate ) {
+    return rt->creatures()->get_characters_if( [&]( const Character & candidate ) {
         if( candidate.is_hallucination() && !allow_hallucinations ) {
             return false;
         }
@@ -180,7 +183,8 @@ sol::table count_nearby_characters(
     const tripoint_abs_ms native_origin = nearby_count_origin(
             origin, std::string( api_name ) );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->creatures() == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
@@ -199,7 +203,7 @@ sol::table count_nearby_characters(
             "services.characters.count_nearby requires an observer for attitude filtering" );
     }
 
-    const std::vector<Character *> matches = g->get_characters_if(
+    const std::vector<Character *> matches = rt->creatures()->get_characters_if(
     [&]( const Character & candidate ) {
         if( candidate.is_hallucination() &&
             !options.allow_hallucinations ) {
@@ -377,11 +381,12 @@ sol::table nearby_monsters(
     const std::vector<std::string> ids = read_nearby_monster_ids(
             requested_ids, nearby_monster_filter_kind::type, api_name );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->creatures() == nullptr ) {
         return make_game_error_result( state, { "unavailable", "No active game is available" } );
     }
     sol::table result = state.create_table();
-    for( monster &candidate : g->all_monsters() ) {
+    for( monster &candidate : rt->creatures()->all_monsters() ) {
         const tripoint_abs_ms position = candidate.pos_abs();
         if( position.z() != native_origin.z() ||
             !nearby_monster_id_matches( candidate, ids, nearby_monster_filter_kind::type ) ) {
@@ -397,7 +402,8 @@ sol::table nearby_monsters(
 }
 
 sol::table count_nearby_monsters(
-    sol::this_state lua, const script_tripoint_coord &origin,
+    sol::this_state lua, const ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested_ids,
     const sol::optional<sol::table> &requested_options,
     const nearby_monster_filter_kind kind )
@@ -416,12 +422,12 @@ sol::table count_nearby_monsters(
     const tripoint_abs_ms native_origin =
         nearby_count_origin( origin, api_name );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->creatures() == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
     const std::size_t count = detail::count_native_nearby_monsters(
-                                  native_origin, options.radius, options.attitude,
+                                  world, native_origin, options.radius, options.attitude,
     [&]( const monster & candidate ) {
         return nearby_monster_id_matches( candidate, ids, kind );
     } );
@@ -454,9 +460,14 @@ sol::table character_can_see_location(
     if( observer == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( observer->world() != nullptr &&
-                  observer->world()->active_map_context() != nullptr ) ? observer->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        observer->world() != nullptr ? observer->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     const tripoint_abs_ms absolute(
         requested_position.to_native() );
     if( !here.inbounds( absolute ) ) {
@@ -484,12 +495,17 @@ sol::table nearby_characters(
     if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( player->world() != nullptr &&
-                  player->world()->active_map_context() != nullptr ) ? player->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        player->world() != nullptr ? player->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     std::vector<Character *> characters;
-    if( g != nullptr ) {
-        characters = g->get_characters_if(
+    if( rt->creatures() != nullptr ) {
+        characters = rt->creatures()->get_characters_if(
         [&]( const Character & candidate ) {
             if( candidate.is_dead_state() ||
                 ( !options.include_avatar && candidate.script_actor_kind() == "avatar" ) ||

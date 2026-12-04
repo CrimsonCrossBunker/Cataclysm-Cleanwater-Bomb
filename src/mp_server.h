@@ -16,6 +16,7 @@
 namespace cata_mp
 {
 class event_queue;
+struct world_session;
 
 inline constexpr int default_room_players = 4;
 inline constexpr int maximum_room_players = 32; // Includes the simulation host.
@@ -111,6 +112,7 @@ class host_session
 
 // Current-world owner-thread adapter. Workers keep their explicit session.
 std::shared_ptr<server> get_active_server();
+std::shared_ptr<server> get_active_server( const world_session &session );
 
 } // namespace cata_mp
 

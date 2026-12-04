@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
@@ -8,10 +10,9 @@ namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -42,8 +43,10 @@ static find_empty_neighbors( const map &here, const tripoint_bub_ms &origin )
 
     std::pair < std::array < tripoint_bub_ms, ( 2 * N + 1 )*( 2 * N + 1 ) >, size_t > result;
 
+    ccb::sim::WorldRuntime *const rt = here.world();
+    cata_assert( rt != nullptr );
     for( const tripoint_bub_ms &tmp : here.points_in_radius( origin, r ) ) {
-        if( g->is_empty( tmp ) ) {
+        if( ccb::domains::game::is_empty( *rt, tmp ) ) {
             result.first[result.second++] = tmp;
         }
     }
@@ -271,14 +274,14 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
     z->ammo[att]--;
 
     // if the player can see it
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     if( player_view.sees( here, *z ) ) {
         if( data[att].message.empty() ) {
             add_msg_debug( debugmode::DF_MATTACK, "Invalid ammo message in grenadier special." );
         } else {
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_bad,
-                                      data[att].message, z->name() );
+            ccb::sim::messages::push( rt, m_bad, data[att].message, z->name() );
         }
     }
 
@@ -301,7 +304,7 @@ static int grenade_helper( monster *const z, Creature *const target, const int d
 
     const tripoint_bub_ms where{ empty_neighbors.first[get_random_index( empty_neighbor_count, z->world() )] };
 
-    if( monster *const hack = g->place_critter_at( *mon_type, where ) ) {
+    if( monster *const hack = ccb::domains::game::place_critter_at( *rt, *mon_type, where ) ) {
         hack->make_ally( *z );
     }
     return 1;
@@ -326,8 +329,9 @@ bool mattack::grenadier( monster *const z )
 
     // Only can actively target the player right now. Once we have the ability to grab targets that we aren't
     // actively attacking change this to use that instead.
-    Creature *const target = static_cast<Creature *>(
-                                 &( z->world() != nullptr ? z->world()->player() : g->runtime().player() ) );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Creature *const target = static_cast<Creature *>( &rt->player() );
     if( z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
         return false;
     }
@@ -360,8 +364,9 @@ bool mattack::grenadier_elite( monster *const z )
 
     // Only can actively target the player right now. Once we have the ability to grab targets that we aren't
     // actively attacking change this to use that instead.
-    Creature *const target = static_cast<Creature *>(
-                                 &( z->world() != nullptr ? z->world()->player() : g->runtime().player() ) );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Creature *const target = static_cast<Creature *>( &rt->player() );
     if( z->attitude_to( *target ) == Creature::Attitude::FRIENDLY ) {
         return false;
     }

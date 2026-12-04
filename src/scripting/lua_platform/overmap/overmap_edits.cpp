@@ -28,7 +28,6 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -371,7 +370,8 @@ sol::table edit_overmap(
             validate_overmap_tile_token( token, runtime_generation, world_generation ) ) {
         return make_game_error_result( state, *error );
     }
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const overmap_with_local_coords located =
         omb != nullptr ? omb->get_existing_om_global( token.native_position() )
         : overmap_with_local_coords{};

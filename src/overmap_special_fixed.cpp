@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "basecamp.h"
+#include "cata_assert.h"
 #include "city.h"
 #include "coordinates.h"
 #include "debug.h"
@@ -278,12 +279,13 @@ special_placement_result fixed_overmap_special_data::place(
             om.ter_set( location, tid );
             if( elem.camp_owner.has_value() ) {
                 // This always results in z=0, but pos() doesn't return z-level information...
-                tripoint_abs_omt camp_loc =  {project_combine( om.pos(), location.xy() ), 0};
-                map &here = ( om.world() != nullptr && om.world()->active_map_context() != nullptr ) ?
-                            om.world()->current_map() : g->runtime().current_map();
+                tripoint_abs_omt camp_loc = { project_combine( om.pos(), location.xy() ), 0 };
+                ccb::sim::WorldRuntime *const wr = om.world();
+                cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
+                             wr->overmaps() != nullptr );
+                map &here = wr->current_map();
                 here.add_camp( camp_loc, "faction_camp", false );
-                overmapbuffer &omb = ( om.world() != nullptr && om.world()->overmaps() != nullptr ) ?
-                                     *om.world()->overmaps() : *g->runtime().overmaps();
+                overmapbuffer &omb = *wr->overmaps();
                 std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
                 if( !bcp ) {
                     debugmsg( "Camp placement during special generation failed at %s", camp_loc.to_string() );

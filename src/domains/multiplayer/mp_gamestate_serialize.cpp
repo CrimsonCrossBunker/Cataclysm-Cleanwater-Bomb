@@ -96,7 +96,8 @@ void append_tile_delta( std::string &tile_changes, const std::string &delta )
     }
 }
 
-std::string build_removed_monsters_json( remote_player_session &recipient )
+std::string build_removed_monsters_json( const ccb::sim::WorldRuntime &rt,
+        remote_player_session &recipient )
 {
     // Death-based monster removal (mirrors removed_vehicles, but glitch-proof).
     // A monster is "removed" only if it had a net id last broadcast and is no
@@ -106,9 +107,10 @@ std::string build_removed_monsters_json( remote_player_session &recipient )
     // still alive, never removes it on the client. Replaces the client's old
     // cull-by-absence, which killed live monsters (the woodpecker bug).
     std::unordered_set<uint32_t> mon_alive_now;
-    for( const auto &mon_ptr : g->runtime().creatures()->get_monsters_list() ) {
+    for( const auto &mon_ptr : rt.creatures()->get_monsters_list() ) {
         if( mon_ptr && !mon_ptr->is_dead() ) {
-            if( const uint32_t nid = mp_session().replication.entity_ids.known_id( *mon_ptr ) ) {
+            if( const uint32_t nid = rt.multiplayer_session()->replication.entity_ids.known_id(
+                                         *mon_ptr ) ) {
                 mon_alive_now.insert( nid );
             }
         }
@@ -132,22 +134,23 @@ std::string build_removed_monsters_json( remote_player_session &recipient )
     return removed_monsters_json;
 }
 
-std::string build_all_tile_changes( remote_player_session &recipient, const tripoint_abs_ms &pos,
+std::string build_all_tile_changes( const ccb::sim::WorldRuntime &rt,
+                                    remote_player_session &recipient, const tripoint_abs_ms &pos,
                                     const tripoint_abs_ms &host_pos,
                                     const std::vector<tripoint_abs_ms> &changed_tiles,
                                     const peek_authorization *peek )
 {
     // Scan for tile changes around both the remote player AND the host so that
     // doors/terrain the host interacts with also reach the client.
-    std::string tile_changes = build_tile_changes( recipient, pos, 20 );
+    std::string tile_changes = build_tile_changes( rt, recipient, pos, 20 );
     if( host_pos != pos ) {
-        append_tile_delta( tile_changes, build_tile_changes( recipient, host_pos, 20 ) );
+        append_tile_delta( tile_changes, build_tile_changes( rt, recipient, host_pos, 20 ) );
     }
 
     // Some owned actions touch a different floor without moving the player.
     // Send only those cells, using the normal per-recipient delta cache.
     for( const auto &changed : changed_tiles ) {
-        append_tile_delta( tile_changes, build_tile_changes( recipient, changed, 0 ) );
+        append_tile_delta( tile_changes, build_tile_changes( rt, recipient, changed, 0 ) );
     }
 
     if( peek ) {
@@ -155,7 +158,7 @@ std::string build_all_tile_changes( remote_player_session &recipient, const trip
         const int top = std::min( OVERMAP_HEIGHT, peek->viewpoint.z() + peek->z_range );
         for( int z = bottom; z <= top; ++z ) {
             const tripoint_abs_ms center( peek->viewpoint.xy(), z );
-            append_tile_delta( tile_changes, build_tile_changes( recipient, center, MAX_VIEW_DISTANCE ) );
+            append_tile_delta( tile_changes, build_tile_changes( rt, recipient, center, MAX_VIEW_DISTANCE ) );
         }
     }
     return tile_changes;
@@ -363,7 +366,8 @@ std::string serialize_vehicle_cargo( remote_player_session &recipient, map &vmap
     return cargo_json;
 }
 
-std::string serialize_vehicles_state( remote_player_session &recipient,
+std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
+                                      remote_player_session &recipient,
                                       std::string &removed_vehicles_json )
 {
     // Build vehicle sync payload: position, facing, and velocity for all vehicles
@@ -371,7 +375,7 @@ std::string serialize_vehicles_state( remote_player_session &recipient,
     std::string vehicles_json = "[";
     std::unordered_set<uint32_t> alive_now;
     bool vfirst = true;
-    map &vmap = g->runtime().current_map();
+    map &vmap = rt.current_map();
     for( const wrapped_vehicle &wv : vmap.get_vehicles() ) {
         vehicle *v = wv.v;
         if( !v ) {
@@ -379,7 +383,7 @@ std::string serialize_vehicles_state( remote_player_session &recipient,
         }
         // Assign a stable net ID on first encounter.
         v->ensure_uid();
-        const uint32_t nid = mp_session().replication.entity_ids.assign( *v );
+        const uint32_t nid = rt.multiplayer_session()->replication.entity_ids.assign( *v );
         alive_now.insert( nid );
 
         const tripoint_abs_ms vabs = v->pos_abs();
@@ -498,11 +502,11 @@ std::string take_partner_signals_json( remote_player_session &recipient )
     return s;
 }
 
-std::string build_client_veh_pos_json( const npc &remote )
+std::string build_client_veh_pos_json( const ccb::sim::WorldRuntime &rt, const npc &remote )
 {
     map &here = ( remote.world() != nullptr &&
                   remote.world()->active_map_context() != nullptr ) ? remote.world()->current_map() :
-                g->runtime().current_map();
+                rt.current_map();
     vehicle *target = controlled_vehicle( remote, here );
     if( !target ) {
         return "";
@@ -548,7 +552,8 @@ std::string build_kill_statistics_update( remote_player_session &recipient, cons
     return ",\"kill_tracker\":" + serialized_kills.str();
 }
 
-std::string build_host_fields_json( remote_player_session &recipient, const avatar &host,
+std::string build_host_fields_json( const ccb::sim::WorldRuntime &rt,
+                                    remote_player_session &recipient, const avatar &host,
                                     const tripoint_abs_ms &host_pos )
 {
     const std::string host_male_str = host.identity().male ? "true" : "false";
@@ -599,7 +604,7 @@ std::string build_host_fields_json( remote_player_session &recipient, const avat
            "\"host_activity\":\"" + ( host.mind().activity ? host.mind().activity.id().str() : "" ) + "\","
            "\"host_help_target\":" + wire_quote( activity_help_target( host.mind().activity ) ) + ","
            "\"host_activity_pct\":" + std::to_string(
-               mp_compute_activity_pct( host.mind().activity ) ) + ","
+               mp_compute_activity_pct( rt, host.mind().activity ) ) + ","
            "\"host_activity_moves_total\":" + std::to_string(
                host.mind().activity ? host.mind().activity.moves_total : 0 ) + ","
            "\"host_morale\":" + std::to_string( host.get_morale_level() ) + ","
@@ -612,54 +617,55 @@ std::string build_host_fields_json( remote_player_session &recipient, const avat
 
 } // namespace
 
-std::string serialize_remote_player_state( remote_player_session &recipient,
+std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_runtime,
+        remote_player_session &recipient,
         const std::vector<tripoint_abs_ms> &changed_tiles )
 {
     if( !recipient.connected ) {
         return R"({"type":"state","connected":false})";
     }
 
-    npc *remote = mp_remote_actor( recipient );
+    npc *remote = mp_remote_actor( world_runtime, recipient );
     if( !remote ) {
         return R"({"type":"state","connected":false})";
     }
 
-    const swap_map context( remote_actor_map( recipient, *remote ) );
+    const ccb::sim::WorldRuntime &rt = remote->world() != nullptr ? *remote->world() : world_runtime;
+    const swap_map context( remote_actor_map( rt, recipient, *remote ) );
     const tripoint_bub_ms pos_bub = remote->pos_bub();
     const tripoint_abs_ms pos = remote->pos_abs();
     mp_log( "[cdda-mp] SRP: npc_abs=" + std::to_string( pos.x() ) + "," + std::to_string( pos.y() ) +
             " bub=" + std::to_string( pos_bub.x() ) + "," + std::to_string( pos_bub.y() ) );
-    const ccb::sim::WorldRuntime *const rt = remote->world() != nullptr ? remote->world() :
-            &g->runtime();
-    const avatar &host = rt->u();
+    const avatar &host = rt.u();
     const tripoint_abs_ms host_pos = host.pos_abs();
 
-    const std::string viewport = build_viewport( recipient, pos_bub );
+    const std::string viewport = build_viewport( rt, recipient, pos_bub );
     // Broadcast every monster in the reality bubble the client can see (~84-tile
     // view radius), not just 40 — at 40, host monsters in the 40–84 band weren't
     // sent (the EXCLUDED-NEAR diag) and the client filled the gap with its own
     // divergent local-mapgen monsters.  Must match the client's cull radius in
     // apply_monster_sync.
-    const std::string monsters = build_monster_list( recipient, pos, 84 );
-    const std::string removed_monsters_json = build_removed_monsters_json( recipient );
-    const peek_authorization *peek = active_peek( recipient );
+    const std::string monsters = build_monster_list( rt, recipient, pos, 84 );
+    const std::string removed_monsters_json = build_removed_monsters_json( rt, recipient );
+    const peek_authorization *peek = active_peek( rt, recipient );
     const std::string peek_state = peek ? serialize( *peek ) : "null";
-    const std::string tile_changes = build_all_tile_changes( recipient, pos, host_pos, changed_tiles,
-                                     peek );
+    const std::string tile_changes = build_all_tile_changes( rt, recipient, pos, host_pos,
+        changed_tiles, peek );
 
     // Per-bodypart HP for accurate client sidebar display.
     std::string bp_log;
     const std::string bparts_json = build_bodyparts_json( *remote, &bp_log );
     // Per-turn body-part HP dump — rarely changes, so log only on change.
-    if( bp_log != mp_session().presentation.last_bp ) {
-        mp_session().presentation.last_bp = bp_log;
+    if( bp_log != rt.multiplayer_session()->presentation.last_bp ) {
+        rt.multiplayer_session()->presentation.last_bp = bp_log;
         mp_log( "[cdda-mp] SRP-BP: " + bp_log );
     }
 
-    const std::string host_fields_json = build_host_fields_json( recipient, host, host_pos );
+    const std::string host_fields_json = build_host_fields_json( rt, recipient, host, host_pos );
 
     std::string removed_vehicles_json;
-    const std::string vehicles_json = serialize_vehicles_state( recipient, removed_vehicles_json );
+    const std::string vehicles_json = serialize_vehicles_state( rt, recipient,
+        removed_vehicles_json );
 
     std::ostringstream character_turn;
     JsonOut character_out( character_turn );
@@ -677,10 +683,10 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            "\"self_player\":\"" + recipient.credentials.id.str() + "\","
            "\"host_actor_id\":" + std::to_string( host.getID().get_value() ) + ","
            "\"self_actor_id\":" + std::to_string( remote->getID().get_value() ) + ","
-           "\"players\":" + build_player_roster( recipient ) + ","
+           "\"players\":" + build_player_roster( rt, recipient ) + ","
            "\"missions\":" + missions_state.str() + ","
            "\"radio_contacts\":" + radio_state.str() + ","
-           "\"npcs\":" + build_npc_roster( recipient, *remote ) + ","
+           "\"npcs\":" + build_npc_roster( rt, recipient, *remote ) + ","
            "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::now( rt ) ) ) + ","
            "\"host_name\":\"" + host.identity().name + "\","
            "\"pos\":{\"x\":" + std::to_string( pos.x() ) +
@@ -704,23 +710,30 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            ",\"client_ctrl_veh\":" +
            ( controlled_vehicle( *remote, ( remote->world() != nullptr &&
                                             remote->world()->active_map_context() != nullptr ) ?
-                                          remote->world()->current_map() : g->runtime().current_map() ) ?
-             "true" : "false" ) +
-           build_client_veh_pos_json( *remote ) +
-           ",\"peek\":" + peek_state +
-           ",\"monsters\":" + monsters +
-           ",\"removed_monsters\":" + removed_monsters_json +
-           ",\"tile_changes\":" + tile_changes +
-           ",\"vehicles\":" + vehicles_json +
-           ",\"removed_vehicles\":" + removed_vehicles_json +
-           ",\"message_specs\":" + take_observer_messages( recipient ) +
-           ",\"player_feedback\":" + take_player_feedback( recipient ) +
-           ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
-           ",\"group_fast_forward\":" + ( should_fast_forward() ? std::string( "true" ) :
-                                          std::string( "false" ) ) +
-           ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
-           ",\"sfx\":" + take_sfx_json( recipient ) +
-           ",\"map\":" + viewport + "}";
+                                 remote->world()->current_map() : rt.current_map() ) ?
+    "true" : "false" ) +
+           build_client_veh_pos_json( rt, *remote ) +
+    ",\"peek\":" + peek_state +
+    ",\"monsters\":" + monsters +
+    ",\"removed_monsters\":" + removed_monsters_json +
+    ",\"tile_changes\":" + tile_changes +
+    ",\"vehicles\":" + vehicles_json +
+    ",\"removed_vehicles\":" + removed_vehicles_json +
+    ",\"message_specs\":" + take_observer_messages( recipient ) +
+    ",\"player_feedback\":" + take_player_feedback( recipient ) +
+    ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
+    ",\"group_fast_forward\":" + ( should_fast_forward( rt ) ? std::string( "true" ) :
+                                  std::string( "false" ) ) +
+    ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
+    ",\"sfx\":" + take_sfx_json( recipient ) +
+    ",\"map\":" + viewport + "}";
+}
+
+// STEP3-LEGACY-WRAPPER
+std::string serialize_remote_player_state( remote_player_session &recipient,
+        const std::vector<tripoint_abs_ms> &changed_tiles )
+{
+    return serialize_remote_player_state( g->runtime(), recipient, changed_tiles );
 }
 } // namespace cata_mp
 

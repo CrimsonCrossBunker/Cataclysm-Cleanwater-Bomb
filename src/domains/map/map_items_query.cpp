@@ -58,7 +58,7 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
             for( const tripoint_bub_ms &pt : points_on_zlevel( i ) ) {
                 for( item &it : i_at( pt ) ) {
                     // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                    item_location there( map_cursor( pt ), &it );
+                    item_location there( map_cursor( *this, pt ), &it );
                     recursive_add_contained_items( filter, there );
                     if( filter( it ) ) {
                         ret.emplace( there );
@@ -70,7 +70,7 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
         for( const tripoint_bub_ms &pt : points_on_zlevel( who.posz() ) ) {
             for( item &it : i_at( pt ) ) {
                 // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                item_location there( map_cursor( pt ), &it );
+                item_location there( map_cursor( *this, pt ), &it );
                 recursive_add_contained_items( filter, there );
                 if( filter( it ) ) {
                     ret.emplace( there );
@@ -81,7 +81,7 @@ std::unordered_set<item_location> map::all_items( const std::function<bool( cons
         for( const tripoint_bub_ms &pt : points_in_radius( who.pos_bub(), pickup_range ) ) {
             for( item &it : i_at( pt ) ) {
                 // We always want to recurse even if the top-level item doesn't pass our filter - the contained items still might!
-                item_location there( map_cursor( pt ), &it );
+                item_location there( map_cursor( *this, pt ), &it );
                 recursive_add_contained_items( filter, there );
                 if( filter( it ) ) {
                     ret.emplace( there );
@@ -445,7 +445,7 @@ int ccb::domains::maps::transfer_item_or_charges_impl( map &map_self,  const tri
     const auto result = ccb::domains::maps::_add_item_or_charges( map_self,  pos, std::move( prepared ), copies, overflow, dropper,
         take_source );
     if( placed && context && result.first && !result.first->is_null() ) {
-        *placed = item_location( map_cursor( map_self.get_abs( result.second ) ), result.first );
+        *placed = item_location( map_cursor( map_self, map_self.get_abs( result.second ) ), result.first );
     }
     return handled;
 }
@@ -507,7 +507,7 @@ std::vector<item_location> ccb::domains::maps::get_haulable_items( map &map_self
     target_items.reserve( items.size() );
     for( item &it : items ) {
         if( is_haulable( it ) ) {
-            target_items.emplace_back( map_cursor( pos ), &it );
+            target_items.emplace_back( map_cursor( map_self, pos ), &it );
         }
     }
     return target_items;

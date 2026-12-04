@@ -8,9 +8,10 @@
 #include <unordered_set>
 #include <vector>
 
+#include "cata_assert.h"
 #include "clzones.h"
 #include "debug.h"
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "game_constants.h"
 #include "map_iterator.h"
 #include "overmapbuffer.h"
@@ -29,8 +30,10 @@ static const zone_type_id zone_type_CAMP_STORAGE( "CAMP_STORAGE" );
 void basecamp::reset_camp_workers()
 {
     camp_workers.clear();
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        return;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     for( const auto &elem : omb.get_companion_mission_npcs() ) {
         npc_companion_mission c_mission = elem->get_companion_mission();
         if( c_mission.position == omt_pos && c_mission.role_id == "FACTION_CAMP" ) {
@@ -41,8 +44,8 @@ void basecamp::reset_camp_workers()
 
 void basecamp::add_assignee( character_id id )
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( world() != nullptr && world()->overmaps() != nullptr );
+    overmapbuffer &omb = *world()->overmaps();
     npc_ptr npc_to_add = omb.find_npc( id );
     if( !npc_to_add ) {
         debugmsg( "cant find npc to assign to basecamp, on the overmap_buffer" );
@@ -106,8 +109,8 @@ std::size_t basecamp::exact_worker_count() const noexcept
 
 void basecamp::remove_assignee( character_id id )
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( world() != nullptr && world()->overmaps() != nullptr );
+    overmapbuffer &omb = *world()->overmaps();
     npc_ptr npc_to_remove = omb.find_npc( id );
     if( !npc_to_remove ) {
         debugmsg( "cant find npc to remove from basecamp, on the overmap_buffer" );
@@ -128,18 +131,20 @@ void basecamp::validate_assignees()
             ++iter;
         }
     }
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    for( character_id elem : g->get_follower_list() ) {
-        npc_ptr npc_to_add = omb.find_npc( elem );
-        if( !npc_to_add ) {
-            continue;
-        }
-        if( std::find( assigned_npcs.begin(), assigned_npcs.end(), npc_to_add ) != assigned_npcs.end() ) {
-            continue;
-        } else {
-            if( npc_to_add->assigned_camp && *npc_to_add->assigned_camp == omt_pos ) {
-                assigned_npcs.push_back( npc_to_add );
+    if( world() != nullptr && world()->overmaps() != nullptr ) {
+        overmapbuffer &omb = *world()->overmaps();
+        for( character_id elem : ccb::domains::game::get_follower_list( *world() ) ) {
+            npc_ptr npc_to_add = omb.find_npc( elem );
+            if( !npc_to_add ) {
+                continue;
+            }
+            if( std::find( assigned_npcs.begin(), assigned_npcs.end(),
+                           npc_to_add ) != assigned_npcs.end() ) {
+                continue;
+            } else {
+                if( npc_to_add->assigned_camp && *npc_to_add->assigned_camp == omt_pos ) {
+                    assigned_npcs.push_back( npc_to_add );
+                }
             }
         }
     }
@@ -239,7 +244,9 @@ std::list<item> basecamp::use_charges( const itype_id &fake_id, int &quantity )
 
 void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
 {
-    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    cata_assert( rt != nullptr && rt->zones() != nullptr );
+    zone_manager &mgr = *rt->zones();
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
@@ -280,11 +287,13 @@ void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
 void basecamp::form_crafting_inventory( map &target_map )
 {
     _inv.clear();
-    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
-    if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
-        mgr.cache_vzones();
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : target_map.world();
+    if( rt != nullptr && rt->zones() != nullptr ) {
+        zone_manager &mgr = *rt->zones();
+        map &here = rt->active_map_context() != nullptr ? rt->current_map() : target_map;
+        if( ccb::domains::maps::check_vehicle_zones( here, here.get_abs_sub().z() ) ) {
+            mgr.cache_vzones();
+        }
     }
     if( !src_set.empty() ) {
         _inv.form_from_zone( target_map, src_set, nullptr );
@@ -362,16 +371,16 @@ void basecamp::form_crafting_inventory( map &target_map )
 
 map &basecamp::get_camp_map()
 {
+    cata_assert( world() != nullptr );
     if( by_radio ) {
         if( !camp_map.map_ ) {
             camp_map.map_ = std::make_unique<map>();
-            camp_map.map_->bind_world( world() ? world() : &g->runtime() );
+            camp_map.map_->bind_world( world() );
             camp_map.map_->load( project_to<coords::sm>( omt_pos ) - point( 5, 5 ), false );
         }
         return *camp_map.map_;
     }
-    return ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-           world()->current_map() : g->runtime().current_map();
+    return world()->current_map();
 }
 
 void basecamp::unload_camp_map()

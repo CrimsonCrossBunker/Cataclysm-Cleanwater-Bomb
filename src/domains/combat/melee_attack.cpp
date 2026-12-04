@@ -109,10 +109,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -325,9 +322,9 @@ bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int for
 
 bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, const int move_cost )
 {
-    auto *rt = char_self.world() ? char_self.world() : ( g ? &g->runtime() : nullptr );
+    auto *rt = char_self.world();
     const time_point now = calendar::now( rt );
-    if( !rt || &char_self != &rt->player() || move_cost <= 300 ||
+    if( !rt || rt->primary_character() != &char_self || move_cost <= 300 ||
         now <= char_self.mind().melee_warning_turn ) {
         return true;
     }
@@ -363,10 +360,9 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
     sfx::generate_melee_sound( cur_weap, char_self.pos_bub(), t.pos_bub(), false, false );
     const ma_technique miss_recovery =
         char_self.progression().martial_arts_data->get_miss_recovery( char_self );
-    Character &player_character = ( char_self.world() != nullptr ? char_self.world()->player() :
-                                    g->runtime().player() );
-    const ccb::sim::WorldRuntime *const w = player_character.world();
-    if( &char_self == &player_character ) {
+    Character *const player_character = char_self.world() != nullptr ? char_self.world()->primary_character() : nullptr;
+    const ccb::sim::WorldRuntime *const w = char_self.world();
+    if( &char_self == player_character ) {
         if( ccb::sim::random::chance( w,  2 ) ) {
             const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
             if( !reason_for_miss.empty() ) {
@@ -382,7 +378,7 @@ void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_loca
         } else {
             ccb::sim::messages::push( w, _( "You miss." ) );
         }
-    } else if( player_character.sees( here, char_self ) ) {
+    } else if( player_character != nullptr && player_character->sees( here, char_self ) ) {
         if( miss_recovery.id != tec_none ) {
             char_self.add_msg_if_npc( miss_recovery.npc_message.translated(), t.disp_name() );
         } else if( stumble_pen >= 60 ) {
@@ -455,9 +451,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
     commit.kind = ccb::sim::combat::CombatKind::melee;
     commit.critical = hit_roll.critical;
     melee::melee_stats.hit_count += 1;
-    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
-                                    g->runtime().player() );
-    const bool seen = player_character.sees( here, t );
+    Character *const player_character = here.world() != nullptr ? here.world()->primary_character() : nullptr;
+    const bool seen = player_character != nullptr && player_character->sees( here, t );
     if( hit_roll.critical ) {
         melee::melee_stats.actual_crit_count += 1;
     }
@@ -516,7 +511,8 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
     if( ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
         !char_self.progression().martial_arts_data->knows_selected_style() ) {
         const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
-        if( ccb::sim::random::chance( player_character.world(),
+        if( ccb::sim::random::chance( player_character != nullptr ? player_character->world() :
+                                      char_self.world(),
                                       ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
             const ccb::sim::WorldRuntime *const rt = char_self.world();
             const bool ctrl = rt && rt->controls() ? rt->controls()->controlled( char_self )
@@ -556,7 +552,7 @@ ccb::sim::combat::DamageCommit resolve_melee_hit(
             melee_train( char_self, 5, std::min( 10, skill_training_cap ), skill_training_cap, cur_weap,
                          vector_id );
         }
-        if( seen || player_character.sees( here, t ) ) {
+        if( seen || ( player_character != nullptr && player_character->sees( here, t ) ) ) {
             std::string message = melee_message( technique, char_self, dealt_dam );
             player_hit_message( &char_self, message, t, commit.dealt_damage, hit_roll.critical,
                                 technique.id != tec_none, dealt_dam.wp_hit );
@@ -621,8 +617,7 @@ void finalize_melee_attack_costs_and_events(
         ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 
-    ccb::sim::scripting::domain_script_port(
-        char_self.world() ? char_self.world() : ( g ? &g->runtime() : nullptr ) ).dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
     "on_creature_melee_attacked", {
         { "attacker", static_cast<const Character *>( &char_self ) },
         { "target", static_cast<const Creature *>( &t ) },
@@ -750,20 +745,22 @@ int Creature::emit_character_melee_attack_event( Character &, const itype_id &, 
 int monster::emit_character_melee_attack_event( Character &attacker, const itype_id &weapon,
         const bool hits )
 {
-    cata::event e = cata::event::make<event_type::character_melee_attacks_monster>(
-                        attacker.getID(), weapon, hits, type->id );
-    auto *bus = world() && world()->events() ? world()->events() : g->runtime().events();
-    bus->send_with_talker( &attacker, this, e );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        cata::event e = cata::event::make<event_type::character_melee_attacks_monster>(
+                            attacker.getID(), weapon, hits, type->id );
+        world()->events()->send_with_talker( &attacker, this, e );
+    }
     return type->melee_training_cap;
 }
 
 int Character::emit_character_melee_attack_event( Character &attacker, const itype_id &weapon,
         const bool hits )
 {
-    cata::event e = cata::event::make<event_type::character_melee_attacks_character>(
-                        attacker.getID(), weapon, hits, getID(), get_name() );
-    auto *bus = world() && world()->events() ? world()->events() : g->runtime().events();
-    bus->send_with_talker( &attacker, this, e );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        cata::event e = cata::event::make<event_type::character_melee_attacks_character>(
+                            attacker.getID(), weapon, hits, getID(), get_name() );
+        world()->events()->send_with_talker( &attacker, this, e );
+    }
     return MAX_SKILL;
 }
 

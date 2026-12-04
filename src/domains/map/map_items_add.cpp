@@ -4,7 +4,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 static const itype_id itype_salt_water( "salt_water" );
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
@@ -398,8 +397,7 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
         tripoint_abs_sm const loc( abs_sub.x() + p.x() / SEEX, abs_sub.y() + p.y() / SEEY, p.z() );
         indices_.submaps_with_active_items_dirty.insert( loc );
 
-        ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                           ( g != nullptr ? &g->runtime() : nullptr );
+        ccb::sim::WorldRuntime *const rt = world();
         map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
 
         if( primary != nullptr && this != primary && primary->inbounds( loc ) ) {
@@ -414,8 +412,7 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 // NOLINTNEXTLINE(readability-make-member-function-const)
 item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_ms &p )
 {
-    weather_manager &weather = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                    g->runtime() ).weather() );
+    weather_manager *const weather = map_self.world() != nullptr ? map_self.world()->weather() : nullptr;
     const tripoint_abs_ms abs_p = map_self.get_abs( p );
     const bool managed_source = finite_water::manages_liquid_source( abs_p );
     ter_t source_terrain = map_self.ter( p ).obj();
@@ -433,8 +430,11 @@ item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_m
     if( infinite ) {
         item ret( source_terrain.liquid_source_item_id, calendar::now( map_self.world() ),
                   item::INFINITE_CHARGES );
-        ccb::domains::items::set_item_temperature( ret,  std::max( weather.get_temperature( p ),
-                units::from_celsius( source_terrain.liquid_source_min_temp ) ) );
+        const units::temperature temp = weather != nullptr ?
+                                        std::max( weather->get_temperature( p ),
+                                                  units::from_celsius( source_terrain.liquid_source_min_temp ) ) :
+                                        units::from_celsius( source_terrain.liquid_source_min_temp );
+        ccb::domains::items::set_item_temperature( ret, temp );
         return ret;
     }
     return item();

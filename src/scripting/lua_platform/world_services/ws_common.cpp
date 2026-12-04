@@ -34,14 +34,16 @@ void require_game_id(
     }
 }
 
-map &require_active_map( const std::string_view api_name )
+map &require_active_map(
+    ccb::sim::WorldRuntime *world,
+    const std::string_view api_name )
 {
-    if( g == nullptr ) {
+    if( world == nullptr ) {
         throw std::runtime_error(
             std::string( api_name ) +
             " requires an active game" );
     }
-    return g->runtime().current_map();
+    return world->current_map();
 }
 
 tripoint_abs_ms require_absolute_ms(

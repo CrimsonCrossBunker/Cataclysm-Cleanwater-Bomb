@@ -20,6 +20,7 @@
 #include "dialogue.h"
 #include "effect.h"
 #include "faction.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "itype.h"
 #include "json.h"
@@ -115,8 +116,12 @@ void load_monster_special_attacks( monster &mon, const JsonObject &data, const m
                 if( ptimeout >= 0 ) {
                     entry.cooldown = ptimeout;
                 } else {
+                    ccb::sim::WorldRuntime *const world = mon.world();
                     dialogue d( talker::create( &mon ),
-                                talker::create( mon.world() != nullptr ? mon.world()->u() : g->runtime().u() ) );
+                                ( world != nullptr && world->primary_avatar() != nullptr ) ?
+                                talker::create( world->primary_avatar() ) :
+                                std::make_unique<talker>() );
+                    d.bind_world( world );
                     entry.cooldown = type->special_attacks.at( aname )->cooldown.evaluate( d );
                     entry.enabled = false;
                 }
@@ -140,9 +145,13 @@ void load_monster_special_attacks( monster &mon, const JsonObject &data, const m
         const std::string &aname = sa.first;
         if( special_attacks.find( aname ) == special_attacks.end() ) {
             auto &entry = special_attacks[aname];
+            ccb::sim::WorldRuntime *const world = mon.world();
             dialogue d( talker::create( &mon ),
-                        talker::create( mon.world() != nullptr ? mon.world()->u() : g->runtime().u() ) );
-            entry.cooldown = ccb::sim::random::range( mon.world(),  0, sa.second->cooldown.evaluate( d ) );
+                        ( world != nullptr && world->primary_avatar() != nullptr ) ?
+                        talker::create( world->primary_avatar() ) :
+                        std::make_unique<talker>() );
+            d.bind_world( world );
+            entry.cooldown = ccb::sim::random::range( world, 0, sa.second->cooldown.evaluate( d ) );
         }
     }
 }
@@ -191,27 +200,33 @@ void load_monster_pet_equipment( monster &mon, const JsonObject &data )
 
 void monster::load( const JsonObject &data )
 {
+    if( world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( world() );
+    } else if( world() == nullptr && data.world() != nullptr ) {
+        bind_world( data.world() );
+    }
     Creature::load( data );
 
     int64_t loaded_uid = 0;
     if( data.read( "uid", loaded_uid ) ) {
         uid_.deserialize( loaded_uid );
-        if( g ) {
-            g->observe_monster_uid( uid_.get_value() );
+        if( world() != nullptr ) {
+            ccb::domains::game::observe_monster_uid( *world(), uid_.get_value() );
         }
     }
 
     // TEMPORARY until 0.G
     if( !data.has_member( "location" ) ) {
-        const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                          world()->current_map() : g->runtime().current_map();
-        set_pos_abs_only( here.get_abs( ccb::internal::savegame_split::read_legacy_creature_pos(
-                                            data ) ) );
+        const tripoint_bub_ms legacy_pos = ccb::internal::savegame_split::read_legacy_creature_pos( data );
         tripoint_bub_ms wand;
         data.read( "wandx", wand.x() );
         data.read( "wandy", wand.y() );
         data.read( "wandz", wand.z() );
-        wander_pos = here.get_abs( wand );
+        if( world() != nullptr && world()->active_map_context() != nullptr ) {
+            const map &here = world()->current_map();
+            set_pos_abs_only( here.get_abs( legacy_pos ) );
+            wander_pos = here.get_abs( wand );
+        }
         tripoint_rel_ms destination;
         data.read( "destination", destination );
         if( destination != tripoint_rel_ms::zero ) {
@@ -449,6 +464,11 @@ void Creature::store( JsonOut &jsout ) const
 void Creature::load( const JsonObject &jsin )
 {
     jsin.allow_omitted_members();
+    if( world() != nullptr && jsin.world() == nullptr ) {
+        jsin.bind_world( world() );
+    } else if( world() == nullptr && jsin.world() != nullptr ) {
+        bind_world( jsin.world() );
+    }
     jsin.read( "location", location );
     jsin.read( "moves", moves );
     jsin.read( "pain", pain );
@@ -489,13 +509,13 @@ void Creature::load( const JsonObject &jsin )
     // u/npc variables
     jsin.read( "values", values );
     // potentially migrate some values
-    for( std::pair<std::string, std::string> migration : ( *( world() != nullptr &&
-            world()->global_vars() != nullptr ? world()->global_vars() :
-            g->runtime().global_vars() ) ).migrations ) {
-        if( values.count( migration.first ) != 0 ) {
-            auto extracted = values.extract( migration.first );
-            extracted.key() = migration.second;
-            values.insert( std::move( extracted ) );
+    if( world() != nullptr && world()->global_vars() != nullptr ) {
+        for( std::pair<std::string, std::string> migration : world()->global_vars()->migrations ) {
+            if( values.count( migration.first ) != 0 ) {
+                auto extracted = values.extract( migration.first );
+                extracted.key() = migration.second;
+                values.insert( std::move( extracted ) );
+            }
         }
     }
 

@@ -9,6 +9,11 @@
 
 class Character;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 constexpr int CHARACTER_CREATOR_LEGACY_STAT_MAX = 14;
 
 enum class point_pool_error : int {
@@ -52,7 +57,8 @@ bool character_creation_trait_limit_allows( int selected_points, int added_point
 namespace ccb::domains::character
 {
 bool &chargen_outfit_gender();
-bool chargen_cities_enabled();
+bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world );
+bool chargen_cities_enabled(); // STEP3-LEGACY-WRAPPER
 } // namespace ccb::domains::character
 
 #endif // CATA_SRC_DOMAINS_CHARACTER_CHAR_CHARGEN_OPS_H

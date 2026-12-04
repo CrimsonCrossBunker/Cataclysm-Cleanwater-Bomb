@@ -16,7 +16,6 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
-#include "game.h"
 #include "item_location.h"
 #include "itype.h"
 #include "map.h"
@@ -70,40 +69,41 @@ Character *fail_ptr( std::string &err, const char *msg )
     return nullptr;
 }
 
-Character *resolve_actor( actor_handle actor, std::string &err )
+Character *resolve_actor( sim::WorldRuntime &runtime, actor_handle actor, std::string &err )
 {
-    if( !g || !actor.is_valid() || actor.value > std::numeric_limits<int>::max() ) {
-        return fail_ptr( err, g ? "Invalid actor handle" : "Game instance unavailable" );
+    if( !actor.is_valid() || actor.value > std::numeric_limits<int>::max() ) {
+        return fail_ptr( err, "Invalid actor handle" );
     }
     const character_id cid( static_cast<int>( actor.value ) );
     if( !cid.is_valid() ) {
         return fail_ptr( err, "Invalid character id" );
     }
-    avatar &you = g->runtime().u();
+    avatar &you = runtime.u();
     if( you.getID() == cid ) {
         return you.is_dead_state() ? fail_ptr( err, "Actor is dead" ) : &you;
     }
-    const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
+    const shared_ptr_fast<npc> guy = runtime.overmaps()->find_npc( cid );
     return ( guy && !guy->is_dead_state() ) ? guy.get() : fail_ptr( err, "Actor not found" );
 }
 
-std::optional<world_coord> get_actor_pos( actor_handle actor )
+std::optional<world_coord> get_actor_pos( sim::WorldRuntime &runtime, actor_handle actor )
 {
     std::string ignored;
-    const Character *who = resolve_actor( actor, ignored );
+    const Character *who = resolve_actor( runtime, actor, ignored );
     return who ? std::optional<world_coord>( to_wc( who->pos_abs() ) ) : std::nullopt;
 }
 
-bool resolve_target( actor_handle actor, const world_coord &target, Character *&who,
-                     tripoint_bub_ms &bub, std::string &err, bool require_adjacent = false )
+bool resolve_target( sim::WorldRuntime &runtime, actor_handle actor, const world_coord &target,
+                     Character *&who, tripoint_bub_ms &bub, std::string &err,
+                     bool require_adjacent = false )
 {
-    who = resolve_actor( actor, err );
+    who = resolve_actor( runtime, actor, err );
     if( !who ) {
         return false;
     }
     map &here = ( who->world() != nullptr &&
                   who->world()->active_map_context() != nullptr ) ? who->world()->current_map() :
-                g->runtime().current_map();
+                runtime.current_map();
     bub = here.get_bub( tripoint_abs_ms( target.x, target.y, target.z ) );
     if( !here.inbounds( bub ) ) {
         return fail( err, "Target tile is out of bounds" );
@@ -119,16 +119,17 @@ int total_hp( const Creature &target )
     }
     return std::max( 0, target.get_hp() );
 }
-Creature *resolve_entity( const entity_ref &h, shared_ptr_fast<monster> &keep_mon )
+Creature *resolve_entity( sim::WorldRuntime &runtime, const entity_ref &h,
+                          shared_ptr_fast<monster> &keep_mon )
 {
     if( const std::optional<int> cid = h.as_character_id() ) {
         std::string ignored;
-        return resolve_actor( actor_handle{ static_cast<std::int64_t>( *cid ) }, ignored );
+        return resolve_actor( runtime, actor_handle{ static_cast<std::int64_t>( *cid ) }, ignored );
     }
     if( const std::optional<std::uint64_t> mon_uid = h.as_monster_uid();
         mon_uid.has_value() &&
         *mon_uid <= static_cast<std::uint64_t>( std::numeric_limits<int64_t>::max() ) ) {
-        keep_mon = ( *g->runtime().creatures() ).find_by_uid( static_cast<int64_t>( *mon_uid ) );
+        keep_mon = ( *runtime.creatures() ).find_by_uid( static_cast<int64_t>( *mon_uid ) );
         return keep_mon.get();
     }
     return nullptr;
@@ -143,13 +144,14 @@ struct pre_resolved_damage {
 class live_body_adapter final : public sim::body::creature_body_iface
 {
     public:
+        explicit live_body_adapter( sim::WorldRuntime &runtime ) : runtime_( runtime ) {}
         void record_native_damage( pre_resolved_damage hit ) {
             pending_ = std::move( hit );
         }
         std::vector<sim::body::body_part_state> read_parts( entity_ref target ) const override {
             std::vector<sim::body::body_part_state> out;
             shared_ptr_fast<monster> keep_mon;
-            Creature *c = resolve_entity( target, keep_mon );
+            Creature *c = resolve_entity( runtime_, target, keep_mon );
             if( const Character *ch = c ? c->as_character() : nullptr ) {
                 return ch->body_state().read_sim_parts( *ch );
             } else if( c != nullptr ) {
@@ -166,7 +168,7 @@ class live_body_adapter final : public sim::body::creature_body_iface
             }
             damage_application_result res;
             shared_ptr_fast<monster> keep_mon;
-            Creature *c = resolve_entity( target, keep_mon );
+            Creature *c = resolve_entity( runtime_, target, keep_mon );
             if( !c || raw_damage <= 0 ) {
                 res.target_found = ( c != nullptr );
                 return res;
@@ -179,7 +181,7 @@ class live_body_adapter final : public sim::body::creature_body_iface
             c->apply_damage( nullptr, bp, raw_damage );
             map &here = ( c->world() != nullptr &&
                           c->world()->active_map_context() != nullptr ) ? c->world()->current_map() :
-                        g->runtime().current_map();
+                        runtime_.current_map();
             c->check_dead_state( &here );
             res.total_damage_applied = std::max( 0, hp_before - total_hp( *c ) );
             res.target_killed = c->is_dead_state();
@@ -188,6 +190,7 @@ class live_body_adapter final : public sim::body::creature_body_iface
         }
 
     private:
+        sim::WorldRuntime &runtime_;
         std::optional<pre_resolved_damage> pending_;
 };
 
@@ -263,7 +266,7 @@ class live_map_adapter final : public sim::map_ops::map_world_iface
         explicit live_map_adapter( const live_adapter_base &base ) : base_( base ) {}
 
         std::optional<world_coord> actor_pos( actor_handle actor ) const override {
-            return get_actor_pos( actor );
+            return get_actor_pos( base_.runtime, actor );
         }
 
         bool move_actor_rel( actor_handle actor, int dx, int dy, int dz, world_coord &out_pos,
@@ -277,7 +280,7 @@ class live_map_adapter final : public sim::map_ops::map_world_iface
             if( !base_.apply( actor, std::move( walk ), err ) ) {
                 return false;
             }
-            if( const std::optional<world_coord> pos = get_actor_pos( actor ) ) {
+            if( const std::optional<world_coord> pos = get_actor_pos( base_.runtime, actor ) ) {
                 out_pos = *pos;
             }
             return true;
@@ -298,7 +301,7 @@ class live_item_adapter final : public sim::items::item_world_iface
         explicit live_item_adapter( const live_adapter_base &base ) : base_( base ) {}
 
         std::optional<world_coord> actor_pos( actor_handle actor ) const override {
-            return get_actor_pos( actor );
+            return get_actor_pos( base_.runtime, actor );
         }
 
         bool pickup_item( actor_handle actor, const world_coord &source, const std::string &item_id,
@@ -353,7 +356,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             : body_( body ), base_( base ) {}
 
         std::optional<world_coord> actor_pos( actor_handle actor ) const override {
-            return get_actor_pos( actor );
+            return get_actor_pos( base_.runtime, actor );
         }
 
         attack_resolution_info resolve_melee( actor_handle actor, const world_coord &target,
@@ -361,11 +364,11 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             attack_resolution_info info;
             Character *who = nullptr;
             tripoint_bub_ms bub;
-            if( !resolve_target( actor, target, who, bub, info.failure_reason ) ) {
+            if( !resolve_target( base_.runtime, actor, target, who, bub, info.failure_reason ) ) {
                 return info;
             }
-            Creature *victim = ( *g->runtime().creatures() ).creature_at( bub, true );
-            shared_ptr_fast<monster> keep_mon = pin_at_monster( victim );
+            Creature *victim = ( *base_.runtime.creatures() ).creature_at( bub, true );
+            shared_ptr_fast<monster> keep_mon = pin_at_monster( base_.runtime, victim );
             const int hp_before = victim ? total_hp( *victim ) : 0;
             protocol::MeleeAttackCmd melee;
             melee.action = protocol::MeleeActionKind::strike;
@@ -385,11 +388,11 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             attack_resolution_info info;
             Character *who = nullptr;
             tripoint_bub_ms bub;
-            if( !resolve_target( actor, target, who, bub, info.failure_reason ) ) {
+            if( !resolve_target( base_.runtime, actor, target, who, bub, info.failure_reason ) ) {
                 return info;
             }
-            Creature *victim = ( *g->runtime().creatures() ).creature_at( bub, true );
-            shared_ptr_fast<monster> keep_mon = pin_at_monster( victim );
+            Creature *victim = ( *base_.runtime.creatures() ).creature_at( bub, true );
+            shared_ptr_fast<monster> keep_mon = pin_at_monster( base_.runtime, victim );
             const int hp_before = victim ? total_hp( *victim ) : 0;
             protocol::FirearmActionCmd fire;
             fire.action = "fire_simple";
@@ -409,11 +412,11 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             attack_resolution_info info;
             Character *who = nullptr;
             tripoint_bub_ms bub;
-            if( !resolve_target( actor, target, who, bub, info.failure_reason ) ) {
+            if( !resolve_target( base_.runtime, actor, target, who, bub, info.failure_reason ) ) {
                 return info;
             }
-            Creature *victim = ( *g->runtime().creatures() ).creature_at( bub, true );
-            shared_ptr_fast<monster> keep_mon = pin_at_monster( victim );
+            Creature *victim = ( *base_.runtime.creatures() ).creature_at( bub, true );
+            shared_ptr_fast<monster> keep_mon = pin_at_monster( base_.runtime, victim );
             const int hp_before = victim ? total_hp( *victim ) : 0;
             protocol::ThrowCmd thr;
             thr.origin = to_wc( who->pos_abs() );
@@ -429,9 +432,9 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
         }
 
     private:
-        static shared_ptr_fast<monster> pin_at_monster( Creature *c ) {
+        static shared_ptr_fast<monster> pin_at_monster( sim::WorldRuntime &runtime, Creature *c ) {
             if( const std::optional<std::uint64_t> uid = c ? c->ensure_monster_uid() : std::nullopt ) {
-                return ( *g->runtime().creatures() ).find_by_uid( static_cast<int64_t>( *uid ) );
+                return ( *runtime.creatures() ).find_by_uid( static_cast<int64_t>( *uid ) );
             }
             return nullptr;
         }
@@ -447,7 +450,7 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
         std::vector<protocol::craft_recipe_view> list_recipes( actor_handle actor ) const override {
             std::vector<protocol::craft_recipe_view> out;
             std::string ignored;
-            const Character *who = resolve_actor( actor, ignored );
+            const Character *who = resolve_actor( base_.runtime, actor, ignored );
             if( !who ) {
                 return out;
             }
@@ -476,18 +479,22 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
 class live_dialogue_adapter final : public sim::creatures::dialogue_world_iface
 {
     public:
+        explicit live_dialogue_adapter( sim::WorldRuntime &runtime ) : runtime_( runtime ) {}
         std::optional<protocol::dialogue_view_model> advance_dialogue(
             actor_handle actor, std::uint64_t session_id, int response_index, std::string &err ) override {
-            Character *who = resolve_actor( actor, err );
+            Character *who = resolve_actor( runtime_, actor, err );
             if( !who ) {
                 return std::nullopt;
             }
             if( session_id == 0 ) {
                 return shared_live_dialogue_sessions().start_dialogue_nearest(
-                           *who, response_index > 0 ? static_cast<std::int64_t>( response_index ) : 0, err );
+                           &runtime_, *who, response_index > 0 ? static_cast<std::int64_t>( response_index ) : 0, err );
             }
             return shared_live_dialogue_sessions().advance_dialogue( session_id, response_index, err );
         }
+
+    private:
+        sim::WorldRuntime &runtime_;
 };
 
 } // namespace
@@ -498,29 +505,15 @@ dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
                                     sim::CommandDispatcher &commands,
                                     choice_resolver_fn choice_resolver )
 {
-    live_body_adapter body;
+    live_body_adapter body( runtime );
     const live_adapter_base base{ runtime, commands, std::move( choice_resolver ) };
     live_item_adapter items( base );
     live_combat_adapter combat( body, base );
     live_map_adapter map_ops( base );
     live_craft_adapter crafting( base );
-    live_dialogue_adapter dialogue;
+    live_dialogue_adapter dialogue( runtime );
     router_deps deps{ items, combat, body, map_ops, crafting, dialogue, prompts };
     return dispatch_play( cmd, deps );
-}
-
-dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
-                                    sim::prompt_queue &prompts,
-                                    choice_resolver_fn choice_resolver )
-{
-    if( g == nullptr ) {
-        dispatch_result out;
-        out.status = core::status::failure( core::status_code::precondition_failed,
-                                            "Game instance unavailable" );
-        return out;
-    }
-    sim::WorldRuntime &rt = g->runtime();
-    return dispatch_live_play( cmd, prompts, rt, rt.commands(), std::move( choice_resolver ) );
 }
 
 } // namespace ccb::session

@@ -1,19 +1,19 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -35,9 +35,11 @@ static const mtype_id mon_zombie_gasbag_impaler( "mon_zombie_gasbag_impaler" );
 bool mattack::upgrade( monster *z )
 {
     const map &here = target_map( z );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr && rt->player_view() != nullptr );
 
     std::vector<monster *> targets;
-    for( monster &zed : g->all_monsters() ) {
+    for( monster &zed : rt->creatures()->all_monsters() ) {
         // Check this first because it is a relatively cheap check
         if( zed.can_upgrade() ) {
             // Then do the more expensive ones
@@ -59,37 +61,36 @@ bool mattack::upgrade( monster *z )
     // Takes one turn
     z->mod_moves( -z->type->speed );
 
-    monster *target = random_entry( ( target != nullptr ? target->world() : nullptr ),  targets );
+    monster *target = random_entry( rt, targets );
 
     std::string old_name = target->name();
-    viewer &player_view = ( z->world() != nullptr &&
-                            z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    viewer &player_view = *rt->player_view();
     const bool could_see = player_view.sees( here, *target );
     target->hasten_upgrade();
     target->try_upgrade( false );
     const bool can_see = player_view.sees( here, *target );
     if( player_view.sees( here, *z ) ) {
         if( could_see ) {
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
-                     //~ %1$s is the name of the zombie upgrading the other, %2$s is the zombie being upgraded.
-                     _( "You feel a sudden, intense burst of energy in the air between the %1$s and the %2$s." ),
-                     z->name(), old_name );
+            ccb::sim::messages::push( rt, m_warning,
+                                      //~ %1$s is the name of the zombie upgrading the other, %2$s is the zombie being upgraded.
+                                      _( "You feel a sudden, intense burst of energy in the air between the %1$s and the %2$s." ),
+                                      z->name(), old_name );
         } else {
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+            ccb::sim::messages::push( rt, m_warning,
                                       _( "You feel a sudden, intense burst of energy from the %s." ), z->name() );
         }
     }
     if( target->name() != old_name ) {
         if( could_see && can_see ) {
             //~ %1$s is the pre-upgrade monster, %2$s is the post-upgrade monster.
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+            ccb::sim::messages::push( rt, m_warning,
                                       _( "The %1$s becomes a %2$s!" ), old_name,
                                       target->name() );
         } else if( could_see ) {
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+            ccb::sim::messages::push( rt, m_warning,
                                       _( "The %s vanishes!" ), old_name );
         } else if( can_see ) {
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),  m_warning,
+            ccb::sim::messages::push( rt, m_warning,
                                       _( "A %s appears!" ), target->name() );
         }
     }
@@ -107,8 +108,9 @@ bool mattack::breathe( monster *z )
     int spawn_radius = old_breather_type ? 3 : 2;
 
     bool able = z->type->id == hub_type;
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     if( !able ) {
         for( const tripoint_bub_ms &dest : target_map( z ).points_in_radius( z->pos_bub(),
                 spawn_radius ) ) {
@@ -123,7 +125,8 @@ bool mattack::breathe( monster *z )
         return true;
     }
 
-    if( monster *const spawned = g->place_critter_around( breather_type, z->pos_bub(), 1 ) ) {
+    if( monster *const spawned = ccb::domains::game::place_critter_around( *rt, breather_type,
+                                 z->pos_bub(), 1 ) ) {
         spawned->reset_special( "BREATHE" );
         spawned->make_ally( *z );
     }
@@ -134,13 +137,15 @@ bool mattack::breathe( monster *z )
 bool mattack::brandish( monster *z )
 {
     const map &here = target_map( z );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
 
     if( z->friendly ) {
         // TODO: handle friendly monsters
         return false;
     }
     // Only brandish if we can see you!
-    if( !z->sees( here, z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ) {
+    if( !z->sees( here, rt->player() ) ) {
         return false;
     }
     ccb::sim::messages::push( here.world(),  m_warning, _( "He's brandishing a knife!" ) );
@@ -217,15 +222,18 @@ bool mattack::flesh_golem( monster *z )
 bool mattack::tindalos_teleport( monster *z )
 {
     map &here = target_map( z );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr );
 
     Creature *target = z->attack_target();
     if( target == nullptr ) {
         return false;
     }
-    if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  7 ) ) {
-        if( monster *const afterimage = g->place_critter_around( mon_hound_tindalos_afterimage,
-            z->pos_bub( here ),
-            1 ) ) {
+    if( ccb::sim::random::chance( rt, 7 ) ) {
+        if( monster *const afterimage = ccb::domains::game::place_critter_around( *rt,
+                                         mon_hound_tindalos_afterimage,
+                                         z->pos_bub( here ),
+                                         1 ) ) {
             z->mod_moves( -to_moves<int>( 1_seconds ) * 1.4 );
             afterimage->make_ally( *z );
             afterimage->nickname = z->nickname;
@@ -243,7 +251,7 @@ bool mattack::tindalos_teleport( monster *z )
                 continue;
             }
             if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
-                if( g->is_empty( dest ) ) {
+                if( ccb::domains::game::is_empty( *rt, dest ) ) {
                     z->setpos( here, dest );
                     // Not teleporting if it means losing sight of our current target
                     if( z->sees( here, *target ) ) {
@@ -266,13 +274,14 @@ bool mattack::tindalos_teleport( monster *z )
 bool mattack::flesh_tendril( monster *z )
 {
     map &here = target_map( z );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr );
 
     Creature *target = z->attack_target();
 
     if( target == nullptr || !z->sees( here, *target ) ) {
-        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  70 ) ) {
-            ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
-                                      _( "The floor trembles underneath your feet." ) );
+        if( ccb::sim::random::chance( rt, 70 ) ) {
+            ccb::sim::messages::push( rt, _( "The floor trembles underneath your feet." ) );
             z->mod_moves( -to_moves<int>( 2_seconds ) );
             sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alert, _( "a deafening roar!" ),
                            false, "shout",
@@ -285,12 +294,13 @@ bool mattack::flesh_tendril( monster *z )
 
     // the monster summons stuff to fight you
     if( distance_to_target > 3 &&
-        ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  12 ) ) {
+        ccb::sim::random::chance( rt, 12 ) ) {
         mtype_id spawned = mon_zombie_gasbag_crawler;
-        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  2 ) ) {
+        if( ccb::sim::random::chance( rt, 2 ) ) {
             spawned = mon_zombie_gasbag_impaler;
         }
-        if( monster *const summoned = g->place_critter_around( spawned, z->pos_bub(), 1 ) ) {
+        if( monster *const summoned = ccb::domains::game::place_critter_around( *rt, spawned,
+                                      z->pos_bub(), 1 ) ) {
             z->mod_moves( -to_moves<int>( 1_seconds ) );
             summoned->make_ally( *z );
             ccb::domains::maps::propagate_field( here,  z->pos_bub( here ), fd_gibs_flesh, 75, 1 );
@@ -301,10 +311,10 @@ bool mattack::flesh_tendril( monster *z )
     }
 
     if( ( distance_to_target == 2 || distance_to_target == 3 ) &&
-        ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  4 ) ) {
+        ccb::sim::random::chance( rt, 4 ) ) {
         //it pulls you towards itself and then knocks you away
         bool pulled = z->type->special_attacks.at( "ranged_pull" )->call( *z );
-        if( pulled && ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  4 ) ) {
+        if( pulled && ccb::sim::random::chance( rt, 4 ) ) {
             sounds::sound( z->pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::alarm, _( "a deafening roar!" ),
                            false, "shout",
                            "roar" );
@@ -313,9 +323,10 @@ bool mattack::flesh_tendril( monster *z )
     }
 
     if( distance_to_target <= 1 ) {
-        if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  8 ) ) {
-            g->fling_creature( target, coord_to_angle( z->pos_bub(), target->pos_bub() ),
-                               z->type->melee_sides * z->type->melee_dice * 3 );
+        if( ccb::sim::random::chance( rt, 8 ) ) {
+            ccb::domains::game::fling_creature( *rt, target,
+                                                coord_to_angle( z->pos_bub(), target->pos_bub() ),
+                                                z->type->melee_sides * z->type->melee_dice * 3 );
         } else {
             z->type->special_attacks.at( "grab" )->call( *z );
         }
@@ -327,10 +338,11 @@ bool mattack::flesh_tendril( monster *z )
 bool mattack::zombie_fuse( monster *z )
 {
     map &here = target_map( z );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr && rt->missions() != nullptr );
 
     monster *critter = nullptr;
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         critter = creatures.creature_at<monster>( p );
         if( critter != nullptr && critter->faction == z->faction
@@ -373,9 +385,7 @@ bool mattack::zombie_fuse( monster *z )
     }
 
     z->heal( critter->get_hp(), true );
-    if( ( z != nullptr &&
-          z->world() != nullptr ? *z->world() : g->runtime() ).missions()->on_creature_fusion( *z,
-                  *critter ) ) {
+    if( rt->missions()->on_creature_fusion( *z, *critter ) ) {
         z->mission_fused.emplace_back( critter->name() );
         z->mission_fused.insert( z->mission_fused.end(),
                                  critter->mission_fused.begin(), critter->mission_fused.end() );

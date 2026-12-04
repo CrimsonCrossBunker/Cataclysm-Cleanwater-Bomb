@@ -527,7 +527,7 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
     const std::vector<std::pair<itype_id, int>> &it_qty_v, const tripoint_bub_ms & p )->void {
 
         map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
-        map_self.world()->current_map() : g->runtime().current_map();
+        map_self.world()->current_map() : map_self;
 
         if( it_qty_v.empty() )
         {
@@ -593,7 +593,7 @@ void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common
                 drop_components_or_subcomponents( it_qty_v, p );
             } else {
                 map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
-                            map_self.world()->current_map() : g->runtime().current_map();
+                            map_self.world()->current_map() : map_self;
                 here.spawn_items( p, item_group::items_from( ter_furn.bash_info().value().drop_group,
                                   calendar::now( map_self.world() ), spawn_flags::none, here.world() ) );
             }

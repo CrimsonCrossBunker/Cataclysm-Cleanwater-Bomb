@@ -30,7 +30,9 @@ class read_activity_actor : public activity_actor
         void do_turn( player_activity &act, Character &who ) override;
         void finish( player_activity &act, Character &who ) override;
 
-        std::string get_progress_message( const player_activity & ) const override;
+        std::string get_progress_message( const player_activity &act,
+                                          const Character &you ) const;
+        std::string get_progress_message( const player_activity & ) const override; // WAVE2-CROSS-SHARD
 
         std::unique_ptr<activity_actor> clone() const override {
             return std::make_unique<read_activity_actor>( *this );

@@ -245,9 +245,15 @@ sol::table items_on_map(
         maximum > std::numeric_limits<int>::max() ) {
         throw std::invalid_argument( "services.items.on_map radii must be nonnegative native integers" );
     }
-    map &here = g->runtime().current_map();
-    const tripoint_bub_ms local = here.get_bub( tripoint_abs_ms( center.to_native() ) );
     sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
+    const tripoint_bub_ms local = here.get_bub( tripoint_abs_ms( center.to_native() ) );
     sol::table handles = state.create_table();
     lua_Integer count = 0;
     for( const tripoint_bub_ms &position : here.points_in_radius( local,

@@ -11,6 +11,7 @@
 #include <translation.h>
 #include <units.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -187,10 +188,14 @@ static Character &get_patient( Character &healer, map *here, const tripoint_bub_
     if( healer.pos_bub( *here ) == pos ) {
         return healer;
     }
+    const ccb::sim::WorldRuntime *const world =
+        healer.world() != nullptr ? healer.world()
+        : ( here != nullptr ? here->world() : nullptr );
+    if( world == nullptr || world->creatures() == nullptr ) {
+        throw std::logic_error( "get_patient requires bound WorldRuntime creatures" );
+    }
 
-    Character *const person = ( *( healer.world() != nullptr &&
-                                   healer.world()->creatures() != nullptr ? healer.world()->creatures() :
-                                   g->runtime().creatures() ) ).creature_at<Character>( here->get_abs( pos ) );
+    Character *const person = world->creatures()->creature_at<Character>( here->get_abs( pos ) );
     if( !person ) {
         // Default to heal self on failure not to break old functionality
         add_msg_debug( debugmode::DF_IUSE, "No heal target at position %d,%d,%d", pos.x(), pos.y(),
@@ -216,7 +221,7 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
     }
 
     Character &patient = get_patient( *p, here, pos );
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() &&
+    if( p != nullptr && p->world() != nullptr && p == &p->world()->player() &&
         cata_mp::is_client_mode() ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == &it ) {
@@ -368,9 +373,10 @@ static void apply_used_up_heal_item( Character &healer, item &it, const itype_id
 int heal_actor::finish_using( Character &healer, Character &patient, item &it,
                               bodypart_id healed ) const
 {
-    const map &here = ( healer.world() != nullptr && healer.world()->active_map_context() != nullptr )
-                      ? healer.world()->current_map()
-                      : g->runtime().current_map();
+    if( healer.world() == nullptr || healer.world()->active_map_context() == nullptr ) {
+        throw std::logic_error( "heal_actor::finish_using requires WorldRuntime map context" );
+    }
+    const map &here = healer.world()->current_map();
 
     float practice_amount = limb_power * 3.0f;
     const int dam = get_heal_value( healer, healed );
@@ -382,8 +388,7 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         patient.apply_damage( nullptr, healed, -dam );
     }
 
-    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
-                                    g->runtime().player() );
+    Character &player_character = healer.world()->player();
     const bool u_see = &healer == &player_character ||
                        &patient == &player_character ||
                        player_character.sees( here, healer ) || player_character.sees( here, patient );
@@ -596,7 +601,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
                      patient ) : patient.has_native_player_control() ) ) {
         // Player healing self - let player select
         if( healer.mind().activity.id() != ACT_FIRSTAID ) {
-            if( &healer != &( healer.world() != nullptr ? *healer.world() : g->runtime() ).player() ) {
+            if( !( healer.world() != nullptr && &healer == &healer.world()->player() ) ) {
                 return bodypart_str_id::NULL_ID().id();
             }
             const std::string menu_header = _( "Select a body part for: " ) + it.tname();
@@ -612,7 +617,7 @@ bodypart_id heal_actor::use_healing_item( Character &healer, Character &patient,
             // Completed activity, extract body part from it.
             healed =  bodypart_id( healer.mind().activity.str_values[0] );
         }
-    } else if( &healer == &( healer.world() != nullptr ? *healer.world() : g->runtime() ).player() ) {
+    } else if( healer.world() != nullptr && &healer == &healer.world()->player() ) {
         // Player healing NPC
         // TODO: Remove this hack, allow using activities on NPCs
         const std::string menu_header = string_format( pgettext( "healing",
@@ -634,13 +639,14 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
         dump.emplace_back( "HEAL", _( "<bold>Healing effects</bold> " ) );
     }
 
-    Character &player_character = g->runtime().player();
+    // iuse_actor::info receives no Character*/WorldRuntime* yet.
+    Character &player_character = g->runtime().player(); // WAVE2-CROSS-SHARD
     if( head_power > 0 || torso_power > 0 || limb_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base healing: " ) );
         dump.emplace_back( "HEAL_BASE", _( "Head: " ), "", iteminfo::no_newline, head_power );
         dump.emplace_back( "HEAL_BASE", _( "  Torso: " ), "", iteminfo::no_newline, torso_power );
         dump.emplace_back( "HEAL_BASE", _( "  Limbs: " ), limb_power );
-        if( g != nullptr ) {
+        if( g != nullptr ) { // WAVE2-CROSS-SHARD
             dump.emplace_back( "HEAL", _( "Actual healing: " ) );
             dump.emplace_back( "HEAL_ACT", _( "Head: " ), "", iteminfo::no_newline,
                                get_heal_value( player_character, bodypart_id( "head" ) ) );
@@ -654,7 +660,7 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
     if( bandages_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base bandaging quality: " ),
                            texitify_base_healing_power( bandages_power ) );
-        if( g != nullptr ) {
+        if( g != nullptr ) { // WAVE2-CROSS-SHARD
             dump.emplace_back( "HEAL", _( "Actual bandaging quality: " ),
                                texitify_healing_power( get_bandaged_level( player_character ) ) );
         }
@@ -663,16 +669,16 @@ void heal_actor::info( const item &, std::vector<iteminfo> &dump ) const
     if( disinfectant_power > 0 ) {
         dump.emplace_back( "HEAL", _( "Base disinfecting quality: " ),
                            texitify_base_healing_power( disinfectant_power ) );
-        if( g != nullptr ) {
+        if( g != nullptr ) { // WAVE2-CROSS-SHARD
             dump.emplace_back( "HEAL", _( "Actual disinfecting quality: " ),
                                texitify_healing_power( get_disinfected_level( player_character ) ) );
         }
     }
     if( bleed > 0 ) {
         dump.emplace_back( "HEAL", _( "Effect on bleeding: " ), texitify_bandage_power( bleed ) );
-        if( g != nullptr ) {
+        if( g != nullptr ) { // WAVE2-CROSS-SHARD
             dump.emplace_back( "HEAL", _( "Actual effect on bleeding: " ),
-                               texitify_healing_power( get_stopbleed_level( g->runtime().player() ) ) );
+                               texitify_healing_power( get_stopbleed_level( player_character ) ) );
         }
     }
     if( bite > 0.0f || infect > 0.0f ) {

@@ -27,6 +27,7 @@
 #include "butchery.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -154,10 +155,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -355,20 +355,21 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
                 break;
         }
 
-        if( options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_NOTES_DROPPED_FAVORITES" )
+        ccb::sim::WorldRuntime *const wr = you.world();
+        if( options_manager::get_option<bool>( wr != nullptr ? wr->options() : nullptr,
+                                               "AUTO_NOTES_DROPPED_FAVORITES" )
             && ( it.is_favorite
         || ccb::domains::items::has_any_with( it,  []( const item & it ) {
         return it.is_favorite;
     }, pocket_type::CONTAINER ) ) ) {
             const tripoint_abs_omt your_pos = you.pos_abs_omt();
-            overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
-                                 ? *you.world()->overmaps()
-                                 : *g->runtime().overmaps();
-            if( !omb.has_note( your_pos ) ) {
-                omb.add_note( your_pos, it.display_name() );
-            } else {
-                omb.add_note( your_pos, omb.note( your_pos ) + "; " + it.display_name() );
+            if( wr != nullptr && wr->overmaps() != nullptr ) {
+                overmapbuffer &omb = *wr->overmaps();
+                if( !omb.has_note( your_pos ) ) {
+                    omb.add_note( your_pos, it.display_name() );
+                } else {
+                    omb.add_note( your_pos, omb.note( your_pos ) + "; " + it.display_name() );
+                }
             }
         }
     } else {

@@ -137,6 +137,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "character.h"
 
 static const itype_id itype_cash_card( "cash_card" );
@@ -379,9 +380,10 @@ int _choose_elevator_destz( map &here, tripoint_bub_ms const &examp,
                             tripoint_abs_omt const &this_omt,
                             tripoint_bub_ms const &sm_orig )
 {
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
-                         ? *here.world()->overmaps()
-                         : *g->runtime().overmaps();
+    if( here.world() == nullptr || here.world()->overmaps() == nullptr ) {
+        return 0;
+    }
+    overmapbuffer &omb = *here.world()->overmaps();
     struct floor_entry {
         int retval = 0;
         bool enabled = true;
@@ -453,9 +455,11 @@ elevator_vehicles _get_vehicles_on_elevator( map &here,
 
 void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
-                ? you.world()->current_map()
-                : g->runtime().current_map();
+    if( you.world() == nullptr || you.world()->active_map_context() == nullptr ||
+        you.world()->overmaps() == nullptr || you.world()->creatures() == nullptr ) {
+        return;
+    }
+    map &here = you.world()->current_map();
     tripoint_abs_ms const old_abs_pos = you.pos_abs();
     tripoint_abs_omt const this_omt = project_to<coords::omt>( here.get_abs( examp ) );
     tripoint_bub_ms const sm_orig = here.get_bub( project_to<coords::ms>( this_omt ) );
@@ -494,16 +498,13 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     const ccb::sim::scripting::DomainCallbackPoint elevator_destination = {
         "abs_omt", tripoint_rel_ms( that_omt.x(), that_omt.y(), that_omt.z() )
     };
-    if( !ccb::sim::scripting::domain_script_port( ( you.world() != nullptr ? you.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).allow_native_elevator_use(
+    if( !ccb::sim::scripting::domain_script_port( you.world() ).allow_native_elevator_use(
             you, elevator_position, elevator_destination ) ) {
         return;
     }
     overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                          ? *here.world()->overmaps()
-                         : ( ( you.world() && you.world()->overmaps() )
-                             ? *you.world()->overmaps()
-                             : *g->runtime().overmaps() );
+                         : *you.world()->overmaps();
     int const erot = _get_rot_delta( omb, this_omt, that_omt );
     std::vector<tripoint_bub_ms> that_elevator;
     std::transform( this_elevator.begin(), this_elevator.end(), std::back_inserter( that_elevator ),
@@ -511,10 +512,9 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         return _rotate_point_sm( { p.xy(), movez}, erot, sm_orig );
     } );
 
-    creature_tracker &creatures = ( *( you.world() != nullptr &&
-                                       you.world()->creatures() != nullptr ? you.world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker &creatures = *you.world()->creatures();
     // first find critters in the destination elevator and move them out of the way
-    for( Creature &critter : g->all_creatures() ) {
+    for( Creature &critter : creatures.all_creatures() ) {
         tripoint_bub_ms const cr_pos = critter.pos_bub();
         auto const eit = std::find( that_elevator.cbegin(), that_elevator.cend(), cr_pos );
         if( eit != that_elevator.cend() ) {
@@ -545,7 +545,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     }
 
     // move along all creatures on the elevator
-    for( Creature &critter : g->all_creatures() ) {
+    for( Creature &critter : creatures.all_creatures() ) {
         auto const eit = std::find( this_elevator.cbegin(), this_elevator.cend(), critter.pos_bub() );
         if( eit != this_elevator.cend() ) {
             critter.setpos( here, that_elevator[ std::distance( this_elevator.cbegin(), eit ) ] );
@@ -562,9 +562,9 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         ccb::domains::vehicles::topology::precalc_mounts( *(v),  0, v->turn_dir, v->pivot_anchor[0] );
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
-    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) {
-        g->vertical_shift( movez );
-        g->update_map( you, true );
+    if( &you == &you.world()->player() ) {
+        ccb::domains::game::vertical_shift( *you.world(), movez );
+        ccb::domains::game::update_map( *you.world(), you, true );
         cata_event_dispatch::avatar_moves( old_abs_pos, you, here );
     }
 }

@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -142,6 +143,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
@@ -152,10 +154,10 @@ namespace
 {
 map &target_map( const Character *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
+    if( who == nullptr || who->world() == nullptr || who->world()->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse sensor call requires character with active world map" );
     }
-    return g->runtime().current_map();
+    return who->world()->current_map();
 }
 } // namespace
 #include "domains/character/char_inventory_ops.h"
@@ -180,12 +182,18 @@ static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
 std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr || world->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::geiger requires active creature tracker" );
+    }
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s fails to react." ), it->tname() );
         return std::nullopt;
     }
-
-    map &here = target_map( p );
 
     const std::string title = _( "Geiger counter:" );
     std::vector<ccb::protocol::ChoiceOption> options = {
@@ -193,14 +201,11 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
         { "scan_ground", _( "Scan the ground" ), true },
         { "continuous", _( "Turn continuous scan on" ), true },
     };
-    const ccb::protocol::ChoiceAnswer *const geiger_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
+    const ccb::protocol::ChoiceAnswer *const geiger_ans = ccb::sim::ChoiceSession::query_active(
+        world, ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
     const int ch = ( geiger_ans && !geiger_ans->cancelled && geiger_ans->selected_index )
                    ? *geiger_ans->selected_index : -1;
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker &creatures = *world->creatures();
     switch( ch ) {
         case 0: {
             std::vector<ccb::protocol::ChoiceOption> scan_hints;
@@ -215,10 +220,8 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
                 p->add_msg_if_player( m_info, _( "There is no one to scan nearby." ) );
                 return std::nullopt;
             }
-            const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
-                    p != nullptr &&
-                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-                ccb::protocol::ChoiceSpec::target_coord(
+            const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+                world, ccb::protocol::ChoiceSpec::target_coord(
                     "iuse::geiger_scan", _( "Scan whom?" ), std::move( scan_hints ) ) );
             if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
                 return std::nullopt;
@@ -278,9 +281,15 @@ std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_b
         return std::nullopt;
     }
 
+    ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+    if( world == nullptr ) {
+        throw std::logic_error( "iuse::geiger_on requires active world runtime" );
+    }
     sounds::sound( pos, 6, sounds::sound_t::alarm, description, true, "tool", sound_var );
-    if( !ccb::domains::character::can_hear( ( ( p != nullptr &&
-            p->world() != nullptr ) ? p->world()->u() : g->runtime().u() ),  pos, 6 ) ) {
+    if( !ccb::domains::character::can_hear( world->u(), pos, 6 ) ) {
         // can not hear it, but may have alarmed other creatures
         return 0;
     }
@@ -423,17 +432,23 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr || world->weather() == nullptr || world->overmaps() == nullptr ) {
+        throw std::logic_error( "iuse::weather_tool requires active weather and overmaps" );
+    }
 
-    weather_manager &weather = ( *( p->world() != nullptr &&
-                                    p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ) );
+    weather_manager &weather = *world->weather();
     const w_point weatherPoint = *weather.weather_precise;
 
     /* Possibly used twice. Worth spending the time to precalculate. */
     const units::temperature player_local_temp = weather.get_temperature( p->pos_bub() );
-    const float sun_irrad = sun_irradiance( calendar::now( p->world() ) );
+    const float sun_irrad = sun_irradiance( calendar::now( world ) );
 
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "The %s doesn't seem to work.  Try again." ),
                               it->tname() );
         return std::nullopt;
@@ -447,10 +462,9 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         std::string temperature_str;
         if( here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p->pos_bub() ) ||
             here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p->pos_bub() ) ) {
-            temperature_str = print_temperature( ( *( p->world() != nullptr &&
-                                                   p->world()->weather() != nullptr ? p->world()->weather() :
-                                                   g->runtime().weather() ) ).get_cur_weather_gen().get_water_temperature(
-                                                           calendar::now( p->world() != nullptr ? p->world() : here.world() ) ) );
+            temperature_str = print_temperature(
+                                  weather.get_cur_weather_gen().get_water_temperature(
+                                      calendar::now( world ) ) );
         } else {
             temperature_str = print_temperature( player_local_temp );
         }
@@ -466,15 +480,15 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         if( it->typeId() == itype_hygrometer ) {
             p->add_msg_if_player(
                 m_neutral, _( "The %1$s reads %2$s." ), it->tname(),
-                print_humidity( get_local_humidity( weatherPoint.humidity, ( *( p->world() != nullptr &&
-                        p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ) ).weather_id,
-                                                    g->is_sheltered( p->pos_bub() ) ) ) );
+                print_humidity( get_local_humidity( weatherPoint.humidity, weather.weather_id,
+                                                    ccb::domains::game::is_sheltered(
+                                                            *world, &here, p->pos_bub() ) ) ) );
         } else {
             p->add_msg_if_player(
                 m_neutral, _( "Relative Humidity: %s." ),
-                print_humidity( get_local_humidity( weatherPoint.humidity, ( *( p->world() != nullptr &&
-                        p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ) ).weather_id,
-                                                    g->is_sheltered( p->pos_bub() ) ) ) );
+                print_humidity( get_local_humidity( weatherPoint.humidity, weather.weather_id,
+                                                    ccb::domains::game::is_sheltered(
+                                                            *world, &here, p->pos_bub() ) ) ) );
         }
     }
     if( it->has_flag( flag_BAROMETER ) ) {
@@ -495,14 +509,11 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         if( optional_vpart_position vp = here.veh_at( p->pos_bub() ) ) {
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // For mph
         }
-        overmapbuffer &omb = ( p && p->world() && p->world()->overmaps() )
-                             ? *p->world()->overmaps()
-                             : ( ( here.world() && here.world()->overmaps() )
-                                 ? *here.world()->overmaps()
-                                 : *g->runtime().overmaps() );
+        overmapbuffer &omb = *world->overmaps();
         const oter_id &cur_om_ter = omb.ter( p->pos_abs_omt() );
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter,
-            p->pos_abs(), weather.winddirection, g->is_sheltered( p->pos_bub() ) );
+            p->pos_abs(), weather.winddirection,
+            ccb::domains::game::is_sheltered( *world, &here, p->pos_bub() ) );
 
         p->add_msg_if_player( m_neutral, _( "Wind Speed: %.1f %s." ),
                               convert_velocity( windpower * 100, VU_WIND ),
@@ -525,11 +536,16 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms &pos )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
     const std::pair<units::angle, units::angle> sun_position = sun_azimuth_altitude( calendar::now(
-                p->world() ) );
+                world ) );
     const float altitude = to_degrees( sun_position.second );
 
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "Your %s gets stuck, so you try to address that." ), it->tname() );
         return std::nullopt;
     }
@@ -538,7 +554,7 @@ std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms 
         // Debug mode always shows all sun angles
         const float azimuth = to_degrees( sun_position.first );
         p->add_msg_if_player( m_neutral, "Sun altitude %.1f°, azimuth %.1f°", altitude, azimuth );
-    } else if( g->is_sheltered( pos ) ) {
+    } else if( ccb::domains::game::is_sheltered( *world, &here, pos ) ) {
         p->add_msg_if_player( m_neutral, _( "You can't see the Sun from here." ) );
     } else if( altitude > 0 ) {
         p->add_msg_if_player( m_neutral, _( "The Sun is at an altitude of %.1f°." ), altitude );
@@ -551,26 +567,34 @@ std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms 
 
 std::optional<int> iuse::lux_meter( Character *p, item *it, const tripoint_bub_ms &pos )
 {
+    if( p == nullptr || p->world() == nullptr ) {
+        throw std::logic_error( "iuse::lux_meter requires character with active world" );
+    }
     p->add_msg_if_player( m_neutral, _( "The illumination is %.1f." ),
-                          g->natural_light_level( pos.z() ) );
+                          ccb::domains::game::natural_light_level( *p->world(), pos.z() ) );
 
     return it->type->charges_to_use();
 }
 
 std::optional<int> iuse::dbg_lux_meter( Character *p, item *, const tripoint_bub_ms &pos )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     map &here = target_map( p );
-    const float incident_light = incident_sunlight( current_weather( *( here.world() != nullptr &&
-                                 here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr || world->weather() == nullptr ) {
+        throw std::logic_error( "iuse::dbg_lux_meter requires active weather" );
+    }
+    const float incident_light = incident_sunlight( current_weather( *world->weather(),
                                  here.get_abs( pos ) ),
-                                 calendar::now( p->world() ) );
-    const float nat_light = g->natural_light_level( pos.z() );
-    const float sunlight = sun_light_at( calendar::now( p->world() ) );
-    const float sun_irrad = sun_irradiance( calendar::now( p->world() ) );
-    const float incident_irrad = incident_sun_irradiance( current_weather( *( here.world() != nullptr &&
-                                 here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
+                                 calendar::now( world ) );
+    const float nat_light = ccb::domains::game::natural_light_level( *world, pos.z() );
+    const float sunlight = sun_light_at( calendar::now( world ) );
+    const float sun_irrad = sun_irradiance( calendar::now( world ) );
+    const float incident_irrad = incident_sun_irradiance( current_weather( *world->weather(),
                                  here.get_abs( pos ) ),
-                                 calendar::now( p->world() ) );
+                                 calendar::now( world ) );
     p->add_msg_if_player( m_neutral,
                           _( "Incident light: %.1f\nNatural light: %.1f\nSunlight: %.1f\nSun irradiance: %.1f\nIncident irradiance %.1f" ),
                           incident_light, nat_light, sunlight, sun_irrad, incident_irrad );
@@ -606,25 +630,27 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
 
 std::optional<int> iuse::directional_hologram( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( it->is_armor() &&  !p->is_worn( *it ) ) {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( it->is_armor() && !p->is_worn( *it ) ) {
         p->add_msg_if_player( m_neutral, _( "You need to wear the %1$s before activating it." ),
                               it->tname() );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::target_coord(
+    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+        world, ccb::protocol::ChoiceSpec::target_coord(
             "iuse::directional_hologram", _( "Choose hologram direction." ) ) );
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms pos_bub = target_map( p ).get_bub( tripoint_abs_ms(
+    const tripoint_bub_ms pos_bub = here.get_bub( tripoint_abs_ms(
             pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
-    const tripoint_rel_ms delta = pos_bub - ( ( p != nullptr &&
-        p->world() != nullptr ) ? p->world()->player() : g->runtime().player() ).pos_bub();
+    const tripoint_rel_ms delta = pos_bub - world->player().pos_bub();
 
-    monster *const hologram = g->place_critter_at( mon_hologram, pos_bub );
+    monster *const hologram = ccb::domains::game::place_critter_at( *world, mon_hologram, pos_bub );
     if( !hologram ) {
         p->add_msg_if_player( m_info, _( "Can't create a hologram there." ) );
         return std::nullopt;
@@ -643,10 +669,9 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
 {
     map &here = target_map( p );
 
-    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::target_coord( "iuse::voltmeter", _( "Check voltage where?" ) ) );
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        here.world(), ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::voltmeter", _( "Check voltage where?" ) ) );
     if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }

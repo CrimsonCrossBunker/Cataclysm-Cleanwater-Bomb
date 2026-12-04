@@ -72,9 +72,11 @@ sol::table get_statistic_definition(
     const script_game_id &id );
 sol::table list_statistic_values(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested );
 sol::table get_statistic_value(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_game_id &id );
 #endif
 } // namespace statistics_detail

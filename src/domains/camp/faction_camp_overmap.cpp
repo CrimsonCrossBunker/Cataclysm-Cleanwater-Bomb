@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "clzones.h"
 #include "debug.h"
@@ -72,7 +73,8 @@ int om_harvest_ter( npc &comp, const tripoint_abs_omt &omt_tgt, const ter_id &t,
                     bool estimate, bool bring_back )
 {
     const ter_t &ter_tgt = t.obj();
-    tinymap target_bay( &g->runtime() );
+    cata_assert( comp.world() != nullptr );
+    tinymap target_bay( comp.world() );
     target_bay.load( omt_tgt, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *target_bay.cast_to_map() );
@@ -124,8 +126,8 @@ int om_cutdown_trees_trunks( const tripoint_abs_omt &omt_tgt, int chance,
 int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate,
                       bool force_cut_trunk, const ccb::sim::WorldRuntime *world )
 {
-    smallmap target_bay( world != nullptr ? const_cast<ccb::sim::WorldRuntime *>
-                         ( world ) : &g->runtime() );
+    cata_assert( world != nullptr );
+    smallmap target_bay( const_cast<ccb::sim::WorldRuntime *>( world ) );
     // Redundant as long as map operations used aren't using get_map() transitively, but this makes it safe to do so later.
     swap_map swap( *target_bay.cast_to_map() );
     target_bay.load( omt_tgt, false );
@@ -174,7 +176,8 @@ int om_cutdown_trees( const tripoint_abs_omt &omt_tgt, int chance, bool estimate
 mass_volume om_harvest_itm( const npc_ptr &comp, const tripoint_abs_omt &omt_tgt, int chance,
                             bool take )
 {
-    tinymap target_bay( &g->runtime() );
+    cata_assert( comp != nullptr && comp->world() != nullptr );
+    tinymap target_bay( comp->world() );
     target_bay.load( omt_tgt, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *target_bay.cast_to_map() );
@@ -224,7 +227,8 @@ mass_volume om_harvest_itm( const npc_ptr &comp, const tripoint_abs_omt &omt_tgt
 
 tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range, int range,
                                  const std::unordered_set<oter_type_str_id> &possible_om_types, bool must_see,
-                                 const tripoint_abs_omt &source, bool bounce, const std::optional<std::string> &message )
+                                 const tripoint_abs_omt &source, bool bounce, const std::optional<std::string> &message,
+                                 const ccb::sim::WorldRuntime *world )
 {
     bool errors = false;
     const std::unordered_set<oter_type_str_id> bounce_locations = { oter_type_faction_hide_site_0 };
@@ -258,7 +262,8 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
 
     tripoint_abs_omt omt_tgt = where;
 
-    overmapbuffer &omb = *g->runtime().overmaps();
+    cata_assert( world != nullptr && world->overmaps() != nullptr );
+    overmapbuffer &omb = *world->overmaps();
     const oter_type_str_id &omt_ref = omb.ter( omt_tgt )->get_type_id();
 
     if( must_see && omb.seen( omt_tgt ) == om_vision_level::unseen ) {
@@ -277,7 +282,8 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
                     const ccb::protocol::world_coord tgt_wc{ omt_tgt.x(), omt_tgt.y(), omt_tgt.z() };
                     ccb::sim::prompts::omap_line_mark( omt_wc, tgt_wc, true, "R;X: PATH" );
                     tripoint_abs_omt dest =
-                        om_target_tile( omt_tgt, 2, range * .75, possible_om_types, true, omt_tgt, true );
+                        om_target_tile( omt_tgt, 2, range * .75, possible_om_types, true, omt_tgt, true,
+                                        std::nullopt, world );
                     ccb::sim::prompts::omap_line_mark( omt_wc, tgt_wc, false, "R;X: PATH" );
                     return dest;
                 }
@@ -289,14 +295,16 @@ tripoint_abs_omt om_target_tile( const tripoint_abs_omt &omt_pos, int min_range,
         }
     }
 
-    return om_target_tile( omt_pos, min_range, range, possible_om_types, must_see, omt_pos );
+    return om_target_tile( omt_pos, min_range, range, possible_om_types, must_see, omt_pos, false,
+                           std::nullopt, world );
 }
 
 bool om_set_hide_site( npc &comp, const tripoint_abs_omt &omt_tgt,
                        const drop_locations &itms,
                        const drop_locations &itms_rem )
 {
-    tinymap target_bay( &g->runtime() );
+    cata_assert( comp.world() != nullptr );
+    tinymap target_bay( comp.world() );
     target_bay.load( omt_tgt, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *target_bay.cast_to_map() );
@@ -337,8 +345,8 @@ bool om_set_hide_site( npc &comp, const tripoint_abs_omt &omt_tgt,
 
     target_bay.save();
 
-    overmapbuffer &omb = ( comp.world() != nullptr && comp.world()->overmaps() != nullptr ) ?
-                         *comp.world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( comp.world() != nullptr && comp.world()->overmaps() != nullptr );
+    overmapbuffer &omb = *comp.world()->overmaps();
     omb.ter_set( omt_tgt, oter_faction_hide_site_0 );
 
     omb.reveal( omt_tgt.xy(), 3, 0 );
@@ -376,8 +384,9 @@ int om_carry_weight_to_trips( const units::mass &total_mass, const units::volume
 }
 
 pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &start, int range_start,
-        bool bounce )
+        bool bounce, const ccb::sim::WorldRuntime *world )
 {
+    cata_assert( world != nullptr && world->overmaps() != nullptr );
     std::vector<pf::simple_path<tripoint_abs_omt>> scout_segments;
     tripoint_abs_omt last = start;
     int range = range_start;
@@ -387,7 +396,8 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
         if( range == 0 ) {
             message = _( "Confirm again to finalize the path, or cancel to undo." );
         }
-        tripoint_abs_omt spt = om_target_tile( last, 0, range, {}, false, last, false, message );
+        tripoint_abs_omt spt = om_target_tile( last, 0, range, {}, false, last, false, message,
+                                               world );
         if( spt.is_invalid() ) {
             if( scout_segments.empty() ) {
                 return {};
@@ -412,7 +422,7 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
         if( last == spt ) {
             break;
         }
-        overmapbuffer &omb = *g->runtime().overmaps();
+        overmapbuffer &omb = *world->overmaps();
         const pf::simple_path<tripoint_abs_omt> &note_pts = omb.get_travel_path( last, spt,
             overmap_path_params::for_npc() );
         if( note_pts.points.empty() ) {
@@ -494,11 +504,12 @@ std::string camp_trip_description( const time_duration &total_time,
 
 bool basecamp::validate_sort_points()
 {
-    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
-    const tripoint_abs_ms abspos =
-        ( world() != nullptr ? world()->player() : g->runtime().player() ).pos_abs();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->zones() != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
+    zone_manager &mgr = *rt->zones();
+    map &here = rt->current_map();
+    const tripoint_abs_ms abspos = rt->player().pos_abs();
     if( !mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE, get_owner() ) ||
         !mgr.has_near( zone_type_CAMP_FOOD, abspos, MAX_VIEW_DISTANCE, get_owner() ) ) {
         if( ccb::sim::prompts::confirm_gameplay_yn(
@@ -524,11 +535,13 @@ bool basecamp::set_sort_points()
 }
 
 // camp analysis functions
-std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building_region(
-    const tripoint_abs_omt &omt_pos, int range, bool purge )
+std::vector<std::pair<std::string, tripoint_abs_omt>> ccb::internal::camp_split::om_building_region(
+    const ccb::sim::WorldRuntime *const world, const tripoint_abs_omt &omt_pos, int range,
+    bool purge )
 {
     std::vector<std::pair<std::string, tripoint_abs_omt>> om_camp_region;
-    overmapbuffer &omb = *g->runtime().overmaps();
+    cata_assert( world != nullptr && world->overmaps() != nullptr );
+    overmapbuffer &omb = *world->overmaps();
     for( const tripoint_abs_omt &omt_near_pos : points_in_radius( omt_pos, range ) ) {
         const oter_id &omt_rnear = omb.ter( omt_near_pos );
         std::string om_rnear_id = omt_rnear.id().c_str();
@@ -539,6 +552,14 @@ std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building
         }
     }
     return om_camp_region;
+}
+
+std::vector<std::pair<std::string, tripoint_abs_omt>> talk_function::om_building_region(
+    const tripoint_abs_omt &omt_pos, int range, bool purge )
+{
+    // WAVE2-ROOT-HDR: faction_camp.h entry signature needs explicit WorldRuntime*
+    return ccb::internal::camp_split::om_building_region( g != nullptr ? &g->runtime() : nullptr,
+            omt_pos, range, purge );
 }
 
 point_rel_omt talk_function::om_simple_dir( const tripoint_abs_omt &omt_pos,

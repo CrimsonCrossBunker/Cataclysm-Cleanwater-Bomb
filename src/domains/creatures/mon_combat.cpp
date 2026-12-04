@@ -1,8 +1,9 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "options.h"
 #include "messages.h"
 #include "rng.h"
@@ -10,10 +11,8 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -106,9 +105,9 @@ bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
         }
     }
 
-    const viewer &player_view = ( world() != nullptr &&
-                                  world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
-    if( blocked && player_view.sees( target_map( *this ), *this ) ) {
+    const ccb::sim::WorldRuntime *const rt = world();
+    const viewer *const player_view = rt != nullptr ? rt->player_view() : nullptr;
+    if( blocked && player_view != nullptr && player_view->sees( target_map( *this ), *this ) ) {
         ccb::sim::messages::push( world(),  m_info, _( "%s blocks the attack!" ), disp_name() );
     }
 
@@ -178,7 +177,9 @@ bool monster::melee_attack( Creature &target, float accuracy )
         return true;
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     if( target.marks_monster_hit_by_player( player_character ) ) {
         // Make us a valid target for a few turns
         add_effect( effect_hit_by_player, 3_turns );
@@ -212,8 +213,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     if( missed && has_flag( mon_flag_CLUMSY_ATTACKS ) &&
         ccb::sim::random::chance( player_character.world(),  4 ) ) {
         add_effect( effect_downed, 2_turns, true );
-        if( g != nullptr &&
-            &target == &( target.world() != nullptr ? target.world() : &g->runtime() )->u() &&
+        if( target.world() != nullptr && &target == target.world()->primary_avatar() &&
             u_see_my_spot && !target.in_sleep_state() ) {
             ccb::sim::messages::push( player_character.world(),
                                       _( "%s stumbles and falls as it attacks you." ),
@@ -363,10 +363,13 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
     hp -= dam;
 
     cata::event e = cata::event::make<event_type::monster_takes_damage>( dam, hp < 1 );
-    if( source ) {
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this, source, e );
-    } else {
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send( e );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->events() != nullptr ) {
+        if( source ) {
+            rt->events()->send_with_talker( this, source, e );
+        } else {
+            rt->events()->send( e );
+        }
     }
 
     if( hp < 1 ) {
@@ -536,8 +539,10 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
                    type->has_placate_trigger( mon_trigger::FRIEND_ATTACKED );
 
     if( trigger ) {
-        int light = g->light_level( posz() );
-        for( monster &critter : g->all_monsters() ) {
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->creatures() != nullptr );
+        int light = ccb::domains::game::light_level( *rt, posz() );
+        for( monster &critter : rt->creatures()->all_monsters() ) {
             // Do we actually care about this faction?
             if( critter.faction->attitude( faction ) != MFA_FRIENDLY ) {
                 continue;
@@ -606,7 +611,7 @@ void avatar::on_monster_melee_outcome( const monster &attacker, const Character 
     } else if( dealt_any ) {
         if( u_see_spot ) {
             sfx::play_variant_sound( "melee_attack", "monster_melee_hit",
-                                     sfx::get_heard_volume( pos_bub() ) );
+                                     sfx::get_heard_volume( world(), pos_bub() ) );
             if( !bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
                 play_hurt_sfx( false );
             }
@@ -683,8 +688,8 @@ void monster::on_monster_melee_outcome( const monster &attacker, const Character
                                       attacker.get_name(),
                                       disp_name(), total_dealt );
         }
-        if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+        if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
+                                               "LOG_MONSTER_ATTACK_MONSTER" ) ) {
             if( !u_see_me && u_see_target ) {
                 ccb::sim::messages::push( attacker.world(),  _( "Something hits the %1$s!" ), disp_name() );
             } else if( !u_see_target ) {
@@ -694,8 +699,8 @@ void monster::on_monster_melee_outcome( const monster &attacker, const Character
                                           disp_name() );
             }
         }
-    } else if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+    } else if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
+               "LOG_MONSTER_ATTACK_MONSTER" ) ) {
         ccb::sim::messages::push( attacker.world(),  _( "%1$s hits %2$s but is stopped by its %3$s." ),
                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
                  disp_name(), skin_name() );

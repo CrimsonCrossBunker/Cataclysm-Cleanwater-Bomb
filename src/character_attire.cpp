@@ -23,6 +23,7 @@
 #include "avatar_action.h"
 #include "bodygraph.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -154,11 +155,6 @@ bool controlled( const Character &ch )
 {
     return ch.world() && ch.world()->controls() ?
            ch.world()->controls()->controlled( ch ) : ch.has_native_player_control();
-}
-
-event_bus &events( const ccb::sim::WorldRuntime *world )
-{
-    return *( world && world->events() ? world->events() : g->runtime().events() );
 }
 
 ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &it )
@@ -460,9 +456,9 @@ Character::wear( item_location item_wear, bool interactive, std::optional<bool> 
     if( was_weapon ) {
         cata::event e = cata::event::make<event_type::character_wields_item>( getID(),
             inventory_.weapon.typeId() );
-        ( world() &&
-          world()->events() ? world()->events() : g->runtime().events() )->send_with_talker( this,
-                  &item_wear, e );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send_with_talker( this, &item_wear, e );
+        }
     }
 
     return result;
@@ -472,9 +468,6 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
         bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet,
         item_location *transferred_source )
 {
-    const map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                      guy.world()->current_map() : g->runtime().current_map();
-
     const bool was_deaf = guy.is_deaf();
     const bool supertinymouse = guy.get_size() == creature_size::tiny;
     guy.inventory_state().last_item = to_wear.typeId();
@@ -501,7 +494,9 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
     }
     cata::event e = cata::event::make<event_type::character_wears_item>( guy.getID(),
         guy.inventory_state().last_item );
-    events( guy.world() ).send_with_talker( &guy, &loc, e );
+    if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
+        guy.world()->events()->send_with_talker( &guy, &loc, e );
+    }
     if( transferred_lifetime && ( !*transferred_lifetime || !loc ) ) {
         return std::nullopt;
     }
@@ -538,9 +533,9 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
             }
         }
     } else if( !quiet && !controlled( guy ) ) {
-        viewer &player_view = ( guy.world() != nullptr && guy.world()->player_view() != nullptr ) ?
-                              *guy.world()->player_view() : *g->runtime().player_view();
-        if( player_view.sees( here, guy ) ) {
+        if( guy.world() != nullptr && guy.world()->active_map_context() != nullptr &&
+            guy.world()->player_view() != nullptr &&
+            guy.world()->player_view()->sees( guy.world()->current_map(), guy ) ) {
             guy.add_msg_if_npc( _( "<npcname> puts on their %s." ), to_wear.tname() );
         }
     }
@@ -625,8 +620,8 @@ int Character::amount_worn( const itype_id &id ) const
 
 bool ccb::domains::character::wear_transferred_item( Character &char_self,  item_location &source, Character &donor )
 {
-    map &here = ( donor.world() != nullptr && donor.world()->active_map_context() != nullptr ) ?
-                donor.world()->current_map() : g->runtime().current_map();
+    cata_assert( donor.world() != nullptr && donor.world()->active_map_context() != nullptr );
+    map &here = donor.world()->current_map();
     if( !source || !source.held_by( donor ) ||
         ( &donor == (&char_self) && !char_self.is_wielding( *source ) ) ||
         resolve_item_source( donor, here, capture_item_source( donor, source ) ) != source ) {
@@ -1709,7 +1704,9 @@ bool outfit::takeoff( item_location loc, std::list<item> *res, Character &guy )
     ccb::domains::items::on_takeoff( it,  guy );
     cata::event e = cata::event::make<event_type::character_takeoff_item>( guy.getID(),
         it.typeId() );
-    events( guy.world() ).send_with_talker( &guy, &loc, e );
+    if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
+        guy.world()->events()->send_with_talker( &guy, &loc, e );
+    }
     // Catching eoc of character_takeoff_item event may cause item to be invalid.
     // If so, skip worn.erase and guy.i_add or res->push_back.
     bool is_item_vaild = static_cast<bool>( loc );
@@ -1999,8 +1996,8 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
                             const std::optional<sub_bodypart_id> &forced_sbp,
                             bool damage_armor )
 {
-    const map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                      guy.world()->current_map() : g->runtime().current_map();
+    cata_assert( guy.world() != nullptr && guy.world()->active_map_context() != nullptr );
+    const map &here = guy.world()->current_map();
 
     sub_bodypart_id sbp;
     sub_bodypart_id secondary_sbp;
@@ -2062,9 +2059,8 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
         }
 
         if( destroy ) {
-            viewer &player_view = ( guy.world() != nullptr && guy.world()->player_view() != nullptr ) ?
-                                  *guy.world()->player_view() : *g->runtime().player_view();
-            if( player_view.sees( here, guy ) ) {
+            if( guy.world() != nullptr && guy.world()->player_view() != nullptr &&
+                guy.world()->player_view()->sees( here, guy ) ) {
                 SCT.add( guy.pos_bub( here ).xy().raw(), direction::NORTH, remove_color_tags( pre_damage_name ),
                          m_neutral, _( "destroyed" ), m_info );
             }
@@ -2075,7 +2071,9 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
             item_location loc = item_location( guy, &armor );
             cata::event e = cata::event::make<event_type::character_armor_destroyed>( guy.getID(),
                 armor.typeId() );
-            events( guy.world() ).send_with_talker( &guy, &loc, e );
+            if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
+                guy.world()->events()->send_with_talker( &guy, &loc, e );
+            }
             for( const item *it : armor.all_items_top( pocket_type::CONTAINER ) ) {
                 worn_remains.push_back( *it );
             }
@@ -2286,8 +2284,8 @@ void outfit::best_pocket( Character &guy, const item &it, const item *avoid,
 
 void outfit::overflow( Character &guy )
 {
-    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                guy.world()->current_map() : g->runtime().current_map();
+    cata_assert( guy.world() != nullptr && guy.world()->active_map_context() != nullptr );
+    map &here = guy.world()->current_map();
 
     for( item_location &clothing : top_items_loc( guy ) ) {
         clothing.overflow( here );

@@ -12,6 +12,7 @@
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "avatar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "calendar.h"
 #include "character.h"
@@ -21,7 +22,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "item.h"
 #include "item_activation.h"
@@ -58,10 +58,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -74,14 +73,15 @@ int chopping_work_moves( Character &who, const item &tool )
     return moves;
 }
 
-void chopping_work_sound( const player_activity &activity )
+void chopping_work_sound( const Character &who, const player_activity &activity )
 {
-    map &here = g->runtime().current_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( activity.placement );
-    sfx::play_activity_sound( "tool", "axe", sfx::get_heard_volume( position ) );
+    sfx::play_activity_sound( here.world(), "tool", "axe",
+                              sfx::get_heard_volume( here.world(), position ) );
     if( calendar::once_every( here.world(), 1_minutes ) ) {
         //~ Sound of a wood chopping tool at work!
-        sounds::sound( position, 15, sounds::sound_t::activity, _( "CHK!" ) );
+        sounds::sound( here.world(), position, 15, sounds::sound_t::activity, _( "CHK!" ) );
     }
 }
 
@@ -164,8 +164,9 @@ tripoint_rel_ms automatic_fall_direction( const Character &who, const tripoint_b
     };
     for( const point &candidate : candidates ) {
         bool occupied = false;
+        ccb::sim::WorldRuntime *const wr = who.world();
         for( const auto &tile : line_to( position, position + 3 * candidate ) ) {
-            if( g->runtime().creatures()->creature_at( tile ) ) {
+            if( wr != nullptr && wr->creatures() != nullptr && wr->creatures()->creature_at( tile ) ) {
                 occupied = true;
                 break;
             }
@@ -193,7 +194,7 @@ void chop_logs_activity_actor::start( player_activity &act, Character &who )
 void chop_logs_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( continue_work( act, who ) ) {
-        chopping_work_sound( act );
+        chopping_work_sound( who, act );
     }
 }
 
@@ -220,7 +221,7 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, item( entry.first,
                            calendar::now( who.world() ) ) );
             if( !stored.is_null() ) {
-                results.emplace_back( map_cursor( position ), &stored );
+                results.emplace_back( map_cursor( here, position ), &stored );
             }
         }
     }
@@ -292,15 +293,16 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     if( act.moves_left > 0 ) {
-        chopping_work_sound( act );
+        chopping_work_sound( who, act );
         return;
     }
     if( direction ) {
         return;
     }
     map &here = target_map( who );
-    if( automatic || !( who.world() != nullptr &&
-                        who.world()->controls() != nullptr ? who.world()->controls()->controlled(
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( automatic || !( wr != nullptr &&
+                        wr->controls() != nullptr ? wr->controls()->controlled(
                             who ) : who.has_native_player_control() ) ||
         ( !who.mind().backlog.empty() &&
           who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
@@ -308,7 +310,7 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     waiting_for_direction = true;
-    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() &&
+    if( wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player() &&
         !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
         const auto context = here.get_context_reference();
@@ -346,12 +348,14 @@ void chop_tree_activity_actor::finish( player_activity &act, Character &who )
     if( !context ) {
         return;
     }
-    sfx::play_variant_sound( "misc", "timber", sfx::get_heard_volume( position ) );
+    sfx::play_variant_sound( here.world(), "misc", "timber",
+                             sfx::get_heard_volume( here.world(), position ) );
     if( lifetime ) {
         who.add_msg_if_player( m_good, _( "You finish chopping down a tree." ) );
     }
-    ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::cuts_tree>
-    ( operator_id );
+    if( ccb::sim::WorldRuntime *const wr = who.world(); wr != nullptr && wr->events() != nullptr ) {
+        wr->events()->send<event_type::cuts_tree>( operator_id );
+    }
 }
 
 void chop_tree_activity_actor::serialize( JsonOut &out ) const
@@ -402,18 +406,19 @@ bool available_plank_tool( Character &who, const item_location &tool, bool autom
 bool query_lumber_choices( Character &who, item_activation_choices &choices )
 {
     choices = {};
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr == nullptr || wr->primary_character() == nullptr || &who != &wr->player() ||
         who.is_mounted() ) {
         return false;
     }
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( wr ) );
     const character_action_guard lifetime( who );
     map &here = target_map( who );
     const auto context = here.get_context_reference();
     item_location selected;
     // Preserve native preference for a log directly under the operator.
     for( item &value : here.i_at( who.pos_bub() ) ) {
-        item_location location( map_cursor( who.pos_abs() ), &value );
+        item_location location( map_cursor( here, who.pos_abs() ), &value );
         if( available_log( who, location ) ) {
             selected = location;
             break;
@@ -524,7 +529,7 @@ void chop_planks_activity_actor::start( player_activity &act, Character &who )
 void chop_planks_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( continue_work( act, who ) ) {
-        chopping_work_sound( act );
+        chopping_work_sound( who, act );
     }
 }
 
@@ -555,7 +560,7 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
                                 calendar::now( who.world() ) ) ) {
                 item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( *prepared ) );
                 if( !stored.is_null() ) {
-                    results.emplace_back( map_cursor( position ), &stored );
+                    results.emplace_back( map_cursor( here, position ), &stored );
                 }
             }
         }

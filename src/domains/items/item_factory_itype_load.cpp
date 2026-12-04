@@ -512,7 +512,7 @@ void load_itype_actions_materials_and_faults( itype &def, const JsonObject &jo,
     optional( jo, was_loaded, "chat_topics", def.chat_topics );
     optional( jo, was_loaded, "phase", def.phase, phase_id::SOLID );
     item_display_type default_display_type = item_display_type::DEFAULT;
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
         if( def.phase == phase_id::LIQUID && def.volume > 0_ml ) {
             default_display_type = item_display_type::BY_VOLUME;

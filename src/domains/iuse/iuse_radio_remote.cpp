@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -155,7 +156,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -165,6 +166,10 @@ static const itype_id itype_radio_car_on( "radio_car_on" );
 
 std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world = p->world();
     int choice = -1;
     item *bomb_it = ccb::domains::items::get_item_with( *(it),  []( const item & c ) {
         return c.has_flag( flag_RADIOCARITEM );
@@ -175,9 +180,8 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
         { "turn_on", _( "Turn on" ), true },
         { bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
     };
-    const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+        world,
         ccb::protocol::ChoiceSpec::select_one( "iuse::radiocar", title, std::move( options ) ) );
     choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
              ? *rc_ans->selected_index : -1;
@@ -191,7 +195,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
             return std::nullopt;
         }
 
-        if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+        if( !ccb::domains::items::activation_success( *( it ), world ) ) {
             p->add_msg_if_player( m_bad, _( "Your %s fails to react when you try to turn it on." ),
                                   it->tname() );
             return std::nullopt;
@@ -210,7 +214,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
         if( bomb_it == nullptr ) { //arming car with bomb
 
             item_location loc;
-            if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+            if( world != nullptr && p == &world->player() ) {
                 std::vector<item_location> candidates;
                 std::vector<ccb::protocol::ChoiceOption> bomb_opts;
                 for( const item_location &cand : p->all_items_loc() ) {
@@ -220,9 +224,8 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
                     }
                 }
                 if( !candidates.empty() ) {
-                    const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active( (
-                            p != nullptr &&
-                            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                    const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active(
+                        world,
                         ccb::protocol::ChoiceSpec::select_one(
                             "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
                     if( bomb_ans && !bomb_ans->cancelled && bomb_ans->selected_index &&
@@ -276,7 +279,7 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
             ( !ccb::domains::items::empty_container( it ) && ccb::domains::items::get_item_with( it,  [&signal]( const item & inside ) {
             return inside.has_flag( signal );
             } ) ) ) {
-                receivers.emplace_back( map_cursor( point ), &it );
+                receivers.emplace_back( map_cursor( here, point ), &it );
             }
         }
     }
@@ -348,7 +351,7 @@ std::optional<int> iuse::radiocontrol_tick( Character *p, item *it, const tripoi
     return 0;
 }
 
-int iuse::query_radiocontrol( const item &controller )
+int iuse::query_radiocontrol( const Character *who, const item &controller )
 {
     const char *car_action = nullptr;
 
@@ -369,8 +372,8 @@ int iuse::query_radiocontrol( const item &controller )
         { "blue_button", rc_opts[2], true },
         { "green_button", rc_opts[3], true },
     };
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
+    ccb::sim::WorldRuntime *const world = who != nullptr ? who->world() : nullptr;
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( world,
         ccb::protocol::ChoiceSpec::select_one( "iuse::radiocontrol", title, std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index ) {
         return -1;
@@ -379,9 +382,14 @@ int iuse::query_radiocontrol( const item &controller )
 
 }
 
+int iuse::query_radiocontrol( const item &controller ) // WAVE2-CROSS-SHARD
+{
+    return query_radiocontrol( g != nullptr ? &g->runtime().player() : nullptr, controller ); // WAVE2-CROSS-SHARD
+}
+
 std::optional<int> iuse::radiocontrol( Character *p, item *it, const tripoint_bub_ms & )
 {
-    return radiocontrol_action( p, it, query_radiocontrol( *it ) );
+    return radiocontrol_action( p, it, query_radiocontrol( p, *it ) );
 }
 
 std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice )

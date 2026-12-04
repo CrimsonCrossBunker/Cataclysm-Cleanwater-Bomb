@@ -97,7 +97,8 @@ bool start_construction( Character &who, map &here, const JsonObject &request,
     request.read( "position", position, true );
     if( kind == "construction_auto" ) {
         const construction_str_id id( request.get_string( "construction" ) );
-        if( !id.is_valid() || &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+        if( !id.is_valid() || ( who.world() != nullptr && who.world()->primary_avatar() != nullptr &&
+                                &who == &who.world()->u() ) ) {
             return false;
         }
         // The client chooses a blueprint, never its costs or resulting terrain.
@@ -232,8 +233,10 @@ bool start_read( Character &who, map &here, const JsonObject &request )
     const bool identified = who.has_identified( book->typeId() );
     if( identified && book->typeId() == itype_guidebook ) {
         who.add_msg_if_player( m_info, get_hint() );
-        ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::reads_book>
-        ( who.getID(), book->typeId() );
+        ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+        if( world != nullptr && world->events() != nullptr ) {
+            world->events()->send<event_type::reads_book>( who.getID(), book->typeId() );
+        }
         if( lifetime ) {
             who.mod_moves( -100 );
         }
@@ -279,13 +282,14 @@ bool start_firstaid( Character &who, map &here, const JsonObject &request )
     if( !request.get_bool( "self", false ) ) {
         tripoint_abs_ms position;
         request.read( "target", position, true );
-        patient = here.inbounds( position ) ?
-                  ( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at<Character>
-                  ( here.get_bub( position ) ) : nullptr;
+        ccb::sim::WorldRuntime *const world = here.world() != nullptr ? here.world() : who.world();
+        patient = ( here.inbounds( position ) && world != nullptr && world->creatures() != nullptr ) ?
+                  world->creatures()->creature_at<Character>( here.get_bub( position ) ) : nullptr;
         const std::string player = request.get_string( "target_player", "" );
         if( !patient || ( !player.empty() ? partner_identity( patient->getID() ).str() != player :
                           partner_identity( patient->getID() ).valid() ||
-                          patient == &( patient->world() != nullptr ? patient->world()->u() : g->runtime().u() ) ||
+                          ( patient->world() != nullptr && patient->world()->primary_avatar() != nullptr &&
+                            patient == &patient->world()->u() ) ||
                           patient->getID().get_value() != request.get_int( "target_npc", -1 ) ) ) {
             return false;
         }
@@ -382,8 +386,9 @@ void start_movement( Character &who, map &here, const JsonObject &request, bool 
         ccb::domains::movement::default_movement_system().execute( world_cmd, who, here,
                 &action_log );
     }
-    publish_mutation_log( *( who.world() != nullptr ? who.world() : ( here.world() != nullptr ?
-            here.world() : &g->runtime() ) ), action_log );
+    if( ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world() ) {
+        publish_mutation_log( *world, action_log );
+    }
     if( changed_tiles != nullptr ) {
         for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
             changed_tiles->emplace_back( coord.x, coord.y, coord.z );
@@ -410,10 +415,19 @@ void craft_notice::deserialize( const JsonObject &data )
     data.read( "alarm", alarm, true );
 }
 
+void notify_craft_owner( world_session &session, character_id owner, const std::string &message,
+                         bool alarm )
+{
+    if( auto *recipient = session.find_remote( owner ) ) {
+        recipient->inventory_activity.notices.push_back( { message, alarm } );
+    }
+}
+
+// WAVE2-CROSS-SHARD
 void notify_craft_owner( character_id owner, const std::string &message, bool alarm )
 {
-    if( auto *recipient = g->multiplayer_session().find_remote( owner ) ) {
-        recipient->inventory_activity.notices.push_back( { message, alarm } );
+    if( g != nullptr ) {
+        notify_craft_owner( g->multiplayer_session(), owner, message, alarm );
     }
 }
 
@@ -426,12 +440,22 @@ std::string take_craft_notifications( inventory_activity_host_state &state )
     return encoded.str();
 }
 
-void apply_craft_notifications( const JsonObject &state )
+void apply_craft_notifications( ccb::sim::WorldRuntime &rt, const JsonObject &state )
 {
     std::vector<craft_notice> notices;
     state.read( "craft_notices", notices );
-    auto &pending = g->multiplayer_session().client_inventory_activity.notices;
+    auto &pending = rt.multiplayer_session()->client_inventory_activity.notices;
     pending.insert( pending.end(), notices.begin(), notices.end() );
+}
+
+// STEP3-LEGACY-WRAPPER
+void apply_craft_notifications( const JsonObject &state )
+{
+    ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
+                                          ( g != nullptr ? &g->runtime() : nullptr );
+    if( world != nullptr ) {
+        apply_craft_notifications( *world, state );
+    }
 }
 
 bool owns_inventory_activity( const Character &who )

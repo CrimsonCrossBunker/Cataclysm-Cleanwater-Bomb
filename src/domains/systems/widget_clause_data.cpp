@@ -330,8 +330,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
         if( when->test_string() ) {
             condition = [owner = std::string( source ), widget_name = widget_name.str(), clause = id,
                          handler = when->get_string()]( const const_dialogue & d ) {
-                return ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
-                    nullptr ) ).invoke_widget_condition_handler(
+                return ccb::sim::scripting::domain_script_port( d.world() ).invoke_widget_condition_handler(
                            owner, widget_name, clause, handler, d.reason ).value_or( false );
             };
         } else {
@@ -352,7 +351,9 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
 
 bool widget_clause::meets_condition( const std::string &opt_var ) const
 {
+    // STEP3-LEGACY-WRAPPER: widget.h meets_condition lacks WorldRuntime*
     dialogue d( talker::create( g->runtime().u() ), nullptr );
+    d.bind_world( g != nullptr ? &g->runtime() : nullptr );
     d.reason = opt_var;
     write_var_value( var_type::context, "widget", &d, opt_var );
     return !has_condition || condition( d );

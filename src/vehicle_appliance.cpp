@@ -8,6 +8,8 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "crafting.h"
+#include "debug.h"
+#include "domains/game/world_ops.h"
 #include "flag.h"
 #include "game.h"
 #include "item.h"
@@ -375,7 +377,9 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     vehicle_part &part = target.part( index );
     vehicle_stack items = target.get_items( part );
     if( kind == "NL_BOILER" ) {
-        if( g->get_dimension_prefix() != dimension_id( "netherum_labyrinth_safehouse" ) ) {
+        ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
+        if( wr == nullptr ||
+            ccb::domains::game::get_dimension_prefix( *wr ) != dimension_id( "netherum_labyrinth_safehouse" ) ) {
             who.add_msg_if_player( m_bad, _( "You turn the crank and nothing happens." ) );
             return false;
         }
@@ -469,8 +473,11 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                 {
                     return;
                 }
-                Character &who = ( current->world() != nullptr ? current->world()->player() :
-                                   ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+                ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : here.world();
+                if( wr == nullptr ) {
+                    return;
+                }
+                Character &who = wr->player();
                 const auto request = query_vehicle_appliance( who, here, *current, position, part_id );
                 if( request && !cata_mp::client_vehicle_control( *request ) )
                 {

@@ -30,6 +30,7 @@
 #include "vpart_position.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 
@@ -216,6 +217,13 @@ bool sleep_uses_private_property( const Character &who, const map &here )
 bool start_sleep( Character &who, map &here, const sleep_selection &choice,
                   activity_execution execution )
 {
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+                                       ( who.world() != nullptr ? who.world() :
+                                         // WAVE2-CROSS-SHARD
+                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( wr == nullptr ) {
+        return false;
+    }
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const auto valid = [&]() {
@@ -235,7 +243,7 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
             return false;
         }
         if( sleep_uses_private_property( who, here ) && !choice.allow_faction_offense ) {
-            const std::string warning = g->local_faction_action_warning( who, true );
+            const std::string warning = ccb::domains::game::local_faction_action_warning( *wr, who, true );
             if( !warning.empty() ) {
                 who.add_msg_if_player( m_info, warning );
                 return false;
@@ -247,10 +255,9 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
         return false;
     }
     if( choice.save_before_sleep ) {
-        if( g != nullptr &&
-            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
-            g->quicksave( true );
-        } else if( !g->save() ) {
+        if( &who == &wr->u() ) {
+            ccb::domains::game::quicksave( *wr, true );
+        } else if( !ccb::domains::game::save( *wr ) ) {
             if( lifetime ) {
                 who.add_msg_if_player( m_bad, _( "Saving failed.  You haven't started trying to sleep." ) );
             }
@@ -261,7 +268,8 @@ bool start_sleep( Character &who, map &here, const sleep_selection &choice,
         }
     }
     if( sleep_uses_private_property( who, here ) &&
-        !g->warn_character_maybe_anger_local_faction( who, false, true, choice.allow_faction_offense ) ) {
+        !ccb::domains::game::warn_character_maybe_anger_local_faction(
+            *wr, who, false, true, choice.allow_faction_offense ) ) {
         return false;
     }
     time_duration duration = 24_hours;
@@ -338,6 +346,7 @@ const comfort_data &comfort_data::human()
 
 int comfort_data::human_comfort_at( const tripoint_bub_ms &p )
 {
+    // WAVE2-CROSS-SHARD
     const map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const furn_id &furn = here.furn( p );
@@ -357,6 +366,7 @@ int comfort_data::human_comfort_at( const tripoint_bub_ms &p )
 
 bool comfort_data::try_get_sleep_aid_at( const tripoint_bub_ms &p, item &result )
 {
+    // WAVE2-CROSS-SHARD
     map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const map_stack items = here.i_at( p );
@@ -425,6 +435,7 @@ bool comfort_data::condition::is_condition_true( const Character &guy,
     bool result = false;
     const map &here = ( guy.world() != nullptr &&
                         guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                      // WAVE2-CROSS-SHARD
                       g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const trap &trap = here.tr_at( p );
@@ -532,6 +543,7 @@ void comfort_data::response::add_try_msgs( const Character &guy ) const
     } else {
         const map &here = ( guy.world() != nullptr &&
                             guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                          // WAVE2-CROSS-SHARD
                           g->runtime().current_map();
         if( const optional_vpart_position &vp = here.veh_at( last_position ) ) {
             if( const std::optional<vpart_reference> aisle = vp.part_with_feature( "AISLE", true ) ) {

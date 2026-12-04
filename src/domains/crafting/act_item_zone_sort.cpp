@@ -116,7 +116,10 @@ bool sort_skip_item( Character &you, const item *it,
                      const float base_spoil_multiplier,
                      bool *spillable_skipped, const zone_query_context *query )
 {
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return true;
+    }
+    const zone_manager &mgr = *you.world()->zones();
 
     // skip unpickable liquid
     if( !it->made_of_from_type( phase_id::SOLID ) ) {
@@ -184,7 +187,10 @@ bool sort_skip_item( Character &you, const item *it,
 unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &src,
                                         bool use_zone_type, const zone_query_context *query )
 {
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return {};
+    }
+    const zone_manager &mgr = *you.world()->zones();
     unload_sort_options zone_sort_options;
 
     std::vector<zone_data const *> const zones = mgr.get_zones_at( src, zone_type_UNLOAD_ALL,
@@ -223,57 +229,29 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
 
 std::vector<vpart_reference> cargo_parts_at( const tripoint_bub_ms &pos )
 {
-    map &here = g->runtime().current_map();
-    std::vector<vpart_reference> res;
-    if( const std::optional<vpart_position> vp = here.veh_at( pos ) ) {
-        const point_rel_ms mount = vp->mount_pos();
-        for( const vpart_reference &vpr : vp->vehicle().get_any_parts( VPFLAG_CARGO ) ) {
-            if( vpr.mount_pos() == mount ) {
-                res.emplace_back( vpr );
-            }
-        }
-    }
-    return res;
+    return ccb::internal::crafting_split::zone_cargo_parts_at(
+               g->runtime().current_map(), pos ); // STEP3-LEGACY-WRAPPER
 }
 
 std::optional<vpart_reference> cargo_part_from_index( const tripoint_bub_ms &pos,
         int part_index )
 {
-    map &here = g->runtime().current_map();
-    const optional_vpart_position ovp = here.veh_at( pos );
-    if( !ovp ) {
-        return std::nullopt;
-    }
-    vehicle &veh = ovp->vehicle();
-    if( part_index < 0 ||
-        static_cast<size_t>( part_index ) >= static_cast<size_t>( veh.part_count() ) ) {
-        return std::nullopt;
-    }
-    return vpart_reference( veh, static_cast<size_t>( part_index ) );
+    return ccb::internal::crafting_split::zone_cargo_part_from_index(
+               g->runtime().current_map(), pos, part_index ); // STEP3-LEGACY-WRAPPER
 }
 
 zone_items populate_items( const tripoint_bub_ms &src_bub )
 {
-    map &here = g->runtime().current_map();
-
-    zone_items items;
-    // Collect items from all vehicle cargo parts and ground at this tile.
-    // The optional part index tracks which vehicle cargo part an item is in.
-    for( const vpart_reference &vpr : cargo_parts_at( src_bub ) ) {
-        const int part_index = static_cast<int>( vpr.part_index() );
-        for( item &it : vpr.items() ) {
-            items.emplace_back( &it, part_index );
-        }
-    }
-    for( item &it : here.i_at( src_bub ) ) {
-        items.emplace_back( &it, std::nullopt );
-    }
-    return items;
+    return ccb::internal::crafting_split::zone_populate_items(
+               g->runtime().current_map(), src_bub ); // STEP3-LEGACY-WRAPPER
 }
 
 bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_query_context *query )
 {
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return false;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     // check ignorable zones for ignore_contents enabled
     for( const auto &zone_type : ignorable_zone_types ) {
         // add zones using mgr.get_zones_at
@@ -290,9 +268,11 @@ bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_que
 bool ignore_zone_position( Character &you, const tripoint_abs_ms &src,
                            bool ignore_contents, const zone_query_context *query )
 {
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return true;
+    }
+    const zone_manager &mgr = *you.world()->zones();
+    map &here = you.world()->current_map();
     const tripoint_bub_ms src_bub = here.get_bub( src );
 
     return mgr.has( zone_type_LOOT_IGNORE, src, ccb::internal::crafting_split::act_item_fac_id( you ),
@@ -327,31 +307,18 @@ carry_gate_result carry_gate_check( Character &you, const item &it,
 bool dest_has_capacity( const tripoint_abs_ms &dest, const zone_type_id &ztype,
                         const item &sample, const faction_id &fac, const zone_query_context *query )
 {
-    map &here = g->runtime().current_map();
-    const zone_manager &mgr = *( here.world() != nullptr ? here.world() : &g->runtime() )->zones();
-    const tripoint_bub_ms dest_bub = here.get_bub( dest );
-    const bool has_veh_zone = mgr.has_vehicle( ztype, dest, fac, query );
-    const bool has_ter_zone = mgr.has_terrain( ztype, dest, fac, query );
-    if( has_veh_zone ) {
-        for( const vpart_reference &vp_dest : cargo_parts_at( dest_bub ) ) {
-            if( vp_dest.items().amount_can_fit( sample ) > 0 ) {
-                return true;
-            }
-        }
-        if( !has_ter_zone ) {
-            return false;
-        }
-    }
-    return static_cast<int>( here.i_at( dest_bub ).size() ) < max_item_in_square &&
-           ccb::domains::maps::free_volume( here,  dest_bub ) >= sample.volume();
+    return ccb::internal::crafting_split::zone_dest_has_capacity(
+               g->runtime().current_map(), dest, ztype, sample, fac, query ); // STEP3-LEGACY-WRAPPER
 }
 
-static bool any_dest_has_capacity( const std::unordered_set<tripoint_abs_ms> &dests,
+static bool any_dest_has_capacity( map &here,
+                                   const std::unordered_set<tripoint_abs_ms> &dests,
                                    const zone_type_id &ztype, const item &sample,
                                    const faction_id &fac, const zone_query_context *query )
 {
     for( const tripoint_abs_ms &dest : dests ) {
-        if( dest_has_capacity( dest, ztype, sample, fac, query ) ) {
+        if( ccb::internal::crafting_split::zone_dest_has_capacity(
+                here, dest, ztype, sample, fac, query ) ) {
             return true;
         }
     }
@@ -364,7 +331,10 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
                         const zone_items &items, bool *pickup_failure,
                         bool *spillable_skipped, const zone_query_context *query )
 {
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return false;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const faction_id fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
     const tripoint_abs_ms &abspos = you.pos_abs();
 
@@ -379,8 +349,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
 
     // When grabbed cart sits on the source tile, items stay in cart cargo
     // (virtual pickup) so the player carry capacity check doesn't apply.
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.world()->current_map();
     bool virtual_pickup_available = false;
     if( grabbed_cart( you, here ) ) {
         const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
@@ -407,7 +376,8 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         float spoil_multiplier = 1.0f;
         if( it_pair.second ) {
             const std::optional<vpart_reference> ovp =
-                cargo_part_from_index( here.get_bub( src ), *it_pair.second );
+                ccb::internal::crafting_split::zone_cargo_part_from_index(
+                    here, here.get_bub( src ), *it_pair.second );
             if( ovp ) {
                 spoil_multiplier = ovp->info().cargo_spoil_multiplier / 100.0f;
             }
@@ -474,7 +444,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
             }
         }
         if( !dest_set.empty() &&
-            any_dest_has_capacity( dest_set, dest_zone_type_id, *it, fac_id, query ) ) {
+            any_dest_has_capacity( here, dest_set, dest_zone_type_id, *it, fac_id, query ) ) {
             return true;
         }
     }
@@ -490,24 +460,16 @@ void add_item( const std::optional<vpart_reference> &vp,
                const tripoint_bub_ms &src_bub,
                const item &it )
 {
-    map &here = g->runtime().current_map();
-    if( vp ) {
-        vp->vehicle().add_item( here, vp->part(), it );
-    } else {
-        here.add_item_or_charges( src_bub, it );
-    }
+    ccb::internal::crafting_split::zone_add_item(
+        g->runtime().current_map(), vp, src_bub, it ); // STEP3-LEGACY-WRAPPER
 }
 
 void remove_item( const std::optional<vpart_reference> &vp,
                   const tripoint_bub_ms &src_bub,
                   item *it )
 {
-    map &here = g->runtime().current_map();
-    if( vp ) {
-        vp->vehicle().remove_item( vp->part(), it );
-    } else {
-        here.i_rem( src_bub, it );
-    }
+    ccb::internal::crafting_split::zone_remove_item(
+        g->runtime().current_map(), vp, src_bub, it ); // STEP3-LEGACY-WRAPPER
 }
 
 namespace
@@ -557,7 +519,7 @@ bool unload_item_pockets_batch( Character &you, map &here, const tripoint_bub_ms
             // keeping the same individual-dispersion behavior as before.
             if( ccb::domains::items::is_ammo_belt( *( it ) ) && it->type->magazine->linkage ) {
                 item link( *it->type->magazine->linkage, calendar::now( you.world() ), contained->count() );
-                zone_sorting::add_item( vpr_src, src_bub, link );
+                ccb::internal::crafting_split::zone_add_item( here, vpr_src, src_bub, link );
             }
             items_to_collect.push_back( contained );
             moved_something = true;
@@ -606,7 +568,7 @@ bool unload_item_pockets_batch( Character &you, map &here, const tripoint_bub_ms
 
     // destroy fully unloaded magazines (e.g. disposable ammo belts)
     if( it->has_flag( flag_MAG_DESTROY ) && it->ammo_remaining() == 0 ) {
-        zone_sorting::remove_item( vpr_src, src_bub, it );
+        ccb::internal::crafting_split::zone_remove_item( here, vpr_src, src_bub, it );
         num_processed = std::max( num_processed - 1, 0 );
         return false;
     }
@@ -620,10 +582,12 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                                  item *it, const std::unordered_set<tripoint_abs_ms> &dest_set,
                                  int &num_processed, const zone_query_context *query )
 {
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return std::nullopt;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const faction_id fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.world()->current_map();
     const tripoint_bub_ms src_bub = here.get_bub( src );
     const tripoint_abs_ms &abspos = you.pos_abs();
     // if this item isn't going anywhere and its not sealed
@@ -652,7 +616,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                     }
                     const item_location gun_loc = vpr_src ?
                                                   item_location( vehicle_cursor( vpr_src->vehicle(), vpr_src->part_index() ), it ) :
-                                                  item_location( map_cursor( src_bub ), it );
+                                                  item_location( map_cursor( here, src_bub ), it );
                     // Keep the zone activity in the backlog while the removable
                     // mod is processed, including its viewport and tile progress.
                     const bool was_auto_resume = you.mind().activity.auto_resume;
@@ -692,8 +656,10 @@ void move_item( Character &you, const std::optional<vpart_reference> &vpr_src,
                 const tripoint_bub_ms &src_bub, const std::unordered_set<tripoint_abs_ms> &dest_set,
                 item &it, int &num_processed )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return;
+    }
+    map &here = you.world()->current_map();
 
     for( const tripoint_abs_ms &dest : dest_set ) {
         const tripoint_bub_ms dest_loc = here.get_bub( dest );
@@ -726,3 +692,97 @@ void move_item( Character &you, const std::optional<vpart_reference> &vpr_src,
 }
 
 } // namespace zone_sorting
+
+namespace ccb::internal::crafting_split
+{
+std::vector<vpart_reference> zone_cargo_parts_at(
+    const map &here, const tripoint_bub_ms &pos )
+{
+    std::vector<vpart_reference> res;
+    if( const std::optional<vpart_position> vp = here.veh_at( pos ) ) {
+        const point_rel_ms mount = vp->mount_pos();
+        for( const vpart_reference &vpr : vp->vehicle().get_any_parts( VPFLAG_CARGO ) ) {
+            if( vpr.mount_pos() == mount ) {
+                res.emplace_back( vpr );
+            }
+        }
+    }
+    return res;
+}
+
+std::optional<vpart_reference> zone_cargo_part_from_index(
+    const map &here, const tripoint_bub_ms &pos, int part_index )
+{
+    const optional_vpart_position ovp = here.veh_at( pos );
+    if( !ovp ) {
+        return std::nullopt;
+    }
+    vehicle &veh = ovp->vehicle();
+    if( part_index < 0 ||
+        static_cast<size_t>( part_index ) >= static_cast<size_t>( veh.part_count() ) ) {
+        return std::nullopt;
+    }
+    return vpart_reference( veh, static_cast<size_t>( part_index ) );
+}
+
+std::vector<std::pair<item *, std::optional<int>>> zone_populate_items(
+    const map &here, const tripoint_bub_ms &src_bub )
+{
+    std::vector<std::pair<item *, std::optional<int>>> items;
+    for( const vpart_reference &vpr : zone_cargo_parts_at( here, src_bub ) ) {
+        const int part_index = static_cast<int>( vpr.part_index() );
+        for( item &it : vpr.items() ) {
+            items.emplace_back( &it, part_index );
+        }
+    }
+    for( item &it : const_cast<map &>( here ).i_at( src_bub ) ) {
+        items.emplace_back( &it, std::nullopt );
+    }
+    return items;
+}
+
+bool zone_dest_has_capacity( map &here, const tripoint_abs_ms &dest,
+                             const zone_type_id &ztype, const item &sample,
+                             const faction_id &fac, const zone_query_context *query )
+{
+    if( here.world() == nullptr || here.world()->zones() == nullptr ) {
+        return false;
+    }
+    const zone_manager &mgr = *here.world()->zones();
+    const tripoint_bub_ms dest_bub = here.get_bub( dest );
+    const bool has_veh_zone = mgr.has_vehicle( ztype, dest, fac, query );
+    const bool has_ter_zone = mgr.has_terrain( ztype, dest, fac, query );
+    if( has_veh_zone ) {
+        for( const vpart_reference &vp_dest : zone_cargo_parts_at( here, dest_bub ) ) {
+            if( vp_dest.items().amount_can_fit( sample ) > 0 ) {
+                return true;
+            }
+        }
+        if( !has_ter_zone ) {
+            return false;
+        }
+    }
+    return static_cast<int>( here.i_at( dest_bub ).size() ) < max_item_in_square &&
+           ccb::domains::maps::free_volume( here, dest_bub ) >= sample.volume();
+}
+
+void zone_add_item( map &here, const std::optional<vpart_reference> &vp,
+                    const tripoint_bub_ms &src_bub, const item &it )
+{
+    if( vp ) {
+        vp->vehicle().add_item( here, vp->part(), it );
+    } else {
+        here.add_item_or_charges( src_bub, it );
+    }
+}
+
+void zone_remove_item( map &here, const std::optional<vpart_reference> &vp,
+                       const tripoint_bub_ms &src_bub, item *it )
+{
+    if( vp ) {
+        vp->vehicle().remove_item( vp->part(), it );
+    } else {
+        here.i_rem( src_bub, it );
+    }
+}
+} // namespace ccb::internal::crafting_split

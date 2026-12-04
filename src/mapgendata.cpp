@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "all_enum_values.h"
+#include "cata_assert.h"
 #include "coordinates.h"
 #include "cube_direction.h"
 #include "debug.h"
@@ -69,8 +70,9 @@ mapgendata::mapgendata( map &mp, dummy_settings_t )
 
 static overmapbuffer &resolve_overmaps( const map &mp )
 {
-    return ( mp.world() != nullptr && mp.world()->overmaps() != nullptr ) ?
-           *mp.world()->overmaps() : *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const wr = mp.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    return *wr->overmaps();
 }
 
 mapgendata::mapgendata( const tripoint_abs_omt &over, map &mp, const float density,

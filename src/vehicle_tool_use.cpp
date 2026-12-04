@@ -236,11 +236,11 @@ void add_vehicle_tool_use_menu( veh_menu &menu, map &here, vehicle &target,
                 }
             }
         }
+        ccb::sim::WorldRuntime *wr = target.world() != nullptr ? target.world() : here.world();
         veh_menu_item &entry = menu.add( tool_label( tool ) )
                                .enable( tool.method == "HACKSAW" ||
-                                        valid_vehicle_tool_use( ( target.world() != nullptr ? target.world()->player() :
-                                            ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                                            here, target, position, tool ) )
+                                        ( wr != nullptr && valid_vehicle_tool_use( wr->player(),
+                                                here, target, position, tool ) ) )
                                .skip_locked_check().skip_theft_check()
         .on_submit( [id = target.uid().get_value(), position, tool, &here] {
             vehicle *live = vehicle::find_vehicle_by_uid( here, id );
@@ -248,8 +248,12 @@ void add_vehicle_tool_use_menu( veh_menu &menu, map &here, vehicle &target,
             {
                 return;
             }
-            Character &who = ( live->world() != nullptr ? live->world()->player() :
-                               ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+            ccb::sim::WorldRuntime *submit_wr = live->world() != nullptr ? live->world() : here.world();
+            if( submit_wr == nullptr )
+            {
+                return;
+            }
+            Character &who = submit_wr->player();
             auto choice = select_tool( who, here, *live, position, tool );
             if( choice && !cata_mp::client_vehicle_control( *choice ) )
             {
@@ -377,8 +381,7 @@ bool consume_mounted_tool_turn( Character &who, map &here, const mounted_tool_so
 
 bool query_mounted_saw( Character &who, const item &tool, const tripoint_bub_ms &position )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.active_map();
     const auto part = here.veh_at( position );
     if( !part ) {
         return false;

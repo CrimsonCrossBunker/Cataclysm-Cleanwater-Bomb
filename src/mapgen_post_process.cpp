@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "lua_platform_content.h"
 #include "coordinates.h"
@@ -692,8 +693,9 @@ static void execute_aftershock_ruin( map &md, const tripoint_abs_omt &p,
             all_points_in_map.push_back( current_tile );
         }
     }
-    overmapbuffer &omb = ( md.world() != nullptr && md.world()->overmaps() != nullptr ) ?
-                         *md.world()->overmaps() : *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const wr = md.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     bool above_open_air = omb.ter( tripoint_abs_omt( p.x(), p.y(),
         p.z() + 1 ) ) == oter_open_air;
     bool above_ruined = omb.ter( tripoint_abs_omt( p.x(), p.y(),

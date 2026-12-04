@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -143,7 +144,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -284,7 +285,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     const item_source original = capture_item_source( you,
-        item_location( map_cursor( plot.position ), seed ) );
+        item_location( map_cursor( here, plot.position ), seed ) );
     const int current_water = get_plant_water( *seed );
     if( current_water >= max_water ) {
         you.add_msg_if_player( m_info, _( "The %s is already fully watered." ),
@@ -318,10 +319,10 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
     you.add_msg_if_player( m_good, _( "You pour some water on the %s." ),
                            ccb::domains::items::get_plant_name( *( watered ) ) );
-    ( *( you.world() != nullptr &&
-         you.world()->events() != nullptr ? you.world()->events() :
-         g->runtime().events() ) ).send<event_type::character_waters_plant>(
-             you.getID(), plot.position.raw(), seed_type, plot.furniture, irrigation::WATER_PER_POUR );
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::character_waters_plant>(
+            you.getID(), plot.position.raw(), seed_type, plot.furniture, irrigation::WATER_PER_POUR );
+    }
     if( !lifetime || !context || !plot.matches( here ) ) {
         return;
     }
@@ -389,9 +390,9 @@ std::string iexamine::plant_water_description( map &here, const tripoint_bub_ms 
         const int current_water = get_plant_water( *seed );
         const int base_consumption = get_seed_water_consumption( *seed );
         const float consumption_mult = get_plant_water_consumption_multiplier( furn );
-        const float crop_water_consumption = ::options_manager::get_option<float>( (
-                here.world() != nullptr ? here.world()->options() : ( g != nullptr ? g->runtime().options() :
-                        nullptr ) ),  "CROP_WATER_CONSUMPTION" );
+        const float crop_water_consumption = ::options_manager::get_option<float>(
+                here.world() != nullptr ? here.world()->options() : nullptr,
+                "CROP_WATER_CONSUMPTION" );
         const int consumption = std::max( 1,
                                           static_cast<int>( base_consumption * consumption_mult *
                                                   crop_water_consumption ) );
@@ -665,8 +666,7 @@ void iexamine::run_plant_lifecycle_event(
     if( !lifetime || !context ) {
         return;
     }
-    ccb::sim::scripting::domain_script_port( ( here.world() != nullptr ? here.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_plant_lifecycle_handlers(
+    ccb::sim::scripting::domain_script_port( here.world() ).invoke_plant_lifecycle_handlers(
                 phase, alpha, here, ccb::sim::scripting::to_domain_point3( plant_pos ), seed_id, old_stage,
                 new_stage,
                 effective_growth_turns, water, strings, num_context );

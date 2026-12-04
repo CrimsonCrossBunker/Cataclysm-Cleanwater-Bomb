@@ -26,6 +26,7 @@
 #include "avatar_action.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "catacharset.h"
@@ -86,6 +87,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
@@ -145,7 +147,8 @@ void avatar::control_npc( npc &np, const bool debug )
         debugmsg( "control_npc() called on non-allied npc %s", np.identity().name );
         return;
     }
-    if( g->player_controls().is_claimed( np ) ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr != nullptr && wr->controls() != nullptr && wr->controls()->is_claimed( np ) ) {
         debugmsg( "control_npc() called on a controlled actor %s", np.identity().name );
         return;
     }
@@ -161,28 +164,33 @@ void avatar::control_npc( npc &np, const bool debug )
     // Preserve the local playthrough's collective count without adding the
     // follower's personal kills a second time.
     ccb::domains::character::get_kill_statistics( *this ).take_over( ccb::domains::character::get_kill_statistics( np ) );
-    g->bind_local_player_control();
+    if( wr != nullptr ) {
+        ccb::domains::game::bind_local_player_control( *wr );
+    }
     // the avatar character is no longer a follower NPC
     follower_ids.erase( getID() );
     // the previous avatar character is now a follower
     follower_ids.insert( np.getID() );
     np.set_fac( faction_your_followers );
     // perception and mutations may have changed, so reset light level caches
-    g->reset_light_level();
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    if( wr != nullptr ) {
+        ccb::domains::game::reset_light_level( *wr );
+    }
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
         ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
     }
     // center the map on the new avatar character
-    const bool z_level_changed = g->vertical_shift( posz() );
-    g->update_map( *this, z_level_changed );
+    const bool z_level_changed = ccb::domains::game::vertical_shift( *wr, posz() );
+    ccb::domains::game::update_map( *wr, *this, z_level_changed );
     character_mood_face( true );
 
-    ( world() != nullptr ? world() :
-      &g->runtime() )->events()->send<event_type::game_avatar_new>( /*is_new_game=*/false, debug, getID(),
-              identity_.name,
-              identity_.custom_profession );
+    if( wr->events() != nullptr ) {
+        wr->events()->send<event_type::game_avatar_new>( /*is_new_game=*/false, debug, getID(),
+                identity_.name,
+                identity_.custom_profession );
+    }
 
     cata::lua_platform::dispatch_native_hook(
     "on_control_npc", {
@@ -194,14 +202,16 @@ void avatar::control_npc( npc &np, const bool debug )
 
 void avatar::control_npc_menu( const bool debug )
 {
+    ccb::sim::WorldRuntime *const wr = world();
     std::vector<shared_ptr_fast<npc>> followers;
-    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                         *g->runtime().overmaps();
-    for( const character_id &elem : g->get_follower_list() ) {
-        shared_ptr_fast<npc> follower = omb.find_npc( elem );
-        if( follower && !cata_mp::is_player_proxy( *follower ) &&
-            !g->player_controls().is_claimed( *follower ) ) {
-            followers.emplace_back( follower );
+    if( wr != nullptr && wr->overmaps() != nullptr ) {
+        overmapbuffer &omb = *wr->overmaps();
+        for( const character_id &elem : ccb::domains::game::get_follower_list( *wr ) ) {
+            shared_ptr_fast<npc> follower = omb.find_npc( elem );
+            if( follower && !cata_mp::is_player_proxy( *follower ) &&
+                ( wr->controls() == nullptr || !wr->controls()->is_claimed( *follower ) ) ) {
+                followers.emplace_back( follower );
+            }
         }
     }
     if( followers.empty() ) {
@@ -228,7 +238,9 @@ void avatar::control_npc_menu( const bool debug )
     if( choice < 0 || static_cast<size_t>( choice ) >= followers.size() ) {
         return;
     }
-    ( world() != nullptr ? world()->u() : g->runtime().u() ).control_npc( *followers[choice], debug );
+    if( wr != nullptr && wr->primary_avatar() != nullptr ) {
+        wr->u().control_npc( *followers[choice], debug );
+    }
 }
 
 bool avatar::is_map_memory_valid() const
@@ -438,8 +450,9 @@ void avatar::refresh_grab_memory( bool erase )
 {
     const auto update_memory =
     [this]( const object_type gtype, const tripoint_rel_ms & gpoint, const bool erase ) {
-        map &m = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                 world()->current_map() : g->runtime().current_map();
+        const ccb::sim::WorldRuntime *const wr = world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &m = wr->current_map();
         if( gtype == object_type::VEHICLE ) {
             if( const optional_vpart_position ovp = m.veh_at( pos_bub() + gpoint ) ) {
                 for( const tripoint_abs_ms &target : ovp->vehicle().get_points() ) {
@@ -533,7 +546,9 @@ mfaction_id avatar::get_monster_faction() const
 
 faction *avatar::get_faction() const
 {
-    return g->sim_world().faction_manager_ptr->get( faction_your_followers );
+    const ccb::sim::WorldRuntime *const wr = world();
+    return wr != nullptr && wr->factions() != nullptr ? wr->factions()->get( faction_your_followers ) :
+           nullptr;
 }
 
 bool avatar::is_ally( const Character &p ) const
@@ -575,8 +590,9 @@ void avatar::mark_aim_cache_dirty()
 
 void avatar::rebuild_aim_cache() const
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     aim_cache_dirty =
         false; // Can trigger recursive death spiral if still set when calc_steadiness is called.
@@ -1057,7 +1073,9 @@ std::unique_ptr<const_talker> avatar::make_const_talker() const
 
 void avatar::translocate( const std::set<tripoint_bub_ms> &targets )
 {
-    translocators.translocate( *( world() != nullptr ? world() : &g->runtime() ), targets );
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr );
+    translocators.translocate( *wr, targets );
 }
 
 std::unique_ptr<talker> talker::create( avatar &me )

@@ -26,6 +26,11 @@
 
 enum class holiday : int;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 namespace hordes_detail
@@ -385,10 +390,12 @@ bool within_query(
     const tripoint_abs_omt &center,
     const horde_query_options &options );
 entity_scan scan_entities(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &center,
     const horde_query_options &options,
     const std::string &api_name );
 legacy_scan scan_legacy_groups(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &center,
     const horde_query_options &options,
     const std::string &api_name );
@@ -481,6 +488,7 @@ sol::table alert_entity(
     const std::size_t world_generation );
 sol::table broadcast_signal(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &center,
     const sol::object &requested_power );
 sol::table remove_entity(
@@ -518,6 +526,7 @@ sol::table remove_legacy_group(
     const std::size_t world_generation );
 sol::table horde_summary(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position );
 sol::table horde_limits( sol::this_state lua );
 #endif

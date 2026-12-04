@@ -7,6 +7,7 @@
 
 #include "coordinates.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
 #include "game.h"
@@ -27,7 +28,9 @@ static const dimension_region_layout_id dimension_region_layout_default( "defaul
 
 void overmapbuffer::init_region_layout()
 {
-    const dimension_id current_dimension = g->get_dimension_prefix();
+    const dimension_id current_dimension = world() != nullptr ?
+                                           ccb::domains::game::get_dimension_prefix( *world() ) :
+                                           dimension_id( "default" );
     const dimension_region_layout_id region_layout = current_dimension->get_region_layout();
     std::shared_ptr<dimension_region_layout_generator> layout_generator =
         region_layout->get_generator();
@@ -50,6 +53,7 @@ void dimension_region_layout_generator_uniform::generate_dynamic(
     placed_regions.emplace( current_om, uniform_region );
 }
 
+// WAVE2-CROSS-SHARD
 region_settings_id dimension_region_layout_static::get_overmap_region(
     const tripoint_abs_om &om_point )
 {
@@ -67,6 +71,7 @@ region_settings_id dimension_region_layout_static::get_overmap_region(
     }
 }
 
+// WAVE2-CROSS-SHARD
 region_settings_id dimension_region_layout_dynamic::get_overmap_region(
     const tripoint_abs_om &om_point )
 {
@@ -77,7 +82,10 @@ region_settings_id dimension_region_layout_dynamic::get_overmap_region(
 
 region_settings_id overmapbuffer::get_overmap_region( tripoint_abs_om om_point )
 {
-    dimension_region_layout_id region_layout = g->get_dimension_prefix()->get_region_layout();
+    const dimension_id current_dimension = world() != nullptr ?
+                                           ccb::domains::game::get_dimension_prefix( *world() ) :
+                                           dimension_id( "default" );
+    dimension_region_layout_id region_layout = current_dimension->get_region_layout();
 
     const std::shared_ptr<dimension_region_layout_generator> &layout_generator =
         region_layout->get_generator();

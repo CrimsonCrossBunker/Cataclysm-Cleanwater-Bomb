@@ -20,6 +20,7 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "damage.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "effect_source.h"
 #include "enums.h"
@@ -209,9 +210,11 @@ static void eff_fun_fake_common_cold( Character &u, effect & )
         ccb::domains::character::cough( u,  true );
     }
 
-    avatar &you = u.world() != nullptr ? u.world()->u() : g->runtime().u(); // No NPCs for now.
-    if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
-        ccb::domains::character::get_sick( you,  false );
+    if( u.world() != nullptr ) {
+        avatar &you = u.world()->u(); // No NPCs for now.
+        if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
+            ccb::domains::character::get_sick( you, false );
+        }
     }
 }
 static void eff_fun_fake_flu( Character &u, effect & )
@@ -222,9 +225,11 @@ static void eff_fun_fake_flu( Character &u, effect & )
         ccb::domains::character::cough( u,  true );
     }
 
-    avatar &you = u.world() != nullptr ? u.world()->u() : g->runtime().u(); // No NPCs for now.
-    if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
-        ccb::domains::character::get_sick( you,  true );
+    if( u.world() != nullptr ) {
+        avatar &you = u.world()->u(); // No NPCs for now.
+        if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
+            ccb::domains::character::get_sick( you, true );
+        }
     }
 }
 static void eff_fun_fungus( Character &u, effect &it )
@@ -284,9 +289,7 @@ static void eff_fun_fungus( Character &u, effect &it )
                                          _( "<npcname> vomits thousands of live spores!" ) );
 
                 u.set_moves( -to_moves<int>( 5_seconds ) );
-                map &here = ( u.world() != nullptr &&
-                              u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-                            g->runtime().current_map();
+                map &here = u.active_map();
                 fungal_effects fe;
                 for( const tripoint_bub_ms &sporep : here.points_in_radius( u.pos_bub(), 1 ) ) {
                     if( sporep == u.pos_bub() ) {
@@ -356,9 +359,7 @@ static void eff_fun_rat( Character &u, effect &it )
 }
 static void eff_fun_bleed( Character &u, effect &it )
 {
-    map &here = ( u.world() != nullptr &&
-                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-                g->runtime().current_map();
+    map &here = u.active_map();
 
     if( u.has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return;
@@ -419,7 +420,7 @@ static void eff_fun_bleed( Character &u, effect &it )
                                      _( "<npcname> loses some blood." ) );
             if( ( ( u.world() != nullptr && u.world()->controls() != nullptr ) ?
                   u.world()->controls()->controlled( u ) :
-                  ( g != nullptr && &u == &g->runtime().u() ) ) &&
+                  ( u.world() != nullptr && &u == &u.world()->u() ) ) &&
                 ccb::sim::random::chance( u.world(),  10 ) && it.get_duration() > 1_turns ) {
                 bodypart_id bp_id = ccb::domains::character::most_staunchable_bp( u );
                 if( bp_id == bp ) {
@@ -506,11 +507,11 @@ static void eff_fun_hallu( Character &u, effect &it )
         ccb::domains::character::add_miss_reason( u,  _( "Dancing fractals distract you." ), 2 );
         ccb::domains::character::set_stat_modifier( u,  ccb::sim::StatId::str, "hardcoded_effect:hallu",
                              "Hallucination", -1 );
-        if( g != nullptr &&
-            &u == &( u.world() != nullptr ? u.world() : &g->runtime() )->u() &&
+        if( u.world() != nullptr && &u == &u.world()->u() &&
             ccb::sim::random::chance( u.world(),  50 ) ) {
-            g->spawn_hallucination( u.pos_bub() + tripoint( ccb::sim::random::range( u.world(),  -10, 10 ),
-                                    ccb::sim::random::range( u.world(),  -10, 10 ), 0 ) );
+            ccb::domains::game::spawn_hallucination( *u.world(),
+                    u.pos_bub() + tripoint( ccb::sim::random::range( u.world(), -10, 10 ),
+                                            ccb::sim::random::range( u.world(), -10, 10 ), 0 ) );
         }
     } else if( dur == comedownTime ) {
         if( ccb::sim::random::chance( u.world(),  42 ) ) {
@@ -663,28 +664,27 @@ static void eff_fun_frostbite( Character &u, effect &it )
 
 static void eff_fun_teleglow( Character &u, effect &it )
 {
-    map &here = ( u.world() != nullptr &&
-                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-                g->runtime().current_map();
+    map &here = u.active_map();
     const tripoint_bub_ms pos = u.pos_bub( here );
 
     // Default we get around 300 duration points per teleport (possibly more
     // depending on the source).
     // TODO: Include a chance to teleport to the nether realm.
     // TODO: This with regards to NPCS
-    if( g == nullptr || &u != &( u.world() != nullptr ? u.world() : &g->runtime() )->u() ) {
+    if( u.world() == nullptr || &u != &u.world()->u() ) {
         // NO, no teleporting around the player because an NPC has teleglow!
         return;
     }
     const time_duration dur = it.get_duration();
-    Character &player_character = u.world() != nullptr ? u.world()->player() : g->runtime().player();
+    Character &player_character = u.world()->player();
     if( dur > 10_hours ) {
         // 20 teleports (no decay; in practice at least 21)
         if( ccb::sim::random::chance( u.world(),  6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
             u.add_msg_if_player( _( "Glowing lights surround you, and you teleport." ) );
             teleport::teleport_creature( u );
-            ( u.world() != nullptr ? u.world() :
-              &g->runtime() )->events()->send<event_type::teleglow_teleports>( u.getID() );
+            if( u.world()->events() != nullptr ) {
+                u.world()->events()->send<event_type::teleglow_teleports>( u.getID() );
+            }
             if( ccb::sim::random::chance( u.world(),  10 ) ) {
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
@@ -711,8 +711,9 @@ static void eff_fun_teleglow( Character &u, effect &it )
     }
     if( dur > 6_hours ) {
         // 12 teleports
-        if( ccb::sim::random::chance( u.world(),  24000 - ( dur - 360_minutes ) / 4_turns ) ) {
-            creature_tracker &creatures = *( u.world() != nullptr ? u.world() : &g->runtime() )->creatures();
+        if( ccb::sim::random::chance( u.world(),  24000 - ( dur - 360_minutes ) / 4_turns ) &&
+            u.world()->creatures() != nullptr ) {
+            creature_tracker &creatures = *u.world()->creatures();
             tripoint_bub_ms dest( 0, 0, pos.z() );
             int &x = dest.x();
             int &y = dest.y();
@@ -733,11 +734,12 @@ static void eff_fun_teleglow( Character &u, effect &it )
                     MonsterGroupManager::GetResultFromGroup( GROUP_NETHER, nullptr, nullptr, false, nullptr, false,
                             u.world() );
                 for( const MonsterGroupResult &mgr : spawn_details ) {
-                    g->place_critter_at( mgr.id, dest );
+                    ccb::domains::game::place_critter_at( *u.world(), mgr.id, dest );
                 }
                 if( uistate.distraction_hostile_spotted && player_character.sees( here, dest ) ) {
-                    g->cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
-                                                        _( "A monster appears nearby!" ) );
+                    ccb::domains::game::cancel_activity_or_ignore_query( *u.world(),
+                            distraction_type::hostile_spotted_far,
+                            _( "A monster appears nearby!" ) );
                     ccb::sim::messages::push( u.world(),  m_warning,
                                               _( "A portal opens nearby, and a monster crawls through!" ) );
                 }
@@ -869,8 +871,9 @@ static void eff_fun_datura( Character &u, effect &it )
             u.add_msg_if_player(
                 _( "You dissolve into beautiful paroxysms of energy.  Life fades from your nebulae and you are no more." ) );
         }
-        ( u.world() != nullptr ? u.world() :
-          &g->runtime() )->events()->send<event_type::dies_from_drug_overdose>( u.getID(), it.get_id() );
+        if( u.world() != nullptr && u.world()->events() != nullptr ) {
+            u.world()->events()->send<event_type::dies_from_drug_overdose>( u.getID(), it.get_id() );
+        }
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     }
 }
@@ -893,15 +896,17 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
         u.add_msg_player_or_npc( m_bad,
                                  _( "You bleed to death!" ),
                                  _( "<npcname> bleeds to death!" ) );
-            ( u.world() != nullptr ? u.world() :
-              &g->runtime() )->events()->send<event_type::dies_from_bleeding>( u.getID() );
+            if( u.world() != nullptr && u.world()->events() != nullptr ) {
+                u.world()->events()->send<event_type::dies_from_bleeding>( u.getID() );
+            }
         } else
         {
             u.add_msg_player_or_npc( m_bad,
                                      _( "Your heart can't keep up the pace and fails!" ),
                                      _( "<npcname> has a sudden heart attack!" ) );
-            ( u.world() != nullptr ? u.world() :
-              &g->runtime() )->events()->send<event_type::dies_from_hypovolemia>( u.getID() );
+            if( u.world() != nullptr && u.world()->events() != nullptr ) {
+                u.world()->events()->send<event_type::dies_from_hypovolemia>( u.getID() );
+            }
         }
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     };
@@ -1006,8 +1011,9 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
         u.add_msg_player_or_npc( m_bad,
                                  _( "You cannot breathe and your body gives out!" ),
                                  _( "<npcname> gasps for air and dies!" ) );
-        ( u.world() != nullptr ? u.world() :
-          &g->runtime() )->events()->send<event_type::dies_from_redcells_loss>( u.getID() );
+        if( u.world() != nullptr && u.world()->events() != nullptr ) {
+            u.world()->events()->send<event_type::dies_from_redcells_loss>( u.getID() );
+        }
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     }
     if( ccb::sim::random::chance( u.world(),  900 / intense ) && !u.in_sleep_state() ) {
@@ -1120,8 +1126,9 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
         return;
     }
     if( u.has_trait( trait_CHLOROMORPH ) ) {
-        if( incident_sun_irradiance( ( u.world() != nullptr ? u.world() :
-                                       &g->runtime() )->weather()->weather_id, calendar::now( u.world() ) ) > irradiance::low ) {
+        if( u.world() != nullptr && u.world()->weather() != nullptr &&
+            incident_sun_irradiance( u.world()->weather()->weather_id,
+                                     calendar::now( u.world() ) ) > irradiance::low ) {
             if( u.has_active_mutation( trait_CHLOROMORPH ) && u.get_sleepiness() <= 25 ) {
                 u.set_sleepiness( 25 );
             }
@@ -1201,7 +1208,8 @@ static bool sleep_check_light_wake( Character &u, effect &it, map &here,
             it.set_duration( 0_turns );
             return true;
         }
-    } else if( Creature *hostile_critter = g->is_hostile_very_close() ) {
+    } else if( Creature *hostile_critter = u.world() != nullptr ?
+                                          ccb::domains::game::is_hostile_very_close( *u.world() ) : nullptr ) {
         u.add_msg_if_player( _( "You see %s approaching!" ), hostile_critter->disp_name() );
         it.set_duration( 0_turns );
         return true;
@@ -1254,12 +1262,10 @@ static bool sleep_check_temp_and_thirst_wake( Character &u, effect &it,
 static void eff_fun_sleep( Character &u, effect &it )
 {
     const int intense = it.get_intensity();
-    map &here = ( u.world() != nullptr &&
-                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-                g->runtime().current_map();
+    map &here = u.active_map();
 
     u.set_moves( 0 );
-    if( g != nullptr && &u == &( u.world() != nullptr ? u.world() : &g->runtime() )->u() ) {
+    if( u.world() != nullptr && &u == &u.world()->u() ) {
         ccb::sim::session::pump_input_events();
     }
 
@@ -1323,8 +1329,7 @@ void eff_fun_formication( Character &char_self, effect &it )
     if( ccb::sim::random::ratio( char_self.world(),  it.get_intensity(),
                                  600 + 300 * char_self.get_int() ) &&
         !char_self.has_effect( effect_narcosis ) ) {
-        if( g != nullptr &&
-            &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() ) {
+        if( char_self.world() != nullptr && &char_self == &char_self.world()->u() ) {
             ccb::sim::messages::push( char_self.world(),  m_warning, _( "You start scratching your %s!" ),
                                       body_part_name_accusative( bp ) );
         } else {
@@ -1362,33 +1367,32 @@ void eff_fun_attention( Character &char_self, effect &it )
         !ccb::sim::random::chance( char_self.world(),  250 ) ) {
         return;
     }
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
-    creature_tracker &creatures = *( char_self.world() != nullptr ? char_self.world() :
-                                     &g->runtime() )->creatures();
+    creature_tracker *creatures = char_self.world() != nullptr ? char_self.world()->creatures() : nullptr;
+    if( creatures == nullptr ) {
+        return;
+    }
     tripoint_bub_ms dest( 0, 0, pos.z() );
     int tries = 0;
     do {
         dest.x() = pos.x() + ccb::sim::random::range( char_self.world(),  -4, 4 );
         dest.y() = pos.y() + ccb::sim::random::range( char_self.world(),  -4, 4 );
         tries++;
-    } while( creatures.creature_at( dest ) && tries < 10 );
+    } while( creatures->creature_at( dest ) && tries < 10 );
     if( tries < 10 ) {
         if( here.impassable( dest ) ) {
             here.make_rubble( dest, furn_f_rubble_rock, true );
         }
         for( const MonsterGroupResult &mgr : MonsterGroupManager::GetResultFromGroup( GROUP_NETHER, nullptr,
                 nullptr, false, nullptr, false, char_self.world() ) ) {
-            g->place_critter_at( mgr.id, dest );
+            ccb::domains::game::place_critter_at( *char_self.world(), mgr.id, dest );
         }
         if( uistate.distraction_hostile_spotted &&
-            ( char_self.world() != nullptr ? char_self.world()->player() :
-              ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ).sees( here,
-                      dest ) ) {
-            g->cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
-                                                _( "A monster appears nearby!" ) );
+            char_self.world()->player().sees( here, dest ) ) {
+            ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
+                    distraction_type::hostile_spotted_far,
+                    _( "A monster appears nearby!" ) );
             char_self.add_msg_if_player( m_warning, _( "A portal opens nearby, and a monster crawls through!" ) );
         }
         it.mult_duration( .25 );
@@ -1424,9 +1428,7 @@ void eff_fun_meth( Character &char_self, effect &it )
 
 void eff_fun_tindrift( Character &char_self, effect &it )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
     char_self.add_msg_if_player( m_bad, _( "You are beset with a vision of a prowling beast." ) );
     for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 6 ) ) {
@@ -1446,8 +1448,9 @@ void eff_fun_asthma( Character &char_self, effect &it )
         it.set_duration( 0_turns );
     } else if( dur > 2_hours ) {
         char_self.add_msg_if_player( m_bad, _( "Your asthma overcomes you.\nYou asphyxiate." ) );
-        ( char_self.world() != nullptr ? char_self.world() :
-          &g->runtime() )->events()->send<event_type::dies_from_asthma_attack>( char_self.getID() );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_from_asthma_attack>( char_self.getID() );
+        }
         char_self.hurtall( 500, nullptr );
     } else if( dur > 70_minutes && ccb::sim::random::chance( char_self.world(),  120 ) ) {
         char_self.add_msg_if_player( m_bad, _( "You wheeze and gasp for air." ) );
@@ -1621,8 +1624,9 @@ void eff_fun_infected( Character &char_self, effect &it )
         }
     } else if( dur > 1_days ) {
         char_self.add_msg_if_player( m_bad, _( "You succumb to the infection." ) );
-        ( char_self.world() != nullptr ? char_self.world() :
-          &g->runtime() )->events()->send<event_type::dies_of_infection>( char_self.getID() );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::dies_of_infection>( char_self.getID() );
+        }
         char_self.set_all_parts_hp_cur( 0 );
     } else {
         advance_antibiotic_duration( char_self, it );
@@ -1685,9 +1689,9 @@ void eff_fun_alarm_clock( Character &char_self, effect &it )
     } else if( dur == 2_turns && char_self.has_alarm_clock() ) {
         sounds::sound( pos, 16, sounds::sound_t::alarm, _( "beep-beep-beep!" ), false, "tool",
                        "alarm_clock" );
-        if( g != nullptr &&
-            &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() ) {
-            g->cancel_activity_or_ignore_query( distraction_type::noise, _( "Your alarm is going off." ) );
+        if( char_self.world() != nullptr && &char_self == &char_self.world()->u() ) {
+            ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
+                    distraction_type::noise, _( "Your alarm is going off." ) );
         }
         char_self.add_msg_if_player( _( "Your alarm went off." ) );
     }

@@ -44,7 +44,6 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "creature.h"
 #include "damage.h"
@@ -283,7 +282,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     if( !lifetime ) {
         return false;
     }
-    if( !eff_only && this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
+    if( !eff_only && world() != nullptr && this == world()->primary_avatar() ) {
         if( const auto client = cata_mp::client_deactivate_bionic( initial_bio ) ) {
             return *client;
         }
@@ -312,8 +311,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     const bionic_uid deactivation_uid = initial_bio.get_uid();
     const bionic_id deactivated_bionic_id = initial_bio.id;
     const units::energy deactivation_cost = initial_bio.info().power_deactivate;
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-    ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook( "on_bionic_deactivated", {
+    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook( "on_bionic_deactivated", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", deactivated_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( deactivation_uid ) },
@@ -336,16 +334,16 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
         if( bio.get_uid() == get_weapon_bionic_uid() ) {
             bio.set_weapon( *get_wielded_item() );
             add_msg_if_player( _( "You withdraw your %s." ), inventory_.weapon.tname() );
-            const map &here = ( world() != nullptr &&
-                                world()->active_map_context() != nullptr ) ? world()->current_map() :
-                              g->runtime().current_map();
-            viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                                  *world()->player_view() : *g->runtime().player_view();
-            if( player_view.sees( here, pos_bub( here ) ) ) {
-                if( identity_.male ) {
-                    add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), inventory_.weapon.tname() );
-                } else {
-                    add_msg_if_npc( m_info, _( "<npcname> withdraws her %s." ), inventory_.weapon.tname() );
+            if( world() != nullptr && world()->active_map_context() != nullptr &&
+                world()->player_view() != nullptr ) {
+                const map &here = world()->current_map();
+                viewer &player_view = *world()->player_view();
+                if( player_view.sees( here, pos_bub( here ) ) ) {
+                    if( identity_.male ) {
+                        add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), inventory_.weapon.tname() );
+                    } else {
+                        add_msg_if_npc( m_info, _( "<npcname> withdraws her %s." ), inventory_.weapon.tname() );
+                    }
                 }
             }
             set_wielded_item( item() );
@@ -355,15 +353,15 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     } else if( bio.id == bio_cqb ) {
         progression_.martial_arts_data->selected_style_check();
     } else if( bio.id == bio_remote ) {
-        map &here = ( world() != nullptr &&
-                      world()->active_map_context() != nullptr ) ? world()->current_map() :
-                    g->runtime().current_map();
-        if( get_remote_vehicle( *this, here ) != nullptr &&
-            !ccb::domains::character::has_active_item( *this,  itype_remotevehcontrol ) ) {
-            set_remote_vehicle( *this, here, nullptr );
-        }
-        if( radio_car_uses_bionic( *this, here, deactivation_uid ) ) {
-            disconnect_radio_car( *this );
+        if( world() != nullptr && world()->active_map_context() != nullptr ) {
+            map &here = world()->current_map();
+            if( get_remote_vehicle( *this, here ) != nullptr &&
+                !ccb::domains::character::has_active_item( *this,  itype_remotevehcontrol ) ) {
+                set_remote_vehicle( *this, here, nullptr );
+            }
+            if( radio_car_uses_bionic( *this, here, deactivation_uid ) ) {
+                disconnect_radio_car( *this );
+            }
         }
     }
 
@@ -523,15 +521,15 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
         return remote_vehicles;
     }
 
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    map *const here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ?
+                      &char_self.world()->current_map() : nullptr;
 
     for( const item_location &cable : cables ) {
         if( ccb::domains::items::link( *(cable) ).t_veh ) {
             remote_vehicles.emplace_back( ccb::domains::items::link( *(cable) ).t_veh.get() );
-        } else {
-            const optional_vpart_position vp = here.veh_at( ccb::domains::items::link( *(cable) ).t_abs_pos );
+        } else if( here != nullptr ) {
+            const optional_vpart_position vp = here->veh_at( ccb::domains::items::link( *(cable) ).t_abs_pos );
             if( vp ) {
                 remote_vehicles.emplace_back( &vp->vehicle() );
             }

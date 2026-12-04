@@ -13,6 +13,7 @@
 
 #include "avatar.h"
 #include "cached_options.h" // IWYU pragma: keep
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "coordinates.h"
@@ -618,8 +619,9 @@ bool can_butcher_at( map &here, const tripoint_bub_ms &p )
     if( items.empty() ) {
         return false;
     }
-    Character &player_character = here.world() != nullptr ? here.world()->player() :
-                                  g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = here.world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    Character &player_character = wr->player();
     // TODO: unify this with game::butcher
     const int factor = player_character.max_quality( qual_BUTCHER, pickup_range );
     const int factorD = player_character.max_quality( qual_CUT_FINE, pickup_range );
@@ -661,8 +663,9 @@ bool can_move_vertical_at( const map &here, const tripoint_bub_ms &p, int movez 
         vp && ccb::domains::vehicles::topology::deck_transition( vp->vehicle(),  here, p, movez ) ) {
         return true;
     }
-    Character &player_character = here.world() != nullptr ? here.world()->player() :
-                                  g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = here.world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    Character &player_character = wr->player();
     // TODO: unify this with game::move_vertical
     if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
@@ -705,15 +708,15 @@ bool can_examine_at( map &here, const tripoint_bub_ms &p, bool with_pickup )
         return true;
     }
 
-    Creature *c = ( *( here.world() != nullptr &&
-                       here.world()->creatures() != nullptr ? here.world()->creatures() :
-                       g->runtime().creatures() ) ).creature_at( p );
-    if( c != nullptr && c != &( here.world() != nullptr ? here.world() : &g->runtime() )->u() ) {
+    ccb::sim::WorldRuntime *const wr = here.world();
+    Creature *c = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                  wr->creatures()->creature_at( p ) : nullptr;
+    if( c != nullptr && ( wr == nullptr || wr->primary_avatar() == nullptr || c != &wr->u() ) ) {
         return true;
     }
 
-    return here.can_see_trap_at( p, here.world() != nullptr ? here.world()->player() :
-                                 g->runtime().player() );
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    return here.can_see_trap_at( p, wr->player() );
 }
 
 static bool can_pickup_at( map &here, const tripoint_bub_ms &p )
@@ -733,7 +736,9 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
     if( ccb::domains::maps::impassable_field_at( here,  p ) ) {
         return false;
     }
-    avatar &u = here.world() != nullptr ? here.world()->u() : g->runtime().u();
+    ccb::sim::WorldRuntime *const wr = here.world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    avatar &u = wr->u();
     tripoint_bub_ms player_pos = u.pos_bub();
     switch( action ) {
         case ACTION_OPEN:
@@ -760,9 +765,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
         case ACTION_SMASH:
             return ccb::domains::maps::is_bashable( here,  p );
         case ACTION_CHAT: {
-            Creature *c = ( *( here.world() != nullptr &&
-                               here.world()->creatures() != nullptr ? here.world()->creatures() :
-                               g->runtime().creatures() ) ).creature_at( p );
+            Creature *c = wr->creatures() != nullptr ? wr->creatures()->creature_at( p ) : nullptr;
             return c != nullptr && c != &u && u.sees( here, p );
         }
         default:

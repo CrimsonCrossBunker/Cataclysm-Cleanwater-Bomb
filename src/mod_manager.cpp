@@ -148,6 +148,7 @@ mod_id get_mod_base_id_from_src( mod_id src )
     }
 }
 
+// STEP3-LEGACY-WRAPPER
 template<>
 const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
 {
@@ -166,6 +167,7 @@ const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
     return iter->second;
 }
 
+// STEP3-LEGACY-WRAPPER
 template<>
 bool string_id<MOD_INFORMATION>::is_valid() const
 {

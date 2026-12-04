@@ -39,6 +39,7 @@
 #include "weather.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
@@ -144,6 +145,7 @@ bool tutorial_game::init()
     // TODO: clean up old tutorial
 
     // Start at noon at the end of the spring and set a fixed temperature of 20 degrees to prevent freezing
+    // STEP3-LEGACY-WRAPPER
     ccb::sim::WorldRuntime &rt = g->runtime();
     calendar::set_now( rt, calendar::start_of_cataclysm + 8_weeks + 12_hours );
     rt.weather()->forced_temperature = units::from_celsius( 20 );
@@ -152,7 +154,7 @@ bool tutorial_game::init()
     rt.scent()->reset();
     // We use a Z-factor of 10 so that we don't plop down tutorial rooms in the
     // middle of the "real" game world
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = rt.u();
     player_character.normalize();
 
     player_character.set_all_parts_hp_to_max();
@@ -176,8 +178,7 @@ bool tutorial_game::init()
     const tripoint_om_omt lp( 50, 50, 0 );
     // Assume overmap zero
     const tripoint_abs_omt lp_abs = project_combine( point_abs_om(), lp );
-    overmapbuffer &omb = ( player_character.world() && player_character.world()->overmaps() ) ?
-                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     overmap &starting_om = omb.get( point_abs_om() );
     starting_om.place_special_forced( overmap_special_tutorial, lp, om_direction::type::north );
     starting_om.clear_mon_groups();
@@ -191,26 +192,28 @@ bool tutorial_game::init()
     player_character.set_skill_level( skill_gun, 5 );
     player_character.set_skill_level( skill_melee, 5 );
     player_character.set_skill_level( skill_throwing, 5 );
-    g->load_map( project_to<coords::sm>( lp_abs ) );
+    ccb::domains::game::load_map( rt, project_to<coords::sm>( lp_abs ) );
     player_character.move_to( project_to<coords::ms>( lp_abs ) + point( 2, 2 ) );
 
     // This shifts the view to center the players pos
-    g->update_map( player_character );
+    ccb::domains::game::update_map( rt, player_character );
     return true;
 }
 
 void tutorial_game::per_turn()
 {
-    map &here = g->runtime().current_map();
+    // STEP3-LEGACY-WRAPPER
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    map &here = rt.current_map();
 
     // note that add_message does nothing if the message was already shown
     add_message( tut_lesson::LESSON_INTRO );
     add_message( tut_lesson::LESSON_MOVE );
 
-    Character &player_character = g->runtime().player();
+    Character &player_character = rt.player();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
 
-    if( g->light_level( pos.z() ) == 1 ) {
+    if( ccb::domains::game::light_level( rt, pos.z() ) == 1 ) {
         if( player_character.has_amount( itype_flashlight, 1 ) ||
             player_character.has_amount( itype_flashlight_on, 1 ) ) {
             add_message( tut_lesson::LESSON_DARK );
@@ -301,7 +304,9 @@ void tutorial_game::pre_action( action_id &act )
 
 void tutorial_game::post_action( action_id act )
 {
-    Character &player_character = g->runtime().player();
+    // STEP3-LEGACY-WRAPPER
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    Character &player_character = rt.player();
     switch( act ) {
         case ACTION_OPEN:
             add_message( tut_lesson::LESSON_CLOSE );
@@ -377,7 +382,7 @@ void tutorial_game::post_action( action_id act )
         break;
 
         case ACTION_SAVE:
-            g->runtime().weather()->forced_temperature.reset();
+            rt.weather()->forced_temperature.reset();
             break;
 
         default:
@@ -396,6 +401,7 @@ void tutorial_game::add_message( tut_lesson lesson )
     ccb::sim::session::invalidate_main_ui();
     std::string translated_lesson = SNIPPET.get_snippet_by_id( snippet_id(
                                         io::enum_to_string<tut_lesson>( lesson ) ) ).value_or( translation() ).translated();
+    // STEP3-LEGACY-WRAPPER
     Character &player_character = g->runtime().player();
     parse_tags( translated_lesson, player_character, player_character );
     ccb::sim::prompts::notify_gameplay_popup_ontop(

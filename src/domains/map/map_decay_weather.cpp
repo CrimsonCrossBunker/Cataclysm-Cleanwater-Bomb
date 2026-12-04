@@ -4,7 +4,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -63,11 +62,10 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
         }
         anything_left = roll > 0;
         for( int i = 0; i < roll; i++ ) {
-            if( ccb::domains::items::has_temperature( harvest ) ) {
-                ccb::domains::items::set_item_temperature( harvest,
-                    ( *( map_self.world() != nullptr ? *map_self.world() :
-                         g->runtime() ).weather() ).get_area_temperature( project_to<coords::omt>
-                             ( pnt ) ) );
+            if( ccb::domains::items::has_temperature( harvest ) &&
+                map_self.world() != nullptr && map_self.world()->weather() != nullptr ) {
+                ccb::domains::items::set_item_temperature(
+                    harvest, map_self.world()->weather()->get_area_temperature( project_to<coords::omt>( pnt ) ) );
             }
             map_self.add_item_or_charges( map_self.get_bub( pnt ), harvest, false );
             if( anything_left && notify_player ) {
@@ -83,8 +81,8 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
 void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
         const tripoint_bub_ms &pnt )
 {
-    if( ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).creatures() ).creature_at(
-            pnt ) != nullptr ) {
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    if( creatures != nullptr && creatures->creature_at( pnt ) != nullptr ) {
         return;
     }
     const auto &comest = item.get_comestible();
@@ -107,10 +105,8 @@ void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
                                 comest->rot_spawn.rot_spawn_monster_amount.first,
                                 comest->rot_spawn.rot_spawn_monster_amount.second ), tripoint_bub_ms( pnt ) );
         }
-        const viewer &player_view = ( map_self.world() != nullptr &&
-                                      map_self.world()->player_view() != nullptr ) ?
-                                    *map_self.world()->player_view() : *g->runtime().player_view();
-        if( player_view.sees( map_self,  pnt ) ) {
+        const viewer *const player_view = map_self.world() != nullptr ? map_self.world()->player_view() : nullptr;
+        if( player_view != nullptr && player_view->sees( map_self, pnt ) ) {
             if( item.is_seed() ) {
                 ccb::sim::messages::push( map_self.world(),  m_warning,
                                           _( "Something has crawled out of the %s plants!" ), ccb::domains::items::get_plant_name( item ) );
@@ -141,9 +137,9 @@ void ccb::domains::maps::fill_funnels( map &map_self,  const tripoint_bub_ms &p,
             biggest_container = candidate;
         }
     }
-    if( biggest_container != items.end() ) {
-        retroactively_fill_from_funnel( *( map_self.world() != nullptr ? *map_self.world() :
-                                           g->runtime() ).weather(),
+    if( biggest_container != items.end() &&
+        map_self.world() != nullptr && map_self.world()->weather() != nullptr ) {
+        retroactively_fill_from_funnel( *map_self.world()->weather(),
                                         *biggest_container, tr, since, calendar::now( map_self.world() ), map_self.get_abs( p ) );
     }
 }

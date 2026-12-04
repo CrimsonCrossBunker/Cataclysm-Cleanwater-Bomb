@@ -14,10 +14,12 @@
 #include "condition.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "explosion.h"
 #include "game.h"
@@ -120,10 +122,10 @@ static const trap_str_id tr_shotgun_2( "tr_shotgun_2" );
 static const trap_str_id tr_temple_flood( "tr_temple_flood" );
 
 // A pit becomes less effective as it fills with corpses.
-static float pit_effectiveness( const tripoint_bub_ms &p )
+static float pit_effectiveness( map &here, const tripoint_bub_ms &p )
 {
     units::volume corpse_volume = 0_ml;
-    for( item &pit_content : g->runtime().current_map().i_at( p ) ) {
+    for( item &pit_content : here.i_at( p ) ) {
         if( pit_content.is_corpse() ) {
             corpse_volume += pit_content.volume();
         }
@@ -135,12 +137,92 @@ static float pit_effectiveness( const tripoint_bub_ms &p )
     return std::max( 0.0f, 1.0f - corpse_volume / filled_volume );
 }
 
-bool trapfunc::none( const tripoint_bub_ms &, Creature *, item * )
+static void mount_step_on_trap_make_slow_give_msg( Creature *z, const tripoint_bub_ms &p )
+{
+    if( !z ) { // should never happen
+        debugmsg( "non-monster creature passed to mount_step_on_trap_make_slow_give_msg" );
+        return;
+    }
+    z->on_mounted_trap_step( p );
+}
+
+static void try_apply_tetanus( Creature *c, int total_cut_dmg, int resist_chance = 256,
+                               int normal_chance = 35 )
+{
+    if( c != nullptr ) {
+        c->try_apply_tetanus_cut( total_cut_dmg, resist_chance, normal_chance );
+    }
+}
+
+// Don't ask NPCs - they always want to do the first thing that comes to their minds
+static bool query_for_item( const Character *pl, const itype_id &itemname, const char *que )
+{
+    return pl->has_amount( itemname, 1 ) &&
+           ( pl->world() == nullptr || pl != &pl->world()->u() ||
+             ccb::sim::prompts::confirm_gameplay_yn(
+                 "trapfunc::query_for_item", que ) );
+}
+
+static tripoint_bub_ms random_neighbor( tripoint_bub_ms center,
+                                        const ccb::sim::WorldRuntime *world = nullptr )
+{
+    center.x() += ccb::sim::random::range( world,  -1, 1 );
+    center.y() += ccb::sim::random::range( world,  -1, 1 );
+    return center;
+}
+
+static bool sinkhole_safety_roll( map &here, Character &you, const itype_id &itemname,
+                                  const int diff )
+{
+    ///\EFFECT_STR increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
+
+    ///\EFFECT_DEX increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
+
+    ///\EFFECT_THROW increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
+    const int throwing_skill_level = round( you.get_skill_level( skill_throw ) );
+    const int roll = ccb::sim::random::range( you.world(),  throwing_skill_level,
+                     throwing_skill_level + you.get_str() + you.get_dex() );
+    if( roll < diff ) {
+        you.add_msg_if_player( m_bad, _( "You fail to attach it…" ) );
+        you.use_amount( itemname, 1 );
+        here.spawn_item( random_neighbor( you.pos_bub(), here.world() ), itemname );
+        return false;
+    }
+
+    std::vector<tripoint_bub_ms> safe;
+    for( const tripoint_bub_ms &tmp : here.points_in_radius( you.pos_bub(), 1 ) ) {
+        if( here.passable_through( tmp ) && here.tr_at( tmp ) != tr_pit ) {
+            safe.push_back( tmp );
+        }
+    }
+    if( safe.empty() ) {
+        you.add_msg_if_player( m_bad, _( "There's nowhere to pull yourself to, and you sink!" ) );
+        you.use_amount( itemname, 1 );
+        here.spawn_item( random_neighbor( you.pos_bub(), here.world() ), itemname );
+        return false;
+    } else {
+        you.add_msg_player_or_npc( m_good, _( "You pull yourself to safety!" ),
+                                   _( "<npcname> steps on a sinkhole, but manages to pull themselves to safety." ) );
+        you.setpos( here, random_entry( you.world(),  safe ) );
+        if( ccb::sim::WorldRuntime *const wr = here.world(); wr != nullptr && &you == &wr->u() ) {
+            ccb::domains::game::update_map( *wr, you );
+        }
+
+        return true;
+    }
+}
+
+namespace
+{
+namespace impl
+{
+
+bool none( map &, const tripoint_bub_ms &, Creature *, item * )
 {
     return false;
 }
 
-bool trapfunc::bubble( const tripoint_bub_ms &p, Creature *c, item * )
+bool bubble( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     // tiny animals don't trigger bubble wrap
     if( c != nullptr && c->get_size() == creature_size::tiny ) {
@@ -150,25 +232,21 @@ bool trapfunc::bubble( const tripoint_bub_ms &p, Creature *c, item * )
         c->add_msg_player_or_npc( m_warning, _( "You step on some bubble wrap!" ),
                                   _( "<npcname> steps on some bubble wrap!" ) );
         if( c->has_effect( effect_ridden ) ) {
-            ccb::sim::messages::push( ( c != nullptr ? c->world() : nullptr ),  m_warning,
+            ccb::sim::messages::push( ( c->world() != nullptr ? c->world() : here.world() ),  m_warning,
                                       _( "Your %s steps on some bubble wrap!" ), c->get_name() );
         }
     }
-    sounds::sound( p, 18, sounds::sound_t::alarm, _( "Pop!" ), false, "trap", "bubble_wrap" );
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
+    sounds::sound( here.world(), p, 18, sounds::sound_t::alarm, _( "Pop!" ), false, "trap",
+                   "bubble_wrap" );
     here.remove_trap( p );
     return true;
 }
 
-bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item * )
+bool thin_ice( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // tiny animals aren't affected specially
     if( c->get_size() == creature_size::tiny ) {
         return false;
@@ -191,14 +269,12 @@ bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item * )
         return false;
     }
     // Apply appropriate effects depending on what the restored terrain is.
-    if( c != nullptr ) {
-        c->on_thin_ice_collapse( here.ter( p ).obj() );
-    }
+    c->on_thin_ice_collapse( here.ter( p ).obj() );
 
     return true;
 }
 
-bool trapfunc::thick_ice( const tripoint_bub_ms &, Creature *c, item * )
+bool thick_ice( map &here, const tripoint_bub_ms &, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
@@ -213,7 +289,7 @@ bool trapfunc::thick_ice( const tripoint_bub_ms &, Creature *c, item * )
     }
 
     // Basic chance: 1 in 4 to fall (downed), otherwise stumble.
-    if( ccb::sim::random::chance( ( c != nullptr ? c->world() : nullptr ),  4 ) ) {
+    if( ccb::sim::random::chance( ( c->world() != nullptr ? c->world() : here.world() ),  4 ) ) {
         c->add_msg_player_or_npc( m_bad, _( "You slip on the thick ice and fall down!" ),
                                   _( "<npcname> slips on the thick ice and falls down!" ) );
         c->add_effect( effect_downed, 1_turns );
@@ -228,13 +304,11 @@ bool trapfunc::thick_ice( const tripoint_bub_ms &, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::glass( const tripoint_bub_ms &p, Creature *c, item * )
+bool glass( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // Only a chance to step on the glass, dependent on size
     if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
         return false;
@@ -248,30 +322,26 @@ bool trapfunc::glass( const tripoint_bub_ms &p, Creature *c, item * )
         c->deal_damage( nullptr, random_entry( here.world(),  c->get_ground_contact_bodyparts() ),
                         damage_instance( damage_cut, dmg ) );
     }
-    sounds::sound( p, 8, sounds::sound_t::combat, _( "glass cracking!" ), false, "trap", "glass" );
+    sounds::sound( here.world(), p, 8, sounds::sound_t::combat, _( "glass cracking!" ), false, "trap",
+                   "glass" );
     here.remove_trap( p );
     c->check_dead_state( &here );
     return true;
 }
 
-bool trapfunc::cot( const tripoint_bub_ms &, Creature *c, item * )
+bool cot( map &, const tripoint_bub_ms &, Creature *c, item * )
 {
     return c != nullptr && c->on_cot_stumble();
 }
 
-static void try_apply_tetanus( Creature *c, int total_cut_dmg, int resist_chance = 256,
-                               int normal_chance = 35 );
-
-bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item * )
+bool beartrap( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     // tiny animals don't trigger bear traps
     if( c != nullptr && c->get_size() == creature_size::tiny ) {
         return false;
     }
-    sounds::sound( p, 8, sounds::sound_t::combat, _( "SNAP!" ), false, "trap", "bear_trap" );
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
+    sounds::sound( here.world(), p, 8, sounds::sound_t::combat, _( "SNAP!" ), false, "trap",
+                   "bear_trap" );
     here.remove_trap( p );
     if( c != nullptr ) {
         // What got hit?
@@ -302,30 +372,11 @@ bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-static void mount_step_on_trap_make_slow_give_msg( Creature *z, const tripoint_bub_ms &p )
-{
-    if( !z ) { // should never happen
-        debugmsg( "non-monster creature passed to mount_step_on_trap_make_slow_give_msg" );
-        return;
-    }
-    z->on_mounted_trap_step( p );
-}
-
-static void try_apply_tetanus( Creature *c, int total_cut_dmg, int resist_chance,
-                               int normal_chance )
-{
-    if( c != nullptr ) {
-        c->try_apply_tetanus_cut( total_cut_dmg, resist_chance, normal_chance );
-    }
-}
-
-bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
+bool board( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     const std::string trap_name = here.tr_at( p ).name();
     // Only a chance to step on the board, dependent on size
     if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
@@ -356,13 +407,11 @@ bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
+bool caltrops( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     const std::string trap_name = here.tr_at( p ).name();
     // Only a chance to step on the caltrop, dependent on size
     if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
@@ -394,13 +443,11 @@ bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item * )
+bool caltrops_glass( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // Only a chance to step on the caltrop, dependent on size
     if( !ccb::sim::random::ratio( here.world(),  occupied_tile_fraction( c->get_size() ), 1.0f ) ) {
         return false;
@@ -416,26 +463,23 @@ bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item * )
     c->deal_damage( nullptr, random_entry( here.world(),  c->get_ground_contact_bodyparts() ),
                     damage_instance( damage_cut, ccb::sim::random::range( here.world(),  3, 10 ) ) );
     c->check_dead_state( &here );
-    add_msg_if_player_sees( p, _( "The shards shatter!" ) );
-    sounds::sound( p, 8, sounds::sound_t::combat, _( "glass cracking!" ), false, "trap",
+    add_msg_if_player_sees( here.world(), p, _( "The shards shatter!" ) );
+    sounds::sound( here.world(), p, 8, sounds::sound_t::combat, _( "glass cracking!" ), false, "trap",
                    "glass_caltrops" );
     here.remove_trap( p );
     return true;
 }
 
-bool trapfunc::eocs( const tripoint_bub_ms &p, Creature *critter, item * )
+bool eocs( map &here, const tripoint_bub_ms &p, Creature *critter, item * )
 {
     if( !critter ) {
         return false;
     }
-    map &here = ( critter->world() != nullptr && critter->world()->active_map_context() != nullptr ) ?
-                critter->world()->current_map() : g->runtime().current_map();
     here.remove_trap( p );
     return true;
 }
 
-
-bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item * )
+bool tripwire( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
@@ -446,18 +490,13 @@ bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item * )
     }
     c->add_msg_player_or_npc( m_bad, _( "You trip over a tripwire!" ),
                               _( "<npcname> trips over a tripwire!" ) );
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     c->on_tripwire_trap( here, p );
     c->check_dead_state( &here );
     return true;
 }
 
-bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item * )
+bool crossbow( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     bool add_bolt = true;
     if( c != nullptr ) {
         if( c->has_effect( effect_ridden ) ) {
@@ -478,13 +517,10 @@ bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item * )
+bool shotgun( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
-    sounds::sound( p, MAX_VIEW_DISTANCE, sounds::sound_t::combat, _( "Kerblam!" ), false, "fire_gun",
-                   here.tr_at( p ) == tr_shotgun_1 ? "shotgun_s" : "shotgun_d" );
+    sounds::sound( here.world(), p, MAX_VIEW_DISTANCE, sounds::sound_t::combat, _( "Kerblam!" ), false,
+                   "fire_gun", here.tr_at( p ) == tr_shotgun_1 ? "shotgun_s" : "shotgun_d" );
     int shots = 1;
     if( c != nullptr ) {
         if( c->has_effect( effect_ridden ) ) {
@@ -503,13 +539,11 @@ bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::blade( const tripoint_bub_ms &, Creature *c, item * )
+bool blade( map &here, const tripoint_bub_ms &, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     if( c->has_effect( effect_ridden ) ) {
         ccb::sim::messages::push( here.world(),  m_bad, _( "A blade swings out and hacks your %s!" ),
                                   c->get_name() );
@@ -524,12 +558,10 @@ bool trapfunc::blade( const tripoint_bub_ms &, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::snare_light( const tripoint_bub_ms &p, Creature *c, item * )
+bool snare_light( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    sounds::sound( p, 4, sounds::sound_t::combat, _( "Snap!" ), false, "trap", "snare" );
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
+    sounds::sound( here.world(), p, 4, sounds::sound_t::combat, _( "Snap!" ), false, "trap",
+                   "snare" );
     // Trap is always destroyed when triggered (function is not called unless trap is triggered, even if creature steps on tile)
     here.remove_trap( p );
     if( c == nullptr ) {
@@ -553,12 +585,10 @@ bool trapfunc::snare_light( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item * )
+bool snare_heavy( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
-    sounds::sound( p, 4, sounds::sound_t::combat, _( "Snap!" ), false, "trap", "snare" );
+    sounds::sound( here.world(), p, 4, sounds::sound_t::combat, _( "Snap!" ), false, "trap",
+                   "snare" );
     here.remove_trap( p );
     if( c == nullptr ) {
         return false;
@@ -581,13 +611,11 @@ bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item * )
+bool snare_species( map &here, const tripoint_bub_ms &p, Creature *critter, item * )
 {
     if( !critter ) { // Nothing to capture
         return false;
     }
-    map &here = ( critter->world() != nullptr && critter->world()->active_map_context() != nullptr ) ?
-                critter->world()->current_map() : g->runtime().current_map();
     const trap &laid_trap = here.tr_at( p );
 
     if( laid_trap.is_null() ) {
@@ -618,9 +646,8 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
         return false;
     }
 
-    {
-        sounds::sound( p, 8, sounds::sound_t::combat, _( "phwoom!" ), false, "trap", "species_snare" );
-    }
+    sounds::sound( here.world(), p, 8, sounds::sound_t::combat, _( "phwoom!" ), false, "trap",
+                   "species_snare" );
 
     if( critter ) {
         const bodypart_id hit = critter->get_random_body_part_of_type( bp_type::leg );
@@ -632,9 +659,9 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
             ccb::sim::messages::push( here.world(),  m_warning, _( "Your %1$s is caught by a %2$s!" ),
                                       critter->get_name(), laid_trap.name() );
         }
-        if( critter != &( critter->world() != nullptr ? critter->world()->u() : g->runtime().u() ) ) {
-            add_msg_if_player_sees( p, _( "%1$s is caught by a %2$s!" ), critter->get_name(),
-                                    laid_trap.name() );
+        if( here.world() == nullptr || critter != &here.world()->u() ) {
+            add_msg_if_player_sees( here.world(), p, _( "%1$s is caught by a %2$s!" ),
+                                    critter->get_name(), laid_trap.name() );
         }
         // Actual effects
         critter->add_effect( effect_immobilization, 10_turns, hit );
@@ -645,7 +672,7 @@ bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *critter, item 
     return true;
 }
 
-bool trapfunc::landmine( const tripoint_bub_ms &p, Creature *c, item * )
+bool landmine( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     // tiny animals are too light to trigger land mines
     if( c != nullptr && c->get_size() == creature_size::tiny ) {
@@ -656,19 +683,12 @@ bool trapfunc::landmine( const tripoint_bub_ms &p, Creature *c, item * )
                                   _( "<npcname> triggers a land mine!" ) );
     }
     explosion_handler::explosion( c, p, 18, 0.5, false, 8 );
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     here.remove_trap( p );
     return true;
 }
 
-bool trapfunc::boobytrap( const tripoint_bub_ms &p, Creature *c, item * )
+bool boobytrap( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
-
     if( c != nullptr ) {
         c->add_msg_player_or_npc( m_bad, _( "You trigger a booby trap!" ),
                                   _( "<npcname> triggers a booby trap!" ) );
@@ -682,11 +702,8 @@ bool trapfunc::boobytrap( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::goo( const tripoint_bub_ms &p, Creature *c, item * )
+bool goo( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    map &here = ( c != nullptr && c->world() != nullptr &&
-                  c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     here.remove_trap( p );
     if( c == nullptr ) {
         return false;
@@ -697,22 +714,20 @@ bool trapfunc::goo( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item * )
+bool dissector( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
-    const viewer &player_view = ( here.world() != nullptr && here.world()->player_view() != nullptr ) ?
-                                *here.world()->player_view() : *g->runtime().player_view();
-    bool player_sees = player_view.sees( here, p );
+    const bool player_sees = ( here.world() != nullptr && here.world()->player_view() != nullptr ) ?
+                             here.world()->player_view()->sees( here, p ) : false;
     if( !c->on_dissector_trap_precheck( here, p, player_sees ) ) {
         return false;
     }
 
     //~ the sound of a dissector dissecting
-    sounds::sound( p, 10, sounds::sound_t::combat, _( "BRZZZAP!" ), false, "trap", "dissector" );
+    sounds::sound( here.world(), p, 10, sounds::sound_t::combat, _( "BRZZZAP!" ), false, "trap",
+                   "dissector" );
     if( player_sees ) {
         ccb::sim::messages::push( here.world(),  m_bad,
                                   _( "Electrical beams emit from the floor and slice the %s!" ), c->get_name() );
@@ -732,18 +747,16 @@ bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item * )
+bool pit( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // tiny animals aren't hurt by falling into pits
     if( c->get_size() == creature_size::tiny ) {
         return false;
     }
-    const float eff = pit_effectiveness( p );
+    const float eff = pit_effectiveness( here, p );
     c->add_msg_player_or_npc( m_bad, _( "You fall in a pit!" ), _( "<npcname> falls in a pit!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
     c->on_pit_fall_trap( p, eff );
@@ -751,13 +764,11 @@ bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
+bool pit_spikes( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // tiny animals aren't hurt by falling into spiked pits
     if( c->get_size() == creature_size::tiny ) {
         return false;
@@ -765,10 +776,10 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
     c->add_msg_player_or_npc( m_bad, _( "You fall in a spiked pit!" ),
                               _( "<npcname> falls in a spiked pit!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
-    c->on_spiked_pit_fall_trap( p, pit_effectiveness( p ) );
+    c->on_spiked_pit_fall_trap( p, pit_effectiveness( here, p ) );
     c->check_dead_state( &here );
     if( ccb::sim::random::chance( here.world(),  4 ) ) {
-        add_msg_if_player_sees( p, _( "The spears break!" ) );
+        add_msg_if_player_sees( here.world(), p, _( "The spears break!" ) );
         here.ter_set( p, ter_t_pit );
         // 4 spears to a pit
         for( int i = 0; i < 4; i++ ) {
@@ -780,13 +791,11 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
+bool pit_glass( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // tiny animals aren't hurt by falling into glass pits
     if( c->get_size() == creature_size::tiny ) {
         return false;
@@ -794,10 +803,10 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
     c->add_msg_player_or_npc( m_bad, _( "You fall in a pit filled with glass shards!" ),
                               _( "<npcname> falls in pit filled with glass shards!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
-    c->on_glass_pit_fall_trap( p, pit_effectiveness( p ) );
+    c->on_glass_pit_fall_trap( p, pit_effectiveness( here, p ) );
     c->check_dead_state( &here );
     if( ccb::sim::random::chance( here.world(),  5 ) ) {
-        add_msg_if_player_sees( p, _( "The shards shatter!" ) );
+        add_msg_if_player_sees( here.world(), p, _( "The shards shatter!" ) );
         here.ter_set( p, ter_t_pit );
         // 20 shards in a pit.
         for( int i = 0; i < 20; i++ ) {
@@ -809,13 +818,11 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item * )
+bool lava( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     c->add_msg_player_or_npc( m_bad, _( "The %s burns you horribly!" ), _( "The %s burns <npcname>!" ),
                               here.tername( p ) );
     c->on_lava_trap_burn();
@@ -823,73 +830,12 @@ bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-// Don't ask NPCs - they always want to do the first thing that comes to their minds
-static bool query_for_item( const Character *pl, const itype_id &itemname, const char *que )
-{
-    return pl->has_amount( itemname, 1 ) &&
-           ( pl != &( pl->world() != nullptr ? pl->world()->u() : g->runtime().u() ) ||
-             ccb::sim::prompts::confirm_gameplay_yn(
-                 "trapfunc::query_for_item", que ) );
-}
-
-static tripoint_bub_ms random_neighbor( tripoint_bub_ms center,
-                                        const ccb::sim::WorldRuntime *world = nullptr )
-{
-    center.x() += ccb::sim::random::range( world,  -1, 1 );
-    center.y() += ccb::sim::random::range( world,  -1, 1 );
-    return center;
-}
-
-static bool sinkhole_safety_roll( Character &you, const itype_id &itemname, const int diff )
-{
-    ///\EFFECT_STR increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
-
-    ///\EFFECT_DEX increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
-
-    ///\EFFECT_THROW increases chance to attach grapnel, bullwhip, or rope when falling into a sinkhole
-    const int throwing_skill_level = round( you.get_skill_level( skill_throw ) );
-    const int roll = ccb::sim::random::range( you.world(),  throwing_skill_level,
-                     throwing_skill_level + you.get_str() + you.get_dex() );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
-    if( roll < diff ) {
-        you.add_msg_if_player( m_bad, _( "You fail to attach it…" ) );
-        you.use_amount( itemname, 1 );
-        here.spawn_item( random_neighbor( you.pos_bub(), here.world() ), itemname );
-        return false;
-    }
-
-    std::vector<tripoint_bub_ms> safe;
-    for( const tripoint_bub_ms &tmp : here.points_in_radius( you.pos_bub(), 1 ) ) {
-        if( here.passable_through( tmp ) && here.tr_at( tmp ) != tr_pit ) {
-            safe.push_back( tmp );
-        }
-    }
-    if( safe.empty() ) {
-        you.add_msg_if_player( m_bad, _( "There's nowhere to pull yourself to, and you sink!" ) );
-        you.use_amount( itemname, 1 );
-        here.spawn_item( random_neighbor( you.pos_bub(), here.world() ), itemname );
-        return false;
-    } else {
-        you.add_msg_player_or_npc( m_good, _( "You pull yourself to safety!" ),
-                                   _( "<npcname> steps on a sinkhole, but manages to pull themselves to safety." ) );
-        you.setpos( here, random_entry( you.world(),  safe ) );
-        if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
-            g->update_map( you );
-        }
-
-        return true;
-    }
-}
-
-bool trapfunc::sinkhole( const tripoint_bub_ms &p, Creature *c, item *i )
+bool sinkhole( map &here, const tripoint_bub_ms &p, Creature *c, item *i )
 {
     // tiny creatures don't trigger the sinkhole to collapse
     if( c == nullptr || c->get_size() == creature_size::tiny ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     const Creature::sinkhole_outcome outcome = c->on_sinkhole_trap_escape( here, p );
     if( outcome == Creature::sinkhole_outcome::ignored ) {
         return false;
@@ -902,17 +848,16 @@ bool trapfunc::sinkhole( const tripoint_bub_ms &p, Creature *c, item *i )
     here.remove_trap( p );
     here.ter_set( p, ter_t_pit );
     c->mod_moves( -c->get_speed() );
-    pit( p, c, i );
+    pit( here, p, c, i );
     return true;
 }
 
-bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
+bool temple_flood( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    const ccb::sim::WorldRuntime *const rt = c->world() != nullptr ? c->world() :
-        ( g != nullptr ? &g->runtime() : nullptr );
+    const ccb::sim::WorldRuntime *const rt = c->world() != nullptr ? c->world() : here.world();
     // Monsters and npcs are completely ignored here, should they?
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *c ) ) {
         c->add_msg_if_player( m_warning,
@@ -920,8 +865,6 @@ bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
         tripoint_bub_ms tmp = p;
         int &i = tmp.x();
         int &j = tmp.y();
-        map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                    c->world()->current_map() : g->runtime().current_map();
         for( i = 0; i < MAPSIZE_X; i++ ) {
             for( j = 0; j < MAPSIZE_Y; j++ ) {
                 if( here.tr_at( tmp ) == tr_temple_flood ) {
@@ -929,27 +872,24 @@ bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
                 }
             }
         }
-        ( *( c->world() != nullptr &&
-             c->world()->timed_events() != nullptr ? c->world()->timed_events() :
-             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_FLOOD,
-                     calendar::now( c->world() ) + 3_turns );
+        if( rt->timed_events() != nullptr ) {
+            rt->timed_events()->add( timed_event_type::TEMPLE_FLOOD,
+                                     calendar::now( rt ) + 3_turns );
+        }
         return true;
     }
     return false;
 }
 
-bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item * )
+bool temple_toggle( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    const ccb::sim::WorldRuntime *const rt = c->world() != nullptr ? c->world() :
-        ( g != nullptr ? &g->runtime() : nullptr );
+    const ccb::sim::WorldRuntime *const rt = c->world() != nullptr ? c->world() : here.world();
     // Monsters and npcs are completely ignored here, should they?
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *c ) ) {
         c->add_msg_if_player( _( "You hear the grinding of shifting rock." ) );
-        map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                    c->world()->current_map() : g->runtime().current_map();
         const ter_id &type = here.ter( p );
         tripoint_bub_ms tmp = p;
         int &i = tmp.x();
@@ -988,12 +928,12 @@ bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item * )
         }
 
         if( blocked_tiles.size() == 8 ) {
-            for( int i = 7; i >= 0 ; --i ) {
-                const ter_id &t = here.ter( blocked_tiles.at( i ) );
+            for( int k = 7; k >= 0 ; --k ) {
+                const ter_id &t = here.ter( blocked_tiles.at( k ) );
                 if( t != ter_t_rock_red &&
                     t != ter_t_rock_green &&
                     t != ter_t_rock_blue ) {
-                    blocked_tiles.erase( blocked_tiles.begin() + i );
+                    blocked_tiles.erase( blocked_tiles.begin() + k );
                 }
             }
             const tripoint_bub_ms &pnt = random_entry( rt,  blocked_tiles );
@@ -1012,21 +952,21 @@ bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item * )
     return false;
 }
 
-bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item * )
+bool glow( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     c->on_glow_trap_effect( p );
     c->check_dead_state( &here );
     return true;
 }
 
-bool trapfunc::hum( const tripoint_bub_ms &p, Creature *c, item * )
+bool hum( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    int volume = ccb::sim::random::range( c != nullptr ? c->world() : nullptr, 1, 200 );
+    const ccb::sim::WorldRuntime *const rt = ( c != nullptr && c->world() != nullptr ) ?
+            c->world() : here.world();
+    int volume = ccb::sim::random::range( rt, 1, 200 );
     std::string sfx;
     if( volume <= 10 ) {
         //~ a quiet humming sound
@@ -1041,20 +981,18 @@ bool trapfunc::hum( const tripoint_bub_ms &p, Creature *c, item * )
         //~ a very loud humming sound
         sfx = _( "VRMMMMMM" );
     }
-    sounds::sound( p, volume, sounds::sound_t::activity, sfx, false, "humming", "machinery" );
+    sounds::sound( rt, p, volume, sounds::sound_t::activity, sfx, false, "humming", "machinery" );
     return true;
 }
 
-bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
+bool shadow( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
-    const ccb::sim::WorldRuntime *const rt = c != nullptr ?
-        ( c->world() != nullptr ? c->world() : ( g != nullptr ? &g->runtime() : nullptr ) ) : nullptr;
+    ccb::sim::WorldRuntime *const rt = ( c != nullptr && c->world() != nullptr ) ?
+                                       c->world() : here.world();
     if( c == nullptr || rt == nullptr || rt->controls() == nullptr ||
         !rt->controls()->controlled( *c ) ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     // Monsters and npcs are completely ignored here, should they?
     for( int tries = 0; tries < 10; tries++ ) {
         tripoint_bub_ms monp{ p };
@@ -1068,7 +1006,7 @@ bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
         if( !here.sees( monp, p, 10 ) ) {
             continue;
         }
-        if( monster *const spawned = g->place_critter_at( mon_shadow, monp ) ) {
+        if( monster *const spawned = ccb::domains::game::place_critter_at( *rt, mon_shadow, monp ) ) {
             spawned->add_msg_if_npc( m_warning, _( "A shadow forms nearby." ) );
             spawned->reset_special_rng( "DISAPPEAR" );
             here.remove_trap( p );
@@ -1078,21 +1016,17 @@ bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
     return true;
 }
 
-bool trapfunc::map_regen( const tripoint_bub_ms &p, Creature *c, item * )
+bool map_regen( map &here, const tripoint_bub_ms &p, Creature *c, item * )
 {
     if( c == nullptr ) {
         return false;
     }
-    map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                c->world()->current_map() : g->runtime().current_map();
     return c->on_map_regen_trap( here, p );
 }
 
-bool trapfunc::drain( const tripoint_bub_ms &, Creature *c, item * )
+bool drain( map &here, const tripoint_bub_ms &, Creature *c, item * )
 {
     if( c != nullptr ) {
-        map &here = ( c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
-                    c->world()->current_map() : g->runtime().current_map();
         c->add_msg_if_player( m_bad, _( "You feel your life force sapping away." ) );
         c->apply_life_drain_trap();
         c->check_dead_state( &here );
@@ -1101,57 +1035,46 @@ bool trapfunc::drain( const tripoint_bub_ms &, Creature *c, item * )
     return false;
 }
 
-bool trapfunc::cast_spell( const tripoint_bub_ms &p, Creature *critter, item * )
+bool cast_spell( map &here, const tripoint_bub_ms &p, Creature *critter, item * )
 {
-    if( critter == nullptr ) {
-        map &here = g->runtime().current_map();
-        trap tr = here.tr_at( p );
-        const spell trap_spell = tr.spell_data.get_spell();
-        npc dummy;
-        if( !tr.has_flag( json_flag_UNCONSUMED ) ) {
-            here.remove_trap( p );
-        }
-        // we remove the trap before casting the spell because otherwise if we teleport we might be elsewhere at the end and p is no longer valid
-        trap_spell.cast_all_effects( dummy, p );
-        trap_spell.make_sound( p, g->runtime().player() );
-        return true;
-    } else {
-        map &here = ( critter->world() != nullptr && critter->world()->active_map_context() != nullptr ) ?
-                    critter->world()->current_map() : g->runtime().current_map();
-        trap tr = here.tr_at( p );
-        const spell trap_spell = tr.spell_data.get_spell( *critter, 0 );
-        npc dummy;
-        if( !tr.has_flag( json_flag_UNCONSUMED ) ) {
-            here.remove_trap( p );
-        }
-        if( tr.has_flag( json_flag_PROXIMITY ) ) {
-            // remove all traps in 3-3 area area
-            for( int x = p.x() - 1; x <= p.x() + 1; x++ ) {
-                for( int y = p.y() - 1; y <= p.y() + 1; y++ ) {
-                    tripoint_bub_ms pt( x, y, p.z() );
-                    if( here.tr_at( pt ).loadid == tr.loadid ) {
-                        here.remove_trap( pt );
-                    }
+    trap tr = here.tr_at( p );
+    npc dummy;
+    dummy.bind_world( here.world() );
+    const spell trap_spell = critter == nullptr ? tr.spell_data.get_spell() :
+                             tr.spell_data.get_spell( *critter, 0 );
+    if( !tr.has_flag( json_flag_UNCONSUMED ) ) {
+        here.remove_trap( p );
+    }
+    if( critter != nullptr && tr.has_flag( json_flag_PROXIMITY ) ) {
+        // remove all traps in 3-3 area area
+        for( int x = p.x() - 1; x <= p.x() + 1; x++ ) {
+            for( int y = p.y() - 1; y <= p.y() + 1; y++ ) {
+                tripoint_bub_ms pt( x, y, p.z() );
+                if( here.tr_at( pt ).loadid == tr.loadid ) {
+                    here.remove_trap( pt );
                 }
             }
         }
-        // we remove the trap before casting the spell because otherwise if we teleport we might be elsewhere at the end and p is no longer valid
-        trap_spell.cast_all_effects( dummy, critter->pos_bub() );
-        trap_spell.make_sound( p, critter->world() != nullptr ? critter->world()->player() :
-                               g->runtime().player() );
-        return true;
     }
+    // we remove the trap before casting the spell because otherwise if we teleport we might be elsewhere at the end and p is no longer valid
+    trap_spell.cast_all_effects( dummy, critter != nullptr ? critter->pos_bub() : p );
+    if( here.world() != nullptr && here.world()->primary_character() != nullptr ) {
+        trap_spell.make_sound( p, here.world()->player() );
+    } else {
+        trap_spell.make_sound( p, dummy );
+    }
+    return true;
 }
 
-bool trapfunc::snake( const tripoint_bub_ms &p, Creature *, item * )
+bool snake( map &here, const tripoint_bub_ms &p, Creature *, item * )
 {
     //~ the sound a snake makes
-    sounds::sound( p, 10, sounds::sound_t::movement, _( "ssssssss" ), false, "misc", "snake_hiss" );
-    map &here = g->runtime().current_map();
+    sounds::sound( here.world(), p, 10, sounds::sound_t::movement, _( "ssssssss" ), false, "misc",
+                   "snake_hiss" );
     if( ccb::sim::random::chance( here.world(),  6 ) ) {
         here.remove_trap( p );
     }
-    if( ccb::sim::random::chance( here.world(),  3 ) ) {
+    if( here.world() != nullptr && ccb::sim::random::chance( here.world(),  3 ) ) {
         for( int tries = 0; tries < 10; tries++ ) {
             tripoint_bub_ms monp{ p };
             if( ccb::sim::random::chance( here.world(),  2 ) ) {
@@ -1164,7 +1087,8 @@ bool trapfunc::snake( const tripoint_bub_ms &p, Creature *, item * )
             if( !here.sees( monp, p, 10 ) ) {
                 continue;
             }
-            if( monster *const spawned = g->place_critter_at( mon_shadow_snake, monp ) ) {
+            if( monster *const spawned = ccb::domains::game::place_critter_at( *here.world(), mon_shadow_snake,
+                                         monp ) ) {
                 spawned->add_msg_if_npc( m_warning, _( "A shadowy snake forms nearby." ) );
                 spawned->reset_special_rng( "DISAPPEAR" );
                 here.remove_trap( p );
@@ -1175,9 +1099,223 @@ bool trapfunc::snake( const tripoint_bub_ms &p, Creature *, item * )
     return true;
 }
 
-bool trapfunc::dummy_trap( const tripoint_bub_ms &, Creature *, item * )
+bool dummy_trap( map &, const tripoint_bub_ms &, Creature *, item * )
 {
     return true;
+}
+
+using trap_map_fn = bool ( * )( map &, const tripoint_bub_ms &, Creature *, item * );
+
+// STEP3-LEGACY-WRAPPER
+bool apply( const trap_map_fn fn, const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    map &here = ( c != nullptr && c->world() != nullptr && c->world()->active_map_context() != nullptr ) ?
+                c->world()->current_map() : g->runtime().current_map();
+    return fn( here, p, c, i );
+}
+
+} // namespace impl
+} // namespace
+
+bool trapfunc::none( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::none, p, c, i );
+}
+bool trapfunc::bubble( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::bubble, p, c, i );
+}
+bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::thin_ice, p, c, i );
+}
+bool trapfunc::thick_ice( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::thick_ice, p, c, i );
+}
+bool trapfunc::glass( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::glass, p, c, i );
+}
+bool trapfunc::cot( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::cot, p, c, i );
+}
+bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::beartrap, p, c, i );
+}
+bool trapfunc::board( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::board, p, c, i );
+}
+bool trapfunc::caltrops( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::caltrops, p, c, i );
+}
+bool trapfunc::caltrops_glass( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::caltrops_glass, p, c, i );
+}
+bool trapfunc::eocs( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::eocs, p, c, i );
+}
+bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::tripwire, p, c, i );
+}
+bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::crossbow, p, c, i );
+}
+bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::shotgun, p, c, i );
+}
+bool trapfunc::blade( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::blade, p, c, i );
+}
+bool trapfunc::snare_light( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::snare_light, p, c, i );
+}
+bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::snare_heavy, p, c, i );
+}
+bool trapfunc::snare_species( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::snare_species, p, c, i );
+}
+bool trapfunc::landmine( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::landmine, p, c, i );
+}
+bool trapfunc::boobytrap( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::boobytrap, p, c, i );
+}
+bool trapfunc::goo( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::goo, p, c, i );
+}
+bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::dissector, p, c, i );
+}
+bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::pit, p, c, i );
+}
+bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::pit_spikes, p, c, i );
+}
+bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::pit_glass, p, c, i );
+}
+bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::lava, p, c, i );
+}
+bool trapfunc::sinkhole( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::sinkhole, p, c, i );
+}
+bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::temple_flood, p, c, i );
+}
+bool trapfunc::temple_toggle( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::temple_toggle, p, c, i );
+}
+bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::glow, p, c, i );
+}
+bool trapfunc::hum( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::hum, p, c, i );
+}
+bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::shadow, p, c, i );
+}
+bool trapfunc::map_regen( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::map_regen, p, c, i );
+}
+bool trapfunc::drain( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::drain, p, c, i );
+}
+bool trapfunc::cast_spell( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::cast_spell, p, c, i );
+}
+bool trapfunc::snake( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::snake, p, c, i );
+}
+bool trapfunc::dummy_trap( const tripoint_bub_ms &p, Creature *c, item *i )
+{
+    return impl::apply( impl::dummy_trap, p, c, i );
+}
+
+bool trapfunc::invoke( const trap_function &fn, map &here, const tripoint_bub_ms &pos,
+                       Creature *creature, item *triggering_item )
+{
+    using trap_raw_fn = bool ( * )( const tripoint_bub_ms &, Creature *, item * );
+    static const std::unordered_map<trap_raw_fn, impl::trap_map_fn> map_dispatch = {{
+            { trapfunc::none, impl::none },
+            { trapfunc::bubble, impl::bubble },
+            { trapfunc::thin_ice, impl::thin_ice },
+            { trapfunc::thick_ice, impl::thick_ice },
+            { trapfunc::glass, impl::glass },
+            { trapfunc::cot, impl::cot },
+            { trapfunc::beartrap, impl::beartrap },
+            { trapfunc::board, impl::board },
+            { trapfunc::caltrops, impl::caltrops },
+            { trapfunc::caltrops_glass, impl::caltrops_glass },
+            { trapfunc::eocs, impl::eocs },
+            { trapfunc::tripwire, impl::tripwire },
+            { trapfunc::crossbow, impl::crossbow },
+            { trapfunc::shotgun, impl::shotgun },
+            { trapfunc::blade, impl::blade },
+            { trapfunc::snare_light, impl::snare_light },
+            { trapfunc::snare_heavy, impl::snare_heavy },
+            { trapfunc::snare_species, impl::snare_species },
+            { trapfunc::landmine, impl::landmine },
+            { trapfunc::boobytrap, impl::boobytrap },
+            { trapfunc::goo, impl::goo },
+            { trapfunc::dissector, impl::dissector },
+            { trapfunc::pit, impl::pit },
+            { trapfunc::pit_spikes, impl::pit_spikes },
+            { trapfunc::pit_glass, impl::pit_glass },
+            { trapfunc::lava, impl::lava },
+            { trapfunc::sinkhole, impl::sinkhole },
+            { trapfunc::temple_flood, impl::temple_flood },
+            { trapfunc::temple_toggle, impl::temple_toggle },
+            { trapfunc::glow, impl::glow },
+            { trapfunc::hum, impl::hum },
+            { trapfunc::shadow, impl::shadow },
+            { trapfunc::map_regen, impl::map_regen },
+            { trapfunc::drain, impl::drain },
+            { trapfunc::cast_spell, impl::cast_spell },
+            { trapfunc::snake, impl::snake },
+            { trapfunc::dummy_trap, impl::dummy_trap }
+        }};
+    if( const trap_raw_fn *const raw = fn.target<trap_raw_fn>() ) {
+        const auto iter = map_dispatch.find( *raw );
+        if( iter != map_dispatch.end() ) {
+            return iter->second( here, pos, creature, triggering_item );
+        }
+    }
+    return fn( pos, creature, triggering_item );
 }
 
 /**
@@ -1243,10 +1381,14 @@ void Character::on_thin_ice_collapse( const ter_t &cur )
 {
     if( cur.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
         ccb::domains::character::set_underwater( *this, true );
-        g->water_affect_items( *this );
+        if( ccb::sim::WorldRuntime *const wr = world(); wr != nullptr ) {
+            ccb::domains::game::water_affect_items( *wr, *this );
+        }
         add_msg_if_player( m_bad, _( "You are underwater and struggling to stay afloat!" ) );
     } else if( cur.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ) {
-        g->water_affect_items( *this );
+        if( ccb::sim::WorldRuntime *const wr = world(); wr != nullptr ) {
+            ccb::domains::game::water_affect_items( *wr, *this );
+        }
         add_msg_if_player( m_bad, _( "You're wet and cold from the water." ) );
     }
 }
@@ -1266,22 +1408,29 @@ void Creature::on_mounted_trap_step( const tripoint_bub_ms & )
 
 void monster::on_mounted_trap_step( const tripoint_bub_ms &p )
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = wr->current_map();
     Character *rider = nullptr;
-    for( npc &guy : g->all_npcs() ) {
-        if( guy.pos_bub() == p && guy.pos_bub() == pos_bub() ) {
-            rider = &guy;
-            break;
+    if( wr->creatures() != nullptr ) {
+        for( npc &guy : wr->creatures()->all_npcs() ) {
+            if( guy.pos_bub() == p && guy.pos_bub() == pos_bub() ) {
+                rider = &guy;
+                break;
+            }
         }
     }
     if( !rider ) {
-        rider = &( world() != nullptr ? world()->player() : g->runtime().player() );
+        rider = wr->primary_character() != nullptr ? &wr->player() : nullptr;
     }
-    rider->add_msg_player_or_npc( m_warning, _( "Your %s stepped on a %s!" ),
-                                  _( "<npcname>'s %s stepped on a %s!" ),
-                                  get_name(), here.tr_at( p ).name() );
-    rider->mod_moves( -get_speed() * 0.8 );
+    if( rider != nullptr ) {
+        rider->add_msg_player_or_npc( m_warning, _( "Your %s stepped on a %s!" ),
+                                      _( "<npcname>'s %s stepped on a %s!" ),
+                                      get_name(), here.tr_at( p ).name() );
+        rider->mod_moves( -get_speed() * 0.8 );
+    }
 }
 
 void Character::try_apply_tetanus_cut( const int total_cut_dmg, const int resist_chance,
@@ -1297,13 +1446,14 @@ void Character::try_apply_tetanus_cut( const int total_cut_dmg, const int resist
 
 void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
 {
-    if( has_effect( effect_ridden ) ) {
-        Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
+    if( has_effect( effect_ridden ) && wr != nullptr && wr->primary_character() != nullptr ) {
+        Character &player_character = wr->player();
         ccb::sim::messages::push( player_character.world(),  m_bad, _( "Your %s trips over a tripwire!" ),
                                   get_name() );
         std::vector<tripoint_bub_ms> valid;
         for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
-            if( g->is_empty( jk ) ) {
+            if( ccb::domains::game::is_empty( *wr, jk ) ) {
                 valid.push_back( jk );
             }
         }
@@ -1312,7 +1462,7 @@ void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
             setpos( player_character.pos_abs() );
         }
         player_character.mod_moves( -get_speed() * 1.5 );
-        g->update_map( player_character );
+        ccb::domains::game::update_map( *wr, player_character );
     } else {
         stumble_involuntary();
     }
@@ -1324,18 +1474,21 @@ void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
 
 void Character::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
 {
+    ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
     std::vector<tripoint_bub_ms> valid;
-    for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
-        if( g->is_empty( jk ) ) {
-            valid.push_back( jk );
+    if( wr != nullptr ) {
+        for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
+            if( ccb::domains::game::is_empty( *wr, jk ) ) {
+                valid.push_back( jk );
+            }
         }
     }
     if( !valid.empty() ) {
         setpos( here, random_entry( here.world(),  valid ) );
     }
     mod_moves( -get_speed() * 1.5 );
-    if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
-        g->update_map( *this );
+    if( wr != nullptr && this == &wr->u() ) {
+        ccb::domains::game::update_map( *wr, *this );
     }
     if( !is_mounted() ) {
         ///\EFFECT_DEX decreases chance of taking damage from a tripwire trap
@@ -1384,9 +1537,9 @@ void Character::on_crossbow_trap_hit( map &, bool &add_bolt )
 
 void Creature::on_crossbow_trap_hit( map &here, bool &add_bolt )
 {
-    const viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                                *world()->player_view() : *g->runtime().player_view();
-    bool seen = player_view.sees( here, *this );
+    const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
+    const bool seen = ( wr != nullptr && wr->player_view() != nullptr ) ?
+                      wr->player_view()->sees( here, *this ) : false;
     int chance = 0;
     // adapted from shotgun code - chance of getting hit depends on size
     switch( get_size() ) {
@@ -1468,9 +1621,9 @@ void Character::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &s
 
 void Creature::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots )
 {
-    const viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                                *world()->player_view() : *g->runtime().player_view();
-    bool seen = player_view.sees( here, *this );
+    const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
+    const bool seen = ( wr != nullptr && wr->player_view() != nullptr ) ?
+                      wr->player_view()->sees( here, *this ) : false;
     int chance = 0;
     switch( get_size() ) {
         case creature_size::tiny:
@@ -1537,11 +1690,13 @@ void Creature::on_goo_trap_effect( map &here )
     }
 }
 
-void monster::on_goo_trap_effect( map & )
+void monster::on_goo_trap_effect( map &here )
 {
     if( has_effect( effect_ridden ) ) {
-        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
-                g->runtime().player() );
+        ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            ccb::domains::character::forced_dismount( wr->player() );
+        }
     }
     //All monsters except for blobs get a speed decrease
     if( type->id != mon_blob ) {
@@ -1563,7 +1718,7 @@ bool monster::on_dissector_trap_precheck( map &here, const tripoint_bub_ms &p,
     if( type->in_species( species_ROBOT ) ) {
         //The monster is a robot. So the dissector should not try to dissect the monsters flesh.
         //Dissector error sound.
-        sounds::sound( p, 4, sounds::sound_t::electronic_speech,
+        sounds::sound( here.world(), p, 4, sounds::sound_t::electronic_speech,
                        _( "BEEPBOOP!  Please remove non-organic object." ), false, "speech", "robot" );
         add_msg_player_or_npc( m_bad, _( "The dissector lights up, and shuts down." ),
                                _( "The dissector lights up, and shuts down." ) );
@@ -1620,8 +1775,9 @@ void Creature::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
 {
     if( has_effect( effect_ridden ) ) {
         ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a pit!" ), get_name() );
-        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
-                g->runtime().player() );
+        if( world() != nullptr && world()->primary_character() != nullptr ) {
+            ccb::domains::character::forced_dismount( world()->player() );
+        }
     }
     deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash,
                  eff * ccb::sim::random::range( world(),  10, 20 ) ) );
@@ -1678,8 +1834,9 @@ void Creature::on_spiked_pit_fall_trap( const tripoint_bub_ms &, float )
 {
     if( has_effect( effect_ridden ) ) {
         ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a pit!" ), get_name() );
-        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
-                g->runtime().player() );
+        if( world() != nullptr && world()->primary_character() != nullptr ) {
+            ccb::domains::character::forced_dismount( world()->player() );
+        }
     }
     deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut,
                  ccb::sim::random::range( world(),  20, 50 ) ) );
@@ -1738,8 +1895,9 @@ void Creature::on_glass_pit_fall_trap( const tripoint_bub_ms &, float )
 {
     if( has_effect( effect_ridden ) ) {
         ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a pit!" ), get_name() );
-        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
-                g->runtime().player() );
+        if( world() != nullptr && world()->primary_character() != nullptr ) {
+            ccb::domains::character::forced_dismount( world()->player() );
+        }
     }
     deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut,
                  ccb::sim::random::range( world(),  20, 50 ) ) );
@@ -1784,24 +1942,25 @@ Creature::sinkhole_outcome monster::on_sinkhole_trap_escape( map &, const tripoi
 {
     if( has_effect( effect_ridden ) ) {
         ccb::sim::messages::push( world(),  m_bad, _( "Your %s falls into a sinkhole!" ), get_name() );
-        ccb::domains::character::forced_dismount( world() != nullptr ? world()->player() :
-                g->runtime().player() );
+        if( world() != nullptr && world()->primary_character() != nullptr ) {
+            ccb::domains::character::forced_dismount( world()->player() );
+        }
     }
     return sinkhole_outcome::fell;
 }
 
-Creature::sinkhole_outcome Character::on_sinkhole_trap_escape( map &, const tripoint_bub_ms & )
+Creature::sinkhole_outcome Character::on_sinkhole_trap_escape( map &here, const tripoint_bub_ms & )
 {
     bool success = false;
     if( query_for_item( this, itype_grapnel,
                         _( "You step into a sinkhole!  Throw your grappling hook out to try to catch something?" ) ) ) {
-        success = sinkhole_safety_roll( *this, itype_grapnel, 6 );
+        success = sinkhole_safety_roll( here, *this, itype_grapnel, 6 );
     } else if( query_for_item( this, itype_bullwhip,
                                _( "You step into a sinkhole!  Throw your whip out to try and snag something?" ) ) ) {
-        success = sinkhole_safety_roll( *this, itype_bullwhip, 8 );
+        success = sinkhole_safety_roll( here, *this, itype_bullwhip, 8 );
     } else if( query_for_item( this, itype_rope_30,
                                _( "You step into a sinkhole!  Throw your rope out to try to catch something?" ) ) ) {
-        success = sinkhole_safety_roll( *this, itype_rope_30, 12 );
+        success = sinkhole_safety_roll( here, *this, itype_rope_30, 12 );
     }
 
     add_msg_player_or_npc( m_warning, _( "The sinkhole collapses!" ),
@@ -1837,8 +1996,10 @@ void Creature::on_glow_trap_effect( const tripoint_bub_ms &p )
     if( has_effect( effect_ridden ) ) {
         if( ccb::sim::random::chance( world(),  3 ) ) {
             ccb::sim::messages::push( world(),  m_bad, _( "You're bathed in radiation!" ) );
-            ccb::domains::character::irradiate( world() != nullptr ? world()->player() :
-                                                g->runtime().player(), ccb::sim::random::range( world(),  10, 30 ) );
+            if( world() != nullptr && world()->primary_character() != nullptr ) {
+                ccb::domains::character::irradiate( world()->player(), ccb::sim::random::range( world(),  10,
+                                                    30 ) );
+            }
         } else if( ccb::sim::random::chance( world(),  4 ) ) {
             ccb::sim::messages::push( world(),  m_bad, _( "A blinding flash strikes you!" ) );
             explosion_handler::flashbang( p );
@@ -1863,7 +2024,9 @@ bool Character::on_map_regen_trap( map &here, const tripoint_bub_ms &p )
                            has_colliding_vehicle.str() ) );
         return false;
     }
-    set_queued_points( here.world() != nullptr ? *here.world() : g->runtime() );
+    if( here.world() != nullptr ) {
+        set_queued_points( *here.world() );
+    }
     here.set_seen_cache_dirty( p );
     here.set_transparency_cache_dirty( p.z() );
     return true;

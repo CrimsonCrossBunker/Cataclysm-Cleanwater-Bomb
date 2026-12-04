@@ -355,9 +355,14 @@ sol::table choose_map_inventory_items(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     std::vector<tripoint_bub_ms> positions;
     const std::vector<inventory_selection_candidate> candidates =
         map_inventory_selection_candidates(

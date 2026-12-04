@@ -1,4 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "domains/game/world_ops.h"
+#include "game.h"
 #include "rng.h"
 
 static const oter_str_id oter_forest( "forest" );
@@ -186,7 +188,8 @@ void overmap::place_forests()
     const region_settings_forest &settings_forest = settings->get_settings_forest();
     const oter_id default_oter_id( settings->default_oter[OVERMAP_DEPTH] );
     const point_abs_omt origin = global_base_point();
-    const om_noise::om_noise_layer_forest f( origin, g->get_seed() );
+    const om_noise::om_noise_layer_forest f( origin,
+        world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
     const bool geographic_forest = north_america::active();
 
     if( !geographic_forest ) {
@@ -243,10 +246,15 @@ void overmap::place_forests()
     }
 }
 
-bool overmap::omt_lake_noise_threshold( const point_abs_omt &origin, const point_om_omt &offset,
-                                        const double noise_threshold )
+namespace
 {
-    const om_noise::om_noise_layer_lake noise_func( origin, g->get_seed() );
+
+bool omt_lake_noise_threshold( const ccb::sim::WorldRuntime *const rt,
+                               const point_abs_omt &origin, const point_om_omt &offset,
+                               const double noise_threshold )
+{
+    const om_noise::om_noise_layer_lake noise_func( origin,
+        rt != nullptr ? ccb::domains::game::get_seed( *rt ) : 0U );
     // credit to ehughsbaird for thinking up this inbounds solution to infinite flood fill lag.
     bool inbounds = offset.x() > -5 && offset.y() > -5 && offset.x() < OMAPX + 5 &&
                     offset.y() < OMAPY + 5;
@@ -256,17 +264,16 @@ bool overmap::omt_lake_noise_threshold( const point_abs_omt &origin, const point
     return noise_func.noise_at( offset ) > noise_threshold;
 }
 
-bool overmap::guess_has_lake( const point_abs_om &p, const double noise_threshold,
-                              int max_tile_count )
+bool guess_has_lake( const ccb::sim::WorldRuntime *const rt,
+                     const point_abs_om &p, const double noise_threshold,
+                     int max_tile_count )
 {
     const point_abs_omt origin = project_to<coords::omt>( p );
-    const om_noise::om_noise_layer_lake noise_func( origin, g->get_seed() );
-
     int lake_tiles = 0;
     for( int i = 0; i < OMAPX && lake_tiles < max_tile_count; i++ ) {
         for( int j = 0; j < OMAPY; j++ ) {
             const point_om_omt seed_point( i, j );
-            if( omt_lake_noise_threshold( origin, seed_point, noise_threshold ) ) {
+            if( omt_lake_noise_threshold( rt, origin, seed_point, noise_threshold ) ) {
                 lake_tiles++;
                 if( lake_tiles >= max_tile_count ) {
                     break;
@@ -275,6 +282,24 @@ bool overmap::guess_has_lake( const point_abs_om &p, const double noise_threshol
         }
     }
     return lake_tiles >= max_tile_count;
+}
+
+} // namespace
+
+// WAVE2-CROSS-SHARD: overmap.h static omt_lake_noise_threshold lacks WorldRuntime*
+bool overmap::omt_lake_noise_threshold( const point_abs_omt &origin, const point_om_omt &offset,
+                                        const double noise_threshold )
+{
+    return ::omt_lake_noise_threshold( g != nullptr ? &g->runtime() : nullptr,
+                                       origin, offset, noise_threshold );
+}
+
+// WAVE2-CROSS-SHARD: overmap.h static guess_has_lake lacks WorldRuntime*
+bool overmap::guess_has_lake( const point_abs_om &p, const double noise_threshold,
+                              int max_tile_count )
+{
+    return ::guess_has_lake( g != nullptr ? &g->runtime() : nullptr,
+                             p, noise_threshold, max_tile_count );
 }
 
 void overmap::place_swamps()
@@ -307,7 +332,8 @@ void overmap::place_swamps()
     }
 
     // Get a layer of noise to use in conjunction with our river buffered floodplain.
-    const om_noise::om_noise_layer_floodplain f( global_base_point(), g->get_seed() );
+    const om_noise::om_noise_layer_floodplain f( global_base_point(),
+        world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
 
     std::vector<uint8_t> is_forest_tile( OMAPX * OMAPY, 0 );
     std::vector<float> swamp_noise( OMAPX * OMAPY, -1.0f );

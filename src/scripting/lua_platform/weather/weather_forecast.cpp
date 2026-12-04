@@ -38,8 +38,8 @@ extern "C" {
 #include "weather_type.h"
 
 #include "scripting/lua_platform/weather/weather_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 
 namespace cata::lua_platform::weather_detail
 {
@@ -110,11 +110,11 @@ struct forecast_options {
 };
 
 forecast_options read_forecast_options(
+    ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
-    require_active_game(
-        "services.weather.forecast" );
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = require_active_game(
+                                           world, "services.weather.forecast" );
     forecast_options result;
     result.start = calendar::now( rt );
     result.position =
@@ -306,12 +306,13 @@ sol::table snapshot_weather_point(
 }
 
 sol::table snapshot_current_weather(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.current" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.current" );
     const weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     sol::state_view state( lua );
     sol::table result =
         state.create_table();
@@ -387,12 +388,13 @@ sol::table snapshot_current_weather(
 }
 
 sol::table snapshot_generator(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.generator" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.generator" );
     const weather_generator &generator =
-        ( *g->runtime().weather() ).
+        ( *rt.weather() ).
         get_cur_weather_gen();
     sol::state_view state( lua );
     sol::table result =
@@ -470,17 +472,20 @@ sol::table snapshot_generator(
 
 sol::table forecast_weather(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
     const forecast_options options =
         read_forecast_options(
-            requested );
+            world, requested );
+    const ccb::sim::WorldRuntime &rt = require_active_game(
+                                           world, "services.weather.forecast" );
     const weather_manager &manager =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     const weather_generator &generator =
         manager.get_cur_weather_gen();
     const unsigned seed =
-        g->get_seed();
+        rt.sim_ops()->seed();
 
     sol::state_view state( lua );
     sol::table items =
@@ -538,6 +543,7 @@ sol::table forecast_weather(
 
 sol::table refreshed_weather_result(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     weather_manager &weather )
 {
     weather.set_nextweather(
@@ -548,46 +554,51 @@ sol::table refreshed_weather_result(
                sol::make_object(
                    state,
                    snapshot_current_weather(
-                       lua ) ) );
+                       lua, world ) ) );
 }
 
 sol::table set_weather_override(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_game_id &id )
 {
     const weather_type &entry =
         resolve_weather(
             id,
             "services.weather.set_override" );
-    require_active_game(
-        "services.weather.set_override" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.set_override" );
     weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     weather.weather_override =
         entry.id;
     return refreshed_weather_result(
-               lua, weather );
+               lua, world, weather );
 }
 
 sol::table clear_weather_override(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.clear_override" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.clear_override" );
     weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     weather.weather_override =
         WEATHER_NULL;
     return refreshed_weather_result(
-               lua, weather );
+               lua, world, weather );
 }
 
-sol::table set_current_temperature( sol::this_state lua, const script_unit_value &temperature )
+sol::table set_current_temperature(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const script_unit_value &temperature )
 {
     constexpr std::string_view api = "services.weather.set_current_temperature";
     const units::temperature value = read_weather_temperature( temperature, api );
-    require_active_game( api );
-    weather_manager &weather = ( *g->runtime().weather() );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api );
+    weather_manager &weather = ( *rt.weather() );
     weather.weather_precise->temperature = value;
     weather.temperature = value;
     weather.clear_temp_cache();
@@ -595,45 +606,54 @@ sol::table set_current_temperature( sol::this_state lua, const script_unit_value
     return make_game_value_result( state, sol::make_object( state, true ) );
 }
 
-sol::table set_humidity( sol::this_state lua, const double humidity )
+sol::table set_humidity(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const double humidity )
 {
     constexpr std::string_view api = "services.weather.set_humidity";
     if( !std::isfinite( humidity ) || humidity < -1000.0 || humidity > 1000.0 ) {
         throw std::invalid_argument( std::string( api ) +
                                      " humidity must be finite and within -1000..1000" );
     }
-    require_active_game( api );
-    weather_manager &weather = ( *g->runtime().weather() );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api );
+    weather_manager &weather = ( *rt.weather() );
     weather.weather_precise->humidity = humidity;
     weather.clear_temp_cache();
     sol::state_view state( lua );
     return make_game_value_result( state, sol::make_object( state, true ) );
 }
 
-sol::table set_pressure( sol::this_state lua, const double pressure )
+sol::table set_pressure(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const double pressure )
 {
     constexpr std::string_view api = "services.weather.set_pressure";
     if( !std::isfinite( pressure ) || pressure < -10000.0 || pressure > 100000.0 ) {
         throw std::invalid_argument( std::string( api ) +
                                      " pressure must be finite and within -10000..100000" );
     }
-    require_active_game( api );
-    weather_manager &weather = ( *g->runtime().weather() );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api );
+    weather_manager &weather = ( *rt.weather() );
     weather.weather_precise->pressure = pressure;
     weather.clear_temp_cache();
     sol::state_view state( lua );
     return make_game_value_result( state, sol::make_object( state, true ) );
 }
 
-sol::table set_windpower( sol::this_state lua, const double windpower )
+sol::table set_windpower(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const double windpower )
 {
     constexpr std::string_view api = "services.weather.set_windpower";
     if( !std::isfinite( windpower ) || windpower < -1000.0 || windpower > 1000.0 ) {
         throw std::invalid_argument( std::string( api ) +
                                      " windpower must be finite and within -1000..1000" );
     }
-    require_active_game( api );
-    weather_manager &weather = ( *g->runtime().weather() );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api );
+    weather_manager &weather = ( *rt.weather() );
     weather.weather_precise->windpower = windpower;
     weather.clear_temp_cache();
     sol::state_view state( lua );
@@ -642,12 +662,13 @@ sol::table set_windpower( sol::this_state lua, const double windpower )
 
 sol::table set_temperature_override(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_unit_value &temperature )
 {
     constexpr std::string_view api = "services.weather.set_temperature_override";
     const units::temperature value = read_weather_temperature( temperature, api );
-    require_active_game( api );
-    weather_manager &weather = ( *g->runtime().weather() );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api );
+    weather_manager &weather = ( *rt.weather() );
     weather.forced_temperature = value;
     weather.clear_temp_cache();
     sol::state_view state( lua );
@@ -656,16 +677,17 @@ sol::table set_temperature_override(
                sol::make_object(
                    state,
                    snapshot_current_weather(
-                       lua ) ) );
+                       lua, world ) ) );
 }
 
 sol::table clear_temperature_override(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.clear_temperature_override" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.clear_temperature_override" );
     weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     weather.forced_temperature =
         std::nullopt;
     weather.clear_temp_cache();
@@ -675,7 +697,7 @@ sol::table clear_temperature_override(
                sol::make_object(
                    state,
                    snapshot_current_weather(
-                       lua ) ) );
+                       lua, world ) ) );
 }
 
 

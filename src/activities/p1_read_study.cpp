@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <algorithm>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
@@ -72,10 +73,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 #include "string_formatter.h"
@@ -284,9 +285,10 @@ bool apply_learner_book_skill_and_proficiencies(
 
         // levels up the skill
         if( newSkillLevel != originalSkillLevel ) {
-            ( *( you.world() != nullptr ? *you.world() :
-                 g->runtime() ).events() ).send<event_type::gains_skill_level>(
-                     learner.getID(), skill, skill_level.knowledgeLevel() );
+            if( you.world() != nullptr && you.world()->events() != nullptr ) {
+                you.world()->events()->send<event_type::gains_skill_level>(
+                    learner.getID(), skill, skill_level.knowledgeLevel() );
+            }
             if( !activity_current() ) {
                 return true;
             }
@@ -296,8 +298,7 @@ bool apply_learner_book_skill_and_proficiencies(
 
             if( &learner == &you ) {
                 you.add_msg_if_player( m_good, _( "Your theoretical knowledge of %s increases to level %d." ),
-                                       skill.obj().name(),
-                                       originalSkillLevel + 1 );
+                                       skill.obj().name(), originalSkillLevel + 1 );
             } else {
                 you.add_msg_if_player( m_good, _( "%s increases their %s knowledge." ), learner.disp_name(),
                                        skill.obj().name() );
@@ -539,15 +540,14 @@ bool read_activity_actor::npc_read( npc &learner )
     // NPCs don't need to identify the book or learn recipes yet.
     // NPCs don't read to other NPCs yet.
     const bool display_messages = learner.get_fac_id() == faction_your_followers &&
-                                  ( learner.world() != nullptr ? learner.world()->player() : g->runtime().player() ).sees( here,
-                                      learner );
+                                  learner.world() != nullptr &&
+                                  learner.world()->primary_character() != nullptr &&
+                                  learner.world()->primary_character()->sees( here, learner );
 
     const int book_fun = ccb::domains::character::book_fun_for( learner,  *book, learner );
     if( book_fun != 0 ) {
         // Fun bonus is no longer calculated here.
-        learner.add_morale( morale_book,
-                            book_fun * 5, book_fun * 15,
-                            1_hours, 30_minutes, true,
+        learner.add_morale( morale_book, book_fun * 5, book_fun * 15, 1_hours, 30_minutes, true,
                             book->type );
     }
 
@@ -565,14 +565,14 @@ bool read_activity_actor::npc_read( npc &learner )
 
         const int newSkillLevel = skill_level.knowledgeLevel();
         if( newSkillLevel != originalSkillLevel ) {
-            ( *( learner.world() != nullptr ? *learner.world() :
-                 g->runtime() ).events() ).send<event_type::gains_skill_level>(
-                     learner.getID(), skill, skill_level.knowledgeLevel() );
+            if( learner.world() != nullptr && learner.world()->events() != nullptr ) {
+                learner.world()->events()->send<event_type::gains_skill_level>(
+                    learner.getID(), skill, skill_level.knowledgeLevel() );
+            }
 
             if( display_messages ) {
-                ccb::sim::messages::push( here.world(),  m_good, _( "%s increases their %s level." ),
-                                          learner.disp_name(),
-                                          skill_name );
+                ccb::sim::messages::push( here.world(), m_good, _( "%s increases their %s level." ),
+                                          learner.disp_name(), skill_name );
             }
 
             // For study zone activity, we want to continue to the next book, not restart the same one
@@ -580,23 +580,20 @@ bool read_activity_actor::npc_read( npc &learner )
             continuous = false;
 
         } else if( display_messages ) {
-            ccb::sim::messages::push( here.world(),  m_info, _( "%s learns a little about %s!" ),
-                                      learner.disp_name(),
-                                      skill_name );
+            ccb::sim::messages::push( here.world(), m_info, _( "%s learns a little about %s!" ),
+                                      learner.disp_name(), skill_name );
         }
 
         if( display_messages &&
             ( skill_level == islotbook->level || !skill_level.can_train() ||
               ccb::domains::character::schizo_symptoms( learner,  25 ) ) ) {
-            ccb::sim::messages::push( here.world(),  m_info, _( "%s can no longer learn from %s." ),
-                                      learner.disp_name(),
-                                      book->type_name() );
+            ccb::sim::messages::push( here.world(), m_info, _( "%s can no longer learn from %s." ),
+                                      learner.disp_name(), book->type_name() );
         }
 
     } else if( display_messages && skill ) {
-        ccb::sim::messages::push( here.world(),  m_info, _( "%s can no longer learn from %s." ),
-                                  learner.disp_name(),
-                                  book->type_name() );
+        ccb::sim::messages::push( here.world(), m_info, _( "%s can no longer learn from %s." ),
+                                  learner.disp_name(), book->type_name() );
         continuous = false;
         // read non-skill books only once
     } else if( !skill ) {
@@ -620,14 +617,14 @@ void read_activity_actor::finish( player_activity &act, Character &who )
                                who.world()->controls()->controlled( who ) : who.has_native_player_control();
     const bool is_mabook = book->type->use_methods.count( "MA_MANUAL" ) != 0;
     if( player_reader ) {
-        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).events() ).send<event_type::reads_book>
-        ( who.getID(), book->typeId() );
+        if( who.world() != nullptr && who.world()->events() != nullptr ) {
+            who.world()->events()->send<event_type::reads_book>( who.getID(), book->typeId() );
+        }
         if( !activity_current() || cancel_if_invalid( act, who ) ) {
             return;
         }
 
-        const bool should_null = is_mabook ?
-                                 player_readma( who ) : player_read( who );
+        const bool should_null = is_mabook ? player_readma( who ) : player_read( who );
 
         if( !activity_current() ) {
             return;
@@ -722,13 +719,13 @@ bool read_activity_actor::can_resume_with_internal( const activity_actor &other,
            book->typeId() == actor.book->typeId();
 }
 
-std::string read_activity_actor::get_progress_message( const player_activity & ) const
+std::string read_activity_actor::get_progress_message( const player_activity &,
+        const Character &you ) const
 {
     if( !is_valid_book( book ) ) {
         return std::string();
     }
 
-    Character &you = g->runtime().player();
     const cata::value_ptr<islot_book> &islotbook = book->type->book;
     const skill_id &skill = islotbook->skill;
 
@@ -739,13 +736,17 @@ std::string read_activity_actor::get_progress_message( const player_activity & )
         const SkillLevel &skill_level = you.get_skill_level_object( skill );
         //~ skill_name current_skill_level  (% of next level) -> next_skill_level
         return string_format( pgettext( "reading progress", "%1$s %2$d (%4$d%%) -> %3$d" ),
-                              skill.obj().name(),
-                              skill_level.knowledgeLevel(),
+                              skill.obj().name(), skill_level.knowledgeLevel(),
                               skill_level.knowledgeLevel() + 1,
                               skill_level.knowledgeExperience() );
     }
 
     return std::string();
+}
+
+std::string read_activity_actor::get_progress_message( const player_activity &act ) const // WAVE2-CROSS-SHARD
+{
+    return get_progress_message( act, g->runtime().player() ); // WAVE2-CROSS-SHARD
 }
 
 void read_activity_actor::serialize( JsonOut &jsout ) const

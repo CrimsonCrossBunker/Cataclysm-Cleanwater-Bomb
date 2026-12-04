@@ -168,12 +168,19 @@ void workbench_internal( Character &you, const tripoint_bub_ms &examp,
 void workout( Character &you, const tripoint_bub_ms &examp );
 void invalid( Character &you, const tripoint_bub_ms &examp );
 
+bool pour_into_keg( map &here, const tripoint_bub_ms &pos, item &liquid, bool silent );
 bool pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent );
+std::optional<tripoint_bub_ms> getGasPumpByNumber( const map &here, const tripoint_bub_ms &p,
+        int number );
 std::optional<tripoint_bub_ms> getGasPumpByNumber( const tripoint_bub_ms &p, int number );
+bool toPumpFuel( map &here, const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units );
 bool toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units );
+std::optional<tripoint_bub_ms> getNearFilledGasTank( map &here, const tripoint_bub_ms &center,
+        int &fuel_units, fuel_station_fuel_type &fuel_type );
 std::optional<tripoint_bub_ms> getNearFilledGasTank( const tripoint_bub_ms &center, int &fuel_units,
         fuel_station_fuel_type &fuel_type );
 
+bool has_keg( const map &here, const tripoint_bub_ms &pos );
 bool has_keg( const tripoint_bub_ms &pos );
 
 std::list<item> get_harvest_items( const itype &type, int plant_count,
@@ -299,6 +306,8 @@ iexamine_functions iexamine_functions_from_string( const std::string &function_n
 // Find the best available intercom operator for a faction.
 // Prefers on-shift, awake operators. Falls back to any awake operator.
 // Returns nullptr if no operator is found.
+npc *find_intercom_operator( const ccb::sim::WorldRuntime *rt, const trait_id &marker_trait,
+                             const faction_id &fac_id );
 npc *find_intercom_operator( const trait_id &marker_trait,
                              const faction_id &fac_id );
 

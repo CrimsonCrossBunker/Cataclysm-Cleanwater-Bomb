@@ -216,6 +216,7 @@ static std::string location_selector_name(
 }
 
 static bool location_matches_selector(
+    ccb::sim::WorldRuntime *world,
     map &here, const tripoint_bub_ms &position,
     const location_selector &selector,
     const std::vector<shared_ptr_fast<npc>> &nearby_npcs )
@@ -245,13 +246,13 @@ static bool location_matches_selector(
         }
         case location_selector_kind::monster: {
             const monster *entry =
-                ( *g->runtime().creatures() ).creature_at<monster>( absolute, true );
+                ( *world->creatures() ).creature_at<monster>( absolute, true );
             return entry != nullptr &&
                    ( !requested || entry->type->id.str() == *requested );
         }
         case location_selector_kind::species: {
             const monster *entry =
-                ( *g->runtime().creatures() ).creature_at<monster>( absolute, true );
+                ( *world->creatures() ).creature_at<monster>( absolute, true );
             return entry != nullptr &&
                    ( !requested || entry->in_species( species_id( *requested ) ) );
         }
@@ -263,7 +264,7 @@ static bool location_matches_selector(
                        ( !requested || entry->myclass.str() == *requested );
             } );
         case location_selector_kind::zone: {
-            const zone_manager &zones = ( *g->runtime().zones() );
+            const zone_manager &zones = ( *world->zones() );
             return requested ?
                    zones.get_zone_at(
                        absolute, zone_type_id( *requested ) ) != nullptr :
@@ -276,6 +277,7 @@ static bool location_matches_selector(
 }
 
 static std::optional<tripoint_abs_ms> find_selector_anchor(
+    ccb::sim::WorldRuntime *world,
     map &here,
     const tripoint_abs_ms &origin,
     const tripoint_bub_ms &local_origin,
@@ -289,7 +291,7 @@ static std::optional<tripoint_abs_ms> find_selector_anchor(
     if( selector.kind == location_selector_kind::npc ) {
         overmapbuffer *const omb = ( here.world() && here.world()->overmaps() )
                                    ? here.world()->overmaps()
-                                   : ( g ? g->runtime().overmaps() : nullptr );
+                                   : ( world ? world->overmaps() : nullptr );
         if( omb != nullptr ) {
             const int submap_radius = std::max(
                                           1,
@@ -308,7 +310,7 @@ static std::optional<tripoint_abs_ms> find_selector_anchor(
         if( distance <= options.target_min_radius ) {
             continue;
         }
-        if( location_matches_selector( here, position, selector, nearby_npcs ) ) {
+        if( location_matches_selector( world, here, position, selector, nearby_npcs ) ) {
             return here.get_abs( position );
         }
     }
@@ -346,12 +348,16 @@ static std::optional<tripoint_abs_ms> select_random_location_around(
 
 sol::table find_world_location(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &requested_origin,
     const sol::optional<sol::table> &requested_selector,
     const sol::optional<sol::table> &requested_options )
 {
     constexpr std::string_view api_name =
         "services.world.find_location";
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
     const tripoint_abs_ms origin = require_absolute_ms(
                                        requested_origin,
                                        std::string( api_name ) );
@@ -360,7 +366,7 @@ sol::table find_world_location(
     const location_search_options options =
         read_location_search_options( requested_options );
 
-    map &active_map = g->runtime().current_map();
+    map &active_map = world->current_map();
     map *selected_map = &active_map;
     std::unique_ptr<map> distant_map;
     const std::optional<tripoint_bub_ms> active_local_origin =
@@ -373,7 +379,7 @@ sol::table find_world_location(
         const int factor = coords::map_squares_per( coords::scale::submap ) /
                            coords::map_squares_per( coords::scale::map_square );
         distant_map = std::make_unique<map>();
-        distant_map->bind_world( active_map.world() ? active_map.world() : ( g ? &g->runtime() : nullptr ) );
+        distant_map->bind_world( active_map.world() ? active_map.world() : world );
         const int detached_map_max_offset =
             distant_map->getmapsize() * coords::map_squares_per( coords::scale::submap ) - 1;
         checked_scale_up_axis(
@@ -391,9 +397,9 @@ sol::table find_world_location(
     if( spawned_nonlocal_monsters ) {
         here.spawn_monsters( true, true );
     }
-    on_out_of_scope cleanup_nonlocal_monsters( [spawned_nonlocal_monsters]() {
-        if( spawned_nonlocal_monsters && g != nullptr ) {
-            g->despawn_nonlocal_monsters();
+    on_out_of_scope cleanup_nonlocal_monsters( [world, spawned_nonlocal_monsters]() {
+        if( spawned_nonlocal_monsters && world->sim_ops() != nullptr ) {
+            world->sim_ops()->despawn_nonlocal_monsters();
         }
     } );
     sol::state_view state( lua );
@@ -414,7 +420,7 @@ sol::table find_world_location(
     }
 
     const std::optional<tripoint_abs_ms> anchor =
-        find_selector_anchor( here, origin, *local_origin, selector, options );
+        find_selector_anchor( world, here, origin, *local_origin, selector, options );
     if( !anchor ) {
         result["reason"] = "selector_not_found";
         result["position"] = sol::nil;

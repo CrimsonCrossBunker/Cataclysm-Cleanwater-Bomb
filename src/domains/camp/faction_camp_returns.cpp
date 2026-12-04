@@ -1,4 +1,5 @@
 #include "domains/camp/camp_internal.h"
+#include "domains/missions/mission_internal.h"
 
 #include <algorithm>
 #include <map>
@@ -7,7 +8,9 @@
 #include <cmath>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "faction.h"
 #include "game.h"
 #include "item_group.h"
@@ -68,8 +71,9 @@ static bool survive_random_encounter( npc &comp, std::string &situation, int fav
 npc_ptr basecamp::companion_choose_return( const mission_id &miss_id,
         time_duration min_duration )
 {
-    return talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
-            calendar::now( world() ) - min_duration );
+    return ccb::internal::mission_split::companion_choose_return(
+               world(), omt_pos, base_camps::id, miss_id,
+               calendar::now( world() ) - min_duration );
 }
 
 npc_ptr basecamp::companion_crafting_choose_return( const mission_id &miss_id )
@@ -133,7 +137,9 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
     comp.companion_mission_inv.clear();
     comp.companion_mission_points.clear();
     // npc *may* be active, or not if outside the reality bubble
-    g->reload_npcs();
+    if( world() != nullptr ) {
+        ccb::domains::game::reload_npcs( *world() );
+    }
     validate_assignees();
 
     // Missions that are not fixed_time can try to draw more food than is in the food supply.
@@ -171,7 +177,8 @@ npc_ptr basecamp::crafting_mission_return( const mission_id &miss_id, const std:
 
 npc_ptr basecamp::emergency_recall( const mission_id &miss_id )
 {
-    npc_ptr comp = talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
+    npc_ptr comp = ccb::internal::mission_split::companion_choose_return(
+                   world(), omt_pos, base_camps::id, miss_id,
                    calendar::now( world() ) - 24_hours, false );
     if( comp != nullptr ) {
 
@@ -274,9 +281,8 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
     update_provides( bldg, e->second );
     update_resources( bldg );
     if( oter_str_id( bldg ).is_valid() ) {
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
-        omb.ter_set( upos, oter_id( bldg ) );
+        cata_assert( world() != nullptr && world()->overmaps() != nullptr );
+        world()->overmaps()->ter_set( upos, oter_id( bldg ) );
     }
     const std::string msg = _( "returns from upgrading the camp having earned a bit of "
                                "experience…" );
@@ -541,9 +547,10 @@ bool survive_random_encounter( npc &comp, std::string &situation, int favor, int
                     "survive_random_encounter",
                     _( "(You wonder if your companions are fit to work on their own…)" ) );
             }
-            overmapbuffer &omb = ( comp.world() != nullptr && comp.world()->overmaps() != nullptr ) ?
-                                 *comp.world()->overmaps() : *g->runtime().overmaps();
-            omb.remove_npc( comp.getID() );
+            ccb::sim::WorldRuntime *const rt = comp.world();
+            if( rt != nullptr && rt->overmaps() != nullptr ) {
+                rt->overmaps()->remove_npc( comp.getID() );
+            }
             return false;
         }
     }

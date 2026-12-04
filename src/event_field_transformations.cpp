@@ -71,6 +71,7 @@ static std::vector<cata_variant> oter_type_of_oter( const cata_variant &v )
 
 static std::vector<cata_variant> overmap_special_at( const cata_variant &v )
 {
+    // WAVE2-CROSS-SHARD
     overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
     if( omb == nullptr ) {
         return {};

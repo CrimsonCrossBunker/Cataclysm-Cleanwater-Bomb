@@ -1,8 +1,8 @@
 #include "domains/worldgen/overmap_internal.h"
 
+#include "domains/game/world_ops.h"
 #include "options.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 static const mongroup_id GROUP_NEMESIS( "GROUP_NEMESIS" );
 static const mongroup_id GROUP_OCEAN_DEEP( "GROUP_OCEAN_DEEP" );
@@ -56,8 +56,7 @@ namespace
 
 void place_city_horde_mongroups( overmap &om )
 {
-    const options_manager *const opts = om.world() != nullptr ? om.world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    const options_manager *const opts = om.world() != nullptr ? om.world()->options() : nullptr;
     int city_spawn_threshold = options_manager::get_option<int>( opts, "SPAWN_CITY_HORDE_THRESHOLD" );
     if( city_spawn_threshold <= -1 ) {
         return;
@@ -142,7 +141,7 @@ template<typename SpawnFn>
 void place_swamp_and_river_mongroups( const overmap &om, const region_settings &settings,
                                       const SpawnFn &spawn_group )
 {
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( om.world() != nullptr ? om.world()->options() : nullptr,
                                            "DISABLE_ANIMAL_CLASH" ) ) {
         // Figure out where swamps are, and place swamp monsters
         for( int x = 3; x < OMAPX - 3; x += 7 ) {
@@ -211,7 +210,8 @@ void overmap::place_mongroups()
     if( settings->overmap_ocean ) {
         // Now place ocean mongroup. Weights may need to be altered.
         const region_settings_ocean &settings_ocean = settings->get_settings_ocean();
-        const om_noise::om_noise_layer_ocean f( global_base_point(), g->get_seed() );
+        const om_noise::om_noise_layer_ocean f( global_base_point(),
+            world() != nullptr ? ccb::domains::game::get_seed( *world() ) : 0U );
         const point_abs_om this_om = pos();
         const bool oceans_disabled = !settings_ocean.ocean_start_north.has_value() &&
                                      !settings_ocean.ocean_start_east.has_value() &&

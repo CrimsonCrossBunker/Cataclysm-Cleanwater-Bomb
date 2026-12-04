@@ -179,7 +179,7 @@ protocol::CommandResult handle_pickup( sim::WorldRuntime &rt, sim::WorldMutation
         item_location loc;
         for( item &it : here->i_at( bub ) ) {
             if( it.typeId().str() == pickup.item_id ) {
-                loc = item_location( map_cursor( here->get_abs( bub ) ), &it );
+                loc = item_location( map_cursor( &rt, here->get_abs( bub ) ), &it );
                 break;
             }
         }
@@ -285,7 +285,7 @@ protocol::CommandResult handle_equip( sim::WorldRuntime &rt, sim::WorldMutationL
         const tripoint_bub_ms bub = who->pos_bub( *here );
         for( item &it : here->i_at( bub ) ) {
             if( it.typeId().str() == eq.item_id ) {
-                loc = item_location( map_cursor( here->get_abs( bub ) ), &it );
+                loc = item_location( map_cursor( &rt, here->get_abs( bub ) ), &it );
                 break;
             }
         }

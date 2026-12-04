@@ -156,9 +156,9 @@ bool start_spell( Character &who, const JsonObject &request )
             who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
         }
     } );
-    const map *here = target ? &( ( who.world() != nullptr &&
-                                    who.world()->active_map_context() != nullptr ) ?
-                                  who.world()->current_map() : g->runtime().current_map() ) : nullptr;
+    const map *here = ( target && who.world() != nullptr &&
+                        who.world()->active_map_context() != nullptr ) ?
+                      &who.world()->current_map() : nullptr;
     const bool started = who.cast_spell( selected, false,
                                          here != nullptr ? std::make_optional( here->get_bub( *target ) ) : std::nullopt );
     if( lifetime && started ) {

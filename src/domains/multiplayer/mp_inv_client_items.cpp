@@ -66,6 +66,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -75,23 +76,63 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-static bool client_activate_item_impl( const item_location &source, std::string &method,
+static void send_activate_item_request( ccb::sim::WorldRuntime &rt, const std::string &kind,
+                                        const item_source &identity, const itype_id &type,
+                                        const std::string &method, const tripoint_abs_ms &target,
+                                        const bool allow_theft, const bool wet,
+                                        const item_activation_choices &choices )
+{
+    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
+    view.set_execution( activity_execution::presentation );
+    if( !begin_client_inventory_activity( rt, view ) ) {
+        return;
+    }
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
+        out.member( "kind", kind );
+        out.member( "source", identity );
+        out.member( "item_type", type );
+        out.member( "method", method );
+        out.member( "target", target );
+        out.member( "allow_theft", allow_theft );
+        out.member( "allow_wet", wet );
+        if( choices.timer_seconds ) {
+            out.member( "timer_seconds", *choices.timer_seconds );
+        }
+        if( choices.cable_link ) {
+            out.member( "cable_link", *choices.cable_link );
+        }
+        if( choices.radio ) {
+            out.member( "radio", *choices.radio );
+        }
+        if( !choices.remote_vehicle_action.empty() ) {
+            out.member( "remote_vehicle_action", choices.remote_vehicle_action );
+            out.member( "remote_vehicle_uid", choices.remote_vehicle_uid );
+        }
+        out.member( "fire_target", choices.fire_target );
+        out.member( "fire_tinder", choices.fire_tinder );
+        out.member( "lumber", choices.lumber );
+        out.member( "salvage", choices.salvage );
+        out.member( "salvage_batch", choices.salvage_batch );
+    } );
+}
+
+static bool client_activate_item_impl( ccb::sim::WorldRuntime &rt, const item_location &source,
+                                       std::string &method,
                                        std::optional<tripoint_abs_ms> explicit_target, const std::string &kind,
                                        const item_activation_choices *selected_choices = nullptr )
 {
-    if( !is_client_mode() || !source ||
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || !source ||
         ( kind == "item_use" && ccb::domains::items::has_relic_activation( *(source) ) ) ) {
         return false;
     }
-    avatar &who = g->runtime().u();
-    if( is_client_waiting_for_ack() || who.get_moves() <= 0 ||
-        g->multiplayer_session().client_inventory_activity.active ) {
+    avatar &who = rt.u();
+    if( is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
+        session.client_inventory_activity.active ) {
         return true;
     }
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+    map &here = rt.current_map();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     const auto &methods = source->type->use_methods;
     if( method.empty() && !methods.empty() ) {
         if( methods.size() == 1 ) {
@@ -106,8 +147,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
                     entry.first, entry.second.get_name(), available.success()
                 } );
             }
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::select_one(
                         "mp::activate_item_method", title, std::move( options ) ) );
             if( ans == nullptr || ans->cancelled || !ans->selected_index ||
@@ -133,8 +173,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( wet ) {
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return true;
@@ -142,7 +181,7 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     }
     item_activation_choices choices = selected_choices ? *selected_choices : item_activation_choices{};
     if( selected_choices &&
-        !valid_item_activation_choices( *source, method, choices, calendar::now( who.world() ) ) ) {
+        !valid_item_activation_choices( *source, method, choices, calendar::now( &rt ) ) ) {
         return true;
     }
     const bool starting_fire = method == "firestarter";
@@ -193,10 +232,9 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         }
     }
     if( action == adjacent_tool_action::tree ) {
-        const std::string warning = g->local_faction_action_warning( who );
+        const std::string warning = ccb::domains::game::local_faction_action_warning( rt, who );
         if( !warning.empty() ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::confirm( "mp::activate_tree_warning", warning ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return true;
@@ -204,51 +242,22 @@ static bool client_activate_item_impl( const item_location &source, std::string 
             allow_theft = true;
         }
     }
-    player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
-    view.set_execution( activity_execution::presentation );
-    if( !begin_client_inventory_activity( view ) ) {
-        return true;
-    }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
-        out.member( "kind", kind );
-        out.member( "source", identity );
-        out.member( "item_type", type );
-        out.member( "method", method );
-        out.member( "target", target );
-        out.member( "allow_theft", allow_theft );
-        out.member( "allow_wet", wet );
-        if( choices.timer_seconds ) {
-            out.member( "timer_seconds", *choices.timer_seconds );
-        }
-        if( choices.cable_link ) {
-            out.member( "cable_link", *choices.cable_link );
-        }
-        if( choices.radio ) {
-            out.member( "radio", *choices.radio );
-        }
-        if( !choices.remote_vehicle_action.empty() ) {
-            out.member( "remote_vehicle_action", choices.remote_vehicle_action );
-            out.member( "remote_vehicle_uid", choices.remote_vehicle_uid );
-        }
-        out.member( "fire_target", choices.fire_target );
-        out.member( "fire_tinder", choices.fire_tinder );
-        out.member( "lumber", choices.lumber );
-        out.member( "salvage", choices.salvage );
-        out.member( "salvage_batch", choices.salvage_batch );
-    } );
+    send_activate_item_request( rt, kind, identity, type, method, target, allow_theft, wet,
+                                choices );
     return true;
 }
 
-std::optional<bool> client_bionic_action( const bionic &bio, bionic_action action,
-        const bionic_activation_choices *choices )
+std::optional<bool> client_bionic_action( ccb::sim::WorldRuntime &rt, const bionic &bio,
+        bionic_action action, const bionic_activation_choices *choices )
 {
-    if( !is_client_mode() ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) ) {
         return std::nullopt;
     }
-    avatar &who = g->runtime().u();
+    avatar &who = rt.u();
     const character_action_guard lifetime( who );
-    if( is_client_waiting_for_ack() || who.get_moves() <= 0 ||
-        g->multiplayer_session().client_inventory_activity.active ) {
+    if( is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
+        session.client_inventory_activity.active ) {
         return true;
     }
     if( action == bionic_action::activate &&
@@ -258,16 +267,16 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
             ( choices && !valid_bionic_activation_choices( who, bio, *choices ) ) ) {
             return false;
         }
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         avatar_action::fire_ranged_bionic( who, *gun, bio.get_uid() );
         return true;
     }
     if( !supports_owned_bionic_action( bio, action ) ) {
-        ccb::sim::messages::push( who.world(),  m_info,
+        ccb::sim::messages::push( &rt, m_info,
                  _( "This bionic action is not supported in multiplayer yet." ) );
         return false;
     }
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     const unsigned int uid = bio.get_uid();
     const bionic_id type = bio.id;
     const auto selected = action == bionic_action::deactivate ?
@@ -282,10 +291,10 @@ std::optional<bool> client_bionic_action( const bionic &bio, bionic_action actio
     }
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
-    if( !begin_client_inventory_activity( view ) ) {
+    if( !begin_client_inventory_activity( rt, view ) ) {
         return true;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", action == bionic_action::activate ? "bionic_activation" :
                     "bionic_deactivation" );
         out.member( "bionic_uid", uid );
@@ -324,17 +333,17 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-bool client_start_read( const item_location &book, const item_location &ereader,
-                        bool continuous, int learner_id )
+bool client_start_read( ccb::sim::WorldRuntime &rt, const item_location &book,
+                        const item_location &ereader, bool continuous, int learner_id )
 {
-    if( !is_client_mode() ) {
+    if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return false;
     }
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        avatar &you = g->runtime().u();
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        avatar &you = rt.u();
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "read" );
             out.member( "book", capture_item_source( you, book ) );
             if( ereader ) {
@@ -348,15 +357,22 @@ bool client_start_read( const item_location &book, const item_location &ereader,
     return true;
 }
 
-void client_start_reload( const item_location &selected, const item_location &target,
-                          const item_location &ammo, int quantity, int pocket,
-                          bool allow_theft, bool allow_hammer )
+// WAVE2-CROSS-SHARD
+bool client_start_read( const item_location &book, const item_location &ereader,
+                        bool continuous, int learner_id )
 {
-    if( !begin_client_inventory_activity( reload_activity_actor::client_view() ) ) {
+    return g != nullptr && client_start_read( g->runtime(), book, ereader, continuous, learner_id );
+}
+
+void client_start_reload( ccb::sim::WorldRuntime &rt, const item_location &selected,
+                          const item_location &target, const item_location &ammo, int quantity,
+                          int pocket, bool allow_theft, bool allow_hammer )
+{
+    if( !begin_client_inventory_activity( rt, reload_activity_actor::client_view() ) ) {
         return;
     }
-    avatar &you = g->runtime().u();
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    avatar &you = rt.u();
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "reload" );
         out.member( "selected", capture_item_source( you, selected ) );
         out.member( "target", capture_item_source( you, target ) );
@@ -368,74 +384,117 @@ void client_start_reload( const item_location &selected, const item_location &ta
     } );
 }
 
-void client_start_unload( const unload_intent &intent )
+// STEP3-LEGACY-WRAPPER
+void client_start_reload( const item_location &selected, const item_location &target,
+                          const item_location &ammo, int quantity, int pocket,
+                          bool allow_theft, bool allow_hammer )
+{
+    if( g != nullptr ) {
+        client_start_reload( g->runtime(), selected, target, ammo, quantity, pocket,
+                             allow_theft, allow_hammer );
+    }
+}
+
+void client_start_unload( ccb::sim::WorldRuntime &rt, const unload_intent &intent )
 {
     if( intent.destination.path.empty() ) {
-        if( !begin_client_inventory_activity( unload_activity_actor::client_view() ) ) {
+        if( !begin_client_inventory_activity( rt, unload_activity_actor::client_view() ) ) {
             return;
         }
     } else {
-        if( !begin_client_inventory_activity( insert_item_activity_actor::client_view() ) ) {
+        if( !begin_client_inventory_activity( rt, insert_item_activity_actor::client_view() ) ) {
             return;
         }
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "unload" );
         out.member( "unload", intent );
     } );
 }
 
-void client_start_insert( const insert_selection &selection )
+// STEP3-LEGACY-WRAPPER
+void client_start_unload( const unload_intent &intent )
 {
-    if( !begin_client_inventory_activity( insert_item_activity_actor::client_view() ) ) {
+    if( g != nullptr ) {
+        client_start_unload( g->runtime(), intent );
+    }
+}
+
+void client_start_insert( ccb::sim::WorldRuntime &rt, const insert_selection &selection )
+{
+    if( !begin_client_inventory_activity( rt, insert_item_activity_actor::client_view() ) ) {
         return;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "insert" );
         out.member( "insert", selection );
     } );
 }
 
-void client_start_consume( const item_location &source, bool allow_consequences, bool allow_theft,
-                           bool reprompt )
+// WAVE2-CROSS-SHARD
+void client_start_insert( const insert_selection &selection )
 {
-    if( !begin_client_inventory_activity( consume_activity_actor::client_view( reprompt ) ) ) {
+    if( g != nullptr ) {
+        client_start_insert( g->runtime(), selection );
+    }
+}
+
+void client_start_consume( ccb::sim::WorldRuntime &rt, const item_location &source,
+                           bool allow_consequences, bool allow_theft, bool reprompt )
+{
+    if( !begin_client_inventory_activity( rt, consume_activity_actor::client_view( reprompt ) ) ) {
         return;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "consume" );
-        out.member( "source", capture_item_source( g->runtime().u(), source ) );
+        out.member( "source", capture_item_source( rt.u(), source ) );
         out.member( "allow_consequences", allow_consequences );
         out.member( "allow_theft", allow_theft );
     } );
 }
 
-void client_start_consume_ground( const ground_food_target &target, bool allow_consequences )
+// WAVE2-CROSS-SHARD
+void client_start_consume( const item_location &source, bool allow_consequences, bool allow_theft,
+                           bool reprompt )
 {
-    avatar &who = g->runtime().u();
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    if( g != nullptr ) {
+        client_start_consume( g->runtime(), source, allow_consequences, allow_theft, reprompt );
+    }
+}
+
+void client_start_consume_ground( ccb::sim::WorldRuntime &rt, const ground_food_target &target,
+                                  bool allow_consequences )
+{
+    avatar &who = rt.u();
+    map &here = rt.current_map();
     if( !target.matches( who, here ) ||
-        !begin_client_inventory_activity( consume_activity_actor::client_view() ) ) {
+        !begin_client_inventory_activity( rt, consume_activity_actor::client_view() ) ) {
         return;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "consume_ground" );
         out.member( "ground", target );
         out.member( "allow_consequences", allow_consequences );
     } );
 }
 
-bool client_query_spellbook( bool recast )
+// WAVE2-CROSS-SHARD
+void client_start_consume_ground( const ground_food_target &target, bool allow_consequences )
 {
-    if( !is_client_mode() ) {
+    if( g != nullptr ) {
+        client_start_consume_ground( g->runtime(), target, allow_consequences );
+    }
+}
+
+bool client_query_spellbook( ccb::sim::WorldRuntime &rt, bool recast )
+{
+    if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return false;
     }
     player_activity presentation{ invoke_item_activity_actor( item_location(), std::string() ) };
     presentation.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( presentation ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, presentation ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "spellbook" );
             out.member( "recast", recast );
         } );
@@ -443,16 +502,22 @@ bool client_query_spellbook( bool recast )
     return true;
 }
 
-std::optional<bool> client_cast_spell( const spell_id &id,
+// STEP3-LEGACY-WRAPPER
+bool client_query_spellbook( bool recast )
+{
+    return g != nullptr && client_query_spellbook( g->runtime(), recast );
+}
+
+std::optional<bool> client_cast_spell( ccb::sim::WorldRuntime &rt, const spell_id &id,
                                        const std::optional<tripoint_abs_ms> &target )
 {
-    if( !is_client_mode() ) {
+    if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return std::nullopt;
     }
     player_activity presentation{ invoke_item_activity_actor( item_location(), std::string() ) };
     presentation.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( presentation ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, presentation ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "spell" );
             out.member( "spell", id );
             out.member( "target", target );
@@ -461,52 +526,93 @@ std::optional<bool> client_cast_spell( const spell_id &id,
     return true;
 }
 
+// WAVE2-CROSS-SHARD
+std::optional<bool> client_cast_spell( const spell_id &id,
+                                       const std::optional<tripoint_abs_ms> &target )
+{
+    if( g == nullptr ) {
+        return std::nullopt;
+    }
+    return client_cast_spell( g->runtime(), id, target );
+}
+
+std::optional<bool> client_activate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio,
+        const bionic_activation_choices *choices )
+{
+    return client_bionic_action( rt, bio, bionic_action::activate, choices );
+}
+
+// STEP3-LEGACY-WRAPPER
 std::optional<bool> client_activate_bionic( const bionic &bio,
         const bionic_activation_choices *choices )
 {
-    return client_bionic_action( bio, bionic_action::activate, choices );
+    if( g == nullptr ) {
+        return std::nullopt;
+    }
+    return client_activate_bionic( g->runtime(), bio, choices );
 }
 
+std::optional<bool> client_deactivate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio )
+{
+    return client_bionic_action( rt, bio, bionic_action::deactivate, nullptr );
+}
+
+// STEP3-LEGACY-WRAPPER
 std::optional<bool> client_deactivate_bionic( const bionic &bio )
 {
-    return client_bionic_action( bio, bionic_action::deactivate, nullptr );
+    if( g == nullptr ) {
+        return std::nullopt;
+    }
+    return client_deactivate_bionic( g->runtime(), bio );
 }
 
+bool client_activate_item( ccb::sim::WorldRuntime &rt, const item_location &source,
+                           std::string &method, std::optional<tripoint_abs_ms> target,
+                           const item_activation_choices *choices )
+{
+    return client_activate_item_impl( rt, source, method, target, "item_use", choices );
+}
+
+// WAVE2-CROSS-SHARD
 bool client_activate_item( const item_location &source, std::string &method,
                            std::optional<tripoint_abs_ms> target, const item_activation_choices *choices )
 {
-    return client_activate_item_impl( source, method, target, "item_use", choices );
+    return g != nullptr && client_activate_item( g->runtime(), source, method, target, choices );
 }
 
-bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &target )
+bool client_examine_pry( ccb::sim::WorldRuntime &rt, const item_location &tool,
+                         const tripoint_abs_ms &target )
 {
     std::string method = "CROWBAR";
-    return client_activate_item_impl( tool, method, target, "examine_pry" );
+    return client_activate_item_impl( rt, tool, method, target, "examine_pry" );
 }
 
-bool client_auto_mine( const tripoint_abs_ms &target )
+// WAVE2-CROSS-SHARD
+bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &target )
 {
-    if( !is_client_mode() || g->sim_world().mostseen != 0 ||
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "AUTO_FEATURES" ) ||
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "AUTO_MINING" ) ) {
+    return g != nullptr && client_examine_pry( g->runtime(), tool, target );
+}
+
+bool client_auto_mine( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &target )
+{
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || rt.sim_world()->mostseen != 0 ||
+        !options_manager::get_option<bool>( rt.options(), "AUTO_FEATURES" ) ||
+        !options_manager::get_option<bool>( rt.options(), "AUTO_MINING" ) ) {
         return false;
     }
-    avatar &who = g->runtime().u();
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    avatar &who = rt.u();
+    map &here = rt.current_map();
     std::string method = automatic_mining_method( who, here, target );
     if( method.empty() ) {
         return false;
     }
     const auto automove = capture_automove_step( who, here, target, true );
-    const int64_t sequence = g->multiplayer_session().client_inventory_activity.next_request;
-    if( !client_activate_item_impl( who.get_wielded_item(), method, target, "auto_mine" ) ) {
+    const int64_t sequence = session.client_inventory_activity.next_request;
+    if( !client_activate_item_impl( rt, who.get_wielded_item(), method, target, "auto_mine" ) ) {
         return false;
     }
-    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
+    inventory_activity_client_state &view = session.client_inventory_activity;
     if( view.active && view.next_request != sequence && view.pending_request != 0 ) {
         view.pending_automove = automove;
         view.automatic_mining = true;
@@ -516,23 +622,39 @@ bool client_auto_mine( const tripoint_abs_ms &target )
     return true;
 }
 
-void client_start_firstaid( const item_location &source, Character &patient,
-                            const bodypart_str_id &part, bool allow_theft, bool reprompt )
+// STEP3-LEGACY-WRAPPER
+bool client_auto_mine( const tripoint_abs_ms &target )
 {
-    if( !begin_client_inventory_activity( firstaid_activity_actor::client_view( reprompt ) ) ) {
+    return g != nullptr && client_auto_mine( g->runtime(), target );
+}
+
+void client_start_firstaid( ccb::sim::WorldRuntime &rt, const item_location &source,
+                            Character &patient, const bodypart_str_id &part, bool allow_theft,
+                            bool reprompt )
+{
+    if( !begin_client_inventory_activity( rt, firstaid_activity_actor::client_view( reprompt ) ) ) {
         return;
     }
-    avatar &you = g->runtime().u();
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    avatar &you = rt.u();
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "firstaid" );
         out.member( "source", capture_item_source( you, source ) );
         out.member( "self", &patient == &you );
         out.member( "target", patient.pos_abs() );
-        out.member( "target_player", partner_identity( patient.getID() ).str() );
+        out.member( "target_player", partner_identity( rt, patient.getID() ).str() );
         out.member( "target_npc", patient.getID().get_value() );
         out.member( "bodypart", part.str() );
         out.member( "allow_theft", allow_theft );
     } );
+}
+
+// WAVE2-CROSS-SHARD
+void client_start_firstaid( const item_location &source, Character &patient,
+                            const bodypart_str_id &part, bool allow_theft, bool reprompt )
+{
+    if( g != nullptr ) {
+        client_start_firstaid( g->runtime(), source, patient, part, allow_theft, reprompt );
+    }
 }
 } // namespace cata_mp
 

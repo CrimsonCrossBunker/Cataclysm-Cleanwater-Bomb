@@ -15,6 +15,11 @@
 
 struct weather_type;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class script_game_id;
@@ -42,7 +47,8 @@ constexpr std::size_t maximum_custom_light_key_bytes = 256;
 constexpr std::size_t maximum_pending_custom_light_events = 256;
 
 
-void require_active_game(
+ccb::sim::WorldRuntime &require_active_game(
+    ccb::sim::WorldRuntime *world,
     const std::string_view api_name );
 void require_weather_id(
     const script_game_id &id,
@@ -78,29 +84,49 @@ sol::table snapshot_weather_point(
     const weather_type_id &condition,
     const time_point &at );
 sol::table snapshot_current_weather(
-    sol::this_state lua );
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world );
 sol::table snapshot_generator(
-    sol::this_state lua );
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world );
 sol::table forecast_weather(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested );
 sol::table refreshed_weather_result(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     weather_manager &weather );
 sol::table set_weather_override(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_game_id &id );
 sol::table clear_weather_override(
-    sol::this_state lua );
-sol::table set_current_temperature( sol::this_state lua, const script_unit_value &temperature );
-sol::table set_humidity( sol::this_state lua, const double humidity );
-sol::table set_pressure( sol::this_state lua, const double pressure );
-sol::table set_windpower( sol::this_state lua, const double windpower );
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world );
+sol::table set_current_temperature(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const script_unit_value &temperature );
+sol::table set_humidity(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const double humidity );
+sol::table set_pressure(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const double pressure );
+sol::table set_windpower(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const double windpower );
 sol::table set_temperature_override(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_unit_value &temperature );
 sol::table clear_temperature_override(
-    sol::this_state lua );
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world );
 #endif
 } // namespace weather_detail
 } // namespace cata::lua_platform

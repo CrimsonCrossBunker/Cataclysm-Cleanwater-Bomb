@@ -271,9 +271,7 @@ std::string ccb::domains::character::weapname_ammo( const Character &char_self )
 
 void ccb::domains::character::toggle_hauling( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     if( char_self.inventory_state().hauling ) {
         ccb::domains::character::stop_hauling( char_self );
@@ -290,9 +288,7 @@ void ccb::domains::character::toggle_hauling( Character &char_self )
 
 void ccb::domains::character::start_hauling( Character &char_self,  const std::vector<item_location> &items_to_haul = {} )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     if( here.veh_at( char_self.pos_bub() ) ) {
         char_self.add_msg_if_player( m_info, _( "You cannot haul inside vehicles." ) );
@@ -398,9 +394,7 @@ void ccb::domains::character::migrate_items_to_storage( Character &char_self,  b
 
 std::string ccb::domains::character::is_snuggling( const Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     map_stack items_here = here.i_at( char_self.pos_bub() );
     item_stack::const_iterator begin = items_here.begin();
     item_stack::const_iterator end = items_here.end();
@@ -526,9 +520,7 @@ void ccb::domains::character::on_worn_item_transform( Character &char_self,  con
 
 void ccb::domains::character::leak_items( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     std::vector<item_location> removed_items;
     if( char_self.inventory_state().weapon.is_container() ) {
@@ -624,9 +616,7 @@ void ccb::domains::character::search_surroundings( Character &char_self )
         calendar::once_every( char_self.world(), 4_turns ) ) {
         ccb::domains::character::echo_pulse( char_self );
     }
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     // Search for traps in a larger area than before because this is the only
     // way we can "find" traps that aren't marked as visible.
     // Detection formula takes care of likelihood of seeing within this range.

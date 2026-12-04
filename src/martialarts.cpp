@@ -979,6 +979,7 @@ std::string ma_requirements::get_description( bool buff ) const
 
         dump += enumerate_as_string( min_skill.begin(),
         min_skill.end(), []( const std::pair<skill_id, int>  &pr ) {
+            // WAVE2-CROSS-SHARD
             Character &u = g->runtime().player();
             int player_skill = u.get_skill_level( skill_id( pr.first ) );
             if( ccb::domains::character::has_active_bionic( u,  bio_cqb ) ) {

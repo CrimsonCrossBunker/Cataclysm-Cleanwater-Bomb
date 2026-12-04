@@ -219,14 +219,12 @@ void ccb::domains::character::assign_stashed_activity( Character &char_self )
 
 bool ccb::domains::character::check_outbounds_activity( Character &char_self,  const player_activity &act, bool check_only )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
           !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
         if( !check_only &&
-            &char_self != &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
+            ( char_self.world() == nullptr || char_self.world()->primary_avatar() != &char_self ) ) {
             // stash activity for when reloaded.
             char_self.mind().stashed_outbounds_activity = act;
             if( !char_self.mind().backlog.empty() ) {
@@ -341,7 +339,7 @@ void Character::assign_activity( const player_activity &act )
 
 #ifdef MP_ENABLED
     if( cata_mp::is_client_mode() &&
-        this == &( world() != nullptr ? world()->u() : g->runtime().u() ) && mind_.activity ) {
+        world() != nullptr && world()->primary_avatar() == this && mind_.activity ) {
         cata_mp::set_client_turn_activity( mind_.activity.id().str() );
         cata_mp::client_send_activity_start( mind_.activity.id().str() );
     }
@@ -461,8 +459,8 @@ void Character::fall_asleep()
     }
     if( has_active_mutation( trait_HIBERNATE ) &&
         get_kcal_percent() > 0.8f ) {
-        if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
-            ( *( world() != nullptr ? *world() : g->runtime() ).memorial() ).add( pgettext( "memorial_male",
+        if( world() != nullptr && world()->primary_avatar() == this && world()->memorial() != nullptr ) {
+            world()->memorial()->add( pgettext( "memorial_male",
                     "Entered hibernation." ),
                     pgettext( "memorial_female", "Entered hibernation." ) );
         }
@@ -516,9 +514,10 @@ void Character::fall_asleep( const time_duration &duration )
             if( !has_effect( effect_sleep ) && has_effect( effect_melatonin_sleep ) ) {
                 get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
             }
-            ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send
-            < event_type::character_falls_asleep > ( getID(),
-                    to_seconds < int > ( duration ) );
+            if( world() != nullptr && world()->events() != nullptr ) {
+                world()->events()->send<event_type::character_falls_asleep>( getID(),
+                        to_seconds < int > ( duration ) );
+            }
         }
     }
 }
@@ -572,9 +571,9 @@ bool ccb::domains::character::can_use_floor_warmth( const Character &char_self )
            char_self.has_activity( ACT_STUDY_SPELL );
 }
 
-units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms &pos )
+units::temperature_delta ccb::domains::character::floor_bedding_warmth( map &here,
+        const tripoint_bub_ms &pos )
 {
-    map &here = g->runtime().current_map();
     const trap &trap_at_pos = here.tr_at( pos );
     const ter_id &ter_at_pos = here.ter( pos );
     const furn_id &furn_at_pos = here.furn( pos );
@@ -593,7 +592,8 @@ units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms 
     }
 }
 
-units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &pos )
+units::temperature_delta ccb::domains::character::floor_item_warmth( map &here,
+        const tripoint_bub_ms &pos )
 {
     units::temperature_delta item_warmth = 0_C_delta;
 
@@ -612,8 +612,6 @@ units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &po
         }
     };
 
-    map &here = g->runtime().current_map();
-
     if( const optional_vpart_position veh_here = here.veh_at( pos ) ) {
         if( const std::optional < vpart_reference > ovp = veh_here.cargo() ) {
             warm( ovp->items() );
@@ -624,10 +622,21 @@ units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &po
     return item_warmth;
 }
 
+units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms &pos ) // WAVE2-CROSS-SHARD
+{
+    return ccb::domains::character::floor_bedding_warmth( g->runtime().current_map(), pos );
+}
+
+units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &pos ) // WAVE2-CROSS-SHARD
+{
+    return ccb::domains::character::floor_item_warmth( g->runtime().current_map(), pos );
+}
+
 units::temperature_delta ccb::domains::character::floor_warmth( const Character &char_self,  const tripoint_bub_ms &pos )
 {
-    const units::temperature_delta item_warmth = Character::floor_item_warmth( pos );
-    units::temperature_delta bedding_warmth = Character::floor_bedding_warmth( pos );
+    map &here = char_self.active_map();
+    const units::temperature_delta item_warmth = ccb::domains::character::floor_item_warmth( here, pos );
+    units::temperature_delta bedding_warmth = ccb::domains::character::floor_bedding_warmth( here, pos );
 
     // If the PC has fur, etc, that will apply too
     const units::temperature_delta floor_mut_warmth = char_self.enchantment_cache->modify_value(

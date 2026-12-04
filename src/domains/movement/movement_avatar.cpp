@@ -18,6 +18,7 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 #include "domains/game/legacy_command_bridge.h"
 #include "effect.h"
 #include "enums.h"
@@ -324,8 +325,8 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
             if( choices ) {
                 dismount_ok = choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) );
             } else if( local_input ) {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                        you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                        you.world(),
                     ccb::protocol::ChoiceSpec::confirm(
                         "move::dismount", _( "Dive from moving vehicle?" ) ) );
                 dismount_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
@@ -525,8 +526,8 @@ bool confirm_water_affect_items_for( Character &you )
     } else {
         prompt = _( "Entering the water will affect carried items.  Dive into the water anyway?" );
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            you.world(),
         ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
     if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
         if( ans != nullptr ) {
@@ -567,8 +568,7 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
                                     std::abs( d.y() ) > 1 || d == tripoint_rel_ms::zero ) ) ) {
         return false;
     }
-    const bool local_input = !choices &&
-                             &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() );
+    const bool local_input = !choices && you.world() != nullptr && you.world()->primary_avatar() == &you;
     const tripoint_abs_ms origin = you.pos_abs();
     const uint64_t route_generation = ccb::domains::character::destination_generation( you );
     const auto movement_context = m.get_context_reference();
@@ -577,8 +577,10 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         return lifetime && movement_context && you.pos_abs() == origin &&
                you.body_state().mounted_creature == mount && ccb::domains::character::destination_generation( you ) == route_generation;
     };
-    creature_tracker &creatures = ( *( m.world() != nullptr &&
-                                       m.world()->creatures() != nullptr ? m.world()->creatures() : g->runtime().creatures() ) );
+    if( m.world() == nullptr || m.world()->creatures() == nullptr ) {
+        return false;
+    }
+    creature_tracker &creatures = *m.world()->creatures();
 
     tripoint_bub_ms dest_loc;
     bool via_ramp = false;
@@ -589,11 +591,11 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     if( handled ) {
         return true;
     }
-    if( local_input && ccb::internal::game_split::has_no_seen_monsters() &&
-        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FEATURES" ) &&
-        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_MINING" ) ) {
+    if( local_input && ccb::internal::game_split::has_no_seen_monsters() && // WAVE2-CROSS-SHARD
+        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() : nullptr ),
+                "AUTO_FEATURES" ) &&
+        options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() : nullptr ),
+                "AUTO_MINING" ) ) {
         const std::string method = automatic_mining_method( you, m, m.get_abs( dest_loc ) );
         if( !method.empty() ) {
             if( cata_mp::client_auto_mine( m.get_abs( dest_loc ) ) ) {
@@ -615,7 +617,8 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
     dbg( D_PEDANTIC_INFO ) << "game:plmove: From (" <<
                            you_pos.x() << "," << you_pos.y() << "," << you_pos.z() << ") to (" <<
                            dest_loc.x() << "," << dest_loc.y() << "," << dest_loc.z() << ")";
-    if( ( local_input && ccb::internal::game_split::disable_robot( dest_loc ) ) || !at_origin() ) {
+    if( ( local_input && you.world() != nullptr &&
+          ccb::domains::game::disable_robot( *you.world(), dest_loc ) ) || !at_origin() ) {
         return false;
     }
 

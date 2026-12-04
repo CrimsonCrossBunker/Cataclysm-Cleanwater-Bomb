@@ -9,13 +9,11 @@
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "lua_platform_content.h"
 #include "options.h"
 #include "units.h"
 #include "units_utility.h"
-
-#include "sim/world/world_runtime.h"
-#include "game.h"
 namespace
 {
 
@@ -140,7 +138,7 @@ int vitamin::units_from_mass( vitamin_units::mass val ) const
 std::pair<std::string, std::string> vitamin::mass_str_from_units( int units ) const
 {
     if( !weight_per_unit.has_value() ||
-        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        !options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                             "SHOW_VITAMIN_MASS" ) ) {
         return {"", ""};
     }

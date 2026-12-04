@@ -19,7 +19,6 @@
 #include "vehicle.h"
 
 #include "scripting/lua_platform/handle/handle_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -708,14 +707,19 @@ void install_game_handle_api(
                               require_read
     ]() {
         require_read();
-        avatar &player = g->runtime().u();
+        const game_handle_runtime rt = current_runtime();
+        ccb::sim::WorldRuntime *const world = rt.world_runtime();
+        if( world == nullptr ) {
+            throw std::runtime_error( "services.handles.avatar requires an active game" );
+        }
+        avatar &player = world->u();
         const tripoint_abs_ms position = player.pos_abs();
         return game_handle::from_creature(
         player, {
             "avatar", player.getID().get_value(),
             position.x(), position.y(), position.z(), {}
         },
-        current_runtime(), current_world_generation() );
+        rt, current_world_generation() );
     } );
     services["handles"] = std::move( handles );
 }

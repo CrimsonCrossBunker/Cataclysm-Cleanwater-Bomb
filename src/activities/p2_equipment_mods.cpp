@@ -5,6 +5,7 @@
 #include <cata_scope_helpers.h>
 #include <cstddef>
 #include <list>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "avatar_action.h"
@@ -79,8 +80,10 @@ void outfit_swap_actor::start( player_activity &act, Character &who )
 
 void outfit_swap_actor::finish( player_activity &act, Character &who )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
+    }
+    map &here = who.world()->current_map();
     // First, make a new outfit and shove all our existing clothes into it.
     item new_outfit( outfit_item->typeId() );
     item_location ground = here.add_item_or_charges_ret_loc( who.pos_bub(), new_outfit, true );
@@ -178,8 +181,7 @@ void haircut_activity_actor::finish( player_activity &act, Character &who )
 {
     who.add_msg_if_player( _( "You give your hair a trim." ) );
     who.add_morale( morale_haircut, 3, 3, 480_minutes, 3_minutes );
-    if( who.world() != nullptr ? &who == &who.world()->player() :
-        ( g != nullptr && &who == &g->runtime().player() ) ) {
+    if( who.world() != nullptr && &who == who.world()->primary_character() ) {
         const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
             { 0, "hair", _( "Change hairstyle" ), true, -1, {}, {} },
             { 1, "facial_hair", _( "Change facial hairstyle" ), true, -1, {}, {} },
@@ -214,7 +216,8 @@ static bool check_stealing( Character &who, item &it )
             return false;
         } else if( thief_mode != "THIEF_STEAL" ) {
             // Default (THIEF_ASK) - check faction steal_persist
-            faction *owner_fac = g->sim_world().faction_manager_ptr->get( it.get_owner(), false );
+            faction *owner_fac = ( who.world() != nullptr && who.world()->factions() != nullptr ) ?
+                                 who.world()->factions()->get( it.get_owner(), false ) : nullptr;
             if( owner_fac && owner_fac->steal_persist.has_value() ) {
                 if( !*owner_fac->steal_persist ) {
                     return false; // NEVER

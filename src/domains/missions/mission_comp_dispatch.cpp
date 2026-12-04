@@ -22,6 +22,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "weighted_list.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "character_id.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
@@ -40,21 +41,13 @@ static const string_id<class npc_template> npc_template_thug( "thug" );
 
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
 
-npc_ptr talk_function::individual_mission( npc &p, const std::string &desc,
-        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
-        const std::map<skill_id, int> &required_skills, bool silent_failure )
-{
-    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    return individual_mission( omt_pos, p.companion_mission_role_id, desc, miss_id, group,
-                               equipment, required_skills, silent_failure );
-}
-
-npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
-        const std::string &role_id, const std::string &desc,
+npc_ptr ccb::internal::mission_split::individual_mission( ccb::sim::WorldRuntime *const world,
+        const tripoint_abs_omt &omt_pos, const std::string &role_id, const std::string &desc,
         const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
         const std::map<skill_id, int> &required_skills, bool silent_failure,
         const npc_ptr &preselected_choice )
 {
+    cata_assert( world != nullptr && world->overmaps() != nullptr );
     npc_ptr comp = preselected_choice;
     if( !comp ) {
         std::vector<std::pair<std::string, int>> req_skill_ids;
@@ -64,7 +57,7 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         }
         if( const std::optional<int> chosen_id =
                 ccb::sim::prompts::companion_choose_by_skills( req_skill_ids, silent_failure ) ) {
-            comp = g->runtime().overmaps()->find_npc( character_id( *chosen_id ) );
+            comp = world->overmaps()->find_npc( character_id( *chosen_id ) );
         }
     }
     if( comp == nullptr ) {
@@ -85,8 +78,9 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         }
     }
     if( comp->body_state().in_vehicle ) {
-        map &comp_map = ( comp->world() != nullptr && comp->world()->active_map_context() != nullptr ) ?
-                        comp->world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const comp_rt = comp->world() != nullptr ? comp->world() : world;
+        cata_assert( comp_rt != nullptr && comp_rt->active_map_context() != nullptr );
+        map &comp_map = comp_rt->current_map();
         ccb::domains::maps::unboard_vehicle( comp_map, comp->pos_bub() );
     }
     ccb::sim::prompts::notify_gameplay_popup(
@@ -98,10 +92,32 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
     } else {
         comp->companion_mission_time = calendar::now( comp->world() );
     }
-    g->reload_npcs();
-    g->validate_npc_followers();
+    ccb::domains::game::reload_npcs( *world );
+    ccb::domains::game::validate_npc_followers( *world );
     cata_assert( !comp->is_active() );
     return comp;
+}
+
+npc_ptr talk_function::individual_mission( npc &p, const std::string &desc,
+        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
+        const std::map<skill_id, int> &required_skills, bool silent_failure )
+{
+    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
+    return ccb::internal::mission_split::individual_mission( p.world(), omt_pos,
+            p.companion_mission_role_id, desc, miss_id, group,
+            equipment, required_skills, silent_failure );
+}
+
+npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
+        const std::string &role_id, const std::string &desc,
+        const mission_id &miss_id, bool group, const std::vector<item *> &equipment,
+        const std::map<skill_id, int> &required_skills, bool silent_failure,
+        const npc_ptr &preselected_choice )
+{
+    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
+    return ccb::internal::mission_split::individual_mission(
+               g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, desc, miss_id, group,
+               equipment, required_skills, silent_failure, preselected_choice );
 }
 
 void talk_function::caravan_depart( npc &p, const std::string &dest, const mission_id &id )
@@ -109,7 +125,7 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
     mission_id miss_id = id;
     miss_id.parameters = ccb::internal::mission_split::caravan_commune_center_job_assign_parameter;
     std::vector<npc_ptr> npc_list = companion_list( p, miss_id );
-    int distance = caravan_dist( dest );
+    int distance = ccb::internal::mission_split::caravan_dist( p.world(), dest );
     time_duration time = 20_minutes + distance * 10_minutes;
     const int hours = to_hours<int>( time );
     ccb::sim::prompts::notify_gameplay_popup(
@@ -131,16 +147,23 @@ void talk_function::caravan_depart( npc &p, const std::string &dest, const missi
 }
 
 //Could be expanded to actually path to the site, just returns the distance
-int talk_function::caravan_dist( const std::string &dest )
+int ccb::internal::mission_split::caravan_dist( const ccb::sim::WorldRuntime *const world,
+        const std::string &dest )
 {
-    Character &player_character = g->runtime().player();
-    overmapbuffer &omb = ( player_character.world() != nullptr &&
-                           player_character.world()->overmaps() != nullptr ) ?
-                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( world != nullptr && world->primary_character() != nullptr && world->overmaps() != nullptr );
+    const Character &player_character = world->player();
+    overmapbuffer &omb = *world->overmaps();
     const tripoint_abs_omt site =
         omb.find_closest( player_character.pos_abs_omt(), dest, 0, false );
     int distance = rl_dist( player_character.pos_abs_omt(), site );
     return distance;
+}
+
+int talk_function::caravan_dist( const std::string &dest )
+{
+    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
+    return ccb::internal::mission_split::caravan_dist(
+               g != nullptr ? &g->runtime() : nullptr, dest );
 }
 
 void talk_function::caravan_return( npc &p, const std::string &dest, const mission_id &id )
@@ -175,7 +198,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
         }
     }
 
-    int distance = caravan_dist( dest );
+    int distance = ccb::internal::mission_split::caravan_dist( p.world(), dest );
     int time = 200 + distance * 100;
     int experience = ccb::sim::random::range( p.world(),  10, time / 300 );
 
@@ -206,8 +229,9 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
     }
 
     int merch_amount = 0;
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr && rt->primary_character() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     for( const auto &elem : caravan_party ) {
         //Scrub temporary party members and the dead
         if( elem->get_part_hp_cur( bodypart_id( "torso" ) ) == 0 && elem->has_companion_mission() ) {
@@ -222,8 +246,7 @@ void talk_function::caravan_return( npc &p, const std::string &dest, const missi
 
     if( merch_amount != 0 ) {
         item merch = item( itype_FMCNote );
-        ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).i_add_or_drop( merch,
-                merch_amount );
+        rt->player().i_add_or_drop( merch, merch_amount );
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::caravan_return",
             string_format( _( "The caravan party has returned.  Your share of the profits are %d merch!" ),
@@ -277,10 +300,10 @@ void talk_function::companion_return( npc &comp )
     comp.reset_companion_mission();
     comp.companion_mission_time = calendar::before_time_starts;
     comp.companion_mission_time_ret = calendar::before_time_starts;
-    Character &player_character = comp.world() != nullptr ? comp.world()->player() :
-                                  g->runtime().player();
-    map &here = ( comp.world() != nullptr && comp.world()->active_map_context() != nullptr ) ?
-                comp.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = comp.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->active_map_context() != nullptr );
+    Character &player_character = rt->player();
+    map &here = rt->current_map();
     for( size_t i = 0; i < comp.companion_mission_inv.size(); i++ ) {
         for( const item &it : comp.companion_mission_inv.const_stack( i ) ) {
             if( !it.count_by_charges() || it.charges > 0 ) {
@@ -291,7 +314,7 @@ void talk_function::companion_return( npc &comp )
     comp.companion_mission_inv.clear();
     comp.companion_mission_points.clear();
     // npc *may* be active, or not if outside the reality bubble
-    g->reload_npcs();
+    ccb::domains::game::reload_npcs( *rt );
 }
 
 std::vector<npc_ptr> talk_function::companion_list( const npc &p, const mission_id &miss_id,
@@ -299,8 +322,9 @@ std::vector<npc_ptr> talk_function::companion_list( const npc &p, const mission_
 {
     std::vector<npc_ptr> available;
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     for( const auto &elem : omb.get_companion_mission_npcs() ) {
         npc_companion_mission c_mission = elem->get_companion_mission();
         if( c_mission.position == omt_pos && is_equal( c_mission.miss_id, miss_id ) &&
@@ -417,26 +441,19 @@ std::vector<comp_rank> talk_function::companion_rank( const std::vector<npc_ptr>
     return adjusted;
 }
 
-npc_ptr talk_function::companion_choose_return( const npc &p, const mission_id &miss_id,
-        const time_point &deadline, const bool ignore_parameters )
-{
-    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    const std::string &role_id = p.companion_mission_role_id;
-    return companion_choose_return( omt_pos, role_id, miss_id, deadline, true, ignore_parameters );
-}
-
-npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
-        const std::string &role_id,
-        const mission_id &miss_id,
-        const time_point &deadline,
-        const bool by_mission,
-        const bool ignore_parameters )
+npc_ptr ccb::internal::mission_split::companion_choose_return(
+    const ccb::sim::WorldRuntime *const world,
+    const tripoint_abs_omt &omt_pos,
+    const std::string &role_id,
+    const mission_id &miss_id,
+    const time_point &deadline,
+    const bool by_mission,
+    const bool ignore_parameters )
 {
     std::vector<npc_ptr> available;
-    Character &player_character = g->runtime().player();
-    overmapbuffer &omb = ( player_character.world() != nullptr &&
-                           player_character.world()->overmaps() != nullptr ) ?
-                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( world != nullptr && world->primary_character() != nullptr && world->overmaps() != nullptr );
+    const Character &player_character = world->player();
+    overmapbuffer &omb = *world->overmaps();
     for( npc_ptr &guy : omb.get_companion_mission_npcs() ) {
         npc_companion_mission c_mission = guy->get_companion_mission();
         if( c_mission.position != omt_pos ||
@@ -461,7 +478,29 @@ npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
         }
     }
 
-    return companion_choose_return( available );
+    return talk_function::companion_choose_return( available );
+}
+
+npc_ptr talk_function::companion_choose_return( const npc &p, const mission_id &miss_id,
+        const time_point &deadline, const bool ignore_parameters )
+{
+    const tripoint_abs_omt omt_pos = p.pos_abs_omt();
+    const std::string &role_id = p.companion_mission_role_id;
+    return ccb::internal::mission_split::companion_choose_return(
+               p.world(), omt_pos, role_id, miss_id, deadline, true, ignore_parameters );
+}
+
+npc_ptr talk_function::companion_choose_return( const tripoint_abs_omt &omt_pos,
+        const std::string &role_id,
+        const mission_id &miss_id,
+        const time_point &deadline,
+        const bool by_mission,
+        const bool ignore_parameters )
+{
+    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
+    return ccb::internal::mission_split::companion_choose_return(
+               g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, miss_id, deadline,
+               by_mission, ignore_parameters );
 }
 
 npc_ptr talk_function::companion_choose_return( comp_list &npc_list )

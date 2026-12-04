@@ -112,7 +112,8 @@ void require_presentation_text( const std::string_view value,
 int canvas_dimension( const sol::table &options, const char *key, const int fallback );
 std::string presentation_asset_path( const runtime &owner, const std::string &file );
 std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices_from_lua(
-    const sol::table &entries );
+    const sol::table &entries,
+    const ccb::sim::WorldRuntime *world );
 bool fits_native_int( const std::int64_t value );
 bool valid_platform_dialogue_id( const std::string_view value );
 void require_platform_dialogue_text( const std::string_view value,

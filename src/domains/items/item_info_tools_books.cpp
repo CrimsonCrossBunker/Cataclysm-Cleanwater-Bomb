@@ -338,16 +338,23 @@ void append_tool_ebook_recipes_info( const item &item_self, avatar &player_chara
 
 } // namespace
 
-void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
-                      bool /* debug */ )
+void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                      bool debug )
 {
-    if( !item_self.is_book() ) {
+    ccb::domains::items::book_info( item_self, info, parts, batch, debug,
+                                    g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /* batch */,
+                      bool /* debug */, const ccb::sim::WorldRuntime *world )
+{
+    if( !item_self.is_book() || world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
 
     insert_separation_line( info );
     const islot_book &book = *item_self.type->book;
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = world->u();
     // Some things about a book you CAN tell by it's cover.
     if( !book.skill && !item_self.type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) &&
         ccb::domains::character::studied_all_recipes( player_character,  *item_self.type ) ) {
@@ -481,10 +488,20 @@ void ccb::domains::items::battery_info( const item &item_self,  std::vector<item
     info.emplace_back( "BATTERY", info_string );
 }
 
-void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                      bool /*debug*/ )
+void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                      bool debug )
 {
-    avatar &player_character = g->runtime().u();
+    ccb::domains::items::tool_info( item_self, info, parts, batch, debug,
+                                    g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
+                      bool /*debug*/, const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &player_character = world->u();
 
     if( !item_self.is_tool() ) {
         return;
@@ -513,7 +530,8 @@ void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminf
 
         if( parts->test( iteminfo_parts::TOOL_MAGAZINE_COMPATIBLE ) ) {
             if( ccb::domains::items::uses_magazine( item_self ) ) {
-                info.emplace_back( "DESCRIPTION", ccb::domains::items::print_compatible_mags_or_flags( item_self ) );
+                info.emplace_back( "DESCRIPTION",
+                                   ccb::domains::items::print_compatible_mags_or_flags( item_self, world ) );
             }
         }
     } else if( !item_self.ammo_types().empty() && parts->test( iteminfo_parts::TOOL_CAPACITY ) ) {
@@ -525,10 +543,10 @@ void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminf
                     n_gettext(
                         "Maximum <num> charge of %s.",
                         "Maximum <num> charges of %s.",
-                        ccb::domains::items::ammo_capacity( item_self,  at ) ),
+                        ccb::domains::items::ammo_capacity( item_self, at, false, world ) ),
                     at->name() ),
                 iteminfo::no_flags,
-                ccb::domains::items::ammo_capacity( item_self,  at ) );
+                ccb::domains::items::ammo_capacity( item_self, at, false, world ) );
         }
     }
 

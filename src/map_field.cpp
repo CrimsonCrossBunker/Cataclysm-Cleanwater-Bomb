@@ -18,6 +18,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "lua_platform_runtime.h"
 #include "character.h"
@@ -27,6 +28,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "emit.h"
 #include "enums.h"
@@ -179,8 +181,9 @@ int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field
 
 void ccb::domains::maps::process_fields( map &map_self )
 {
-    ccb::domains::maps::process_fields( map_self,
-                                        *( map_self.world() != nullptr ? map_self.world() : &g->runtime() )->scent(), nullptr );
+    ccb::sim::WorldRuntime *const wr = map_self.world();
+    cata_assert( wr != nullptr && wr->scent() != nullptr );
+    ccb::domains::maps::process_fields( map_self, *wr->scent(), nullptr );
 }
 
 void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents,
@@ -325,9 +328,12 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
         return;
     }
 
-    const bool sheltered = g->is_sheltered( p );
-    weather_manager &weather = *( map_self.world() != nullptr ? map_self.world() :
-                                  &g->runtime() )->weather();
+    ccb::sim::WorldRuntime *const wr = map_self.world();
+    if( wr == nullptr || wr->weather() == nullptr ) {
+        return;
+    }
+    const bool sheltered = ccb::domains::game::is_sheltered( *wr, p );
+    weather_manager &weather = *wr->weather();
     const int winddirection = weather.winddirection;
     const int windpower = get_local_windpower( weather.windspeed, om_ter, map_self.get_abs( p ),
                           winddirection,
@@ -479,8 +485,9 @@ If you need to insert a new field behavior per unit time add a case statement in
 void ccb::domains::maps::process_fields_in_submap( map &map_self,  submap *const current_submap,
                                     const tripoint_bub_sm &submap, scent_map &scents )
 {
-    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
-                         *map_self.world()->overmaps() : *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const wr = map_self.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     const oter_id &om_ter = omb.ter( coords::project_to<coords::omt>(
                                 map_self.abs_sub + rebase_rel( submap ) ) );
     scent_block sblk( submap, scents );
@@ -739,8 +746,8 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
         if( pd.here.impassable( dst ) ) {
             grounded_tiles.push_back( dst );
         } else {
-            if( ( pd.here.world() != nullptr ? pd.here.world() : &g->runtime() )->creatures()->creature_at(
-                    dst ) ) {
+            ccb::sim::WorldRuntime *const wr = pd.here.world();
+            if( wr != nullptr && wr->creatures() != nullptr && wr->creatures()->creature_at( dst ) ) {
                 tiles_with_creatures.push_back( dst );
             } else {
                 other_tiles.push_back( dst );
@@ -853,8 +860,11 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
         field_proc_data &pd )
 {
     map_stack items = pd.here.i_at( p );
-    creature_tracker &creatures = *( pd.here.world() != nullptr ? pd.here.world() :
-                                     &g->runtime() )->creatures();
+    ccb::sim::WorldRuntime *const wr = pd.here.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *wr->creatures();
     for( auto pushee = items.begin(); pushee != items.end(); ) {
         if( pushee->typeId() != itype_rock ||
             ccb::domains::items::age( *( pushee ), calendar::now( pd.here.world() ) ) < 1_turns ) {
@@ -1283,13 +1293,13 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     const oter_id om_ter = pd.om_ter;
 
     cur.set_field_age( std::max( -24_hours, cur.get_field_age() ) );
-    const bool sheltered = g->is_sheltered( p );
-    weather_manager &weather = *( here.world() != nullptr ? here.world() :
-                                  &g->runtime() )->weather();
+    ccb::sim::WorldRuntime *const wr = here.world();
+    cata_assert( wr != nullptr && wr->weather() != nullptr );
+    const bool sheltered = ccb::domains::game::is_sheltered( *wr, p );
+    weather_manager &weather = *wr->weather();
     const int winddirection = weather.winddirection;
-    const int windpower = get_local_windpower( weather.windspeed, om_ter,
-        g->runtime().current_map().get_abs( p ),
-        winddirection, sheltered );
+    const int windpower = get_local_windpower( weather.windspeed, om_ter, here.get_abs( p ),
+                          winddirection, sheltered );
     const ter_t &ter = map_tile.get_ter_t();
     const furn_t &frn = map_tile.get_furn_t();
 
@@ -1357,12 +1367,13 @@ static void field_processor_fd_last_known( const tripoint_bub_ms &p, field_entry
         field_proc_data &pd )
 {
     ( void )pd;
-    Creature *const loc_creature = ( pd.here.world() != nullptr ? pd.here.world() :
-                                     &g->runtime() )->creatures()->creature_at( p, false );
+    ccb::sim::WorldRuntime *const wr = pd.here.world();
+    Creature *const loc_creature = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                                   wr->creatures()->creature_at( p, false ) : nullptr;
     // Remove field when duration expires or non-player creature enters
     if( cur.get_field_age() > 5_seconds ||
         ( loc_creature != nullptr &&
-          loc_creature != &( pd.here.world() != nullptr ? pd.here.world()->u() : g->runtime().u() ) ) ) {
+          ( wr == nullptr || wr->primary_avatar() == nullptr || loc_creature != &wr->u() ) ) ) {
         cur.set_field_intensity( 0 );
     }
 }
@@ -2150,7 +2161,9 @@ void map::emit_field( const tripoint_bub_ms &pos, const emit_id &src, float mul 
         return;
     }
 
-    dialogue d( talker::create( world() != nullptr ? world()->u() : g->runtime().u() ), nullptr );
+    ccb::sim::WorldRuntime *const wr = world();
+    dialogue d( ( wr != nullptr && wr->primary_avatar() != nullptr ) ?
+                talker::create( wr->u() ) : nullptr, nullptr );
     const field_type_id fallback_field = src->field( d );
     const cata::lua_platform::emission_profile fallback = {
         fallback_field.id().str(), src->intensity( d ), src->qty( d ), src->chance( d )

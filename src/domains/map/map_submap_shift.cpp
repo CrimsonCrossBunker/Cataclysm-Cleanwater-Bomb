@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
 static const ter_str_id ter_t_open_air( "t_open_air" );
@@ -130,8 +131,8 @@ void map::shift( const point_rel_sm &sp, const map_simulation_regions *regions )
     }
     set_abs_sub( abs + sp );
 
-    if( !regions || is_reality_bubble() ) {
-        g->shift_destination_preview( { -sp.x() * SEEX, -sp.y() * SEEY } );
+    if( ( !regions || is_reality_bubble() ) && world() != nullptr ) {
+        ccb::domains::game::shift_destination_preview( *world(), { -sp.x() * SEEX, -sp.y() * SEEY } );
     }
 
     ccb::domains::maps::shift_traps( *this,  sp );
@@ -378,8 +379,10 @@ void map::on_unload( const tripoint_rel_sm &loc )
     point_omt_sm offset_within_omt;
     std::tie( omt_abs_origin, offset_within_omt ) = project_remain<coords::omt>( submap_abs_origin );
     // uuuugh this should be const?
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        return;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     std::shared_ptr<map_data_summary> const_summary = omb.get_omt_summary( omt_abs_origin );
     if( !const_summary ) {
         return;

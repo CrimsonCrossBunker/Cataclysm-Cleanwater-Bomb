@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "calendar.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
@@ -68,10 +70,12 @@ static void execute_npc_do_attack( npc &who, npc_short_term_cache &ai_cache, map
 static void execute_npc_sleep( npc &who, const map &here, const Character &player_character,
                                const std::function<bool( const tripoint_bub_ms & )> &could_move_fn )
 {
+    ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : here.world();
+    cata_assert( rt != nullptr );
     bool keep_existing_path = false;
     if( !who.path.empty() ) {
         const tripoint_bub_ms &dest = who.path.back();
-        if( who.is_valid_sleep_candidate( dest ) && g->is_empty( dest ) &&
+        if( who.is_valid_sleep_candidate( dest ) && ccb::domains::game::is_empty( *rt, dest ) &&
             who.evaluate_sleep_spot( dest ) > INT_MIN ) {
             keep_existing_path = true;
         }
@@ -98,7 +102,7 @@ static void execute_npc_sleep( npc &who, const map &here, const Character &playe
             search_positions = closest_points_first( who.pos_bub(), MAX_VIEW_DISTANCE );
         }
         for( const tripoint_bub_ms &p : search_positions ) {
-            if( !could_move_fn( p ) || !g->is_empty( p ) ) {
+            if( !could_move_fn( p ) || !ccb::domains::game::is_empty( *rt, p ) ) {
                 continue;
             }
             if( best_sleepy < comfort_data::COMFORT_VERY_COMFORTABLE - 1 ) {
@@ -168,8 +172,9 @@ static void execute_npc_heal_player( npc &who, npc_short_term_cache &ai_cache )
         who.heal_player( *patient );
     } else if( !who.path.empty() ) {
         std::string talktag = who.chat_snippets().snip_heal_player.translated();
-        parse_tags( talktag, who.world() != nullptr ? who.world()->player() : g->runtime().player(),
-                    who );
+        const ccb::sim::WorldRuntime *const rt = who.world();
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+        parse_tags( talktag, rt->player(), who );
         who.say( string_format( talktag, patient->disp_name() ) );
         who.move_to_next();
     } else {
@@ -219,16 +224,19 @@ static void execute_npc_follow_embarked( npc &who, const map &here,
         const auto failed = who.autonomy.failed_seats.find( absolute_seat );
         if( passenger != &who &&
             ( who.autonomous_position_reserved( absolute_seat, true ) ||
+              // WAVE2-CROSS-SHARD: pt.crew(world) pending w-char-combat-veh merge
               ( pt.crew() && pt.crew()->getID() != who.getID() ) ||
               ( failed != who.autonomy.failed_seats.end() && failed->second > calendar::now( who.world() ) ) ) ) {
             continue;
         }
         const bool avail_seat = pt.is_seat() && could_move_fn( target_bub ) &&
+                                // WAVE2-CROSS-SHARD: pt.crew(world) pending w-char-combat-veh merge
                                 ( !pt.crew() || pt.crew()->getID() == who.getID() );
         int priority = 0;
         if( part_ref.mount_pos3() == last_dest ) {
             priority = 4;
         } else if( avail_seat ) {
+            // WAVE2-CROSS-SHARD: pt.crew(world) pending w-char-combat-veh merge
             priority = pt.crew() && pt.crew()->getID() == who.getID() ? 3 : 2;
         } else if( part_ref.is_inside() ) {
             priority = 1;
@@ -453,10 +461,11 @@ void npc::execute_action( npc_action action )
         tar = cur->pos_bub();
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr &&
+                 rt->active_map_context() != nullptr );
+    Character &player_character = rt->player();
+    map &here = rt->current_map();
     const auto could_move_fn = [this]( const tripoint_bub_ms &p ) {
         return could_move_onto( p );
     };
@@ -517,7 +526,8 @@ void npc::execute_action( npc_action action )
             execute_npc_follow_embarked( *this, here, could_move_fn );
             break;
         case npc_talk_to_player:
-            ( world() != nullptr ? world()->u() : g->runtime().u() ).talk_to( talker::create( this ) );
+            cata_assert( rt->primary_avatar() != nullptr );
+            rt->u().talk_to( talker::create( this ) );
             set_moves( 0 );
             break;
         case npc_mug_player:

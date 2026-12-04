@@ -48,7 +48,6 @@
 #include "dialogue.h"
 #include "filesystem.h"
 #include "flood_fill.h"
-#include "game.h"
 #include "horde_entity.h"
 #include "line.h"
 #include "thread_pool.h"

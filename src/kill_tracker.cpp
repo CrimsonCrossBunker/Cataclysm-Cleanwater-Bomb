@@ -11,6 +11,8 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "character_id.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "event.h"
 #include "game.h"
 #include "mtype.h"
@@ -150,7 +152,17 @@ void kill_tracker::notify( const cata::event &event )
         return;
     }
     const character_id id = event.get<character_id>( "killer" );
-    Character *killer = id.is_valid() ? g->critter_by_id<Character>( id ) : nullptr;
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
+    if( wr == nullptr || !id.is_valid() ) {
+        return;
+    }
+    Character *killer = nullptr;
+    if( id == wr->u().getID() ) {
+        killer = &wr->u();
+    } else if( wr->creatures() != nullptr ) {
+        killer = wr->creatures()->find_npc( id );
+    }
     if( !killer ) {
         return;
     }
@@ -158,13 +170,14 @@ void kill_tracker::notify( const cata::event &event )
     if( !lifetime ) {
         return;
     }
-    avatar &local = killer->world() != nullptr ? killer->world()->u() : g->runtime().u();
+    ccb::sim::WorldRuntime *const killer_wr = killer->world() != nullptr ? killer->world() : wr;
+    avatar &local = killer_wr->u();
     // Remote player bodies also appear in the legacy follower list. Their
     // persistent server-assigned proxy marker prevents credit leaking to host,
     // including between admission and connection-state publication.
     const bool player_proxy = killer->is_mp_player_proxy();
     const bool local_follower = killer != &local && !player_proxy &&
-                                g->get_follower_list().count( id ) != 0;
+                                ccb::domains::game::get_follower_list( *killer_wr ).count( id ) != 0;
     const bool receives_practice = killer == &local || player_proxy || local_follower;
     kill_statistics &own = ccb::domains::character::get_kill_statistics( *(killer) );
     if( event.type() == event_type::character_kills_monster ) {

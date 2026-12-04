@@ -62,7 +62,6 @@
 #include "finite_water.h"
 #include "fragment_cloud.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "game_constants.h"
 #include "harvest.h"
 #include "iexamine.h"
@@ -146,15 +145,14 @@ template<typename Visitor>
 void visit_tile_views( map &here, const tripoint_bub_ms &p, const Visitor &visit )
 {
     visit( here, p );
-    if( !g || !g->multiplayer_session().has_regions() || !here.has_loaded_submap( p ) ) {
-        return;
-    }
-    if( here.world() == nullptr ) {
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr || world->multiplayer_session() == nullptr ||
+        !world->multiplayer_session()->has_regions() || !here.has_loaded_submap( p ) ) {
         return;
     }
     const submap *const storage = here.unsafe_get_submap_at( p );
     const tripoint_abs_ms absolute = here.get_abs( p );
-    g->multiplayer_session().visit_resident_maps( here.bubble_map(), [&]( map & view ) {
+    world->multiplayer_session()->visit_resident_maps( here.bubble_map(), [&]( map & view ) {
         const tripoint_bub_ms local = view.get_bub( absolute );
         if( &view != &here && view.has_loaded_submap( local ) &&
             view.unsafe_get_submap_at( local ) == storage ) {

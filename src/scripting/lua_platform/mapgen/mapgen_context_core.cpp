@@ -28,8 +28,9 @@ extern "C" {
 #include "calendar.h"
 #include "clzones.h"
 #include "computer.h"
+#include "creature_tracker.h"
 #include "debug.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -42,6 +43,8 @@ extern "C" {
 #include "mongroup.h"
 #include "omdata.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "timed_event.h"
@@ -121,7 +124,8 @@ void script_mapgen_context::invalidate() noexcept
 }
 
 bool script_mapgen_context::publish_deferred(
-    const platform_mapgen_transaction_report &report )
+    const platform_mapgen_transaction_report &report,
+    ccb::sim::WorldRuntime *world )
 {
     context_state &state = require_state();
     if( report.state != platform_mapgen_transaction_state::committed ) {
@@ -132,6 +136,7 @@ bool script_mapgen_context::publish_deferred(
     }
     state.published = true;
     state.allow_write = false;
+    ccb::sim::WorldRuntime *const rt = world != nullptr ? world : state.data->m.world();
     // Zones must exist before native NPC loading/restocking can inspect the shop.
     // These are post-commit native spawns, not mutations inside the Lua transaction.
     const auto failure = [&state]( const char *kind, const std::string & id ) {
@@ -141,9 +146,10 @@ bool script_mapgen_context::publish_deferred(
     };
     for( const context_state::deferred_zone &zone : state.zones ) {
         try {
-            if( ( *g->runtime().zones() ).add( zone.name, zone.type, zone.faction,
-                                                 false, true, zone.start, zone.end, zone.options,
-                                                 true, &state.data->m, false ) == nullptr ) {
+            if( rt == nullptr || rt->zones() == nullptr ||
+                rt->zones()->add( zone.name, zone.type, zone.faction,
+                                  false, true, zone.start, zone.end, zone.options,
+                                  true, &state.data->m, false ) == nullptr ) {
                 failure( "zone", zone.type.str() );
             }
         } catch( ... ) {
@@ -152,11 +158,14 @@ bool script_mapgen_context::publish_deferred(
     }
     for( const context_state::deferred_npc &request : state.npcs ) {
         try {
-            if( !request.unique_id.empty() && g->unique_npc_exists( request.unique_id ) ) {
+            if( !request.unique_id.empty() && rt != nullptr &&
+                rt->sim_ops() != nullptr && rt->sim_ops()->unique_npc_exists( request.unique_id ) ) {
                 continue;
             }
             const character_id id = state.data->m.place_npc( request.position.xy(), request.type );
-            npc *const placed = g->find_npc( id );
+            npc *const placed =
+                rt != nullptr && rt->creatures() != nullptr ?
+                rt->creatures()->find_npc( id ) : nullptr;
             if( placed == nullptr ) {
                 failure( "NPC", request.type.str() );
                 continue;
@@ -166,7 +175,7 @@ bool script_mapgen_context::publish_deferred(
             }
             // Match native mapgen NPC placement, including reality-bubble activation.
             const map *bubble = state.data->m.world() ? &state.data->m.bubble_map() :
-                                ( g ? g->runtime().primary_map() : nullptr );
+                                ( rt != nullptr ? rt->primary_map() : nullptr );
             if( bubble != nullptr && bubble->inbounds( state.data->m.get_abs( request.position ) ) ) {
                 state.data->m.queue_main_cleanup();
             }
@@ -177,6 +186,14 @@ bool script_mapgen_context::publish_deferred(
     state.zones.clear();
     state.npcs.clear();
     return state.publication_succeeded;
+}
+
+// STEP3-LEGACY-WRAPPER
+bool script_mapgen_context::publish_deferred(
+    const platform_mapgen_transaction_report &report )
+{
+    return publish_deferred(
+               report, g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
 }
 
 script_mapgen_context::context_state &script_mapgen_context::require_state() const

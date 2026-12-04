@@ -1,7 +1,8 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "calendar.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 
 static const efftype_id effect_sleep( "sleep" );
@@ -15,7 +16,7 @@ ccb::sim::WorldRuntime *dialogue_runtime( const dialogue &d, bool is_npc )
     if( actor_creature != nullptr && actor_creature->world() != nullptr ) {
         return actor_creature->world();
     }
-    return g ? &g->runtime() : nullptr;
+    return d.world();
 }
 
 map *dialogue_bubble_map( const dialogue &d, bool is_npc, ccb::sim::WorldRuntime *rt = nullptr )
@@ -25,7 +26,7 @@ map *dialogue_bubble_map( const dialogue &d, bool is_npc, ccb::sim::WorldRuntime
     if( actor_creature != nullptr && actor_creature->world() != nullptr ) {
         return &actor_creature->bubble_map();
     }
-    ccb::sim::WorldRuntime *resolved = rt != nullptr ? rt : ( g ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *resolved = rt != nullptr ? rt : d.world();
     return resolved != nullptr ? resolved->primary_map() : nullptr;
 }
 
@@ -39,10 +40,8 @@ void invalidate_bubble_cache( const dialogue &d, ccb::sim::WorldRuntime *rt, int
 map &target_map( const dialogue &d, bool is_npc = false )
 {
     ccb::sim::WorldRuntime *rt = dialogue_runtime( d, is_npc );
-    if( rt != nullptr && rt->active_map_context() != nullptr ) {
-        return rt->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    return rt->current_map();
 }
 } // namespace
 
@@ -73,7 +72,8 @@ talk_effect_fun_t::func f_transform_radius( const JsonObject &jo, std::string_vi
         int radius = dov.evaluate( d );
         time_duration future = dov_time_in_future.evaluate( d );
         if( future > 0_seconds ) {
-            ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+            ccb::sim::WorldRuntime *rt = d.world();
+            cata_assert( rt != nullptr && rt->timed_events() != nullptr );
             rt->timed_events()->add(
                 timed_event_type::TRANSFORM_RADIUS,
                 calendar::now( rt ) + future + 1_seconds,
@@ -158,8 +158,10 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
 
         explosion_handler::explosion( &guy, target_pos, expl_data );
 
-        ccb::sim::WorldRuntime &rt = d.world() != nullptr ? *d.world() : ( guy.world() != nullptr ?
-            *guy.world() : g->runtime() );
+        ccb::sim::WorldRuntime *const expl_rt =
+            d.world() != nullptr ? d.world() : ( guy.world() != nullptr ? guy.world() : here.world() );
+        cata_assert( expl_rt != nullptr );
+        ccb::sim::WorldRuntime &rt = *expl_rt;
         if( emp_blast ) {
             explosion_handler::emp_blast( rt, target_pos );
         }
@@ -167,9 +169,10 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
             explosion_handler::scrambler_blast( rt, target_pos );
         }
         if( flashbang ) {
+            // WAVE2-CROSS-SHARD: explosion_handler::flashbang(WorldRuntime&, ...) pending w-char-combat-veh merge
             explosion_handler::flashbang( target_pos,
-                                          flashbang_avatar_is_immune ? & ( here.world() != nullptr ? here.world()->player() :
-                                                  g->runtime().player() ) : nullptr,
+                                          flashbang_avatar_is_immune && rt.primary_avatar() != nullptr
+                                          ? &rt.player() : nullptr,
                                           flashbang_radius.evaluate( d ) );
         }
     };
@@ -203,7 +206,8 @@ talk_effect_fun_t::func f_place_override( const JsonObject &jo, std::string_view
     optional( jo, false, "key", key );
 
     return [new_place, dov_length, key]( dialogue & d ) {
-        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        ccb::sim::WorldRuntime *rt = d.world();
+        cata_assert( rt != nullptr && rt->timed_events() != nullptr );
         rt->timed_events()->add(
             timed_event_type::OVERRIDE_PLACE,
             timed_event_due_time( calendar::now( rt ), dov_length.evaluate( d ), 1_seconds ),
@@ -225,7 +229,9 @@ talk_effect_fun_t::func f_clear_dimension( const JsonObject &jo, std::string_vie
         if( dimensions_query.size() == 1 ) {
             // Sky Island clears the destination before travel_to_dimension.
             // Capture the previous complete save before deleting its maps.
-            g->ensure_dimension_rollback_snapshot();
+            ccb::sim::WorldRuntime *const rt = d.world();
+            cata_assert( rt != nullptr );
+            ccb::domains::game::ensure_dimension_rollback_snapshot( *rt );
             std::filesystem::remove_all( ( PATH_INFO::dimensions_save_path() /
                                            target_dimension_id ).get_unrelative_path() );
         }
@@ -262,8 +268,9 @@ talk_effect_fun_t::func f_alter_timed_events( const JsonObject &jo, std::string_
     duration_or_var time_in_future = get_duration_or_var( jo, "time_in_future", false,
         0_seconds );
     return [key, time_in_future]( dialogue & d ) {
-        ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->set_all( key.evaluate( d ),
-                time_in_future.evaluate( d ) );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->timed_events() != nullptr );
+        rt->timed_events()->set_all( key.evaluate( d ), time_in_future.evaluate( d ) );
     };
 }
 
@@ -278,7 +285,8 @@ talk_effect_fun_t::func f_revert_location( const JsonObject &jo, std::string_vie
     return[target_var, dov_time_in_future, key]( dialogue & d ) {
         const tripoint_abs_ms abs_ms = read_var_value( target_var, d ).tripoint();
         tripoint_abs_omt omt_pos = project_to < coords::omt > ( abs_ms );
-        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : ( g ? &g->runtime() : nullptr );
+        ccb::sim::WorldRuntime *rt = d.world();
+        cata_assert( rt != nullptr && rt->submaps() != nullptr && rt->timed_events() != nullptr );
         time_point tif = timed_event_due_time( calendar::now( rt ), dov_time_in_future.evaluate( d ),
                                                1_seconds );
         // Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
@@ -296,7 +304,7 @@ talk_effect_fun_t::func f_revert_location( const JsonObject &jo, std::string_vie
             for( int y = 0; y < 2; y++ ) {
                 const tripoint_abs_sm revert_sm = revert_sm_base + point( x, y );
                 submap *sm = submaps.lookup_submap( revert_sm );
-                ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                rt->timed_events()->add(
                     timed_event_type::REVERT_SUBMAP, tif, -1,
                     project_to < coords::ms > ( revert_sm ), 0, "",
                     sm->get_revert_submap(), key.evaluate( d ) );
@@ -322,7 +330,9 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
         tripoint_abs_omt omt_pos = project_to < coords::omt > ( abs_ms );
         tripoint_abs_omt omt_pos_new = project_to < coords::omt > ( abs_ms_new );
 
-        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : ( g ? &g->runtime() : nullptr );
+        ccb::sim::WorldRuntime *rt = d.world();
+        cata_assert( rt != nullptr && rt->submaps() != nullptr && rt->timed_events() != nullptr &&
+                     rt->primary_avatar() != nullptr );
         const time_point tif = timed_event_due_time(
                                    calendar::now( rt ), dov_time_in_future.evaluate( d ), 1_seconds );
         // Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
@@ -347,14 +357,14 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
                 submap *sm = submaps.lookup_submap( revert_sm );
                 submap copied_submap = sm->get_revert_submap();
                 translate_submap_linked_items( copied_submap, copy_offset );
-                ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                rt->timed_events()->add(
                     timed_event_type::REVERT_SUBMAP, tif, -1,
                     project_to < coords::ms > ( new_sm ), 0, "",
                     std::move( copied_submap ), key.evaluate( d ) );
             }
         }
         // We need to copy the translocator to target omt pos if it exists
-        avatar &player_character = ( rt != nullptr ? rt->u() : g->runtime().u() );
+        avatar &player_character = rt->u();
         player_character.translocators.copy_translocator( omt_pos, omt_pos_new );
         invalidate_bubble_cache( d, rt, omt_pos_new.z() );
     };
@@ -372,8 +382,10 @@ talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view m
     return [variant, id, outdoor_event, volume]( dialogue & d ) {
         map &here = target_map( d );
         int local_volume = volume.evaluate( d );
-        Character *target = &( here.world() != nullptr ? here.world()->player() :
-                               g->runtime().player() ); //Only the player can hear sound effects.
+        ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
+        Character *target = ( rt != nullptr && rt->primary_avatar() != nullptr )
+                            ? &rt->player()
+                            : nullptr; //Only the player can hear sound effects.
         if( target && !target->has_effect( effect_sleep ) && !target->is_deaf() ) {
             if( !outdoor_event || here.get_abs_sub().z() >= 0 ) {
                 if( local_volume == -1 ) {
@@ -413,7 +425,8 @@ talk_effect_fun_t::func f_signal_hordes( const JsonObject &jo, std::string_view 
 talk_effect_fun_t::func f_lightning()
 {
     return []( dialogue const & d ) {
-        const ccb::sim::WorldRuntime *const rt = d.world() != nullptr ? d.world() : &g->runtime();
+        const ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->weather() != nullptr );
         if( rt->player().posz() >= 0 ) {
             rt->weather()->lightning_active = true;
         }
@@ -423,7 +436,8 @@ talk_effect_fun_t::func f_lightning()
 talk_effect_fun_t::func f_next_weather()
 {
     return []( dialogue const & d ) {
-        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        ccb::sim::WorldRuntime *rt = d.world();
+        cata_assert( rt != nullptr && rt->weather() != nullptr );
         rt->weather()->set_nextweather( calendar::now( rt ) );
     };
 }
@@ -519,7 +533,8 @@ talk_effect_fun_t::func f_custom_light_level( const JsonObject &jo,
     optional( jo, false, "key", key );
 
     return [dov_length, dov, key]( dialogue & d ) {
-        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        ccb::sim::WorldRuntime *rt = d.world();
+        cata_assert( rt != nullptr && rt->timed_events() != nullptr );
         rt->timed_events()->add(
             timed_event_type::CUSTOM_LIGHT_LEVEL,
             calendar::now( rt ) + dov_length.evaluate( d ) +

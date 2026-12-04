@@ -2,6 +2,7 @@
 #include "activity_actor_definitions.h"
 
 #include "character_action_guard.h"
+#include <stdexcept>
 #include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
@@ -27,10 +28,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -52,8 +53,8 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = target_map( who );
     const tripoint_bub_ms source_pos = here.get_bub( monster_coords );
-    monster *source_mon = ( *( who.world() != nullptr ? *who.world() :
-                               g->runtime() ).creatures() ).creature_at<monster>( source_pos );
+    monster *source_mon = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                          who.world()->creatures()->creature_at<monster>( source_pos ) : nullptr;
     if( source_mon == nullptr ) {
         // We might end up here if the creature dies while being milked
         who.add_msg_if_player( m_bad, _( "The udders slip out of your hands." ) );
@@ -88,8 +89,8 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
     act.set_to_null();
     map &here = target_map( who );
     const tripoint_bub_ms source_pos = here.get_bub( monster_coords );
-    monster *source_mon = ( *( who.world() != nullptr ? *who.world() :
-                               g->runtime() ).creatures() ).creature_at<monster>( source_pos );
+    monster *source_mon = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                          who.world()->creatures()->creature_at<monster>( source_pos ) : nullptr;
     if( source_mon == nullptr ) {
         debugmsg( "could not find source creature for liquid transfer" );
         return;
@@ -127,8 +128,8 @@ void milk_activity_actor::canceled( player_activity &, Character &who )
         return;
     }
     const tripoint_bub_ms source_pos = target_map( who ).get_bub( monster_coords );
-    monster *source_mon = ( *( who.world() != nullptr ? *who.world() :
-                               g->runtime() ).creatures() ).creature_at<monster>( source_pos );
+    monster *source_mon = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                          who.world()->creatures()->creature_at<monster>( source_pos ) : nullptr;
     if( source_mon ) {
         source_mon->remove_effect( effect_tied );
     }
@@ -211,8 +212,8 @@ std::unique_ptr<activity_actor> milk_activity_actor::deserialize( JsonValue &jsi
 
 void shearing_activity_actor::start( player_activity &act, Character &who )
 {
-    monster *mon = ( *( who.world() != nullptr ? *who.world() :
-                        g->runtime() ).creatures() ).creature_at<monster>( mon_coords );
+    monster *mon = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                   who.world()->creatures()->creature_at<monster>( mon_coords ) : nullptr;
     if( !mon ) {
         debugmsg( "shearing lost monster when starting" );
         act.set_to_null();
@@ -234,8 +235,7 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
 
     const int shearing_quality = who.max_quality( qual_SHEAR );
     if( !( shearing_quality > 0 ) ) {
-        if( who.world() != nullptr ? &who == &who.world()->player() :
-            ( g != nullptr && &who == &g->runtime().player() ) ) {
+        if( who.world() != nullptr && &who == who.world()->primary_character() ) {
             ccb::sim::messages::push( who.world(),  m_info, _( "%1$s don't have a shearing tool." ),
                                       who.disp_name( false, true ) );
         } else { // who.is_npc
@@ -254,8 +254,7 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
     add_msg_debug( debugmode::DF_ACT_SHEARING, "shearing_time time = %s",
                    to_string_writable( shearing_time ) );
 
-    if( who.world() != nullptr ? &who == &who.world()->player() :
-        ( g != nullptr && &who == &g->runtime().player() ) ) {
+    if( who.world() != nullptr && &who == who.world()->primary_character() ) {
         ccb::sim::messages::push( who.world(),  m_info,
                  _( "%1$s start shearing %2$s." ), who.disp_name( false, true ), mon->disp_name() );
     } else { // who.is_npc
@@ -271,8 +270,7 @@ void shearing_activity_actor::start( player_activity &act, Character &who )
 void shearing_activity_actor::do_turn( player_activity &, Character &who )
 {
     if( !who.has_quality( qual_SHEAR ) ) {
-        if( who.world() != nullptr ? &who == &who.world()->player() :
-            ( g != nullptr && &who == &g->runtime().player() ) ) {
+        if( who.world() != nullptr && &who == who.world()->primary_character() ) {
             ccb::sim::messages::push( who.world(),
                                       m_bad,
                                       _( "%1$s don't have a shearing tool anymore." ),
@@ -289,8 +287,8 @@ void shearing_activity_actor::do_turn( player_activity &, Character &who )
 
 void shearing_activity_actor::finish( player_activity &act, Character &who )
 {
-    monster *mon = ( *( who.world() != nullptr ? *who.world() :
-                        g->runtime() ).creatures() ).creature_at<monster>( mon_coords );
+    monster *mon = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                   who.world()->creatures()->creature_at<monster>( mon_coords ) : nullptr;
     if( !mon ) {
         debugmsg( "shearing monster at position disappeared" );
         act.set_to_null();
@@ -343,8 +341,8 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
 
 void shearing_activity_actor::canceled( player_activity &, Character &who )
 {
-    monster *mon = ( who.world() != nullptr ? *who.world() :
-                     g->runtime() ).creatures()->creature_at<monster>( mon_coords );
+    monster *mon = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                   who.world()->creatures()->creature_at<monster>( mon_coords ) : nullptr;
     if( !mon ) {
         return;
     }

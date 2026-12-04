@@ -19,6 +19,7 @@
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "item.h"
 #include "item_group.h"
 #include "itype.h"
@@ -422,7 +423,7 @@ void profession::load( const JsonObject &jo, std::string_view )
 const profession *profession::generic()
 {
     const string_id<profession> generic_profession_id(
-        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        options_manager::get_option<std::string>( DynamicDataLoader::get_instance().options(),
                 "GENERIC_PROFESSION_ID" ) );
     return &generic_profession_id.obj();
 }
@@ -581,11 +582,12 @@ void profession::check_definition() const
 
 bool profession::has_initialized()
 {
+    // WAVE2-CROSS-SHARD: checked before Character::world() exists; keep global guard until Wave 2.
     if( !g || g->sim_world().new_game ) {
         return false;
     }
     const string_id<profession> generic_profession_id(
-        options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        options_manager::get_option<std::string>( DynamicDataLoader::get_instance().options(),
                 "GENERIC_PROFESSION_ID" ) );
     return generic_profession_id.is_valid();
 }
@@ -810,7 +812,7 @@ ret_val<void> profession::can_afford( const Character &you, const int points ) c
 ret_val<void> profession::can_pick() const
 {
     const bool meta_progression = options_manager::get_option<bool>(
-                                      ( g != nullptr ? g->runtime().options() : nullptr ), "META_PROGRESS" );
+                                      DynamicDataLoader::get_instance().options(), "META_PROGRESS" );
     // if meta progression is disabled then skip this
     if( get_past_achievements().is_completed( achievement_achievement_arcade_mode ) ||
         ( !meta_progression && !has_hard_requirement() ) ) {

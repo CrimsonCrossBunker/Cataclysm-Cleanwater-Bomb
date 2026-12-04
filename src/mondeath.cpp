@@ -55,7 +55,10 @@ item_location mdeath::normal( map *here, monster &z )
 
     if( !z.quiet_death && !z.has_flag( mon_flag_QUIETDEATH ) ) {
         if( z.type->in_species( species_ZOMBIE ) && here->inbounds( z.pos_abs() ) ) {
-            sfx::play_variant_sound( "mon_death", "zombie_death", sfx::get_heard_volume( z.pos_bub() ) );
+            const ccb::sim::WorldRuntime *const wr =
+                ( here != nullptr && here->world() != nullptr ) ? here->world() : z.world();
+            sfx::play_variant_sound( wr, "mon_death", "zombie_death",
+                                     sfx::get_heard_volume( wr, z.pos_bub() ) );
         }
 
         //Currently it is possible to get multiple messages that a monster died.
@@ -150,11 +153,14 @@ item_location mdeath::splatter( map *here, monster &z )
 
         if( z.type->size >= creature_size::medium ) {
             number_of_gibs += ccb::sim::random::range( ( here != nullptr ? here->world() : nullptr ),  1, 6 );
+            const ccb::sim::WorldRuntime *const wr =
+                ( here != nullptr && here->world() != nullptr ) ? here->world() : z.world();
             const map *bubble_map = ( here && here->world() ) ? &here->bubble_map() :
                                     ( z.world() ? &z.bubble_map() :
-                                      ( g ? g->runtime().primary_map() : nullptr ) );
+                                      ( wr != nullptr ? wr->primary_map() : nullptr ) );
             if( bubble_map != nullptr && bubble_map->inbounds( z.pos_abs() ) ) {
-                sfx::play_variant_sound( "mon_death", "zombie_gibbed", sfx::get_heard_volume( z.pos_bub() ) );
+                sfx::play_variant_sound( wr, "mon_death", "zombie_gibbed",
+                                         sfx::get_heard_volume( wr, z.pos_bub() ) );
             }
         }
 

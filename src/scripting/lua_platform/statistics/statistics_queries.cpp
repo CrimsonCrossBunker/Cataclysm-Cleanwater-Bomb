@@ -31,7 +31,6 @@ extern "C" {
 #include "stats_tracker.h"
 
 #include "scripting/lua_platform/statistics/statistics_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::statistics_detail
@@ -494,12 +493,18 @@ sol::table get_statistic_definition(
 
 sol::table list_statistic_values(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
     const page_options options =
         read_page_options(
             requested,
             "services.statistics.values" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->stats() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Statistics require an active world" } );
+    }
     const std::vector <
     const event_statistic * > matches =
         matching_statistics(
@@ -512,7 +517,6 @@ sol::table list_statistic_values(
         std::min<std::size_t>(
             first + options.limit,
             matches.size() );
-    sol::state_view state( lua );
     sol::table items =
         state.create_table(
             static_cast<int>(
@@ -525,7 +529,7 @@ sol::table list_statistic_values(
         entry["value"] =
             snapshot_variant(
                 state,
-                ( *g->runtime().stats() ).value_of(
+                world->stats()->value_of(
                     matches[index]->id ) );
         items[index - first + 1] =
             std::move( entry );
@@ -552,6 +556,7 @@ sol::table list_statistic_values(
 
 sol::table get_statistic_value(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_game_id &id )
 {
     const event_statistic &entry =
@@ -559,13 +564,17 @@ sol::table get_statistic_value(
             id,
             "services.statistics.value" );
     sol::state_view state( lua );
+    if( world == nullptr || world->stats() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Statistics require an active world" } );
+    }
     sol::table value =
         snapshot_statistic_definition(
             state, entry );
     value["value"] =
         snapshot_variant(
             state,
-            ( *g->runtime().stats() ).value_of(
+            world->stats()->value_of(
                 entry.id ) );
     return make_game_value_result(
                state, sol::make_object(

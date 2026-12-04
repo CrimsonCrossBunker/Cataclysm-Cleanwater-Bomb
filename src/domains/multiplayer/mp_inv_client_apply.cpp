@@ -74,18 +74,20 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-static bool submit_dialogue_start( const std::function<void( JsonOut & )> &write_target )
+static bool submit_dialogue_start( ccb::sim::WorldRuntime &rt,
+                                   const std::function<void( JsonOut & )> &write_target )
 {
-    if( is_client_waiting_for_ack() || g->runtime().u().get_moves() <= 0 ||
-        g->multiplayer_session().client_inventory_activity.active ) {
+    world_session &session = *rt.multiplayer_session();
+    if( is_client_waiting_for_ack( session ) || rt.u().get_moves() <= 0 ||
+        session.client_inventory_activity.active ) {
         return false;
     }
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
-    if( !begin_client_inventory_activity( view ) ) {
+    if( !begin_client_inventory_activity( rt, view ) ) {
         return false;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "dialogue" );
         write_target( out );
     } );
@@ -97,11 +99,12 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-bool begin_client_inventory_activity( const player_activity &activity )
+bool begin_client_inventory_activity( ccb::sim::WorldRuntime &rt, const player_activity &activity )
 {
-    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
-    if( view.active || !is_client_mode() || is_client_waiting_for_ack() ||
-        g->runtime().u().get_moves() <= 0 ) {
+    world_session &session = *rt.multiplayer_session();
+    inventory_activity_client_state &view = session.client_inventory_activity;
+    if( view.active || !is_client_mode( session ) || is_client_waiting_for_ack( session ) ||
+        rt.u().get_moves() <= 0 ) {
         return false;
     }
     view.active = true;
@@ -133,26 +136,26 @@ bool begin_client_inventory_activity( const player_activity &activity )
     view.dialogue_prompt.reset();
     ccb::sim::session::clear_mp_dialogue_view();
     view.activity.clear();
-    g->runtime().u().assign_activity( activity );
+    rt.u().assign_activity( activity );
     return true;
 }
 
-bool begin_client_inventory_activity( const activity_actor &actor )
+bool begin_client_inventory_activity( ccb::sim::WorldRuntime &rt, const activity_actor &actor )
 {
-    return begin_client_inventory_activity( player_activity( actor ) );
+    return begin_client_inventory_activity( rt, player_activity( actor ) );
 }
 
-void send_inventory_activity( const std::string &operation,
+void send_inventory_activity( ccb::sim::WorldRuntime &rt, const std::string &operation,
                               const std::function<void( JsonOut & )> &fields )
 {
-    world_session &session = g->multiplayer_session();
+    world_session &session = *rt.multiplayer_session();
     inventory_activity_client_state &view = session.client_inventory_activity;
-    if( !is_client_mode() || !view.active || view.pending_request != 0 ||
+    if( !is_client_mode( session ) || !view.active || view.pending_request != 0 ||
         view.next_request == std::numeric_limits<int64_t>::max() ) {
         return;
     }
-    if( operation != "cancel" && ( g->runtime().u().get_moves() <= 0 ||
-                                   is_client_waiting_for_ack() ) ) {
+    if( operation != "cancel" && ( rt.u().get_moves() <= 0 ||
+                                   is_client_waiting_for_ack( session ) ) ) {
         return;
     }
     std::ostringstream stream;
@@ -170,9 +173,9 @@ void send_inventory_activity( const std::string &operation,
     }
     out.end_object();
     view.pending_request = view.next_request;
-    client_send( stream.str() );
-    g->runtime().u().set_moves( 0 );
-    client_mark_action_sent();
+    client_send( session, stream.str() );
+    rt.u().set_moves( 0 );
+    client_mark_action_sent( session );
 }
 } // namespace ccb::internal::mp_split
 
@@ -296,15 +299,83 @@ void dialogue_view_prompt::deserialize( const JsonObject &data )
     }
 }
 
-bool apply_inventory_activity_result( const JsonObject &response )
+static void apply_activity_view_prompts( avatar &u, inventory_activity_client_state &view,
+        const JsonObject &response )
+{
+    view.item_use_progress = response.get_string( "item_use_progress", "" );
+    view.liquid_source_uid = 0;
+    response.read( "liquid_source_uid", view.liquid_source_uid );
+    view.remote_security_prompt = response.get_bool( "remote_security_prompt", false );
+    view.tree_direction_prompt = response.get_bool( "tree_direction_prompt", false );
+    view.smash_prompt = response.get_string( "smash_prompt", "" );
+    view.repair_prompt.reset();
+    view.disassembly_prompt.reset();
+    if( response.has_object( "disassembly_prompt" ) ) {
+        view.disassembly_prompt = std::make_shared<disassembly_selection>();
+        response.read( "disassembly_prompt", *view.disassembly_prompt, true );
+    }
+    view.spellbook_ready = response.get_bool( "spellbook_ready", false );
+    view.spellbook_recast = response.get_bool( "spellbook_recast", false );
+    view.peek.reset();
+    if( response.has_object( "peek" ) ) {
+        view.peek.emplace();
+        response.read( "peek", *view.peek, true );
+    }
+    view.vertical_prompt.reset();
+    if( response.has_object( "vertical_prompt" ) ) {
+        view.vertical_prompt = std::make_shared<vertical_move_prompt>();
+        response.read( "vertical_prompt", *view.vertical_prompt, true );
+    }
+    view.spell_prompt.reset();
+    if( response.has_object( "spell_prompt" ) ) {
+        view.spell_prompt = std::make_shared<spell_casting_prompt>();
+        response.read( "spell_prompt", *view.spell_prompt, true );
+    }
+    if( response.has_object( "repair_prompt" ) ) {
+        view.repair_prompt = std::make_shared<repair_activity_actor>();
+        view.repair_prompt->read( response.get_object( "repair_prompt" ) );
+    }
+    view.remote_vehicle_target = 0;
+    response.read( "remote_vehicle_target", view.remote_vehicle_target );
+    view.remote_controller = {};
+    response.read( "remote_controller", view.remote_controller );
+    view.remote_controller_preview.reset();
+    if( response.has_object( "remote_controller_preview" ) ) {
+        view.remote_controller_preview = std::make_shared<item>();
+        response.read( "remote_controller_preview", *view.remote_controller_preview, true );
+    }
+    view.craft_decision = response.get_string( "craft_decision", "" );
+    view.construction_decision = response.get_string( "construction_decision", "" );
+    view.construction_prompt = response.get_string( "construction_prompt", "" );
+    view.construction_text = response.get_bool( "construction_text", false );
+    if( u.mind().activity && u.mind().activity.actor ) {
+        u.mind().activity.actor->apply_client_view_progress( response );
+    }
+    for( const char *const key : {
+             "preview", "craft_preview", "liquid_preview"
+         } ) {
+        if( response.has_object( key ) ) {
+            view.preview = std::make_shared<item>();
+            response.read( key, *view.preview, true );
+        }
+    }
+    if( view.craft_decision == "repeat" ) {
+        response.read( "craft_recipe", view.craft_recipe, true );
+        response.read( "craft_batch", view.craft_batch, true );
+        response.read( "craft_location", view.craft_location );
+    }
+}
+
+bool apply_inventory_activity_result( ccb::sim::WorldRuntime &rt, const JsonObject &response )
 {
     if( response.get_string( "type", "" ) != "inventory_activity_result" ) {
         return false;
     }
-    world_session &session = g->multiplayer_session();
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( session.world() ) );
+    response.bind_world( &rt );
+    world_session &session = *rt.multiplayer_session();
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     inventory_activity_client_state &view = session.client_inventory_activity;
-    avatar &u = g->runtime().u();
+    avatar &u = rt.u();
 
     JsonObject combat = response.get_object( "combat" );
     combat.allow_omitted_members();
@@ -315,7 +386,7 @@ bool apply_inventory_activity_result( const JsonObject &response )
         u.progression().magic->load_casting_state( response.get_object( "casting_state" ) );
     }
     if( response.read( "controlling_vehicle", u.body_state().controlling_vehicle ) ) {
-        set_client_ctrl_veh( u.body_state().controlling_vehicle );
+        set_client_ctrl_veh( session, u.body_state().controlling_vehicle );
     }
     response.read( "in_vehicle", u.body_state().in_vehicle );
     if( response.has_object( "radio_car" ) ) {
@@ -375,72 +446,7 @@ bool apply_inventory_activity_result( const JsonObject &response )
         view.needs_placement = response.get_bool( "needs_placement" );
         view.can_wield = response.get_bool( "can_wield", false );
         view.preview.reset();
-        view.item_use_progress = response.get_string( "item_use_progress", "" );
-        view.liquid_source_uid = 0;
-        response.read( "liquid_source_uid", view.liquid_source_uid );
-        view.remote_security_prompt = response.get_bool( "remote_security_prompt", false );
-        view.tree_direction_prompt = response.get_bool( "tree_direction_prompt", false );
-        view.smash_prompt = response.get_string( "smash_prompt", "" );
-        view.repair_prompt.reset();
-        view.disassembly_prompt.reset();
-        if( response.has_object( "disassembly_prompt" ) ) {
-            view.disassembly_prompt = std::make_shared<disassembly_selection>();
-            response.read( "disassembly_prompt", *view.disassembly_prompt, true );
-        }
-        view.spellbook_ready = response.get_bool( "spellbook_ready", false );
-        view.spellbook_recast = response.get_bool( "spellbook_recast", false );
-        view.peek.reset();
-        if( response.has_object( "peek" ) ) {
-            view.peek.emplace();
-            response.read( "peek", *view.peek, true );
-        }
-        view.vertical_prompt.reset();
-        if( response.has_object( "vertical_prompt" ) ) {
-            view.vertical_prompt = std::make_shared<vertical_move_prompt>();
-            response.read( "vertical_prompt", *view.vertical_prompt, true );
-        }
-        view.spell_prompt.reset();
-        if( response.has_object( "spell_prompt" ) ) {
-            view.spell_prompt = std::make_shared<spell_casting_prompt>();
-            response.read( "spell_prompt", *view.spell_prompt, true );
-        }
-        if( response.has_object( "repair_prompt" ) ) {
-            view.repair_prompt = std::make_shared<repair_activity_actor>();
-            view.repair_prompt->read( response.get_object( "repair_prompt" ) );
-        }
-        view.remote_vehicle_target = 0;
-        response.read( "remote_vehicle_target", view.remote_vehicle_target );
-        view.remote_controller = {};
-        response.read( "remote_controller", view.remote_controller );
-        view.remote_controller_preview.reset();
-        if( response.has_object( "remote_controller_preview" ) ) {
-            view.remote_controller_preview = std::make_shared<item>();
-            response.read( "remote_controller_preview", *view.remote_controller_preview, true );
-        }
-        view.craft_decision = response.get_string( "craft_decision", "" );
-        view.construction_decision = response.get_string( "construction_decision", "" );
-        view.construction_prompt = response.get_string( "construction_prompt", "" );
-        view.construction_text = response.get_bool( "construction_text", false );
-        if( u.mind().activity && u.mind().activity.actor ) {
-            u.mind().activity.actor->apply_client_view_progress( response );
-        }
-        if( response.has_object( "preview" ) ) {
-            view.preview = std::make_shared<item>();
-            response.read( "preview", *view.preview, true );
-        }
-        if( response.has_object( "craft_preview" ) ) {
-            view.preview = std::make_shared<item>();
-            response.read( "craft_preview", *view.preview, true );
-        }
-        if( response.has_object( "liquid_preview" ) ) {
-            view.preview = std::make_shared<item>();
-            response.read( "liquid_preview", *view.preview, true );
-        }
-        if( view.craft_decision == "repeat" ) {
-            response.read( "craft_recipe", view.craft_recipe, true );
-            response.read( "craft_batch", view.craft_batch, true );
-            response.read( "craft_location", view.craft_location );
-        }
+        apply_activity_view_prompts( u, view, response );
         if( inventory_activity_view( u.mind().activity ) ) {
             u.mind().activity.moves_total = response.get_int( "moves_total" );
             u.mind().activity.moves_left = response.get_int( "moves_left" );
@@ -449,18 +455,26 @@ bool apply_inventory_activity_result( const JsonObject &response )
     return true;
 }
 
-bool client_start_radio_dialogue( const character_id target )
+bool client_start_radio_dialogue( ccb::sim::WorldRuntime &rt, const character_id target )
 {
-    return is_client_mode() && target.is_valid() && submit_dialogue_start( [&]( JsonOut & out ) {
+    return is_client_mode( *rt.multiplayer_session() ) && target.is_valid() &&
+    submit_dialogue_start( rt, [&]( JsonOut & out ) {
         out.member( "target_npc", target.get_value() );
         out.member( "radio_contact", true );
     } );
 }
 
-std::optional<bool> client_start_dialogue( const talker &target, bool radio_contact,
-        bool is_computer, bool is_not_conversation, const std::string &remote_name )
+// STEP3-LEGACY-WRAPPER
+bool client_start_radio_dialogue( const character_id target )
 {
-    if( !is_client_mode() ) {
+    return g != nullptr && client_start_radio_dialogue( g->runtime(), target );
+}
+
+std::optional<bool> client_start_dialogue( ccb::sim::WorldRuntime &rt, const talker &target,
+        bool radio_contact, bool is_computer, bool is_not_conversation,
+        const std::string &remote_name )
+{
+    if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return std::nullopt;
     }
     const npc *guy = target.get_const_npc();
@@ -477,9 +491,9 @@ std::optional<bool> client_start_dialogue( const talker &target, bool radio_cont
         return false;
     }
     if( radio_contact && guy ) {
-        return client_start_radio_dialogue( host_npc_identity( *guy ) );
+        return client_start_radio_dialogue( rt, host_npc_identity( *guy ) );
     }
-    return submit_dialogue_start( [&]( JsonOut & out ) {
+    return submit_dialogue_start( rt, [&]( JsonOut & out ) {
         out.member( "is_computer", is_computer );
         out.member( "is_not_conversation", is_not_conversation );
         out.member( "remote_name", remote_name );
@@ -492,19 +506,31 @@ std::optional<bool> client_start_dialogue( const talker &target, bool radio_cont
     } );
 }
 
-bool client_choose_dialogue_response( uint64_t session_id, uint64_t response_revision,
-                                      std::size_t index )
+// WAVE2-CROSS-SHARD
+std::optional<bool> client_start_dialogue( const talker &target, bool radio_contact,
+        bool is_computer, bool is_not_conversation, const std::string &remote_name )
 {
-    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
-    if( !is_client_mode() || !view.active || view.pending_request != 0 ||
+    if( g == nullptr ) {
+        return std::nullopt;
+    }
+    return client_start_dialogue( g->runtime(), target, radio_contact, is_computer,
+                                  is_not_conversation, remote_name );
+}
+
+bool client_choose_dialogue_response( ccb::sim::WorldRuntime &rt, uint64_t session_id,
+                                      uint64_t response_revision, std::size_t index )
+{
+    world_session &session = *rt.multiplayer_session();
+    inventory_activity_client_state &view = session.client_inventory_activity;
+    if( !is_client_mode( session ) || !view.active || view.pending_request != 0 ||
         !view.dialogue_prompt || view.dialogue_prompt->session_id != session_id ||
         view.dialogue_prompt->response_revision != response_revision ||
-        is_client_waiting_for_ack() || g->runtime().u().get_moves() <= 0 ||
+        is_client_waiting_for_ack( session ) || rt.u().get_moves() <= 0 ||
         index >= view.dialogue_prompt->options.size() ||
         !view.dialogue_prompt->options[index].selectable ) {
         return false;
     }
-    send_inventory_activity( "choose", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
         out.member( "dialogue_session", static_cast<int64_t>( session_id ) );
         out.member( "response_revision", static_cast<int64_t>( response_revision ) );
         out.member( "response_index", static_cast<int>( index ) );
@@ -512,23 +538,40 @@ bool client_choose_dialogue_response( uint64_t session_id, uint64_t response_rev
     return view.pending_request != 0;
 }
 
-bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revision,
-                                     const std::string &action )
+// STEP3-LEGACY-WRAPPER
+bool client_choose_dialogue_response( uint64_t session_id, uint64_t response_revision,
+                                      std::size_t index )
 {
-    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
-    if( !is_client_mode() || !view.active || view.pending_request != 0 ||
+    return g != nullptr && client_choose_dialogue_response( g->runtime(), session_id,
+            response_revision, index );
+}
+
+bool client_dialogue_special_action( ccb::sim::WorldRuntime &rt, uint64_t session_id,
+                                     uint64_t response_revision, const std::string &action )
+{
+    world_session &session = *rt.multiplayer_session();
+    inventory_activity_client_state &view = session.client_inventory_activity;
+    if( !is_client_mode( session ) || !view.active || view.pending_request != 0 ||
         !view.dialogue_prompt || view.dialogue_prompt->session_id != session_id ||
         view.dialogue_prompt->response_revision != response_revision ||
-        is_client_waiting_for_ack() || g->runtime().u().get_moves() <= 0 ||
+        is_client_waiting_for_ack( session ) || rt.u().get_moves() <= 0 ||
         action.empty() ) {
         return false;
     }
-    send_inventory_activity( "choose", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
         out.member( "dialogue_session", static_cast<int64_t>( session_id ) );
         out.member( "response_revision", static_cast<int64_t>( response_revision ) );
         out.member( "special_action", action );
     } );
     return view.pending_request != 0;
+}
+
+// STEP3-LEGACY-WRAPPER
+bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revision,
+                                     const std::string &action )
+{
+    return g != nullptr && client_dialogue_special_action( g->runtime(), session_id,
+            response_revision, action );
 }
 } // namespace cata_mp
 

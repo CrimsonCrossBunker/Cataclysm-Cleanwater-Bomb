@@ -55,6 +55,7 @@
 #include "point.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "simple_pathfinding.h"
 #include "string_formatter.h"
 #include "text.h"
@@ -373,8 +374,7 @@ overmap *overmapbuffer::get_existing( const point_abs_om &p )
     const std::string terfilename = overmapbuffer::terrain_filename( p );
     const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
 
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = world();
     const WORLD *const cur_world = rt != nullptr ? rt->current_world() : nullptr;
     if( cur_world != nullptr && cur_world->has_compression_enabled() ) {
         assure_dir_exist( PATH_INFO::current_dimension_save_path() / zzip_overmap_directory );
@@ -734,7 +734,9 @@ void overmapbuffer::process_mongroups()
 {
     // arbitrary radius to include nearby overmaps (aside from the current one)
     const int radius = MAPSIZE * 2;
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    const Character &player_character = wr->player();
     const tripoint_abs_sm center = player_character.pos_abs_sm();
     for( overmap *&om : get_overmaps_near( center, radius ) ) {
         om->process_mongroups();
@@ -745,7 +747,9 @@ void overmapbuffer::move_hordes()
 {
     // arbitrary radius to include nearby overmaps (aside from the current one)
     const int radius = MAPSIZE * 2;
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    const Character &player_character = wr->player();
     const tripoint_abs_sm center = player_character.pos_abs_sm();
     for( overmap *&om : get_overmaps_near( center, radius ) ) {
         om->move_hordes();
@@ -1734,7 +1738,11 @@ void overmapbuffer::populate_followers_vec( std::vector<npc *> &followers,
         bool only_following, bool ignore_hallu ) const
 {
     followers.clear();
-    for( const character_id &elem : g->get_follower_list() ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr ) {
+        return;
+    }
+    for( const character_id &elem : ccb::domains::game::get_follower_list( *wr ) ) {
         shared_ptr_fast<npc> npc_to_get;
         for( const auto &it : overmaps ) {
             if( shared_ptr_fast<npc> found = it.second->find_npc( elem ) ) {
@@ -1763,7 +1771,9 @@ void overmapbuffer::foreach_npc( const std::function<void( npc & )> &callback )
 
 shared_ptr_fast<npc> overmapbuffer::find_npc_by_unique_id( const std::string &unique_id )
 {
-    point_abs_om loc = g->get_unique_npc_location( unique_id );
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr );
+    point_abs_om loc = ccb::domains::game::get_unique_npc_location( *wr, unique_id );
     return get( loc ).find_npc_by_unique_id( unique_id );
 }
 
@@ -1880,7 +1890,9 @@ shared_ptr_fast<npc> overmapbuffer::remove_npc( const character_id &id )
 
 std::vector<shared_ptr_fast<npc>> overmapbuffer::get_npcs_near_player( int radius )
 {
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    const Character &player_character = wr->player();
     return get_npcs_near( player_character.pos_abs_sm(), radius );
 }
 
@@ -1973,7 +1985,9 @@ static radio_tower_reference create_radio_tower_reference( const overmap &om, ra
 
 radio_tower_reference overmapbuffer::find_radio_station( const int frequency )
 {
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    const Character &player_character = wr->player();
     const tripoint_abs_sm center = player_character.pos_abs_sm();
     for( overmap *&om : get_overmaps_near( center, RADIO_MAX_STRENGTH ) ) {
         for( radio_tower &tower : om->radios ) {
@@ -1989,7 +2003,9 @@ radio_tower_reference overmapbuffer::find_radio_station( const int frequency )
 std::vector<radio_tower_reference> overmapbuffer::find_all_radio_stations()
 {
     std::vector<radio_tower_reference> result;
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr );
+    const Character &player_character = wr->player();
     const tripoint_abs_sm center = player_character.pos_abs_sm();
     // perceived signal strength is distance (in submaps) - signal strength, so towers
     // further than RADIO_MAX_STRENGTH submaps away can never be received at all.
@@ -2147,6 +2163,9 @@ void overmap_feature_grid::serialize( JsonOut &out ) const
 }
 void overmap_feature_grid::deserialize( const JsonObject &obj )
 {
+    if( world_.get() != nullptr ) {
+        obj.bind_world( world_.get() );
+    }
     obj.read( "overmap_highway_offset", grid_origin );
     obj.read( "overmap_highway_intersections", feature_grid );
 }
@@ -2329,8 +2348,9 @@ void overmapbuffer::spawn_monster( const tripoint_abs_sm &p, bool spawn_nonlocal
     if( monster_bucket.empty() ) {
         return;
     }
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     struct queued_node {
         tripoint_abs_ms pos;
@@ -2363,15 +2383,17 @@ void overmapbuffer::spawn_monster( const tripoint_abs_sm &p, bool spawn_nonlocal
             // A dimension departure saves these monsters to the overmap even
             // when the player later reloads an older character save. If that
             // save already restored this entity, consume the stale map copy.
-            if( ( *g->runtime().creatures() ).find_by_uid( stored.uid().get_value() ) ) {
+            if( wr->creatures() != nullptr &&
+                wr->creatures()->find_by_uid( stored.uid().get_value() ) ) {
                 continue;
             }
             const shared_ptr_fast<monster> restored(
                 std::make_unique<monster>( stored.copy_for_persistence() ) );
-            placed = g->place_critter_around( restored, local, 1 );
+            placed = ccb::domains::game::place_critter_around( *wr, restored, local, 1 );
             // TODO: make sure entity data such as destination is synched
         } else {
-            placed = g->place_critter_around( entry.node.mapped().type_id->id, local, 1 );
+            placed = ccb::domains::game::place_critter_around(
+                         *wr, entry.node.mapped().type_id->id, local, 1 );
         }
         if( placed ) {
             placed->on_load();
@@ -2400,8 +2422,10 @@ void overmapbuffer::despawn_monster( const monster &critter )
         // Keep the quest association through unload/reload. A released quest
         // must not turn back into an unbound pursuer for the local avatar.
         int quest_id = -1;
+        ccb::sim::WorldRuntime *const wr = world();
         for( const int id : critter.mission_ids ) {
-            const mission *task = ( *g->runtime().missions() ).find( id, true );
+            const mission *task = ( wr != nullptr && wr->missions() != nullptr ) ?
+                                  wr->missions()->find( id, true ) : nullptr;
             if( task && task->get_type().goal == MGOAL_KILL_NEMESIS ) {
                 if( !task->is_assigned() ) {
                     return;

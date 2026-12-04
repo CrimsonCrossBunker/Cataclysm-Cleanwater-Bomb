@@ -319,11 +319,11 @@ std::string format_multimag_ammo_display( const std::vector<const item_pocket *>
     return " (" + joined + ")";
 }
 
-std::string build_item_ammo_label( const item &it )
+std::string build_item_ammo_label( const item &it, const ccb::sim::WorldRuntime *world = nullptr )
 {
     if( it.is_ammo() ||
         !( ( it.is_gun() && ccb::domains::items::needs_charges_to_use( it ) ) || it.is_magazine() ) ||
-        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        !options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                                             "AMMO_IN_NAMES" ) ) {
         return {};
     }
@@ -436,7 +436,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
             sidetxt = string_format( " (%s)", _( "right" ) );
             break;
     }
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = g->runtime().u(); // WAVE2-ITEM-WORLD
     int amount = 0;
     int max_amount = 0;
     bool show_amt = false;
@@ -499,7 +499,8 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
 
     if( !amt_built_for_multimag ) {
         amt = format_item_amount_display( *this, amount, max_amount, show_amt,
-                                          build_item_ammo_label( *this ) );
+                                          build_item_ammo_label( *this,
+                                                  g != nullptr ? &g->runtime() : nullptr ) ); // WAVE2-ITEM-WORLD
     }
     const std::string cable = build_item_cable_display( *this );
     return string_format( "%s%s%s%s", name, sidetxt, amt, cable );

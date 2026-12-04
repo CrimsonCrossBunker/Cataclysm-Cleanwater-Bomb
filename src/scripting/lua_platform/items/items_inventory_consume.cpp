@@ -534,9 +534,14 @@ sol::table consume_dialogue_inventory_sum(
     const auto legal_to_consume = [character]( const item & entry ) {
         return entry.is_owned_by( *character );
     };
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     std::unordered_set<item_location> all_items = here.all_items(
             legal_to_consume, *character,
             Access_Inventory | Access_Map_Around | Access_Vehicle );

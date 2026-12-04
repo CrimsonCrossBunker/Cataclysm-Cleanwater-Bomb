@@ -60,8 +60,7 @@ radio_contact_result can_radio_contact( const Character &alpha, const Character 
                 overmapbuffer *omb = ( alpha.world() && alpha.world()->overmaps() ) ?
                                      alpha.world()->overmaps() :
                                      ( ( beta.world() && beta.world()->overmaps() ) ?
-                                       beta.world()->overmaps() :
-                                       ( g ? g->runtime().overmaps() : nullptr ) );
+                                       beta.world()->overmaps() : nullptr );
                 if( omb == nullptr ) {
                     return radio_contact_result::TOO_FAR;
                 }

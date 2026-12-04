@@ -31,7 +31,6 @@
 #include "creature.h"
 #include "event.h"
 #include "event_bus.h"
-#include "game.h"
 #include "lua_platform_creatures.h"
 #include "lua_platform_state.h"
 #include "math_parser_diag_value.h"
@@ -267,7 +266,8 @@ bool context::has_interlocutor() const
 
 bool context::interlocutor_at_safe_space() const
 {
-    const ::dialogue &d = require_state().dialogue_ref();
+    const state &current = require_state();
+    const ::dialogue &d = current.dialogue_ref();
     if( !d.has_beta ) {
         return false;
     }
@@ -276,9 +276,10 @@ bool context::interlocutor_at_safe_space() const
         return false;
     }
     const Creature *const beta_creature = beta->get_const_creature();
+    ccb::sim::WorldRuntime *const fallback_world = current.runtime_identity.world_runtime();
     overmapbuffer *const omb = ( beta_creature != nullptr && beta_creature->world() != nullptr )
                                ? beta_creature->world()->overmaps()
-                               : ( g ? g->runtime().overmaps() : nullptr );
+                               : ( fallback_world != nullptr ? fallback_world->overmaps() : nullptr );
     return omb != nullptr && omb->is_safe( beta->pos_abs_omt() ) &&
            beta->is_safe();
 }
@@ -329,10 +330,16 @@ void context::start_trade() const
 
 void context::set_speaker_variable_string( const std::string &key, const std::string &value ) const
 {
-    ::dialogue &d = require_action_write_state().dialogue_ref();
+    const state &current = require_action_write_state();
+    ::dialogue &d = current.dialogue_ref();
     if( d.has_alpha ) {
-        d.actor( false )->set_value( key, value );
-        ( *g->runtime().events() ).send<event_type::u_var_changed>( key, value );
+        talker *const speaker = d.actor( false );
+        speaker->set_value( key, value );
+        ccb::sim::WorldRuntime *const world =
+            speaker->world() != nullptr ? speaker->world() : current.runtime_identity.world_runtime();
+        if( world != nullptr && world->events() != nullptr ) {
+            ( *world->events() ).send<event_type::u_var_changed>( key, value );
+        }
     }
 }
 

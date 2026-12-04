@@ -384,7 +384,7 @@ class deploy_tent_actor : public iuse_actor
         std::optional<int> use( Character *, item &, map *here, const tripoint_bub_ms & ) const override;
         std::unique_ptr<iuse_actor> clone() const override;
 
-        bool check_intact( const tripoint_bub_ms &center ) const override;
+        bool check_intact( map &here, const tripoint_bub_ms &center ) const override;
         bool matches_deployed_floor( const furn_str_id &id ) const override {
             return ( floor_center && *floor_center == id ) ||
                    ( !floor_center && floor == id );

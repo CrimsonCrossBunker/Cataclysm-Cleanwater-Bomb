@@ -11,6 +11,11 @@
 
 class faction;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class script_game_id;
@@ -50,46 +55,69 @@ void require_faction_id( const script_game_id &id );
 detail_options read_detail_options(
     const sol::optional<sol::table> &requested,
     const std::string &api_name );
-faction *resolve_faction( const script_game_id &id );
+faction *resolve_faction(
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id );
 sol::table snapshot_policy(
     sol::state_view lua, const faction &entry );
 sol::table snapshot_faction(
     sol::state_view lua, const faction &entry );
 sol::table list_factions(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested );
 sol::table get_faction(
-    sol::this_state lua, const script_game_id &id );
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id );
 sol::table faction_members(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::optional<sol::table> &requested );
 sol::table faction_relationships(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::optional<sol::table> &requested );
 sol::table faction_relationship(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const script_game_id &target );
 sol::table faction_food(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::optional<sol::table> &requested );
 sol::table rename_faction(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const std::string &requested_name );
 sol::table set_faction_known(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const bool known );
 int adjusted_integer(
     const int current, const int delta,
     const int minimum =
         std::numeric_limits<int>::min() );
 sol::table update_faction_reputation(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::table &requested, const reputation_operation operation );
 sol::table modify_faction_resources(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::table &requested );
 sol::table modify_faction_food(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const int requested_kcal );
 #endif
 } // namespace factions_detail

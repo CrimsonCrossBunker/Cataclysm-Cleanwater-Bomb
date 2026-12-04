@@ -211,7 +211,8 @@ std::optional<int> calories_intake_tracker( Character *p, item *, const tripoint
 
 std::optional<int> radiocar( Character *, item *, const tripoint_bub_ms & );
 std::optional<int> radiocontrol( Character *, item *, const tripoint_bub_ms & );
-int query_radiocontrol( const item &controller );
+int query_radiocontrol( const Character *who, const item &controller );
+int query_radiocontrol( const item &controller ); // WAVE2-CROSS-SHARD
 std::optional<int> radiocontrol_action( Character *who, item *controller, int choice );
 std::optional<int> radiocontrol_tick( Character *, item *, const tripoint_bub_ms & );
 
@@ -277,7 +278,8 @@ struct heater {
 drop_locations query_heating_targets( Character &who, const item &tool, const heater &source,
                                       bool liquid_items, bool solid_items );
 heater find_heater( Character *, item *, bool force_use_it );
-heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool );
+heater find_vehicle_heater( map &here, const tripoint_bub_ms &position, const item &tool );
+heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool ); // STEP3-LEGACY-WRAPPER
 heating_requirements heating_requirements_for_weight( const units::mass &,
         const units::mass &, const units::volume & );
 
@@ -424,7 +426,7 @@ class iuse_actor
         virtual std::optional<itype_id> tent_broken_item_type() const {
             return std::nullopt;
         }
-        virtual bool check_intact( const tripoint_bub_ms &/*center*/ ) const {
+        virtual bool check_intact( map &/*here*/, const tripoint_bub_ms &/*center*/ ) const {
             return false;
         }
         virtual bool can_extend_electrical_devices() const {

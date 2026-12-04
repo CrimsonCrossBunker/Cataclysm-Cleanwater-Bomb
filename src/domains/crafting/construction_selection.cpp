@@ -106,12 +106,17 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv, const
     // check for construction spot can be skipped by using can_construct_skip
     return con.requirements->can_make_with_inventory( &you, inv, is_crafting_component, 1,
             craft_flags::none, false ) &&
-           ( can_construct_skip || can_construct( con ) );
+           ( can_construct_skip || ( you.world() != nullptr && you.world()->active_map_context() &&
+                                     can_construct( you.world()->current_map(), you, con ) ) );
 }
 
 bool can_construct( const construction &con, const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
+    return can_construct( g->runtime().current_map(), con, p ); // STEP3-LEGACY-WRAPPER
+}
+
+bool can_construct( const map &here, const construction &con, const tripoint_bub_ms &p )
+{
     // Both lock kinds: a craft's own tile and any tile supplying it a provider.
     const tripoint_abs_ms abs_p = here.get_abs( p );
     if( get_craft_reservations().craft_site_reserved( abs_p ) ||
@@ -121,12 +126,13 @@ bool can_construct( const construction &con, const tripoint_bub_ms &p )
     const furn_id &f = here.furn( p );
     const ter_id &t = here.ter( p );
     // pre-functions
-    if( !std::all_of( con.pre_specials.begin(), con.pre_specials.end(), [&p]( const auto & fn ) {
-    return fn( p );
+    const ccb::sim::WorldRuntime *const world = here.world();
+    if( !std::all_of( con.pre_specials.begin(), con.pre_specials.end(), [world, &p]( const auto & fn ) {
+    return fn( world, p );
     } ) ) {
         return false;
     }
-    if( !has_pre_terrain( con, p ) || // terrain type
+    if( !has_pre_terrain( here, con, p ) || // terrain type
         !has_pre_flags( con, f, t ) ) { // flags
         return false;
     }
@@ -143,8 +149,10 @@ bool can_construct( const construction &con, const tripoint_bub_ms &p )
 bool construction_accessible( Character &who, const construction &con,
                               const tripoint_abs_ms &position )
 {
-    const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                      who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr || !who.world()->active_map_context() ) {
+        return false;
+    }
+    const map &here = who.world()->current_map();
     return here.inbounds( position ) && position.z() == who.posz() &&
            position != who.pos_abs() && square_dist( position, who.pos_abs() ) <= 1 &&
            !who.is_dead_state() && !ccb::domains::character::cant_do_mounted( who,  false ) &&
@@ -155,13 +163,13 @@ bool construction_accessible( Character &who, const construction &con,
 
 bool construction_selection::valid( Character &who ) const
 {
-    if( !id.is_valid() || !construction_accessible( who, id.obj(), position ) ) {
+    if( !id.is_valid() || !construction_accessible( who, id.obj(), position ) ||
+        who.world() == nullptr || !who.world()->active_map_context() ) {
         return false;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.world()->current_map();
     const tripoint_bub_ms at = here.get_bub( position );
-    if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( id.obj(), at ) ) {
+    if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( here, id.obj(), at ) ) {
         return false;
     }
     if( who.has_trait( trait_DEBUG_HS ) ) {
@@ -179,13 +187,13 @@ std::optional<construction_selection> construction_selection::prepare( Character
     construction_selection selected;
     selected.id = con.id;
     selected.position = position;
-    if( !construction_accessible( who, con, position ) ) {
+    if( !construction_accessible( who, con, position ) ||
+        who.world() == nullptr || !who.world()->active_map_context() ) {
         return std::nullopt;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.world()->current_map();
     const tripoint_bub_ms at = here.get_bub( position );
-    if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( con, at ) ) {
+    if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( here, con, at ) ) {
         return std::nullopt;
     }
     if( !who.has_trait( trait_DEBUG_HS ) ) {
@@ -271,8 +279,10 @@ bool construction_selection::start( Character &who, bool server_owned ) const
             site.components.splice( site.components.end(), consumed );
         }
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr || who.world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    map &here = who.world()->current_map();
     ccb::domains::maps::partial_con_set( here,  here.get_bub( position ), site );
     for( const auto &selected : tools ) {
         ccb::domains::character::consume_tools( who,  selected, 1 );
@@ -308,8 +318,10 @@ bool build_construction_activity_actor::prepare_owned_turn( Character &who )
         !construction_accessible( who, construction_type.obj(), construction_location ) ) {
         return false;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr || who.world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    map &here = who.world()->current_map();
     const tripoint_bub_ms at = here.get_bub( construction_location );
     const partial_con *site = ccb::domains::maps::partial_con_at( here,  at );
     if( !site || site->uid != site_uid || site->id != construction_type.id() ) {
@@ -320,8 +332,7 @@ bool build_construction_activity_actor::prepare_owned_turn( Character &who )
         return true;
     }
     if( site->counter == 0 && built.do_turn_special == &construct::do_turn_deconstruct &&
-        options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "QUERY_DECONSTRUCT" ) ) {
+        options_manager::get_option<bool>( who.world()->options(), "QUERY_DECONSTRUCT" ) ) {
         std::string detail;
         if( here.has_furn( at ) ) {
             const auto &f = here.furn( at ).obj();
@@ -385,8 +396,12 @@ bool build_construction_activity_actor::apply_owned_choice( Character &who, cons
 void build_construction_activity_actor::complete_construction( player_activity &act,
         Character &you )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || you.world()->active_map_context() == nullptr ) {
+        you.clear_npc_activity_id();
+        you.revert_after_activity();
+        return;
+    }
+    map &here = you.world()->current_map();
     const tripoint_bub_ms terp = here.get_bub( construction_location );
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  terp );
     if( !pc ) {
@@ -412,8 +427,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
     award_xp( you );
     // Other friendly Characters gain exp from assisting or watching...
     // TODO: Characters watching other Characters do stuff and learning from it
-    if( ( you.world() != nullptr ? &you == &you.world()->player() :
-          ( g != nullptr && &you == &g->runtime().player() ) ) || owned ) {
+    if( &you == &you.world()->player() || owned ) {
         for( Character *elem : ccb::domains::character::get_crafting_helpers( you ) ) {
             if( elem->meets_skill_requirements( built ) ) {
                 ccb::sim::messages::push( you.world(),  m_info, _( "%s assists you with the work…" ),
@@ -486,7 +500,7 @@ void build_construction_activity_actor::complete_construction( player_activity &
         };
         if( owned && special == &construct::done_vehicle ) {
             const auto name = choices.find( "vehicle_name" );
-            construct::complete_vehicle( terp, name == choices.end() ? std::string() : name->second );
+            construct::complete_vehicle( here, terp, name == choices.end() ? std::string() : name->second );
         } else if( owned && special == &construct::done_wiring ) {
             construct::complete_wiring( terp, you, answer( "reveal_wiring" ) );
         } else if( owned && ( special == &construct::done_dig_stair ||
@@ -503,8 +517,10 @@ void build_construction_activity_actor::complete_construction( player_activity &
 
 void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return;
+    }
+    map &here = you.world()->current_map();
     if( partial_con *const pc = ccb::domains::maps::partial_con_at( here,  examp ) ) {
         if( you.fine_detail_vision_mod() > 4 &&
             !you.has_trait( trait_DEBUG_HS ) ) {
@@ -526,16 +542,15 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
             { "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
             { "ignore", _( "Ignore" ), true }
         };
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                you.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "construction::partial_con", menu_text, prompt_options ) );
         const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : ignore;
 
         if( cata_mp::is_client_mode() &&
-            ( you.world() != nullptr ? &you == &you.world()->player() :
-              ( g != nullptr && &you == &g->runtime().player() ) ) &&
+            &you == you.world()->primary_character() &&
             ( select_ret == resume || select_ret == cancel ) ) {
             cata_mp::client_change_construction( here.get_abs( examp ), pc->uid,
                                                  select_ret == cancel );

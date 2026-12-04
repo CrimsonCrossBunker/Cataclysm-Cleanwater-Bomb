@@ -3,9 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "init.h"
 #include "options.h"
-#include "game.h"
-#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -42,20 +41,17 @@ void maybe_trigger_screen_shake_from_sound( int heard_volume )
     ( void )heard_volume;
 #else
     // Master animation toggle and the feature toggle both gate it.
-    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "ANIMATIONS" ) ||
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "SCREEN_SHAKE" ) ) {
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
+    if( !options_manager::get_option<bool>( opts, "ANIMATIONS" ) ||
+        !options_manager::get_option<bool>( opts, "SCREEN_SHAKE" ) ) {
         return;
     }
-    const int threshold = options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
-        nullptr,  "SCREEN_SHAKE_THRESHOLD" );
+    const int threshold = options_manager::get_option<int>( opts, "SCREEN_SHAKE_THRESHOLD" );
     if( heard_volume < threshold ) {
         return;
     }
     const float intensity = std::max( 0,
-                                      options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-                                          "SCREEN_SHAKE_INTENSITY" ) ) / 100.0f;
+                                      options_manager::get_option<int>( opts, "SCREEN_SHAKE_INTENSITY" ) ) / 100.0f;
     if( intensity <= 0.0f ) {
         return;
     }
@@ -92,15 +88,13 @@ void maybe_trigger_screen_shake_recipe( float magnitude_px, float duration_ms, u
     }
     // Same master gates as the sound path, but no loudness threshold: the recipe
     // asked for this shake explicitly.
-    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "ANIMATIONS" ) ||
-        !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "SCREEN_SHAKE" ) ) {
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
+    if( !options_manager::get_option<bool>( opts, "ANIMATIONS" ) ||
+        !options_manager::get_option<bool>( opts, "SCREEN_SHAKE" ) ) {
         return;
     }
     const float intensity = std::max( 0,
-                                      options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-                                          "SCREEN_SHAKE_INTENSITY" ) ) / 100.0f;
+                                      options_manager::get_option<int>( opts, "SCREEN_SHAKE_INTENSITY" ) ) / 100.0f;
     if( intensity <= 0.0f ) {
         return;
     }

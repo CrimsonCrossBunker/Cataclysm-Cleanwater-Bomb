@@ -10,10 +10,10 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "color.h"
 #include "faction.h"
-#include "game.h"
 #include "localized_comparator.h"
 #include "map.h"
 #include "mission_companion.h"
@@ -65,14 +65,15 @@ static const translation recover_ally_string = to_translation( "Recover Ally, " 
 static const translation expansion_string = to_translation( " Expansion" );
 } // namespace base_camps
 
-static bool update_time_left( std::string &entry, const comp_list &npc_list )
+static bool update_time_left( std::string &entry, const comp_list &npc_list,
+                              const ccb::sim::WorldRuntime *world )
 {
     bool avail = false;
-    const ccb::sim::WorldRuntime &rt = ( !npc_list.empty() && npc_list.front() != nullptr &&
-                                         npc_list.front()->world() != nullptr ) ?
-                                       *npc_list.front()->world() : g->runtime();
-    Character &player_character = rt.player();
-    const time_point now = calendar::now( rt );
+    const ccb::sim::WorldRuntime *const rt = world != nullptr ? world :
+            ( !npc_list.empty() && npc_list.front() != nullptr ? npc_list.front()->world() : nullptr );
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
+    const time_point now = calendar::now( *rt );
     for( const auto &comp : npc_list ) {
         entry += comp->get_name();
         if( comp->companion_mission_time_ret < now ) {
@@ -141,7 +142,7 @@ void add_upgrade_dir_missions( basecamp &camp, temp_crafting_inventory &inv,
 
     if( !npc_list.empty() ) {
         entry = action_of( miss_id.id );
-        bool avail = update_time_left( entry, npc_list );
+        bool avail = update_time_left( entry, npc_list, camp.world() );
         mission_key.add_return( miss_id, base_camps::recover_ally_string.translated()
                                 + dir_abbr + base_camps::expansion_string.translated(),
                                 entry, avail );
@@ -182,7 +183,7 @@ void add_upgrade_dir_missions( basecamp &camp, temp_crafting_inventory &inv,
             mission_key.add_start( miss_id, display_name, entry, can_upgrade );
         } else {
             entry = action_of( miss_id.id );
-            bool avail = update_time_left( entry, upgrade_workers );
+            bool avail = update_time_left( entry, upgrade_workers, camp.world() );
             mission_key.add_return( miss_id,
                                     base_camps::recover_ally_string.translated() + dir_abbr +
                                     " " + upgrade.name, entry, avail );
@@ -210,7 +211,7 @@ void add_standard_dir_mission( basecamp &camp, mission_data &mission_key,
         entry = action_of( miss_id.id );
         bool avail = fixed_duration ? update_time_fixed( entry, npc_list, *fixed_duration,
                      calendar::now( camp.world() ) )
-                     : update_time_left( entry, npc_list );
+                     : update_time_left( entry, npc_list, camp.world() );
         mission_key.add_return( miss_id, dir_abbr + recover_label, entry, avail );
     }
 }
@@ -231,7 +232,7 @@ void add_fortification_dir_missions( basecamp &camp, mission_data &mission_key,
                            entry, npc_list.empty() );
     if( !npc_list.empty() ) {
         entry = action_of( miss_id.id );
-        bool avail = update_time_left( entry, npc_list );
+        bool avail = update_time_left( entry, npc_list, camp.world() );
         mission_key.add_return( miss_id, dir_abbr + _( " Finish Map Fortifications" ),
                                 entry, avail );
     }
@@ -246,7 +247,7 @@ void add_fortification_dir_missions( basecamp &camp, mission_data &mission_key,
                            npc_list.empty() );
     if( !npc_list.empty() ) {
         entry = action_of( miss_id.id );
-        bool avail = update_time_left( entry, npc_list );
+        bool avail = update_time_left( entry, npc_list, camp.world() );
         mission_key.add_return( miss_id, dir_abbr + _( " Finish Map Fortification Update" ),
                                 entry, avail );
     }
@@ -257,7 +258,7 @@ void add_fortification_dir_missions( basecamp &camp, mission_data &mission_key,
 
     if( !npc_list.empty() ) {
         entry = action_of( miss_id.id );
-        bool avail = update_time_left( entry, npc_list );
+        bool avail = update_time_left( entry, npc_list, camp.world() );
         mission_key.add_return( miss_id, dir_abbr + _( " Finish Map Fortifications" ),
                                 entry, avail );
     }
@@ -362,7 +363,7 @@ void add_farming_dir_missions( basecamp &camp, mission_data &mission_key,
         }
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );
-            bool avail = update_time_left( entry, npc_list );
+            bool avail = update_time_left( entry, npc_list, camp.world() );
             mission_key.add_return( miss_id, dir_abbr + _( " (Finish) Plow fields" ), entry, avail );
         }
     }
@@ -376,18 +377,18 @@ void add_farming_dir_missions( basecamp &camp, mission_data &mission_key,
                 return camp.farm_description( dir, plots, farm_ops::plant );
             } ) );
             const tripoint_abs_omt target_omt = camp.camp_omt_pos() + dir;
-            const map &here = ( camp.world() != nullptr && camp.world()->active_map_context() != nullptr ) ?
-                              camp.world()->current_map() : g->runtime().current_map();
+            const ccb::sim::WorldRuntime *const rt = camp.world();
+            cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->weather() != nullptr );
+            const map &here = rt->current_map();
             const tripoint_bub_ms target_pnt = here.get_bub( project_to<coords::ms>( target_omt ) );
             // FIXME/HACK: Always checks buckwheat seeds!
             mission_key.add_start( miss_id, camp.name_display_of( miss_id ), entry,
                                    plots > 0 &&
-                                   warm_enough_to_plant( *( camp.world() != nullptr ? camp.world() : ( here.world() != nullptr ?
-                                           here.world() : &g->runtime() ) )->weather(), target_pnt, itype_seed_buckwheat ).success() );
+                                   warm_enough_to_plant( *rt->weather(), target_pnt, itype_seed_buckwheat ).success() );
         }
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );
-            bool avail = update_time_left( entry, npc_list );
+            bool avail = update_time_left( entry, npc_list, camp.world() );
             mission_key.add_return( miss_id, dir_abbr + _( " (Finish) Plant Fields" ), entry, avail );
         }
     }
@@ -404,7 +405,7 @@ void add_farming_dir_missions( basecamp &camp, mission_data &mission_key,
         }
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );
-            bool avail = update_time_left( entry, npc_list );
+            bool avail = update_time_left( entry, npc_list, camp.world() );
             mission_key.add_return( miss_id, dir_abbr + _( " (Finish) Harvest Fields" ), entry, avail );
         }
     }
@@ -420,8 +421,9 @@ void add_central_survey_missions( basecamp &camp,
     bool free_non_field_found = false;
     bool possible_expansion_found = false;
 
-    overmapbuffer &omb = ( camp.world() != nullptr && camp.world()->overmaps() != nullptr ) ?
-                         *camp.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = camp.world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     for( const auto &dir : base_camps::all_directions ) {
         if( dir.first != base_camps::base_dir && expansions.find( dir.first ) == expansions.end() ) {
             const oter_id &omt_ref = omb.ter( camp.camp_omt_pos() + dir.first );
@@ -449,7 +451,7 @@ void add_central_survey_missions( basecamp &camp,
                                entry, npc_list.size() < faction_mission_camp_survey_field->positions );
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );
-            bool avail = update_time_left( entry, npc_list );
+            bool avail = update_time_left( entry, npc_list, camp.world() );
             mission_key.add_return( miss_id, _( "Recover Field Surveyor" ), entry, avail );
         }
     }
@@ -462,7 +464,7 @@ void add_central_survey_missions( basecamp &camp,
                            possible_expansion_found );
     if( !npc_list.empty() ) {
         entry = action_of( miss_id.id );
-        bool avail = update_time_left( entry, npc_list );
+        bool avail = update_time_left( entry, npc_list, camp.world() );
         mission_key.add_return( miss_id, _( "Recover Surveyor" ), entry, avail );
     }
 }
@@ -601,7 +603,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
                                npc_list.empty() );
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );
-            bool avail = update_time_left( entry, npc_list );
+            bool avail = update_time_left( entry, npc_list, world() );
             mission_key.add_return( miss_id, dir_abbr + _( " Recover Recruiter" ),
                                     entry, avail );
         }

@@ -55,7 +55,8 @@ std::optional<resolved_map_tile> resolve_map_tile_token(
         };
         return std::nullopt;
     }
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
         error = game_handle_error{
             "map_unavailable",
             "The active map is not available"
@@ -63,7 +64,7 @@ std::optional<resolved_map_tile> resolve_map_tile_token(
         return std::nullopt;
     }
 
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     const tripoint_abs_ms absolute = token.native_position();
     if( absolute == tripoint_abs_ms::invalid ) {
         error = game_handle_error{

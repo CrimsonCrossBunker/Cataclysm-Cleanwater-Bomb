@@ -12,7 +12,6 @@
 #include "enum_traits.h"
 #include "event.h"
 #include "event_bus.h"
-#include "game.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 #include "type_id.h"
@@ -234,14 +233,14 @@ float Creature::get_part_wetness_percentage( const bodypart_id &id ) const
 
 void Creature::set_part_hp_cur( const bodypart_id &id, int set )
 {
-    const bool track_break = ( world() != nullptr && world()->controls() != nullptr ) ?
-                             world()->controls()->controlled( *this ) :
-                             ( g != nullptr && this == &g->runtime().u() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    const bool track_break = rt != nullptr && ( rt->controls() != nullptr ?
+                             rt->controls()->controlled( *this ) : this == rt->primary_avatar() );
     const bool was_broken = track_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::set_hp_cur, set );
-    if( !was_broken && track_break && is_limb_broken( id ) ) {
+    if( !was_broken && track_break && is_limb_broken( id ) && rt->events() != nullptr ) {
         const std::optional<int> char_id = character_stable_id();
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::broken_bone>(
+        rt->events()->send<event_type::broken_bone>(
             char_id ? character_id( *char_id ) : character_id(), id );
     }
 }
@@ -298,14 +297,14 @@ void Creature::set_part_mut_drench( const bodypart_id &id, std::pair<water_toler
 
 void Creature::mod_part_hp_cur( const bodypart_id &id, int mod )
 {
-    const bool track_break = ( world() != nullptr && world()->controls() != nullptr ) ?
-                             world()->controls()->controlled( *this ) :
-                             ( g != nullptr && this == &g->runtime().u() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    const bool track_break = rt != nullptr && ( rt->controls() != nullptr ?
+                             rt->controls()->controlled( *this ) : this == rt->primary_avatar() );
     const bool was_broken = track_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::mod_hp_cur, mod );
-    if( !was_broken && track_break && is_limb_broken( id ) ) {
+    if( !was_broken && track_break && is_limb_broken( id ) && rt->events() != nullptr ) {
         const std::optional<int> char_id = character_stable_id();
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::broken_bone>(
+        rt->events()->send<event_type::broken_bone>(
             char_id ? character_id( *char_id ) : character_id(), id );
     }
 }

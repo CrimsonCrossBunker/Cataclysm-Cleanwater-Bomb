@@ -202,7 +202,7 @@ item random_item_from( const time_point &now, const npc_class_id &type, const st
                        const ccb::sim::WorldRuntime *world = nullptr );
 std::string npc_action_name( npc_action action );
 void print_action( const char *prepend, npc_action action );
-std::optional<tripoint_bub_ms> nearest_passable( const tripoint_bub_ms &p,
+std::optional<tripoint_bub_ms> nearest_passable( const map &here, const tripoint_bub_ms &p,
         const tripoint_bub_ms &closest_to );
 float rate_food( const Character &who, const item &it, int want_nutr, int want_quench );
 

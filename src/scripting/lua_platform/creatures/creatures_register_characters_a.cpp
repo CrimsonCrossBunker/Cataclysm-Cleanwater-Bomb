@@ -1,6 +1,5 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
-#include "game.h"
 #include "memorial_logger.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -23,8 +22,13 @@ void register_character_basic_actions(
         [current_runtime_generation, current_world_generation,
     require_read]() {
         require_read();
+        const game_handle_runtime runtime = current_runtime_generation();
+        ccb::sim::WorldRuntime *const rt = runtime.world_runtime();
+        if( rt == nullptr || rt->primary_avatar() == nullptr ) {
+            throw std::runtime_error( "services.characters.avatar requires an active world" );
+        }
         return make_creature_handle(
-                   g->runtime().u(), current_runtime_generation(),
+                   rt->u(), runtime,
                    current_world_generation() );
     } );
     characters.set_function(
@@ -76,9 +80,15 @@ void register_character_basic_actions(
         // Native talker_character_const::is_in_vehicle checks this map
         // occupancy directly.  Character::in_vehicle is only a cached
         // passenger flag and is not equivalent.
-        const map &here = ( character->world() != nullptr &&
-                            character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                          g->runtime().current_map();
+        ccb::sim::WorldRuntime *const rt =
+            character->world() != nullptr ? character->world() :
+            current_runtime_generation().world_runtime();
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            return make_game_error_result( state, {
+                "unavailable", "No active game map is available"
+            } );
+        }
+        const map &here = rt->current_map();
         return make_game_value_result(
                    state, sol::make_object(
                        state, here.veh_at( character->pos_bub() ).has_value() ) );
@@ -97,8 +107,11 @@ void register_character_basic_actions(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        if( character != &( character->world() != nullptr ? character->world()->player() :
-                            g->runtime().player() ) ) {
+        ccb::sim::WorldRuntime *const rt =
+            character->world() != nullptr ? character->world() :
+            current_runtime_generation().world_runtime();
+        if( rt == nullptr || rt->primary_character() == nullptr ||
+            character != &rt->player() ) {
             return make_game_error_result( state, {
                 "wrong_target",
                 "services.characters.drop_weapon requires the current player Character"
@@ -177,8 +190,11 @@ void register_character_social_and_lookup(
             return make_game_error_result( state, *error );
         }
         const bool opened = character->script_actor_kind() == "avatar";
-        if( opened ) {
-            ( character->world() != nullptr ? character->world()->u() : g->runtime().u() ).talk_to(
+        ccb::sim::WorldRuntime *const rt =
+            character->world() != nullptr ? character->world() :
+            current_runtime_generation().world_runtime();
+        if( opened && rt != nullptr && rt->primary_avatar() != nullptr ) {
+            rt->u().talk_to(
                 talker::create( std::vector<std::string> { topic } ),
                 false, false, true );
         }
@@ -458,8 +474,11 @@ void register_character_health_and_memorial(
             return make_game_error_result( state, *error );
         }
         const bool is_avatar = character->script_actor_kind() == "avatar";
-        if( is_avatar ) {
-            ( *g->runtime().memorial() ).add( male, female );
+        ccb::sim::WorldRuntime *const rt =
+            character->world() != nullptr ? character->world() :
+            current_runtime_generation().world_runtime();
+        if( is_avatar && rt != nullptr && rt->memorial() != nullptr ) {
+            rt->memorial()->add( male, female );
         }
         return make_game_value_result( state, sol::make_object( state, is_avatar ) );
     } );

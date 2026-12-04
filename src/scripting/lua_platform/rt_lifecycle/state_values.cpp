@@ -1,4 +1,5 @@
 #include "lua_platform_runtime_internal.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -68,7 +69,6 @@
 #include <unordered_map>
 #include "lua_platform_sol.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::rt_lifecycle_detail
@@ -232,7 +232,10 @@ persistent_state read_typed_values( const JsonObject &values )
 Character &state_character( runtime &owner )
 {
     if( !owner.callback_character ) {
-        return ( owner.world_runtime != nullptr ? owner.world_runtime->u() : g->runtime().u() );
+        if( owner.world_runtime == nullptr || owner.world_runtime->primary_avatar() == nullptr ) {
+            throw std::runtime_error( "state.character requires an active world runtime" );
+        }
+        return owner.world_runtime->u();
     }
     std::optional<game_handle_error> error;
     Character *character = resolve_exact_character( *owner.callback_character, owner.handle_runtime(),

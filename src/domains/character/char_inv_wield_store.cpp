@@ -133,9 +133,10 @@ item Character::remove_weapon()
     mind_.cached_info.erase( "weapon_value" );
     invalidate_weight_carried_cache();
     // Event handlers can retire this character. Finish owner bookkeeping first.
-    ( *( world() != nullptr ? *world() :
-         g->runtime() ).events() ).send<event_type::character_wields_item>( getID(),
-                 inventory_.weapon.typeId() );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        world()->events()->send<event_type::character_wields_item>( getID(),
+                inventory_.weapon.typeId() );
+    }
     return tmp;
 }
 
@@ -364,9 +365,7 @@ bool ccb::domains::character::wield_transferred_item( Character &char_self,  ite
     if( !source || &donor == (&char_self) || !source.held_by( donor ) || char_self.has_wield_conflicts( *source ) ) {
         return false;
     }
-    map &here = ( donor.world() != nullptr &&
-                  donor.world()->active_map_context() != nullptr ) ? donor.world()->current_map() :
-                g->runtime().current_map();
+    map &here = donor.active_map();
     if( resolve_item_source( donor, here, capture_item_source( donor, source ) ) != source ) {
         return false;
     }
@@ -480,13 +479,15 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
         char_self.inventory_state().inv->update_cache_with_item( *wielded );
         cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
             char_self.inventory_state().last_item );
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send_with_talker( ( &char_self ), &wielded, e );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send_with_talker( ( &char_self ), &wielded, e );
+        }
     } else {
         char_self.inventory_state().last_item = to_wield.typeId();
-        ( *( char_self.world() != nullptr ? *char_self.world() :
-             g->runtime() ).events() ).send<event_type::character_wields_item>( char_self.getID(),
-                     item().typeId() );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::character_wields_item>( char_self.getID(),
+                    item().typeId() );
+        }
     }
     return true;
 }
@@ -504,10 +505,9 @@ bool Character::wield( item_location loc, bool remove_old )
 
     if( remove_old && loc ) {
         // Remove DROPPED_FAVORITES autonote if exists.
-        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                             *g->runtime().overmaps();
-        if( omb.note( pos_abs_omt() ) == loc.get_item()->display_name() ) {
-            omb.delete_note( pos_abs_omt() );
+        overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
+        if( omb != nullptr && omb->note( pos_abs_omt() ) == loc.get_item()->display_name() ) {
+            omb->delete_note( pos_abs_omt() );
         }
 
         loc.remove_item();
@@ -553,8 +553,7 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
                 choice_opts.push_back( { std::to_string( i ), opts[i], true } );
             }
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    char_self.world() != nullptr ? char_self.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ),
+                    char_self.world(),
                     ccb::protocol::ChoiceSpec::select_one(
                         "character::wield_contents", _( "Wield what?" ), std::move( choice_opts ) ) );
             if( ans == nullptr || ans->cancelled || !ans->selected_index ||
@@ -614,8 +613,9 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
     item_location loc( char_self, &char_self.inventory_state().weapon );
     cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
         char_self.inventory_state().weapon.typeId() );
-    ( *( char_self.world() != nullptr ? *char_self.world() :
-         g->runtime() ).events() ).send_with_talker( ( &char_self ), &loc, e );
+    if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+        char_self.world()->events()->send_with_talker( ( &char_self ), &loc, e );
+    }
 
     return true;
 }

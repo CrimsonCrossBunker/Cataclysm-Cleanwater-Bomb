@@ -45,9 +45,9 @@ monster_movement_plan::monster_movement_plan( monster &source, map &here,
     hallucination_( source.is_hallucination() ),
     effect_pacified_( source.has_effect( effect_pacified ) )
 {
-    Creature *occupant = ( *( here.world() != nullptr &&
-                              here.world()->creatures() != nullptr ? here.world()->creatures() :
-                              g->runtime().creatures() ) ).creature_at( proposal.step, hallucination_ );
+    ccb::sim::WorldRuntime *const wr = here.world();
+    Creature *occupant = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                         wr->creatures()->creature_at( proposal.step, hallucination_ ) : nullptr;
     if( occupant ) {
         had_occupant_ = true;
         occupant_ = occupant->get_safe_reference();
@@ -67,20 +67,21 @@ monster_movement_result monster_movement_plan::commit( const monster_movement_pr
         return monster_movement_result::stale;
     }
     consumed_ = true;
-    if( map_.get() != &here ||
-        &here != &( ( here.world() != nullptr && here.world()->active_map_context() != nullptr )
-                    ? here.world()->current_map()
-                    : g->runtime().current_map() ) ||
+    ccb::sim::WorldRuntime *const wr = here.world();
+    if( map_.get() != &here || wr == nullptr || wr->active_map_context() == nullptr ||
+        &here != &wr->current_map() ||
         origin_ != here.get_abs_sub() ||
-        turn_ != calendar::now( here.world() ) || proposal.step != proposal_.step ||
+        turn_ != calendar::now( wr ) || proposal.step != proposal_.step ||
         proposal.goal != proposal_.goal ||
         proposal.pacified != proposal_.pacified || proposal.can_open_doors != proposal_.can_open_doors ) {
         return monster_movement_result::stale;
     }
     Creature *observed = source_.get();
     monster *source = observed ? observed->as_monster() : nullptr;
-    creature_tracker &tracker = ( *( here.world() != nullptr &&
-                                     here.world()->creatures() != nullptr ? here.world()->creatures() : g->runtime().creatures() ) );
+    if( wr->creatures() == nullptr ) {
+        return monster_movement_result::stale;
+    }
+    creature_tracker &tracker = *wr->creatures();
     // Pin only on the owner. A Lua hook may remove an actor during an action;
     // removed actors cannot continue the fall-through sequence.
     // find pins the live registered actor at the captured position. No owner

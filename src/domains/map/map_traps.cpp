@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
@@ -67,9 +68,10 @@ void ccb::domains::maps::partial_con_remove( map &map_self,  const tripoint_bub_
     ccb::domains::maps::partial_con_remove_impl( map_self,  p );
     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
     map_self.set_draw_points_cache_dirty();
-    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
-    if( player_character.sees( map_self, p ) ) {
-        player_character.memorize_clear_decoration( map_self.get_abs( p ), "tr_" );
+    if( avatar *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr ) {
+        if( player_character->sees( map_self, p ) ) {
+            player_character->memorize_clear_decoration( map_self.get_abs( p ), "tr_" );
+        }
     }
 }
 
@@ -110,10 +112,12 @@ void ccb::domains::maps::partial_con_set( map &map_self,  const tripoint_bub_ms 
         con );
     if( !inserted.second ) {
         debugmsg( "set partial con on top of terrain which already has a partial con" );
-    } else if( inserted.first->second.uid <= 0 ) {
-        inserted.first->second.uid = g->assign_construction_uid();
-    } else {
-        g->observe_construction_uid( inserted.first->second.uid );
+    } else if( ccb::sim::WorldRuntime *const world = map_self.world() ) {
+        if( inserted.first->second.uid <= 0 ) {
+            inserted.first->second.uid = ccb::domains::game::assign_construction_uid( *world );
+        } else {
+            ccb::domains::game::observe_construction_uid( *world, inserted.first->second.uid );
+        }
     }
     map_self.set_draw_points_cache_dirty();
 }
@@ -141,9 +145,10 @@ void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
 
     ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
     set_draw_points_cache_dirty();
-    avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
-    if( player_character.sees( *this, p ) ) {
-        player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
+    if( avatar *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
+        if( player_character->sees( *this, p ) ) {
+            player_character->memorize_clear_decoration( get_abs( p ), "tr_" );
+        }
     }
     // If there was already a trap here, remove it.
     if( current_submap->get_trap( l ) != tr_null ) {
@@ -172,14 +177,15 @@ void map::remove_trap( const tripoint_bub_ms &p )
 
     trap_id tid = current_submap->get_trap( l );
     if( tid != tr_null ) {
-        if( g != nullptr && is_reality_bubble() ) {
+        if( world() != nullptr && is_reality_bubble() ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
             set_draw_points_cache_dirty();
-            avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
-            if( player_character.sees( *this,  p ) ) {
-                player_character.memorize_clear_decoration( get_abs( p ), "tr_" );
+            if( avatar *const player_character = world()->primary_avatar() ) {
+                if( player_character->sees( *this, p ) ) {
+                    player_character->memorize_clear_decoration( get_abs( p ), "tr_" );
+                }
+                ccb::domains::character::add_known_trap( *player_character, p, tr_null.obj() );
             }
-            ccb::domains::character::add_known_trap( player_character,  p, tr_null.obj() );
         }
 
         current_submap->set_trap( l, tr_null );
@@ -302,9 +308,10 @@ static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &tra
     }
 
     if( tr.has_flag( json_flag_AVATAR_ONLY ) &&
-        !( ( c.world() != nullptr && c.world()->controls() != nullptr ) ?
-           c.world()->controls()->controlled( c ) :
-           ( g != nullptr && &c == &g->runtime().u() ) ) ) {
+        !( c.world() != nullptr &&
+           ( c.world()->controls() != nullptr ?
+             c.world()->controls()->controlled( c ) :
+             c.world()->primary_avatar() == &c ) ) ) {
         return;
     }
 

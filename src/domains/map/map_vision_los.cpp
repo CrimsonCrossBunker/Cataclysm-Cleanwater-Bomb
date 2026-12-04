@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_boomered( "boomered" );
@@ -9,14 +10,17 @@ static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
 void map::update_visibility_cache( const int zlev )
 {
     CATA_PROFILE_SCOPE();
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    if( world() == nullptr || world()->primary_character() == nullptr ) {
+        return;
+    }
+    Character &player_character = world()->player();
     const tripoint_bub_ms pos = ccb::domains::maps::observer_position( *this,  player_character );
 
     const float vision_threshold = ccb::domains::character::get_vision_threshold( player_character, 
                                        get_cache_ref( pos.z() ).lm[pos.x()][pos.y()].max() );
     const int clairvoyance = ccb::domains::character::clairvoyance( player_character );
     const int unimpaired_range = player_character.unimpaired_range();
-    const int light_level = static_cast<int>( g->light_level( zlev ) );
+    const int light_level = static_cast<int>( ccb::domains::game::light_level( *world(), zlev ) );
     const bool sight_impaired = ccb::domains::character::sight_impaired( player_character );
     const bool boomered = player_character.has_effect( effect_boomered );
     // Perception can change before a render-driven map-cache rebuild.
@@ -79,15 +83,15 @@ void map::update_visibility_cache( const int zlev )
         rebuild_visibility_cache_grid( *this, get_cache( zlev ), zlev,
                                        cache_state_.visibility_variables_cache, field_submaps, sm_squares_seen );
 
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
-        for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
-            for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
-                if( sm_squares_seen[gridx][gridy] > 36 ) { // 25% of the submap is visible
-                    const tripoint sm( gridx, gridy, 0 );
-                    const tripoint_abs_sm abs_sm = map::abs_sub + sm;
-                    const tripoint_abs_omt abs_omt = project_to<coords::omt>( abs_sm );
-                    omb.set_seen( abs_omt, om_vision_level::full );
+        if( overmapbuffer *const omb = world()->overmaps() ) {
+            for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
+                for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
+                    if( sm_squares_seen[gridx][gridy] > 36 ) { // 25% of the submap is visible
+                        const tripoint sm( gridx, gridy, 0 );
+                        const tripoint_abs_sm abs_sm = map::abs_sub + sm;
+                        const tripoint_abs_omt abs_omt = project_to<coords::omt>( abs_sm );
+                        omb->set_seen( abs_omt, om_vision_level::full );
+                    }
                 }
             }
         }

@@ -323,6 +323,11 @@ void load_npc_companion_mission( npc &who, const JsonObject &data,
 
 void npc::load( const JsonObject &data )
 {
+    if( world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( world() );
+    } else if( world() == nullptr && data.world() != nullptr ) {
+        bind_world( data.world() );
+    }
     Character::load( data );
     load_npc_positions( *this, data );
 

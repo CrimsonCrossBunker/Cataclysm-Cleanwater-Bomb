@@ -11,6 +11,7 @@
 #include <translation.h>
 #include <units.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -122,6 +123,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "game.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_pet( "pet" );
@@ -152,9 +154,17 @@ void place_monster_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
         const tripoint_bub_ms & ) const
 {
-    if( !here || !here->is_reality_bubble() ) { // Because of the g usage below
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    if( !here || !here->is_reality_bubble() ) { // Because of the map usage below
         debugmsg( "Not supported for maps other than the reality bubble" );
         return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world =
+        p->world() != nullptr ? p->world() : here->world();
+    if( world == nullptr ) {
+        throw std::logic_error( "place_monster_iuse::use requires active world runtime" );
     }
 
     if( it.ammo_remaining( ) < need_charges ) {
@@ -164,28 +174,26 @@ std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
 
     shared_ptr_fast<monster> newmon_ptr = make_shared_fast<monster>( mtypeid );
     monster &newmon = *newmon_ptr;
-    newmon.bind_world( here->world() );
+    newmon.bind_world( world );
     newmon.init_from_item( it );
     if( place_randomly ) {
         // place_critter_around returns the same pointer as its parameter (or null)
-        if( !g->place_critter_around( newmon_ptr, p->pos_bub( *here ), 1 ) ) {
+        if( !ccb::domains::game::place_critter_around( *world, newmon_ptr, p->pos_bub( *here ), 1 ) ) {
             p->add_msg_if_player( m_info, _( "There is no adjacent square to release the %s in!" ),
                                   newmon.name() );
             return std::nullopt;
         }
     } else {
         const std::string query = string_format( _( "Place the %s where?" ), newmon.name() );
-        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-            ccb::protocol::ChoiceSpec::target_coord( "iuse_actor::place_monster", query ) );
+        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+            world, ccb::protocol::ChoiceSpec::target_coord( "iuse_actor::place_monster", query ) );
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
         const tripoint_bub_ms place_pos = here->get_bub( tripoint_abs_ms(
             pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
         // place_critter_at returns the same pointer as its parameter (or null)
-        if( !g->place_critter_at( newmon_ptr, place_pos ) ) {
+        if( !ccb::domains::game::place_critter_at( *world, newmon_ptr, place_pos ) ) {
             p->add_msg_if_player( m_info, _( "You can't place a %s there." ), newmon.name() );
             return std::nullopt;
         }
@@ -261,12 +269,18 @@ void place_npc_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
                                         const tripoint_bub_ms & ) const
 {
+    if( p == nullptr || here == nullptr ) {
+        return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world =
+        p->world() != nullptr ? p->world() : here->world();
+    if( world == nullptr || world->creatures() == nullptr ) {
+        throw std::logic_error( "place_npc_iuse::use requires active world creatures" );
+    }
     tripoint_bub_ms npc_origin = p->pos_bub( *here );
     if( !place_randomly ) {
-        const ccb::protocol::ChoiceAnswer *const npc_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-            ccb::protocol::ChoiceSpec::target_coord(
+        const ccb::protocol::ChoiceAnswer *const npc_ans = ccb::sim::ChoiceSession::query_active(
+            world, ccb::protocol::ChoiceSpec::target_coord(
                 "iuse_actor::place_npc", _( "Place NPC where?" ) ) );
         if( npc_ans && !npc_ans->cancelled && npc_ans->target_coord ) {
             npc_origin = here->get_bub( tripoint_abs_ms(
@@ -276,12 +290,9 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
     const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin, place_randomly ? radius : 0 );
 
     const std::optional<tripoint_bub_ms> target_pos =
-        random_point( ( p != nullptr ? p->world() : nullptr ),  target_range, [here,
-    p]( const tripoint_bub_ms & t ) {
+        random_point( world, target_range, [here, world]( const tripoint_bub_ms &t ) {
         return here->passable_through( t ) &&
-               !( *( p->world() != nullptr &&
-                     p->world()->creatures() != nullptr ? p->world()->creatures() :
-                     g->runtime().creatures() ) ).creature_at( t );
+               !world->creatures()->creature_at( t );
     } );
 
     if( !target_pos.has_value() ) {
@@ -354,12 +365,14 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return ret_val<tripoint_bub_ms>::make_failure( pos );
     }
+    ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( here != nullptr ? here->world() : nullptr );
     tripoint_bub_ms pnt( pos );
     if( pos == p->pos_bub( *here ) ) {
-        const ccb::protocol::ChoiceAnswer *const dep_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-            ccb::protocol::ChoiceSpec::target_coord(
+        const ccb::protocol::ChoiceAnswer *const dep_ans = ccb::sim::ChoiceSession::query_active(
+            world, ccb::protocol::ChoiceSpec::target_coord(
                 "iuse_actor::deploy_furn", _( "Deploy where?" ) ) );
         if( dep_ans && !dep_ans->cancelled && dep_ans->target_coord ) {
             pnt = here->get_bub( tripoint_abs_ms(
@@ -386,10 +399,8 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         const std::string prompt_msg = string_format(
                                            _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
                                            it.tname(), height );
-        const ccb::protocol::ChoiceAnswer *const height_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::deploy_furn_height", prompt_msg ) );
+        const ccb::protocol::ChoiceAnswer *const height_ans = ccb::sim::ChoiceSession::query_active(
+            world, ccb::protocol::ChoiceSpec::confirm( "iuse_actor::deploy_furn_height", prompt_msg ) );
         if( !height_ans || height_ans->cancelled || !height_ans->confirmed ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }
@@ -429,9 +440,10 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         // Check that there is no liquid on the floor.
         // If there is, it needs to be mopped dry with a mop.
         if( ccb::domains::maps::terrain_moppable( *( here ),  pnt ) ) {
-            if( ( ( p != nullptr && p->world() != nullptr ) ? p->world()->u() : ( ( here != nullptr &&
-                    here->world() != nullptr ) ? here->world()->u() :
-                    g->runtime().u() ) ).crafting_inventory().has_quality( qual_MOP ) ) {
+            if( world == nullptr ) {
+                throw std::logic_error( "deploy_furn_check requires active world runtime" );
+            }
+            if( world->u().crafting_inventory().has_quality( qual_MOP ) ) {
                 ccb::domains::maps::mop_spills( *( here ),  pnt );
                 p->add_msg_if_player( m_info, _( "You mopped up the spill with a nearby mop when deploying a %s." ),
                                       it.tname() );
@@ -535,19 +547,18 @@ void reveal_map_actor::load( const JsonObject &obj, const std::string & )
     optional( obj, false, "atlas_jurisdiction", atlas_jurisdiction );
 }
 
-void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
+void reveal_map_actor::reveal_targets( Character &you, const tripoint_abs_omt &center,
                                        const std::pair<std::string, ot_match_type> &target,
                                        int reveal_distance ) const
 {
-    Character &you = g->runtime().u();
-    overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
-                         ? *you.world()->overmaps()
-                         : *g->runtime().overmaps();
+    if( you.world() == nullptr || you.world()->overmaps() == nullptr ) {
+        throw std::logic_error( "reveal_map_actor::reveal_targets requires active overmaps" );
+    }
+    overmapbuffer &omb = *you.world()->overmaps();
     const auto places = omb.find_all( center, target.first, radius, false,
                                       target.second );
     for( const tripoint_abs_omt &place : places ) {
         if( omb.seen( place ) != om_vision_level::full ) {
-            // Should be replaced with the character using the item passed as an argument if NPCs ever learn to use maps
             you.progression().map_revealed_omts.emplace( place );
         }
         omb.reveal( place, reveal_distance );
@@ -557,6 +568,9 @@ void reveal_map_actor::reveal_targets( const tripoint_abs_omt &center,
 std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
         const tripoint_bub_ms & ) const
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     if( ccb::domains::items::already_used_by_player( it,  *p ) ) {
         p->add_msg_if_player( _( "There isn't anything new on the %s." ), it.tname() );
         return std::nullopt;
@@ -583,11 +597,12 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
     const tripoint_abs_ms map_pos_ms = it.get_var( "spawn_location", tripoint_abs_ms::invalid );
     city_reference closest_city = city_reference::invalid;
     if( !map_pos_ms.is_invalid() ) {
+        if( p->world() == nullptr || p->world()->overmaps() == nullptr ) {
+            throw std::logic_error( "reveal_map_actor::use requires active overmaps" );
+        }
         const tripoint_abs_omt map_pos_omt = project_to<coords::omt>( map_pos_ms );
         const tripoint_abs_sm map_pos = project_to<coords::sm>( map_pos_omt );
-        overmapbuffer &omb = ( p && p->world() && p->world()->overmaps() )
-                             ? *p->world()->overmaps()
-                             : *g->runtime().overmaps();
+        overmapbuffer &omb = *p->world()->overmaps();
         closest_city = omb.closest_city( map_pos );
     }
     if( closest_city.city == nullptr ) {
@@ -601,7 +616,7 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
     p->progression().map_revealed_omts.clear();
     for( const auto &omt : omt_types ) {
         for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-            reveal_targets( tripoint_abs_omt( center.xy(), z ), omt, 0 );
+            reveal_targets( *p, tripoint_abs_omt( center.xy(), z ), omt, 0 );
         }
     }
 

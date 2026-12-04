@@ -25,6 +25,7 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -327,8 +328,9 @@ void Character::toggle_trait( const trait_id &trait_, const std::string &var_ )
     if( not_found_in_mutations ) {
         set_mutation( trait, trait->variant( var_ ) );
     } else {
-        ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::loses_mutation>
-        ( getID(), trait );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::loses_mutation>( getID(), trait );
+        }
         unset_mutation( trait );
     }
 }
@@ -590,9 +592,7 @@ void ccb::domains::character::recalculate_size( Character &char_self )
 
 void ccb::domains::character::mutation_effect( Character &char_self,  const trait_id &mut, const bool worn_destroyed_override )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    map &here = char_self.active_map();
 
     if( mut.obj().vanity ) {
         return;
@@ -864,8 +864,10 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
                                        Character::trait_data &tdata )
 {
     tdata.powered = false;
-    overmapbuffer &omb = ( char_self.world() && char_self.world()->overmaps() ) ?
-                         *char_self.world()->overmaps() : *g->runtime().overmaps();
+    if( char_self.world() == nullptr || char_self.world()->overmaps() == nullptr ) {
+        return;
+    }
+    overmapbuffer &omb = *char_self.world()->overmaps();
     if( !omb.ter( char_self.pos_abs_omt() ).obj().is_wooded() ) {
         char_self.add_msg_if_player( m_info, _( "You can only do that in a wooded area." ) );
         return;
@@ -928,7 +930,10 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
         char_self.invoke_item( &burrowing_item );
         // handled when the activity finishes
     } else if( mut == trait_SLIMESPAWNER ) {
-        monster *const slime = g->place_critter_around( mon_player_blob, char_self.pos_bub(), 1 );
+        monster *const slime = char_self.world() != nullptr
+                               ? ccb::domains::game::place_critter_around( *char_self.world(), mon_player_blob,
+                                       char_self.pos_bub(), 1 )
+                               : nullptr;
         if( !slime ) {
             // Oops, no room to divide!
             char_self.add_msg_if_player( m_bad, _( "You focus, but are too hemmed in to birth a new slime microbian!" ) );
@@ -976,9 +981,7 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
 
 void ccb::domains::character::activate_cached_mutation( Character &char_self,  const trait_id &mut )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    map &here = char_self.active_map();
 
     const mutation_branch &mdata = mut.obj();
     Character::trait_data &initial = char_self.body_state().cached_mutations[mut];
@@ -1342,9 +1345,8 @@ void Character::mutate( const int &true_random_chance, bool use_vitamins )
     weighted_int_list<mutation_category_id> cat_list =
         ccb::domains::character::get_vitamin_weighted_categories( *this );
 
-    bool select_mutation = this == &( world() != nullptr ? *world() : g->runtime() ).player() &&
-                           ( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SHOW_MUTATION_SELECTOR" ) ||
+    bool select_mutation = world() != nullptr && this == &world()->player() &&
+                           ( options_manager::get_option<bool>( world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
                              calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
 
     bool allow_good = false;
@@ -1469,9 +1471,8 @@ void Character::mutate_category( const mutation_category_id &cat, const bool use
         return;
     }
 
-    bool select_mutation = this == &( world() != nullptr ? *world() : g->runtime() ).player() &&
-                           ( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SHOW_MUTATION_SELECTOR" ) ||
+    bool select_mutation = world() != nullptr && this == &world()->player() &&
+                           ( options_manager::get_option<bool>( world()->options(), "SHOW_MUTATION_SELECTOR" ) ||
                              calculate_by_enchantment( 0, enchant_vals::mod::MUT_ADDITIONAL_OPTIONS ) >= 1 );
 
     bool allow_good = false;
@@ -1695,8 +1696,8 @@ bool ccb::domains::character::mutation_selector( Character &char_self,  const st
         enchant_vals::mod::MUT_ADDITIONAL_OPTIONS );
     int traits_size = traits.size();
 
-    if( !options_manager::get_option<bool>( ( char_self.world() != nullptr ?
-            char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+    if( !options_manager::get_option<bool>( char_self.world() != nullptr ?
+                                            char_self.world()->options() : nullptr,
                                             "SHOW_MUTATION_SELECTOR" ) && additional_options >= 1 &&
         additional_options < traits_size ) {
         traits = select_additional_mutation_window( char_self, cat, traits, additional_options );
@@ -2003,11 +2004,11 @@ void apply_mutation_prereq_replacements(
         else {
             do_interrupt = false;
         }
-        ( ch.world() != nullptr ? ch.world() :
-          &g->runtime() )->events()->send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id,
-                  mdata.id );
-        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::loses_mutation>
-        ( ch.getID(), replace_mdata.id );
+        if( ch.world() != nullptr && ch.world()->events() != nullptr ) {
+            ch.world()->events()->send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id,
+                    mdata.id );
+            ch.world()->events()->send<event_type::loses_mutation>( ch.getID(), replace_mdata.id );
+        }
         ch.unset_mutation( replacing );
         mutation_replaced = true;
     }
@@ -2047,11 +2048,11 @@ void apply_mutation_prereq_replacements(
         else {
             do_interrupt = false;
         }
-        ( ch.world() != nullptr ? ch.world() :
-          &g->runtime() )->events()->send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id,
-                  mdata.id );
-        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::loses_mutation>
-        ( ch.getID(), replace_mdata.id );
+        if( ch.world() != nullptr && ch.world()->events() != nullptr ) {
+            ch.world()->events()->send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id,
+                    mdata.id );
+            ch.world()->events()->send<event_type::loses_mutation>( ch.getID(), replace_mdata.id );
+        }
         ch.unset_mutation( replacing2 );
         mutation_replaced = true;
     }
@@ -2086,11 +2087,11 @@ void apply_mutation_cancel_and_gain_messages(
                                       _( "<npcname> loses their innate %1$s trait!" ),
                                       lost_name );
         }
-        ( ch.world() != nullptr ? ch.world() :
-          &g->runtime() )->events()->send<event_type::evolves_mutation>( ch.getID(), cancel_mdata.id,
-                  mdata.id );
-        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::loses_mutation>
-        ( ch.getID(), cancel_mdata.id );
+        if( ch.world() != nullptr && ch.world()->events() != nullptr ) {
+            ch.world()->events()->send<event_type::evolves_mutation>( ch.getID(), cancel_mdata.id,
+                    mdata.id );
+            ch.world()->events()->send<event_type::loses_mutation>( ch.getID(), cancel_mdata.id );
+        }
         ch.unset_mutation( i );
         mutation_replaced = true;
     }
@@ -2112,8 +2113,9 @@ void apply_mutation_cancel_and_gain_messages(
                                       gained_name );
             do_interrupt = true;
         }
-        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::gains_mutation>
-        ( ch.getID(), mdata.id );
+        if( ch.world() != nullptr && ch.world()->events() != nullptr ) {
+            ch.world()->events()->send<event_type::gains_mutation>( ch.getID(), mdata.id );
+        }
     }
 }
 
@@ -2227,9 +2229,10 @@ bool Character::mutate_towards( const trait_id &mut, const mutation_category_id 
     if( !mdata.dummy ) {
         set_mutation( mut, chosen_var );
     }
-    if( do_interrupt && uistate.distraction_mutation &&
-        this == &( world() != nullptr ? *world() : g->runtime() ).player() ) {
-        g->cancel_activity_or_ignore_query( distraction_type::mutation, _( "You mutate!" ) );
+    if( do_interrupt && uistate.distraction_mutation && world() != nullptr &&
+        this == &world()->player() ) {
+        ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::mutation,
+                _( "You mutate!" ) );
     }
 
     ccb::domains::character::calc_mutation_levels( *this );
@@ -2480,8 +2483,9 @@ void ccb::domains::character::remove_mutation( Character &char_self,  const trai
     }
 
     // This should revert back to a removed base trait rather than simply removing the mutation
-    ( char_self.world() != nullptr ? char_self.world() :
-      &g->runtime() )->events()->send<event_type::loses_mutation>( char_self.getID(), mut );
+    if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+        char_self.world()->events()->send<event_type::loses_mutation>( char_self.getID(), mut );
+    }
     char_self.unset_mutation( mut );
 
     bool mutation_replaced = false;
@@ -2516,9 +2520,10 @@ void ccb::domains::character::remove_mutation( Character &char_self,  const trai
                                              lost_name );
         }
     }
-    if( !silent && uistate.distraction_mutation &&
-        &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() ) {
-        g->cancel_activity_or_ignore_query( distraction_type::mutation, _( "You mutate!" ) );
+    if( !silent && uistate.distraction_mutation && char_self.world() != nullptr &&
+        &char_self == &char_self.world()->player() ) {
+        ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
+                distraction_type::mutation, _( "You mutate!" ) );
     }
 
     ccb::domains::character::calc_mutation_levels( char_self );
@@ -2611,14 +2616,16 @@ void ccb::domains::character::cross_threshold( Character &char_self,  const muta
                        _( "Something strains mightily for a moment… and then… you're… FREE!" ) );
     // Thresholds can cancel unpurifiable traits
     for( const trait_id &canceled : thrdata.cancels ) {
-        ( char_self.world() != nullptr ? char_self.world() :
-          &g->runtime() )->events()->send<event_type::loses_mutation>( char_self.getID(), canceled );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::loses_mutation>( char_self.getID(), canceled );
+        }
         char_self.unset_mutation( canceled );
     }
     char_self.set_mutation( mutation_thresh );
-    ( char_self.world() != nullptr ? char_self.world() :
-      &g->runtime() )->events()->send<event_type::crosses_mutation_threshold>( char_self.getID(),
-              m_category.id );
+    if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+        char_self.world()->events()->send<event_type::crosses_mutation_threshold>( char_self.getID(),
+                m_category.id );
+    }
 }
 
 static void fail_mutation_wounds( Character &guy, const bionic_id &bio, bool catastrophic )
@@ -2741,8 +2748,9 @@ void ccb::domains::character::give_all_mutations( Character &char_self,  const m
 void ccb::domains::character::unset_all_mutations( Character &char_self )
 {
     for( const trait_id &mut : char_self.get_mutations( true, true ) ) {
-        ( char_self.world() != nullptr ? char_self.world() :
-          &g->runtime() )->events()->send<event_type::loses_mutation>( char_self.getID(), mut );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::loses_mutation>( char_self.getID(), mut );
+        }
         char_self.unset_mutation( mut );
     }
 }

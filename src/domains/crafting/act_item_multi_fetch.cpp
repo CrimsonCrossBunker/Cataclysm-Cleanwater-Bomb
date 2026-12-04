@@ -226,15 +226,17 @@ fetch_required_activity_actor::requirements_map( Character &you,
     std::vector<std::vector<item_comp>> req_comps = things_to_fetch.get_components();
     std::vector<std::vector<tool_comp>> tool_comps = things_to_fetch.get_tools();
     std::vector<std::vector<quality_requirement>> quality_comps = things_to_fetch.get_qualities();
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return requirement_map;
+    }
+    zone_manager &mgr = *you.world()->zones();
     const bool pickup_task = activity_to_restore->fetch_items_to_zone();
 
     std::vector<fetch_entry> final_map;
     std::vector<tripoint_bub_ms> loot_spots;
     std::vector<tripoint_bub_ms> already_there_spots;
     std::vector<tripoint_bub_ms> combined_spots;
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.world()->current_map();
     const tripoint_bub_ms &src_loc = here.get_bub( fetch_for_activity_position );
     for( const tripoint_bub_ms &elem : here.points_in_radius( src_loc, pickup_range - 1 ) ) {
         already_there_spots.push_back( elem );
@@ -322,9 +324,11 @@ bool fetch_required_activity_actor::fetch_activity(
     if( !fetch_activity_valid( you ) ) {
         return false;
     }
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
     const activity_id fetch_for_activity = you.mind().backlog.front().id();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.world()->current_map();
     if( !here.can_put_items_ter_furn( here.get_bub( fetched_item_destination ) ) ) {
         return false;
     }
@@ -393,8 +397,7 @@ bool fetch_required_activity_actor::fetch_activity(
                     }
                     activity_helpers::mark_activity_item( it, you );
                     activity_helpers::reserve_activity_item( you, you.i_add( it ) );
-                    if( !( you.world() != nullptr ? &you == &you.world()->player() :
-                           ( g != nullptr && &you == &g->runtime().player() ) ) ) {
+                    if( !( you.world() != nullptr && &you == you.world()->primary_character() ) ) {
                         if( pickup_count == 1 ) {
                             const std::string item_name = it.tname();
                             ccb::sim::messages::push( you.world(),  _( "%1$s picks up a %2$s." ), you.disp_name(), item_name );

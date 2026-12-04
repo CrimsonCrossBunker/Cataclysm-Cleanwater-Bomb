@@ -46,8 +46,8 @@
 #include "type_id.h"
 #include "units.h"
 
-#include "game.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "scripting/lua_platform/activities/activities_internal.h"
 
 namespace cata::lua_platform::activities_detail
@@ -64,7 +64,7 @@ Character *resolve_retained_character(
     if( ch == nullptr ) {
         return nullptr;
     }
-    lifetime = retain_activity_target( *ch );
+    lifetime = retain_activity_target( rt.world_runtime(), *ch );
     if( !lifetime ) {
         error = game_handle_error{
             "inactive_character", "The activity target is not owned by the active game"
@@ -75,12 +75,9 @@ Character *resolve_retained_character(
 }
 
 item *resolve_map_pickup_item(
-    const game_handle &item_handle,
-    const std::int64_t quantity,
-    const game_handle_runtime &runtime,
-    const std::size_t world,
-    tripoint_abs_ms &out_absolute,
-    std::optional<game_handle_error> &error )
+    const game_handle &item_handle, const std::int64_t quantity,
+    const game_handle_runtime &runtime, const std::size_t world,
+    map *&out_map, tripoint_abs_ms &out_absolute, std::optional<game_handle_error> &error )
 {
     const native_handle_result<item> resolved =
         item_handle.resolve_item( runtime, world );
@@ -96,38 +93,35 @@ item *resolve_map_pickup_item(
         };
         return nullptr;
     }
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = runtime.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        error = game_handle_error{ "unavailable", "No active game map is available" };
+        return nullptr;
+    }
+    map &here = rt->current_map();
     const tripoint_abs_ms absolute( locator.x, locator.y, locator.z );
     if( !here.inbounds( absolute ) ) {
-        error = game_handle_error{
-            "out_of_bounds",
-            "The pickup item is outside the active map"
-        };
+        error = game_handle_error{ "out_of_bounds", "The pickup item is outside the active map" };
         return nullptr;
     }
     map_stack stack = here.i_at( here.get_bub( absolute ) );
-    const auto found = std::find_if(
-                           stack.begin(), stack.end(),
-    [&resolved]( item & candidate ) {
+    const auto found = std::find_if( stack.begin(), stack.end(), [&resolved]( item & candidate ) {
         return &candidate == resolved.value;
     } );
     if( found == stack.end() ) {
         error = game_handle_error{
-            "wrong_location",
-            "The referenced item is no longer at its map position"
+            "wrong_location", "The referenced item is no longer at its map position"
         };
         return nullptr;
     }
-    const std::int64_t available =
-        found->count_by_charges() ? found->charges : 1;
-    if( quantity > available ||
-        ( !found->count_by_charges() && quantity != 1 ) ) {
+    const std::int64_t available = found->count_by_charges() ? found->charges : 1;
+    if( quantity > available || ( !found->count_by_charges() && quantity != 1 ) ) {
         error = game_handle_error{
-            "insufficient_quantity",
-            "The requested pickup quantity is unavailable"
+            "insufficient_quantity", "The requested pickup quantity is unavailable"
         };
         return nullptr;
     }
+    out_map = &here;
     out_absolute = absolute;
     return &*found;
 }
@@ -140,16 +134,12 @@ void install_pickup_item_api(
 {
     activities.set_function(
         "pickup_item",
-        [require_write, current_runtime_generation,
-         current_world_generation](
-            sol::this_state lua,
-            const game_handle & character_handle,
-            const game_handle & item_handle,
-            const std::int64_t quantity,
+        [require_write, current_runtime_generation, current_world_generation](
+            sol::this_state lua, const game_handle & character_handle,
+            const game_handle & item_handle, const std::int64_t quantity,
     const sol::optional<bool> &autopickup ) {
         require_write();
-        if( quantity <= 0 ||
-            quantity > std::numeric_limits<int>::max() ) {
+        if( quantity <= 0 || quantity > std::numeric_limits<int>::max() ) {
             throw std::invalid_argument(
                 "services.activities.pickup_item quantity is outside native bounds" );
         }
@@ -163,13 +153,14 @@ void install_pickup_item_api(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
+        map *here = nullptr;
         tripoint_abs_ms absolute;
         item *found = resolve_map_pickup_item(
-                          item_handle, quantity, runtime, world, absolute, error );
+                          item_handle, quantity, runtime, world, here, absolute, error );
         if( found == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const std::vector<item_location> targets = { item_location( map_cursor( absolute ), found ) };
+        const std::vector<item_location> targets = { item_location( map_cursor( *here, absolute ), found ) };
         const std::vector<int> quantities = { static_cast<int>( quantity ) };
         const std::int64_t item_uid = found->uid().get_value();
         retire_item_handle_identity( *found );
@@ -222,9 +213,15 @@ void install_pickup_at_api(
             return make_game_error_result( state, *error );
         }
         const tripoint_abs_ms target_abs( target.to_native() );
-        map &here = ( character->world() != nullptr &&
-                      character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                    g->runtime().current_map();
+        ccb::sim::WorldRuntime *const rt =
+            character->world() != nullptr ? character->world() :
+            current_runtime_generation().world_runtime();
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            return make_game_error_result( state, {
+                "unavailable", "No active game map is available"
+            } );
+        }
+        map &here = rt->current_map();
         const tripoint_bub_ms target_local = here.get_bub( target_abs );
         Pickup::pick_info info( options.extra_moves_per_item, options.max_volume, options.max_mass );
         const drop_locations selected = pickup_selector( { target_local }, info );
@@ -317,7 +314,7 @@ std::optional<game_handle_error> assign_training_to_trainees(
             return error;
         }
         const shared_ptr_fast<Character> trainee_lifetime =
-            retain_activity_target( *trainee );
+            retain_activity_target( current_runtime_generation().world_runtime(), *trainee );
         if( !trainee_lifetime ) {
             return game_handle_error{
                 "inactive_character",
@@ -420,7 +417,7 @@ void install_start_training_api(
             return make_game_error_result( state, *error );
         }
         const shared_ptr_fast<Character> teacher_lifetime =
-            retain_activity_target( *teacher );
+            retain_activity_target( runtime.world_runtime(), *teacher );
         if( !teacher_lifetime ) {
             return make_game_error_result( state, {
                 "inactive_character",
@@ -503,7 +500,7 @@ void install_wait_and_practice_apis(
             return make_game_error_result( state, *error );
         }
         const shared_ptr_fast<Character> character_lifetime =
-            retain_activity_target( *character );
+            retain_activity_target( current_runtime_generation().world_runtime(), *character );
         if( !character_lifetime ) {
             return make_game_error_result( state, {
                 "inactive_character",
@@ -555,7 +552,7 @@ void install_wait_and_practice_apis(
             return make_game_error_result( state, *error );
         }
         const shared_ptr_fast<Character> character_lifetime =
-            retain_activity_target( *character );
+            retain_activity_target( current_runtime_generation().world_runtime(), *character );
         if( !character_lifetime ) {
             return make_game_error_result( state, {
                 "inactive_character",
@@ -726,32 +723,43 @@ void install_backlog_and_cancel_apis(
     } );
 }
 
-void install_interruption_apis( sol::table &activities, const std::function<void()> &require_write )
+void install_interruption_apis(
+    sol::table &activities,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<void()> &require_write )
 {
-    activities.set_function( "offer_interruption", [require_write]( const std::string & reason ) {
+    activities.set_function(
+        "offer_interruption",
+    [current_runtime_generation, require_write]( const std::string & reason ) {
         require_write();
         if( reason.size() > maximum_interruption_message_bytes ||
             reason.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
                 "services.activities.offer_interruption reason exceeds its native string limit" );
         }
-        if( g == nullptr ) {
+        ccb::sim::WorldRuntime *const rt = current_runtime_generation().world_runtime();
+        if( rt == nullptr || rt->sim_ops() == nullptr ) {
             throw std::runtime_error( "services.activities.offer_interruption requires an active game" );
         }
-        return g->cancel_activity_or_ignore_query( distraction_type::eoc, reason );
+        return rt->sim_ops()->cancel_activity_or_ignore_query(
+                   static_cast<int>( distraction_type::eoc ), reason );
     } );
-    activities.set_function( "offer_portal_storm_interruption", [require_write]( const std::string & message ) {
+    activities.set_function(
+        "offer_portal_storm_interruption",
+    [current_runtime_generation, require_write]( const std::string & message ) {
         require_write();
         if( message.empty() || message.size() > maximum_interruption_message_bytes ||
             message.find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument(
                 "services.activities.offer_portal_storm_interruption message exceeds its native string limit" );
         }
-        if( g == nullptr ) {
+        ccb::sim::WorldRuntime *const rt = current_runtime_generation().world_runtime();
+        if( rt == nullptr || rt->sim_ops() == nullptr ) {
             throw std::runtime_error(
                 "services.activities.offer_portal_storm_interruption requires an active game" );
         }
-        return g->portal_storm_query( distraction_type::portal_storm_popup, message );
+        return rt->sim_ops()->portal_storm_query(
+                   static_cast<int>( distraction_type::portal_storm_popup ), message );
     } );
 }
 
@@ -780,7 +788,7 @@ void install_activity_api_extended(
         activities, current_runtime_generation, current_world_generation, require_write );
     install_backlog_and_cancel_apis(
         activities, current_runtime_generation, current_world_generation, require_write );
-    install_interruption_apis( activities, require_write );
+    install_interruption_apis( activities, current_runtime_generation, require_write );
 }
 
 } // namespace cata::lua_platform::activities_detail

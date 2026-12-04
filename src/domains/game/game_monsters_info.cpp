@@ -139,10 +139,9 @@ void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character
 }
 Creature *game::is_hostile_nearby()
 {
-    int distance = ( options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
+    int distance = ( options_manager::get_option<int>( runtime().options(),
         "SAFEMODEPROXIMITY" ) <= 0 ) ? MAX_VIEW_DISTANCE :
-                   options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-                       "SAFEMODEPROXIMITY" );
+                   options_manager::get_option<int>( runtime().options(), "SAFEMODEPROXIMITY" );
     return is_hostile_within( distance );
 }
 
@@ -181,8 +180,7 @@ field_entry *game::is_in_dangerous_field()
     for( std::pair<const field_type_id, field_entry> &field : here.field_at(
              sim_world().u.pos_bub() ) ) {
         if( field.first.obj().has_acid &&
-            !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                                "ACID_DANGER_WARNING" ) ) {
+            !options_manager::get_option<bool>( runtime().options(), "ACID_DANGER_WARNING" ) ) {
             continue;
         }
         if( sim_world().u.is_dangerous_field( field.second ) ) {
@@ -453,13 +451,12 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
             gm.set_safe_mode( SAFE_MODE_STOP );
         }
     } else if( calendar::now( gm.runtime() ) > previous_turn &&
-               options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                       "AUTOSAFEMODE" ) &&
+               options_manager::get_option<bool>( gm.runtime().options(), "AUTOSAFEMODE" ) &&
                newseen == 0 ) { // Auto safe mode, but only if it's a new turn
         world.turnssincelastmon += calendar::now( gm.runtime() ) - previous_turn;
         time_duration auto_safe_mode =
-            time_duration::from_turns( options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
-                nullptr,  "AUTOSAFEMODETURNS" ) );
+            time_duration::from_turns( options_manager::get_option<int>( gm.runtime().options(),
+                "AUTOSAFEMODETURNS" ) );
         if( world.turnssincelastmon >= auto_safe_mode && world.safe_mode == SAFE_MODE_OFF ) {
             gm.set_safe_mode( SAFE_MODE_ON );
             ccb::sim::messages::push( &gm.runtime(),  m_info, _( "Safe mode ON!" ) );
@@ -479,8 +476,8 @@ void game::mon_info_update( )
     const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
     int newseen = 0;
-    const int safe_proxy_dist = options_manager::get_option<int>( g != nullptr ? g->runtime().options()
-        : nullptr,  "SAFEMODEPROXIMITY" );
+    const int safe_proxy_dist = options_manager::get_option<int>( runtime().options(),
+        "SAFEMODEPROXIMITY" );
     const int iProxyDist = ( safe_proxy_dist <= 0 ) ? MAX_VIEW_DISTANCE :
                            safe_proxy_dist;
 
@@ -503,8 +500,8 @@ void game::mon_info_update( )
 
     static time_point previous_turn = calendar::turn_zero;
     const time_duration sm_ignored_turns =
-        time_duration::from_turns( options_manager::get_option<int>( g != nullptr ? g->runtime().options() :
-            nullptr,  "SAFEMODEIGNORETURNS" ) );
+        time_duration::from_turns( options_manager::get_option<int>( runtime().options(),
+            "SAFEMODEIGNORETURNS" ) );
 
     for( Creature *c : ccb::domains::character::get_visible_creatures( sim_world().u, MAPSIZE_X ) ) {
         const int index = mon_info_direction_index( view, c->pos_bub( here ) );
@@ -515,7 +512,8 @@ void game::mon_info_update( )
     apply_mon_info_safemode_alerts( *this, mon_visible, newseen, previous_turn );
 
 #ifdef MP_ENABLED
-    cata_mp::mp_log_safemode_check( newseen, sim_world().mostseen, static_cast<int>( sim_world().safe_mode ) );
+    cata_mp::mp_log_safemode_check( runtime(), newseen, sim_world().mostseen,
+                                    static_cast<int>( sim_world().safe_mode ) );
 #endif
 
     previous_turn = calendar::now( runtime() );

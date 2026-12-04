@@ -11,6 +11,7 @@
 #include <translation.h>
 #include <units.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -541,9 +542,10 @@ repair_item_actor::repair_type repair_item_actor::default_action( const Characte
 
 static bool damage_item( Character &pl, item_location &fix )
 {
-    map &here = ( pl.world() != nullptr && pl.world()->active_map_context() != nullptr )
-                ? pl.world()->current_map()
-                : g->runtime().current_map();
+    if( pl.world() == nullptr || pl.world()->active_map_context() == nullptr ) {
+        throw std::logic_error( "repair_item_actor::attempt_repair requires WorldRuntime map context" );
+    }
+    map &here = pl.world()->current_map();
 
     const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
     const bool destroyed = ccb::domains::items::inc_damage( *(fix) );

@@ -38,6 +38,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
@@ -46,10 +47,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -314,8 +312,7 @@ void player_hit_message( Character *attacker, const std::string &message,
     std::string sSCTmod;
     game_message_type gmtSCTcolor = m_good;
 
-    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
-                                    g->runtime().player() );
+    Character *const player_character = here.world() != nullptr ? here.world()->primary_character() : nullptr;
     if( dam <= 0 ) {
         if( !( attacker->world() != nullptr &&
                attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
@@ -332,7 +329,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         if( !( attacker->world() != nullptr &&
                attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
                    *attacker ) : attacker->has_native_player_control() ) &&
-            !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+            ( player_character == nullptr || !player_character->has_trait( trait_DEBUG_NIGHTVISION ) ) ) {
             //~ NPC hits something (critical)
             msg = string_format( _( "%s.  Critical!" ), message );
         } else if( technique && !wp_hit.empty() ) {
@@ -349,7 +346,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         if( !( attacker->world() != nullptr &&
                attacker->world()->controls() != nullptr ? attacker->world()->controls()->controlled(
                    *attacker ) : attacker->has_native_player_control() ) &&
-            !player_character.has_trait( trait_DEBUG_NIGHTVISION ) ) {
+            ( player_character == nullptr || !player_character->has_trait( trait_DEBUG_NIGHTVISION ) ) ) {
             //~ NPC hits something
             msg = string_format( _( "%s." ), message );
         } else if( technique && !wp_hit.empty() ) {
@@ -361,7 +358,7 @@ void player_hit_message( Character *attacker, const std::string &message,
         }
     }
 
-    if( dam > 0 && &*attacker == &player_character ) {
+    if( dam > 0 && &*attacker == player_character ) {
         //player hits monster melee
         SCT.add( t_pos.xy().raw(),
                  direction_from( point::zero, point( t_pos.x() - pos.x(), t_pos.y() - pos.y() ) ),
@@ -390,18 +387,21 @@ bool pl_sees( const Creature &cr )
 {
     const map &here = target_map( cr );
 
-    Character &u = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
-    return u.sees( here, cr ) || ccb::domains::character::sees_with_specials( u,  cr );
+    const Character *const u = here.world() != nullptr ? here.world()->primary_character() : nullptr;
+    return u != nullptr && ( u->sees( here, cr ) || ccb::domains::character::sees_with_specials( *u, cr ) );
 }
 
 // Whether player character knows vehicle's position and can roughly track it with the aim cursor
 bool pl_sees( const optional_vpart_position &ovp )
 {
-    Character &u = ( ( ovp &&
-                       ovp->vehicle().world() != nullptr ) ? ovp->vehicle().world()->player() : g->runtime().player() );
-    const map &here = target_map( u );
+    const Character *const u = ( ovp && ovp->vehicle().world() != nullptr ) ?
+                               ovp->vehicle().world()->primary_character() : nullptr;
+    if( u == nullptr ) {
+        return false;
+    }
+    const map &here = target_map( *u );
 
-    return u.sees( here, ovp.value().pos_bub( here ) );
+    return u->sees( here, ovp.value().pos_bub( here ) );
 }
 
 aim_type get_default_aim_type()
@@ -421,7 +421,8 @@ bool has_vehicle_control( avatar &player_character )
     if( vp && vp->vehicle().player_in_control( here, player_character ) ) {
         return true;
     }
-    return g->remoteveh() != nullptr;
+    return player_character.world() != nullptr &&
+           ccb::domains::game::remoteveh( *player_character.world() ) != nullptr;
 }
 
 bool is_host_ui_action( action_id act )
@@ -577,6 +578,11 @@ const std::vector<action_id> &actions_move_mode()
         ACTION_OPEN_MOVEMENT,
     };
     return modes;
+}
+
+user_turn::user_turn() // STEP3-LEGACY-WRAPPER
+    : user_turn( g != nullptr ? &g->runtime() : nullptr )
+{
 }
 
 } // namespace ccb::internal::combat_split

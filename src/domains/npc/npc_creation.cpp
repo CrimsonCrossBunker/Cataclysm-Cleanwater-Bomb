@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "domains/game/world_ops.h"
+#include "init.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -67,7 +69,12 @@ static void apply_npc_class_traits_and_abilities( npc &who )
 void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 {
     if( !getID().is_valid() ) {
-        ccb::domains::character::setID( *this, g->assign_npc_id() );
+        if( ccb::sim::WorldRuntime *const rt = world(); rt != nullptr ) {
+            ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *rt ) );
+        } else if( g != nullptr ) {
+            // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime
+            ccb::domains::character::setID( *this, g->assign_npc_id() );
+        }
     }
     if( type.is_null() || type == NC_NONE ) {
         Character::randomize( false );
@@ -157,14 +164,14 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 void npc::catchup_skills()
 {
     const int cataclysm_days = to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm );
-    const int level_cap = options_manager::get_option<int>( world() != nullptr ? world()->options() :
-        ( g != nullptr ? g->runtime().options() : nullptr ),  "EXTRA_NPC_SKILL_LEVEL_CAP" );
+    const options_manager *const opts = world() != nullptr && world()->options() != nullptr ?
+                                        world()->options() :
+                                        DynamicDataLoader::get_instance().options();
+    const int level_cap = options_manager::get_option<int>( opts, "EXTRA_NPC_SKILL_LEVEL_CAP" );
     const SkillLevelMap &skills_map = ccb::domains::character::get_all_skills( *this );
     // Exp actually multiplied by 100 in Character::practice
-    const int min_exp = options_manager::get_option<int>( world() != nullptr ? world()->options() :
-        ( g != nullptr ? g->runtime().options() : nullptr ),  "MIN_CATCHUP_EXP_PER_POST_CATA_DAY" );
-    const int max_exp = options_manager::get_option<int>( world() != nullptr ? world()->options() :
-        ( g != nullptr ? g->runtime().options() : nullptr ),  "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
+    const int min_exp = options_manager::get_option<int>( opts, "MIN_CATCHUP_EXP_PER_POST_CATA_DAY" );
+    const int max_exp = options_manager::get_option<int>( opts, "MAX_CATCHUP_EXP_PER_POST_CATA_DAY" );
 
     for( int i = 0; i < cataclysm_days; i++ ) {
         const int npc_exp_gained = ccb::sim::random::range( world(),  min_exp, max_exp );
@@ -247,7 +254,14 @@ void npc::set_fac( const faction_id &id )
     if( identity_.my_fac ) {
         identity_.my_fac->remove_member( getID() );
     }
-    identity_.my_fac = g->sim_world().faction_manager_ptr->get( id );
+    if( const ccb::sim::WorldRuntime *const rt = world(); rt != nullptr && rt->factions() != nullptr ) {
+        identity_.my_fac = rt->factions()->get( id );
+    } else if( g != nullptr ) {
+        // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime
+        identity_.my_fac = g->runtime().factions()->get( id );
+    } else {
+        identity_.my_fac = nullptr;
+    }
     if( identity_.my_fac ) {
         if( !is_fake() && !is_hallucination() ) {
             identity_.my_fac->add_to_membership( getID(), disp_name(), known_to_u );
@@ -274,7 +288,14 @@ faction_id npc::get_fac_id() const
 faction *npc::get_faction() const
 {
     if( !identity_.my_fac ) {
-        return g->sim_world().faction_manager_ptr->get( faction_no_faction );
+        if( const ccb::sim::WorldRuntime *const rt = world();
+            rt != nullptr && rt->factions() != nullptr ) {
+            return rt->factions()->get( faction_no_faction );
+        } else if( g != nullptr ) {
+            // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime (e.g. standard_npc)
+            return g->runtime().factions()->get( faction_no_faction );
+        }
+        return nullptr;
     }
     return identity_.my_fac;
 }

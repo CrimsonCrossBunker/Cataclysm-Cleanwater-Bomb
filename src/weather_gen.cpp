@@ -175,6 +175,7 @@ std::optional<regional_climate::normals> weather_generator::climate_at(
     return coordinates ? regional_climate::at( *coordinates ) : std::nullopt;
 }
 
+// WAVE2-CROSS-SHARD
 std::optional<regional_climate::coordinates> weather_generator::climate_location(
     const tripoint_abs_ms &location ) const
 {
@@ -189,9 +190,11 @@ std::optional<regional_climate::coordinates> weather_generator::climate_location
     if( !origin ) {
         return std::nullopt;
     }
-    const point_abs_ms anchor = ( g != nullptr &&
-                                  g->runtime().weather() != nullptr ) ? g->runtime().weather()->climate_origin.value_or(
-                                    point_abs_ms::zero ) : point_abs_ms::zero;
+    // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const point_abs_ms anchor = rt.weather() != nullptr ?
+                                rt.weather()->climate_origin.value_or( point_abs_ms::zero ) :
+                                point_abs_ms::zero;
     const double east = static_cast<double>( location.x() ) - anchor.x();
     const double north = static_cast<double>( anchor.y() ) - location.y();
     return regional_climate::offset_metres( *origin, east, north );
@@ -341,17 +344,19 @@ weather_type_id weather_generator::get_weather_conditions( const tripoint_abs_ms
     return wt;
 }
 
+// WAVE2-CROSS-SHARD
 weather_type_id weather_generator::get_weather_conditions( const w_point &w ) const
 {
     // We're being asked for the weather condition given a set of parameters (humidity, pressure, etc),
     // but the dialogue condition system which drives that logic has no way for us to provide them
     // directly; it can only reference the current game state. Until it's overhauled, we'll just hack
     // the current game state while checking the conditions.
-    const weather_manager &game_weather = *g->runtime().weather();
+    ccb::sim::WorldRuntime &rt = g->runtime();
+    const weather_manager &game_weather = *rt.weather();
     w_point original_weather_precise = *game_weather.weather_precise;
     *game_weather.weather_precise = w;
     weather_type_id current_conditions = WEATHER_CLEAR;
-    dialogue d( talker::create( g->runtime().u() ), nullptr );
+    dialogue d( talker::create( rt.u() ), nullptr );
     d.set_value( "weather_location", w.location );
 
     static const weather_type_id light_drizzle( "light_drizzle" );

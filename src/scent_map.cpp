@@ -86,7 +86,9 @@ void scent_map::set_unsafe( const tripoint_bub_ms &p, int value, const scenttype
 }
 int scent_map::get_unsafe( const tripoint_bub_ms &p ) const
 {
-    return grscent[p.x()][p.y()] - std::abs( g->runtime().current_map().get_abs_sub().z() - p.z() );
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return grscent[p.x()][p.y()] - std::abs( wr->current_map().get_abs_sub().z() - p.z() );
 }
 
 scenttype_id scent_map::get_type() const
@@ -105,7 +107,9 @@ scenttype_id scent_map::get_type( const tripoint_bub_ms &p ) const
 
 bool scent_map::inbounds( const tripoint_bub_ms &p ) const
 {
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     // HACK: This weird long check here is a hack around the fact that scentmap is 2D
     // A z-level can access scentmap if it is within SCENT_MAP_Z_REACH flying z-level move from player's z-level

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "creature.h"
+#include "creature_tracker.h"
 #include "event_bus.h"
 #include "game.h"
 #include "game_constants.h"
@@ -53,18 +54,23 @@ game_message_type severity_to_msg_type( ccb::sim::MessageSeverity severity )
     }
 }
 
-std::string resolve_entity_display_name( const ccb::protocol::entity_ref ref )
+std::string resolve_entity_display_name( const ccb::sim::WorldRuntime &rt,
+        const ccb::protocol::entity_ref ref )
 {
     const std::optional<int> char_id = ref.as_character_id();
-    if( !g || !char_id ) {
+    if( !char_id ) {
         return {};
     }
-    const Character &local_player = g->runtime().player();
-    if( local_player.getID().get_value() == *char_id ) {
-        return local_player.get_name();
+    if( rt.primary_character() != nullptr ) {
+        const Character &local_player = rt.player();
+        if( local_player.getID().get_value() == *char_id ) {
+            return local_player.get_name();
+        }
     }
-    if( const Creature *who = g->critter_by_id<Creature>( character_id( *char_id ) ) ) {
-        return who->get_name();
+    if( rt.creatures() != nullptr ) {
+        if( const Creature *who = rt.creatures()->critter_by_id<Creature>( character_id( *char_id ) ) ) {
+            return who->get_name();
+        }
     }
     return {};
 }
@@ -73,13 +79,14 @@ std::string resolve_entity_display_name( const ccb::protocol::entity_ref ref )
 std::optional<player_id> queue_player_feedback( const npc &actor,
         const game_message_params &params, const std::string &text )
 {
-    if( !g ) {
+    ccb::sim::WorldRuntime *const world = actor.world();
+    if( !world ) {
         return std::nullopt;
     }
-    auto &session = g->multiplayer_session();
+    auto &session = *world->multiplayer_session();
     auto *recipient = session.find_remote( actor.getID() );
     if( !recipient || !recipient->admission.active() || !recipient->credentials.id.valid() ||
-        !recipient->actor.owns_instance( &actor, g->npc_lifetimes() ) ) {
+        !recipient->actor.owns_instance( &actor, *world->npc_lifetimes() ) ) {
         return std::nullopt;
     }
     if( !text.empty() ) {
@@ -113,7 +120,7 @@ std::string take_player_feedback( remote_player_session &recipient )
     return encoded.str();
 }
 
-void apply_player_feedback( const JsonObject &state )
+void apply_player_feedback( ccb::sim::WorldRuntime &rt, const JsonObject &state )
 {
     if( !state.has_array( "player_feedback" ) ) {
         return;
@@ -134,12 +141,22 @@ void apply_player_feedback( const JsonObject &state )
                                           static_cast<game_message_flags>( flags )
                                         }, text } );
     }
-    auto &session = g->multiplayer_session();
+    auto &session = *rt.multiplayer_session();
     for( const player_feedback_message &entry : messages ) {
         if( entry.sequence > session.client_feedback_sequence ) {
             ccb::sim::messages::push( session.world(), entry.params, entry.text );
             session.client_feedback_sequence = entry.sequence;
         }
+    }
+}
+
+// STEP3-LEGACY-WRAPPER
+void apply_player_feedback( const JsonObject &state )
+{
+    ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
+                                          ( g != nullptr ? &g->runtime() : nullptr );
+    if( world != nullptr ) {
+        apply_player_feedback( *world, state );
     }
 }
 
@@ -178,15 +195,13 @@ void queue_observer_message( remote_player_session &recipient,
     } );
 }
 
-void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
+void broadcast_observer_message( ccb::sim::WorldRuntime &rt,
+                                 const ccb::sim::MessageSpec &spec,
                                  const std::string &subject_name,
                                  const std::string &target_name,
                                  const std::optional<player_id> &exclude )
 {
-    if( !g ) {
-        return;
-    }
-    auto &session = g->multiplayer_session();
+    auto &session = *rt.multiplayer_session();
     for( auto &entry : session.remote_players ) {
         remote_player_session *recipient = entry.second.get();
         if( !recipient || !recipient->connected || recipient->detach_pending ||
@@ -196,10 +211,10 @@ void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
         if( exclude && recipient->credentials.id == *exclude ) {
             continue;
         }
-        if( spec.location ) {
+        if( spec.location && rt.creatures() != nullptr ) {
             if( const npc *actor = recipient->actor.resolve_loaded(
-                                       g->critter_by_id<npc>( recipient->actor.id() ),
-                                       g->npc_lifetimes() ) ) {
+                                       rt.creatures()->critter_by_id<npc>( recipient->actor.id() ),
+                                       *rt.npc_lifetimes() ) ) {
                 const ccb::protocol::entity_ref actor_ref =
                     ccb::protocol::entity_ref::from_character( actor->getID().get_value() );
                 if( actor_ref != spec.subject && actor_ref != spec.target ) {
@@ -216,6 +231,17 @@ void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
     }
 }
 
+// WAVE2-CROSS-SHARD
+void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
+                                 const std::string &subject_name,
+                                 const std::string &target_name,
+                                 const std::optional<player_id> &exclude )
+{
+    if( g != nullptr ) {
+        broadcast_observer_message( g->runtime(), spec, subject_name, target_name, exclude );
+    }
+}
+
 void publish_mutation_log( ccb::sim::WorldRuntime &rt, const ccb::sim::WorldMutationLog &log )
 {
     rt.events()->publish_mutation_log( log );
@@ -224,9 +250,10 @@ void publish_mutation_log( ccb::sim::WorldRuntime &rt, const ccb::sim::WorldMuta
     }
     for( const ccb::sim::SequencedMessage &msg : log.messages() ) {
         broadcast_observer_message(
+            rt,
             msg.spec,
-            resolve_entity_display_name( msg.spec.subject ),
-            resolve_entity_display_name( msg.spec.target ) );
+            resolve_entity_display_name( rt, msg.spec.subject ),
+            resolve_entity_display_name( rt, msg.spec.target ) );
     }
 }
 
@@ -266,7 +293,7 @@ std::string take_observer_messages( remote_player_session &recipient )
     return encoded.str();
 }
 
-void apply_observer_messages( const JsonObject &state )
+void apply_observer_messages( ccb::sim::WorldRuntime &rt, const JsonObject &state )
 {
     if( !state.has_array( "message_specs" ) ) {
         return;
@@ -323,10 +350,10 @@ void apply_observer_messages( const JsonObject &state )
         }
         entries.push_back( std::move( item ) );
     }
-    const Character &local_player = g->runtime().player();
+    const Character *local_player = rt.primary_character();
     const int64_t self_actor_id = state.has_int( "self_actor_id" ) ? state.get_int64( "self_actor_id" )
                                   :
-                                  local_player.getID().get_value();
+                                  ( local_player != nullptr ? local_player->getID().get_value() : 0 );
     const int64_t host_actor_id = state.has_int( "host_actor_id" ) ? state.get_int64( "host_actor_id" )
                                   :
                                   0;
@@ -335,7 +362,7 @@ void apply_observer_messages( const JsonObject &state )
     if( self_actor_id > 0 ) {
         ctx.observer = ccb::protocol::entity_ref::from_character( self_actor_id );
     }
-    auto &session = g->multiplayer_session();
+    auto &session = *rt.multiplayer_session();
     for( const observer_message_entry &entry : entries ) {
         if( entry.sequence <= session.client_observer_message_sequence ) {
             continue;
@@ -348,8 +375,9 @@ void apply_observer_messages( const JsonObject &state )
                 return entry.target_name;
             }
             if( ref.kind() == ccb::protocol::entity_kind::character ) {
-                if( self_actor_id > 0 && ref.raw_id() == static_cast<uint64_t>( self_actor_id ) ) {
-                    return local_player.identity().name;
+                if( self_actor_id > 0 && ref.raw_id() == static_cast<uint64_t>( self_actor_id ) &&
+                    local_player != nullptr ) {
+                    return local_player->identity().name;
                 }
                 if( host_actor_id > 0 && ref.raw_id() == static_cast<uint64_t>( host_actor_id ) &&
                     !host_name.empty() ) {
@@ -360,10 +388,20 @@ void apply_observer_messages( const JsonObject &state )
         };
         const std::string rendered = ccb::sim::MessageSink::render_spec( entry.spec, ctx, resolve_name );
         if( !rendered.empty() ) {
-            ccb::sim::messages::push( local_player.world(),
+            ccb::sim::messages::push( &rt,
                                       severity_to_msg_type( entry.spec.severity ), rendered );
         }
         session.client_observer_message_sequence = entry.sequence;
+    }
+}
+
+// STEP3-LEGACY-WRAPPER
+void apply_observer_messages( const JsonObject &state )
+{
+    ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
+                                          ( g != nullptr ? &g->runtime() : nullptr );
+    if( world != nullptr ) {
+        apply_observer_messages( *world, state );
     }
 }
 } // namespace cata_mp

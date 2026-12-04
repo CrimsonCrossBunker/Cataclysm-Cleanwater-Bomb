@@ -50,8 +50,8 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flat_set.h"
-#include "game.h"
 #include "game_constants.h"
+#include "init.h"
 #include "iexamine.h"
 #include "smoking_rack.h"
 #include "mill.h"
@@ -160,8 +160,9 @@ item::item( const itype *type, time_point turn, int qty,
     if( has_flag( flag_CORPSE ) ) {
         runtime_state_.ensure_corpse_data().corpse = &type->source_monster.obj();
         if( !type->source_monster.is_null() && !type->source_monster->zombify_into.is_empty() &&
-            options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                                               "ZOMBIFY_INTO_ENABLED" ) ) {
+            options_manager::get_option<bool>(
+                world ? world->options() : DynamicDataLoader::get_instance().options(),
+                "ZOMBIFY_INTO_ENABLED" ) ) {
             set_var( "zombie_form", type->source_monster->zombify_into.c_str() );
         }
     }
@@ -411,8 +412,9 @@ item item::make_corpse( const mtype_id &mt, time_point turn, const std::string &
     }
 
     if( !mt->zombify_into.is_empty() &&
-        options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                                           "ZOMBIFY_INTO_ENABLED" ) ) {
+        options_manager::get_option<bool>(
+            world ? world->options() : DynamicDataLoader::get_instance().options(),
+            "ZOMBIFY_INTO_ENABLED" ) ) {
         result.set_var( "zombie_form", mt->zombify_into.c_str() );
     }
 

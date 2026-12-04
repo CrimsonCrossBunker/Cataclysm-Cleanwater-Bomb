@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "coordinates.h"
 #include "current_map.h"
 #include "event.h"
 #include "event_bus.h"
-#include "game.h"
 #include "iexamine.h"
 #include "item_location.h"
 #include "itype.h"
@@ -52,7 +52,10 @@ static const std::string var_PURCHASED_FIELD_1_FENCE =
 
 void talk_function::field_plant( npc &p, const std::string &place )
 {
-    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->weather() != nullptr &&
+                 rt->overmaps() != nullptr );
+    Character &player_character = rt->player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed,
     []( const item_location & itm ) {
@@ -87,8 +90,7 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     const itype_id &seed_id = seed_types[seed_index];
-    ret_val<void>can_plant = warm_enough_to_plant( *( player_character.world() != nullptr ?
-        *player_character.world() : g->runtime() ).weather(),
+    ret_val<void>can_plant = warm_enough_to_plant( *rt->weather(),
         player_character.pos_bub(), seed_id );
     if( !can_plant.success() ) {
         ccb::sim::prompts::notify_gameplay_popup( "talk_function::field_plant",
@@ -102,11 +104,10 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     //Now we need to find how many free plots we have to plant in...
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *rt->overmaps();
     const tripoint_abs_omt site = omb.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
-    tinymap bay( &g->runtime() );
+    tinymap bay( rt );
     bay.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
 
@@ -240,9 +241,10 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
                     number_plots++;
 
                     int plant_count = ccb::sim::random::range( p.world(),  skill_level / 2, skill_level );
+                    const ccb::sim::WorldRuntime *const rt = p.world();
                     plant_count *= bay.furn( plot )->plant->harvest_multiplier *
-                                   options_manager::get_option<float>( ( p.world() != nullptr ? p.world()->options() :
-                                       ( g != nullptr ? g->runtime().options() : nullptr ) ),  "CROP_HARVEST_MULTIPLIER" );
+                                   options_manager::get_option<float>( rt != nullptr ? rt->options() : nullptr,
+                                       "CROP_HARVEST_MULTIPLIER" );
                     plant_count = std::max( plant_count, 1 );
                     const int seed_cnt = std::max( 1, ccb::sim::random::range( p.world(),  plant_count / 4,
                                                    plant_count / 2 ) );
@@ -251,10 +253,11 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
 
                     // Send global event before per-seed/per-furniture hooks.
                     const furn_str_id furn_id = bay.furn( plot ).id();
-                    ( p.world() != nullptr ? p.world() :
-                      &g->runtime() )->events()->send<event_type::character_harvests_plant>(
-                          p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
-                          plant_count, seed_cnt );
+                    if( rt != nullptr && rt->events() != nullptr ) {
+                        rt->events()->send<event_type::character_harvests_plant>(
+                            p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
+                            plant_count, seed_cnt );
+                    }
 
                     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map,
                                           bub_plot );
@@ -287,13 +290,14 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
 
 void talk_function::field_harvest( npc &p, const std::string &place )
 {
-    Character &player_character = p.world() != nullptr ? p.world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
+    Character &player_character = rt->player();
     //First we need a list of plants that can be harvested...
-    overmapbuffer &omb = ( p.world() != nullptr && p.world()->overmaps() != nullptr ) ?
-                         *p.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *rt->overmaps();
     const tripoint_abs_omt site = omb.find_closest(
                                       player_character.pos_abs_omt(), place, 20, false );
-    tinymap bay( &g->runtime() );
+    tinymap bay( rt );
     std::vector<itype_id> seed_types;
     std::vector<itype_id> plant_types;
     std::vector<std::string> plant_names;

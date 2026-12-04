@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
@@ -61,10 +62,10 @@ namespace
 template<typename T>
 map &target_map( const T &obj )
 {
-    if( obj.world() != nullptr && obj.world()->active_map_context() != nullptr ) {
-        return obj.world()->current_map();
+    if( obj.world() == nullptr ) {
+        throw std::logic_error( "Object has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return obj.world()->current_map();
 }
 } // namespace
 
@@ -152,7 +153,8 @@ void hacksaw_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     moves_left = act.moves_left;
-    sfx::play_activity_sound( "tool", "hacksaw", sfx::get_heard_volume( target ) );
+    sfx::play_activity_sound( "tool", "hacksaw",
+                              sfx::get_heard_volume( who.world(), target ) );
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a metal sawing tool at work!
         sounds::sound( target, 15, sounds::sound_t::destructive_activity, _( "grnd grnd grnd" ) );

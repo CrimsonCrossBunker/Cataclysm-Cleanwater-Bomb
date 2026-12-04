@@ -253,15 +253,12 @@ static double target_size_in_moa( int range, double size )
     return atan2( size, range ) * 60 * 180 / M_PI;
 }
 
-Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target )
+Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target ) // WAVE2-ROOT-HDR
 {
     Creature *target_critter = ( *g->runtime().creatures() ).creature_at( target );
     Creature *shooter = ( *g->runtime().creatures() ).creature_at( src );
     const Creature *owner = shooter != nullptr ? shooter : target_critter;
-    const map &here = ( owner != nullptr && owner->world() != nullptr &&
-                        owner->world()->active_map_context() != nullptr )
-                      ? owner->world()->current_map()
-                      : g->runtime().current_map();
+    const map &here = owner != nullptr ? owner->active_map() : g->runtime().current_map();
     range = rl_dist( src, target );
     size = target_critter != nullptr ?
            target_critter->ranged_target_size() :
@@ -355,9 +352,9 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
     while( you.get_moves() > 0 && !aimed() ) {
         do_aim( you, weapon, target, min_recoil );
     }
-    return aimed() || ( !( *( you.world() != nullptr &&
-                              you.world()->creatures() != nullptr ? you.world()->creatures() :
-                              g->runtime().creatures() ) ).creature_at( dst ) && you.body_state().recoil <= min_recoil );
+    return aimed() || ( !( you.world() != nullptr && you.world()->creatures() != nullptr &&
+                           you.world()->creatures()->creature_at( dst ) ) &&
+                        you.body_state().recoil <= min_recoil );
 }
 
 bool aim_gun_until_threshold( Character &you, const item &weapon,

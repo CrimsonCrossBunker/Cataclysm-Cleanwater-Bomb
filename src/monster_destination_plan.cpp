@@ -109,9 +109,13 @@ bool monster_destination_plan::commit( const std::optional<tripoint_abs_ms> &pro
         return false;
     }
     monster *source = source_creature->as_monster();
-    creature_tracker &tracker = *( source != nullptr &&
-                                   source->world() != nullptr ? source->world() : &g->runtime() )->creatures();
-    if( !source || source->is_dead() || !tracker.is_present( source ) ||
+    const ccb::sim::WorldRuntime *const wr =
+        ( source != nullptr && source->world() != nullptr ) ? source->world() : here.world();
+    if( !source || wr == nullptr || wr->creatures() == nullptr ) {
+        return false;
+    }
+    creature_tracker &tracker = *wr->creatures();
+    if( source->is_dead() || !tracker.is_present( source ) ||
         source->pos_abs() != view_.source ||
         current_goal( *source ) != previous_goal_ || source->type != source_type_ ||
         source->get_moves() != moves_ || source->anger != anger_ || source->morale != morale_ ||

@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -158,18 +159,24 @@ namespace
 {
 map &target_map( const Character *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
+    if( who == nullptr || who->world() == nullptr || who->world()->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse radio device call requires character with active world map" );
     }
-    return g->runtime().current_map();
+    return who->world()->current_map();
 }
 
 overmapbuffer &radio_overmaps( const Character *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->overmaps() != nullptr ) {
+    if( who != nullptr ) {
+        if( who->world() == nullptr || who->world()->overmaps() == nullptr ) {
+            throw std::logic_error( "iuse radio device call requires character with active overmaps" );
+        }
         return *who->world()->overmaps();
     }
-    return *g->runtime().overmaps();
+    if( g == nullptr || g->runtime().overmaps() == nullptr ) { // WAVE2-ITEM-WORLD
+        throw std::logic_error( "iuse radio device call requires active overmaps" );
+    }
+    return *g->runtime().overmaps(); // WAVE2-ITEM-WORLD
 }
 } // namespace
 
@@ -192,10 +199,11 @@ void remove_radio_mod( item &it, Character &p )
 
 std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms & )
 {
-    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( p == nullptr || p->world() == nullptr || p != &p->world()->player() ) {
         // Now THAT would be kinda cruel
         return std::nullopt;
     }
+    ccb::sim::WorldRuntime *const world = p->world();
 
     auto filter = []( const item & itm ) {
         return itm.has_flag( flag_RADIO_MODABLE );
@@ -212,10 +220,8 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    p != nullptr &&
-                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-                ccb::protocol::ChoiceSpec::select_one(
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                world, ccb::protocol::ChoiceSpec::select_one(
                     "iuse::radio_mod_target", _( "Modify what?" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
                 static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
@@ -236,10 +242,9 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         { "blue", _( "\"Blue\"" ), true },
         { "green", _( "\"Green\"" ), true },
     };
-    const ccb::protocol::ChoiceAnswer *const sig_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::select_one( "iuse::radio_mod", title, std::move( signal_options ) ) );
+    const ccb::protocol::ChoiceAnswer *const sig_ans = ccb::sim::ChoiceSession::query_active(
+        world, ccb::protocol::ChoiceSpec::select_one(
+            "iuse::radio_mod", title, std::move( signal_options ) ) );
     const int choice = ( sig_ans && !sig_ans->cancelled && sig_ans->selected_index )
                        ? *sig_ans->selected_index : -1;
 
@@ -308,19 +313,17 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
             for( item &map_it : here.i_at( pos ) ) {
                 if( has_removable_mod( map_it ) ) {
                     opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
                 }
             }
         }
         if( candidates.empty() ) {
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+            ccb::sim::messages::push( here.world(), m_info,
                                       _( "You don't have any modified tools." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-            ccb::protocol::ChoiceSpec::select_one(
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            here.world(), ccb::protocol::ChoiceSpec::select_one(
                 "iuse::remove_all_mods", _( "Remove mods from tool?" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
             static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
@@ -350,19 +353,20 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
 
 std::optional<int> iuse::directional_antenna( Character *p, item *it, const tripoint_bub_ms & )
 {
+    map &here = target_map( p );
     // Find out if we have an active radio
     auto radios = ccb::domains::character::cache_get_items_with( *(p),  itype_radio_on );
     // If we don't wield the radio, also check on the ground
     if( radios.empty() ) {
-        map_stack items = target_map( p ).i_at( p->pos_bub() );
+        map_stack items = here.i_at( p->pos_bub( here ) );
         for( item &an_item : items ) {
             if( an_item.typeId() == itype_radio_on ) {
-                radios.emplace_back( map_cursor( p->pos_bub() ), &an_item );
+                radios.emplace_back( map_cursor( here, p->pos_bub( here ) ), &an_item );
             }
         }
     }
     if( radios.empty() ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+        ccb::sim::messages::push( here.world(), m_info,
                                   _( "You must have an active radio to check for signal direction." ) );
         return std::nullopt;
     }
@@ -425,9 +429,14 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         if( selected_tower->type == radio_type::MESSAGE_BROADCAST ) {
             message = selected_tower->message;
         } else if( selected_tower->type == radio_type::WEATHER_RADIO ) {
-            message = weather_forecast( *( p != nullptr && p->world() != nullptr &&
-                                           p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ),
-                                        tref.abs_sm_pos );
+            const ccb::sim::WorldRuntime *const weather_world =
+                ( p != nullptr && p->world() != nullptr )
+                ? p->world()
+                : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+            if( weather_world == nullptr || weather_world->weather() == nullptr ) {
+                throw std::logic_error( "iuse::radio_tick weather forecast requires active weather" );
+            }
+            message = weather_forecast( *weather_world->weather(), tref.abs_sm_pos );
         }
 
         const city *c = omb.closest_city( tripoint_abs_sm( tref.abs_sm_pos, 0 ) ).city;
@@ -479,7 +488,7 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_bub_ms & )
 {
-    const ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
+    ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
 
     if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         ccb::sim::messages::push(
@@ -503,7 +512,7 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
         return SNIPPET.random_from_category( "radio_station_desc_noise_max", world )->translated();
     };
 
-    std::vector<radio_tower_reference> options = radio_overmaps( nullptr ).find_all_radio_stations();
+    std::vector<radio_tower_reference> options = radio_overmaps( p ).find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations",
                                 world )->translated();
@@ -541,9 +550,8 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
             true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
-        ccb::protocol::ChoiceSpec::select_one( "iuse::radio_scan", scan_title,
+    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
+        world, ccb::protocol::ChoiceSpec::select_one( "iuse::radio_scan", scan_title,
             std::move( prompt_opts ) ) );
     const int sel = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )
                     ? *scan_ans->selected_index : -1;
@@ -581,10 +589,18 @@ std::optional<int> iuse::emf_passive_on( Character *const p, item *it, const tri
     const int max = 10;
     int distance = max + 1;
 
-    creature_tracker &creatures = ( *g->runtime().creatures() );
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+    if( world == nullptr || world->creatures() == nullptr ||
+        world->active_map_context() == nullptr || world->weather() == nullptr ) {
+        throw std::logic_error( "iuse::emf_passive_on requires active world runtime" );
+    }
+    creature_tracker &creatures = *world->creatures();
+    map &here = world->current_map();
     // can't get a reading during a portal storm
-    if( ( *g->runtime().weather() ).weather_id == weather_portal_storm ) {
+    if( world->weather()->weather_id == weather_portal_storm ) {
         sounds::sound( pos, 6, sounds::sound_t::alarm, _( "BEEEEE-CHHHHHHH-eeEEEEEEE-CHHHHHHHHHHHH" ), true,
                        "tool", "emf_detector" );
         // skip continuing to check for locations

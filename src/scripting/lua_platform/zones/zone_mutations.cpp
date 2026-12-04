@@ -23,7 +23,6 @@
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 namespace cata::lua_platform::zones_detail
 {
@@ -57,6 +56,7 @@ sol::table rename_zone(
     script_zone_token future = token;
     future.name = requested_name;
     if( duplicate_zone_exists(
+            runtime_generation.world_runtime(),
             future, entry ) ) {
         return make_game_error_result(
         state, {
@@ -115,6 +115,7 @@ sol::table set_zone_enabled(
     entry->set_enabled( enabled );
     entry->set_temporary_disabled( false );
     recache_zone_state(
+        runtime_generation.world_runtime(),
         entry->get_is_vehicle() );
 
     sol::table value = state.create_table();
@@ -172,6 +173,7 @@ sol::table set_zone_temporary_disabled(
     entry->set_temporary_disabled(
         disabled );
     recache_zone_state(
+        runtime_generation.world_runtime(),
         entry->get_is_vehicle() );
 
     sol::table value = state.create_table();
@@ -243,6 +245,7 @@ sol::table set_zone_position(
         future.personal_end =
             bounds.second;
         if( duplicate_zone_exists(
+                runtime_generation.world_runtime(),
                 future, entry ) ) {
             return make_game_error_result(
             state, {
@@ -295,6 +298,7 @@ sol::table set_zone_position(
         future.end =
             bounds.second;
         if( duplicate_zone_exists(
+                runtime_generation.world_runtime(),
                 future, entry ) ) {
             return make_game_error_result(
             state, {
@@ -371,9 +375,16 @@ sol::table remove_zone(
             state, *entry,
             runtime_generation,
             world_generation );
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->zones() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable", "No active zone manager is available"
+        } );
+    }
     const bool vehicle =
         entry->get_is_vehicle();
-    if( !( *g->runtime().zones() ).remove(
+    if( !world->zones()->remove(
             *entry ) ) {
         return make_game_error_result(
         state, {
@@ -382,7 +393,7 @@ sol::table remove_zone(
         } );
     }
     if( !vehicle ) {
-        ( *g->runtime().zones() ).
+        world->zones()->
         cache_data();
     }
     sol::table value = state.create_table();
@@ -395,13 +406,17 @@ sol::table remove_zone(
 }
 
 std::vector<zone_match> matching_zones(
+    const ccb::sim::WorldRuntime *world,
     const zone_list_options &options,
     const std::optional<tripoint_abs_ms> &position )
 {
+    if( world == nullptr || world->zones() == nullptr ) {
+        return {};
+    }
     const std::string query =
         lowercase_ascii( options.query );
     std::vector<zone_manager::ref_zone_data> zones =
-        ( *g->runtime().zones() ).get_zones(
+        world->zones()->get_zones(
             options.faction );
     std::vector<zone_match> result;
     result.reserve( zones.size() );
@@ -487,7 +502,7 @@ sol::table list_zone_matches(
     const std::size_t world_generation )
 {
     const std::vector<zone_match> matches =
-        matching_zones( options, position );
+        matching_zones( runtime_generation.world_runtime(), options, position );
     const std::size_t first =
         std::min<std::size_t>(
             options.offset, matches.size() );

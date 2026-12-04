@@ -1,8 +1,10 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "domains/character/char_bionics_ops.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 
@@ -41,7 +43,9 @@ void talk_function::buy_cow( npc &p )
 
 void spawn_animal( npc &p, const mtype_id &mon )
 {
-    if( monster *const mon_ptr = g->place_critter_around( mon, p.pos_bub(), 1 ) ) {
+    ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr );
+    if( monster *const mon_ptr = ccb::domains::game::place_critter_around( *rt, mon, p.pos_bub(), 1 ) ) {
         mon_ptr->friendly = -1;
         mon_ptr->add_effect( effect_pet, 1_turns, true );
     } else {
@@ -59,8 +63,10 @@ void talk_function::start_trade_for_dialogue( dialogue &d )
 {
     Character *player = mission_dialogue::resolve_dialogue_character( d );
     npc *provider = mission_dialogue::resolve_dialogue_npc( d );
-    if( player == &( ( provider != nullptr &&
-                       provider->world() != nullptr ) ? provider->world()->u() : g->runtime().u() ) && provider ) {
+    ccb::sim::WorldRuntime *const rt =
+        ( provider != nullptr && provider->world() != nullptr ) ? provider->world() : d.world();
+    if( player != nullptr && rt != nullptr && rt->primary_avatar() != nullptr &&
+        player == &rt->u() && provider ) {
         start_trade( *provider );
     } else if( player && provider && player->has_native_player_control() ) {
         d.request_remote_trade( { _( "Trade" ), true } );
@@ -114,13 +120,15 @@ void talk_function::dismount( npc &p )
 
 void talk_function::find_mount( npc &p )
 {
-    const shared_ptr_fast<npc> npc_lifetime = g->shared_from( p );
+    ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const shared_ptr_fast<npc> npc_lifetime = rt->creatures()->shared_from( p );
     // first find one nearby
-    for( monster &critter : g->all_monsters() ) {
+    for( monster &critter : rt->creatures()->all_monsters() ) {
         if( p.can_mount( critter ) ) {
             // keep the horse still for some time, so that NPC can catch up to it and mount it.
             const shared_ptr_fast<monster> mount_lifetime =
-                g->shared_from( critter );
+                rt->creatures()->shared_from( critter );
             if( !npc_lifetime || !mount_lifetime ) {
                 return;
             }
@@ -202,12 +210,12 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
     for( const item_location &loc : p.all_items_loc() ) {
         collect_cbm( loc );
     }
-    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
-                ? p.world()->current_map()
-                : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = p.world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     for( const tripoint_bub_ms &pos : here.points_in_radius( patron.pos_bub( here ), 5 ) ) {
         for( item &it : here.i_at( pos ) ) {
-            collect_cbm( item_location( map_cursor( here.get_abs( pos ) ), &it ) );
+            collect_cbm( item_location( map_cursor( here, pos ), &it ) );
         }
     }
     if( candidates.empty() ) {
@@ -223,10 +231,10 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
             true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            p.world() != nullptr ? p.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::select_one(
-            "dialogue::install_bionic", _( "Install which bionic?" ), std::move( options ) ) );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                rt,
+                ccb::protocol::ChoiceSpec::select_one(
+                    "dialogue::install_bionic", _( "Install which bionic?" ), std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
         return;
@@ -265,14 +273,15 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
 
 void talk_function::bionic_install( npc &p )
 {
-    Character &pc = ( p.world() != nullptr ? p.world()->player() : g->runtime().player() );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    Character &pc = p.world()->player();
     bionic_install( p, pc );
 }
 
 void talk_function::bionic_install( npc &p, Character &patient )
 {
-    bionic_install_common( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
-                           patient );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    bionic_install_common( p, p.world()->player(), patient );
 }
 
 void talk_function::bionic_install_allies( npc &p )
@@ -286,7 +295,8 @@ void talk_function::bionic_install_allies( npc &p )
 
 void talk_function::give_equipment( npc &p )
 {
-    give_equipment( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    give_equipment( p, p.world()->player() );
 }
 
 void talk_function::give_equipment( npc &p, Character &u )
@@ -296,15 +306,18 @@ void talk_function::give_equipment( npc &p, Character &u )
 
 void talk_function::give_equipment_allowance( npc &p, int allowance )
 {
-    give_equipment_allowance( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ),
-                              allowance );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    give_equipment_allowance( p, p.world()->player(), allowance );
 }
 
 void talk_function::give_equipment_allowance( npc &p, Character &player_character, int allowance )
 {
-    avatar &active_avatar = ( player_character.world() != nullptr ? player_character.world()->u() :
-                              g->runtime().u() );
-    npc_opinion &op = ( &player_character == &active_avatar &&
+    ccb::sim::WorldRuntime *const rt =
+        player_character.world() != nullptr ? player_character.world() : p.world();
+    const avatar *const active_avatar =
+        ( rt != nullptr && rt->primary_avatar() != nullptr ) ? &rt->u() : nullptr;
+    npc_opinion &op = ( active_avatar != nullptr &&
+                        &player_character == active_avatar &&
                         &p.opinion_of( player_character.getID() ) != &p.op_of_u &&
                         p.opinion_of( player_character.getID() ).owed == 0 &&
                         p.op_of_u.owed != 0 )
@@ -321,7 +334,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
         }
     }
     if( giving.empty() ) {
-        if( &player_character == &active_avatar ) {
+        if( active_avatar != nullptr && &player_character == active_avatar ) {
             notify_or_popup_funcs( player_character.world(), "npctalk_funcs::give_equipment",
                                    string_format( _( "%s has nothing to give!" ), p.get_name() ) );
         }
@@ -333,7 +346,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
     }
     item it = *giving[chosen].loc.get_item();
     giving[chosen].loc.remove_item();
-    if( &player_character == &active_avatar ) {
+    if( active_avatar != nullptr && &player_character == active_avatar ) {
         notify_or_popup_funcs( player_character.world(), "npctalk_funcs::give_equipment",
                                string_format( _( "%1$s gives you a %2$s." ), p.get_name(), it.tname() ) );
     }
@@ -348,7 +361,8 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
 
 void talk_function::lesser_give_aid( npc &p )
 {
-    lesser_give_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    lesser_give_aid( p, p.world()->player() );
 }
 
 void talk_function::lesser_give_aid( npc &p, Character &player_character )
@@ -367,14 +381,18 @@ void talk_function::lesser_give_aid( npc &p, Character &player_character )
 
 void talk_function::lesser_give_all_aid( npc &p )
 {
-    lesser_give_all_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    lesser_give_all_aid( p, p.world()->player() );
 }
 
 void talk_function::lesser_give_all_aid( npc &p, Character &player_character )
 {
     lesser_give_aid( p, player_character ); // Provide lesser aid to the player first
 
-    for( npc &guy : g->all_npcs() ) {
+    ccb::sim::WorldRuntime *const rt =
+        p.world() != nullptr ? p.world() : player_character.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    for( npc &guy : rt->creatures()->all_npcs() ) {
         if( guy.is_walking_with() &&
             rl_dist( guy.pos_bub(), player_character.pos_bub() ) < pickup_range ) {
             for( const bodypart_id &bp :
@@ -392,7 +410,8 @@ void talk_function::lesser_give_all_aid( npc &p, Character &player_character )
 
 void talk_function::give_aid( npc &p )
 {
-    give_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    give_aid( p, p.world()->player() );
 }
 
 void talk_function::give_aid( npc &p, Character &player_character )
@@ -416,14 +435,18 @@ void talk_function::give_aid( npc &p, Character &player_character )
 
 void talk_function::give_all_aid( npc &p )
 {
-    give_all_aid( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    give_all_aid( p, p.world()->player() );
 }
 
 void talk_function::give_all_aid( npc &p, Character &player_character )
 {
     give_aid( p, player_character ); // Provide aid to the player first
 
-    for( npc &guy : g->all_npcs() ) {
+    ccb::sim::WorldRuntime *const rt =
+        p.world() != nullptr ? p.world() : player_character.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    for( npc &guy : rt->creatures()->all_npcs() ) {
         if( guy.is_walking_with() &&
             rl_dist( guy.pos_bub(), player_character.pos_bub() ) < pickup_range ) {
             for( const bodypart_id &bp :
@@ -447,7 +470,8 @@ void talk_function::give_all_aid( npc &p, Character &player_character )
 
 void talk_function::repair_bionic_limbs( npc &p )
 {
-    repair_bionic_limbs( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    repair_bionic_limbs( p, p.world()->player() );
 }
 
 void talk_function::repair_bionic_limbs( npc &p, Character &player_character )
@@ -488,7 +512,8 @@ void talk_function::repair_bionic_limbs( npc &p, Character &player_character )
 
 void talk_function::buy_haircut( npc &p )
 {
-    buy_haircut( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    buy_haircut( p, p.world()->player() );
 }
 
 void talk_function::buy_haircut( npc &p, Character &player_character )
@@ -501,7 +526,8 @@ void talk_function::buy_haircut( npc &p, Character &player_character )
 
 void talk_function::buy_shave( npc &p )
 {
-    buy_shave( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    buy_shave( p, p.world()->player() );
 }
 
 void talk_function::buy_shave( npc &p, Character &player_character )
@@ -514,7 +540,8 @@ void talk_function::buy_shave( npc &p, Character &player_character )
 
 void talk_function::morale_chat_activity( npc &p )
 {
-    morale_chat_activity( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    cata_assert( p.world() != nullptr && p.world()->primary_avatar() != nullptr );
+    morale_chat_activity( p, p.world()->player() );
 }
 
 void talk_function::morale_chat_activity( npc &p, Character &player_character )
@@ -529,7 +556,9 @@ bool npc_trading::pay_npc( npc &np, Character &payer, int cost )
         op.owed -= cost;
         return true;
     }
-    avatar &active_avatar = ( payer.world() != nullptr ? payer.world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const rt = payer.world() != nullptr ? payer.world() : np.world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+    avatar &active_avatar = rt->u();
     if( &payer == &active_avatar && &op != &np.op_of_u && np.op_of_u.owed >= cost ) {
         np.op_of_u.owed -= cost;
         return true;
@@ -545,6 +574,6 @@ bool npc_trading::pay_npc( npc &np, Character &payer, int cost )
 
 bool npc_trading::pay_npc( npc &np, int cost )
 {
-    return pay_npc( np, ( np.world() != nullptr ? np.world()->player() : g->runtime().player() ),
-                    cost );
+    cata_assert( np.world() != nullptr && np.world()->primary_avatar() != nullptr );
+    return pay_npc( np, np.world()->player(), cost );
 }

@@ -476,6 +476,7 @@ void mission_data::add( const ui_mission_id &id, const std::string &name_display
                         const std::string &text,
                         bool priority, bool possible )
 {
+    // WAVE2-ROOT-HDR: mission_companion.h mission_data::add signature needs explicit WorldRuntime*
     Character &player_character = g->runtime().player();
     overmapbuffer &omb = ( player_character.world() != nullptr &&
                            player_character.world()->overmaps() != nullptr ) ?

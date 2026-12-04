@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
@@ -11,18 +13,18 @@ static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
 static const efftype_id effect_npc_run_away( "npc_run_away" );
 
-static bool clear_shot_reach( const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+static bool clear_shot_reach( const map &here, const creature_tracker &creatures,
+                              const tripoint_bub_ms &from, const tripoint_bub_ms &to,
                               bool check_ally = true )
 {
     std::vector<tripoint_bub_ms> path = line_to( from, to );
     path.pop_back();
-    creature_tracker &creatures = *g->runtime().creatures();
     for( const tripoint_bub_ms &p : path ) {
-        Creature *inter = creatures.creature_at( p );
+        const Creature *inter = creatures.creature_at( p );
         if( check_ally && inter != nullptr ) {
             return false;
         }
-        if( g->runtime().current_map().impassable( p ) ) {
+        if( here.impassable( p ) ) {
             return false;
         }
     }
@@ -96,8 +98,11 @@ static void scan_npc_fire_and_characters( npc &who, danger_assess_state &st )
         }
     }
 
+    const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : st.here.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const creature_tracker &creatures = *rt->creatures();
     const bool clairvoyant = ccb::domains::character::clairvoyance( who );
-    for( const npc &guy : g->all_npcs() ) {
+    for( const npc &guy : creatures.all_npcs() ) {
         if( &guy == &who || &guy == st.leader ) {
             continue;
         }
@@ -105,48 +110,51 @@ static void scan_npc_fire_and_characters( npc &who, danger_assess_state &st )
             continue;
         }
         if( who.has_faction_relationship( guy, npc_factions::relationship::watch_your_back ) ) {
-            st.ai_cache.friends.emplace_back( g->shared_from( guy ) );
+            st.ai_cache.friends.emplace_back( creatures.shared_from( guy ) );
         } else if( who.attitude_to( guy ) != Creature::Attitude::NEUTRAL &&
                    who.sees( st.here, guy.pos_bub( st.here ) ) ) {
-            st.ai_cache.hostile_guys.emplace_back( g->shared_from( guy ) );
+            st.ai_cache.hostile_guys.emplace_back( creatures.shared_from( guy ) );
         }
     }
     if( st.leader && st.leader != &st.player_character && st.sees_leader ) {
-        st.ai_cache.friends.emplace_back( g->shared_from( *st.leader ) );
+        st.ai_cache.friends.emplace_back( creatures.shared_from( *st.leader ) );
     }
     if( who.is_friendly( st.player_character ) && st.sees_player ) {
-        st.ai_cache.friends.emplace_back( g->shared_from( st.player_character ) );
+        st.ai_cache.friends.emplace_back( creatures.shared_from( st.player_character ) );
     } else if( st.sees_player && who.guaranteed_hostile() && who.sees( st.here, st.player_character ) ) {
-        st.ai_cache.hostile_guys.emplace_back( g->shared_from( st.player_character ) );
+        st.ai_cache.hostile_guys.emplace_back( creatures.shared_from( st.player_character ) );
     }
 }
 
 static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
 {
+    const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : st.here.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const creature_tracker &creatures = *rt->creatures();
     const bool clairvoyant = ccb::domains::character::clairvoyance( who );
-    for( const monster &critter : g->all_monsters() ) {
+    for( const monster &critter : creatures.all_monsters() ) {
         if( !clairvoyant && !ccb::domains::maps::has_potential_los( st.here, who.pos_bub(), critter.pos_bub() ) ) {
             continue;
         }
         const Creature::Attitude att = critter.attitude_to( who );
         if( att == Creature::Attitude::FRIENDLY ) {
-            st.ai_cache.friends.emplace_back( g->shared_from( critter ) );
+            st.ai_cache.friends.emplace_back( creatures.shared_from( critter ) );
             st.friendly_count += 1;
             continue;
         }
         if( att != Creature::Attitude::HOSTILE && ( critter.friendly || !who.is_enemy() ) ) {
-            st.ai_cache.neutral_guys.emplace_back( g->shared_from( critter ) );
+            st.ai_cache.neutral_guys.emplace_back( creatures.shared_from( critter ) );
             continue;
         }
         if( !who.sees( st.here, critter ) ) {
             continue;
         }
 
-        st.ai_cache.hostile_guys.emplace_back( g->shared_from( critter ) );
+        st.ai_cache.hostile_guys.emplace_back( creatures.shared_from( critter ) );
         const int dist = rl_dist( who.pos_bub(), critter.pos_bub() );
         const float critter_threat = who.evaluate_monster( critter, dist );
 
-        if( !clear_shot_reach( who.pos_bub(), critter.pos_bub(), false ) ) {
+        if( !clear_shot_reach( st.here, creatures, who.pos_bub(), critter.pos_bub(), false ) ) {
             if( who.is_enemy() || !critter.friendly ) {
                 add_msg_debug( debugmode::DF_NPC_COMBATAI,
                                "%s ignored %s because there's an obstacle in between.  Might warn about it.",
@@ -213,7 +221,7 @@ static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
         st.cur_threat_map[direction_from( who.pos_bub(), critter.pos_bub() )] += priority;
         if( priority > st.highest_priority ) {
             st.highest_priority = priority;
-            st.ai_cache.target = g->shared_from( critter );
+            st.ai_cache.target = creatures.shared_from( critter );
             st.ai_cache.danger = critter_threat;
         }
     }
@@ -222,8 +230,11 @@ static void assess_npc_monster_threats( npc &who, danger_assess_state &st )
 static float assess_npc_hostile_character( npc &who, danger_assess_state &st, const Character &foe,
         const float foe_threat, const std::string &bogey, const std::string &warning )
 {
+    const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : st.here.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const creature_tracker &creatures = *rt->creatures();
     const int dist = rl_dist( who.pos_bub(), foe.pos_bub() );
-    if( !clear_shot_reach( who.pos_bub(), foe.pos_bub(), false ) ) {
+    if( !clear_shot_reach( st.here, creatures, who.pos_bub(), foe.pos_bub(), false ) ) {
         if( foe_threat > 2 * ( 8.0f + who.personality.bravery + ccb::sim::random::range( who.world(),  0,
                                5 ) ) ) {
             who.warn_about( "monster", 10_minutes, bogey, dist, foe.pos_bub() );
@@ -264,7 +275,7 @@ static float assess_npc_hostile_character( npc &who, danger_assess_state &st, co
             who.warn_about( warning, 1_minutes );
             st.highest_priority = priority;
             st.ai_cache.danger = foe_threat;
-            st.ai_cache.target = g->shared_from( foe );
+            st.ai_cache.target = creatures.shared_from( foe );
         }
     }
     return foe_threat;
@@ -321,15 +332,18 @@ static void assess_npc_allies_and_player( npc &who, danger_assess_state &st )
             who.mem_combat.assess_ally += player_diff * 0.5f;
             who.mem_combat.turns_next_to_leader = 0;
         }
-        st.ai_cache.friends.emplace_back( g->shared_from( st.player_character ) );
+        const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : st.here.world();
+        cata_assert( rt != nullptr && rt->creatures() != nullptr );
+        st.ai_cache.friends.emplace_back( rt->creatures()->shared_from( st.player_character ) );
     }
 }
 
 void npc::assess_danger()
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
+    const map &here = rt->current_map();
     const item_location firearm = get_wielded_item();
     const bool npc_ranged = firearm && firearm->is_gun() &&
                             ( !is_player_ally() || ( rules.has_flag( ally_rule::use_guns ) &&
@@ -339,7 +353,7 @@ void npc::assess_danger()
         invalidate_range_cache();
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     const Character *leader = is_walking_with() ? follower_leader() : &player_character;
     const bool sees_player = sees( here, player_character );
     const bool sees_leader = leader && sees( here, *leader );
@@ -492,12 +506,13 @@ static void update_npc_panic_and_retreat( npc &who, const map &here,
 
 void npc::act_on_danger_assessment()
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
+    const map &here = rt->current_map();
     const bool npc_ranged = get_wielded_item() && get_wielded_item()->is_gun();
     bool failed_reposition = false;
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     const Character *leader = follower_leader();
 
     if( should_npc_support_leader( *this, here, ai_cache, leader ) &&

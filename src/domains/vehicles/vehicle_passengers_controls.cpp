@@ -156,16 +156,15 @@ bool vehicle::player_is_driving_this_veh( map *here ) const
         return true;
     }
 
-    Character &player_character = ( world() != nullptr ? world()->player() :
-                                    ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) );
+    Character *const player_character = world() != nullptr ? world()->primary_character() :
+                                        ( here != nullptr && here->world() != nullptr ? here->world()->primary_character() : nullptr );
     // Check if the player is controlling *this* vehicle
-    return player_in_control( *here,  player_character );
+    return player_character != nullptr && player_in_control( *here,  *player_character );
 }
 
 bool vehicle::remote_controlled( const Character &p ) const
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    map &here = p.active_map();
     return resolve_remote_vehicle( p, here ) == this;
 }
 
@@ -183,10 +182,12 @@ std::vector<int> vehicle::boarded_parts() const
 std::vector<rider_data> vehicle::get_riders() const
 {
     std::vector<rider_data> res;
-    creature_tracker &creatures = ( *( world() != nullptr &&
-                                       world()->creatures() != nullptr ? world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker *const creatures = world() != nullptr ? world()->creatures() : nullptr;
+    if( creatures == nullptr ) {
+        return res;
+    }
     for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
-        Creature *rider = creatures.creature_at( vp.pos_abs() );
+        Creature *rider = creatures->creature_at( vp.pos_abs() );
         if( rider ) {
             rider_data r;
             r.prt = vp.part_index();
@@ -214,8 +215,9 @@ bool vehicle::is_passenger( Character &c ) const
 Character *vehicle::get_passenger( int you ) const
 {
     you = part_with_feature( you, VPFLAG_BOARDABLE, false );
-    if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) ) {
-        return g->critter_by_id<Character>( parts[you].passenger_id );
+    if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) &&
+        world() != nullptr && world()->creatures() != nullptr ) {
+        return world()->creatures()->critter_by_id<Character>( parts[you].passenger_id );
     }
     return nullptr;
 }
@@ -241,9 +243,8 @@ Character *vehicle::get_driver( map &here ) const
              "CONTROLS", "CONTROL_ANIMAL"
          } ) {
         for( const vpart_reference &control : get_avail_parts( feature ) ) {
-            Character *occupant = ( *( world() != nullptr &&
-                                       world()->creatures() != nullptr ? world()->creatures() :
-                                       g->runtime().creatures() ) ).creature_at<Character>( control.pos_bub( here ) );
+            Character *occupant = ( world() != nullptr && world()->creatures() != nullptr ) ?
+                                  world()->creatures()->creature_at<Character>( control.pos_bub( here ) ) : nullptr;
             if( occupant && occupant->body_state().controlling_vehicle && !occupant->is_dead_state() &&
                 player_in_control( here, *occupant ) ) {
                 return occupant;
@@ -257,9 +258,8 @@ monster *vehicle::get_monster( const map &here, int p ) const
 {
     p = part_with_feature( p, VPFLAG_BOARDABLE, false );
     if( p >= 0 ) {
-        return ( *( world() != nullptr &&
-                    world()->creatures() != nullptr ? world()->creatures() :
-                    g->runtime().creatures() ) ).creature_at<monster>( bub_part_pos( here, p ), true );
+        return ( world() != nullptr && world()->creatures() != nullptr ) ?
+               world()->creatures()->creature_at<monster>( bub_part_pos( here, p ), true ) : nullptr;
     }
     return nullptr;
 }
@@ -316,15 +316,18 @@ void vehicle::unboard_all( map &here ) const
 int vehicle::get_passenger_count( bool hostile ) const
 {
     int count = 0;
-    const Character &player_character = ( world() != nullptr ? world()->u() : g->runtime().u() );
+    const Character *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr;
+    if( player_character == nullptr ) {
+        return count;
+    }
     for( const rider_data &rd : get_riders() ) {
         if( rd.psg->script_actor_kind() == "npc" &&
-            ( rd.psg->attitude_perceived_by( player_character ) == Creature::Attitude::HOSTILE ) ==
+            ( rd.psg->attitude_perceived_by( *player_character ) == Creature::Attitude::HOSTILE ) ==
             hostile ) {
             count++;
         }
         if( rd.psg->monster_type_id().has_value() &&
-            rd.psg->is_hostile_monster_to( player_character ) == hostile ) {
+            rd.psg->is_hostile_monster_to( *player_character ) == hostile ) {
             count++;
         }
     }

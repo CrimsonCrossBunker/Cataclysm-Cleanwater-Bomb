@@ -7,9 +7,11 @@
 
 #include "avatar.h"
 #include "bodypart.h"
+#include "cata_assert.h"
 #include "character_attire.h"
 #include "clzones.h"
 #include "craft_reservation.h"
+#include "creature_tracker.h"
 #include "game.h"
 #include "game_constants.h"
 #include "flag.h"
@@ -25,6 +27,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -399,26 +402,32 @@ void commit_autonomous_transfer_plan( npc &self, map &here, npc_autonomy_plan &p
     if( part.count_by_charges() ) {
         part.charges = quantity;
     }
+    const ccb::sim::WorldRuntime *const wr = self.world() != nullptr ? self.world() : here.world();
     if( plan.task == npc_autonomy_task::share && plan.recipient ) {
-        for( npc &other : g->all_npcs() ) {
-            if( other.getID() != *plan.recipient || !self.is_autonomy_teammate( other ) ||
-                other.is_dead() || other.body_state().in_vehicle || !other.is_safe() ||
-                !other.rules.has_flag( ally_rule::share_supplies ) ||
-                rl_dist( self.pos_bub(), other.pos_bub() ) > 1 || !self.sees( here, other ) ) {
-                continue;
-            }
-            other.refresh_autonomous_inventory( true );
-            if( team_transfer_quantity( self, other, part ) >= quantity &&
-                other.try_add( part, nullptr, nullptr, false ) ) {
-                remove_quantity( plan.source, quantity );
+        if( wr != nullptr && wr->creatures() != nullptr ) {
+            for( npc &other : wr->creatures()->all_npcs() ) {
+                if( other.getID() != *plan.recipient || !self.is_autonomy_teammate( other ) ||
+                    other.is_dead() || other.body_state().in_vehicle || !other.is_safe() ||
+                    !other.rules.has_flag( ally_rule::share_supplies ) ||
+                    rl_dist( self.pos_bub(), other.pos_bub() ) > 1 || !self.sees( here, other ) ) {
+                    continue;
+                }
                 other.refresh_autonomous_inventory( true );
-                self.autonomy.reason = _( "Sharing surplus supplies with a nearby teammate." );
+                if( team_transfer_quantity( self, other, part ) >= quantity &&
+                    other.try_add( part, nullptr, nullptr, false ) ) {
+                    remove_quantity( plan.source, quantity );
+                    other.refresh_autonomous_inventory( true );
+                    self.autonomy.reason = _( "Sharing surplus supplies with a nearby teammate." );
+                }
+                break;
             }
-            break;
         }
     } else if( plan.task == npc_autonomy_task::deposit ) {
+        if( wr == nullptr || wr->zones() == nullptr ) {
+            return;
+        }
         const tripoint_bub_ms p = here.get_bub( plan.destination );
-        zone_manager &zones = ( *( self.world() != nullptr ? *self.world() : g->runtime() ).zones() );
+        zone_manager &zones = *wr->zones();
         const faction_id &fac = self.identity().fac_id;
         const zone_type_id type = zones.get_near_zone_type_for_item( part, self.pos_abs(), 1, fac );
         const auto destinations = type.is_null() ? std::unordered_set<tripoint_abs_ms>() :
@@ -458,8 +467,9 @@ bool npc::autonomous_continue_plan()
         plan = {};
         return false;
     }
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( external && ( !leader || leader->body_state().in_vehicle || !sees( here, *leader ) ||
                       rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) ) {
         return false;
@@ -470,13 +480,15 @@ bool npc::autonomous_continue_plan()
     }
     if( plan.task == npc_autonomy_task::share && plan.recipient ) {
         npc *recipient = nullptr;
-        for( npc &other : g->all_npcs() ) {
-            if( other.getID() == *plan.recipient && is_autonomy_teammate( other ) && !other.is_dead_state() &&
-                !other.body_state().in_vehicle && other.is_safe() && sees( here, other ) &&
-                other.rules.has_flag( ally_rule::share_supplies ) &&
-                rl_dist( pos_bub(), other.pos_bub() ) <= 3 ) {
-                recipient = &other;
-                break;
+        if( wr->creatures() != nullptr ) {
+            for( npc &other : wr->creatures()->all_npcs() ) {
+                if( other.getID() == *plan.recipient && is_autonomy_teammate( other ) && !other.is_dead_state() &&
+                    !other.body_state().in_vehicle && other.is_safe() && sees( here, other ) &&
+                    other.rules.has_flag( ally_rule::share_supplies ) &&
+                    rl_dist( pos_bub(), other.pos_bub() ) <= 3 ) {
+                    recipient = &other;
+                    break;
+                }
             }
         }
         if( !recipient ) {
@@ -488,7 +500,7 @@ bool npc::autonomous_continue_plan()
             for( const tripoint_bub_ms &p : here.points_in_radius( recipient->pos_bub(), 1 ) ) {
                 if( p == recipient->pos_bub() || p.z() != leader->posz() ||
                     rl_dist( p, leader->pos_bub() ) > 4 ||
-                    !here.inbounds( p ) || !g->is_empty( p ) ||
+                    !here.inbounds( p ) || !ccb::domains::game::is_empty( *wr, p ) ||
                     !could_move_onto( p ) || sees_dangerous_field( p ) ||
                     is_no_go_position( here.get_abs( p ) ) ||
                     !update_path( p, true ) || path.empty() ) {
@@ -609,8 +621,9 @@ bool npc::autonomous_carried_weapon_step()
         return false;
     }
     const Creature *target = current_target();
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     for( const auto &weak : ai_cache.hostile_guys ) {
         if( const auto enemy = weak.lock() ) {
             if( !enemy->is_dead_state() && enemy->posz() == posz() && sees( here, *enemy ) &&
@@ -844,21 +857,25 @@ bool npc::autonomous_supply_step()
         return false;
     }
     autonomy.supplies_checked = calendar::now( world() );
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     std::vector<npc *> recipients;
-    for( npc &other : g->all_npcs() ) {
-        if( rules.has_flag( ally_rule::share_supplies ) &&
-            &other != this && is_autonomy_teammate( other ) && !other.is_dead() && !other.body_state().in_vehicle &&
-            other.is_safe() && other.rules.has_flag( ally_rule::share_supplies ) &&
-            rl_dist( pos_bub(), other.pos_bub() ) <= 3 && sees( here, other ) ) {
-            other.refresh_autonomous_inventory();
-            recipients.push_back( &other );
+    if( wr->creatures() != nullptr ) {
+        for( npc &other : wr->creatures()->all_npcs() ) {
+            if( rules.has_flag( ally_rule::share_supplies ) &&
+                &other != this && is_autonomy_teammate( other ) && !other.is_dead() &&
+                !other.body_state().in_vehicle &&
+                other.is_safe() && other.rules.has_flag( ally_rule::share_supplies ) &&
+                rl_dist( pos_bub(), other.pos_bub() ) <= 3 && sees( here, other ) ) {
+                other.refresh_autonomous_inventory();
+                recipients.push_back( &other );
+            }
         }
     }
     const auto locations = bounded_locations( *this );
     int examined = 0;
-    visit_items( [this, &here, &recipients, &examined, &locations]( item * node, item * ) {
+    visit_items( [this, wr, &here, &recipients, &examined, &locations]( item * node, item * ) {
         if( ++examined > 128 ) {
             return VisitResponse::ABORT;
         }
@@ -927,7 +944,10 @@ bool npc::autonomous_supply_step()
         if( part.count_by_charges() ) {
             part.charges = deposit_quantity;
         }
-        zone_manager &zones = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
+        if( wr->zones() == nullptr ) {
+            return VisitResponse::NEXT;
+        }
+        zone_manager &zones = *wr->zones();
         const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, identity_.fac_id );
         if( type.is_null() ) {
             return VisitResponse::NEXT;

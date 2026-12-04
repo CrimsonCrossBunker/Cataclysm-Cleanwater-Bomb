@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 
 #include <array>
 #include <optional>
@@ -149,9 +150,10 @@ namespace
 
 void autopulp_or_butcher( Character &u )
 {
+    ccb::sim::WorldRuntime *const world = u.world();
     const std::string pulp_butcher = options_manager::get_option<std::string>
-                                     ( g != nullptr ? g->runtime().options() : nullptr,  "AUTO_PULP_BUTCHER" );
-    if( pulp_butcher == "off" ) {
+                                     ( world != nullptr ? world->options() : nullptr, "AUTO_PULP_BUTCHER" );
+    if( pulp_butcher == "off" || world == nullptr ) {
         return;
     }
 
@@ -177,9 +179,7 @@ void autopulp_or_butcher( Character &u )
         { "pulp_or_dismember_zombies_only_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
     } };
 
-    map &here = ( u.world() != nullptr &&
-                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-                g->runtime().current_map();
+    map &here = world->active_map_context() != nullptr ? world->current_map() : *world->primary_map();
     AUTO_AREA area{};
     AUTO_TYPE type{};
     AUTO_WHO who{};
@@ -214,7 +214,7 @@ void autopulp_or_butcher( Character &u )
             if( who == AUTO_WHO::ZOMBIES && !ccb::domains::items::get_mtype( it )->has_flag( mon_flag_REVIVES ) ) {
                 continue;
             }
-            corpses.emplace_back( map_cursor( pos ), &it );
+            corpses.emplace_back( map_cursor( here, pos ), &it );
         }
     }
 
@@ -241,7 +241,8 @@ void autopulp_or_butcher( Character &u )
             to_be_pulped.reserve( corpses.size() );
             to_be_butchered.reserve( corpses.size() );
             for( item_location &loc : corpses ) {
-                if( g->can_pulp_corpse( u, *ccb::domains::items::get_mtype( *( loc.get_item() ) ) ) ) {
+                if( ccb::domains::game::can_pulp_corpse( *world, u,
+                        *ccb::domains::items::get_mtype( *( loc.get_item() ) ) ) ) {
                     to_be_pulped.emplace_back( loc );
                 } else {
                     to_be_butchered.emplace_back( loc, butcher_type::DISMEMBER );
@@ -431,8 +432,9 @@ void run_auto_forage( map &here, Character &who )
         direction::NORTH, direction::NORTHEAST, direction::EAST, direction::SOUTHEAST,
         direction::SOUTH, direction::SOUTHWEST, direction::WEST, direction::NORTHWEST
     };
+    const ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
     const std::string forage_type = options_manager::get_option<std::string>
-                                    ( g != nullptr ? g->runtime().options() : nullptr,  "AUTO_FORAGING" );
+                                    ( world != nullptr ? world->options() : nullptr, "AUTO_FORAGING" );
     if( forage_type == "off" ) {
         return;
     }
@@ -465,7 +467,7 @@ void run_auto_forage( map &here, Character &who )
 
 void list_items_at_character( const game &gm, map &here, Character &who )
 {
-    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+    if( !options_manager::get_option<bool>( gm.runtime().options(),
                                             "NO_AUTO_PICKUP_ZONES_LIST_ITEMS" ) &&
         gm.check_zone( zone_type_NO_AUTO_PICKUP, who.pos_bub() ) ) {
         return;
@@ -519,8 +521,7 @@ void list_items_at_character( const game &gm, map &here, Character &who )
             and_the_rest += counts[i];
         }
     }
-    if( options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                           "LOG_ITEMS_ON_THE_GROUND" ) ) {
+    if( options_manager::get_option<bool>( gm.runtime().options(), "LOG_ITEMS_ON_THE_GROUND" ) ) {
         if( names.size() == 1 ) {
             who.add_msg_if_player( _( "You see here %s." ), names[0] );
         } else if( names.size() == 2 ) {
@@ -654,8 +655,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     if( &who == &sim_world().u && !quick &&
-        options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                           "AUTO_FEATURES" ) &&
+        options_manager::get_option<bool>( runtime().options(), "AUTO_FEATURES" ) &&
         sim_world().mostseen == 0 && !who.is_mounted() ) {
         run_auto_forage( here, who );
         autopulp_or_butcher( who );
@@ -665,14 +665,12 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     }
     const monster_visible_info *mvi = who.get_mon_visible_ptr();
     if( &who == &sim_world().u && !quick && !who.is_mounted() &&
-        options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                           "AUTO_PICKUP" ) &&
+        options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP" ) &&
         !who.is_hauling() &&
-        ( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                "AUTO_PICKUP_SAFEMODE" ) || !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
+        ( !options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP_SAFEMODE" ) ||
+          !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
         ( here.has_items( who.pos_bub() ) ||
-          options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                  "AUTO_PICKUP_ADJACENT" ) ) ) {
+          options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP_ADJACENT" ) ) ) {
         Pickup::autopickup( who.pos_bub() );
     }
     if( !lifetime || !apply_post_place_effects( *this, here, who, lifetime, quick, was_in_control_same_pos ) ) {
@@ -691,9 +689,9 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
         sim_world().u.body_state().mounted_creature->remove_effect( effect_ridden );
         sim_world().u.body_state().mounted_creature = nullptr;
     }
-    const bool hosting = cata_mp::is_hosting() && here.is_reality_bubble();
+    const bool hosting = cata_mp::is_hosting( multiplayer_session() ) && here.is_reality_bubble();
     if( hosting ) {
-        cata_mp::refresh_resident_regions( true );
+        cata_mp::refresh_resident_regions( runtime(), true );
     }
     if( !hosting || !multiplayer_session().has_regions() ) {
         unload_npcs();

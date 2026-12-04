@@ -8,6 +8,7 @@
 #include <optional>
 #include <utility>
 
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "creature_tracker.h"
@@ -353,10 +354,11 @@ climbing_aid::condition_list climbing_aid::detect_conditions( Character &you,
 {
     condition_list list;
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
-    fall_scan fall( you.world() != nullptr ? *you.world() : g->runtime(), examp );
+    fall_scan fall( *wr, examp );
 
     auto detect_you_character_flag = [&you]( condition & cond ) {
         return you.has_flag( json_character_flag( cond.flag ) );

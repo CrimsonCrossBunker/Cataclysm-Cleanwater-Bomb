@@ -184,12 +184,12 @@ double spell::get_failure_cost_percent( Creature &caster ) const
 {
     if( type->magic_type.has_value() ) {
         if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( ( caster.world() != nullptr ? caster.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port( caster.world() ).invoke_magic_type_number_handler(
                     type->magic_type->str(), "failure_cost", id().str(), &caster ) ) {
             return *value;
         }
         const_dialogue d( get_const_talker_for( caster ), nullptr );
+        d.bind_world( caster.world() );
         return type->magic_type.value()->failure_cost_percent.evaluate( d );
     } else {
         return 0.0f;
@@ -200,12 +200,12 @@ double spell::get_failure_exp_percent( Creature &caster ) const
 {
     if( type->magic_type.has_value() ) {
         if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( ( caster.world() != nullptr ? caster.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port( caster.world() ).invoke_magic_type_number_handler(
                     type->magic_type->str(), "failure_experience", id().str(), &caster ) ) {
             return *value;
         }
         const_dialogue d( get_const_talker_for( caster ), nullptr );
+        d.bind_world( caster.world() );
         return type->magic_type.value()->failure_exp_percent.evaluate( d );
     } else {
         return 0.2f;
@@ -252,9 +252,8 @@ std::vector<effect_on_condition_id> spell::get_failure_eoc_ids() const
 void spell::invoke_magic_type_failure( Character &caster ) const
 {
     if( type->magic_type ) {
-        ccb::sim::scripting::domain_script_port( ( caster.world() != nullptr ? caster.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_magic_type_failure_handler(
-                    type->magic_type->str(), id().str(), caster );
+        ccb::sim::scripting::domain_script_port( caster.world() ).invoke_magic_type_failure_handler(
+            type->magic_type->str(), id().str(), caster );
     }
 }
 
@@ -266,6 +265,7 @@ int spell::get_level() const
 int spell_type::get_level( int experience ) const
 {
     if( magic_type ) {
+        // WAVE2-ROOT-HDR: magic.h spell_type::get_level lacks WorldRuntime*
         if( const std::optional<double> value =
                 ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
                     nullptr ) ).invoke_magic_type_number_handler(
@@ -365,6 +365,7 @@ int spell_type::exp_for_level( int level ) const
         return 0;
     }
     if( magic_type ) {
+        // WAVE2-ROOT-HDR: magic.h spell_type::exp_for_level lacks WorldRuntime*
         if( const std::optional<double> value =
                 ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
                     nullptr ) ).invoke_magic_type_number_handler(
@@ -418,14 +419,14 @@ int spell::casting_exp( const Character &guy ) const
 {
     if( type->magic_type ) {
         if( const std::optional<double> value =
-                ccb::sim::scripting::domain_script_port( ( guy.world() != nullptr ? guy.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port( guy.world() ).invoke_magic_type_number_handler(
                     type->magic_type->str(), "casting_experience", id().str(), &guy ) ) {
             return static_cast<int>( std::round( *value ) );
         }
     }
     if( type->magic_type.has_value() && type->magic_type.value()->casting_xp_formula_id.has_value() ) {
         const_dialogue d( get_const_talker_for( guy ), nullptr );
+        d.bind_world( guy.world() );
         d.set_value( "spell_id", id().str() );
         return std::round( type->magic_type.value()->casting_xp_formula_id.value()->eval( d ) );
     } else {
@@ -566,8 +567,10 @@ vproto_id spell::summon_vehicle_id() const
 
 int spell::heal( const tripoint_bub_ms &target, Creature &caster ) const
 {
-    creature_tracker &creatures = ( *( caster.world() != nullptr &&
-                                       caster.world()->creatures() != nullptr ? caster.world()->creatures() : g->runtime().creatures() ) );
+    if( caster.world() == nullptr || caster.world()->creatures() == nullptr ) {
+        return -1;
+    }
+    creature_tracker &creatures = *caster.world()->creatures();
     monster *const mon = creatures.creature_at<monster>( target );
     if( mon ) {
         return mon->heal( -damage( caster ) );
@@ -582,26 +585,34 @@ int spell::heal( const tripoint_bub_ms &target, Creature &caster ) const
 
 void spell::cast_spell_effect( const tripoint_bub_ms &target ) const
 {
-    map &here = g->runtime().current_map();
+    // WAVE2-CROSS-SHARD: magic.h cast_spell_effect(target) lacks WorldRuntime*
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = rt->current_map();
 
     avatar fake_avatar;
+    fake_avatar.bind_world( rt );
     fake_avatar.setpos( here, target );
 
-    ( *g->runtime().events() ).send<event_type::character_casts_spell>( character_id( -1 ),
-            this->id(), this->spell_class(),
-            0, 0, 0, this->damage( fake_avatar ) );
+    if( rt->events() != nullptr ) {
+        rt->events()->send<event_type::character_casts_spell>( character_id( -1 ),
+                this->id(), this->spell_class(),
+                0, 0, 0, this->damage( fake_avatar ) );
+    }
 
     type->effect( *this, fake_avatar, target );
 }
 
 void Character::emit_spell_cast_event( const spell &sp ) const
 {
-    ( *( world() != nullptr &&
-         world()->events() != nullptr ? world()->events() :
-         g->runtime().events() ) ).send<event_type::character_casts_spell>( getID(), sp.id(),
-                 sp.spell_class(),
-                 sp.get_difficulty( *this ), sp.energy_cost( *this ), sp.casting_time( *this ),
-                 sp.damage( *this ) );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        world()->events()->send<event_type::character_casts_spell>( getID(), sp.id(),
+                sp.spell_class(),
+                sp.get_difficulty( *this ), sp.energy_cost( *this ), sp.casting_time( *this ),
+                sp.damage( *this ) );
+    }
 }
 
 void spell::cast_spell_effect( Creature &source, const tripoint_bub_ms &target ) const
@@ -614,9 +625,15 @@ void spell::cast_spell_effect( Creature &source, const tripoint_bub_ms &target )
 
 void spell::cast_all_effects( const tripoint_bub_ms &target ) const
 {
-    map &here = g->runtime().current_map();
+    // WAVE2-CROSS-SHARD: magic.h cast_all_effects(target) lacks WorldRuntime*
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = rt->current_map();
 
     avatar fake_avatar;
+    fake_avatar.bind_world( rt );
     fake_avatar.setpos( here, target );
 
     if( has_flag( spell_flag::WONDER ) ) {
@@ -691,9 +708,15 @@ void spell::cast_all_effects( Creature &source, const tripoint_bub_ms &target ) 
 
 void spell::cast_extra_spell_effects( const tripoint_bub_ms &target ) const
 {
-    map &here = g->runtime().current_map();
+    // WAVE2-CROSS-SHARD: magic.h cast_extra_spell_effects(target) lacks WorldRuntime*
+    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = rt->current_map();
 
     avatar fake_avatar;
+    fake_avatar.bind_world( rt );
     fake_avatar.setpos( here, target );
     for( const fake_spell &extra_spell : type->additional_spells ) {
         spell sp = extra_spell.get_spell( fake_avatar, get_effective_level() );
@@ -728,8 +751,10 @@ std::optional<tripoint_bub_ms> spell::random_valid_target( const Creature &caste
     spell_effect::override_parameters blast_params( *this, caster );
     // we want to pick a random target within range, not aoe
     blast_params.aoe_radius = range( caster );
-    creature_tracker &creatures = ( *( caster.world() != nullptr &&
-                                       caster.world()->creatures() != nullptr ? caster.world()->creatures() : g->runtime().creatures() ) );
+    if( caster.world() == nullptr || caster.world()->creatures() == nullptr ) {
+        return std::nullopt;
+    }
+    creature_tracker &creatures = *caster.world()->creatures();
     for( const tripoint_bub_ms &target : spell_effect::spell_effect_blast(
              blast_params, caster_pos, caster_pos ) ) {
         if( target != caster_pos && is_valid_target( caster, target ) &&

@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -249,15 +250,16 @@ state_options read_state_options(
 }
 
 std::vector<npc *> matching_npcs(
+    const ccb::sim::WorldRuntime *world,
     const std::string &requested_query )
 {
     std::vector<npc *> result;
-    if( g == nullptr ) {
+    if( world == nullptr || world->creatures() == nullptr ) {
         return result;
     }
     const std::string query =
         lowercase_ascii( requested_query );
-    for( npc &entry : g->all_npcs() ) {
+    for( npc &entry : world->creatures()->all_npcs() ) {
         if( query.empty() ||
             lowercase_ascii(
                 entry.get_name() ).find( query ) !=
@@ -288,18 +290,21 @@ sol::table scene_npcs(
     const std::size_t world_generation, const bool visible_allies )
 {
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->creatures() == nullptr ||
+        world->active_map_context() == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
     std::vector<npc_snapshot_data> snapshots;
     {
-        const map &here = g->runtime().current_map();
-        for( npc &entry : g->all_npcs() ) {
-            const viewer &player_view = ( entry.world() != nullptr &&
-                                          entry.world()->player_view() != nullptr ) ? *entry.world()->player_view() :
-                                        *g->runtime().player_view();
-            if( !visible_allies || ( entry.is_player_ally() && player_view.sees( here, entry ) ) ) {
+        const map &here = world->current_map();
+        for( npc &entry : world->creatures()->all_npcs() ) {
+            const ccb::sim::WorldRuntime *const entry_world =
+                entry.world() != nullptr ? entry.world() : world;
+            const viewer *const player_view = entry_world->player_view();
+            if( !visible_allies || ( entry.is_player_ally() && player_view != nullptr &&
+                                     player_view->sees( here, entry ) ) ) {
                 snapshots.push_back( capture_npc_snapshot(
                                          entry, runtime_generation, world_generation ) );
             }
@@ -324,7 +329,8 @@ sol::table list_npcs(
     const state_options options =
         read_state_options( requested );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
@@ -335,7 +341,7 @@ sol::table list_npcs(
     std::size_t last = 0;
     std::vector<npc_snapshot_data> snapshots;
     {
-        const std::vector<npc *> entries = matching_npcs( options.query );
+        const std::vector<npc *> entries = matching_npcs( world, options.query );
         total = entries.size();
         first = std::min<std::size_t>( options.offset, total );
         last = std::min<std::size_t>(
@@ -403,20 +409,21 @@ sol::table find_unique_npc(
             " requires a unique id containing 1..256 bytes" );
     }
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->sim_ops() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    if( !g->unique_npc_exists( unique_id ) ) {
+    if( !world->sim_ops()->unique_npc_exists( unique_id ) ) {
         return make_game_error_result(
         state, {
             "not_found", "No unique NPC with that id exists"
         } );
     }
     npc *entry =
-        g->find_npc_by_unique_id( unique_id );
+        world->sim_ops()->find_npc_by_unique_id( unique_id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -432,15 +439,15 @@ sol::table find_unique_npc(
                        state, snapshot, runtime_generation, world_generation ) ) );
 }
 
-std::size_t count_npc_allies( const bool global )
+std::size_t count_npc_allies( const ccb::sim::WorldRuntime *world, const bool global )
 {
-    if( g == nullptr ) {
+    if( world == nullptr ) {
         return 0;
     }
     if( !global ) {
-        return g->allies().size();
+        return world->sim_ops() != nullptr ? world->sim_ops()->allies().size() : 0;
     }
-    overmapbuffer *const omb = g->runtime().overmaps();
+    overmapbuffer *const omb = world->overmaps();
     if( omb == nullptr ) {
         return 0;
     }
@@ -481,12 +488,14 @@ sol::table has_npc_role_nearby(
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }
-    if( g == nullptr ) {
+    const Creature &origin = *resolved.value;
+    const ccb::sim::WorldRuntime *const world =
+        origin.world() != nullptr ? origin.world() : runtime_generation.world_runtime();
+    if( world == nullptr || world->creatures() == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
-    const Creature &origin = *resolved.value;
-    const std::vector<npc *> matches = g->get_npcs_if(
+    const std::vector<npc *> matches = world->creatures()->get_npcs_if(
     [&]( const npc & candidate ) {
         return candidate.posz() == origin.posz() &&
                candidate.companion_mission_role_id == role &&
@@ -520,21 +529,22 @@ sol::table has_npc_follower_nearby(
     if( !resolved ) {
         return make_game_error_result( state, *resolved.error );
     }
-    if( g == nullptr ) {
+    const Creature &origin = *resolved.value;
+    const ccb::sim::WorldRuntime *const world =
+        origin.world() != nullptr ? origin.world() : runtime_generation.world_runtime();
+    if( world == nullptr || world->creatures() == nullptr ||
+        world->sim_ops() == nullptr || world->active_map_context() == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
-    const Creature &origin = *resolved.value;
     const npc_class_id class_id( requested_class.value() );
-    const std::set<character_id> followers =
-        g->get_follower_list();
-    map &here = ( origin.world() != nullptr &&
-                  origin.world()->active_map_context() != nullptr ) ? origin.world()->current_map() :
-                g->runtime().current_map();
-    const std::vector<npc *> matches = g->get_npcs_if(
+    const std::vector<int> followers = world->sim_ops()->follower_ids();
+    map &here = world->current_map();
+    const std::vector<npc *> matches = world->creatures()->get_npcs_if(
     [&]( const npc & candidate ) {
         return candidate.myclass == class_id &&
-               followers.count( candidate.getID() ) > 0 &&
+               std::find( followers.begin(), followers.end(),
+                          candidate.getID().get_value() ) != followers.end() &&
                candidate.is_following() &&
                candidate.posz() == origin.posz() &&
                rl_dist( candidate.pos_abs(), origin.pos_abs() ) <= radius &&
@@ -619,9 +629,10 @@ void register_npc_query_services(
     } );
     npcs.set_function(
         "count_allies",
-    [require_read]( const sol::optional<bool> &global ) {
+        [current_runtime_generation, require_read]( const sol::optional<bool> &global ) {
         require_read();
-        return count_npc_allies( global.value_or( false ) );
+        return count_npc_allies(
+                   current_runtime_generation().world_runtime(), global.value_or( false ) );
     } );
     npcs.set_function(
         "has_role_nearby",

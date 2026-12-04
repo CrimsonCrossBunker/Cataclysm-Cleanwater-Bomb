@@ -14,6 +14,11 @@
 class Character;
 struct dialogue;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::session
 {
 
@@ -30,8 +35,19 @@ class live_dialogue_session_manager
         live_dialogue_session_manager( const live_dialogue_session_manager & ) = delete;
         live_dialogue_session_manager &operator=( const live_dialogue_session_manager & ) = delete;
 
+        void bind_runtime( sim::WorldRuntime *runtime ) noexcept {
+            runtime_ = runtime;
+        }
+        sim::WorldRuntime *bound_runtime() const noexcept {
+            return runtime_;
+        }
+
         std::optional<protocol::dialogue_view_model> start_dialogue(
             Character &speaker_avatar, Character &target_npc, std::string &err );
+
+        std::optional<protocol::dialogue_view_model> start_dialogue_nearest(
+            sim::WorldRuntime *runtime, Character &speaker_avatar,
+            std::int64_t preferred_npc_id, std::string &err );
 
         std::optional<protocol::dialogue_view_model> start_dialogue_nearest(
             Character &speaker_avatar, std::int64_t preferred_npc_id, std::string &err );
@@ -45,6 +61,7 @@ class live_dialogue_session_manager
     private:
         std::uint64_t next_session_id_ = 1;
         std::unordered_map<std::uint64_t, std::unique_ptr<dialogue>> sessions_;
+        sim::WorldRuntime *runtime_ = nullptr;
 };
 
 /** Returns the shared process-wide live dialogue session manager. */

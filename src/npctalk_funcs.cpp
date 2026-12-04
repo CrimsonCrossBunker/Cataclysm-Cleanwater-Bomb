@@ -31,12 +31,16 @@ void notify_or_popup( const ccb::sim::WorldRuntime *const world, const std::stri
     ccb::sim::messages::push( world, m_info, "%s", msg );
 }
 
-std::optional<int> query_option_index( const std::string &choice_id, const std::string &/*key*/,
+std::optional<int> query_option_index( ccb::sim::WorldRuntime *const wr,
+                                       const std::string &choice_id, const std::string &/*key*/,
                                        const std::string &prompt,
                                        std::vector<ccb::protocol::ChoiceOption> options )
 {
+    ccb::sim::WorldRuntime *const world_rt = wr != nullptr ? wr :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime() : nullptr );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            g != nullptr ? &g->runtime() : nullptr,
+            world_rt,
             ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
         return std::nullopt;
@@ -58,7 +62,7 @@ static std::optional<std::string> choose_vehicle_part_variant( const vpart_info 
         options.push_back( { entry.first, entry.second.get_label(), true } );
     }
     const std::optional<int> idx = query_option_index(
-                                       "npctalk_funcs::choose_vehicle_part_variant",
+                                       nullptr, "npctalk_funcs::choose_vehicle_part_variant",
                                        "vehicle_part_variant", _( "Choose cosmetic variant:" ),
                                        std::move( options ) );
     if( !idx || static_cast<std::size_t>( *idx ) >= variants.size() ) {
@@ -86,9 +90,12 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     spec.suggested_target = ccb::protocol::world_coord{
         origin_abs.x(), origin_abs.y(), origin_abs.z()
     };
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+                                       ( veh.world() != nullptr ? const_cast<ccb::sim::WorldRuntime *>( veh.world() ) :
+                                         // WAVE2-CROSS-SHARD
+                                         ( g != nullptr ? &g->runtime() : nullptr ) );
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            g != nullptr ? &g->runtime() : nullptr,
-            std::move( spec ) );
+            wr, std::move( spec ) );
     if( !ans || ans->cancelled || !ans->target_coord ) {
         return std::nullopt;
     }
@@ -133,7 +140,7 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
         } );
     }
     const std::optional<int> idx = query_option_index(
-                                       "npctalk_funcs::choose_vehicle_part_source",
+                                       nullptr, "npctalk_funcs::choose_vehicle_part_source",
                                        "vehicle_part_source",
                                        _( "Choose the exact part and supplier:" ),
                                        std::move( options ) );
@@ -183,6 +190,7 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
             { "install", string_format( _( "Install as many as possible (%d parts)" ), install_count ), true }
         };
         const std::optional<int> shortage_ret = query_option_index(
+                                                    const_cast<ccb::sim::WorldRuntime *>( world ),
                                                     "npctalk_funcs::vehicle_part_shortage",
                                                     "vehicle_part_shortage", shortage_prompt,
                                                     std::move( shortage_options ) );
@@ -223,6 +231,7 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
         orders.push_back( std::move( order ) );
     }
     const std::optional<int> idx = query_option_index(
+                                       const_cast<ccb::sim::WorldRuntime *>( world ),
                                        "npctalk_funcs::choose_vehicle_part_batch_sources",
                                        "vehicle_part_batch_sources",
                                        _( "Choose supplies for the batch installation (one part per position):" ),
@@ -276,10 +285,16 @@ std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_pr
 
 void talk_function::select_vehicle_part_service( npc &p )
 {
-    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
-                ? p.world()->current_map()
-                : g->runtime().current_map();
-    avatar &player_character = ( p.world() != nullptr ? p.world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const wr = p.world() != nullptr ? p.world() :
+                                       // WAVE2-CROSS-SHARD
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    if( wr == nullptr ) {
+        return;
+    }
+    map &here = wr->active_map_context() != nullptr ? wr->current_map() :
+                // WAVE2-CROSS-SHARD
+                g->runtime().current_map();
+    avatar &player_character = wr->u();
     p.set_value( vehicle_part_service_status, "cancelled" );
     vehicle *veh = marked_vehicle_part_repair_target( here );
     if( veh == nullptr ) {
@@ -326,7 +341,7 @@ void talk_function::select_vehicle_part_service( npc &p )
         return;
     }
     const std::optional<int> picked_idx = query_option_index(
-                                              "npctalk_funcs::select_vehicle_part_service",
+                                              wr, "npctalk_funcs::select_vehicle_part_service",
                                               "vehicle_part_service",
                                               _( "Select vehicle service action:" ),
                                               std::move( options ) );
@@ -356,13 +371,18 @@ void talk_function::goto_location( npc &p )
 {
     std::vector<basecamp *> camps;
     tripoint_abs_omt destination;
-    Character &player_character = ( p.world() != nullptr ? p.world()->player() :
-                                    g->runtime().player() );
-    overmapbuffer &omb = ( p.world() && p.world()->overmaps() )
-                         ? *p.world()->overmaps()
-                         : ( ( player_character.world() && player_character.world()->overmaps() )
-                             ? *player_character.world()->overmaps()
-                             : *g->runtime().overmaps() );
+    ccb::sim::WorldRuntime *const wr = p.world() != nullptr ? p.world() :
+                                       // WAVE2-CROSS-SHARD
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &player_character = wr->player();
+    overmapbuffer &omb = wr->overmaps() != nullptr ? *wr->overmaps() :
+                         ( ( player_character.world() != nullptr && player_character.world()->overmaps() != nullptr )
+                           ? *player_character.world()->overmaps()
+                           // WAVE2-CROSS-SHARD
+                           : *g->runtime().overmaps() );
     for( auto elem : player_character.identity().camps ) {
         if( elem == p.pos_abs_omt() ) {
             continue;
@@ -399,7 +419,7 @@ void talk_function::goto_location( npc &p )
     const int cancel_idx = static_cast<int>( options.size() );
     options.push_back( { "cancel", _( "Cancel" ), true } );
     const std::optional<int> index = query_option_index(
-                                         "npctalk_funcs::goto_location", "goto_location",
+                                         wr, "npctalk_funcs::goto_location", "goto_location",
                                          _( "Select a destination" ), std::move( options ) );
     if( !index || *index >= cancel_idx ) {
         return;
@@ -425,7 +445,7 @@ void talk_function::goto_location( npc &p )
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( player_character.world(),  0.8, 1.2 ); // Add +-20% variance in our estimate
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-            g != nullptr ? &g->runtime() : nullptr,
+            wr,
             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::goto_location_confirm",
                 string_format(
@@ -476,6 +496,7 @@ static void bionic_remove_common( npc &p, Character &patient )
         bio_options.push_back( { bionic_types[idx].str(), bionic_names[idx], true } );
     }
     const std::optional<int> bionic_index = query_option_index(
+                                                patient.world() != nullptr ? patient.world() : p.world(),
                                                 "npctalk_funcs::bionic_remove", "bionic_remove",
                                                 _( "Which bionic do you wish to uninstall?" ),
                                                 std::move( bio_options ) );
@@ -504,7 +525,9 @@ static void bionic_remove_common( npc &p, Character &patient )
 
 void talk_function::bionic_remove( npc &p )
 {
-    bionic_remove( p, ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ) );
+    bionic_remove( p, ( p.world() != nullptr ? p.world()->player() :
+                        // WAVE2-CROSS-SHARD
+                        g->runtime().player() ) );
 }
 
 void talk_function::bionic_remove( npc &p, Character &patient )
@@ -521,8 +544,14 @@ void talk_function::bionic_remove_allies( npc &p )
     bionic_remove( p, *patient );
 }
 
-static void generic_barber( const std::string &mut_type )
+static void generic_barber( ccb::sim::WorldRuntime *const wr, const std::string &mut_type )
 {
+    ccb::sim::WorldRuntime *const world_rt = wr != nullptr ? wr :
+                                       // WAVE2-CROSS-SHARD
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    if( world_rt == nullptr ) {
+        return;
+    }
     std::string menu_text;
     if( mut_type == "hair_style" ) {
         menu_text = _( "Choose a new hairstyle" );
@@ -532,7 +561,7 @@ static void generic_barber( const std::string &mut_type )
     std::vector<ccb::protocol::ChoiceOption> options;
     options.push_back( { "cancel", _( "Actually…  I've changed my mind." ), true } );
     std::vector<trait_and_var> hair_muts = mutations_var_in_type( mut_type );
-    Character &player_character = g->runtime().player();
+    Character &player_character = world_rt->player();
     trait_and_var cur_hair;
     for( const trait_and_var &elem : hair_muts ) {
         if( ccb::domains::character::has_trait_variant( player_character, elem ) ) {
@@ -541,8 +570,8 @@ static void generic_barber( const std::string &mut_type )
         options.push_back( { elem.variant, elem.name(), true } );
     }
     const std::optional<int> choice = query_option_index(
-                                          "npctalk_funcs::generic_barber", "generic_barber",
-                                          menu_text, std::move( options ) );
+                                          world_rt, "npctalk_funcs::generic_barber",
+                                          "generic_barber", menu_text, std::move( options ) );
     if( !choice || *choice <= 0 || static_cast<std::size_t>( *choice ) > hair_muts.size() ) {
         return;
     }
@@ -554,24 +583,30 @@ static void generic_barber( const std::string &mut_type )
     ccb::sim::messages::push( player_character.world(),  m_info, _( "You get a trendy new cut!" ) );
 }
 
-void talk_function::barber_beard( npc &/*p*/ )
+void talk_function::barber_beard( npc &p )
 {
-    generic_barber( "facial_hair" );
+    generic_barber( p.world(), "facial_hair" );
 }
 
-void talk_function::barber_hair( npc &/*p*/ )
+void talk_function::barber_hair( npc &p )
 {
-    generic_barber( "hair_style" );
+    generic_barber( p.world(), "hair_style" );
 }
 
 npc *pick_follower()
 {
-    const map &here = g->runtime().current_map();
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
+    if( wr == nullptr ) {
+        return nullptr;
+    }
+    const map &here = wr->current_map();
 
     std::vector<npc *> followers;
+    // WAVE2-CROSS-SHARD
     for( npc &guy : g->all_npcs() ) {
         const viewer &player_view = ( guy.world() != nullptr &&
-                                      guy.world()->player_view() != nullptr ) ? *guy.world()->player_view() : *g->runtime().player_view();
+                                      guy.world()->player_view() != nullptr ) ? *guy.world()->player_view() : *wr->player_view();
         if( guy.is_player_ally() && player_view.sees( here, guy ) ) {
             followers.push_back( &guy );
         }
@@ -587,7 +622,7 @@ npc *pick_follower()
         } );
     }
     const std::optional<int> idx = query_option_index(
-                                       "npctalk_funcs::pick_follower", "pick_follower",
+                                       wr, "npctalk_funcs::pick_follower", "pick_follower",
                                        _( "Select a follower" ), std::move( options ) );
     if( !idx || static_cast<size_t>( *idx ) >= followers.size() ) {
         return nullptr;

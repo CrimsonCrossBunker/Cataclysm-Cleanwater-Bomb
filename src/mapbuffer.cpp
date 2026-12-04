@@ -684,6 +684,7 @@ bool mapbuffer::generate_uniform_omt( const tripoint_abs_sm &p, const oter_id &t
 void mapbuffer::deserialize( const JsonArray &ja )
 {
     for( JsonObject submap_json : ja ) {
+        submap_json.bind_world( world() );
         std::unique_ptr<submap> sm = std::make_unique<submap>();
         tripoint_abs_sm submap_coordinates;
         int version = 0;

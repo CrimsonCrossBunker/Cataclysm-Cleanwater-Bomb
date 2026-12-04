@@ -40,6 +40,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
@@ -163,8 +164,9 @@ void Character::grab( object_type type, const tripoint_rel_ms &point )
     mind_.path_settings->avoid_rough_terrain = type != object_type::NONE;
     body_state_.grab_target.reset();
     if( type != object_type::NONE ) {
-        map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                    world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &here = wr->current_map();
         ccb::domains::character::rebind_grab( *this,  here, pos_bub() + point );
     }
 }
@@ -306,7 +308,9 @@ std::optional<grab_selection> query_grab( Character &who, map &here,
         }
     } else if( here.has_furn( *position ) && here.furn( *position ).obj().is_movable() ) {
         choice.furniture = here.furn( *position ).id();
-        const std::string warning = g->local_faction_action_warning( who );
+        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+        const std::string warning = wr != nullptr ?
+                                    ccb::domains::game::local_faction_action_warning( *wr, who ) : std::string();
         if( !warning.empty() ) {
             choice.allow_theft = ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "grab::faction_warning", warning );
@@ -404,10 +408,12 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
         who.add_msg_if_player( _( "You grab the %s." ),
                                choice.loaded_furniture ? choice.furniture->name() : part->vehicle().name );
     } else {
+        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
         if( choice.part_id != 0 || choice.loaded_furniture || choice.separate_grid ||
             here.veh_at( position ) || here.furn( position ).id() != choice.furniture ||
-            !here.furn( position ).obj().is_movable() ||
-            !g->warn_character_maybe_anger_local_faction( who, true, false, choice.allow_theft ) ) {
+            !here.furn( position ).obj().is_movable() || wr == nullptr ||
+            !ccb::domains::game::warn_character_maybe_anger_local_faction(
+                *wr, who, true, false, choice.allow_theft ) ) {
             return false;
         }
         who.grab( object_type::FURNITURE, position - who.pos_bub() );
@@ -456,8 +462,9 @@ namespace
 {
 bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who,  here ) ) {
         who.grab( object_type::NONE );
         return false;
@@ -664,8 +671,8 @@ bool check_grabbed_veh_strength( Character &who, map &here, vehicle *grabbed_veh
 
     if( str_req <= str ) {
         if( str_req == max_str_req ) {
-            sounds::sound( grabbed_vehicle->pos_bub( here ), str_req * 2, sounds::sound_t::movement,
-                           _( "a scraping noise." ), true, "misc", "scraping" );
+            sounds::sound( here.world(), grabbed_vehicle->pos_bub( here ), str_req * 2,
+                           sounds::sound_t::movement, _( "a scraping noise." ), true, "misc", "scraping" );
         }
         who.mod_moves( -to_moves<int>( 4_seconds ) * str_req / std::max( 1, str ) );
         ccb::domains::character::burn_energy_all( who, -200 * str_req / std::max( 1, str ) );
@@ -839,8 +846,9 @@ bool finish_grabbed_veh_displacement( Character &who, map &here, vehicle *grabbe
 
 bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
         return false;

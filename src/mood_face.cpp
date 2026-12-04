@@ -84,9 +84,9 @@ const mood_face_id &avatar::character_mood_face( bool clear_cache ) const
 {
     static std::optional<mood_face_id> mood_face_cache;
     static bool mood_face_horizontal = false;
-    const bool option_horizontal = options_manager::get_option<std::string>( (
-            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "MORALE_STYLE" ) == "horizontal";
+    const bool option_horizontal = options_manager::get_option<std::string>(
+                                       world() != nullptr ? world()->options() : nullptr,
+                                       "MORALE_STYLE" ) == "horizontal";
 
     if( clear_cache ) {
         mood_face_cache.reset();

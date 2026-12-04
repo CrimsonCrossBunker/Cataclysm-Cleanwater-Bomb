@@ -270,10 +270,10 @@ sol::table time_limits(
 }
 
 ccb::sim::WorldRuntime &require_world_runtime(
-    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime,
     const std::string_view api_name )
 {
-    ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+    ccb::sim::WorldRuntime *const world = world_runtime ? world_runtime() : nullptr;
     if( world == nullptr ) {
         throw std::runtime_error(
             std::string( api_name ) +
@@ -284,13 +284,13 @@ ccb::sim::WorldRuntime &require_world_runtime(
 
 sol::table set_now(
     sol::this_state lua,
-    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime,
     const script_time_point &requested,
     const sol::optional<script_time_point> &expected )
 {
     constexpr std::string_view api_name =
         "services.time.set_now";
-    ccb::sim::WorldRuntime &world = require_world_runtime( resolve_world, api_name );
+    ccb::sim::WorldRuntime &world = require_world_runtime( world_runtime, api_name );
     const time_point target =
         requested.to_native();
     require_snapshot_point(
@@ -332,13 +332,13 @@ sol::table set_now(
 
 sol::table advance(
     sol::this_state lua,
-    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime,
     const script_time_duration &duration,
     const sol::optional<script_time_point> &expected )
 {
     constexpr std::string_view api_name =
         "services.time.advance";
-    ccb::sim::WorldRuntime &world = require_world_runtime( resolve_world, api_name );
+    ccb::sim::WorldRuntime &world = require_world_runtime( world_runtime, api_name );
     const std::int64_t current =
         turn_number( calendar::now( &world ) );
     const std::int64_t delta =
@@ -355,7 +355,7 @@ sol::table advance(
     }
     return set_now(
                lua,
-               resolve_world,
+               world_runtime,
                script_time_point::from_turn(
                    current + delta ),
                expected );
@@ -363,13 +363,13 @@ sol::table advance(
 
 sol::table reschedule_events(
     sol::this_state lua,
-    const std::function<ccb::sim::WorldRuntime *()> &resolve_world,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime,
     const std::string &key,
     const script_time_duration &duration )
 {
     constexpr std::string_view api_name =
         "services.time.reschedule";
-    ccb::sim::WorldRuntime &world = require_world_runtime( resolve_world, api_name );
+    ccb::sim::WorldRuntime &world = require_world_runtime( world_runtime, api_name );
     if( key.size() > 256 || key.find( '\0' ) != std::string::npos ) {
         throw std::invalid_argument(
             "services.time.reschedule key must be at most 256 bytes" );
@@ -403,23 +403,23 @@ void install_time_api(
     sol::table &services,
     const std::function<void()> &require_read,
     const std::function<void()> &require_write,
-    const std::function<ccb::sim::WorldRuntime *()> &resolve_world )
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     sol::table time =
         services["time"];
-    time.set_function( "now", [require_read, resolve_world]() {
+    time.set_function( "now", [require_read, world_runtime]() {
         require_read();
-        ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+        ccb::sim::WorldRuntime *const world = world_runtime ? world_runtime() : nullptr;
         return script_time_point::from_native( calendar::now( world ) );
     } );
     time.set_function(
         "snapshot",
-        [require_read, resolve_world](
+        [require_read, world_runtime](
             sol::this_state lua,
     const sol::optional<script_time_point> &point ) {
         require_read();
         sol::state_view state( lua );
-        ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+        ccb::sim::WorldRuntime *const world = world_runtime ? world_runtime() : nullptr;
         return snapshot_point(
                    state,
                    point ?
@@ -428,9 +428,9 @@ void install_time_api(
     } );
     time.set_function(
         "calendar",
-    [require_read, resolve_world]( sol::this_state lua ) {
+    [require_read, world_runtime]( sol::this_state lua ) {
         require_read();
-        ccb::sim::WorldRuntime *const world = resolve_world ? resolve_world() : nullptr;
+        ccb::sim::WorldRuntime *const world = world_runtime ? world_runtime() : nullptr;
         return calendar_snapshot( lua, world );
     } );
     time.set_function(
@@ -441,31 +441,31 @@ void install_time_api(
     } );
     time.set_function(
         "set_now",
-        [require_write, resolve_world](
+        [require_write, world_runtime](
             sol::this_state lua,
             const script_time_point & point,
     const sol::optional<script_time_point> &expected ) {
         require_write();
         return set_now(
-                   lua, resolve_world, point, expected );
+                   lua, world_runtime, point, expected );
     } );
     time.set_function(
         "advance",
-        [require_write, resolve_world](
+        [require_write, world_runtime](
             sol::this_state lua,
             const script_time_duration & duration,
     const sol::optional<script_time_point> &expected ) {
         require_write();
         return advance(
-                   lua, resolve_world, duration, expected );
+                   lua, world_runtime, duration, expected );
     } );
     time.set_function(
         "reschedule",
-        [require_write, resolve_world]( sol::this_state lua,
+        [require_write, world_runtime]( sol::this_state lua,
                          const std::string & key,
     const script_time_duration & duration ) {
         require_write();
-        return reschedule_events( lua, resolve_world, key, duration );
+        return reschedule_events( lua, world_runtime, key, duration );
     } );
 }
 

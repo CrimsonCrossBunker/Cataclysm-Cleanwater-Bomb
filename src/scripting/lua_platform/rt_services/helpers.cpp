@@ -25,7 +25,6 @@
 #include "talker.h"
 #include "translation.h"
 #include "type_id.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::rt_services_detail
@@ -107,13 +106,18 @@ constexpr std::size_t maximum_computer_value_entries = 256;
 
 std::string expand_use_context_text( std::string text, const item &used_item,
                                      const Character *character,
-                                     const item_location &used_item_location )
+                                     const item_location &used_item_location,
+                                     const ccb::sim::WorldRuntime *world )
 {
     const_dialogue context( character != nullptr ? get_const_talker_for( *character ) : nullptr,
                             get_const_talker_for( used_item_location ) );
     context.set_value( "id", used_item.typeId().str() );
-    const std::unique_ptr<const_talker> fallback = get_const_talker_for( ( ( character != nullptr &&
-        character->world() != nullptr ) ? character->world()->u() : g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const rt =
+        ( character != nullptr && character->world() != nullptr ) ? character->world() : world;
+    const std::unique_ptr<const_talker> fallback =
+        ( rt != nullptr && rt->primary_avatar() != nullptr )
+        ? get_const_talker_for( rt->u() )
+        : std::make_unique<const_talker>();
     parse_tags( text, context.has_alpha ? *context.const_actor( false ) : *fallback,
                 context.has_beta ? *context.const_actor( true ) : *fallback, context );
     return text;

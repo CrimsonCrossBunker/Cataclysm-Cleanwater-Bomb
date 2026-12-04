@@ -27,7 +27,6 @@
 #include "char_validity_check.h"
 #include "debug.h"
 #include "filesystem.h"
-#include "game.h"
 #include "gamemode.h"
 #include "init.h"
 #include "json.h"
@@ -54,10 +53,7 @@ options_manager *resolve_world_options( options_manager *bound,
     if( rt != nullptr && rt->options() != nullptr ) {
         return rt->options();
     }
-    if( DynamicDataLoader::get_instance().options() != nullptr ) {
-        return DynamicDataLoader::get_instance().options();
-    }
-    return g != nullptr ? g->runtime().options() : nullptr;
+    return DynamicDataLoader::get_instance().options();
 }
 } // namespace
 

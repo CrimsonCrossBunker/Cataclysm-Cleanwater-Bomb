@@ -22,6 +22,7 @@
 #include "bodypart.h"
 #include "character.h"
 #include "color.h"
+#include "creature_tracker.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "json.h"
@@ -140,9 +141,9 @@ constexpr size_t MP_CHAT_OVERLAY_CAP = 3;
 namespace ccb::internal::mp_split
 {
 
-mp_apply_step::mp_apply_step( std::string label )
+mp_apply_step::mp_apply_step( ccb::sim::WorldRuntime &rt, std::string label )
     : label_( std::move( label ) ), t0_( std::chrono::steady_clock::now() ),
-      watchdog_( g->multiplayer_session().client_apply_watchdog ),
+      watchdog_( rt.multiplayer_session()->client_apply_watchdog ),
       token_( watchdog_.begin( label_, t0_ ) )
 {
     cata_mp::mp_log( "[cdda-mp] STATE-APPLY: " + label_ + " start" );
@@ -156,70 +157,92 @@ mp_apply_step::~mp_apply_step()
     cata_mp::mp_log( "[cdda-mp] STATE-APPLY: " + label_ + " done dur=" + std::to_string( ms ) + "ms" );
 }
 
+// STEP3-LEGACY-WRAPPER
 cata_mp::world_session &mp_session()
 {
     return g->multiplayer_session();
 }
 
-npc *mp_loaded_actor( cata_mp::actor_binding &binding )
+npc *mp_loaded_actor( const ccb::sim::WorldRuntime &rt, cata_mp::actor_binding &binding )
 {
-    npc *actor = binding.retained( g->npc_lifetimes() );
+    npc *actor = binding.retained( *rt.npc_lifetimes() );
     // critter_by_id also finds unloaded overmap NPCs. Control and presentation
     // require the exact object to still be in this world's active tracker.
-    return actor && g->shared_from( *actor ) ?
-           binding.resolve_loaded( actor, g->npc_lifetimes() ) : nullptr;
+    return actor && rt.creatures() != nullptr && rt.creatures()->shared_from( *actor ) ?
+           binding.resolve_loaded( actor, *rt.npc_lifetimes() ) : nullptr;
 }
 
-npc *mp_remote_actor( cata_mp::remote_player_session &recipient )
+npc *mp_remote_actor( const ccb::sim::WorldRuntime &rt,
+                      cata_mp::remote_player_session &recipient )
 {
-    return mp_loaded_actor( recipient.actor );
+    return mp_loaded_actor( rt, recipient.actor );
 }
 
-map &remote_actor_map( const cata_mp::remote_player_session &recipient, const npc &actor )
+map &remote_actor_map( const ccb::sim::WorldRuntime &rt,
+                       const cata_mp::remote_player_session &recipient, const npc &actor )
 {
-    map &primary = actor.world() != nullptr ? actor.bubble_map() : g->sim_world().m;
-    if( const cata_mp::resident_region *region = mp_session().find_region(
+    map &primary = actor.world() != nullptr ? actor.bubble_map() : *rt.primary_map();
+    const cata_mp::world_session &session = *rt.multiplayer_session();
+    if( const cata_mp::resident_region *region = session.find_region(
             recipient.credentials.id ) ) {
         if( region->terrain->has_loaded_submap( actor.pos_abs_sm() ) ) {
             return *region->terrain;
         }
     }
-    return mp_session().map_for( primary, actor.pos_abs_sm() );
+    return session.map_for( primary, actor.pos_abs_sm() );
 }
 
-map &recipient_map( cata_mp::remote_player_session &recipient )
+map &recipient_map( ccb::sim::WorldRuntime &rt, cata_mp::remote_player_session &recipient )
 {
-    const npc *const actor = mp_remote_actor( recipient );
-    return actor ? remote_actor_map( recipient, *actor ) : g->sim_world().m;
+    const npc *const actor = mp_remote_actor( rt, recipient );
+    return actor ? remote_actor_map( rt, recipient, *actor ) : *rt.primary_map();
 }
 
-const cata_mp::peer_observation &mp_partner_observation( character_id target )
+const cata_mp::peer_observation &mp_partner_observation( const ccb::sim::WorldRuntime &rt,
+        character_id target )
 {
+    const cata_mp::world_session &session = *rt.multiplayer_session();
     if( !target.is_valid() ) {
-        if( const npc *partner = cata_mp::get_partner_npc() ) {
+        if( const npc *partner = cata_mp::get_partner_npc( rt ) ) {
             target = partner->getID();
         }
     }
-    if( cata_mp::is_client_mode() ) {
-        for( const auto &entry : mp_session().client_player_views ) {
+    if( cata_mp::is_client_mode( session ) ) {
+        for( const auto &entry : session.client_player_views ) {
             if( entry.second->actor.id() == target ) {
                 return entry.second->observation;
             }
         }
-        if( target == mp_session().client_host_actor.id() ) {
-            return mp_session().host_observation;
+        if( target == session.client_host_actor.id() ) {
+            return session.host_observation;
         }
     }
-    if( const auto *recipient = mp_session().find_remote( target ) ) {
+    if( const auto *recipient = session.find_remote( target ) ) {
         return recipient->observation;
     }
     static const cata_mp::peer_observation empty;
     return empty;
 }
 
+// STEP3-LEGACY-WRAPPER
+const cata_mp::peer_observation &mp_partner_observation( character_id target )
+{
+    if( g == nullptr ) {
+        static const cata_mp::peer_observation empty;
+        return empty;
+    }
+    return mp_partner_observation( g->runtime(), target );
+}
+
+npc *mp_host_view_actor( const ccb::sim::WorldRuntime &rt )
+{
+    return mp_loaded_actor( rt, rt.multiplayer_session()->client_host_actor );
+}
+
+// STEP3-LEGACY-WRAPPER
 npc *mp_host_view_actor()
 {
-    return mp_loaded_actor( mp_session().client_host_actor );
+    return g != nullptr ? mp_host_view_actor( g->runtime() ) : nullptr;
 }
 
 int64_t mp_mono_ms()
@@ -251,20 +274,15 @@ std::pair<int, int> mp_worst_limb_hp( const Character &c )
     return { worst_cur, worst_max };
 }
 
-const cata_mp::peek_authorization *active_peek( cata_mp::remote_player_session &recipient )
+const cata_mp::peek_authorization *active_peek( const ccb::sim::WorldRuntime &rt,
+        cata_mp::remote_player_session &recipient )
 {
     auto &peek = recipient.inventory_activity.peek;
-    npc *who = mp_remote_actor( recipient );
+    npc *who = mp_remote_actor( rt, recipient );
     if( peek ) {
-        if( !who ) {
+        if( !who || rt.active_map_context() == nullptr ||
+            !peek->valid_for( *who, rt.current_map() ) ) {
             peek.reset();
-        } else {
-            const map &here = ( who->world() != nullptr &&
-                                who->world()->active_map_context() != nullptr ) ? who->world()->current_map() :
-                              g->runtime().current_map();
-            if( !peek->valid_for( *who, here ) ) {
-                peek.reset();
-            }
         }
     }
     return peek ? &*peek : nullptr;
@@ -307,10 +325,11 @@ std::string mp_format_activity( const std::string &act_id )
     return s;
 }
 
-std::string mp_partner_display_name()
+std::string mp_partner_display_name( const ccb::sim::WorldRuntime &rt )
 {
-    if( const npc *partner = cata_mp::is_hosting() ? cata_mp::get_partner_npc() :
-                             mp_host_view_actor() ) {
+    if( const npc *partner = cata_mp::is_hosting( *rt.multiplayer_session() ) ?
+                             cata_mp::get_partner_npc( rt ) :
+                             mp_host_view_actor( rt ) ) {
         if( !partner->identity().name.empty() ) {
             return partner->identity().name;
         }
@@ -333,34 +352,35 @@ std::string mp_activity_verb_phrase( const std::string &act_id )
     return mp_format_activity( act_id );
 }
 
-void mp_partner_activity_transition_check()
+void mp_partner_activity_transition_check( ccb::sim::WorldRuntime &rt )
 {
-    mp_cancel_help_if_partner_done();
-    if( mp_partner_observation().partner_activity == mp_session().presentation.partner_activity_prev ) {
+    mp_cancel_help_if_partner_done( rt );
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    const cata_mp::peer_observation &obs = mp_partner_observation( rt );
+    if( obs.partner_activity == session.presentation.partner_activity_prev ) {
         return;
     }
-    const std::string partner_name = mp_partner_display_name();
-    if( mp_session().presentation.partner_activity_prev.empty() &&
-        !mp_partner_observation().partner_activity.empty() ) {
-        ccb::sim::messages::push( mp_session().world(), m_info, _( "%1$s begins %2$s." ),
-                                  partner_name,
-                                  mp_activity_verb_phrase( mp_partner_observation().partner_activity ) );
-    } else if( !mp_session().presentation.partner_activity_prev.empty() &&
-               mp_partner_observation().partner_activity.empty() ) {
+    const std::string partner_name = mp_partner_display_name( rt );
+    if( session.presentation.partner_activity_prev.empty() && !obs.partner_activity.empty() ) {
+        ccb::sim::messages::push( &rt, m_info, _( "%1$s begins %2$s." ),
+                                  partner_name, mp_activity_verb_phrase( obs.partner_activity ) );
+    } else if( !session.presentation.partner_activity_prev.empty() &&
+               obs.partner_activity.empty() ) {
         // Use the just-ended activity's verb so the message reads "<name> has
         // finished reading." instead of the generic "<name> has finished."
-        ccb::sim::messages::push( mp_session().world(), m_info, _( "%1$s has finished %2$s." ),
+        ccb::sim::messages::push( &rt, m_info, _( "%1$s has finished %2$s." ),
                                   partner_name,
-                                  mp_activity_verb_phrase( mp_session().presentation.partner_activity_prev ) );
+                                  mp_activity_verb_phrase( session.presentation.partner_activity_prev ) );
     }
-    mp_session().presentation.partner_activity_prev = mp_partner_observation().partner_activity;
+    session.presentation.partner_activity_prev = obs.partner_activity;
     // Partner's activity changed — if we were helping with the OLD one and
     // they've moved on (or stopped entirely), drop our local commitment so
     // the SP helper bonus stops being applied.
-    mp_cancel_help_if_partner_done();
+    mp_cancel_help_if_partner_done( rt );
 }
 
-void mp_chat_display( const std::string &from, const std::string &text, bool from_host )
+void mp_chat_display( ccb::sim::WorldRuntime &rt, const std::string &from, const std::string &text,
+                      bool from_host )
 {
     // Host messages = light cyan, client messages = light blue, on both ends.
     const nc_color col = from_host ? c_light_cyan : c_light_blue;
@@ -373,21 +393,30 @@ void mp_chat_display( const std::string &from, const std::string &text, bool fro
         name = name.substr( 0, sp );
     }
     const std::string formatted = name + ": " + text;
-    mp_session().presentation.mp_chat_overlay.push_back( { formatted, col } );
-    if( mp_session().presentation.mp_chat_overlay.size() > MP_CHAT_OVERLAY_CAP ) {
-        mp_session().presentation.mp_chat_overlay.erase(
-            mp_session().presentation.mp_chat_overlay.begin(),
-            mp_session().presentation.mp_chat_overlay.end() - MP_CHAT_OVERLAY_CAP );
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    session.presentation.mp_chat_overlay.push_back( { formatted, col } );
+    if( session.presentation.mp_chat_overlay.size() > MP_CHAT_OVERLAY_CAP ) {
+        session.presentation.mp_chat_overlay.erase(
+            session.presentation.mp_chat_overlay.begin(),
+            session.presentation.mp_chat_overlay.end() - MP_CHAT_OVERLAY_CAP );
     }
     // Resize and refresh the co-op HUD if it is currently active.
     ccb::sim::session::mark_mp_hud_resize();
     // Wrap the colored tag around the body so the main message log shows the
     // exact same host/client distinction as the overlay.
-    ccb::sim::messages::push( mp_session().world(), "<color_%s>%s</color>", tag, formatted );
+    ccb::sim::messages::push( &rt, "<color_%s>%s</color>", tag, formatted );
     cata_mp::mp_log( "[cdda-mp] chat: " + formatted );
 }
 
-void mp_handle_chat_msg( const std::string &msg )
+// STEP3-LEGACY-WRAPPER
+void mp_chat_display( const std::string &from, const std::string &text, bool from_host )
+{
+    if( g != nullptr ) {
+        mp_chat_display( g->runtime(), from, text, from_host );
+    }
+}
+
+void mp_handle_chat_msg( ccb::sim::WorldRuntime &rt, const std::string &msg )
 {
     try {
         JsonValue jv = json_loader::from_string( msg );
@@ -396,13 +425,15 @@ void mp_handle_chat_msg( const std::string &msg )
         const std::string from = jo.get_string( "from", "Partner" );
         const std::string text = jo.get_string( "text", "" );
         // Default from_host to !is_hosting() for older senders that omit the flag.
-        const bool from_host = jo.has_bool( "host" ) ? jo.get_bool( "host" ) : !cata_mp::is_hosting();
+        const cata_mp::world_session &session = *rt.multiplayer_session();
+        const bool from_host = jo.has_bool( "host" ) ? jo.get_bool( "host" ) :
+                               !cata_mp::is_hosting( session );
         if( text.empty() ) {
             return;
         }
-        mp_chat_display( from, text, from_host );
-        if( cata_mp::is_hosting() ) {
-            if( const auto srv = cata_mp::get_active_server() ) {
+        mp_chat_display( rt, from, text, from_host );
+        if( cata_mp::is_hosting( session ) ) {
+            if( const auto srv = cata_mp::get_active_server( session ) ) {
                 srv->post_broadcast( msg + "\n" );
             }
         }
@@ -426,16 +457,74 @@ void mp_log_client( const std::string &msg )
     mp_log_impl( msg, log_role::client );
 }
 
+client_connection *current_client_connection( world_session &session )
+{
+    return &session.client;
+}
+
+const client_connection *current_client_connection( const world_session &session )
+{
+    return &session.client;
+}
+
+// STEP3-LEGACY-WRAPPER
 client_connection *current_client_connection()
 {
     return g ? &ccb::internal::mp_split::mp_session().client : nullptr;
 }
 
+bool is_client_mode( const world_session &session )
+{
+    return session.client.enabled();
+}
+
+void set_client_mode( world_session &session, bool enabled )
+{
+    session.client.set_enabled( enabled );
+}
+
+std::string client_identity_scope( const world_session &session )
+{
+    return session.client.identity_scope();
+}
+
+void client_send_join( world_session &session, const player_credentials &player )
+{
+    session.client.send_join( player );
+}
+
+bool client_join_is_sent( const world_session &session )
+{
+    return session.client.join_is_sent();
+}
+
+void client_send( world_session &session, const std::string &json )
+{
+    session.client.send( json );
+}
+
+bool client_recv_pop( world_session &session, std::string &out )
+{
+    return session.client.recv_pop( out );
+}
+
+std::shared_ptr<server> get_active_server( const world_session &session )
+{
+    return session.hosting.active_server();
+}
+
+// STEP3-LEGACY-WRAPPER
 std::shared_ptr<server> get_active_server()
 {
     return g ? ccb::internal::mp_split::mp_session().hosting.active_server() : nullptr;
 }
 
+event_queue &get_mp_queue( world_session &session )
+{
+    return session.hosting.events();
+}
+
+// STEP3-LEGACY-WRAPPER
 event_queue &get_mp_queue()
 {
     return ccb::internal::mp_split::mp_session().hosting.events();
@@ -447,52 +536,104 @@ void mp_log( const std::string &msg )
                  ( is_host_mode() || is_server_mode() ? log_role::host : log_role::none ) );
 }
 
+bool is_server_mode( const world_session &session )
+{
+    return session.server_mode;
+}
+
+// STEP3-LEGACY-WRAPPER
 bool is_server_mode()
 {
     return g && ccb::internal::mp_split::mp_session().server_mode;
 }
 
+void set_server_mode( world_session &session, bool enabled )
+{
+    session.server_mode = enabled;
+}
+
+// STEP3-LEGACY-WRAPPER
 void set_server_mode( bool enabled )
 {
     ccb::internal::mp_split::mp_session().server_mode = enabled;
 }
 
+bool is_host_mode( const world_session &session )
+{
+    return session.host_mode;
+}
+
+// STEP3-LEGACY-WRAPPER
 bool is_host_mode()
 {
     return g && ccb::internal::mp_split::mp_session().host_mode;
 }
 
+void set_host_mode( world_session &session, bool enabled )
+{
+    session.host_mode = enabled;
+}
+
+// STEP3-LEGACY-WRAPPER
 void set_host_mode( bool enabled )
 {
     ccb::internal::mp_split::mp_session().host_mode = enabled;
 }
 
+bool is_mp_mode( const world_session &session )
+{
+    return is_server_mode( session ) || is_host_mode( session );
+}
+
+// STEP3-LEGACY-WRAPPER
 bool is_mp_mode()
 {
     return is_server_mode() || is_host_mode();
 }
 
+bool is_session_active( const world_session &session )
+{
+    return is_client_mode( session ) || is_mp_mode( session );
+}
+
+// STEP3-LEGACY-WRAPPER
 bool is_session_active()
 {
     return is_client_mode() || is_mp_mode();
 }
 
+bool is_hosting( const world_session &session )
+{
+    return cata_mp::get_active_server( session ) != nullptr;
+}
+
+// STEP3-LEGACY-WRAPPER
 bool is_hosting()
 {
     return cata_mp::get_active_server() != nullptr;
 }
 
-void host_queue_sfx( const std::string &id, const std::string &variant, int vol )
+void host_queue_sfx( ccb::sim::WorldRuntime &rt, const std::string &id,
+                     const std::string &variant, int vol )
 {
-    if( !is_hosting() || vol < 5 ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_hosting( session ) || vol < 5 ) {
         return;
     }
-    for( const auto &entry : ccb::internal::mp_split::mp_session().remote_players ) {
+    for( const auto &entry : session.remote_players ) {
         remote_player_session &recipient = *entry.second;
         if( recipient.connected && !recipient.detach_pending &&
             recipient.turn.host_sfx_queue.size() < 32 ) {
             recipient.turn.host_sfx_queue.push_back( { id, variant, vol } );
         }
+    }
+}
+
+// STEP3-LEGACY-WRAPPER
+void host_queue_sfx( const std::string &id, const std::string &variant, int vol )
+{
+    if( g != nullptr ) {
+        host_queue_sfx( g->runtime(), id, variant, vol );
     }
 }
 

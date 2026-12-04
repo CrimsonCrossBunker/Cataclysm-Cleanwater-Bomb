@@ -437,6 +437,9 @@ void stats_tracker::serialize( JsonOut &jsout ) const
 
 void stats_tracker::deserialize( const JsonObject &jo )
 {
+    if( world() != nullptr ) {
+        jo.bind_world( world() );
+    }
     restored_avatar_events.clear();
     jo.allow_omitted_members();
     jo.read( "data", data );
@@ -448,13 +451,16 @@ void stats_tracker::deserialize( const JsonObject &jo )
     // TODO: remove after 0.H
     // migration for saves made before addition of event_type::game_avatar_new
     event_multiset gan_evts = get_events( event_type::game_avatar_new );
-    if( !gan_evts.count() ) {
-        const auto send_restored_event = [this]( const cata::event & event ) {
-            ( world() != nullptr ? *world() : g->runtime() ).events()->send( event );
+    ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : jo.world();
+    if( !gan_evts.count() && wr != nullptr && wr->primary_avatar() != nullptr ) {
+        const auto send_restored_event = [this, wr]( const cata::event & event ) {
+            if( wr->events() != nullptr ) {
+                wr->events()->send( event );
+            }
             restored_avatar_events.push_back( event );
         };
         event_multiset gs_evts = get_events( event_type::game_start );
-        avatar &u = g->runtime().u();
+        avatar &u = wr->u();
         // check if character ID set, if loadsave, the ID will not be -1
         // if it's an old save without event_type::game_avatar_new, the event need to be done
         // this function is invoked when load memorial, on this situation start a new game, below shouldn't be invoked.

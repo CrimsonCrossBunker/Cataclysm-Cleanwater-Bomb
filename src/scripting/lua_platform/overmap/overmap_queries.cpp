@@ -28,7 +28,6 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -47,6 +46,7 @@ struct mapgen_arguments;
 namespace cata::lua_platform::overmap_detail
 {
 bool overmap_matches(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const sol::object &requested,
     const sol::optional<script_enum_value> &requested_match )
@@ -65,7 +65,7 @@ bool overmap_matches(
     const tripoint_abs_omt native_position =
         require_absolute_omt(
             position, std::string( api_name ) );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return false;
     }
@@ -80,6 +80,7 @@ bool overmap_matches(
 }
 
 bool overmap_matches_terrain(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested )
 {
@@ -89,7 +90,7 @@ bool overmap_matches_terrain(
         require_absolute_omt( position, std::string( api_name ) );
     const std::string terrain_id =
         require_selector_text( requested, std::string( api_name ) );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return false;
     }
@@ -98,6 +99,7 @@ bool overmap_matches_terrain(
 }
 
 bool overmap_matches_location(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested )
 {
@@ -107,7 +109,7 @@ bool overmap_matches_location(
         require_absolute_omt( position, std::string( api_name ) );
     const std::string location_id =
         require_selector_text( requested, std::string( api_name ) );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return false;
     }
@@ -130,6 +132,7 @@ bool overmap_matches_location(
 }
 
 bool overmap_matches_location_near(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested,
     const int radius )
@@ -149,7 +152,7 @@ bool overmap_matches_location_near(
     checked_axis_offset( origin.x(), radius, std::string( api_name ) );
     checked_axis_offset( origin.y(), -radius, std::string( api_name ) );
     checked_axis_offset( origin.y(), radius, std::string( api_name ) );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return false;
     }
@@ -178,13 +181,14 @@ bool overmap_matches_location_near(
 }
 
 bool overmap_is_camp(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const bool include_legacy_terrain )
 {
     const tripoint_abs_omt native_position =
         require_absolute_omt(
             position, "services.overmap.is_camp" );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return false;
     }
@@ -200,12 +204,13 @@ bool overmap_is_camp(
 }
 
 bool overmap_is_camp_start(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position )
 {
     const tripoint_abs_omt native_position =
         require_absolute_omt(
             position, "services.overmap.is_camp_start" );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return false;
     }
@@ -236,6 +241,7 @@ void validate_note(
 
 sol::table reveal_existing_overmap(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &center,
     const int radius )
 {
@@ -280,7 +286,7 @@ sol::table reveal_existing_overmap(
                 static_cast<int>( raw_x ),
                 static_cast<int>( raw_y ),
                 native_center.z() );
-            overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+            overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
             const overmap_with_local_coords located =
                 omb != nullptr
                 ? omb->get_existing_om_global(
@@ -322,6 +328,7 @@ sol::table reveal_existing_overmap(
 }
 
 bool reveal_native_overmap(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &center,
     const sol::object &raw_radius )
 {
@@ -344,7 +351,7 @@ bool reveal_native_overmap(
         throw std::invalid_argument(
             std::string( api_name ) + " center and radius exceed coordinate range" );
     }
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const bool changed = omb != nullptr && omb->reveal( native_center, radius );
     if( changed ) {
         // Native reveal may touch multiple tiles and does not expose them.
@@ -354,6 +361,7 @@ bool reveal_native_overmap(
 }
 
 bool reveal_overmap_route(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &start,
     const script_tripoint_coord &end,
     const sol::object &raw_radius,
@@ -372,7 +380,7 @@ bool reveal_overmap_route(
     const tripoint_abs_omt native_end = require_absolute_omt(
                                             end, std::string( api_name ) + " end" );
 
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const bool found_route = omb != nullptr && omb->reveal_route(
                                  native_start, native_end, radius, road_only );
     if( found_route ) {

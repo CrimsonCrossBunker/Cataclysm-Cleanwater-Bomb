@@ -167,8 +167,10 @@ static void prepare_craft_results( Character &guy, std::vector < item > &results
 void place_craft_results( Character &guy, std::vector < item > &results,
                           const std::optional < tripoint_bub_ms > &loc, bool allow_wield )
 {
-    const map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
-                      guy.world()->current_map() : g->runtime().current_map();
+    if( guy.world() == nullptr || guy.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = guy.world()->current_map();
     for( size_t i = 0; i < results.size(); ) {
         item &newit = results[i];
 
@@ -219,7 +221,7 @@ void place_craft_results( Character &guy, std::vector < item > &results,
                         pgettext( "item", "<npcname> puts the %s on the ground." ),
                         newit.tname( copies ) );
                 }
-                set_item_map_copies( target, newit, copies );
+                set_item_map_copies( here, target, newit, copies );
                 i = group_end;
                 continue;
             }
@@ -284,7 +286,7 @@ bool deliver_owned_craft( Character &who, item_location &workpiece,
         pending.inventory_destination = workpiece.where_recursive() == item_location::type::character;
     }
     const auto destination = pending.inventory_destination ? std::nullopt :
-                             craft_loc_for_complete( workpiece );
+                             craft_loc_for_complete( who.world(), workpiece );
     const safe_reference < Creature > owner = who.get_safe_reference();
     // Keep native completion metadata alive if placing the primary result
     // replaces the wielded workpiece. Moving the output state preserves the
@@ -403,12 +405,10 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                     ccb::domains::items::set_random_fault_of_type( craft_result,  "crafting_defect" );
                 }
             }
-            if( ccb::sim::scripting::domain_script_port( ( char_self.world() != nullptr ? char_self.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ) ) ).has_native_hook(
+            if( ccb::sim::scripting::domain_script_port( char_self.world() ).has_native_hook(
                     "on_craft_result" ) ) {
                 for( item &craft_result : newits ) {
-                    ccb::sim::scripting::domain_script_port( ( char_self.world() != nullptr ? char_self.world() :
-                            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
+                    ccb::sim::scripting::domain_script_port( char_self.world() ).dispatch_native_hook(
                     "on_craft_result", {
                         {
                             "character",
@@ -454,8 +454,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                                        making.lua_platform_scripted_output ) ) {
             // TODO: reconsider recipe memorization
             if( char_self.knows_recipe( &making ) ) {
-                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+                if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
                     ccb::sim::messages::push( char_self.world(),  _( "You craft %s from memory." ),
                                               making.result_name() );
                 } else {
@@ -463,8 +462,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                                               char_self.get_name(), making.result_name() );
                 }
             } else {
-                if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-                    ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+                if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
                     ccb::sim::messages::push( char_self.world(),  _( "You craft %s using a reference." ),
                                               making.result_name() );
                 } else {
@@ -488,8 +486,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
                 if( ccb::sim::random::ratio( char_self.world(),  making.time_to_craft_moves( char_self, ctx ),
                                              time_to_learn ) ) {
                     char_self.learn_recipe( &making );
-                    if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-                        ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+                    if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
                         ccb::sim::messages::push( char_self.world(),  m_good, _( "You memorized the recipe for %s!" ),
                                  making.result_name() );
                     } else {
@@ -521,8 +518,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
     // Positive morale bonuses only happen on completion, to avoid the player repeatedly re-crafting to spam morale
     making.apply_positive_morale_mods( char_self );
 
-    ccb::sim::scripting::domain_script_port( ( g != nullptr ? &g->runtime() :
-            nullptr ) ).invoke_recipe_completion_handler(
+    ccb::sim::scripting::domain_script_port( char_self.world() ).invoke_recipe_completion_handler(
                 making.ident().str(), making.lua_platform_mod,
                 making.lua_platform_result_handler, char_self, batch_size );
     return true;

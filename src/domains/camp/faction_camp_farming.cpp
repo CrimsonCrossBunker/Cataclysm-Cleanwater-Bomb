@@ -1,4 +1,5 @@
 #include "domains/camp/camp_internal.h"
+#include "domains/missions/mission_internal.h"
 
 #include <algorithm>
 #include <list>
@@ -11,6 +12,7 @@
 #include <cmath>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "debug.h"
 #include "event.h"
@@ -62,11 +64,12 @@ bool init_farm_json_map(
     std::unique_ptr<small_fake_map> &farm_json,
     const tripoint_abs_omt &omt_tgt,
     const point_rel_omt &dir,
-    const expansion_data &exp_data )
+    const expansion_data &exp_data,
+    ccb::sim::WorldRuntime *const world )
 {
     farm_json = std::make_unique<small_fake_map>();
-    if( g != nullptr ) {
-        farm_json->bind_world( &g->runtime() );
+    if( world != nullptr ) {
+        farm_json->bind_world( world );
     }
     mapgendata dat( omt_tgt, *farm_json->cast_to_map(), 0,
                     calendar::now( farm_json->cast_to_map()->world() ), nullptr );
@@ -164,7 +167,8 @@ void farm_harvest_plot(
     ///\EFFECT_SURVIVAL increases number of plants harvested from a seed
     int plant_count = ccb::sim::random::range( player_character.world(),  skillLevel / 2, skillLevel );
     plant_count *= farm_map.furn( pos )->plant->harvest_multiplier *
-                   options_manager::get_option<float>( g != nullptr ? g->runtime().options() : nullptr,
+                   options_manager::get_option<float>(
+                       player_character.world() != nullptr ? player_character.world()->options() : nullptr,
                        "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
     int seed_cnt = std::max( 1, ccb::sim::random::range( player_character.world(),  plant_count / 4,
@@ -176,10 +180,13 @@ void farm_harvest_plot(
 
     // Send global event before per-seed/per-furniture hooks.
     const furn_str_id furn_id = farm_map.furn( pos ).id();
-    ( *( farm_map.world() != nullptr ? *farm_map.world() :
-         g->runtime() ).events() ).send<event_type::character_harvests_plant>(
-             comp->getID(), farm_map.get_abs( pos ).raw(), seed_type.get_id(), furn_id,
-             plant_count, seed_cnt );
+    ccb::sim::WorldRuntime *const rt =
+        farm_map.world() != nullptr ? farm_map.world() : player_character.world();
+    if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send<event_type::character_harvests_plant>(
+            comp->getID(), farm_map.get_abs( pos ).raw(), seed_type.get_id(), furn_id,
+            plant_count, seed_cnt );
+    }
 
     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective(
                               *farm_map_ptr, bub_pos );
@@ -231,23 +238,23 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
     }
 
     // farm_map is what the area actually looks like
-    smallmap farm_map( world() ? world() : &g->runtime() );
+    cata_assert( world() != nullptr );
+    smallmap farm_map( world() );
     farm_map.load( omt_tgt, false );
     // farm_json is what the area should look like according to jsons (loaded on demand)
     std::unique_ptr<small_fake_map> farm_json;
     tripoint_omt_ms mapmin{ 0, 0, omt_tgt.z() };
     tripoint_omt_ms mapmax{ 2 * SEEX - 1, 2 * SEEY - 1, omt_tgt.z() };
     bool done_planting = false;
-    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    Character &player_character = world()->player();
+    map &here = world()->current_map();
     for( const tripoint_omt_ms &pos : farm_map.points_in_rectangle( mapmin, mapmax ) ) {
         if( done_planting ) {
             break;
         }
         switch( op ) {
             case farm_ops::plow:
-                if( !farm_json && !init_farm_json_map( farm_json, omt_tgt, dir, e_data->second ) ) {
+                if( !farm_json && !init_farm_json_map( farm_json, omt_tgt, dir, e_data->second, world() ) ) {
                     break;
                 }
                 // Needs to be plowed to match json
@@ -295,8 +302,8 @@ std::pair<size_t, std::string> basecamp::farm_action( const point_rel_omt &dir, 
 void basecamp::start_farm_op( const point_rel_omt &dir, const mission_id &miss_id,
                               float exertion_level )
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    cata_assert( world() != nullptr );
+    map &here = world()->current_map();
 
     farm_ops op = farm_ops::plow;
     if( miss_id.id == Camp_Plow ) {
@@ -387,7 +394,8 @@ bool basecamp::farm_return( const mission_id &miss_id, const point_rel_omt &dir 
     }
 
     const std::string msg = _( "returns from working your fields…" );
-    npc_ptr comp = talk_function::companion_choose_return( omt_pos, base_camps::id, miss_id,
+    npc_ptr comp = ccb::internal::mission_split::companion_choose_return(
+        world(), omt_pos, base_camps::id, miss_id,
         calendar::before_time_starts );
     if( comp == nullptr ) {
         return false;
@@ -395,7 +403,8 @@ bool basecamp::farm_return( const mission_id &miss_id, const point_rel_omt &dir 
 
     farm_action( dir, op, comp );
 
-    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    cata_assert( world() != nullptr );
+    Character &player_character = world()->player();
     //Give any seeds the NPC didn't use back to you.
     for( size_t i = 0; i < comp->companion_mission_inv.size(); i++ ) {
         for( const item &it : comp->companion_mission_inv.const_stack( i ) ) {

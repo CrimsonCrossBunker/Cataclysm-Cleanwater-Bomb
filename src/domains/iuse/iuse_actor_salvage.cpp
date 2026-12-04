@@ -12,6 +12,7 @@
 #include <translation.h>
 #include <units.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -122,6 +123,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
@@ -133,7 +135,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -182,13 +184,13 @@ bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
             for( item &map_it : here.i_at( pos ) ) {
                 if( &map_it != &tool && valid_to_cut_up( nullptr, map_it ) ) {
                     opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
                 }
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::salvage_target", _( "Cut up what?" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -232,8 +234,8 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
     if( theft ) {
         const std::string prompt_msg =
             _( "Cutting these items may anger the people who own them, continue?" );
-        const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active( (
-                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active(
+                here.world(),
             ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_theft", prompt_msg ) );
         if( !theft_ans || theft_ans->cancelled || !theft_ans->confirmed ) {
             return false;
@@ -259,7 +261,7 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
 std::optional<int> salvage_actor::use( Character *p, item &cutter, map *here,
                                        const tripoint_bub_ms &position ) const
 {
-    if( !p || !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) || !here ) {
+    if( !p || !( p->world() != nullptr && p == &p->world()->player() ) || !here ) {
         return std::nullopt;
     }
     const auto source = cutter.get_safe_reference();
@@ -315,7 +317,11 @@ std::optional<int> salvage_actor::use_with_choices( Character *p, item &cutter, 
     const auto context = here->get_context_reference();
     const auto tool = cutter.get_safe_reference();
     if( !selected->is_owned_by( *p, true ) && selected->get_owner() ) {
-        g->on_witness_theft( *selected, *p );
+        ccb::sim::WorldRuntime *const world = p->world() != nullptr ? p->world() : here->world();
+        if( world == nullptr ) {
+            throw std::logic_error( "salvage_actor::use_with_choices requires bound WorldRuntime" );
+        }
+        ccb::domains::game::on_witness_theft( *world, *selected, *p );
     }
     if( !lifetime || !context || !tool || !selected ||
         resolve_item_source( *p, *here, selection.target ) != selected ||
@@ -429,14 +435,14 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
         // Softer warnings at the end so we don't ask permission and then tell them no.
         if( &it == p->get_wielded_item().get_item() ) {
             const std::string prompt_msg = _( "You are wielding that, are you sure?" );
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                p->world(),
                 ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_wielded", prompt_msg ) );
             return ans && !ans->cancelled && ans->confirmed;
         } else if( p->is_worn( it ) ) {
             const std::string prompt_msg = _( "You're wearing that, are you sure?" );
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                p->world(),
                 ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_worn", prompt_msg ) );
             return ans && !ans->cancelled && ans->confirmed;
         }
@@ -649,7 +655,7 @@ bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) con
         for( int i = 0; i < amount; ++i ) {
             item &placed = ccb::domains::maps::add_item_unprocessed( here,  position, result );
             if( !placed.is_null() ) {
-                products.emplace_back( map_cursor( position ), &placed );
+                products.emplace_back( map_cursor( here, position ), &placed );
             }
         }
     }

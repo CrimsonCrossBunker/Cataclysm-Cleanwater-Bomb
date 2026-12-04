@@ -237,7 +237,7 @@ static void finalize_block_hit_effects( Character &defender, Creature *source,
                                         const item_location &shield, const float damage_blocked )
 {
     const int base_burn_rate = options_manager::get_option<int>( ( defender.world() != nullptr ?
-        defender.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        defender.world()->options() : nullptr ),
         player_base_stamina_burn_rate );
     const float block_skill_modifier = ( 20.0f - defender.get_skill_level( skill_melee ) ) / 20.0f;
     const float block_stamina_cost = static_cast<float>( base_burn_rate ) * 6.0f *
@@ -247,8 +247,7 @@ static void finalize_block_hit_effects( Character &defender, Creature *source,
     add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
 
     ma_data.ma_onblock_effects( defender );
-    ccb::sim::scripting::domain_script_port( ( defender.world() != nullptr ? defender.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( defender.world() ).dispatch_native_hook(
     "on_creature_blocked", {
         { "creature", static_cast<const Character *>( &defender ) },
         { "source", static_cast<const Creature *>( source ) },

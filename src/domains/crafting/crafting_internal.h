@@ -27,7 +27,9 @@ class vpart_reference;
 class recipe_step;
 class recipe;
 class map;
+class zone_manager;
 struct construction;
+struct zone_query_context;
 
 namespace ccb::sim
 {
@@ -39,31 +41,31 @@ namespace ccb::internal::crafting_split
 
 namespace construct
 {
-bool check_nothing( const tripoint_bub_ms & );
-bool check_channel( const tripoint_bub_ms &p );
-bool check_empty_lite( const tripoint_bub_ms &p );
-bool check_empty( const tripoint_bub_ms &p );
-bool check_unblocked( const tripoint_bub_ms &p );
-bool check_support( const tripoint_bub_ms &p );
-bool check_support_below( const tripoint_bub_ms &p );
-bool check_single_support( const tripoint_bub_ms &p );
-bool check_stable( const tripoint_bub_ms &p );
-bool check_floor_above( const tripoint_bub_ms &p );
-bool check_nofloor_above( const tripoint_bub_ms &p );
-bool check_deconstruct( const tripoint_bub_ms &p );
-bool check_up_OK( const tripoint_bub_ms & );
-bool check_down_OK( const tripoint_bub_ms & );
-bool check_dig_pit( const tripoint_bub_ms &p );
-bool check_no_trap( const tripoint_bub_ms &p );
-bool check_ramp_high( const tripoint_bub_ms &p );
-bool check_no_wiring( const tripoint_bub_ms &p );
-bool check_matching_down_above( const tripoint_bub_ms &p );
+bool check_nothing( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
+bool check_channel( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_empty_lite( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_empty( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_unblocked( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_support( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_support_below( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_single_support( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_stable( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_floor_above( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_nofloor_above( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_deconstruct( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_up_OK( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
+bool check_down_OK( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & );
+bool check_dig_pit( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_no_trap( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_ramp_high( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_no_wiring( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
+bool check_matching_down_above( const ccb::sim::WorldRuntime *, const tripoint_bub_ms &p );
 
 void done_nothing( const tripoint_bub_ms &, Character & );
 void done_trunk_plank( const tripoint_bub_ms &p, Character &player_character );
 void done_grave( const tripoint_bub_ms &p, Character &player_character );
 void done_vehicle( const tripoint_bub_ms &p, Character & );
-void complete_vehicle( const tripoint_bub_ms &p, const std::string &selected_name );
+void complete_vehicle( map &here, const tripoint_bub_ms &p, const std::string &selected_name );
 void complete_wiring( const tripoint_bub_ms &p, Character &who, std::optional<bool> reveal_wiring );
 void complete_digormine_stair( const tripoint_bub_ms &p, bool dig, Character &player_character,
                                std::optional<bool> proceed_lava );
@@ -99,8 +101,11 @@ void failure_deconstruct( const ccb::sim::WorldRuntime *, const tripoint_bub_ms 
 } // namespace construct
 
 bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p );
+bool has_pre_terrain( const map &here, const construction &con, const tripoint_bub_ms &p );
 bool has_pre_terrain( const construction &con );
+bool has_pre_terrain( const map &here, const Character &you, const construction &con );
 bool can_construct( const construction &con );
+bool can_construct( const map &here, const Character &you, const construction &con );
 std::vector<const construction *> player_can_build_valid_constructions(
     Character &you, const temp_crafting_inventory &inv,
     const construction_group_str_id &group );
@@ -115,7 +120,12 @@ void load_available_constructions(
     std::vector<construction_group_str_id> &available,
     std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
     int filter_mode );
-std::optional<ter_id> excavated_pit_floor( const tripoint_bub_ms &p );
+void load_available_constructions(
+    avatar &player_character,
+    std::vector<construction_group_str_id> &available,
+    std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
+    int filter_mode );
+std::optional<ter_id> excavated_pit_floor( const map &here, const tripoint_bub_ms &p );
 
 void build_construction_info_buffer(
     int w_height, const std::vector<std::string> &notes,
@@ -130,6 +140,11 @@ void finish_place_construction(
     const tripoint_bub_ms &pnt,
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons );
+void finish_place_construction(
+    avatar &player_character,
+    const tripoint_bub_ms &pnt,
+    const std::map<tripoint_bub_ms, const construction *> &valid,
+    const std::vector<const construction *> &cons );
 
 
 faction_id act_item_fac_id( Character &you );
@@ -141,11 +156,31 @@ void act_move_item( Character &you, item &it, int quantity, const tripoint_bub_m
                     const tripoint_bub_ms &dest, const std::optional<vpart_reference> &vpr_src,
                     const activity_id &activity_to_restore = activity_id::NULL_ID() );
 
+bool activity_must_be_in_zone( map &here, activity_id act_id, const tripoint_bub_ms &src_loc );
+void prune_dangerous_field_locations( map &here, std::unordered_set<tripoint_abs_ms> &src_set );
+zone_type_id get_zone_for_act( const map &here, const tripoint_bub_ms &src_loc,
+                               const zone_manager &mgr, const activity_id &act_id,
+                               const faction_id &fac_id,
+                               const zone_query_context *query = nullptr );
+std::vector<std::pair<item *, std::optional<int>>> zone_populate_items(
+    const map &here, const tripoint_bub_ms &src_bub );
+std::vector<vpart_reference> zone_cargo_parts_at(
+    const map &here, const tripoint_bub_ms &pos );
+std::optional<vpart_reference> zone_cargo_part_from_index(
+    const map &here, const tripoint_bub_ms &pos, int part_index );
+bool zone_dest_has_capacity( map &here, const tripoint_abs_ms &dest,
+                             const zone_type_id &ztype, const item &sample,
+                             const faction_id &fac, const zone_query_context *query = nullptr );
+void zone_add_item( map &here, const std::optional<vpart_reference> &vp,
+                    const tripoint_bub_ms &src_bub, const item &it );
+void zone_remove_item( map &here, const std::optional<vpart_reference> &vp,
+                       const tripoint_bub_ms &src_bub, item *it );
+
 
 std::optional<item_location> wield_craft( Character &p, item &craft );
 item_location set_item_inventory( Character &p, item &newit );
-item_location set_item_map( const tripoint_bub_ms &loc, item &newit );
-void set_item_map_copies( const tripoint_bub_ms &loc, item &exemplar, int copies );
+item_location set_item_map( map &here, const tripoint_bub_ms &loc, item &newit );
+void set_item_map_copies( map &here, const tripoint_bub_ms &loc, item &exemplar, int copies );
 item_location set_item_map_or_vehicle( const Character &p, const tripoint_bub_ms &loc,
                                        item &newit );
 std::optional<tripoint_bub_ms> craft_placement_target(
@@ -158,7 +193,7 @@ item_location place_craft_or_disassembly(
 bool step_has_env_requirements( const recipe_step &step );
 bool step_has_charged_alloc( const item &craft, int idx );
 bool step_wants_env_poll( const item &craft, const recipe_step &step, int idx );
-Character *resolve_crafter( const character_id &cid );
+Character *resolve_crafter( ccb::sim::WorldRuntime *rt, const character_id &cid );
 
 enum class acquire_outcome : uint8_t {
     ok,
@@ -190,8 +225,10 @@ enum class env_check_result {
     ok,
 };
 
-step_source_context resolve_step_source( const item &craft, const item_location &loc );
-Character *resolve_consume_crafter( const item &craft, const item_location &loc );
+step_source_context resolve_step_source( ccb::sim::WorldRuntime *rt, const item &craft,
+        const item_location &loc );
+Character *resolve_consume_crafter( ccb::sim::WorldRuntime *rt, const item &craft,
+                                    const item_location &loc );
 int step_bucket_cumulative( int total, int count );
 std::vector<pending_tool_debit> collect_step_tool_debits(
     const std::vector<std::vector<step_tool_alloc>> &allocs,
@@ -211,27 +248,40 @@ bool tool_covered_by_binding( const item &craft, const itype_id &type );
 void craft_refresh_reservation_lease( item &craft, time_point now, const item_location &loc );
 std::string compose_unattend_message( const item &craft, const recipe_step &step );
 bool activity_targets_loc( const Character &c, const item_location &loc );
-std::optional<tripoint_bub_ms> craft_loc_for_complete( const item_location &loc );
+std::optional<tripoint_bub_ms> craft_loc_for_complete( ccb::sim::WorldRuntime *rt,
+        const item_location &loc );
 int step_buckets_for_fraction( double f );
 
-std::vector<provider_candidate> enumerate_admitted_providers( const step_source_context &src );
+std::vector<provider_candidate> enumerate_admitted_providers( map &m,
+        const step_source_context &src );
 std::vector<provider_candidate> filter_available_for_binding(
     std::vector<provider_candidate> admitted, const item &craft );
 bool charged_pool_feasible_without(
-    const item &craft, const step_source_context &src,
+    map &here, const item &craft, const step_source_context &src,
     const std::vector<provider_candidate> &debitable,
     const std::vector<craft_reservation::binding> &selected );
 std::vector<craft_reservation::binding> step_binding_requests(
     const item &craft, const recipe &rec, int idx );
-acquire_outcome reserve_step_resources( item &craft, const item_location &loc, time_point now );
-void craft_actualize_alarm( item &craft, time_point now, const item_location &loc );
-void end_live_wait_for( const item_location &loc );
-void craft_actualize_fail( item &craft, time_point now, const item_location &loc );
-void finalize_passive_craft( item &craft, const item_location &loc );
-void craft_enter_env_pause( item &craft, time_point now, const item_location &loc );
-env_check_result craft_check_env_step( item &craft, time_point now, const item_location &loc );
-void craft_actualize_env( item &craft, time_point now, const item_location &loc );
-void craft_actualize_ready( item &craft, time_point now, const item_location &loc );
+acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
+                                        const item_location &loc, time_point now );
+void craft_actualize_alarm( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                            const item_location &loc );
+void end_live_wait_for( ccb::sim::WorldRuntime *rt, const item_location &loc );
+void craft_actualize_fail( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                           const item_location &loc );
+void finalize_passive_craft( ccb::sim::WorldRuntime *rt, item &craft, const item_location &loc );
+void craft_enter_env_pause( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                            const item_location &loc );
+env_check_result craft_check_env_step( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                                       const item_location &loc );
+void craft_actualize_env( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                          const item_location &loc );
+void craft_actualize_ready( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
+                            const item_location &loc );
+void craft_actualize_scheduled( ccb::sim::WorldRuntime *rt, item &craft, item_wakeup_kind kind,
+                                time_point now, const item_location &loc );
+void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::string &interrupt_msg,
+                                     const std::string &no_watch_msg, const item_location &loc );
 
 struct disassembly_extra {
     item value;

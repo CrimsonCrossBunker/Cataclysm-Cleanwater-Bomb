@@ -135,10 +135,8 @@ void projectile::unset_custom_explosion()
     custom_explosion.reset();
 }
 
-static void foamcrete_build( const tripoint_bub_ms &p )
+static void foamcrete_build( map &here, const tripoint_bub_ms &p )
 {
-    map &here = g->runtime().current_map();
-
     if( !( ter_t_foamcrete_wall.is_valid() && ter_t_foamcrete_floor.is_valid() &&
            field_fd_foamcrete.is_valid() ) ) {
         debugmsg( "Foamcrete terrains or fields are missing" );
@@ -166,12 +164,18 @@ static void foamcrete_build( const tripoint_bub_ms &p )
 void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                          const std::set<ammo_effect_str_id> &effects, const int dealt_damage )
 {
-    map &here = ( source != nullptr && source->world() != nullptr &&
-                  source->world()->active_map_context() != nullptr ) ? source->world()->current_map() :
+    ccb::sim::WorldRuntime *const source_wr =
+        ( source != nullptr && source->world() != nullptr ) ? source->world() :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime() : nullptr );
+    if( source_wr == nullptr ) {
+        return;
+    }
+    map &here = source_wr->active_map_context() != nullptr ? source_wr->current_map() :
+                // WAVE2-CROSS-SHARD
                 g->runtime().current_map();
-    Character &player_character = ( source != nullptr && source->world() != nullptr ) ?
-                                  source->world()->player() :
-                                  ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : source_wr;
+    Character &player_character = wr->player();
 
     for( const ammo_effect_str_id &ae_str : effects ) {
         ammo_effect ae = ae_str.obj();
@@ -228,13 +232,14 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                 explosion_handler::flashbang( p );
             }
             if( ae.do_emp_blast ) {
-                explosion_handler::emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), p );
+                explosion_handler::emp_blast( *wr, p );
             }
             if( ae.foamcrete_build ) {
-                foamcrete_build( p );
+                foamcrete_build( here, p );
             }
 
-            Creature *const impact_target = g->runtime().creatures()->creature_at( p );
+            Creature *const impact_target =
+                wr->creatures() != nullptr ? wr->creatures()->creature_at( p ) : nullptr;
             cata::lua_platform::invoke_ammo_effect_handler(
                 ae.id.str(), source, impact_target, p, dealt_damage );
 
@@ -266,13 +271,19 @@ int max_aoe_size( const std::set<ammo_effect_str_id> &tags )
 void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_taken,
                                    const std::string &projectile_name )
 {
-    const map &here = ( critter != nullptr && critter->world() != nullptr &&
-                        critter->world()->active_map_context() != nullptr ) ? critter->world()->current_map() :
+    ccb::sim::WorldRuntime *const wr =
+        ( critter != nullptr && critter->world() != nullptr ) ? critter->world() :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime() : nullptr );
+    if( wr == nullptr ) {
+        return;
+    }
+    const map &here = wr->active_map_context() != nullptr ? wr->current_map() :
+                      // WAVE2-CROSS-SHARD
                       g->runtime().current_map();
 
     if( hit_count > 0 &&
-        ( ( critter != nullptr && critter->world() != nullptr ) ? critter->world()->player() :
-          ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ).sees(
+        ( here.world() != nullptr ? here.world()->player() : wr->player() ).sees(
             here, *critter ) ) {
         std::string damage_description = ( damage_taken > 0 ) ?
                                          string_format( _( "dealing %d damage" ), damage_taken ) :

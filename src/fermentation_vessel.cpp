@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "game.h"
@@ -410,7 +411,8 @@ bool execute( Character &who, map &here, const command &request )
                    batch->is_compostable() && collect_gas( who, *batch );
         case operation::recover:
             if( batch && !batch->made_of_from_type( phase_id::LIQUID ) && !accepts( vessel, *batch ) ) {
-                return ccb::domains::maps::unload_furniture_item( here,  item_location( map_cursor( position ), batch ), who ) > 0;
+                return ccb::domains::maps::unload_furniture_item( here,  item_location( map_cursor( here,
+                        position ), batch ), who ) > 0;
             }
             return !open && !batch && here.i_at( pos ).empty() && here.furn_set( pos, type->open );
         case operation::drain: {
@@ -431,8 +433,9 @@ bool execute( Character &who, map &here, const command &request )
 void drain_turn( player_activity &act, Character &who, const item_source &source,
                  const unload_liquid_choice &choice )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( source.path.size() != 1 || !within_reach( who.pos_abs(), source.position ) ||
         !here.inbounds( source.position ) ) {
         act.set_to_null();

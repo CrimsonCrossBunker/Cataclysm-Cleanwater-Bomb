@@ -176,10 +176,12 @@ item_location carried_study_book( Character &you, bool ignore_darkness )
 item_location find_study_book( const tripoint_abs_ms &zone_pos, Character &you )
 {
     const auto query = active_zone_query( you );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
-    const zone_data *zone = ( you.world() != nullptr ? you.world() :
-                              &g->runtime() )->zones()->get_zone_at(
+    ccb::sim::WorldRuntime *const world = you.world();
+    if( world == nullptr || !world->active_map_context() || world->zones() == nullptr ) {
+        return {};
+    }
+    map &here = world->current_map();
+    const zone_data *zone = world->zones()->get_zone_at(
                                 zone_pos, zone_type_STUDY_ZONE, act_item_fac_id( you ), &query );
     if( !zone || !zone->get_enabled() || !here.inbounds( zone_pos ) ) {
         return {};
@@ -187,7 +189,7 @@ item_location find_study_book( const tripoint_abs_ms &zone_pos, Character &you )
     const std::set<skill_id> *skill_prefs = zone->options().get_skill_preferences( you );
     const tripoint_bub_ms zone_loc = here.get_bub( zone_pos );
     for( item &root : here.i_at( zone_loc ) ) {
-        if( item_location found = find_study_book_in( item_location( map_cursor( zone_loc ), &root ), you,
+        if( item_location found = find_study_book_in( item_location( map_cursor( here, zone_loc ), &root ), you,
             skill_prefs ) ) {
             return found;
         }
@@ -206,8 +208,7 @@ bool start_automatic_reading( Character &you, item_location book )
         return false;
     }
     item_location ereader = book.is_efile() ? book.parent_item() : item_location();
-    if( ( you.world() != nullptr ? &you == &you.world()->player() :
-          ( g != nullptr && &you == &g->runtime().player() ) ) &&
+    if( ( you.world() != nullptr && &you == you.world()->primary_character() ) &&
         cata_mp::client_start_read( book, ereader, true, you.getID().get_value() ) ) {
         return true;
     }
@@ -222,7 +223,10 @@ bool start_automatic_reading( Character &you, item_location book )
 itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src )
 {
     const auto query = active_zone_query( you );
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return itype_id::NULL_ID();
+    }
+    const zone_manager &mgr = *you.world()->zones();
     std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, src,
         act_item_fac_id( you ), &query );
     for( const zone_data &zone : zones ) {
@@ -267,8 +271,10 @@ void act_move_item( Character &you, item &it, const int quantity, const tripoint
         leftovers.charges = 0;
     }
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return;
+    }
+    map &here = you.world()->current_map();
     // Check that we can pick it up.
     if( !it.made_of_from_type( phase_id::LIQUID ) ) {
         you.mod_moves( -activity_helpers::move_cost( you, it, src, dest ) );

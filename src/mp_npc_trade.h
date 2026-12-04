@@ -15,6 +15,11 @@
 #include "dialogue.h"
 #include "npctrade.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class JsonObject;
 class JsonOut;
@@ -71,6 +76,8 @@ struct npc_trade_choice {
     void deserialize( const JsonObject &in );
 };
 
+std::optional<npc_trade_choice> choose_npc_trade( ccb::sim::WorldRuntime *world,
+        const npc_trade_prompt &prompt );
 std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt );
 
 // Owned by one authoritative conversation. Basket edits are reversible;

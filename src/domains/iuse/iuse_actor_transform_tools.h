@@ -25,6 +25,10 @@
 #include "units.h"
 
 class Character;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 struct item_comp;
 template<typename T> struct comp_selection;
 class JsonObject;
@@ -91,6 +95,8 @@ class iuse_transform : public iuse_actor
 
         /** Asks you to set a timer for a countdown */
         bool set_timer = false;
+        bool query_activation_choices( ccb::sim::WorldRuntime *world,
+                                         item_activation_choices &choices ) const;
         bool query_activation_choices( item_activation_choices & ) const override;
         bool valid_activation_choices( const item_activation_choices &,
                                        const time_point &now = calendar::turn_zero ) const override;
@@ -535,8 +541,8 @@ class reveal_map_actor : public iuse_actor
         translation message;
 
         void reveal_targets(
-            const tripoint_abs_omt &center, const std::pair<std::string, ot_match_type> &target,
-            int reveal_distance ) const;
+            Character &you, const tripoint_abs_omt &center,
+            const std::pair<std::string, ot_match_type> &target, int reveal_distance ) const;
 
         explicit reveal_map_actor( const std::string &type = "reveal_map" ) : iuse_actor( type ) {}
 

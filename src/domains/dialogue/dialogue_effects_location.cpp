@@ -1,7 +1,9 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "clzones.h"
 #include "messages.h"
 #include "rng.h"
@@ -16,9 +18,10 @@ overmapbuffer *dialogue_overmaps( const dialogue &d )
 {
     talker *actor = d.has_actor( false ) ? d.actor( false ) : nullptr;
     const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
-    ccb::sim::WorldRuntime *rt = ( actor_creature != nullptr && actor_creature->world() != nullptr )
-                                 ? actor_creature->world()
-                                 : ( g ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt =
+        ( actor_creature != nullptr && actor_creature->world() != nullptr )
+        ? actor_creature->world()
+        : d.world();
     return rt ? rt->overmaps() : nullptr;
 }
 
@@ -26,11 +29,12 @@ map &target_map( const dialogue &d, bool is_npc )
 {
     talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
     const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
-    if( actor_creature != nullptr && actor_creature->world() != nullptr &&
-        actor_creature->world()->active_map_context() != nullptr ) {
-        return actor_creature->world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        ( actor_creature != nullptr && actor_creature->world() != nullptr )
+        ? actor_creature->world()
+        : d.world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    return rt->current_map();
 }
 
 bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
@@ -78,31 +82,37 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                 break;
             }
         } else if( search_type_val == "monster" ) {
-            Creature *tmp_critter = ( here.world() != nullptr ? here.world() :
-                                      &g->runtime() )->creatures()->creature_at( here.get_abs( search_loc ) );
+            ccb::sim::WorldRuntime *const rt = here.world();
+            Creature *tmp_critter = ( rt != nullptr && rt->creatures() != nullptr )
+                                    ? rt->creatures()->creature_at( here.get_abs( search_loc ) )
+                                    : nullptr;
             if( const std::optional<mtype_id> mon_type =
                     tmp_critter ? tmp_critter->monster_type_id() : std::nullopt;
                 mon_type && ( mon_type->c_str() == cur_search_target ||
                               cur_search_target.empty() ) ) {
                 target_pos = here.get_abs( search_loc );
                 found = true;
-                g->despawn_nonlocal_monsters();
+                if( rt != nullptr ) {
+                    ccb::domains::game::despawn_nonlocal_monsters( *rt );
+                }
                 break;
             }
         } else if( search_type_val == "species" ) {
-            Creature *tmp_critter = ( here.world() != nullptr ? here.world() :
-                                      &g->runtime() )->creatures()->creature_at( here.get_abs( search_loc ) );
+            ccb::sim::WorldRuntime *const rt = here.world();
+            Creature *tmp_critter = ( rt != nullptr && rt->creatures() != nullptr )
+                                    ? rt->creatures()->creature_at( here.get_abs( search_loc ) )
+                                    : nullptr;
             const species_id species_target( cur_search_target );
             if( tmp_critter != nullptr && tmp_critter->is_monster_of_species( species_target ) ) {
                 target_pos = here.get_abs( search_loc );
                 found = true;
-                g->despawn_nonlocal_monsters();
+                if( rt != nullptr ) {
+                    ccb::domains::game::despawn_nonlocal_monsters( *rt );
+                }
                 break;
             }
         } else if( search_type_val == "npc" ) {
-            overmapbuffer *const omb = ( here.world() && here.world()->overmaps() )
-                                       ? here.world()->overmaps()
-                                       : ( g ? g->runtime().overmaps() : nullptr );
+            overmapbuffer *const omb = here.world() ? here.world()->overmaps() : nullptr;
             if( omb != nullptr ) {
                 for( shared_ptr_fast<npc> &person :
                      omb->get_npcs_near( project_to<coords::sm>( abs_ms ), 1 ) ) {
@@ -115,17 +125,17 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                 }
             }
         } else if( search_type_val == "zone" ) {
-            if( ( here.world() != nullptr ? here.world() : &g->runtime() )->zones()->get_zone_at( here.get_abs(
-                        search_loc ),
-                    zone_type_id( cur_search_target ) ) ) {
+            if( here.world() != nullptr && here.world()->zones() != nullptr &&
+                here.world()->zones()->get_zone_at( here.get_abs( search_loc ),
+                                                    zone_type_id( cur_search_target ) ) ) {
                 target_pos = here.get_abs( search_loc );
                 found = true;
                 break;
             }
         }
     }
-    if( search_type_val == "monster" ) {
-        g->despawn_nonlocal_monsters();
+    if( search_type_val == "monster" && here.world() != nullptr ) {
+        ccb::domains::game::despawn_nonlocal_monsters( *here.world() );
     }
     return found;
 }
@@ -188,7 +198,7 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
         map *here_ptr = &target_map( d, is_npc );
         std::unique_ptr<map> distant_map = std::make_unique<map>();
         if( !here_ptr->inbounds( abs_ms ) ) {
-            distant_map->bind_world( here_ptr->world() ? here_ptr->world() : ( g ? &g->runtime() : nullptr ) );
+            distant_map->bind_world( here_ptr->world() != nullptr ? here_ptr->world() : d.world() );
             distant_map->load( project_to<coords::sm>( abs_ms ), false );
             here_ptr = distant_map.get();
         }
@@ -246,7 +256,10 @@ talk_effect_fun_t::func f_dimension_name( const JsonObject &jo, std::string_view
     std::string var_name = var.name;
 
     return [var_name, type]( dialogue & d ) {
-        write_var_value( type, var_name, &d, g->get_dimension_prefix().str() );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr );
+        write_var_value( type, var_name, &d,
+                         ccb::domains::game::get_dimension_prefix( *rt ).str() );
     };
 }
 
@@ -317,9 +330,12 @@ talk_effect_fun_t::func f_query_tile( const JsonObject &jo, std::string_view mem
         }
 
 
-        loc = prompt_query_tile( ch &&
-                                 ch == &( ch->world() != nullptr ? *ch->world() : g->runtime() ).player(), type, center, message,
-                                 range.evaluate( d ), z_level );
+        const ccb::sim::WorldRuntime *const rt =
+            ( ch != nullptr && ch->world() != nullptr ) ? ch->world() : d.world();
+        loc = prompt_query_tile(
+                  ch != nullptr && rt != nullptr && rt->primary_avatar() != nullptr &&
+                  ch == &rt->player(),
+                  type, center, message, range.evaluate( d ), z_level );
 
         if( loc.has_value() ) {
             tripoint_abs_ms pos_global = here.get_abs( *loc );
@@ -354,8 +370,11 @@ talk_effect_fun_t::func f_query_omt( const JsonObject &jo, std::string_view memb
             target_pos = project_to<coords::omt>( abs_ms );
         }
         const int distance = distance_limit.evaluate( d );
+        const ccb::sim::WorldRuntime *const rt =
+            ( ch != nullptr && ch->world() != nullptr ) ? ch->world() : d.world();
         const std::optional<tripoint_abs_omt> pick = prompt_query_omt(
-                ch && ch == &( ch->world() != nullptr ? *ch->world() : g->runtime() ).player(),
+                ch != nullptr && rt != nullptr && rt->primary_avatar() != nullptr &&
+                ch == &rt->player(),
                 message.evaluate( d ).translated(), target_pos, distance );
         if( pick.has_value() ) {
             tripoint_abs_ms abs_pos_ms = project_to<coords::ms>( *pick );
@@ -440,8 +459,8 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
             spec.suggested_target = ccb::protocol::world_coord{
                 center_abs.x(), center_abs.y(), center_abs.z()
             };
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),                 std::move( spec ) );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        here.world() != nullptr ? here.world() : d.world(), std::move( spec ) );
             if( ans && !ans->cancelled && ans->target_coord ) {
                 picked_abs = tripoint_abs_ms(
                     ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
@@ -582,7 +601,7 @@ talk_effect_fun_t::func f_teleport( const JsonObject &jo, std::string_view membe
         if( it && it->get_item() ) {
             item moved_item = *it->get_item();
             translate_linked_items( moved_item, target_pos - it->pos_abs() );
-            map_add_item( moved_item, target_pos );
+            map_add_item( target_map( d, is_npc ), moved_item, target_pos );
             ccb::sim::messages::push( d.world(),  success_message.evaluate( d ) );
             it->remove_item();
         }
@@ -644,13 +663,16 @@ talk_effect_fun_t::func f_travel_to_dimension( const JsonObject &jo, std::string
     npc_travel_radius, item_travel_radius, take_vehicle]( dialogue const & d ) {
         Creature *teleporter = d.actor( false )->get_creature();
         if( teleporter ) {
+            ccb::sim::WorldRuntime *const rt =
+                teleporter->world() != nullptr ? teleporter->world() : target_map( d, false ).world();
+            cata_assert( rt != nullptr );
             dimension_id prefix( dimension_prefix.evaluate( d ) );
-            if( prefix != g->get_dimension_prefix() && prefix.is_valid() ) {
+            if( prefix != ccb::domains::game::get_dimension_prefix( *rt ) && prefix.is_valid() ) {
                 std::vector < npc * > travellers;
                 std::string filter = npc_travel_filter.evaluate( d );
                 int radius = npc_travel_radius.evaluate( d );
-                if( radius > 0 ) {
-                    travellers = g->get_npcs_if( [teleporter, filter, radius]( const npc & guy ) {
+                if( radius > 0 && rt->creatures() != nullptr ) {
+                    travellers = rt->creatures()->get_npcs_if( [teleporter, filter, radius]( const npc & guy ) {
                         int distance_to_player = rl_dist( guy.pos_abs(), teleporter->pos_abs() );
                         if( distance_to_player <= radius ) {
                             if( filter == "all" ) {
@@ -680,7 +702,7 @@ talk_effect_fun_t::func f_travel_to_dimension( const JsonObject &jo, std::string
                     }
                     for( const tripoint_bub_ms &pos : here.points_in_radius( *center, item_radius ) ) {
                         for( item &it : here.i_at( pos ) ) {
-                            items.emplace_back( map_cursor( pos ), &it );
+                            items.emplace_back( map_cursor( here, pos ), &it );
                         }
                     }
                 }
@@ -694,7 +716,7 @@ talk_effect_fun_t::func f_travel_to_dimension( const JsonObject &jo, std::string
                     veh = &vp_here->vehicle();
                 }
                 // returns False if fail
-                if( g->travel_to_dimension( prefix, travellers, items, center, veh ) ) {
+                if( ccb::domains::game::travel_to_dimension( *rt, prefix, travellers, items, center, veh ) ) {
                     teleporter->add_msg_if_player( success_message.evaluate( d ) );
                 } else {
                     teleporter->add_msg_if_player( fail_message.evaluate( d ) );

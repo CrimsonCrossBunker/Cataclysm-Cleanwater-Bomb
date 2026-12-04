@@ -32,12 +32,10 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
 {
     std::optional<tripoint_abs_ms> abs_target;
     if( target ) {
-        const map &here = ( world() != nullptr &&
-                            world()->active_map_context() != nullptr ) ? world()->current_map() :
-                          g->runtime().current_map();
+        const map &here = active_map();
         abs_target = here.get_abs( *target );
     }
-    if( !fake_spell && this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
+    if( !fake_spell && world() != nullptr && world()->primary_avatar() == this ) {
         const auto handled = cata_mp::client_cast_spell( sp.id(), abs_target );
         if( handled ) {
             return *handled;

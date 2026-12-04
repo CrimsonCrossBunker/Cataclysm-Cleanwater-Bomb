@@ -8,10 +8,12 @@
 #include <vector>
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "computer.h"
 #include "coordinates.h"
+#include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
 #include "dialogue.h"
@@ -65,9 +67,11 @@ void mission_start::kill_nemesis( mission *miss, Character &who )
     const int quest_id = miss->get_id();
     const std::size_t generation = miss->identity_generation();
     const character_action_guard owner( who );
+    ccb::sim::WorldRuntime *const wr =
+        ( miss != nullptr && miss->world() != nullptr ) ? miss->world() : who.world();
     const auto live = [&]() {
-        const mission *current = ( miss != nullptr &&
-                                   miss->world() != nullptr ? *miss->world() : g->runtime() ).missions()->find( quest_id, true );
+        const mission *current = ( wr != nullptr && wr->missions() != nullptr ) ?
+                                 wr->missions()->find( quest_id, true ) : nullptr;
         return owner && current == miss && current->identity_generation() == generation &&
                current->in_progress() && current->get_assigned_player_id() == who.getID();
     };
@@ -82,6 +86,7 @@ void mission_start::kill_nemesis( mission *miss, Character &who )
 
     static const std::array<float, 3> attempts_multipliers {1.0f, 1.5f, 2.f};
 
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     size_t attempt = 0;
     do {
         if( attempt++ >= attempts_multipliers.size() ) {
@@ -89,16 +94,13 @@ void mission_start::kill_nemesis( mission *miss, Character &who )
             return;
         }
         int range = ccb::sim::random::range( who.world(),  40, 80 ) * attempts_multipliers[attempt - 1];
-        overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                             *who.world()->overmaps() : *g->runtime().overmaps();
+        overmapbuffer &omb = *wr->overmaps();
         site = omb.find_random( center, "field", range, false );
         if( !live() ) {
             return;
         }
     } while( site.is_invalid() );
-    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                         *who.world()->overmaps() : *g->runtime().overmaps();
-    omb.add_nemesis( site, quest_id );
+    wr->overmaps()->add_nemesis( site, quest_id );
 }
 
 /*
@@ -169,7 +171,10 @@ static tripoint_omt_ms find_potential_computer_point( const tinymap &compmap )
 
 void mission_start::place_npc_software( mission *miss, Character &who )
 {
-    npc *dev = g->find_npc( miss->npc_id );
+    ccb::sim::WorldRuntime *const wr =
+        ( miss != nullptr && miss->world() != nullptr ) ? miss->world() : who.world();
+    npc *dev = ( wr != nullptr && wr->creatures() != nullptr ) ?
+               wr->creatures()->find_npc( miss->npc_id ) : nullptr;
     if( dev == nullptr ) {
         debugmsg( "Couldn't find NPC!  %d", miss->npc_id.get_value() );
         return;
@@ -179,9 +184,8 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     const int mission_id = miss->get_id();
     const std::size_t generation = miss->identity_generation();
     who.i_add( item( itype_usb_drive, calendar::turn_zero ) );
-    if( !owner || !giver || ( miss != nullptr &&
-                              miss->world() != nullptr ? *miss->world() : g->runtime() ).missions()->find( mission_id,
-                                      true ) != miss ||
+    if( !owner || !giver || wr == nullptr || wr->missions() == nullptr ||
+        wr->missions()->find( mission_id, true ) != miss ||
         miss->identity_generation() != generation ) {
         return;
     }
@@ -198,8 +202,8 @@ void mission_start::place_npc_software( mission *miss, Character &who )
         miss->item_id = itype_software_useless;
     }
 
-    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                         *who.world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     tripoint_abs_omt place;
     if( type == "house" ) {
         place = mission_util::random_house_in_closest_city( who );
@@ -209,7 +213,7 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     miss->target = place;
     omb.reveal( place, 6 );
 
-    tinymap compmap( &g->runtime() );
+    tinymap compmap( wr );
     compmap.load( place, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *compmap.cast_to_map() );
@@ -230,17 +234,23 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     compmap.save();
 }
 
-void mission_start::place_deposit_box( mission *miss, Character & )
+void mission_start::place_deposit_box( mission *miss, Character &who )
 {
-    npc *p = g->find_npc( miss->npc_id );
+    ccb::sim::WorldRuntime *wr =
+        ( miss != nullptr && miss->world() != nullptr ) ? miss->world() : who.world();
+    npc *p = ( wr != nullptr && wr->creatures() != nullptr ) ?
+             wr->creatures()->find_npc( miss->npc_id ) : nullptr;
     if( p == nullptr ) {
         debugmsg( "could not find mission NPC %d", miss->npc_id.get_value() );
         return;
     }
     // Npc joins you
     p->set_attitude( NPCATT_FOLLOW );
-    overmapbuffer &omb = ( p->world() != nullptr && p->world()->overmaps() != nullptr ) ?
-                         *p->world()->overmaps() : *g->runtime().overmaps();
+    if( p->world() != nullptr ) {
+        wr = p->world();
+    }
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     tripoint_abs_omt site =
         omb.find_closest( p->pos_abs_omt(), "bank", 0, false );
     if( site.is_invalid() ) {
@@ -255,7 +265,7 @@ void mission_start::place_deposit_box( mission *miss, Character & )
     miss->target = site;
     omb.reveal( site, 2 );
 
-    tinymap compmap( &g->runtime() );
+    tinymap compmap( wr );
     compmap.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *compmap.cast_to_map() );
@@ -305,8 +315,9 @@ void mission_start::find_safety( mission *miss, Character &who )
                         check.x() += radius;
                         break;
                 }
-                overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                                     *who.world()->overmaps() : *g->runtime().overmaps();
+                ccb::sim::WorldRuntime *const wr = who.world();
+                cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+                overmapbuffer &omb = *wr->overmaps();
                 if( omb.is_safe( check ) ) {
                     miss->target = check;
                     return;
@@ -353,8 +364,9 @@ void mission_start::reveal_refugee_center( mission *miss, Character &who )
         return;
     }
 
-    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                         *who.world()->overmaps() : *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     const tripoint_abs_omt source_road = omb.find_closest(
             who.pos_abs_omt(), "road",
             3, false );

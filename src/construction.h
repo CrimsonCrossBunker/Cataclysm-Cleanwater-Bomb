@@ -31,6 +31,7 @@ class WorldRuntime;
 #include "type_id.h"
 
 class Character;
+class map;
 class temp_crafting_inventory;
 struct point;
 
@@ -91,7 +92,7 @@ struct construction {
         bool vehicle_start = false;
 
         // Custom constructibility check
-        std::vector<bool ( * )( const tripoint_bub_ms & )> pre_specials;
+        std::vector<bool ( * )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & )> pre_specials;
         // Custom while constructing effects
         void ( *do_turn_special )( const tripoint_bub_ms &, Character & );
         // Custom after-effects
@@ -107,9 +108,12 @@ struct construction {
         int adjusted_time() const;
         int adjusted_time( const Character &builder ) const;
         std::vector<std::string> get_folded_time_string( int width ) const;
+        std::vector<std::string> get_folded_time_string( int width, const Character &builder ) const;
         std::string get_time_string() const;
+        std::string get_time_string( const Character &builder ) const;
         // Result of construction scaling option
         float time_scale() const;
+        float time_scale( const ccb::sim::WorldRuntime *world ) const;
 
         // make the construction available for selection
         bool on_display = true;
@@ -151,6 +155,7 @@ void reset_constructions();
 construction_id construction_menu( bool blueprint );
 bool has_pre_flags( const construction &con, furn_id const &f, ter_id const &t );
 bool can_construct( const construction &con, const tripoint_bub_ms &p );
+bool can_construct( const map &here, const construction &con, const tripoint_bub_ms &p );
 bool player_can_build( Character &you, const temp_crafting_inventory &inv, const construction &con,
                        bool can_construct_skip = false );
 std::vector<const construction *> constructions_by_group( const construction_group_str_id &group );

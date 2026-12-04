@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
 #include "debug.h"
@@ -46,6 +47,7 @@
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -67,6 +69,7 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
                             const int mapsize, const bool save_results,
                             std::vector<bool> &generated )
 {
+    ccb::sim::WorldRuntime *const wr = m.world();
     for( int gridx = 0; gridx < mapsize; gridx++ ) {
         for( int gridy = 0; gridy < mapsize; gridy++ ) {
             for( int gridz = -OVERMAP_DEPTH; gridz <= OVERMAP_HEIGHT; gridz++ ) {
@@ -77,8 +80,8 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
                 if( !generated.at( grid_pos ) || !save_results ) {
                     m.setsubmap( grid_pos, new submap() );
 
-                    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
-                                         *m.world()->overmaps() : *g->runtime().overmaps();
+                    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+                    overmapbuffer &omb = *wr->overmaps();
                     const std::optional<ter_str_id> ter = omb.ter( { p.xy(), gridz } )->get_uniform_terrain();
                     if( ter ) {
                         m.getsubmap( grid_pos )->set_all_ter( *ter, true );
@@ -95,8 +98,9 @@ void prepare_mapgen_canvas( map &m, const tripoint_abs_omt &p, const tripoint_ab
 void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const int gridz,
                                      const oter_id &terrain_type, const mapgendata &dat )
 {
-    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
-                         *m.world()->overmaps() : *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const wr = m.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     const region_settings_map_extras &settings_mx =
         omb.get_settings( p ).get_settings_map_extras();
     auto mx_iter = settings_mx.extras.find( map_extra_collection_id( terrain_type->get_extras() ) );
@@ -124,11 +128,11 @@ void apply_mapgen_extras_and_spawns( map &m, const tripoint_abs_omt &p, const in
 
     float spawn_density = 1.0f;
     if( MonsterGroupManager::is_animal( spawns.group ) ) {
-        spawn_density = options_manager::get_option<float>( ( m.world() != nullptr ? m.world()->options()
-            : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_ANIMAL_DENSITY" );
+        spawn_density = options_manager::get_option<float>(
+                            wr != nullptr ? wr->options() : nullptr, "SPAWN_ANIMAL_DENSITY" );
     } else {
-        spawn_density = options_manager::get_option<float>( ( m.world() != nullptr ? m.world()->options()
-            : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_DENSITY" );
+        spawn_density = options_manager::get_option<float>(
+                            wr != nullptr ? wr->options() : nullptr, "SPAWN_DENSITY" );
     }
 
     float odds_after_density = spawns.chance * spawn_density;
@@ -167,8 +171,9 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
                                 mapgendata &dat )
 {
     const tripoint_abs_omt omt_point = { p.x(), p.y(), gridz };
-    overmapbuffer &omb = ( m.world() != nullptr && m.world()->overmaps() != nullptr ) ?
-                         *m.world()->overmaps() : *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const wr = m.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     oter_id omt = omb.ter( omt_point );
     std::vector<pp_resolved_generator> *stored_decisions =
         omb.pp_decisions( omt_point );
@@ -196,7 +201,7 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
         }
     }
     cata::lua_platform::dispatch_mapgen_postprocess( dat );
-    set_queued_points( m.world() != nullptr ? *m.world() : g->runtime() );
+    set_queued_points( *wr );
 }
 
 } // namespace
@@ -209,7 +214,8 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
 {
     const north_america::scoped_regional_loot loot( project_to<coords::ms>( p.xy() ) +
             point( SEEX, SEEY ) );
-    dbg( D_INFO ) << "map::generate( g[" << g.get() << "], p[" << p << "], "
+    ccb::sim::WorldRuntime *const wr = world();
+    dbg( D_INFO ) << "map::generate( world[" << wr << "], p[" << p << "], "
                      "when[" << to_string( when ) << "] )";
     restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );
     cache_state_.mapgen_in_progress = true;
@@ -236,8 +242,8 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
             continue;
         }
 
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+        overmapbuffer &omb = *wr->overmaps();
         const oter_id &terrain_type = omb.ter( tripoint_abs_omt( p.xy(), gridz ) );
 
         for( int gridx = 0; gridx <= 1; gridx++ ) {
@@ -292,7 +298,8 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         }
     }
 
-    const weather_generator &wgen = ( *g->runtime().weather() ).get_cur_weather_gen();
+    cata_assert( wr != nullptr && wr->weather() != nullptr );
+    const weather_generator &wgen = wr->weather()->get_cur_weather_gen();
     if( abs_sub.z() >= 0 ) {
         for( int i = 0; i < grid_view_.mapsize(); i++ ) {
             for( int j = 0; j < grid_view_.mapsize(); j++ ) {
@@ -402,7 +409,9 @@ void ccb::domains::maps::temp_based_phase_change_at( map &map_self,  const tripo
     if( cur_ter.phase_method == "water_freeze" ) {
         const tripoint_abs_ms abs_p = map_self.get_abs( p );
         const auto climate = wgen.climate_at( abs_p );
-        unsigned seed = static_cast<unsigned>( g->get_seed() ) ^
+        ccb::sim::WorldRuntime *const wr = map_self.world();
+        cata_assert( wr != nullptr );
+        unsigned seed = static_cast<unsigned>( ccb::domains::game::get_seed( *wr ) ) ^
                         static_cast<unsigned>( abs_p.x() * 1103515245u + abs_p.y() );
         units::temperature sum = 0_K;
         for( int d = 0; d < 10; d++ ) {

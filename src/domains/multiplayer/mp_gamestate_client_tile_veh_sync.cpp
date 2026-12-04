@@ -71,9 +71,12 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 static const vproto_id vehicle_prototype_none( "none" );
 
-static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObject &po )
+static void mp_apply_partial_con_obj( map &m, const tripoint_bub_ms &bub, const JsonObject &po )
 {
     po.allow_omitted_members();
+    if( po.world() == nullptr ) {
+        po.bind_world( m.world() );
+    }
     const construction_str_id con_sid( po.get_string( "con", "" ) );
     if( !con_sid.is_valid() ) {
         return;
@@ -81,7 +84,6 @@ static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObje
     const int counter = std::clamp( po.get_int( "counter", 0 ), 0, 10000000 );
     int64_t uid = 0;
     po.read( "uid", uid );
-    map &m = g->runtime().current_map();
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( m.world() ) );
     if( partial_con *existing = ccb::domains::maps::partial_con_at( m,  bub ) ) {
         if( existing->uid == uid && existing->id == con_sid.id() ) {
@@ -224,7 +226,7 @@ void apply_tile_trap_and_extras( map &m, const tripoint_bub_ms &bub, const JsonO
     // creates/updates it; partial_con_remove clears it (build finished or
     // cancelled). Clients never upload these replicated sites.
     if( to.has_object( "partial_con" ) ) {
-        mp_apply_partial_con_obj( bub, to.get_object( "partial_con" ) );
+        mp_apply_partial_con_obj( m, bub, to.get_object( "partial_con" ) );
     } else if( to.get_bool( "partial_con_remove", false ) ) {
         if( ccb::domains::maps::partial_con_at( m, bub ) ) {
             ccb::domains::maps::partial_con_remove( m, bub );
@@ -420,12 +422,13 @@ void sync_vehicle_cargo( map &m, vehicle *found, const JsonObject &vo )
 
 } // namespace
 
-void apply_tile_changes( JsonObject &jo )
+void apply_tile_changes( ccb::sim::WorldRuntime &rt, JsonObject &jo )
 {
     if( !jo.has_array( "tile_changes" ) ) {
         return;
     }
-    map &m = g->runtime().current_map();
+    jo.bind_world( &rt );
+    map &m = rt.current_map();
     bool any_new_trap = false;
 
     // Diagnostic: is the host's terrain reaching us, and does it differ from
@@ -486,21 +489,22 @@ void apply_tile_changes( JsonObject &jo )
     // Run detection so newly synced traps show the warning tile immediately,
     // mirroring the search_surroundings() call that SP makes after every move.
     if( any_new_trap ) {
-        ccb::domains::character::search_surroundings( g->runtime().u() );
+        ccb::domains::character::search_surroundings( rt.u() );
     }
 }
 
 // Client: apply vehicle position, facing, and velocity from the server state packet.
 // Scope: stationary and moving vehicles visible to the host.  Driving, boarding,
 // and reality-bubble edge transitions are excluded until those features are designed.
-void apply_vehicle_sync( JsonObject &jo )
+void apply_vehicle_sync( ccb::sim::WorldRuntime &rt, JsonObject &jo )
 {
     if( !jo.has_array( "vehicles" ) ) {
         return;
     }
-    map &m = g->runtime().current_map();
+    jo.bind_world( &rt );
+    map &m = rt.current_map();
 
-    auto &known = mp_session().replication.client.vehicle_uids;
+    auto &known = rt.multiplayer_session()->replication.client.vehicle_uids;
     std::unordered_map<int64_t, vehicle *> vehicles;
     for( const wrapped_vehicle &local : m.get_vehicles() ) {
         if( local.v ) {
@@ -551,6 +555,7 @@ void apply_vehicle_sync( JsonObject &jo )
 
         if( vo.has_object( "snapshot" ) && m.inbounds( new_abs ) ) {
             JsonObject snapshot = vo.get_object( "snapshot" );
+            snapshot.bind_world( &rt );
             snapshot.allow_omitted_members();
             auto replica = std::make_unique<vehicle>( vehicle_prototype_none );
             replica->deserialize( snapshot );
@@ -592,8 +597,7 @@ void apply_vehicle_sync( JsonObject &jo )
     // Full lists contain every authoritative vehicle in the same loaded region.
     // Preserve the avatar's current vehicle until boarding state is reconciled.
     if( host_uids.size() == incoming.size() ) {
-        const auto avatar_part = m.veh_at( ( m.world() != nullptr ? m.world()->u() :
-                                             g->runtime().u() ).pos_bub() );
+        const auto avatar_part = m.veh_at( rt.u().pos_bub() );
         const vehicle *avatar_vehicle = avatar_part ? &avatar_part->vehicle() : nullptr;
         for( const wrapped_vehicle &local : m.get_vehicles() ) {
             if( local.v && local.v != avatar_vehicle && !host_uids.count( local.v->uid().get_value() ) ) {

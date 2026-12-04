@@ -144,9 +144,10 @@ bool prepare_firearm_session( Character &who, const character_action_guard &acto
     }
     state.weapon = intent.weapon;
     state.activity_started = true;
-    ( *( who.world() != nullptr ? *who.world() :
-         g->runtime() ).events() ).send<event_type::character_starts_activity>(
-             who.getID(), activity_id( "ACT_AIM" ), false );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::character_starts_activity>(
+               who.getID(), activity_id( "ACT_AIM" ), false );
+    }
     if( !actor || who.mind().activity ) {
         reset_firearm_state( state );
         return false;
@@ -173,9 +174,11 @@ firearm_outcome execute_firearm_aim_or_fire(
         who.body_state().recoil = aim_turning_recoil( who, who.pos_bub(), previous, target );
     }
     who.mind().last_target_pos = intent.target;
-    Creature *victim = ( *( who.world() != nullptr ? *who.world() :
-                            g->runtime() ).creatures() ).creature_at( target, true );
-    who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+    ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+    Creature *victim = ( world != nullptr && world->creatures() != nullptr ) ?
+                       world->creatures()->creature_at( target, true ) : nullptr;
+    who.mind().last_target = ( victim && world != nullptr && world->creatures() != nullptr ) ?
+                             world->creatures()->shared_from( *victim ) : shared_ptr_fast<Creature>();
     if( aim ) {
         aim_gun_for_moves( who, *weapon, target, 10 );
         if( who.get_moves() > 0 && ammo ) {
@@ -246,10 +249,9 @@ void finish_firearm_activity( Character &who, firearm_state &state, bool cancele
             unload_ready_ranged_ammo( who, *mode );
         }
     }
-    if( actor && started ) {
-        ( *( who.world() != nullptr ? *who.world() :
-             g->runtime() ).events() ).send<event_type::character_finished_activity>(
-                 who.getID(), activity_id( "ACT_AIM" ), canceled );
+    if( actor && started && who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::character_finished_activity>(
+               who.getID(), activity_id( "ACT_AIM" ), canceled );
     }
 }
 

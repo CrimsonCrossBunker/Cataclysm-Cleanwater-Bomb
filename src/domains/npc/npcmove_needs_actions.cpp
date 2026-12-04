@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -27,20 +29,22 @@ npc::need_result npc::execute_go_to_sleep()
     const bool low_danger = ai_cache.danger <= NPC_DANGER_VERY_LOW;
     need_plan &plan = ai_cache.sleep_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.sleep_failed_targets;
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
+    map &here = rt->current_map();
 
     // Validate existing target. Own position is always valid;
     // other tiles must still be empty and reachable.
     if( plan.active() ) {
         const tripoint_bub_ms t = here.get_bub( plan.target );
         if( t != pos_bub() ) {
-            const Character &leader = world() != nullptr ? world()->player() : g->runtime().player();
+            const Character &leader = rt->player();
             const bool outside_team = is_player_ally() && attitude == NPCATT_FOLLOW &&
                                       !leader.body_state().in_vehicle &&
                                       ( t.z() != leader.posz() || rl_dist( t, leader.pos_bub() ) > 6 );
-            if( outside_team || !is_valid_sleep_candidate( t ) || !g->is_empty( t ) ) {
+            if( outside_team || !is_valid_sleep_candidate( t ) ||
+                !ccb::domains::game::is_empty( *rt, t ) ) {
                 plan.clear();
             }
         }
@@ -69,7 +73,7 @@ npc::need_result npc::execute_go_to_sleep()
     }
 
     const tripoint_bub_ms target_bub = here.get_bub( plan.target );
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    const Character &player_character = rt->player();
 
     // At target: perform the sleep action.
     if( pos_bub() == target_bub ) {
@@ -134,9 +138,9 @@ npc::need_result npc::execute_eat_food()
     const consume_filter cf = consume_filter::food_only;
 
     need_plan &plan = ai_cache.food_plan;
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     std::set<tripoint_abs_ms> &failed = ai_cache.food_failed_targets;
 
@@ -319,9 +323,9 @@ npc::need_result npc::execute_drink_water()
     const consume_filter cf = consume_filter::drink_only;
     need_plan &plan = ai_cache.water_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.water_failed_targets;
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     if( consume_food_from_camp( cf ) || consume_food( cf ) ) {
         plan.clear();

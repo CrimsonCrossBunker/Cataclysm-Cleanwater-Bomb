@@ -5,6 +5,7 @@
 #include <vehicle_uid.h>
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include "action.h"
 #include "activity_actor_definitions.h"
@@ -62,10 +63,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 

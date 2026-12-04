@@ -12,6 +12,7 @@
 
 #include "activity_actor_definitions.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "color.h"
@@ -132,9 +133,9 @@ std::vector<item_location> ccb::domains::character::get_ammo( const Character &c
 std::vector<item_location> ccb::domains::character::find_ammo( const Character &char_self,  const item &obj, bool empty, int radius,
         bool now )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     std::vector<item_location> res = ccb::domains::character::cache_get_items_with( char_self,  "is_ammo",
     &item::is_ammo, [&obj, now]( const item_location & it ) {
@@ -161,7 +162,7 @@ std::vector<item_location> ccb::domains::character::find_ammo( const Character &
     res.insert( res.end(), mag_locs.begin(), mag_locs.end() );
 
     if( radius >= 0 ) {
-        for( map_cursor &cursor : map_selector( char_self.pos_bub(), radius ) ) {
+        for( map_cursor &cursor : map_selector( here, char_self.pos_bub( here ), radius ) ) {
             find_ammo_helper( cursor, obj, empty, std::back_inserter( res ), false, now );
         }
         for( vehicle_cursor &cursor : vehicle_selector( here, char_self.pos_bub( here ), radius ) ) {
@@ -307,8 +308,9 @@ std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
         append_sim_reload_targets( targets, item_location( loc, const_cast<item *>( mod ) ) );
     }
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     std::vector<item_location> candidates;
     if( item_location weapon = you.get_wielded_item() ) {
         collect_sim_reload_candidates( here, loc, targets, weapon, empty, candidates );
@@ -324,7 +326,7 @@ std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
         if( ccb::domains::maps::accessible_items( here, pos ) ) {
             for( item &it : here.i_at( pos ) ) {
                 collect_sim_reload_candidates( here, loc, targets,
-                                               item_location( map_cursor( pos ), &it ), empty,
+                                               item_location( map_cursor( here, pos ), &it ), empty,
                                                candidates );
             }
         }

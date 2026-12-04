@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <algorithm>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
@@ -19,7 +20,9 @@
 #include "coordinates.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "craft_command.h"
+#include "creature_tracker.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "event.h"
 #include "field_type.h"
 #include "flag.h"
@@ -82,10 +85,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -116,7 +119,10 @@ static void rod_fish( Character &who, const std::vector<monster *> &fishables )
         chosen_fish->fish_population -= 1;
         if( chosen_fish->fish_population <= 0 ) {
             Character *who_ptr = &who;
-            g->catch_a_monster( chosen_fish, who.pos_bub(), who_ptr, 50_hours );
+            if( who.world() != nullptr ) {
+                ccb::domains::game::catch_a_monster( *who.world(), chosen_fish, who.pos_bub(), who_ptr,
+                                                     50_hours );
+            }
         } else {
             if( chosen_fish->type != nullptr ) {
                 caught_corpse( who, here, *( chosen_fish->type ) );
@@ -148,7 +154,9 @@ void fish_activity_actor::do_turn( player_activity &, Character &who )
             debugmsg( "ERROR: Invalid FISHING_ROD tool quality on %s", item::nname( fishing_rod->typeId() ) );
             break;
     }
-    std::vector<monster *> fishables = g->get_fishable_monsters( fishing_zone );
+    std::vector<monster *> fishables =
+        who.world() != nullptr ? ccb::domains::game::get_fishable_monsters( *who.world(), fishing_zone ) :
+        std::vector<monster *> {};
     // Fish are always there, even if it doesn't seem like they are visible!
     if( fishables.empty() ) {
         fish_chance += survival_skill / 2;
@@ -520,7 +528,9 @@ npc *target_practice_activity_actor::find_coach( Character &who, const skill_id 
     const float trainee_marksmanship_skill = who.get_skill_level( skill_gun );
     const float trainee_weapon_skill = who.get_skill_level( weapon_skill );
 
-    std::vector<npc *> potential_coaches = g->get_npcs_if( [&]( const npc & npc ) {
+    std::vector<npc *> potential_coaches =
+        ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+        who.world()->creatures()->get_npcs_if( [&]( const npc & npc ) {
         if( !npc.is_player_ally() || !npc.is_following() ) {
             return false;
         }
@@ -534,7 +544,7 @@ npc *target_practice_activity_actor::find_coach( Character &who, const skill_id 
 
         return npc_marksmanship_skill > trainee_marksmanship_skill ||
                npc_weapon_skill > trainee_weapon_skill;
-    } );
+    } ) : std::vector<npc *> {};
 
     npc *best_coach = nullptr;
     float best_coach_skill = 0.0f;
@@ -555,8 +565,8 @@ npc *target_practice_activity_actor::find_coach( Character &who, const skill_id 
 void target_practice_activity_actor::apply_coaching( Character &who,
         const skill_id &weapon_skill )
 {
-    if( coach_id.is_valid() ) {
-        npc *coach_ptr = g->critter_by_id<npc>( coach_id );
+    if( coach_id.is_valid() && who.world() != nullptr && who.world()->creatures() != nullptr ) {
+        npc *coach_ptr = who.world()->creatures()->critter_by_id<npc>( coach_id );
 
         if( !coach_ptr ) {
             return;

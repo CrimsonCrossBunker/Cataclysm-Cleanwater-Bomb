@@ -434,15 +434,13 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
     // More realistically it should be -5 days old
     last_update = calendar::turn_zero;
 
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
+    const auto *opts = world() != nullptr ? world()->options() : nullptr;
+    if( options_manager::get_option<bool>( opts, "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
         if( !force_status ) {
             init_veh_status = static_cast<veh_spawn_status>( options_manager::get_option<int>
-                ( world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
-                  "VEHICLE_STATUS_AT_SPAWN" ) );
+                ( opts, "VEHICLE_STATUS_AT_SPAWN" ) );
         }
-        init_veh_fuel = options_manager::get_option<int>( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ),  "VEHICLE_FUEL_AT_SPAWN" );
+        init_veh_fuel = options_manager::get_option<int>( opts, "VEHICLE_FUEL_AT_SPAWN" );
     }
 
     veh_spawn_status veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG;
@@ -524,9 +522,8 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
 void vehicle::rename( const std::string &new_name )
 {
     name = new_name;
-    if( tracking_on ) {
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+    if( tracking_on && world() != nullptr && world()->overmaps() != nullptr ) {
+        overmapbuffer &omb = *world()->overmaps();
         omb.remove_vehicle( this );
         omb.add_vehicle( this );
     }

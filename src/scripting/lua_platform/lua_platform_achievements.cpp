@@ -24,7 +24,6 @@ extern "C" {
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/achievements/achievements_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -35,12 +34,14 @@ using namespace achievements_detail;
 namespace
 {
 std::unordered_set<achievement_id>
-valid_achievement_ids()
+valid_achievement_ids( const ccb::sim::WorldRuntime *world )
 {
     std::unordered_set<achievement_id> result;
+    if( world == nullptr || world->achievements() == nullptr ) {
+        return result;
+    }
     for( const achievement *entry :
-         ( *g->runtime().achievements() ).
-         valid_achievements() ) {
+         world->achievements()->valid_achievements() ) {
         if( entry != nullptr ) {
             result.insert( entry->id );
         }
@@ -50,12 +51,12 @@ valid_achievement_ids()
 
 sol::table snapshot_achievement_state(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *world,
     const achievement &entry,
     const std::unordered_set <
     achievement_id > &valid_ids )
 {
-    achievements_tracker &tracker =
-        ( *g->runtime().achievements() );
+    achievements_tracker &tracker = *world->achievements();
     sol::table result =
         snapshot_achievement_definition(
             lua, entry, calendar::now( tracker.world() ) );
@@ -92,19 +93,25 @@ sol::table snapshot_achievement_state(
 
 sol::table list_achievement_states(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
     const achievement_list_options options =
         read_list_options(
             requested,
             "services.achievements.list" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->achievements() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Achievements require an active world" } );
+    }
     const std::unordered_set <
     achievement_id > valid_ids =
-        valid_achievement_ids();
+        valid_achievement_ids( world );
     const std::vector <
     const achievement * > matches =
         matching_achievements(
-            options, true,
+            world, options, true,
             valid_ids );
     const std::size_t first =
         std::min<std::size_t>(
@@ -114,7 +121,6 @@ sol::table list_achievement_states(
         std::min<std::size_t>(
             first + options.limit,
             matches.size() );
-    sol::state_view state( lua );
     sol::table items =
         state.create_table(
             static_cast<int>(
@@ -123,7 +129,7 @@ sol::table list_achievement_states(
          index < last; ++index ) {
         items[index - first + 1] =
             snapshot_achievement_state(
-                state, *matches[index],
+                state, world, *matches[index],
                 valid_ids );
     }
     sol::table value =
@@ -141,8 +147,7 @@ sol::table list_achievement_states(
     value["has_more"] =
         last < matches.size();
     value["enabled"] =
-        ( *g->runtime().achievements() ).
-        is_enabled();
+        world->achievements()->is_enabled();
     return make_game_value_result(
                state, sol::make_object(
                    state,
@@ -151,34 +156,44 @@ sol::table list_achievement_states(
 
 sol::table get_achievement_state(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_game_id &id )
 {
     const achievement &entry =
         resolve_achievement(
             id,
             "services.achievements.get" );
+    sol::state_view state( lua );
+    if( world == nullptr || world->achievements() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Achievements require an active world" } );
+    }
     const std::unordered_set <
     achievement_id > valid_ids =
-        valid_achievement_ids();
-    sol::state_view state( lua );
+        valid_achievement_ids( world );
     return make_game_value_result(
                state, sol::make_object(
                    state,
                    snapshot_achievement_state(
-                       state, entry,
+                       state, world, entry,
                        valid_ids ) ) );
 }
 
 sol::table set_achievements_enabled(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const bool enabled )
 {
+    sol::state_view state( lua );
+    if( world == nullptr || world->achievements() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Achievements require an active world" } );
+    }
     achievements_tracker &tracker =
-        ( *g->runtime().achievements() );
+        *world->achievements();
     const bool before =
         tracker.is_enabled();
     tracker.set_enabled( enabled );
-    sol::state_view state( lua );
     sol::table value =
         state.create_table();
     value["before"] = before;
@@ -210,6 +225,7 @@ achievement_completion read_completion(
 
 sol::table report_manual_achievement(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_game_id &id,
     const std::string &requested_completion )
 {
@@ -229,9 +245,13 @@ sol::table report_manual_achievement(
             "Only manually-given achievements can be reported by Lua"
         } );
     }
+    if( world == nullptr || world->achievements() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Achievements require an active world" } );
+    }
     const std::unordered_set <
     achievement_id > valid_ids =
-        valid_achievement_ids();
+        valid_achievement_ids( world );
     if( !valid_ids.count(
             entry.id ) ) {
         return make_game_error_result(
@@ -241,7 +261,7 @@ sol::table report_manual_achievement(
         } );
     }
     achievements_tracker &tracker =
-        ( *g->runtime().achievements() );
+        *world->achievements();
     if( tracker.is_completed(
             entry.id ) !=
         achievement_completion::pending ) {
@@ -263,12 +283,13 @@ sol::table report_manual_achievement(
                state, sol::make_object(
                    state,
                    snapshot_achievement_state(
-                       state, entry,
+                       state, world, entry,
                        valid_ids ) ) );
 }
 
 sol::table reset_manual_achievement(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_game_id &id )
 {
     const achievement &entry =
@@ -283,13 +304,13 @@ sol::table reset_manual_achievement(
             "Only manually-given achievements can be reset by Lua"
         } );
     }
+    if( world == nullptr || world->achievements() == nullptr ) {
+        return make_game_error_result(
+        state, { "unavailable", "Achievements require an active world" } );
+    }
     const achievement_completion before =
-        ( *g->runtime().achievements() ).
-        is_completed(
-            entry.id );
-    if( !( *g->runtime().achievements() ).
-        reset_manual_achievement(
-            entry ) ) {
+        world->achievements()->is_completed( entry.id );
+    if( !world->achievements()->reset_manual_achievement( entry ) ) {
         return make_game_error_result(
         state, {
             "reset_failed",
@@ -298,7 +319,7 @@ sol::table reset_manual_achievement(
     }
     const std::unordered_set <
     achievement_id > valid_ids =
-        valid_achievement_ids();
+        valid_achievement_ids( world );
     sol::table value =
         state.create_table();
     value["before"] =
@@ -306,17 +327,13 @@ sol::table reset_manual_achievement(
             before );
     value["after"] =
         io::enum_to_string(
-            ( *g->runtime().achievements() ).
-            is_completed(
-                entry.id ) );
+            world->achievements()->is_completed( entry.id ) );
     value["changed"] =
         before !=
-        ( *g->runtime().achievements() ).
-        is_completed(
-            entry.id );
+        world->achievements()->is_completed( entry.id );
     value["achievement"] =
         snapshot_achievement_state(
-            state, entry,
+            state, world, entry,
             valid_ids );
     return make_game_value_result(
                state, sol::make_object(
@@ -330,7 +347,8 @@ void install_achievement_api(
     sol::table &services,
     std::function<void()> require_read,
     std::function<void()> require_write,
-    std::function<time_point()> current_time )
+    std::function<time_point()> current_time,
+    std::function<ccb::sim::WorldRuntime *()> world_runtime )
 {
     sol::state_view lua(
         services.lua_state() );
@@ -354,45 +372,45 @@ void install_achievement_api(
     } );
     achievements.set_function(
         "list",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
         return list_achievement_states(
-                   state, options );
+                   state, world_runtime ? world_runtime() : nullptr, options );
     } );
     achievements.set_function(
         "get",
-        [require_read]( sol::this_state state,
+        [require_read, world_runtime]( sol::this_state state,
     const script_game_id & id ) {
         require_read();
         return get_achievement_state(
-                   state, id );
+                   state, world_runtime ? world_runtime() : nullptr, id );
     } );
     achievements.set_function(
         "set_enabled",
-        [require_write]( sol::this_state state,
+        [require_write, world_runtime]( sol::this_state state,
     const bool enabled ) {
         require_write();
         return set_achievements_enabled(
-                   state, enabled );
+                   state, world_runtime ? world_runtime() : nullptr, enabled );
     } );
     achievements.set_function(
         "report",
-        [require_write]( sol::this_state state,
+        [require_write, world_runtime]( sol::this_state state,
                          const script_game_id & id,
     const std::string & completion ) {
         require_write();
         return report_manual_achievement(
-                   state, id,
+                   state, world_runtime ? world_runtime() : nullptr, id,
                    completion );
     } );
     achievements.set_function(
         "reset",
-        [require_write]( sol::this_state state,
+        [require_write, world_runtime]( sol::this_state state,
     const script_game_id & id ) {
         require_write();
         return reset_manual_achievement(
-                   state, id );
+                   state, world_runtime ? world_runtime() : nullptr, id );
     } );
     services["achievements"] =
         std::move( achievements );

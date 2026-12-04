@@ -23,6 +23,7 @@ int activity_tracker::weariness() const
 void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
         float sleepiness_regen_mod, const time_point &now )
 {
+    // WAVE2-CROSS-SHARD
     const float recovery_mult = options_manager::get_option<float>( ( g != nullptr ?
         g->runtime().options() : nullptr ),  "WEARY_RECOVERY_MULT" );
     // As sleepiness_mod approaches zero, low_activity_ticks and reduction approach infinity which in turn make tracker approach - infinity before being capped at 0.

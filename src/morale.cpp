@@ -642,6 +642,7 @@ bool player_morale::has_mutation( const trait_id &mid )
 
 bool player_morale::has_flag( const json_character_flag &flag )
 {
+    // WAVE2-CROSS-SHARD
     return g->runtime().player().has_flag( flag );
 }
 
@@ -700,6 +701,7 @@ void player_morale::on_worn_item_washed( const item &it )
     const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
+        // WAVE2-CROSS-SHARD
         for( const bodypart_id &bp : g->runtime().player().get_all_body_parts() ) {
             if( covered.test( bp.id() ) ) {
                 update_body_part( body_parts[bp] );
@@ -745,6 +747,7 @@ void player_morale::set_worn( const item &it, bool worn )
     const body_part_set covered( ccb::domains::items::get_covered_body_parts( it ) );
 
     if( covered.any() ) {
+        // WAVE2-CROSS-SHARD
         for( const bodypart_id &bp : g->runtime().player().get_all_body_parts() ) {
             if( covered.test( bp.id() ) ) {
                 update_body_part( body_parts[bp] );

@@ -26,6 +26,7 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -211,9 +212,7 @@ units::mass ccb::domains::character::best_nearby_lifting_assist( const Character
 
 units::mass ccb::domains::character::best_nearby_lifting_assist( const Character &char_self,  const tripoint_bub_ms &world_pos )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     int mech_lift = 0;
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
@@ -222,7 +221,7 @@ units::mass ccb::domains::character::best_nearby_lifting_assist( const Character
         }
     }
     int lift_quality = std::max( { char_self.max_quality( qual_LIFT ), mech_lift,
-                                   map_selector( char_self.pos_bub(), pickup_range ).max_quality( qual_LIFT ),
+                                   map_selector( here, char_self.pos_bub(), pickup_range ).max_quality( qual_LIFT ),
                                    vehicle_selector( here, world_pos, 4, true, true ).max_quality( qual_LIFT )
                                  } );
     return lifting_quality_to_mass( lift_quality );
@@ -758,9 +757,10 @@ void Character::recalc_speed_bonus()
         }
     }
     add_speed_mod( "martial_art", _( "Martial Art" ), mabuff_speed_bonus() );
-    if( g != nullptr && has_trait( trait_SUNLIGHT_DEPENDENT ) && !g->is_in_sunlight( pos_bub() ) ) {
+    if( world() != nullptr && has_trait( trait_SUNLIGHT_DEPENDENT ) &&
+        !ccb::domains::game::is_in_sunlight( *world(), pos_bub() ) ) {
         add_speed_mod( "sunlight_dependent", _( "Sunlight Dependent" ),
-                       -( g->light_level( posz() ) >= 12 ? 5 : 10 ) );
+                       -( ccb::domains::game::light_level( *world(), posz() ) >= 12 ? 5 : 10 ) );
     }
     const int pre_enchant_speed = static_cast<int>( body_state_.stat_modifiers.evaluate(
                                       ccb::sim::StatId::speed ) );

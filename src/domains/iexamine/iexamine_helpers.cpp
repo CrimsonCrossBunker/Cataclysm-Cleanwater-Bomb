@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -135,6 +136,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
@@ -147,7 +149,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -166,7 +168,7 @@ namespace ccb::internal::iexamine_split
 void submit_terrain_examine( Character &who, map &here,
                              const terrain_examine_selection &choice )
 {
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
         !cata_mp::client_terrain_examine( choice ) ) {
         execute_terrain_examine( who, here, choice );
     }
@@ -174,7 +176,7 @@ void submit_terrain_examine( Character &who, map &here,
 
 void submit_safe_interaction( Character &who, map &here, const safe_interaction &choice )
 {
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
         !cata_mp::client_safe_interaction( choice ) ) {
         execute_safe_interaction( who, here, choice, activity_execution::local );
     }
@@ -182,7 +184,7 @@ void submit_safe_interaction( Character &who, map &here, const safe_interaction 
 
 void submit_farming_choice( Character &who, const farming_command &command )
 {
-    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() &&
+    if( who.world() != nullptr && &who == &who.world()->player() &&
         cata_mp::client_farming_command( command ) ) {
         return;
     }
@@ -191,7 +193,7 @@ void submit_farming_choice( Character &who, const farming_command &command )
 
 bool query_pick( Character &who, const tripoint_bub_ms &target )
 {
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() ) ) {
         // NPCs already decided to harvest via address_needs.
         return true;
     }
@@ -212,12 +214,10 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
         query_string = string_format( _( "Pick %1$s?" ), here.tername( target ) );
     }
 
-    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) {
-        if( !ccb::sim::prompts::confirm_iexamine_yn(
-                "iexamine::query_pick", query_string ) ) {
-            iexamine::none( who, target );
-            return false;
-        }
+    if( !ccb::sim::prompts::confirm_iexamine_yn(
+            "iexamine::query_pick", query_string ) ) {
+        iexamine::none( who, target );
+        return false;
     }
 
     return true;
@@ -238,7 +238,7 @@ void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firest
 void submit_smoking_rack_choice( Character &who, map &here,
                                  const smoking_rack::command &command )
 {
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
         !cata_mp::client_smoking_rack_command( command ) ) {
         smoking_rack::execute( who, here, command );
     }
@@ -313,7 +313,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
             const ret_val<void> can_use = actor->can_use( you, *it, &here, examp );
             if( can_use.success() ) {
                 std::string method = "firestarter";
-                if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+                if( you.world() != nullptr && &you == &you.world()->player() &&
                     cata_mp::is_client_mode() ) {
                     cata_mp::client_activate_item( locate_cutting_tool( you, *it ), method, observed.position );
                     return;
@@ -327,7 +327,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     } else if( st == firestarter_actor::start_type::KILN ) {
         const auto command = charcoal_kiln::capture( you, here, examp,
             charcoal_kiln::operation::fire_bionic );
-        if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+        if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
             !cata_mp::client_kiln_command( command ) ) {
             charcoal_kiln::execute( you, here, command );
         }
@@ -341,6 +341,8 @@ Character &player_on_couch( Character &you, const tripoint_bub_ms &autodoc_loc,
                             Character &null_patient, bool &adjacent_couch, tripoint_bub_ms &couch_pos )
 {
     map &here = target_map( you );
+    const std::vector<npc *> allies = you.world() != nullptr ?
+                                      ccb::domains::game::allies( *you.world() ) : std::vector<npc *>{};
     for( const tripoint_bub_ms &couch_loc : here.points_in_radius( autodoc_loc, 1 ) ) {
         if( here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, couch_loc ) ) {
             adjacent_couch = true;
@@ -348,9 +350,9 @@ Character &player_on_couch( Character &you, const tripoint_bub_ms &autodoc_loc,
             if( you.pos_bub() == couch_loc ) {
                 return you;
             }
-            for( const npc *e : g->allies() ) {
-                if( e->pos_bub() == couch_loc ) {
-                    return  *g->critter_by_id<Character>( e->getID() );
+            for( npc *e : allies ) {
+                if( e != nullptr && e->pos_bub() == couch_loc ) {
+                    return *e;
                 }
             }
         }
@@ -362,14 +364,16 @@ Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
                              Character &null_patient )
 {
     map &here = target_map( you );
+    const std::vector<npc *> allies = you.world() != nullptr ?
+                                      ccb::domains::game::allies( *you.world() ) : std::vector<npc *>{};
     for( const tripoint_bub_ms &loc : here.points_in_radius( autodoc_loc, 1 ) ) {
         if( !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, loc ) ) {
             if( you.pos_bub() == loc ) {
                 return you;
             }
-            for( const npc *e : g->allies() ) {
-                if( e->pos_bub() == loc ) {
-                    return  *g->critter_by_id<Character>( e->getID() );
+            for( npc *e : allies ) {
+                if( e != nullptr && e->pos_bub() == loc ) {
+                    return *e;
                 }
             }
         }
@@ -377,9 +381,9 @@ Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
     return null_patient;
 }
 
-item &cyborg_on_couch( const tripoint_bub_ms &couch_pos, item &null_cyborg )
+item &cyborg_on_couch( map &here, const tripoint_bub_ms &couch_pos, item &null_cyborg )
 {
-    for( item &it : g->runtime().current_map().i_at( couch_pos ) ) {
+    for( item &it : here.i_at( couch_pos ) ) {
         if( it.typeId() == itype_bot_broken_cyborg || it.typeId() == itype_bot_prototype_cyborg ) {
             return it;
         }
@@ -394,13 +398,16 @@ item &cyborg_on_couch( const tripoint_bub_ms &couch_pos, item &null_cyborg )
 
 Character &best_installer( Character &you, Character &null_player, int difficulty )
 {
+    if( you.world() == nullptr ) {
+        return you;
+    }
+    const std::vector<npc *> allies = ccb::domains::game::allies( *you.world() );
     std::vector< std::pair<int, int>> ally_chances;
-    ally_chances.reserve( g->allies().size() );
-    for( size_t i = 0; i < g->allies().size() ; i ++ ) {
+    ally_chances.reserve( allies.size() );
+    for( size_t i = 0; i < allies.size(); i++ ) {
         std::pair<int, int> ally_skill;
-        const npc *e = g->allies()[ i ];
-
-        Character &ally = *g->critter_by_id<Character>( e->getID() );
+        npc *e = allies[i];
+        Character &ally = *e;
         ally_skill.second = i;
         ally_skill.first = bionic_success_chance( true, -1, difficulty, ally );
         ally_chances.push_back( ally_skill );
@@ -410,11 +417,11 @@ Character &best_installer( Character &you, Character &null_player, int difficult
         return rhs.first < lhs.first;
     } );
     int player_cos = bionic_success_chance( true, -1, difficulty, you );
-    avatar &player_character = ( you.world() != nullptr ? you.world()->u() : g->runtime().u() );
-    for( size_t i = 0; i < g->allies().size() ; i ++ ) {
-        if( ally_chances[ i ].first > player_cos ) {
-            const npc *e = g->allies()[ ally_chances[ i ].second ];
-            Character &ally = *g->critter_by_id<Character>( e->getID() );
+    Character &player_character = you.world()->player();
+    for( size_t i = 0; i < allies.size(); i++ ) {
+        if( ally_chances[i].first > player_cos ) {
+            npc *e = allies[ally_chances[i].second];
+            Character &ally = *e;
             if( e->has_effect( effect_sleep ) ) {
                 const std::string sleep_prompt = string_format(
                                                      //~ %1$s is the name of the ally

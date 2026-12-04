@@ -1,6 +1,6 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -336,8 +336,10 @@ talk_effect_fun_t::func f_pick_bodypart( const JsonObject &jo, std::string_view 
 
         // pick_random, or list contain only 1 bodypart, or talker is not avatar
         Character *target = d.actor( is_npc )->get_character();
-        if( pick_random || final_bp.size() == 1 || target == nullptr ||
-            target != &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
+        const ccb::sim::WorldRuntime *const rt =
+            ( target != nullptr && target->world() != nullptr ) ? target->world() : d.world();
+        if( pick_random || final_bp.size() == 1 || target == nullptr || rt == nullptr ||
+            rt->primary_avatar() == nullptr || target != &rt->player() ) {
             const bodypart_id picked_bp = random_entry( d.world(),  final_bp );
             write_var_value( var.type, var.name, &d, picked_bp.id().str() );
             return;
@@ -552,10 +554,12 @@ talk_effect_fun_t::func f_marlossify( bool is_npc,
     return [is_npc, target_var]( dialogue & d ) {
         talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
         const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
-        map &here = ( actor_creature != nullptr && actor_creature->world() != nullptr &&
-                      actor_creature->world()->active_map_context() != nullptr )
-                    ? actor_creature->world()->current_map()
-                    : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const rt =
+            ( actor_creature != nullptr && actor_creature->world() != nullptr )
+            ? actor_creature->world()
+            : d.world();
+        cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+        map &here = rt->current_map();
         const tripoint_bub_ms target = target_var.has_value() ?
                                        here.get_bub( read_var_value( *target_var, d ).tripoint() ) :
                                        d.actor( is_npc )->pos_bub( here );
@@ -577,10 +581,11 @@ talk_effect_fun_t::func f_add_memorial( const JsonObject &jo, std::string_view m
     optional( jo, false, "female", female );
     return [is_npc, male, female]( dialogue & d ) {
         Character *target = d.actor( is_npc )->get_character();
-        if( target &&
-            target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
-            ( target->world() != nullptr ? target->world() : &g->runtime() )->memorial()->add( male.evaluate(
-                        d ).translated(), female.evaluate( d ).translated() );
+        ccb::sim::WorldRuntime *const rt =
+            ( target != nullptr && target->world() != nullptr ) ? target->world() : d.world();
+        if( target && rt != nullptr && rt->primary_avatar() != nullptr &&
+            target == &rt->player() ) {
+            rt->memorial()->add( male.evaluate( d ).translated(), female.evaluate( d ).translated() );
         }
     };
 }

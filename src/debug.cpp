@@ -37,6 +37,7 @@
 #include "filesystem.h"
 #include "game.h"
 #include "get_version.h"
+#include "init.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/session/frontend_hooks.h"
 #include "sim/world/world_runtime.h"
@@ -612,7 +613,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
 #endif
     }
 #endif //
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "NO_ERROR_POPUP" ) ) {
         return;
     }
@@ -1991,6 +1992,7 @@ std::string game_info::graphics_version()
 #endif
 }
 
+// STEP3-LEGACY-WRAPPER
 std::string game_info::mods_loaded()
 {
     WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
@@ -2022,8 +2024,8 @@ std::string game_info::game_report()
     }
     std::stringstream report;
 
-    std::string lang = options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options()
-        : nullptr ),  "USE_LANG" );
+    std::string lang = options_manager::get_option<std::string>(
+                           DynamicDataLoader::get_instance().options(), "USE_LANG" );
     std::string lang_translated;
     for( const options_manager::id_and_option &vItem : options_manager::get_lang_options() ) {
         if( vItem.first == lang ) {

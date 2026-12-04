@@ -16,6 +16,7 @@
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_variant.h"
 #include "character.h"
 #include "character_attire.h"
@@ -131,8 +132,11 @@ void memorial_logger::clear()
 void memorial_logger::add( std::string_view male_msg,
                            std::string_view female_msg )
 {
-    const ccb::sim::WorldRuntime &rt = g->runtime();
-    Character &player_character = rt.player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return;
+    }
+    Character &player_character = rt->player();
     const std::string_view msg = player_character.identity().male ? male_msg : female_msg;
 
     if( msg.empty() ) {
@@ -140,7 +144,7 @@ void memorial_logger::add( std::string_view male_msg,
     }
 
     overmapbuffer *omb = ( player_character.world() && player_character.world()->overmaps() ) ?
-                         player_character.world()->overmaps() : rt.overmaps();
+                         player_character.world()->overmaps() : rt->overmaps();
     const oter_id &cur_ter = ( omb == nullptr || omb->get_overmap_count() == 0 ) ?
                              oter_id() :
                              omb->ter( player_character.pos_abs_omt() );
@@ -148,7 +152,7 @@ void memorial_logger::add( std::string_view male_msg,
     const std::string &oter_name = cur_ter->get_name( om_vision_level::full );
 
     log.emplace_back( calendar::now( player_character.world() != nullptr ? player_character.world() :
-                                     &rt ),
+                                     rt ),
                       cur_oter_type, oter_name, msg );
 }
 
@@ -182,6 +186,9 @@ void memorial_logger::load( std::istream &fin )
         memorial_data.resize( size );
         fin.read( memorial_data.data(), size );
         JsonValue jsin = json_loader::from_string( memorial_data );
+        if( world() != nullptr ) {
+            jsin.bind_world( world() );
+        }
         if( !jsin.read( log ) ) {
             debugmsg( "Error reading JSON memorial log" );
         }
@@ -234,8 +241,9 @@ void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
                                          u.identity().prof->gender_appropriate_name( u.identity().male ) );
     }
 
-    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
-                         *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const wr = u.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     const std::string locdesc =
         omb.get_description_at( u.pos_abs_sm() );
     //~ First parameter is a pronoun ("He"/"She"), second parameter is a description
@@ -256,8 +264,7 @@ void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
     file << string_format( _( "%1$s was %2$s when the apocalypse began." ),
                            pronoun, profession_name ) << eol;
     file << string_format( _( "%1$s died on %2$s." ), pronoun,
-                           to_string( calendar::now( u.world() != nullptr ? u.world() : ( g != nullptr ? &g->runtime() :
-                                      nullptr ) ) ) ) << eol;
+                           to_string( calendar::now( wr ) ) ) << eol;
     file << kill_place << eol;
     file << eol;
 
@@ -317,12 +324,14 @@ void write_memorial_messages_and_kills( const ccb::sim::WorldRuntime *const worl
     std::map<std::tuple<std::string, std::string>, int> kill_counts;
 
     // map <name, sym> to kill count
-    const kill_statistics &kills = g->get_kill_tracker();
-    for( const mtype &type : MonsterGenerator::generator().get_all_mtypes() ) {
-        int this_count = kills.kill_count( type.id );
-        if( this_count > 0 ) {
-            kill_counts[std::make_tuple( type.nname(), type.sym )] += this_count;
-            total_kills += this_count;
+    if( world != nullptr && world->primary_character() != nullptr ) {
+        const kill_statistics &kills = ccb::domains::character::get_kill_statistics( world->player() );
+        for( const mtype &type : MonsterGenerator::generator().get_all_mtypes() ) {
+            int this_count = kills.kill_count( type.id );
+            if( this_count > 0 ) {
+                kill_counts[std::make_tuple( type.nname(), type.sym )] += this_count;
+                total_kills += this_count;
+            }
         }
     }
 
@@ -422,23 +431,25 @@ void write_memorial_character_details( std::ostream &file, avatar &u, const std:
 void memorial_logger::write_text_memorial( std::ostream &file,
         const std::string &epitaph ) const
 {
-    avatar &u = g->runtime().u();
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    avatar &u = wr->u();
     static const char *eol = cata_files::eol();
 
     //Size of indents in the memorial file
     const std::string indent = "  ";
 
     write_memorial_header_and_stats( file, u, epitaph, indent, eol );
-    write_memorial_messages_and_kills( world(), file, indent, eol );
+    write_memorial_messages_and_kills( wr, file, indent, eol );
     write_memorial_character_details( file, u, indent, eol );
 
     //Lifetime stats
     file << _( "Lifetime Stats and Scores" ) << eol;
 
-    for( const score *scr : ( *( world() != nullptr &&
-                                 world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ).valid_scores() ) {
-        file << indent << scr->description( ( *( world() != nullptr &&
-                world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ) ) << eol;
+    if( wr->stats() != nullptr ) {
+        for( const score *scr : wr->stats()->valid_scores() ) {
+            file << indent << scr->description( *wr->stats() ) << eol;
+        }
     }
     file << eol;
 
@@ -449,20 +460,18 @@ void memorial_logger::write_text_memorial( std::ostream &file,
 
 void memorial_logger::write_json_memorial( std::ostream &memorial_file ) const
 {
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->achievements() != nullptr && wr->stats() != nullptr );
     JsonOut jsout( memorial_file, true, 2 );
     jsout.start_object();
     jsout.member( "memorial_version", 1 );
     jsout.member( "log", log );
-    jsout.member( "achievements", ( *( world() != nullptr &&
-                                       world()->achievements() != nullptr ? world()->achievements() : g->runtime().achievements() ) ) );
-    jsout.member( "stats", ( *( world() != nullptr &&
-                                world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ) );
+    jsout.member( "achievements", *wr->achievements() );
+    jsout.member( "stats", *wr->stats() );
 
     std::map<string_id<score>, cata_variant> scores;
-    for( const score *scr : ( *( world() != nullptr &&
-                                 world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ).valid_scores() ) {
-        scores.emplace( scr->id, scr->value( ( *( world() != nullptr &&
-                world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ) ) );
+    for( const score *scr : wr->stats()->valid_scores() ) {
+        scores.emplace( scr->id, scr->value( *wr->stats() ) );
     }
     jsout.member( "scores", scores );
 
@@ -571,10 +580,11 @@ bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event 
         }
         case event_type::evolves_mutation: {
             character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
+            const ccb::sim::WorldRuntime *const wr = logger.world();
+            if( ch == avatar_id && wr != nullptr && wr->primary_avatar() != nullptr ) {
                 trait_id from = e.get<trait_id>( "from_trait" );
                 trait_id to = e.get<trait_id>( "to_trait" );
-                const avatar &u = g->runtime().u();
+                const avatar &u = wr->u();
                 logger.add( pgettext( "memorial_male", "'%s' mutation turned into '%s'" ),
                             pgettext( "memorial_female", "'%s' mutation turned into '%s'" ),
                             u.mutation_name( from ), u.mutation_name( to ) );
@@ -583,21 +593,23 @@ bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event 
         }
         case event_type::gains_mutation: {
             character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
+            const ccb::sim::WorldRuntime *const wr = logger.world();
+            if( ch == avatar_id && wr != nullptr && wr->primary_avatar() != nullptr ) {
                 trait_id trait = e.get<trait_id>( "trait" );
                 logger.add( pgettext( "memorial_male", "Gained the mutation '%s'." ),
                             pgettext( "memorial_female", "Gained the mutation '%s'." ),
-                            g->runtime().u().mutation_name( trait ) );
+                            wr->u().mutation_name( trait ) );
             }
             return true;
         }
         case event_type::loses_mutation: {
             character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
+            const ccb::sim::WorldRuntime *const wr = logger.world();
+            if( ch == avatar_id && wr != nullptr && wr->primary_avatar() != nullptr ) {
                 trait_id trait = e.get<trait_id>( "trait" );
                 logger.add( pgettext( "memorial_male", "Lost the mutation '%s'." ),
                             pgettext( "memorial_female", "Lost the mutation '%s'." ),
-                            g->runtime().u().mutation_name( trait ) );
+                            wr->u().mutation_name( trait ) );
             }
             return true;
         }
@@ -1237,7 +1249,11 @@ bool notify_avatar_meta_event( memorial_logger &logger, const cata::event &e,
 
 void memorial_logger::notify( const cata::event &e )
 {
-    Character &player_character = g->runtime().player();
+    const ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->primary_character() == nullptr ) {
+        return;
+    }
+    Character &player_character = wr->player();
     character_id avatar_id = player_character.getID();
     std::string &avatar_name = player_character.identity().name;
     if( notify_item_and_mutation_event( *this, e, avatar_id ) ||

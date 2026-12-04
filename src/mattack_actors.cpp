@@ -19,6 +19,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "condition.h"
@@ -31,16 +32,15 @@
 #include "effect.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 
 namespace
 {
 map &target_map( const Creature &who )
 {
-    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-           ? who.world()->current_map()
-           : g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 #include "generic_factory.h"
@@ -251,7 +251,7 @@ bool leap_actor::call( monster &z ) const
             add_msg_debug( debugmode::DF_MATTACK, "Can't see destination, candidate discarded" );
             continue;
         }
-        if( !g->is_empty( dest ) ) {
+        if( !ccb::domains::game::is_empty( *z.world(), dest ) ) {
             continue;
         }
         bool blocked_path = false;
@@ -283,15 +283,15 @@ bool leap_actor::call( monster &z ) const
     }
 
     z.mod_moves( -move_cost );
-    viewer &player_view = ( z.world() != nullptr && z.world()->player_view() != nullptr ) ?
-                          *z.world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z.world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    viewer &player_view = *rt->player_view();
     const tripoint_bub_ms chosen = random_entry( here.world(),  options );
     bool seen = player_view.sees( here, z ); // We can see them jump...
     z.setpos( here, chosen );
     seen |= player_view.sees( here, z ); // ... or we can see them land
     if( seen &&
-        options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LOG_MONSTER_MOVEMENT" ) ) {
+        options_manager::get_option<bool>( rt->options(), "LOG_MONSTER_MOVEMENT" ) ) {
         ccb::sim::messages::push( here.world(),  message, z.name() );
     }
 
@@ -426,9 +426,10 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     spell spell_instance = spell_data.get_spell( mon );
     spell_instance.set_message( spell_data.trigger_message );
 
+    const ccb::sim::WorldRuntime *const rt = mon.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
     if( !spell_data.self && !allow_no_target ) {
-        Creature *tgt_creature = ( mon.world() != nullptr ? mon.world() :
-                                   &g->runtime() )->creatures()->creature_at( target );
+        Creature *tgt_creature = rt->creatures()->creature_at( target );
         if( tgt_creature && mon.is_underwater() && !tgt_creature->is_underwater() &&
             target_map( mon ).has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, mon.pos_bub() ) ) {
             return false;
@@ -441,8 +442,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     }
 
     std::string target_name;
-    if( const Creature *target_monster = ( mon.world() != nullptr ? mon.world() :
-                                           &g->runtime() )->creatures()->creature_at( target ) ) {
+    if( const Creature *target_monster = rt->creatures()->creature_at( target ) ) {
         target_name = target_monster->disp_name();
     }
 
@@ -450,6 +450,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
                             spell_instance.name(), target_name );
 
     avatar fake_player;
+    fake_player.bind_world( mon.world() );
     mon.mod_moves( -spell_instance.casting_time( fake_player, true ) );
     spell_instance.cast_all_effects( mon, target );
 
@@ -642,8 +643,10 @@ Creature *melee_actor::find_target( monster &z ) const
         path.pop_back(); // Last point is our target
 
         // Scaled-down reimplementation of Character::reach_attack() with character-specific values removed.
+        const ccb::sim::WorldRuntime *const rt = z.world();
+        cata_assert( rt != nullptr && rt->creatures() != nullptr );
         for( const tripoint_bub_ms &path_point : path ) {
-            Creature *collateral_damage = g->runtime().creatures()->creature_at( path_point );
+            Creature *collateral_damage = rt->creatures()->creature_at( path_point );
             if( collateral_damage ) {
                 return nullptr; // Something else in the way, can't attack
             }
@@ -687,13 +690,15 @@ int execute_grab_pull_phase( map &here, monster &z, Creature *target, Character 
     add_msg_debug( debugmode::DF_MATTACK, "Pull chance roll succeeded" );
     int pull_range = std::min( range, rl_dist( monster_pos, target_pos ) + 1 );
     tripoint_bub_ms pt = target_pos;
+    ccb::sim::WorldRuntime *const rt = z.world();
+    cata_assert( rt != nullptr );
     while( pull_range > 0 ) {
         const units::angle dir = coord_to_angle( target_pos, monster_pos );
         tileray tdir( dir );
         tdir.advance();
         pt.x() = target_pos.x() + tdir.dx();
         pt.y() = target_pos.y() + tdir.dy();
-        if( !here.inbounds( pt ) || !g->is_empty( pt ) ) {
+        if( !here.inbounds( pt ) || !ccb::domains::game::is_empty( *rt, pt ) ) {
             break;
         }
         if( foe != nullptr && foe->body_state().in_vehicle ) {
@@ -711,9 +716,8 @@ int execute_grab_pull_phase( map &here, monster &z, Creature *target, Character 
         ccb::domains::maps::board_vehicle( here, pt, foe );
     }
     target->gravity_check();
-    if( g != nullptr &&
-        target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) {
-        g->update_map( *foe );
+    if( target->world() != nullptr && target == target->world()->primary_avatar() ) {
+        ccb::domains::game::update_map( *rt, *foe );
     }
     monster_pos = z.pos_bub( here );
     target_pos = target->pos_bub( here );
@@ -756,15 +760,16 @@ int execute_grab_drag_phase( map &here, monster &z, Creature *target, Character 
         tripoint_bub_ms zpt = monster_pos;
         z.move_to( target_square, false, false, grab_data.drag_movecost_mod );
         monster_pos = target_square;
-        if( !g->is_empty( zpt ) ) {
+        ccb::sim::WorldRuntime *const rt = z.world();
+        cata_assert( rt != nullptr );
+        if( !ccb::domains::game::is_empty( *rt, zpt ) ) {
             return 0;
         }
-        if( g != nullptr &&
-            target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() &&
+        if( target->world() != nullptr && target == target->world()->primary_avatar() &&
             ( zpt.x() < HALF_MAPSIZE_X ||
               zpt.y() < HALF_MAPSIZE_Y ||
               zpt.x() >= HALF_MAPSIZE_X + SEEX || zpt.y() >= HALF_MAPSIZE_Y + SEEY ) ) {
-            g->update_map( zpt.x(), zpt.y() );
+            ccb::domains::game::update_map( *rt, zpt.x(), zpt.y() );
             monster_pos = z.pos_bub();
             target_pos = target->pos_bub( here );
             zpt = target_pos;
@@ -815,7 +820,9 @@ int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &acto
         add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
         map &here = target_map( z );
         const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1, 0 );
-        creature_tracker &creatures = *( z.world() != nullptr ? z.world() : &g->runtime() )->creatures();
+        const ccb::sim::WorldRuntime *const rt = z.world();
+        cata_assert( rt != nullptr && rt->creatures() != nullptr );
+        creature_tracker &creatures = *rt->creatures();
         for( const effect &eff : target->get_effects_with_flag( json_flag_GRAB ) ) {
             monster *grabber = nullptr;
             for( const tripoint_bub_ms loc : surrounding ) {
@@ -892,11 +899,11 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
     if( damage_total > 0 ) {
         actor.on_damage( z, *target, dealt_damage );
     } else {
-        sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
-                                 sfx::get_heard_angle( z.pos_bub() ) );
+        sfx::play_variant_sound( "mon_bite", "bite_miss",
+                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
+                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, actor.no_dmg_msg_u,
-                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
-                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() : nullptr ),
                                                "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.no_dmg_msg_npc : translation(),
                                        mon_name, body_part_name_accusative( grabbed_bp_id.value_or( bodyparts_hit.front() ) ) );
         if( !actor.effects_require_dmg ) {
@@ -920,16 +927,18 @@ void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature 
 
     if( actor.throw_strength > 0 && !( target->has_flag( mon_flag_IMMOBILE ) ||
                                        target->has_effect_with_flag( json_flag_CANNOT_MOVE ) ) ) {
-        if( g->fling_creature( target, coord_to_angle( z.pos_bub(), target->pos_bub() ),
-                               actor.throw_strength ) ) {
+        ccb::sim::WorldRuntime *const rt = z.world();
+        cata_assert( rt != nullptr );
+        if( ccb::domains::game::fling_creature( *rt, target, coord_to_angle( z.pos_bub(),
+                                                target->pos_bub() ),
+                                                actor.throw_strength ) ) {
             if( z.has_flag( json_flag_GRAB ) && target->has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
                 for( const effect &eff : z.get_effects_with_flag( json_flag_GRAB ) ) {
                     z.remove_effect( eff.get_id(), eff.get_bp() );
                 }
             }
             target->add_msg_player_or_npc( msg_type, actor.throw_msg_u,
-                                           options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
-                                                   ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                           options_manager::get_option<bool>( rt->options(),
                                                    "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.throw_msg_npc : translation(),
                                            mon_name );
             target->on_grab_throw_pocket_spill( z );
@@ -957,11 +966,12 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
     tripoint_bub_ms monster_pos = z.pos_bub( here );
     tripoint_bub_ms target_pos = target->pos_bub( here );
 
-    const game_message_type msg_type = ( g != nullptr &&
-                                         target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+    const ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : z.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    const game_message_type msg_type = ( target->world() != nullptr &&
+                                         target == target->world()->primary_avatar() ) ?
                                        m_warning : m_info;
-    const std::string mon_name = ( here.world() != nullptr ? here.world()->player() :
-                                   g->runtime().player() ).sees( here, monster_pos ) ?
+    const std::string mon_name = rt->player().sees( here, monster_pos ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     Character *foe = target->as_character();
 
@@ -1004,7 +1014,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
     }
 
     const bool animate = options_manager::get_option<bool>( ( z.world() != nullptr ?
-        z.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ANIMATIONS" );
+        z.world()->options() : nullptr ), "ANIMATIONS" );
     if( execute_grab_pull_phase( here, z, target, foe, grab_data, range, msg_type, mon_name, animate,
                                  monster_pos, target_pos ) < 0 ) {
         return -1;
@@ -1096,8 +1106,9 @@ bool melee_actor::call( monster &z ) const
     }
     z.mod_moves( -eff_cost );
 
-    const std::string mon_name = ( here.world() != nullptr ? here.world()->player() :
-                                   g->runtime().player() ).sees( here, z.pos_bub( here ) ) ?
+    const ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : z.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    const std::string mon_name = rt->player().sees( here, z.pos_bub( here ) ) ?
                                  z.disp_name( false, true ) : _( "Something" );
 
     for( const mon_effect_data &eff : self_effects_always ) {
@@ -1119,8 +1130,8 @@ bool melee_actor::call( monster &z ) const
         return false;
     }
 
-    const game_message_type msg_type = ( g != nullptr &&
-                                         target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+    const game_message_type msg_type = ( target->world() != nullptr &&
+                                         target == target->world()->primary_avatar() ) ?
                                        m_warning : m_info;
     add_msg_debug( debugmode::DF_MATTACK, "Accuracy %d, hitspread %d, dodgeable %s", acc, hitspread,
                    dodgeable ? "true" : "false" );
@@ -1129,21 +1140,21 @@ bool melee_actor::call( monster &z ) const
     }
 
     if( uncanny_dodgeable && target->uncanny_dodge() ) {
-        sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
-                                 sfx::get_heard_angle( z.pos_bub() ) );
+        sfx::play_variant_sound( "mon_bite", "bite_miss",
+                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
+                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
-                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                       options_manager::get_option<bool>( rt->options(),
                                                "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
                                        z.name(), body_part_name_accusative( bodyparts_hit.front() ) );
         return true;
     }
     if( dodgeable && hitspread < 0 ) {
-        sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
-                                 sfx::get_heard_angle( z.pos_bub() ) );
+        sfx::play_variant_sound( "mon_bite", "bite_miss",
+                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
+                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                       options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
-                                               ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                       options_manager::get_option<bool>( rt->options(),
                                                "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
                                        mon_name, body_part_name_accusative( bodyparts_hit.front() ) );
         return true;
@@ -1208,14 +1219,15 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
 {
     const map &here = target_map( z );
 
-    if( g != nullptr &&
-        &target == &( target.world() != nullptr ? target.world() : &g->runtime() )->u() ) {
-        sfx::play_variant_sound( "mon_bite", "bite_hit", sfx::get_heard_volume( z.pos_bub() ),
-                                 sfx::get_heard_angle( z.pos_bub() ) );
+    if( target.world() != nullptr && &target == target.world()->primary_avatar() ) {
+        sfx::play_variant_sound( "mon_bite", "bite_hit",
+                                 sfx::get_heard_volume( z.world(), z.pos_bub() ),
+                                 sfx::get_heard_angle( z.world(), z.pos_bub() ) );
         target.play_hurt_sfx( false );
     }
-    Character &player_character = ( here.world() != nullptr ? here.world()->player() :
-                                    g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : z.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     game_message_type msg_type = target.attitude_to( player_character ) ==
                                  Creature::Attitude::FRIENDLY ?
                                  m_bad : m_neutral;
@@ -1223,8 +1235,7 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
     const std::string mon_name = player_character.sees( here, z.pos_bub( here ) ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     target.add_msg_player_or_npc( msg_type, hit_dmg_u,
-                                  options_manager::get_option<bool>( ( z.world() != nullptr ? z.world()->options() :
-                                          ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                                  options_manager::get_option<bool>( rt->options(),
                                           "LOG_MONSTER_ATTACK_MONSTER" ) ? hit_dmg_npc : translation(),
                                   mon_name, body_part_name_accusative( bp ) );
 
@@ -1492,7 +1503,9 @@ bool gun_actor::call( monster &z ) const
 
 bool gun_actor::try_target( monster &z, Creature &target ) const
 {
-    if( require_sunlight && !g->is_in_sunlight( z.pos_bub() ) ) {
+    ccb::sim::WorldRuntime *const rt = z.world();
+    cata_assert( rt != nullptr );
+    if( require_sunlight && !ccb::domains::game::is_in_sunlight( *rt, z.pos_bub() ) ) {
         add_msg_debug( debugmode::DF_MATTACK, "Requires sunlight" );
         if( ccb::sim::random::chance( target.world(),  3 ) ) {
             add_msg_if_player_sees( z, failure_msg.translated(), z.name() );

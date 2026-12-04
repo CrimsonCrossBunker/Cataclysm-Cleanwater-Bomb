@@ -63,6 +63,7 @@
 #include "vpart_position.h"
 #include "cata_scope_helpers.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -71,24 +72,32 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void client_start_construction( const construction_selection &selected )
+void client_start_construction( ccb::sim::WorldRuntime &rt, const construction_selection &selected )
 {
-    if( !begin_client_inventory_activity( build_construction_activity_actor::client_view() ) ) {
+    if( !begin_client_inventory_activity( rt, build_construction_activity_actor::client_view() ) ) {
         return;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "construction" );
         out.member( "selection", selected );
     } );
 }
 
-bool client_start_blueprint_construction( const construction_str_id &id,
+// WAVE2-CROSS-SHARD
+void client_start_construction( const construction_selection &selected )
+{
+    if( g != nullptr ) {
+        client_start_construction( g->runtime(), selected );
+    }
+}
+
+bool client_start_blueprint_construction( ccb::sim::WorldRuntime &rt, const construction_str_id &id,
         const tripoint_abs_ms &position )
 {
-    if( !begin_client_inventory_activity( build_construction_activity_actor::client_view() ) ) {
+    if( !begin_client_inventory_activity( rt, build_construction_activity_actor::client_view() ) ) {
         return false;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "construction_auto" );
         out.member( "construction", id );
         out.member( "position", position );
@@ -96,12 +105,20 @@ bool client_start_blueprint_construction( const construction_str_id &id,
     return true;
 }
 
-bool client_change_construction( const tripoint_abs_ms &position, int64_t uid, bool remove )
+// STEP3-LEGACY-WRAPPER
+bool client_start_blueprint_construction( const construction_str_id &id,
+        const tripoint_abs_ms &position )
 {
-    if( !begin_client_inventory_activity( build_construction_activity_actor::client_view() ) ) {
+    return g != nullptr && client_start_blueprint_construction( g->runtime(), id, position );
+}
+
+bool client_change_construction( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &position,
+                                 int64_t uid, bool remove )
+{
+    if( !begin_client_inventory_activity( rt, build_construction_activity_actor::client_view() ) ) {
         return false;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", remove ? "construction_cancel" : "construction_resume" );
         out.member( "position", position );
         out.member( "site", uid );
@@ -109,28 +126,44 @@ bool client_change_construction( const tripoint_abs_ms &position, int64_t uid, b
     return true;
 }
 
-void client_start_craft( const craft_command &command )
+// WAVE2-CROSS-SHARD
+bool client_change_construction( const tripoint_abs_ms &position, int64_t uid, bool remove )
 {
-    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
+    return g != nullptr && client_change_construction( g->runtime(), position, uid, remove );
+}
+
+void client_start_craft( ccb::sim::WorldRuntime &rt, const craft_command &command )
+{
+    inventory_activity_client_state &view = rt.multiplayer_session()->client_inventory_activity;
     const bool repeat = view.active && view.craft_decision == "repeat";
-    if( !repeat && !begin_client_inventory_activity( craft_activity_actor::client_view() ) ) {
+    if( !repeat && !begin_client_inventory_activity( rt, craft_activity_actor::client_view() ) ) {
         return;
     }
-    send_inventory_activity( repeat ? "restart" : "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, repeat ? "restart" : "start", [&]( JsonOut & out ) {
         out.member( "kind", "craft" );
         out.member( "selection" );
         command.serialize_selection( out );
     } );
 }
 
-void client_resume_craft( const item_location &source )
+// WAVE2-CROSS-SHARD
+void client_start_craft( const craft_command &command )
 {
-    avatar &who = g->runtime().u();
-    if( !source || !source->is_craft() || !is_client_mode() || is_client_waiting_for_ack() ||
-        who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who ) ) {
+    if( g != nullptr ) {
+        client_start_craft( g->runtime(), command );
+    }
+}
+
+void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &source )
+{
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    if( !source || !source->is_craft() || !is_client_mode( session ) ||
+        is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
+        ccb::domains::character::cant_do_mounted( who ) ) {
         return;
     }
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     if( !query_consumption_ownership( *source, who ) ) {
         return;
     }
@@ -141,8 +174,7 @@ void client_resume_craft( const item_location &source )
             return;
         }
         if( who.is_armed() ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::confirm(
                         "mp::resume_craft_wield",
                         string_format( _( "Wield the %s and start working?" ), source->tname() ) ) );
@@ -158,10 +190,10 @@ void client_resume_craft( const item_location &source )
             }
         }
     }
-    if( !begin_client_inventory_activity( craft_activity_actor::client_view() ) ) {
+    if( !begin_client_inventory_activity( rt, craft_activity_actor::client_view() ) ) {
         return;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "craft_resume" );
         out.member( "source", capture_item_source( who, source ) );
         out.member( "allow_theft", !source->is_owned_by( who, true ) );
@@ -177,35 +209,54 @@ void client_resume_craft( const item_location &source )
     } );
 }
 
-void client_start_mending( const item_location &target, item_repair::mending_selection selection )
+// WAVE2-CROSS-SHARD
+void client_resume_craft( const item_location &source )
 {
-    if( !is_client_mode() || is_client_waiting_for_ack() ||
-        !item_repair::confirm_target_ownership( g->runtime().u(), target, selection.target ) ) {
+    if( g != nullptr ) {
+        client_resume_craft( g->runtime(), source );
+    }
+}
+
+void client_start_mending( ccb::sim::WorldRuntime &rt, const item_location &target,
+                           item_repair::mending_selection selection )
+{
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) ||
+        !item_repair::confirm_target_ownership( rt.u(), target, selection.target ) ) {
         return;
     }
     player_activity view( activity_id( "ACT_MEND_ITEM" ), 1 );
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "mend_fault" );
             out.member( "mend", selection );
         } );
     }
 }
 
-bool client_start_selected_repair( const item_location &tool, const std::string &method,
+// WAVE2-CROSS-SHARD
+void client_start_mending( const item_location &target, item_repair::mending_selection selection )
+{
+    if( g != nullptr ) {
+        client_start_mending( g->runtime(), target, std::move( selection ) );
+    }
+}
+
+bool client_start_selected_repair( ccb::sim::WorldRuntime &rt, const item_location &tool,
+                                   const std::string &method,
                                    const item_repair::repair_target &target )
 {
     if( !tool ) {
         return false;
     }
-    const item_source source = capture_item_source( g->runtime().u(), tool );
+    const item_source source = capture_item_source( rt.u(), tool );
     player_activity view{ repair_activity_actor() };
     view.set_execution( activity_execution::presentation );
-    if( !begin_client_inventory_activity( view ) ) {
+    if( !begin_client_inventory_activity( rt, view ) ) {
         return false;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "repair_selected" );
         out.member( "tool", source );
         out.member( "method", method );
@@ -214,15 +265,30 @@ bool client_start_selected_repair( const item_location &tool, const std::string 
     return true;
 }
 
-void client_start_item_move( const item_move_selection &selection )
+// WAVE2-CROSS-SHARD
+bool client_start_selected_repair( const item_location &tool, const std::string &method,
+                                   const item_repair::repair_target &target )
+{
+    return g != nullptr && client_start_selected_repair( g->runtime(), tool, method, target );
+}
+
+void client_start_item_move( ccb::sim::WorldRuntime &rt, const item_move_selection &selection )
 {
     player_activity view{ move_items_activity_actor( {}, {}, false, tripoint_rel_ms::zero ) };
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "item_move" );
             out.member( "move", selection );
         } );
+    }
+}
+
+// WAVE2-CROSS-SHARD
+void client_start_item_move( const item_move_selection &selection )
+{
+    if( g != nullptr ) {
+        client_start_item_move( g->runtime(), selection );
     }
 }
 
@@ -231,8 +297,14 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
                                 const vehicle_part *part, const item_location &refill,
                                 bool allow_flight_loss, bool allow_fold_loss, const std::string &variant )
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || is_client_waiting_for_ack() || who.get_moves() <= 0 ||
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world == nullptr ) {
+        return;
+    }
+    ccb::sim::WorldRuntime &rt = *world;
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
         ( action != VEHICLE_INSTALL && !part ) ) {
         return;
     }
@@ -270,8 +342,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         return actor && context && vehicle_ref && who.pos_abs() == selection.origin;
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::vehicle_work_theft",
                 string_format(
@@ -300,8 +371,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
                 options.push_back( { id, variant.get_label(), true } );
                 choices.push_back( id );
             }
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::select_one(
                         "mp::vehicle_part_variant", _( "Choose cosmetic variant:" ), std::move( options ) ) );
             if( !current() ) {
@@ -315,8 +385,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::integer_input(
                         "mp::vehicle_part_direction_deg",
                         _( "Choose direction in degrees (0-359):" ) ) );
@@ -332,21 +401,20 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     }
     player_activity view{ vehicle_activity_actor() };
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "vehicle_work" );
             out.member( "work", selection );
         } );
     }
 }
 
-void client_start_smash( const tripoint_bub_ms &position )
+void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &position )
 {
-    avatar &who = g->runtime().u();
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
-    if( !is_client_mode() || is_client_waiting_for_ack() || who.get_moves() <= 0 ||
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    map &here = rt.current_map();
+    if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
         !here.inbounds( position ) ) {
         return;
     }
@@ -359,12 +427,12 @@ void client_start_smash( const tripoint_bub_ms &position )
     const auto at = here.veh_at( position );
     const int64_t vehicle = at ? at->vehicle().uid().get_value() : 0;
     const bool pulping = melee::has_revivable_corpse( here, position );
-    const std::string warning = pulping ? std::string() : g->local_faction_action_warning( who );
+    const std::string warning = pulping ? std::string() :
+                                ccb::domains::game::local_faction_action_warning( rt, who );
     const std::string owner = !pulping && at && at->vehicle().has_owner() &&
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
     if( !warning.empty() ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
             ccb::protocol::ChoiceSpec::confirm( "mp::smash_faction_warning", warning ) );
         if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return;
@@ -374,8 +442,7 @@ void client_start_smash( const tripoint_bub_ms &position )
         return;
     }
     if( !owner.empty() ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::smash_vehicle_owner",
                 string_format(
@@ -390,8 +457,8 @@ void client_start_smash( const tripoint_bub_ms &position )
     }
     player_activity view{ bash_activity_actor( position ) };
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "smash" );
             out.member( "origin", origin );
             out.member( "target", target );
@@ -404,32 +471,39 @@ void client_start_smash( const tripoint_bub_ms &position )
     }
 }
 
-void client_start_owned_wear( const std::vector<equipment_intent> &selection )
+// WAVE2-CROSS-SHARD
+void client_start_smash( const tripoint_bub_ms &position )
+{
+    if( g != nullptr ) {
+        client_start_smash( g->runtime(), position );
+    }
+}
+
+void client_start_owned_wear( ccb::sim::WorldRuntime &rt,
+                              const std::vector<equipment_intent> &selection )
 {
     player_activity view{ wear_activity_actor( {}, {} ) };
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "wear" );
             out.member( "equipment", selection );
         } );
     }
 }
 
-bool client_drive_radio_car( const point_rel_ms &direction )
+bool client_drive_radio_car( ccb::sim::WorldRuntime &rt, const point_rel_ms &direction )
 {
-    if( !is_client_mode() ) {
+    if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return false;
     }
-    avatar &who = g->runtime().u();
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    avatar &who = rt.u();
+    map &here = rt.current_map();
     const auto binding = read_radio_car_binding( who, here );
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
-    if( binding && begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( binding && begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "radio_car_drive" );
             out.member( "car", binding->car );
             out.member( "position", binding->position );
@@ -439,21 +513,36 @@ bool client_drive_radio_car( const point_rel_ms &direction )
     return true;
 }
 
-void client_plug_appliance( const appliance_connection_selection &selection )
+// STEP3-LEGACY-WRAPPER
+bool client_drive_radio_car( const point_rel_ms &direction )
+{
+    return g != nullptr && client_drive_radio_car( g->runtime(), direction );
+}
+
+void client_plug_appliance( ccb::sim::WorldRuntime &rt,
+                            const appliance_connection_selection &selection )
 {
     player_activity view( activity_id( "ACT_VEHICLE" ), 1 );
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "plug_appliance" );
             out.member( "connection", selection );
         } );
     }
 }
 
-bool client_vehicle_control( const vehicle_control_selection &choice )
+// STEP3-LEGACY-WRAPPER
+void client_plug_appliance( const appliance_connection_selection &selection )
 {
-    if( !is_client_mode() ) {
+    if( g != nullptr ) {
+        client_plug_appliance( g->runtime(), selection );
+    }
+}
+
+bool client_vehicle_control( ccb::sim::WorldRuntime &rt, const vehicle_control_selection &choice )
+{
+    if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return false;
     }
     player_activity view = choice.action == "hotwire" ?
@@ -467,8 +556,8 @@ bool client_vehicle_control( const vehicle_control_selection &choice )
         view.moves_total = view.moves_left = 1;
     }
     view.set_execution( activity_execution::presentation );
-    if( begin_client_inventory_activity( view ) ) {
-        send_inventory_activity( "start", [&]( JsonOut & out ) {
+    if( begin_client_inventory_activity( rt, view ) ) {
+        send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "vehicle_control" );
             out.member( "vehicle_control", choice );
         } );
@@ -476,12 +565,16 @@ bool client_vehicle_control( const vehicle_control_selection &choice )
     return true;
 }
 
-void client_query_vehicle_control()
+// WAVE2-CROSS-SHARD
+bool client_vehicle_control( const vehicle_control_selection &choice )
 {
-    avatar &who = g->runtime().u();
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    return g != nullptr && client_vehicle_control( g->runtime(), choice );
+}
+
+void client_query_vehicle_control( ccb::sim::WorldRuntime &rt )
+{
+    avatar &who = rt.u();
+    map &here = rt.current_map();
     vehicle *target = controlled_vehicle( who, here );
     tripoint_abs_ms position = who.pos_abs();
     if( target ) {
@@ -492,31 +585,45 @@ void client_query_vehicle_control()
         target = &at->vehicle();
     }
     if( !target ) {
-        ccb::sim::messages::push( who.world(),  _( "No vehicle here to control." ) );
+        ccb::sim::messages::push( &rt, _( "No vehicle here to control." ) );
         return;
     }
     const auto selection = query_owned_vehicle_menu( who, here, *target, position );
     if( selection ) {
-        client_vehicle_control( *selection );
+        client_vehicle_control( rt, *selection );
     }
 }
 
-bool client_select_martial_style( const martial_style_choice &choice )
+// STEP3-LEGACY-WRAPPER
+void client_query_vehicle_control()
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || !valid_martial_style_choice( who, choice ) ) {
+    if( g != nullptr ) {
+        client_query_vehicle_control( g->runtime() );
+    }
+}
+
+bool client_select_martial_style( ccb::sim::WorldRuntime &rt, const martial_style_choice &choice )
+{
+    avatar &who = rt.u();
+    if( !is_client_mode( *rt.multiplayer_session() ) || !valid_martial_style_choice( who, choice ) ) {
         return false;
     }
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
-    if( !begin_client_inventory_activity( view ) ) {
+    if( !begin_client_inventory_activity( rt, view ) ) {
         return false;
     }
-    send_inventory_activity( "start", [&]( JsonOut & out ) {
+    send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "martial_style" );
         out.member( "martial_style", choice );
     } );
     return true;
+}
+
+// STEP3-LEGACY-WRAPPER
+bool client_select_martial_style( const martial_style_choice &choice )
+{
+    return g != nullptr && client_select_martial_style( g->runtime(), choice );
 }
 } // namespace cata_mp
 

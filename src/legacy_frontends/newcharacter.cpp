@@ -2444,6 +2444,7 @@ static SDL_Texture *character_preview_texture( const avatar &u, int &out_w, int 
         // profession outfit during creation). Rebuilt only when the signature changes, so the
         // per-change avatar construction does not run every frame.
         avatar preview_av;
+        preview_av.bind_world( u.world() );
         build_preview_avatar( u, preview_av );
         cached_tex = tilecontext->render_character_preview( preview_av, preview_scale, cached_w,
             cached_h );

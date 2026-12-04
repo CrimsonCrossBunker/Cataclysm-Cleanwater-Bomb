@@ -134,7 +134,7 @@ std::list<item_location> map::items_with( const tripoint_bub_ms &p,
     }
     for( item &it : i_at( p ) ) {
         if( filter( it ) ) {
-            ret.emplace_back( map_cursor( p ), &it );
+            ret.emplace_back( map_cursor( *this, p ), &it );
         }
     }
     return ret;
@@ -462,7 +462,7 @@ std::list<item_location> ccb::domains::maps::get_active_items_in_radius( map &ma
             }
 
             if( elem.item_ref ) {
-                result.emplace_back( map_cursor( pos ), elem.item_ref.get() );
+                result.emplace_back( map_cursor( map_self, pos ), elem.item_ref.get() );
             }
         }
     }

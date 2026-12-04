@@ -124,11 +124,15 @@ static int maptile_field_intensity( maptile &mt, field_type_id fld )
     return field_ptr == nullptr ? 0 : field_ptr->get_field_intensity();
 }
 
-units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
+static units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
-    Character &player_character = g->runtime().player();
-    map &here = g->runtime().current_map();
+    if( wr.primary_character() == nullptr || wr.active_map_context() == nullptr ) {
+        return temp_mod;
+    }
+    Character &player_character = wr.player();
+    map &here = wr.current_map();
     // Convert it to an int id once, instead of 139 times per turn
     const field_type_id fd_fire_int = fd_fire.id();
     for( const tripoint_bub_ms &dest : here.points_in_radius( location, 6 ) ) {
@@ -167,11 +171,14 @@ units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
     return temp_mod;
 }
 
-int get_best_fire( const tripoint_bub_ms &location )
+static int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location )
 {
     int best_fire = 0;
-    Character &player_character = g->runtime().player();
-    map &here = g->runtime().current_map();
+    if( wr.primary_character() == nullptr || wr.active_map_context() == nullptr ) {
+        return best_fire;
+    }
+    Character &player_character = wr.player();
+    map &here = wr.current_map();
     // Convert it to an int id once, instead of 139 times per turn
     const field_type_id fd_fire_int = fd_fire.id();
     for( const tripoint_bub_ms &dest : here.points_in_radius( location, 6 ) ) {
@@ -204,10 +211,14 @@ int get_best_fire( const tripoint_bub_ms &location )
     return best_fire;
 }
 
-units::temperature_delta get_convection_temperature( const tripoint_bub_ms &location )
+static units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
-    map &here = g->runtime().current_map();
+    if( wr.active_map_context() == nullptr ) {
+        return temp_mod;
+    }
+    map &here = wr.current_map();
     // Directly on lava tiles
     units::temperature_delta lava_mod = here.tr_at( location ).has_flag(
                                             json_flag_CONVECTS_TEMPERATURE ) ?
@@ -652,9 +663,10 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     if( who.is_mounted() ) {
         mount_type = who.body_state().mounted_creature->type->id;
     }
-    const bool is_u = &who == &( m.world() != nullptr ? m.world()->u() : g->runtime().u() );
-    if( is_u ) {
-        ( m.world() != nullptr ? m.world() : &g->runtime() )->events()->send<event_type::avatar_moves>
+    ccb::sim::WorldRuntime *const world = m.world() != nullptr ? m.world() : who.world();
+    const bool is_u = world != nullptr && &who == &world->u();
+    if( is_u && world->events() != nullptr ) {
+        world->events()->send<event_type::avatar_moves>
         ( mount_type, m.ter( new_pos ).id(),
           who.current_movement_mode(), who.is_underwater(), new_pos.z() );
     }
@@ -666,32 +678,48 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
                                             old_abs_pos ) );
     const tripoint_abs_omt new_abs_omt( coords::project_to<coords::omt>(
                                             new_abs_pos ) );
-    if( old_abs_omt != new_abs_omt ) {
-        overmapbuffer &omb = ( m.world() && m.world()->overmaps() ) ? *m.world()->overmaps() :
-                             *g->runtime().overmaps();
+    if( old_abs_omt != new_abs_omt && world != nullptr && world->overmaps() != nullptr ) {
+        overmapbuffer &omb = *world->overmaps();
         const oter_id &cur_ter = omb.ter( new_abs_omt );
         const oter_id &past_ter = omb.ter( old_abs_omt );
-        if( is_u ) {
-            ( m.world() != nullptr ? m.world() : &g->runtime() )->events()->send<event_type::avatar_enters_omt>
+        if( is_u && world->events() != nullptr ) {
+            world->events()->send<event_type::avatar_enters_omt>
             ( new_abs_omt.raw(), cur_ter );
             omb.add_extra_note( new_abs_omt );
         }
         if( !lifetime ) {
             return;
         }
-        ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_overmap_terrain_handler(
-                    *past_ter, "exit", ccb::sim::scripting::to_domain_point3( old_abs_omt ),
-                    ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
+        ccb::sim::scripting::domain_script_port( world ).invoke_overmap_terrain_handler(
+            *past_ter, "exit", ccb::sim::scripting::to_domain_point3( old_abs_omt ),
+            ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
 
         if( !lifetime ) {
             return;
         }
-        ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_overmap_terrain_handler(
-                    *cur_ter, "entry", ccb::sim::scripting::to_domain_point3( old_abs_omt ),
-                    ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
+        ccb::sim::scripting::domain_script_port( world ).invoke_overmap_terrain_handler(
+            *cur_ter, "entry", ccb::sim::scripting::to_domain_point3( old_abs_omt ),
+            ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
 
     }
 }
 } // namespace cata_event_dispatch
+
+// WAVE2-CROSS-SHARD
+units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
+{
+    return g != nullptr ? get_heat_radiation( g->runtime(), location ) : units::from_kelvin_delta( 0 );
+}
+
+// WAVE2-CROSS-SHARD
+int get_best_fire( const tripoint_bub_ms &location )
+{
+    return g != nullptr ? get_best_fire( g->runtime(), location ) : 0;
+}
+
+// WAVE2-CROSS-SHARD
+units::temperature_delta get_convection_temperature( const tripoint_bub_ms &location )
+{
+    return g != nullptr ? get_convection_temperature( g->runtime(), location ) :
+           units::from_kelvin_delta( 0 );
+}

@@ -44,7 +44,6 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 #define dbg(x) DebugLog((x),D_MAP_GEN) << __FILE__ << ":" << __LINE__ << ": "
@@ -70,11 +69,14 @@ void map::place_spawns( const mongroup_id &group, const int chance,
     if( !group.is_valid() ) {
         tripoint_abs_omt omt = project_to<coords::omt>( get_abs_sub() );
         omt.z() = z_level;
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
-        const oter_id &oid = omb.ter( omt );
-        debugmsg( "place_spawns: invalid mongroup '%s', om_terrain = '%s' (%s)", group.c_str(),
-                  oid.id().c_str(), oid->get_mapgen_id().c_str() );
+        overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
+        if( omb != nullptr ) {
+            const oter_id &oid = omb->ter( omt );
+            debugmsg( "place_spawns: invalid mongroup '%s', om_terrain = '%s' (%s)", group.c_str(),
+                      oid.id().c_str(), oid->get_mapgen_id().c_str() );
+        } else {
+            debugmsg( "place_spawns: invalid mongroup '%s'", group.c_str() );
+        }
         return;
     }
 
@@ -84,11 +86,11 @@ void map::place_spawns( const mongroup_id &group, const int chance,
 
     float spawn_density = 1.0f;
     if( MonsterGroupManager::is_animal( group ) ) {
-        spawn_density = options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_ANIMAL_DENSITY" );
+        spawn_density = options_manager::get_option<float>(
+                            world() != nullptr ? world()->options() : nullptr,  "SPAWN_ANIMAL_DENSITY" );
     } else {
-        spawn_density = options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "SPAWN_DENSITY" );
+        spawn_density = options_manager::get_option<float>(
+                            world() != nullptr ? world()->options() : nullptr,  "SPAWN_DENSITY" );
     }
 
     float multiplier = density * spawn_density;
@@ -183,9 +185,9 @@ character_id map::place_npc( const point_bub_ms &p, const string_id<npc_template
     temp->load_npc_template( type );
     temp->spawn_at_precise( get_abs( { p, abs_sub.z() } ) );
     temp->toggle_trait( trait_NPC_STATIC_NPC );
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    omb.insert_npc( temp );
+    if( world() != nullptr && world()->overmaps() != nullptr ) {
+        world()->overmaps()->insert_npc( temp );
+    }
     return temp->getID();
 }
 
@@ -220,17 +222,20 @@ std::vector<item *> map::place_items(
     }
     if( !item_group::group_is_defined( group_id ) ) {
         const tripoint_abs_omt omt = project_to<coords::omt>( get_abs_sub() );
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
-        const oter_id &oid = omb.ter( omt );
-        debugmsg( "place_items: invalid item group '%s', om_terrain = '%s' (%s)",
-                  group_id.c_str(), oid.id().c_str(), oid->get_mapgen_id().c_str() );
+        overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
+        if( omb != nullptr ) {
+            const oter_id &oid = omb->ter( omt );
+            debugmsg( "place_items: invalid item group '%s', om_terrain = '%s' (%s)",
+                      group_id.c_str(), oid.id().c_str(), oid->get_mapgen_id().c_str() );
+        } else {
+            debugmsg( "place_items: invalid item group '%s'", group_id.c_str() );
+        }
         return res;
     }
 
-    const float spawn_rate = std::max( options_manager::get_option<float>( (
-            world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "ITEM_SPAWNRATE" ), 1.0f );
+    const float spawn_rate = std::max( options_manager::get_option<float>(
+                                           world() != nullptr ? world()->options() : nullptr,
+                                           "ITEM_SPAWNRATE" ), 1.0f );
     const int spawn_count = roll_remainder( world(),  chance * spawn_rate / 100.0f );
     for( int i = 0; i < spawn_count; i++ ) {
         int tries = 0;
@@ -492,7 +497,7 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                     }
 
                     if( !handler_ptr ) {
-                        if( !g || !map_self.is_reality_bubble() ) {
+                        if( map_self.world() == nullptr || !map_self.is_reality_bubble() ) {
                             handler_ptr = std::make_unique<MapgenRemovePartHandler>( map_self );
                         }
                     }

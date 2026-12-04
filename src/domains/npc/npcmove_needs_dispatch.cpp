@@ -1,5 +1,7 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "rng.h"
@@ -68,18 +70,21 @@ static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache
             who.deactivate_bionic_by_id( bio_nanobots );
         }
         if( static_cast<int>( who.get_skill_level( skill_firstaid ) ) > 0 ) {
+            const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : here.world();
+            cata_assert( rt != nullptr && rt->creatures() != nullptr );
+            const creature_tracker &creatures = *rt->creatures();
             const bool player_ally = who.is_player_ally();
             if( const Character *leader = player_ally ? who.follower_leader() : nullptr ) {
                 const healing_options try_to_fix_other = who.patient_assessment( *leader );
                 if( try_to_fix_other.any_true() && !who.autonomous_patient_reserved( *leader ) ) {
                     ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
                     if( ai_cache.can_heal.any_true() ) {
-                        ai_cache.ally = g->shared_from( *leader );
+                        ai_cache.ally = creatures.shared_from( *leader );
                         return npc_heal_player;
                     }
                 }
             }
-            for( const npc &guy : g->all_npcs() ) {
+            for( const npc &guy : creatures.all_npcs() ) {
                 if( &guy == &who || !guy.is_ally( who ) || guy.posz() != who.posz() ||
                     ( player_ally && !who.is_autonomy_teammate( guy ) ) ||
                     !who.sees( here, guy ) || who.autonomous_patient_reserved( guy ) ) {
@@ -89,7 +94,7 @@ static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache
                 if( try_to_fix_other.any_true() ) {
                     ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
                     if( ai_cache.can_heal.any_true() ) {
-                        ai_cache.ally = g->shared_from( guy );
+                        ai_cache.ally = creatures.shared_from( guy );
                         return npc_heal_player;
                     }
                 }
@@ -280,9 +285,9 @@ npc_action npc::address_needs( float danger )
         }
     }
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( const npc_action act = address_npc_medical_and_reload( *this, ai_cache, here );
         act != npc_undecided ) {
         return act;
@@ -302,11 +307,11 @@ npc_action npc::address_needs( float danger )
 
 npc_action npc::address_player()
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->primary_character() != nullptr );
+    const map &here = rt->current_map();
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     if( ( attitude == NPCATT_TALK || attitude == NPCATT_RECOVER_GOODS ) &&
         sees( here, player_character ) ) {
         if( player_character.in_sleep_state() ) {

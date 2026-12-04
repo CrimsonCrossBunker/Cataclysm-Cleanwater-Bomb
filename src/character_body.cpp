@@ -12,6 +12,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "character.h"
@@ -53,6 +54,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 
 static const addiction_id addiction_nicotine( "nicotine" );
 
@@ -486,22 +488,21 @@ struct bodytemp_context {
 bodytemp_context build_bodytemp_context( Character &char_self )
 {
     bodytemp_context ctx;
-    weather_manager &weather_man = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                        g->runtime() ).weather() );
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->weather() != nullptr &&
+                 wr->active_map_context() != nullptr && wr->overmaps() != nullptr );
+    weather_manager &weather_man = *wr->weather();
     ctx.player_local_temp = weather_man.get_temperature( char_self.pos_bub() );
     const w_point weather = *weather_man.weather_precise;
     int vehwindspeed = 0;
-    ctx.here = &( ( char_self.world() != nullptr &&
-                    char_self.world()->active_map_context() != nullptr ) ?
-                  char_self.world()->current_map() : g->runtime().current_map() );
+    ctx.here = &wr->current_map();
     const optional_vpart_position vp = ctx.here->veh_at( char_self.pos_bub() );
     if( vp ) {
         vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // vehicle velocity in mph
     }
-    overmapbuffer &omb = ( char_self.world() && char_self.world()->overmaps() ) ?
-                         *char_self.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *wr->overmaps();
     const oter_id &cur_om_ter = omb.ter( char_self.pos_abs_omt() );
-    const bool sheltered = g->is_sheltered( char_self.pos_bub() );
+    const bool sheltered = ccb::domains::game::is_sheltered( *wr, ctx.here, char_self.pos_bub() );
     ctx.windpower = get_local_windpower( weather_man.windspeed + vehwindspeed, cur_om_ter,
                                          char_self.pos_abs(), weather_man.winddirection, sheltered );
     ctx.has_bark = char_self.has_flag( json_flag_BARKY );
@@ -532,8 +533,7 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     ctx.best_fire = get_best_fire( char_self.pos_bub() );
     ctx.lying_warmth = use_floor_warmth ?
                        ccb::domains::character::floor_warmth( char_self, char_self.pos_bub() ) : 0_C_delta;
-    ctx.water_temperature = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                 g->runtime() ).weather() ).get_cur_weather_gen().get_water_temperature( now );
+    ctx.water_temperature = weather_man.get_cur_weather_gen().get_water_temperature( now );
 
     ctx.mutation_heat_low = ccb::domains::character::bodytemp_modifier_traits( char_self, true );
     const units::temperature_delta mutation_heat_high =
@@ -922,8 +922,10 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
     Less than -35F, more than 10 mp
     **/
 
-    const float player_local_temp = units::to_fahrenheit( ( *( char_self.world() != nullptr ?
-        *char_self.world() : g->runtime() ).weather() ).get_temperature( char_self.pos_bub() ) );
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->weather() != nullptr );
+    const float player_local_temp = units::to_fahrenheit( wr->weather()->get_temperature(
+            char_self.pos_bub() ) );
     const units::temperature temp_after = char_self.get_part_temp_cur( bp );
 
     if( bp == body_part_mouth || bp == body_part_foot_r ||
@@ -1338,8 +1340,9 @@ bodypart_id ccb::domains::character::body_window( const Character &char_self,  c
     int default_selection_idx = 0;
     int default_selection_treatment_rank = 0;
 
-    const bool no_feeling = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
-        g->runtime().u() ) && char_self.has_flag( json_flag_PAIN_IMMUNE );
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    const bool no_feeling = wr != nullptr && wr->primary_avatar() != nullptr &&
+                            &char_self == &wr->u() && char_self.has_flag( json_flag_PAIN_IMMUNE );
 
     for( size_t i = 0; i < parts.size(); i++ ) {
         const healable_bp &e = parts[i];
@@ -1442,8 +1445,11 @@ void ccb::domains::character::update_heartrate_index( Character &char_self )
     // The following code was adapted from the heartrate function, which will now probably need to be rewritten to be based on the heartrate index.
 
     //COLDBLOOD dependencies, works almost same way as temperature effect for speed.
-    const float player_local_temp = units::to_fahrenheit( ( *( char_self.world() != nullptr ?
-        *char_self.world() : g->runtime() ).weather() ).get_temperature( char_self.pos_bub() ) );
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    const float player_local_temp =
+        ( wr != nullptr && wr->weather() != nullptr )
+        ? units::to_fahrenheit( wr->weather()->get_temperature( char_self.pos_bub() ) )
+        : units::to_fahrenheit( BODYTEMP_NORM );
     float temperature_modifier = 0.0f;
     if( char_self.has_flag( json_flag_COLDBLOOD ) ) {
         temperature_modifier = 0.002f;

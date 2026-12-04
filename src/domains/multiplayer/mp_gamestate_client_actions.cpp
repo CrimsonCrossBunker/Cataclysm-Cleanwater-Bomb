@@ -72,11 +72,12 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-item_location client_firearm_weapon()
+item_location client_firearm_weapon( const ccb::sim::WorldRuntime &rt )
 {
-    avatar &who = g->runtime().u();
+    avatar &who = rt.u();
     item_location weapon;
-    if( who.mind().activity && who.mind().activity.actor && who.mind().activity.actor->resolve_aim_weapon( who, weapon ) ) {
+    if( who.mind().activity && who.mind().activity.actor &&
+        who.mind().activity.actor->resolve_aim_weapon( who, weapon ) ) {
         return weapon;
     }
     return who.get_wielded_item();
@@ -87,31 +88,46 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
+void set_client_turn_activity( world_session &session, const std::string &activity_id_str )
+{
+    session.client_turn.client_turn_activity = activity_id_str;
+}
+
+// WAVE2-CROSS-SHARD
 void set_client_turn_activity( const std::string &activity_id_str )
 {
-    mp_session().client_turn.client_turn_activity = activity_id_str;
+    if( g != nullptr ) {
+        set_client_turn_activity( g->multiplayer_session(), activity_id_str );
+    }
 }
 
-const std::string &get_client_turn_activity()
+const std::string &get_client_turn_activity( const world_session &session )
 {
-    return mp_session().client_turn.client_turn_activity;
+    return session.client_turn.client_turn_activity;
 }
 
+character_id get_host_npc_character_id( const world_session &session )
+{
+    return session.client_host_actor.id();
+}
+
+// STEP3-LEGACY-WRAPPER
 character_id get_host_npc_character_id()
 {
-    return mp_session().client_host_actor.id();
+    return g != nullptr ? get_host_npc_character_id( g->multiplayer_session() ) : character_id();
 }
 
-std::vector<player_light> player_lights()
+std::vector<player_light> player_lights( const ccb::sim::WorldRuntime &rt )
 {
     std::vector<player_light> result;
-    if( is_client_mode() ) {
-        const npc *host = mp_host_view_actor();
-        if( host && mp_session().host_observation.mp_host_luminance > 0 ) {
-            result.push_back( { host->pos_bub(), mp_session().host_observation.mp_host_luminance } );
+    const world_session &session = *rt.multiplayer_session();
+    if( is_client_mode( session ) ) {
+        const npc *host = mp_host_view_actor( rt );
+        if( host && session.host_observation.mp_host_luminance > 0 ) {
+            result.push_back( { host->pos_bub(), session.host_observation.mp_host_luminance } );
         }
-        for( const auto &entry : mp_session().client_player_views ) {
-            const npc *actor = mp_loaded_actor( entry.second->actor );
+        for( const auto &entry : session.client_player_views ) {
+            const npc *actor = mp_loaded_actor( rt, entry.second->actor );
             const float luminance = entry.second->observation.mp_remote_player_luminance;
             if( actor && luminance > 0 ) {
                 result.push_back( { actor->pos_bub(), luminance } );
@@ -121,20 +137,34 @@ std::vector<player_light> player_lights()
     return result;
 }
 
-bool client_uses_firearm_intents( const item &weapon )
+// WAVE2-CROSS-SHARD
+std::vector<player_light> player_lights()
 {
-    const item_location current = client_firearm_weapon();
-    return is_client_mode() && current && &*current == &weapon && supports_firearm_intents( weapon );
+    return g != nullptr ? player_lights( g->runtime() ) : std::vector<player_light> {};
 }
 
-void client_start_firearm_activity( unsigned int bionic_uid )
+bool client_uses_firearm_intents( const ccb::sim::WorldRuntime &rt, const item &weapon )
 {
-    const item_location weapon = client_firearm_weapon();
+    const item_location current = client_firearm_weapon( rt );
+    return is_client_mode( *rt.multiplayer_session() ) && current && &*current == &weapon &&
+           supports_firearm_intents( weapon );
+}
+
+// WAVE2-CROSS-SHARD
+bool client_uses_firearm_intents( const item &weapon )
+{
+    return g != nullptr && client_uses_firearm_intents( g->runtime(), weapon );
+}
+
+void client_start_firearm_activity( ccb::sim::WorldRuntime &rt, unsigned int bionic_uid )
+{
+    const item_location weapon = client_firearm_weapon( rt );
     if( weapon ) {
-        const int64_t next_request = mp_session().client_firearm.next_request;
-        mp_session().client_firearm = {};
-        firearm_view_state &view = mp_session().client_firearm;
-        const item *installed = bionic_uid ? bionic_firearm_source( g->runtime().u(),
+        world_session &session = *rt.multiplayer_session();
+        const int64_t next_request = session.client_firearm.next_request;
+        session.client_firearm = {};
+        firearm_view_state &view = session.client_firearm;
+        const item *installed = bionic_uid ? bionic_firearm_source( rt.u(),
             bionic_uid ) : nullptr;
         view.weapon = installed ? installed->uid().get_value() : weapon->uid().get_value();
         view.phase = firearm_view_phase::preparing;
@@ -143,48 +173,82 @@ void client_start_firearm_activity( unsigned int bionic_uid )
     }
 }
 
-void client_finish_firearm_activity()
+// WAVE2-CROSS-SHARD
+void client_start_firearm_activity( unsigned int bionic_uid )
 {
-    const int64_t next_request = mp_session().client_firearm.next_request;
-    mp_session().client_firearm = {};
-    mp_session().client_firearm.next_request = next_request;
+    if( g != nullptr ) {
+        client_start_firearm_activity( g->runtime(), bionic_uid );
+    }
 }
 
-void client_apply_firearm_preview( aim_activity_actor &aim )
+void client_finish_firearm_activity( ccb::sim::WorldRuntime &rt )
 {
-    firearm_view_state &view = mp_session().client_firearm;
-    if( is_client_mode() && view.bionic_preview && view.bionic == aim.bionic_source() ) {
+    world_session &session = *rt.multiplayer_session();
+    const int64_t next_request = session.client_firearm.next_request;
+    session.client_firearm = {};
+    session.client_firearm.next_request = next_request;
+}
+
+// WAVE2-CROSS-SHARD
+void client_finish_firearm_activity()
+{
+    if( g != nullptr ) {
+        client_finish_firearm_activity( g->runtime() );
+    }
+}
+
+void client_apply_firearm_preview( ccb::sim::WorldRuntime &rt, aim_activity_actor &aim )
+{
+    world_session &session = *rt.multiplayer_session();
+    firearm_view_state &view = session.client_firearm;
+    if( is_client_mode( session ) && view.bionic_preview && view.bionic == aim.bionic_source() ) {
         aim.update_bionic_weapon( view.bionic, *view.bionic_preview );
         view.bionic_preview.reset();
     }
 }
 
-firearm_view_phase client_firearm_phase()
+// WAVE2-CROSS-SHARD
+void client_apply_firearm_preview( aim_activity_actor &aim )
 {
-    return mp_session().client_firearm.phase;
+    if( g != nullptr ) {
+        client_apply_firearm_preview( g->runtime(), aim );
+    }
 }
 
-void client_finish_ready_firearm_activity()
+firearm_view_phase client_firearm_phase( const world_session &session )
 {
-    avatar &u = g->runtime().u();
-    if( !is_client_mode() ) {
+    return session.client_firearm.phase;
+}
+
+// WAVE2-CROSS-SHARD
+firearm_view_phase client_firearm_phase()
+{
+    return g != nullptr ? client_firearm_phase( g->multiplayer_session() ) :
+           firearm_view_phase::inactive;
+}
+
+void client_finish_ready_firearm_activity( ccb::sim::WorldRuntime &rt )
+{
+    world_session &session = *rt.multiplayer_session();
+    avatar &u = rt.u();
+    if( !is_client_mode( session ) ) {
         return;
     }
-    const firearm_view_phase firearm_phase = client_firearm_phase();
-    firearm_view_state &view = mp_session().client_firearm;
+    const firearm_view_phase firearm_phase = client_firearm_phase( session );
+    firearm_view_state &view = session.client_firearm;
     if( view.bionic_preview && u.mind().activity && u.mind().activity.actor &&
         u.mind().activity.actor->apply_bionic_weapon_preview( view.bionic, *view.bionic_preview ) ) {
         view.bionic_preview.reset();
     }
-    const item_location weapon = client_firearm_weapon();
+    const item_location weapon = client_firearm_weapon( rt );
     if( weapon && is_sling_launcher( *weapon ) &&
-        mp_session().client_firearm.weapon == weapon->uid().get_value() ) {
+        session.client_firearm.weapon == weapon->uid().get_value() ) {
         if( firearm_phase == firearm_view_phase::finished ||
             firearm_phase == firearm_view_phase::rejected ) {
-            client_finish_firearm_activity();
-        } else if( !is_client_waiting_for_ack() && u.get_moves() > 0 ) {
+            client_finish_firearm_activity( rt );
+        } else if( !is_client_waiting_for_ack( session ) && u.get_moves() > 0 ) {
             if( firearm_phase == firearm_view_phase::preparing ) {
-                client_request_firearm( u.pos_bub(), "prepare" );
+                client_request_firearm( rt, u.pos_bub(), "prepare" );
             } else if( firearm_phase == firearm_view_phase::aiming ) {
                 aim_sling( u );
             }
@@ -198,20 +262,38 @@ void client_finish_ready_firearm_activity()
         // even with no AP. The server has already paid for the shot; this
         // must not turn into another compatibility wait on the next grant.
         u.mind().activity.actor->finish( u.mind().activity, u );
-        set_client_turn_activity( u.mind().activity ? u.mind().activity.id().str() : "" );
+        set_client_turn_activity( session, u.mind().activity ? u.mind().activity.id().str() : "" );
     }
 }
 
-void client_request_firearm( const tripoint_bub_ms &target, const std::string &action )
+// STEP3-LEGACY-WRAPPER
+void client_finish_ready_firearm_activity()
 {
-    client_request_firearm( target, action, item_location() );
+    if( g != nullptr ) {
+        client_finish_ready_firearm_activity( g->runtime() );
+    }
 }
 
-void client_cancel_firearm_activity( bool unload_ras )
+void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
+                             const std::string &action )
 {
-    const int64_t weapon = mp_session().client_firearm.weapon;
-    if( !is_client_mode() || weapon == 0 || mp_session().client_firearm.next_request <= 0 ||
-        mp_session().client_firearm.next_request == std::numeric_limits<int64_t>::max() ) {
+    client_request_firearm( rt, target, action, item_location() );
+}
+
+// WAVE2-CROSS-SHARD
+void client_request_firearm( const tripoint_bub_ms &target, const std::string &action )
+{
+    if( g != nullptr ) {
+        client_request_firearm( g->runtime(), target, action );
+    }
+}
+
+void client_cancel_firearm_activity( ccb::sim::WorldRuntime &rt, bool unload_ras )
+{
+    world_session &session = *rt.multiplayer_session();
+    const int64_t weapon = session.client_firearm.weapon;
+    if( !is_client_mode( session ) || weapon == 0 || session.client_firearm.next_request <= 0 ||
+        session.client_firearm.next_request == std::numeric_limits<int64_t>::max() ) {
         return;
     }
     std::ostringstream encoded;
@@ -220,25 +302,34 @@ void client_cancel_firearm_activity( bool unload_ras )
     out.member( "type", "action" );
     out.member( "action", "firearm_cancel" );
     out.member( "weapon", weapon );
-    out.member( "bionic", mp_session().client_firearm.bionic );
-    out.member( "request", mp_session().client_firearm.next_request++ );
+    out.member( "bionic", session.client_firearm.bionic );
+    out.member( "request", session.client_firearm.next_request++ );
     out.member( "unload_ras", unload_ras );
     out.end_object();
-    client_send( encoded.str() );
-    g->runtime().u().set_moves( 0 );
-    client_mark_action_sent();
+    client_send( session, encoded.str() );
+    rt.u().set_moves( 0 );
+    client_mark_action_sent( session );
 }
 
-void client_request_firearm( const tripoint_bub_ms &target, const std::string &action,
-                             const item_location &ammo, int burst_rounds )
+// WAVE2-CROSS-SHARD
+void client_cancel_firearm_activity( bool unload_ras )
 {
-    avatar &who = g->runtime().u();
-    const item_location weapon = client_firearm_weapon();
-    if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ||
-        !weapon || !client_uses_firearm_intents( *weapon ) ) {
+    if( g != nullptr ) {
+        client_cancel_firearm_activity( g->runtime(), unload_ras );
+    }
+}
+
+void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
+                             const std::string &action, const item_location &ammo, int burst_rounds )
+{
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    const item_location weapon = client_firearm_weapon( rt );
+    if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ||
+        !weapon || !client_uses_firearm_intents( rt, *weapon ) ) {
         return;
     }
-    firearm_view_state &view = mp_session().client_firearm;
+    firearm_view_state &view = session.client_firearm;
     const item *installed = view.bionic ? bionic_firearm_source( who, view.bionic ) : nullptr;
     const int64_t source = installed ? installed->uid().get_value() : weapon->uid().get_value();
     if( view.weapon != source || view.phase == firearm_view_phase::inactive ||
@@ -263,41 +354,51 @@ void client_request_firearm( const tripoint_bub_ms &target, const std::string &a
         out.member( "ammo", capture_item_source( who, ammo ) );
     }
     out.member( "origin", who.pos_abs() );
-    const map &here = ( who.world() != nullptr &&
-                        who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = rt.current_map();
     out.member( "target", here.get_abs( target ) );
-    out.member( "inventory_revision", mp_session().client_pickup.revision );
-    out.member( "grant_seq", mp_session().client_turn.client_last_grant_seq );
+    out.member( "inventory_revision", session.client_pickup.revision );
+    out.member( "grant_seq", session.client_turn.client_last_grant_seq );
     out.end_object();
     view.phase = firearm_view_phase::pending;
-    client_send( encoded.str() );
+    client_send( session, encoded.str() );
     who.set_moves( 0 );
-    client_mark_action_sent();
+    client_mark_action_sent( session );
 }
 
-void client_close_peek( int64_t request )
+// STEP3-LEGACY-WRAPPER
+void client_request_firearm( const tripoint_bub_ms &target, const std::string &action,
+                             const item_location &ammo, int burst_rounds )
 {
-    if( !is_client_mode() || request <= 0 ) {
+    if( g != nullptr ) {
+        client_request_firearm( g->runtime(), target, action, ammo, burst_rounds );
+    }
+}
+
+void client_close_peek( ccb::sim::WorldRuntime &rt, int64_t request )
+{
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || request <= 0 ) {
         return;
     }
-    client_send( R"({"type":"action","action":"peek_close","request":)" +
+    client_send( session, R"({"type":"action","action":"peek_close","request":)" +
                  std::to_string( request ) + "}" );
 }
 
-bool client_name_monster( const monster &subject, const tripoint_abs_ms &origin,
-                          const std::string &name, const std::optional<map_viewpoint> &observation )
+bool client_name_monster( ccb::sim::WorldRuntime &rt, const monster &subject,
+                          const tripoint_abs_ms &origin, const std::string &name,
+                          const std::optional<map_viewpoint> &observation )
 {
-    if( !is_client_mode() || origin != g->runtime().u().pos_abs() || name.size() > 1024 ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || origin != rt.u().pos_abs() || name.size() > 1024 ) {
         return false;
     }
-    const uint32_t nid = mp_session().replication.client.monsters.known_id( subject );
+    const uint32_t nid = session.replication.client.monsters.known_id( subject );
     if( nid == 0 ) {
         return false;
     }
     int64_t request = 0;
     if( observation ) {
-        const auto peek = client_peek_authorization();
+        const auto peek = client_peek_authorization( rt );
         if( !peek || peek->origin != origin || peek->viewpoint != observation->position ) {
             return false;
         }
@@ -314,16 +415,17 @@ bool client_name_monster( const monster &subject, const tripoint_abs_ms &origin,
     out.member( "peek_request", request );
     out.member( "name", name );
     out.end_object();
-    client_send( text.str() );
+    client_send( session, text.str() );
     return true;
 }
 
-void client_request_throw( const throw_intent &intent )
+void client_request_throw( ccb::sim::WorldRuntime &rt, const throw_intent &intent )
 {
-    avatar &who = g->runtime().u();
-    const auto peek = client_peek_authorization();
-    if( !is_client_mode() || who.get_moves() <= 0 ||
-        is_client_waiting_for_ack() ||
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    const auto peek = client_peek_authorization( rt );
+    if( !is_client_mode( session ) || who.get_moves() <= 0 ||
+        is_client_waiting_for_ack( session ) ||
         ( intent.peek_request > 0 && ( !peek || peek->request != intent.peek_request ||
                                        peek->origin != intent.origin || !intent.blind_from ||
                                        peek->viewpoint != *intent.blind_from ) ) ) {
@@ -352,19 +454,28 @@ void client_request_throw( const throw_intent &intent )
         out.member( "pocket", intent.disposition->pocket );
         out.end_object();
     }
-    out.member( "inventory_revision", mp_session().client_pickup.revision );
-    out.member( "grant_seq", mp_session().client_turn.client_last_grant_seq );
+    out.member( "inventory_revision", session.client_pickup.revision );
+    out.member( "grant_seq", session.client_turn.client_last_grant_seq );
     out.end_object();
-    client_send( encoded.str() );
+    client_send( session, encoded.str() );
     who.set_moves( 0 );
-    client_mark_action_sent();
+    client_mark_action_sent( session );
 }
 
-void client_request_melee( const tripoint_bub_ms &target, melee_action action,
-                           const matec_id &technique )
+// WAVE2-CROSS-SHARD
+void client_request_throw( const throw_intent &intent )
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
+    if( g != nullptr ) {
+        client_request_throw( g->runtime(), intent );
+    }
+}
+
+void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
+                           melee_action action, const matec_id &technique )
+{
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ) {
         return;
     }
     bool collateral = false;
@@ -374,13 +485,12 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
             path.pop_back();
         }
         for( const tripoint_bub_ms &point : path ) {
-            const Creature *other = g->runtime().creatures()->creature_at( point, true );
+            const Creature *other = rt.creatures()->creature_at( point, true );
             const npc *other_npc = other != nullptr ? other->as_npc() : nullptr;
             if( other && ( other->has_effect( efftype_id( "pet" ) ) ||
                            ( other_npc != nullptr && other_npc->is_friendly( who ) ) ) ) {
                 const std::string msg = _( "Your attack may cause accidental injury, continue?" );
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                        who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ),
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                         ccb::protocol::ChoiceSpec::confirm( "mp::melee_collateral", msg ) );
                 collateral = ans != nullptr && ans->confirmed && !ans->cancelled;
                 if( !collateral ) {
@@ -398,23 +508,21 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
     out.member( "mode", action == melee_action::reach ? "reach" :
                 action == melee_action::technique ? "technique" : "strike" );
     out.member( "origin", who.pos_abs() );
-    const map &here = ( who.world() != nullptr &&
-                        who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = rt.current_map();
     out.member( "target", here.get_abs( target ) );
     out.member( "technique", technique.str() );
     out.member( "allow_collateral", collateral );
-    out.member( "grant_seq", mp_session().client_turn.client_last_grant_seq );
-    out.member( "inventory_revision", mp_session().client_pickup.revision );
-    if( Creature *victim = g->runtime().creatures()->creature_at( target, true ) ) {
+    out.member( "grant_seq", session.client_turn.client_last_grant_seq );
+    out.member( "inventory_revision", session.client_pickup.revision );
+    if( Creature *victim = rt.creatures()->creature_at( target, true ) ) {
         if( monster *mon = victim->as_monster() ) {
-            const uint32_t id = mp_session().replication.client.monsters.known_id( *mon );
+            const uint32_t id = session.replication.client.monsters.known_id( *mon );
             if( id == 0 ) {
                 return; // Wait for an identified host snapshot before targeting it.
             }
             out.member( "target_monster", id );
         } else if( const std::optional<int> char_id = victim->character_stable_id() ) {
-            const player_id id = partner_identity( character_id( *char_id ) );
+            const player_id id = partner_identity( rt, character_id( *char_id ) );
             if( id.valid() ) {
                 out.member( "target_player", id.str() );
             } else {
@@ -423,172 +531,248 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
         }
     }
     out.end_object();
-    client_send( text.str() );
+    client_send( session, text.str() );
     who.set_moves( 0 );
-    client_mark_action_sent();
+    client_mark_action_sent( session );
 }
 
-void client_request_pickup( const Pickup::selection &selection )
+// WAVE2-CROSS-SHARD
+void client_request_melee( const tripoint_bub_ms &target, melee_action action,
+                           const matec_id &technique )
 {
-    avatar &who = g->runtime().u();
-    if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
+    if( g != nullptr ) {
+        client_request_melee( g->runtime(), target, action, technique );
+    }
+}
+
+void client_request_pickup( ccb::sim::WorldRuntime &rt, const Pickup::selection &selection )
+{
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ) {
         return;
     }
-    const map &here = ( who.world() != nullptr &&
-                        who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                      g->runtime().current_map();
-    const auto request = make_pickup_request( selection, here, mp_session().client_pickup );
+    const map &here = rt.current_map();
+    const auto request = make_pickup_request( selection, here, session.client_pickup );
     if( !request ) {
         if( !selection.targets.empty() ) {
-            ccb::sim::messages::push( who.world(),  m_info, _( "The selected items could not be picked up." ) );
+            ccb::sim::messages::push( &rt, m_info, _( "The selected items could not be picked up." ) );
         }
         return;
     }
     mp_log( "[cdda-mp] mp_dispatch act=pickup path=SEND" );
-    client_send( client_enrich_action( *request ) );
+    client_send( session, client_enrich_action( rt, *request ) );
     who.set_moves( 0 );
-    client_mark_action_sent();
+    client_mark_action_sent( session );
 }
 
-void client_mark_action_sent()
+// WAVE2-CROSS-SHARD
+void client_request_pickup( const Pickup::selection &selection )
+{
+    if( g != nullptr ) {
+        client_request_pickup( g->runtime(), selection );
+    }
+}
+
+void client_mark_action_sent( world_session &session )
 {
     mp_log( "[cdda-mp] CLI-ACK-SET: ack guard SET, was=" + std::to_string(
-                mp_session().client_turn.client_waiting_for_ack ) +
-            " last_seq=" + std::to_string( mp_session().client_turn.client_last_grant_seq ) );
-    mp_session().client_turn.client_waiting_for_ack = true;
-    mp_session().client_turn.ack_set_time = std::chrono::steady_clock::now();
+                session.client_turn.client_waiting_for_ack ) +
+            " last_seq=" + std::to_string( session.client_turn.client_last_grant_seq ) );
+    session.client_turn.client_waiting_for_ack = true;
+    session.client_turn.ack_set_time = std::chrono::steady_clock::now();
 }
 
+// WAVE2-CROSS-SHARD
+void client_mark_action_sent()
+{
+    if( g != nullptr ) {
+        client_mark_action_sent( g->multiplayer_session() );
+    }
+}
+
+bool is_client_waiting_for_ack( const world_session &session )
+{
+    return session.client_turn.client_waiting_for_ack;
+}
+
+// WAVE2-CROSS-SHARD
 bool is_client_waiting_for_ack()
 {
-    return mp_session().client_turn.client_waiting_for_ack;
+    return g != nullptr && is_client_waiting_for_ack( g->multiplayer_session() );
 }
 
-void mp_client_post_action( int pre_moves )
+void mp_client_post_action( ccb::sim::WorldRuntime &rt, int pre_moves )
 {
-    if( !is_client_mode() || is_client_waiting_for_ack() ||
-        mp_session().client_inventory_activity.active ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) ||
+        session.client_inventory_activity.active ) {
         // Intent-based actions already sent their request. In particular the
         // fire UI also handles reach attacks, which send their own request.
         return;
     }
-    avatar &u = g->runtime().u();
+    avatar &u = rt.u();
     if( u.get_moves() >= pre_moves ) {
         return;
     }
-    client_send( client_enrich_action( R"({"type":"action","action":"wait"})" ) );
+    client_send( session, client_enrich_action( rt, R"({"type":"action","action":"wait"})" ) );
     u.set_moves( 0 );
-    client_mark_action_sent();
+    client_mark_action_sent( session );
 }
 
-int ms_since_last_grant()
+// STEP3-LEGACY-WRAPPER
+void mp_client_post_action( int pre_moves )
+{
+    if( g != nullptr ) {
+        mp_client_post_action( g->runtime(), pre_moves );
+    }
+}
+
+int ms_since_last_grant( const world_session &session )
 {
     using namespace std::chrono;
     return static_cast<int>(
                duration_cast<milliseconds>( steady_clock::now() -
-                                            mp_session().client_turn.last_grant_time ).count() );
+                                            session.client_turn.last_grant_time ).count() );
 }
 
-bool client_render_can_throttle()
+bool client_render_can_throttle( const ccb::sim::WorldRuntime &rt )
 {
-    return is_client_mode() && static_cast<bool>( g->runtime().u().mind().activity );
+    return is_client_mode( *rt.multiplayer_session() ) &&
+           static_cast<bool>( rt.u().mind().activity );
 }
 
+bool client_ctrl_veh( const world_session &session )
+{
+    return session.client_turn.client_ctrl_veh;
+}
+
+// STEP3-LEGACY-WRAPPER
 bool client_ctrl_veh()
 {
-    return mp_session().client_turn.client_ctrl_veh;
+    return g != nullptr && client_ctrl_veh( g->multiplayer_session() );
 }
 
-void set_client_ctrl_veh( bool b )
+void set_client_ctrl_veh( world_session &session, bool b )
 {
-    mp_session().client_turn.client_ctrl_veh = b;
+    session.client_turn.client_ctrl_veh = b;
     if( !b ) {
-        mp_session().client_turn.client_ctrl_veh_abs = tripoint_abs_ms{ 0, 0, 0 };
+        session.client_turn.client_ctrl_veh_abs = tripoint_abs_ms{ 0, 0, 0 };
     }
 }
 
-tripoint_abs_ms client_ctrl_veh_abs()
+tripoint_abs_ms client_ctrl_veh_abs( const world_session &session )
 {
-    return mp_session().client_turn.client_ctrl_veh_abs;
+    return session.client_turn.client_ctrl_veh_abs;
 }
 
-void client_dispatch_wait_for_activity( const activity_id &pre_id, bool force_idle )
+void client_dispatch_wait_for_activity( ccb::sim::WorldRuntime &rt,
+                                        const activity_id &pre_id, bool force_idle )
 {
-    if( mp_session().client_inventory_activity.active ) {
+    world_session &session = *rt.multiplayer_session();
+    if( session.client_inventory_activity.active ) {
         // An owned activity sends step/cancel intents, including the frame
         // where its local view has just been canceled. Never append a wait.
         return;
     }
 
-    if( !is_client_mode() || mp_session().client_turn.client_last_grant_seq == 0 ||
-        mp_session().client_turn.client_waiting_for_ack ) {
+    if( !is_client_mode( session ) || session.client_turn.client_last_grant_seq == 0 ||
+        session.client_turn.client_waiting_for_ack ) {
         mp_log( "[cdda-mp] dispatch_wait: ack pending, skip" );
         return;
     }
-    const player_activity &pact = g->runtime().u().mind().activity;
+    const player_activity &pact = rt.u().mind().activity;
     const activity_id &id = pact ? pact.id() : pre_id;
     if( !id && !force_idle ) {
         mp_log( "[cdda-mp] dispatch_wait: no activity, skip" );
         return;
     }
     mp_log( "[cdda-mp] dispatch_wait: SEND wait for act=" + ( id ? id.str() : "idle" ) );
-    client_send( client_enrich_action( R"({"type":"action","action":"wait"})" ) );
-    client_mark_action_sent();
+    client_send( session, client_enrich_action( rt, R"({"type":"action","action":"wait"})" ) );
+    client_mark_action_sent( session );
+}
+
+// STEP3-LEGACY-WRAPPER
+void client_dispatch_wait_for_activity( const activity_id &pre_id, bool force_idle )
+{
+    if( g != nullptr ) {
+        client_dispatch_wait_for_activity( g->runtime(), pre_id, force_idle );
+    }
 }
 
 // Signal-only lifecycle markers.  Bypass enrich (no stat blob needed) and do
 // NOT set the ack guard — these are out-of-band notifications that don't
 // participate in the grant/wait/ack cycle.  The host treats them as pure
 // state-machine inputs that flip g_partner_activity.
-void client_send_activity_start( const std::string &activity_id_str )
+void client_send_activity_start( world_session &session, const std::string &activity_id_str )
 {
     if( ( activity_id_str == "ACT_RELOAD" || activity_id_str == "ACT_UNLOAD" ||
           activity_id_str == "ACT_INSERT_ITEM" || activity_id_str == "ACT_CONSUME" ||
           activity_id_str == "ACT_FIRSTAID" || activity_id_str == "ACT_CRAFT" ||
           activity_id_str == "ACT_CRAFT_WAIT" || activity_id_str == "ACT_BUILD" ||
           is_rest_activity( activity_id_str ) ) &&
-        mp_session().client_inventory_activity.active ) {
+        session.client_inventory_activity.active ) {
         return;
     }
 
-    if( !is_client_mode() || activity_id_str.empty() ) {
+    if( !is_client_mode( session ) || activity_id_str.empty() ) {
         return;
     }
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_start\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
-    const avatar &u = g->runtime().u();
-    const player_activity &cur = u.mind().activity;
-    mp_log( "[cdda-mp] ACT-START SEND: id=" + activity_id_str
-            + " g_client_turn_activity=" + mp_session().client_turn.client_turn_activity
-            + " av.activity=" + ( cur ? cur.id().str() : "none" )
-            + " moves=" + std::to_string( u.get_moves() ) );
-    client_send( json );
+    if( session.world() != nullptr ) {
+        const avatar &u = session.world()->u();
+        const player_activity &cur = u.mind().activity;
+        mp_log( "[cdda-mp] ACT-START SEND: id=" + activity_id_str
+                + " g_client_turn_activity=" + session.client_turn.client_turn_activity
+                + " av.activity=" + ( cur ? cur.id().str() : "none" )
+                + " moves=" + std::to_string( u.get_moves() ) );
+    }
+    client_send( session, json );
 }
 
-void client_send_activity_end( const std::string &activity_id_str )
+// WAVE2-CROSS-SHARD
+void client_send_activity_start( const std::string &activity_id_str )
+{
+    if( g != nullptr ) {
+        client_send_activity_start( g->multiplayer_session(), activity_id_str );
+    }
+}
+
+void client_send_activity_end( world_session &session, const std::string &activity_id_str )
 {
     if( ( activity_id_str == "ACT_RELOAD" || activity_id_str == "ACT_UNLOAD" ||
           activity_id_str == "ACT_INSERT_ITEM" || activity_id_str == "ACT_CONSUME" ||
           activity_id_str == "ACT_FIRSTAID" || activity_id_str == "ACT_CRAFT" ||
           activity_id_str == "ACT_CRAFT_WAIT" || activity_id_str == "ACT_BUILD" ||
           is_rest_activity( activity_id_str ) ) &&
-        mp_session().client_inventory_activity.active ) {
+        session.client_inventory_activity.active ) {
         return;
     }
 
-    if( !is_client_mode() ) {
+    if( !is_client_mode( session ) ) {
         return;
     }
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_end\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
-    const avatar &u = g->runtime().u();
-    const player_activity &cur = u.mind().activity;
-    mp_log( "[cdda-mp] ACT-END SEND: id=" + activity_id_str
-            + " g_client_turn_activity=" + mp_session().client_turn.client_turn_activity
-            + " av.activity=" + ( cur ? cur.id().str() : "none" )
-            + " ack=" + std::to_string( mp_session().client_turn.client_waiting_for_ack )
-            + " moves=" + std::to_string( u.get_moves() ) );
-    client_send( json );
+    if( session.world() != nullptr ) {
+        const avatar &u = session.world()->u();
+        const player_activity &cur = u.mind().activity;
+        mp_log( "[cdda-mp] ACT-END SEND: id=" + activity_id_str
+                + " g_client_turn_activity=" + session.client_turn.client_turn_activity
+                + " av.activity=" + ( cur ? cur.id().str() : "none" )
+                + " ack=" + std::to_string( session.client_turn.client_waiting_for_ack )
+                + " moves=" + std::to_string( u.get_moves() ) );
+    }
+    client_send( session, json );
+}
+
+// WAVE2-CROSS-SHARD
+void client_send_activity_end( const std::string &activity_id_str )
+{
+    if( g != nullptr ) {
+        client_send_activity_end( g->multiplayer_session(), activity_id_str );
+    }
 }
 } // namespace cata_mp
 

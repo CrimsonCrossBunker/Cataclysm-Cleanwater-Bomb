@@ -26,11 +26,13 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
@@ -167,8 +169,8 @@ int eject( Character &who, map &here, const tripoint_bub_ms &tile, item &entry, 
     const std::string name = portion.tname();
     item_location placed;
     const int moved = ccb::domains::maps::unload_furniture_item( here,  who.pos_bub( here ),
-                      item_location( map_cursor( here.get_abs( tile ) ), &entry ),
-                      std::move( portion ), who, &placed );
+        item_location( map_cursor( here, here.get_abs( tile ) ), &entry ),
+        std::move( portion ), who, &placed );
     if( moved > 0 && context && placed ) {
         record_tile( changed, placed.pos_abs() );
     }
@@ -393,7 +395,9 @@ bool can_operate( Character &who, map &here, const tripoint_bub_ms &tile )
         who.add_msg_if_player( _( "The water mill needs to be over shallow flowing water to work." ) );
         return false;
     }
-    if( furniture == wind_idle && g->is_sheltered( &here, tile ) ) {
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : who.world();
+    if( furniture == wind_idle && wr != nullptr &&
+        ccb::domains::game::is_sheltered( *wr, &here, tile ) ) {
         who.add_msg_if_player( _( "The wind mill needs to be outside in the wind to work." ) );
         return false;
     }

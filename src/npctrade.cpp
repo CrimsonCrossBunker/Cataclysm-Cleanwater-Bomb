@@ -18,6 +18,7 @@
 
 #include "avatar.h"
 #include "cached_options.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
@@ -186,8 +187,9 @@ void exchange_goods( Character &player, npc &trader,
     for( item &entry : incoming.excluded_contents ) {
         trader.i_add_or_drop( entry );
     }
-    const bool allow_wield = g != nullptr &&
-                             &player == &( player.world() != nullptr ? player.world() : &g->runtime() )->u();
+    const ccb::sim::WorldRuntime *const wr = player.world();
+    const bool allow_wield = wr != nullptr && wr->primary_avatar() != nullptr &&
+                             &player == &wr->u();
     for( item &entry : incoming.offered ) {
         if( entry.count_by_charges() ) {
             ccb::domains::character::i_add_or_fill( player,  entry, true, nullptr, nullptr,
@@ -356,7 +358,10 @@ int npc_trading::trading_price_for_order( Character const &buyer, Character cons
         quote_item.charges = count;
     }
 
-    trade_entry_t entry{ item_location{ map_cursor{ tripoint_bub_ms::zero },
+    const ccb::sim::WorldRuntime *const wr = buyer.world() != nullptr ? buyer.world() : seller.world();
+    map *const here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
+                      &wr->current_map() : nullptr;
+    trade_entry_t entry{ item_location{ map_cursor{ here, tripoint_bub_ms::zero },
                                    &quote_item },
                                    quote_item.count_by_charges() ? count : 1 };
     const int price = npc_trading::trading_price( buyer, seller, entry );
@@ -450,10 +455,12 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
     const trade_select_t &purchases, int service_cost, bool use_bank )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( player.world() ) );
+    const ccb::sim::WorldRuntime *const wr = player.world();
     if( &player == &trader || !player.getID().is_valid() ||
-        !( ( player.world() != nullptr && player.world()->controls() != nullptr ) ?
-           player.world()->controls()->controlled( player ) :
-           ( player.has_native_player_control() || ( g != nullptr && &player == &g->runtime().u() ) ) ) ||
+        !( ( wr != nullptr && wr->controls() != nullptr ) ?
+           wr->controls()->controlled( player ) :
+           ( player.has_native_player_control() ||
+             ( wr != nullptr && wr->primary_avatar() != nullptr && &player == &wr->u() ) ) ) ||
         player.is_dead_state() || trader.is_dead_state() || !merchant( trader ) ||
         !valid_selection( sales, purchases ) ||
         ( !trader.is_shopkeeper() && !npc_can_fit_items( trader, sales ) ) ) {
@@ -480,8 +487,7 @@ std::optional<npc_trading::trade_terms> npc_trading::quote_trade(
 
     int64_t balance = static_cast<int64_t>( account.owed ) - service_cost + *sale - *purchase;
     if( use_bank &&
-        options_manager::get_option<bool>( player.world() != nullptr ? player.world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "CAPITALISM" ) ) {
+        options_manager::get_option<bool>( wr != nullptr ? wr->options() : nullptr, "CAPITALISM" ) ) {
         const int64_t bank_change = std::min( -balance, static_cast<int64_t>( std::max( 0,
                                               player.identity().cash ) ) );
         if( !fits_trade_account( bank_change ) ||
@@ -547,7 +553,9 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
     //               np.volume_carried() - np.volume_capacity() );
     ccb::domains::character::drop_invalid_inventory( np );
 
-    avatar &player = np.world() != nullptr ? np.world()->u() : g->runtime().u();
+    ccb::sim::WorldRuntime *const wr = np.world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    avatar &player = wr->u();
     trade_run_result trade_result;
     ccb::sim::prompts::run_trade_ui( player, np, cost, deal, trade_result );
 
@@ -708,7 +716,7 @@ void collect_trade_map_items( map &here, const tripoint_bub_ms &target,
         return;
     }
     for( item &it : here.i_at( target ) ) {
-        item_location loc( map_cursor( target ), &it );
+        item_location loc( map_cursor( here, target ), &it );
         collect_trade_item_rec( owner, counterparty, loc, seen, out );
     }
 }
@@ -753,8 +761,9 @@ trade_item_locations npc_trading::get_trade_item_locations( Character &you, npc 
     trade_item_locations result;
     std::unordered_set<const item *> seen_you;
     std::unordered_set<const item *> seen_trader;
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     collect_trade_character_items( you, trader, seen_you, result.you );
     collect_trade_nearby_items( here, you, trader, 1, seen_you, result.you );
@@ -764,13 +773,14 @@ trade_item_locations npc_trading::get_trade_item_locations( Character &you, npc 
     }
     if( trader.is_shopkeeper() ) {
         add_fallback_zone( trader );
-        zone_manager &zmgr = ( *( you.world() != nullptr &&
-                                  you.world()->zones() != nullptr ? you.world()->zones() : g->runtime().zones() ) );
-        const std::unordered_set<tripoint_bub_ms> src =
-            zmgr.get_point_set_loot( trader.pos_abs(), pickup_range, trader.get_fac_id() );
-        for( const tripoint_bub_ms &pt : src ) {
-            collect_trade_map_items( here, pt, trader, you, seen_trader, result.trader );
-            collect_trade_vehicle_items( here, pt, trader, you, seen_trader, result.trader );
+        if( wr->zones() != nullptr ) {
+            zone_manager &zmgr = *wr->zones();
+            const std::unordered_set<tripoint_bub_ms> src =
+                zmgr.get_point_set_loot( trader.pos_abs(), pickup_range, trader.get_fac_id() );
+            for( const tripoint_bub_ms &pt : src ) {
+                collect_trade_map_items( here, pt, trader, you, seen_trader, result.trader );
+                collect_trade_vehicle_items( here, pt, trader, you, seen_trader, result.trader );
+            }
         }
     } else if( !trader.is_player_ally() ) {
         collect_trade_nearby_items( here, trader, you, 1, seen_trader, result.trader );

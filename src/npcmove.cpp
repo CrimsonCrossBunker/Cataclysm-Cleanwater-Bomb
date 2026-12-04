@@ -98,8 +98,9 @@ static bool dispose_armed_explosive( npc &who, item_location &held )
                 held->typeId().str(), 1 );
     static_cast<void>( drop_cmd );
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
     who.mod_moves( -100 );
@@ -313,8 +314,9 @@ static npc_action dispatch_npc_bt_decision( npc &who, npc_short_term_cache &ai_c
             who.goal = *who.assigned_camp;
             tripoint_abs_omt surface = who.pos_abs_omt();
             surface.z() = 0;
-            overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
-                                 *g->runtime().overmaps();
+            ccb::sim::WorldRuntime *const wr = who.world();
+            cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+            overmapbuffer &omb = *wr->overmaps();
             who.mind().omt_path = omb.get_travel_path(
                                       surface, *who.assigned_camp,
                                       overmap_path_params::for_npc() ).points;
@@ -525,9 +527,15 @@ static npc_action apply_npc_threat_plan(
     switch( threat.directive ) {
         case ccb::sim::creatures::NpcPlanDirective::escape_explosion:
             return npc_escape_explosion;
-        case ccb::sim::creatures::NpcPlanDirective::flee_vehicle_danger:
-            ai_cache.target = g->shared_from( player_character );
+        case ccb::sim::creatures::NpcPlanDirective::flee_vehicle_danger: {
+            ccb::sim::WorldRuntime *const wr = who.world();
+            if( wr != nullptr && wr->creatures() != nullptr ) {
+                ai_cache.target = wr->creatures()->shared_from( player_character );
+            } else {
+                ai_cache.target.reset();
+            }
             return who.method_of_fleeing();
+        }
         case ccb::sim::creatures::NpcPlanDirective::attack_adjacent_while_fleeing:
         case ccb::sim::creatures::NpcPlanDirective::attack_target:
             return who.method_of_attack();
@@ -562,10 +570,38 @@ static npc_action apply_npc_threat_plan(
     }
 }
 
+static bool handle_npc_field_escape( npc &who, const map &here, const bool dangerous_field_here,
+                                     ccb::sim::creatures::NpcPerceptionSnapshot &snap )
+{
+    if( ccb::sim::creatures::plan_npc_reflex_and_threat( snap ).directive !=
+        ccb::sim::creatures::NpcPlanDirective::escape_field_or_fire ) {
+        return false;
+    }
+    if( dangerous_field_here ) {
+        who.path.clear();
+    }
+    const tripoint_bub_ms escape_dir = who.good_escape_direction( dangerous_field_here );
+    if( escape_dir != who.pos_bub() ) {
+        const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
+                ccb::protocol::ActorRef::from_character( who.getID().get_value() ),
+        snap.self_pos, {
+            here.get_abs( escape_dir ).x(), here.get_abs( escape_dir ).y(),
+                here.get_abs( escape_dir ).z()
+        } );
+        static_cast<void>( move_cmd );
+        who.move_to( escape_dir );
+        return true;
+    }
+    snap.standing_in_dangerous_field = false;
+    snap.has_fire_bad_effect = false;
+    return false;
+}
+
 void npc::move()
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     if( attitude == NPCATT_FLEE ) {
         set_attitude( NPCATT_FLEE_TEMP );
     } else if( attitude == NPCATT_FLEE_TEMP && !has_effect( effect_npc_flee_player ) ) {
@@ -623,7 +659,8 @@ void npc::move()
                    ai_cache.danger, *confident_range_cache );
     debug_log_npc_needs_bt( *this );
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    cata_assert( wr->primary_character() != nullptr );
+    Character &player_character = wr->player();
     const Character *leader = is_walking_with() ? follower_leader() : &player_character;
     if( !is_enemy() && guaranteed_hostile() && sees( here, player_character ) ) {
         if( is_player_ally() ) {
@@ -650,24 +687,8 @@ void npc::move()
     ccb::sim::creatures::NpcPerceptionSnapshot snap =
         build_npc_threat_snapshot( *this, ai_cache, target, player_character, dangerous_field_here );
 
-    if( ccb::sim::creatures::plan_npc_reflex_and_threat( snap ).directive ==
-        ccb::sim::creatures::NpcPlanDirective::escape_field_or_fire ) {
-        if( dangerous_field_here ) {
-            path.clear();
-        }
-        const tripoint_bub_ms escape_dir = good_escape_direction( dangerous_field_here );
-        if( escape_dir != pos_bub() ) {
-            const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
-                        ccb::protocol::ActorRef::from_character( getID().get_value() ),
-                        snap.self_pos,
-                        { here.get_abs( escape_dir ).x(), here.get_abs( escape_dir ).y(),
-                          here.get_abs( escape_dir ).z() } );
-            static_cast<void>( move_cmd );
-            move_to( escape_dir );
-            return;
-        }
-        snap.standing_in_dangerous_field = false;
-        snap.has_fire_bad_effect = false;
+    if( handle_npc_field_escape( *this, here, dangerous_field_here, snap ) ) {
+        return;
     }
 
     npc_action action = apply_npc_threat_plan( *this, ai_cache, snap, target, player_character );

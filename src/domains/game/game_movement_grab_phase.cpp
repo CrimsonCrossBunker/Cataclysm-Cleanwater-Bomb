@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 
 #include <algorithm>
 #include <cmath>
@@ -729,28 +730,48 @@ bool dispatch_grabbed_move( Character &who, const tripoint_rel_ms &dp, const boo
 
 bool phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp )
 {
-    return g->phasing_move( who, dest_loc, via_ramp );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        return ccb::domains::game::phasing_move( *world, who, dest_loc, via_ramp );
+    }
+    return false;
 }
 
 bool phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc,
                            const int phase_distance )
 {
-    return g->phasing_move_enchant( who, dest_loc, phase_distance );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        if( game *const host = world->legacy_host_game() ) {
+            // WAVE2-WORLD-OPS
+            return host->phasing_move_enchant( who, dest_loc, phase_distance );
+        }
+    }
+    return false;
 }
 
 point_rel_sm place_character( Character &who, const tripoint_bub_ms &dest_loc )
 {
-    return g->place_character( who, dest_loc );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        return ccb::domains::game::place_character( *world, who, dest_loc );
+    }
+    return point_rel_sm::zero;
 }
 
-bool vertical_shift( const int dest_z )
+bool vertical_shift( ccb::sim::WorldRuntime &wr, const int dest_z )
 {
-    return g->vertical_shift( dest_z );
+    return ccb::domains::game::vertical_shift( wr, dest_z );
 }
 
 void update_map( Character &who, const bool z_level_changed )
 {
-    g->update_map( who, z_level_changed );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        ccb::domains::game::update_map( *world, who, z_level_changed );
+    }
+}
+
+// WAVE2-CROSS-SHARD
+bool vertical_shift( const int dest_z )
+{
+    return g != nullptr ? vertical_shift( g->runtime(), dest_z ) : false;
 }
 
 } // namespace ccb::internal::game_split

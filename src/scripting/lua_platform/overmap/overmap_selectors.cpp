@@ -28,7 +28,6 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -684,6 +683,7 @@ bool matches_any(
 }
 
 bool matches_filters(
+    const ccb::sim::WorldRuntime *world,
     const oter_id &terrain,
     const tripoint_abs_omt &position,
     const om_vision_level vision,
@@ -700,7 +700,7 @@ bool matches_filters(
         return false;
     }
     if( options.special ) {
-        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
         if( omb == nullptr || !omb->check_overmap_special_type_existing(
                 overmap_special_id( *options.special ), position ) ) {
             return false;

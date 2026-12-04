@@ -3,6 +3,7 @@
 #include "activity_actor_definitions.h"
 
 #include <cmath>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "activity_liquid_handling.h"
@@ -41,10 +42,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -287,16 +288,16 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
     }
 }
 
-std::string build_construction_activity_actor::get_progress_message( const player_activity & )
-const
+std::string build_construction_activity_actor::get_progress_message( const player_activity &,
+        const Character &who ) const
 {
     if( view_only ) {
         return view_progress;
     }
-    map &here = g->runtime().current_map();
+    map &here = target_map( who );
 
-    partial_con *pc =
-        ccb::domains::maps::partial_con_at( here,  here.get_bub( construction_location ) );
+    const partial_con *pc =
+        ccb::domains::maps::partial_con_at( here, here.get_bub( construction_location ) );
     if( pc ) {
         int counter = std::min( pc->counter, 10000000 );
         const int percentage = counter / 100000;
@@ -304,6 +305,12 @@ const
         return string_format( "%d%%", percentage );
     }
     return "";
+}
+
+std::string build_construction_activity_actor::get_progress_message(
+    const player_activity &act ) const // WAVE2-CROSS-SHARD
+{
+    return get_progress_message( act, g->runtime().player() ); // WAVE2-CROSS-SHARD
 }
 
 void build_construction_activity_actor::serialize( JsonOut &jsout ) const
@@ -394,7 +401,7 @@ void pickaxe_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
-    sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( pos ) );
+    sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
     // each turn is too much
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
@@ -408,7 +415,7 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
-    sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( pos ) );
+    sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
     // each turn is too much
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
@@ -480,8 +487,8 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
     if( !who.mind().backlog.empty() && who.mind().backlog.front().id() == ACT_MULTIPLE_MINE ) {
         for( item &elem : here.i_at( pos ) ) {
             activity_helpers::mark_activity_item( elem, who );
-            who.inventory_state().may_activity_occupancy_after_end_items_loc.emplace_back( map_cursor{ here.get_abs( pos ) },
-                    &elem );
+            who.inventory_state().may_activity_occupancy_after_end_items_loc.emplace_back(
+                map_cursor{ here, here.get_abs( pos ) }, &elem );
         }
     }
 }
@@ -576,13 +583,13 @@ void build_construction_activity_actor::handle_host_operation(
 }
 
 void build_construction_activity_actor::write_host_status(
-    Character &/*who*/, const player_activity &act,
+    Character &who, const player_activity &act,
     bool /*active*/, bool /*needs_placement*/, JsonOut &out ) const
 {
     if( !server_owned || view_only ) {
         return;
     }
-    out.member( "construction_progress", get_progress_message( act ) );
+    out.member( "construction_progress", get_progress_message( act, who ) );
     out.member( "construction_decision", waiting_for() );
     out.member( "construction_prompt", choice_prompt() );
     out.member( "construction_text", choice_is_text() );

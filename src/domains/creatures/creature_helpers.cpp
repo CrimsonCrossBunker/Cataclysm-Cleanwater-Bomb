@@ -4,7 +4,6 @@
 
 #include "character.h"
 #include "creature.h"
-#include "game.h"
 #include "map.h"
 #include "monster.h"
 #include "mtype.h"
@@ -55,8 +54,11 @@ Character *mounted_rider_hit_redirect( Creature &target )
 
 void notify_pyromania_fire_seen( const map &here, const Creature &target )
 {
-    Character &player_character = here.world() != nullptr ? here.world()->player() :
-                                  ( target.world() != nullptr ? target.world()->player() : g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : target.world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return;
+    }
+    Character &player_character = rt->player();
     if( ccb::domains::character::has_unfulfilled_pyromania( player_character ) ) {
         ccb::domains::character::fulfill_pyromania_sees( player_character,  here, target );
     }

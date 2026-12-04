@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -355,9 +356,9 @@ void outfit::activate_combat_items( npc &guy )
                 continue;
             }
             if( transform != nullptr ) {
-                map &here = ( guy.world() != nullptr &&
-                              guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
-                            g->runtime().current_map();
+                const ccb::sim::WorldRuntime *const rt = guy.world();
+                cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+                map &here = rt->current_map();
                 if( transform->can_use( guy, candidate, &here, tripoint_bub_ms::zero ).success() ) {
                     transform->use( &guy, candidate, &here, tripoint_bub_ms::zero );
                     guy.add_msg_if_npc( _( "<npcname> activates their %s." ), candidate.display_name() );
@@ -379,9 +380,9 @@ void outfit::deactivate_combat_items( npc &guy )
             candidate.active ) {
             const iuse_actor *transform = candidate.type->get_use( "transform" )->get_actor_ptr();
             if( transform != nullptr ) {
-                map &here = ( guy.world() != nullptr &&
-                              guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
-                            g->runtime().current_map();
+                const ccb::sim::WorldRuntime *const rt = guy.world();
+                cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+                map &here = rt->current_map();
                 if( transform->can_use( guy, candidate, &here, tripoint_bub_ms::zero ).success() ) {
                     transform->use( &guy, candidate, &here, tripoint_bub_ms::zero );
                     guy.add_msg_if_npc( _( "<npcname> deactivates their %s." ), candidate.display_name() );
@@ -493,9 +494,9 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
         return true;    // If we're *really* sure that our aim is dead-on
     }
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     std::vector<tripoint_bub_ms> trajectory = ccb::domains::maps::find_clear_path( here,  pos_bub(), tar );
 
     units::angle target_angle = coord_to_angle( pos_bub(), tar );
@@ -535,9 +536,9 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
 
 bool npc::enough_time_to_reload( const item &gun ) const
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    const map &here = rt->current_map();
 
     const std::optional<ammotype> at = ccb::domains::items::ammotype_of( gun.ammo_default() );
     int rltime = ccb::domains::character::item_reload_cost( *this,  gun, item( gun.ammo_default() ),
@@ -593,9 +594,9 @@ void npc::aim( const Target_attributes &target_attributes )
 
 void npc::do_reload( const item_location &it )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr );
+    const map &here = rt->current_map();
 
     if( !it ) {
         debugmsg( "do_reload failed: %s tried to reload a none", identity_.name );
@@ -628,12 +629,11 @@ void npc::do_reload( const item_location &it )
     mod_moves( -reload_time );
     body_state_.recoil = MAX_RECOIL;
 
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
+    viewer &player_view = *rt->player_view();
     if( player_view.sees( here, *this ) ) {
         ccb::sim::messages::push( here.world(),  _( "%1$s reloads their %2$s." ), get_name(), it->tname() );
-        sfx::play_variant_sound( "reload", it->typeId().str(), sfx::get_heard_volume( pos_bub() ),
-                                 sfx::get_heard_angle( pos_bub() ) );
+        sfx::play_variant_sound( "reload", it->typeId().str(), sfx::get_heard_volume( rt, pos_bub() ),
+                                 sfx::get_heard_angle( rt, pos_bub() ) );
     }
 
     invalidate_range_cache();

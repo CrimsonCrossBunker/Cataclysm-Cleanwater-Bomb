@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
+#include "init.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -28,8 +31,9 @@ bool npc::wants_to_sell( const item_location &it ) const
 
 ret_val<void> npc::wants_to_sell( const item_location &it, int at_price ) const
 {
-    return wants_to_sell( it, at_price, world() != nullptr ? world()->player() :
-                          g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    return wants_to_sell( it, at_price, rt->player() );
 }
 
 ret_val<void> npc::wants_to_sell( const item_location &it, const int at_price,
@@ -69,8 +73,9 @@ bool npc::wants_to_buy( const item &it ) const
 
 ret_val<void> npc::wants_to_buy( const item &it, int at_price ) const
 {
-    return wants_to_buy( it, at_price, world() != nullptr ? world()->player() :
-                         g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    return wants_to_buy( it, at_price, rt->player() );
 }
 
 ret_val<void> npc::wants_to_buy( const item &it, const int at_price,
@@ -255,8 +260,10 @@ void npc::shop_restock()
         }
 
         // This removes some items according to item spawn scaling factor
-        const float spawn_rate = options_manager::get_option<float>( world() != nullptr ? world()->options()
-            : ( g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_SPAWNRATE" );
+        const options_manager *const opts = world() != nullptr && world()->options() != nullptr ?
+                                            world()->options() :
+                                            DynamicDataLoader::get_instance().options();
+        const float spawn_rate = options_manager::get_option<float>( opts, "ITEM_SPAWNRATE" );
         if( spawn_rate < 1 ) {
             ret.remove_if( [this, spawn_rate]( auto & ) {
                 return !( rng_float( world(),  0, 1 ) < spawn_rate );
@@ -292,8 +299,10 @@ npc &npc::get_trade_delegate()
     if( !has_trait( trait_INTERCOM_OPERATOR ) ) {
         return *this;
     }
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
     const faction_id fac = get_fac_id();
-    for( npc *guy : g->get_npcs_if( [&fac]( const npc & n ) {
+    for( npc *guy : rt->creatures()->get_npcs_if( [&fac]( const npc & n ) {
     return n.has_trait( trait_TRADE_BACKEND ) &&
                n.get_fac_id() == fac;
     } ) ) {
@@ -307,8 +316,10 @@ const npc &npc::get_trade_delegate() const
     if( !has_trait( trait_INTERCOM_OPERATOR ) ) {
         return *this;
     }
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
     const faction_id fac = get_fac_id();
-    for( const npc *guy : g->get_npcs_if( [&fac]( const npc & n ) {
+    for( const npc *guy : rt->creatures()->get_npcs_if( [&fac]( const npc & n ) {
     return n.has_trait( trait_TRADE_BACKEND ) &&
                n.get_fac_id() == fac;
     } ) ) {

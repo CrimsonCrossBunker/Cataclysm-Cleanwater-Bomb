@@ -495,6 +495,13 @@ int ccb::domains::items::min_cycle_recoil( const item &item_self )
 
 int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo, bool with_scaling )
 {
+    return ccb::domains::items::gun_dispersion( item_self,
+            g != nullptr ? &g->runtime() : nullptr, with_ammo, with_scaling ); // WAVE2-CROSS-SHARD
+}
+
+int ccb::domains::items::gun_dispersion( const item &item_self,
+        const ccb::sim::WorldRuntime *world, bool with_ammo, bool with_scaling )
+{
     if( !item_self.is_gun() ) {
         return 0;
     }
@@ -502,7 +509,7 @@ int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo,
     for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
         dispersion_sum += mod->type->gunmod->dispersion;
     }
-    int dispPerDamage = options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() :
+    int dispPerDamage = options_manager::get_option<int>( ( world != nullptr ? world->options() :
         nullptr ),  "DISPERSION_PER_GUN_DAMAGE" );
     dispersion_sum += item_self.damage_level() * dispPerDamage;
     dispersion_sum = std::max( dispersion_sum, 0 );
@@ -517,7 +524,7 @@ int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo,
     // Dividing dispersion by 15 temporarily as a gross adjustment,
     // will bake that adjustment into individual gun definitions in the future.
     // Absolute minimum gun dispersion is 1.
-    double divider = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
+    double divider = options_manager::get_option<float>( ( world != nullptr ? world->options() :
         nullptr ),  "GUN_DISPERSION_DIVIDER" );
     dispersion_sum = std::max( static_cast<int>( std::round( dispersion_sum / divider ) ), 1 );
 
@@ -704,7 +711,7 @@ int ccb::domains::items::gun_range( const item &item_self,  const Character *p )
 
     // Reduce bow range until player has twice minimum required strength
     if( item_self.has_flag( flag_STR_DRAW ) ) {
-        ret += std::max( 0.0, ( p->get_str() - ccb::domains::items::get_min_str( item_self ) ) * 0.5 );
+        ret += std::max( 0.0, ( p->get_str() - ccb::domains::items::get_min_str( item_self, *p ) ) * 0.5 );
     }
 
     ret = p->enchantment_cache->modify_value( enchant_vals::mod::RANGE, ret );

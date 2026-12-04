@@ -25,8 +25,8 @@ extern "C" {
 #include "calendar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
+#include "creature_tracker.h"
 #include "dialogue_helpers.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -311,19 +311,26 @@ sol::table cancel_reserved_instance(
         } );
     }
 
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->missions() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable",
+            "Mission store is unavailable without an active world"
+        } );
+    }
     npc *provider = nullptr;
     std::vector<mission *> available_after;
     std::vector<mission *> assigned_after;
     bool clear_selected = false;
     const character_id provider_id = entry->get_npc_id();
     if( provider_id.is_valid() ) {
-        if( g == nullptr ) {
+        if( world->creatures() == nullptr ) {
             return make_game_error_result( state, {
                 "unavailable",
                 "The NPC mission owner cannot be resolved without an active game"
             } );
         }
-        provider = g->find_npc( provider_id );
+        provider = world->creatures()->find_npc( provider_id );
         if( provider != nullptr ) {
             try {
                 available_after = provider->chatbin.missions;
@@ -345,7 +352,7 @@ sol::table cancel_reserved_instance(
     }
 
     const bool removed =
-        ( *g->runtime().missions() ).remove_unassigned( token.uid() );
+        world->missions()->remove_unassigned( token.uid() );
     if( removed && provider != nullptr ) {
         provider->chatbin.missions.swap( available_after );
         provider->chatbin.missions_assigned.swap( assigned_after );
@@ -394,10 +401,12 @@ sol::table abandon_instance(
                             runtime_generation,
                             world_generation );
     owner->remove_active_mission( *entry );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
     sol::table value = state.create_table();
     value["abandoned"] = std::move( before );
     value["removed"] =
-        ( *g->runtime().missions() ).find( token.uid(), true ) == nullptr;
+        world == nullptr || world->missions() == nullptr ||
+        world->missions()->find( token.uid(), true ) == nullptr;
     return make_game_value_result(
                state,
                sol::make_object( state, std::move( value ) ) );
@@ -631,8 +640,9 @@ mission *resolve_mission(
 {
     error = mission_token_error(
                 token, runtime_generation, world_generation );
-    return error ? nullptr :
-           ( *g->runtime().missions() ).find( token.uid(), true );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    return error || world == nullptr || world->missions() == nullptr ? nullptr :
+           world->missions()->find( token.uid(), true );
 }
 
 mission_token::mission_token(

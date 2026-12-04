@@ -3,7 +3,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
 
@@ -26,8 +25,8 @@ void map::set_transparency_cache_dirty( const tripoint_bub_ms &p, bool field )
         const tripoint_bub_sm smp = coords::project_to<coords::sm>( p );
         get_cache( smp.z() ).transparency_cache_dirty.set( smp.x() * MAPSIZE + smp.y() );
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  smp.z() );
-        if( !field ) {
-            ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).invalidate_reachability_cache();
+        if( !field && world() != nullptr && world()->creatures() != nullptr ) {
+            world()->creatures()->invalidate_reachability_cache();
         }
     }
 }
@@ -145,13 +144,16 @@ void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const
 
 void ccb::domains::maps::memory_clear_vehicle_points( const map &map_self,  const vehicle &veh )
 {
-    avatar &player_character = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    avatar *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    if( player_character == nullptr ) {
+        return;
+    }
     for( const tripoint_abs_ms &p : veh.get_points() ) {
         if( !map_self.inbounds( p ) ) {
             continue;
         }
         ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( p ), true );
-        player_character.memorize_clear_decoration( p, "vp_" );
+        player_character->memorize_clear_decoration( p, "vp_" );
     }
 }
 
@@ -329,16 +331,18 @@ void ccb::domains::maps::build_obstacle_cache( map &map_self,
         }
     }
     // Iterate over creatures and set them to block their squares relative to their size.
-    for( Creature &critter : g->all_creatures() ) {
-        const tripoint_bub_ms loc = critter.pos_bub( map_self );
-        if( loc.z() != start.z() || !map_self.inbounds( loc ) ) {
-            continue;
+    if( creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr ) {
+        for( Creature &critter : creatures->all_creatures() ) {
+            const tripoint_bub_ms loc = critter.pos_bub( map_self );
+            if( loc.z() != start.z() || !map_self.inbounds( loc ) ) {
+                continue;
+            }
+            // TODO: scale this with expected creature "thickness".
+            obstacle_cache[loc.x()][loc.y()].velocity = 1.2f;
+            // ranged_target_size is "proportion of square that is blocked", and density needs to be
+            // "transmissivity of square", so we need the reciprocal.
+            obstacle_cache[loc.x()][loc.y()].density = 1.0 - critter.ranged_target_size();
         }
-        // TODO: scale this with expected creature "thickness".
-        obstacle_cache[loc.x()][loc.y()].velocity = 1.2f;
-        // ranged_target_size is "proportion of square that is blocked", and density needs to be
-        // "transmissivity of square", so we need the reciprocal.
-        obstacle_cache[loc.x()][loc.y()].density = 1.0 - critter.ranged_target_size();
     }
 }
 
@@ -515,14 +519,20 @@ void ccb::domains::maps::build_map_cache( map &map_self,  const int zlev, bool s
         map_self.cache_state().skew_vision_cache.clear();
         map_self.cache_state().skew_vision_wo_fields_cache.clear();
     }
-    avatar &u = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    if( map_self.world() == nullptr || map_self.world()->primary_avatar() == nullptr ||
+        map_self.world()->primary_character() == nullptr ) {
+        if( !skip_lightmap ) {
+            ccb::domains::maps::generate_lightmap( map_self, zlev );
+        }
+        return;
+    }
+    avatar &u = map_self.world()->u();
     Character::moncam_cache_t mcache = ccb::domains::character::get_active_moncams( u );
     Character::moncam_cache_t diff;
     std::set_symmetric_difference( u.body_state().moncam_cache.begin(), u.body_state().moncam_cache.end(), mcache.begin(),
                                    mcache.end(), std::inserter( diff, diff.end() ) );
     camera_cache_dirty |= !diff.empty();
-    const Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                        g->runtime().player();
+    const Character &player_character = map_self.world()->player();
     const tripoint_abs_ms p = map_self.get_abs( ccb::domains::maps::observer_position( map_self,
         player_character ) );
     int const sr = u.unimpaired_range();
@@ -569,8 +579,10 @@ void ccb::domains::maps::build_map_cache( map &map_self,  const int zlev, bool s
         };
 
         record_light( player_character );
-        for( const npc &guy : g->all_npcs() ) {
-            record_light( guy );
+        if( creature_tracker *const creatures = map_self.world()->creatures() ) {
+            for( const npc &guy : creatures->all_npcs() ) {
+                record_light( guy );
+            }
         }
         if( map_self.cache_state().current_char_lights != map_self.cache_state().cached_char_lights ) {
             for( const ccb::domains::maps::MapCacheState::char_light_state &s : map_self.cache_state().cached_char_lights ) {

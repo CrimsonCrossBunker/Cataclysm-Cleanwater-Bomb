@@ -352,11 +352,12 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
 
     // Weather stuff, only for z-levels >= 0
     // TODO: Have it wash cars from blood?
-    if( !veh_self.funnels.empty() || !veh_self.solar_panels.empty() || !veh_self.wind_turbines.empty() || !veh_self.water_wheels.empty() ) {
+    if( ( !veh_self.funnels.empty() || !veh_self.solar_panels.empty() ||
+          !veh_self.wind_turbines.empty() || !veh_self.water_wheels.empty() ) &&
+        veh_self.world() != nullptr && veh_self.world()->weather() != nullptr ) {
         // Get one weather data set per vehicle, they don't differ much across vehicle area
-        const weather_sum accum_weather = sum_conditions( *( veh_self.world() != nullptr ? veh_self.world()
-            : &g->runtime() )->weather(), update_from, update_to,
-            veh_self.pos_abs() );
+        const weather_sum accum_weather = sum_conditions( *veh_self.world()->weather(),
+            update_from, update_to, veh_self.pos_abs() );
         // make some reference objects to use to check for reload
         const item water( itype_water );
         const item water_clean( itype_water_clean );
@@ -365,7 +366,7 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
             const vehicle_part &pt = veh_self.parts[idx];
 
             // we need an unbroken funnel mounted on the exterior of the vehicle
-            if( pt.is_unavailable() || !is_sm_tile_outside( veh_self.abs_part_pos( pt ) ) ) {
+            if( pt.is_unavailable() || !is_sm_tile_outside( veh_self.world(), veh_self.abs_part_pos( pt ) ) ) {
                 continue;
             }
 
@@ -406,7 +407,9 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
             for( const int p : veh_self.solar_panels ) {
                 const vehicle_part &vp = veh_self.parts[p];
                 const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-                if( vp.is_unavailable() || !is_sm_tile_outside( here.get_abs( pos ) ) ) {
+                if( vp.is_unavailable() ||
+                    !is_sm_tile_outside( here.world() != nullptr ? here.world() : veh_self.world(),
+                                         here.get_abs( pos ) ) ) {
                     continue;
                 }
                 epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
@@ -472,14 +475,17 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
     veh_self.last_update = now;
 
     int total_energy = 0;
-    const weather_sum accum_weather = sum_conditions( *( veh_self.world() != nullptr ? veh_self.world()
-        : &g->runtime() )->weather(), update_from, now, veh_self.pos_abs() );
+    if( veh_self.world() == nullptr || veh_self.world()->weather() == nullptr ) {
+        return total_energy;
+    }
+    const weather_sum accum_weather = sum_conditions( *veh_self.world()->weather(), update_from, now,
+        veh_self.pos_abs() );
 
     if( !veh_self.solar_panels.empty() ) {
         units::power epower = 0_W;
         for( const int p : veh_self.solar_panels ) {
             const vehicle_part &vp = veh_self.parts[p];
-            if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.abs_part_pos( vp ) ) ) {
+            if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.world(), veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
             epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );
@@ -494,17 +500,15 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
         }
     }
 
-    if( !veh_self.wind_turbines.empty() ) {
+    if( !veh_self.wind_turbines.empty() && veh_self.world()->overmaps() != nullptr ) {
         // Same TODO as update_time: uses current wind, not weather backfill
-        overmapbuffer &omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
-                             *veh_self.world()->overmaps() : *g->runtime().overmaps();
+        overmapbuffer &omb = *veh_self.world()->overmaps();
         const oter_id &cur_om_ter = omb.ter( veh_self.pos_abs_omt() );
-        weather_manager &weather = ( *( veh_self.world() != nullptr &&
-                                        veh_self.world()->weather() != nullptr ? veh_self.world()->weather() : g->runtime().weather() ) );
+        weather_manager &weather = *veh_self.world()->weather();
         units::power epower = 0_W;
         for( const int p : veh_self.wind_turbines ) {
             const vehicle_part &vp = veh_self.parts[p];
-            if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.abs_part_pos( vp ) ) ) {
+            if( vp.is_unavailable() || !is_sm_tile_outside( veh_self.world(), veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
             int windpower = get_local_windpower( weather.windspeed, cur_om_ter,
@@ -527,7 +531,7 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
         units::power epower = 0_W;
         for( const int p : veh_self.water_wheels ) {
             const vehicle_part &vp = veh_self.parts[p];
-            if( vp.is_unavailable() || !is_sm_tile_over_water( veh_self.abs_part_pos( vp ) ) ) {
+            if( vp.is_unavailable() || !is_sm_tile_over_water( veh_self.world(), veh_self.abs_part_pos( vp ) ) ) {
                 continue;
             }
             epower += ccb::domains::vehicles::power_grid::part_epower( veh_self,  vp );

@@ -211,8 +211,7 @@ class vehicle_heating_activity_actor : public activity_actor
             act.moves_total = act.moves_left = duration;
         }
         std::optional<heating_plan> resolve( Character &who ) const {
-            map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                        who.world()->current_map() : g->runtime().current_map();
+            map &here = who.active_map();
             vehicle *target = vehicle::find_vehicle_by_uid( here, vehicle_id );
             auto plan = target ? plan_heating( who, here, *target, position, selection, false ) : std::nullopt;
             if( !plan || plan->cost != energy || plan->fuel != fuel ) {
@@ -224,8 +223,7 @@ class vehicle_heating_activity_actor : public activity_actor
             if( heated ) {
                 act.moves_left = 1;
                 who.set_moves( 0 );
-                if( g != nullptr &&
-                    &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+                if( who.world() != nullptr && &who == &who.world()->u() &&
                     !cata_mp::is_client_mode() ) {
                     local_liquids( who );
                 }
@@ -244,8 +242,7 @@ class vehicle_heating_activity_actor : public activity_actor
                 act.set_to_null();
                 return;
             }
-            map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                        who.world()->current_map() : g->runtime().current_map();
+            map &here = who.active_map();
             vehicle *target = vehicle::find_vehicle_by_uid( here, vehicle_id );
             if( fuel->ammo->type == ammotype( "battery" ) ) {
                 ccb::domains::vehicles::power_grid::discharge_battery( *(target),  here, energy );
@@ -295,8 +292,7 @@ class vehicle_heating_activity_actor : public activity_actor
             }
             if( pending.empty() ) {
                 act.set_to_null();
-            } else if( g != nullptr &&
-                       &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+            } else if( who.world() != nullptr && &who == &who.world()->u() &&
                        !cata_mp::is_client_mode() ) {
                 local_liquids( who );
             }
@@ -326,8 +322,7 @@ class vehicle_heating_activity_actor : public activity_actor
         void canceled( player_activity &, Character &who ) override {
             std::vector<item> remaining;
             remaining.swap( pending );
-            map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                        who.world()->current_map() : g->runtime().current_map();
+            map &here = who.active_map();
             for( const item &liquid : remaining ) {
                 here.add_item_or_charges( who.pos_bub(), liquid );
             }
@@ -468,8 +463,7 @@ static std::optional<vehicle_control_selection> select_mounted_heating( Characte
         const item &tool,
         const tripoint_bub_ms &position, const std::string &method )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.active_map();
     const optional_vpart_position vp = here.veh_at( position );
     if( !vp ) {
         return std::nullopt;
@@ -525,8 +519,7 @@ bool query_mounted_heating( Character &who, const item &tool,
                             const tripoint_bub_ms &position, const std::string &method )
 {
     const auto choice = select_mounted_heating( who, tool, position, method );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.active_map();
     return choice && ( cata_mp::client_vehicle_control( *choice ) ||
                        execute_vehicle_control( who, here, *choice ) );
 }
@@ -634,8 +627,7 @@ bool apply_vehicle_heating_liquid( Character &who, const unload_liquid_choice &c
                                   who.mind().activity.actor->finish_heating_liquid( liquid, queue_empty );
     if( !handled_by_actor ) {
         if( liquid.charges > 0 ) {
-            map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                        who.world()->current_map() : g->runtime().current_map();
+            map &here = who.active_map();
             here.add_item_or_charges( fallback, liquid );
         }
     } else if( queue_empty ) {

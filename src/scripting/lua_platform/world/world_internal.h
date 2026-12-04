@@ -49,7 +49,6 @@ extern "C" {
 #include "creature_tracker.h"
 #include "field.h"
 #include "field_type.h"
-#include "game.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_group.h"
@@ -68,6 +67,7 @@ extern "C" {
 #include "ret_val.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "submap.h"
 #include "timed_event.h"
 #include "trap.h"
@@ -285,22 +285,31 @@ tripoint_abs_omt require_absolute_omt(
     const script_tripoint_coord &position,
     std::string_view api_name );
 script_tripoint_coord world_to_absolute(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position );
 script_tripoint_coord world_to_bubble(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position );
 bool world_has_line_of_sight(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &first,
     const script_tripoint_coord &second,
     const sol::optional<int> &requested_range,
     const sol::optional<bool> &requested_with_fields );
 bool world_tile_has_flag(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &layer, const std::string &flag );
-int world_light_level( const script_tripoint_coord &position );
+int world_light_level(
+    ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &position );
 int world_field_strength(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const script_game_id &requested_field );
-sol::table world_bounds( sol::this_state lua );
+sol::table world_bounds(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world );
 
 // Snapshots and region queries (world_snapshots.cpp)
 game_handle make_map_item_handle(
@@ -340,6 +349,7 @@ sol::table world_vehicles(
 // Location search (world_location_search.cpp)
 sol::table find_world_location(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &requested_origin,
     const sol::optional<sol::table> &requested_selector,
     const sol::optional<sol::table> &requested_options );
@@ -350,11 +360,13 @@ std::vector<flag_id> read_world_spawn_flags(
     std::string_view api_name );
 sol::table transform_line(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &first_position,
     const script_tripoint_coord &second_position,
     const script_game_id &requested_transform );
 sol::table emit_field_at(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested_emission,
     const sol::optional<double> &requested_chance );
@@ -390,24 +402,29 @@ sol::table remove_item(
 
 // Timed events, OMT revert/copy, radius transforms (world_events_transform.cpp)
 sol::table transform_world_radius(
-    sol::this_state lua, const script_tripoint_coord &position,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &position,
     int radius, const script_game_id &requested_transform,
     const sol::optional<sol::table> &requested_options );
 sol::table schedule_world_location_revert(
-    sol::this_state lua, const script_tripoint_coord &position,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &position,
     const script_time_duration &requested_delay,
     const sol::object &requested_key );
 sol::table schedule_world_location_copy(
-    sol::this_state lua, const script_tripoint_coord &source_position,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &source_position,
     const script_tripoint_coord &destination_position,
     const script_time_duration &requested_delay,
     const sol::object &requested_key );
 sol::table override_world_place_name(
-    sol::this_state lua, const std::string &name,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const std::string &name,
     const script_time_duration &requested_duration,
     const sol::optional<std::string> &requested_key );
 sol::table reschedule_world_events(
-    sol::this_state lua, const std::string &key,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const std::string &key,
     const script_time_duration &requested_delay );
 
 // Map tile parsing and mutations (world_map_parse.cpp, world_map_mutate.cpp)

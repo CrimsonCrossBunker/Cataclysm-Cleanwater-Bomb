@@ -75,6 +75,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
+    // WAVE2-CROSS-SHARD
     return g->runtime().current_map();
 }
 } // namespace
@@ -132,8 +133,9 @@ void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_m
         choice.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
                                here, { examp.x(), examp.y(), examp.z() }, part.obj(), 0.0 );
     }
+    const ccb::sim::WorldRuntime *const wr = you.world();
     if( still_there() &&
-        ( &you != &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ||
+        ( wr == nullptr || &you != &wr->u() ||
           !cata_mp::client_appliance_conversion( choice ) ) ) {
         execute( you, here, choice );
     }
@@ -152,9 +154,11 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
         return false;
     }
     const tripoint_bub_ms tile = here.get_bub( position );
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
     if( !here.has_loaded_submap( tile ) || here.veh_at( tile ) ||
-        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( position,
-                true ) || !choice.target.matches( here ) ) {
+        ( wr != nullptr && wr->creatures() != nullptr &&
+          wr->creatures()->creature_at( position, true ) ) ||
+        !choice.target.matches( here ) ) {
         return false;
     }
     const iexamine_actor *examined = here.has_furn( tile ) ?
@@ -298,6 +302,7 @@ bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
 {
     bool open = true;
 
+    // WAVE2-CROSS-SHARD
     map &here = g->runtime().current_map();
     if( map_regen ) {
         tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
@@ -307,7 +312,9 @@ bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
             debugmsg( "Failed to apply magen function %s, collision with %s", mapgen_id.str(),
                       has_colliding_vehicle.str() );
         }
-        set_queued_points( here.world() != nullptr ? *here.world() : g->runtime() );
+        if( here.world() != nullptr ) {
+            set_queued_points( *here.world() );
+        }
         here.set_seen_cache_dirty( examp );
         here.set_transparency_cache_dirty( examp.z() );
     } else {
@@ -344,16 +351,20 @@ void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &exam
             "iexamine_actors::cardreader", _( query_msg ) ) ) {
         you.mod_moves( -to_moves<int>( 1_seconds ) );
         open = apply( examp );
-        for( monster &critter : g->all_monsters() ) {
-            if( !despawn_monsters ) {
-                break;
+        ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : here.world();
+        if( despawn_monsters && wr != nullptr && wr->creatures() != nullptr ) {
+            std::vector<monster *> to_remove;
+            for( monster &critter : wr->creatures()->all_monsters() ) {
+                // Check 1) same overmap coords, 2) turret, 3) hostile
+                if( coords::project_to<coords::omt>( here.get_abs( critter.pos_bub() ) ) ==
+                    coords::project_to<coords::omt>( here.get_abs( examp ) ) &&
+                    critter.has_flag( mon_flag_ID_CARD_DESPAWN ) &&
+                    critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
+                    to_remove.push_back( &critter );
+                }
             }
-            // Check 1) same overmap coords, 2) turret, 3) hostile
-            if( coords::project_to<coords::omt>( here.get_abs( critter.pos_bub() ) ) ==
-                coords::project_to<coords::omt>( here.get_abs( examp ) ) &&
-                critter.has_flag( mon_flag_ID_CARD_DESPAWN ) &&
-                critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
-                g->remove_zombie( critter );
+            for( monster *critter : to_remove ) {
+                wr->creatures()->remove( *critter );
             }
         }
         if( open ) {
@@ -539,19 +550,21 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
     target_abs_ms.x() += rng_float( you.world(),  12 + deviation, 12 - deviation );
     target_abs_ms.y() += rng_float( you.world(),  12 + deviation, 12 - deviation );
     // we can have edge cases with it if, for example, we target radio tower (high building, but with small profile)
-    overmapbuffer &omb = ( you.world() && you.world()->overmaps() )
-                         ? *you.world()->overmaps()
-                         : *g->runtime().overmaps();
-    target_abs_ms.z() = omb.highest_omt_point( project_to<coords::omt>( target_abs_ms ) );
+    if( you.world() != nullptr && you.world()->overmaps() != nullptr ) {
+        target_abs_ms.z() = you.world()->overmaps()->highest_omt_point(
+                                project_to<coords::omt>( target_abs_ms ) );
+    }
 
     for( ammo_effect_str_id ammo_eff : ccb::domains::items::ammo_data( *
             ( loc.get_item() ) )->ammo->ammo_effects ) {
         if( ammo_eff.obj().aoe_explosion_data.power > 0 ) {
-            ccb::sim::WorldRuntime &rt = you.world() != nullptr ? *you.world() : g->runtime();
-            ( *rt.timed_events() ).add(
-                timed_event_type::EXPLOSION,
-                calendar::now( rt ) + flight_time.evaluate( d ) + aim_dur,
-                target_abs_ms, ammo_eff.obj().aoe_explosion_data );
+            ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : here.world();
+            if( rt != nullptr && rt->timed_events() != nullptr ) {
+                rt->timed_events()->add(
+                    timed_event_type::EXPLOSION,
+                    calendar::now( *rt ) + flight_time.evaluate( d ) + aim_dur,
+                    target_abs_ms, ammo_eff.obj().aoe_explosion_data );
+            }
         }
 
     }

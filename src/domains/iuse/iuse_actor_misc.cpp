@@ -12,6 +12,7 @@
 #include <translation.h>
 #include <units.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -160,7 +161,7 @@ namespace
 {
 // Prompt the player to pick a paint color from the named-color palette.
 // Returns std::nullopt if the player cancels.
-std::optional<RGBColor> paint_vehicle_select_color()
+std::optional<RGBColor> paint_vehicle_select_color( ccb::sim::WorldRuntime *const world )
 {
     const std::unordered_map<RGBColor, std::string> named = RGBColor::get_all_named_colors();
     std::vector<std::pair<RGBColor, std::string>> colors( named.begin(), named.end() );
@@ -177,8 +178,9 @@ std::optional<RGBColor> paint_vehicle_select_color()
     for( std::size_t i = 0; i < colors.size(); ++i ) {
         options.push_back( { std::to_string( i ), colors[i].second, true } );
     }
-    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),         ccb::protocol::ChoiceSpec::select_one(
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        world,
+        ccb::protocol::ChoiceSpec::select_one(
             "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), std::move( options ) ) );
     if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= colors.size() ) {
@@ -215,7 +217,7 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     }
 
     // Ask the player which color to spray before choosing where.
-    const std::optional<RGBColor> chosen = paint_vehicle_select_color();
+    const std::optional<RGBColor> chosen = paint_vehicle_select_color( p->world() );
     if( !chosen.has_value() ) {
         return std::nullopt;
     }
@@ -228,9 +230,8 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     first_spec.suggested_target = ccb::protocol::world_coord{
         center_abs.x(), center_abs.y(), center_abs.z()
     };
-    const ccb::protocol::ChoiceAnswer *const first_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const first_ans = ccb::sim::ChoiceSession::query_active(
+        p->world(),
         std::move( first_spec ) );
     if( !first_ans || first_ans->cancelled || !first_ans->target_coord ) {
         return std::nullopt;
@@ -242,9 +243,8 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     ccb::protocol::ChoiceSpec second_spec = ccb::protocol::ChoiceSpec::target_coord(
         "iuse_actor::paint_vehicle_corner2", _( "Select second corner." ) );
     second_spec.suggested_target = *first_ans->target_coord;
-    const ccb::protocol::ChoiceAnswer *const second_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const second_ans = ccb::sim::ChoiceSession::query_active(
+        p->world(),
         std::move( second_spec ) );
     if( !second_ans || second_ans->cancelled || !second_ans->target_coord ) {
         return std::nullopt;
@@ -367,7 +367,7 @@ static const map *resolve_bubble_map( const map *here, const Character *source =
     if( source != nullptr && source->world() != nullptr ) {
         return &source->bubble_map();
     }
-    return g ? g->runtime().primary_map() : nullptr;
+    return nullptr;
 }
 
 void sound_iuse::load( const JsonObject &obj, const std::string & )
@@ -454,16 +454,20 @@ void explosion_iuse::load( const JsonObject &obj, const std::string & )
 std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
                                         const tripoint_bub_ms &pos ) const
 {
-    Character &player_character = ( p != nullptr && p->world() != nullptr ) ? p->world()->player() :
-                                  ( ( here != nullptr &&
-                                      here->world() != nullptr ) ? here->world()->player() : g->runtime().player() );
+    ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr ) ? p->world()
+        : ( here != nullptr ? here->world() : nullptr );
+    if( world == nullptr ) {
+        throw std::logic_error( "explosion_iuse::use requires bound WorldRuntime" );
+    }
+    Character &player_character = world->player();
     Character *source = p;
     if( it.has_var( "last_act_by_char_id" ) ) {
         character_id thrower( it.get_var( "last_act_by_char_id", 0 ) );
         if( thrower == player_character.getID() ) {
             source = &player_character;
         } else {
-            source = g->find_npc( thrower );
+            source = world->creatures() != nullptr ? world->creatures()->find_npc( thrower ) : nullptr;
         }
     }
 
@@ -490,7 +494,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
                                            ? effect_source( source ) : effect_source::empty();
         std::vector<tripoint_bub_ms> gas_sources = points_for_gas_cloud( here, pos, fields_radius );
         for( tripoint_bub_ms &gas_source : gas_sources ) {
-            const int field_intensity = ccb::sim::random::range( player_character.world(),
+            const int field_intensity = ccb::sim::random::range( world,
                                         fields_min_intensity, fields_max_intensity );
             here->add_field( gas_source, fields_type, field_intensity, 1_turns, true, field_source );
         }
@@ -498,8 +502,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
     if( scrambler_blast_radius >= 0 ) {
         for( const tripoint_bub_ms &dest : here->points_in_radius( pos, scrambler_blast_radius ) ) {
             // TODO: Use map aware 'scrambler_blast' when available.
-            explosion_handler::scrambler_blast( here->world() != nullptr ? *here->world() : g->runtime(),
-                                                dest );
+            explosion_handler::scrambler_blast( *world, dest );
         }
     }
     if( emp_blast_radius >= 0 ) {
@@ -507,9 +510,8 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         // bomb) already draws emp_blast via that explosion's light_effect above; a
         // pure-EMP item like the EMP grenade has no explosion block (power < 0), so
         // draw the overlay here instead — otherwise its detonation is invisible.
-        if( explosion.power < 0.0f && options_manager::get_option<bool>( ( p != nullptr &&
-                p->world() != nullptr ? p->world()->options() : ( g != nullptr ? g->runtime().options() :
-                        nullptr ) ),  "ANIMATIONS" ) &&
+        if( explosion.power < 0.0f && options_manager::get_option<bool>(
+                world->options(), "ANIMATIONS" ) &&
             bubble_map != nullptr && bubble_map->inbounds( here->get_abs( pos ) ) ) {
             vfx_emit e;
             e.shape = vfx_shape::disc;
@@ -521,7 +523,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         }
         for( const tripoint_bub_ms &dest : here->points_in_radius( pos, emp_blast_radius ) ) {
             // TODO: Use map aware 'emp_blast' when available.
-            explosion_handler::emp_blast( here->world() != nullptr ? *here->world() : g->runtime(), dest );
+            explosion_handler::emp_blast( *world, dest );
         }
     }
     return 1;

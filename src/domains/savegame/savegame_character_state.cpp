@@ -38,7 +38,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -197,9 +196,13 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "bionics", *body_state_.my_bionics );
     out.member( "weapon_bionic_uid", body_state_.weapon_bionic_uid );
     out.member( "radio_car" );
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
-    write_radio_car_binding( *this, here, out );
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        write_radio_car_binding( *this, world()->current_map(), out );
+    } else {
+        out.start_object();
+        out.member( "car", 0 );
+        out.end_object();
+    }
     out.member( "next_bionic_uid", body_state_.next_bionic_uid );
     out.member( "martial_arts_data", progression_.martial_arts_data );
     out.member( "effects", *effects );
@@ -249,11 +252,13 @@ void load_turn_hauling_traits_and_styles( Character &ch, const JsonObject &data 
         inventory.haul_list.clear();
         std::vector<item_source> sources;
         data.read( "haul_sources", sources, true );
-        map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) ?
-                    ch.world()->current_map() : g->runtime().current_map();
-        for( const item_source &source : sources ) {
-            if( const item_location loc = resolve_item_source( ch, here, source, 2 ) ) {
-                inventory.haul_list.push_back( loc );
+        ccb::sim::WorldRuntime *const world = ch.world() != nullptr ? ch.world() : data.world();
+        if( world != nullptr && world->active_map_context() != nullptr ) {
+            map &here = world->current_map();
+            for( const item_source &source : sources ) {
+                if( const item_location loc = resolve_item_source( ch, here, source, 2 ) ) {
+                    inventory.haul_list.push_back( loc );
+                }
             }
         }
     }
@@ -325,6 +330,11 @@ void finalize_loaded_turn_state( Character &ch, const JsonObject &data )
 
 void Character::load_turn_state( const JsonObject &snapshot )
 {
+    if( world() != nullptr && snapshot.world() == nullptr ) {
+        snapshot.bind_world( world() );
+    } else if( world() == nullptr && snapshot.world() != nullptr ) {
+        bind_world( snapshot.world() );
+    }
     if( snapshot.get_int( "schema" ) != 1 ) {
         snapshot.throw_error_at( "schema", "Unsupported character turn state" );
     }
@@ -396,7 +406,9 @@ void Character::load_turn_state( const JsonObject &snapshot )
     try {
         restore( snapshot );
     } catch( const JsonError & ) {
-        restore( json_loader::from_string( previous.str() ).get_object() );
+        const JsonValue original = json_loader::from_string( previous.str() );
+        original.bind_world( world() );
+        restore( original.get_object() );
         throw;
     }
 }
@@ -578,6 +590,11 @@ void load_player_queues_and_inventory( Character &ch, const JsonObject &data )
 
 void Character::load_player_state( const JsonObject &snapshot )
 {
+    if( world() != nullptr && snapshot.world() == nullptr ) {
+        snapshot.bind_world( world() );
+    } else if( world() == nullptr && snapshot.world() != nullptr ) {
+        bind_world( snapshot.world() );
+    }
     if( snapshot.get_int( "schema" ) != 1 ) {
         snapshot.throw_error_at( "schema", "Unsupported player character state" );
     }
@@ -664,6 +681,7 @@ void Character::load_player_state( const JsonObject &snapshot )
         restore( snapshot.get_object( "character" ) );
     } catch( const JsonError & ) {
         const JsonObject original = json_loader::from_string( previous.str() ).get_object();
+        original.bind_world( world() );
         original.allow_omitted_members();
         restore( original.get_object( "character" ) );
         throw;

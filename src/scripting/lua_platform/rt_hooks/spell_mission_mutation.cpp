@@ -320,7 +320,10 @@ void invoke_mission_phase_handler(
     } );
     const game_handle character_handle = platform_creature_handle( *owner, character );
     payload["character"] = character_handle;
-    if( npc *giver = g->find_npc( active_mission->get_npc_id() ) ) {
+    const ccb::sim::WorldRuntime *const world =
+        owner->world_runtime != nullptr ? owner->world_runtime : character.world();
+    if( npc *giver = ( world != nullptr && world->creatures() != nullptr ) ?
+                     world->creatures()->find_npc( active_mission->get_npc_id() ) : nullptr ) {
         payload["giver"] = platform_creature_handle( *owner, *giver );
     }
     sol::protected_function callback = handler->second.callback;

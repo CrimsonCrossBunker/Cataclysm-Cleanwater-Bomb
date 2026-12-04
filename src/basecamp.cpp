@@ -86,6 +86,7 @@ void reserve_platform_camp_id( const std::uint64_t id )
 } // namespace
 
 /** @relates string_id */
+// STEP3-LEGACY-WRAPPER
 template<>
 const faction &string_id<faction>::obj() const
 {
@@ -94,7 +95,8 @@ const faction &string_id<faction>::obj() const
 
 faction *basecamp::fac() const
 {
-    return g->sim_world().faction_manager_ptr->get( owner );
+    ccb::sim::WorldRuntime *const wr = world();
+    return ( wr != nullptr && wr->factions() != nullptr ) ? wr->factions()->get( owner ) : nullptr;
 }
 
 
@@ -186,6 +188,7 @@ basecamp_map &basecamp_map::operator=( const basecamp_map & )
 basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_ ):
     name( name_ ), omt_pos( omt_pos_ ), platform_id_( allocate_platform_camp_id() )
 {
+    // WAVE2-CROSS-SHARD: callers bind world after construction (e.g. map::add_camp).
     Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
     parse_tags( name, who, who );
 }
@@ -196,6 +199,7 @@ basecamp::basecamp( const std::string &name_, const tripoint_abs_ms &bb_pos_,
     : directions( directions_ ), name( name_ ), platform_id_( allocate_platform_camp_id() ),
       bb_pos( bb_pos_ ), expansions( expansions_ )
 {
+    // WAVE2-CROSS-SHARD: callers bind world after construction.
     Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
     parse_tags( name, who, who );
     for( const auto &[direction, expansion] : expansions ) {
@@ -290,8 +294,11 @@ void basecamp::query_new_name( bool force )
 void basecamp::set_name( const std::string &new_name )
 {
     name = new_name;
-    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
-    parse_tags( name, who, who );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr != nullptr && wr->primary_character() != nullptr ) {
+        Character &who = wr->player();
+        parse_tags( name, who, who );
+    }
 }
 
 
@@ -310,47 +317,55 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
     if( owner == new_owner ) {
         return;
     }
-    Character &pc = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->primary_character() == nullptr ) {
+        return;
+    }
+    Character &pc = wr->player();
+    faction *const new_fac = wr->factions() != nullptr ? wr->factions()->get( new_owner ) : nullptr;
     nutrients captured_with_camp;
     bool captured_food = false;
     const bool transitioned = platform_transition_owner( new_owner, [&]() {
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::camp_taken_over>
-        ( get_owner(), new_owner, name,
-          violent_takeover );
+        if( wr->events() != nullptr ) {
+            wr->events()->send<event_type::camp_taken_over>( get_owner(), new_owner, name, violent_takeover );
+        }
         assigned_npcs.clear();
         camp_workers.clear();
+        faction *const old_fac = fac();
         add_msg_debug( debugmode::DF_CAMPS,
                        "Camp %s owned by %s is being taken over by %s!", name,
-                       fac()->id.c_str(), new_owner->id.c_str() );
+                       old_fac != nullptr ? old_fac->id.c_str() : owner.c_str(),
+                       new_fac != nullptr ? new_fac->id.c_str() : new_owner.c_str() );
         if( !violent_takeover ) {
             return;
         }
 
         // Since it was violent, the old owner is going to be upset.
-        if( new_owner == pc.get_faction()->id ) {
-            fac()->likes_u -= 100;
-            fac()->trusts_u -= 100;
+        if( old_fac != nullptr && pc.get_faction() != nullptr && new_owner == pc.get_faction()->id ) {
+            old_fac->likes_u -= 100;
+            old_fac->trusts_u -= 100;
         }
 
         int num_of_owned_camps = 0;
         // Go over all camps in existence and count the ones belonging to current owner
         // TODO: Remove this when camps stop being stored on the player
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
-        for( tripoint_abs_omt camp_loc : pc.identity().camps ) {
-            std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
-            if( !bcp ) {
-                continue;
-            }
-            basecamp *checked_camp = *bcp;
-            // Note: Will count current basecamp object as well
-            if( checked_camp->get_owner() == get_owner() ) {
-                add_msg_debug( debugmode::DF_CAMPS,
-                               "Camp %s at %s is owned by %s, adding it to plunder calculations.",
-                               checked_camp->camp_name(),
-                               checked_camp->camp_omt_pos().to_string_writable(),
-                               get_owner()->id.c_str() );
-                num_of_owned_camps++;
+        if( wr->overmaps() != nullptr ) {
+            overmapbuffer &omb = *wr->overmaps();
+            for( tripoint_abs_omt camp_loc : pc.identity().camps ) {
+                std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );
+                if( !bcp ) {
+                    continue;
+                }
+                basecamp *checked_camp = *bcp;
+                // Note: Will count current basecamp object as well
+                if( checked_camp->get_owner() == get_owner() ) {
+                    add_msg_debug( debugmode::DF_CAMPS,
+                                   "Camp %s at %s is owned by %s, adding it to plunder calculations.",
+                                   checked_camp->camp_name(),
+                                   checked_camp->camp_omt_pos().to_string_writable(),
+                                   old_fac != nullptr ? old_fac->id.c_str() : owner.c_str() );
+                    num_of_owned_camps++;
+                }
             }
         }
 
@@ -362,14 +377,16 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
 
         // Keep all old-owner-dependent food operations before the orchestrator
         // publishes the new owner.
-        captured_with_camp = fac()->food_supply() / num_of_owned_camps;
-        nutrients taken_from_camp = -captured_with_camp;
-        camp_food_supply( taken_from_camp );
-        add_msg_debug( debugmode::DF_CAMPS,
-                       "Food supplies of %s plundered by %d kilocalories!  Total food supply reduced to %d kilocalories after losing %.1f%% of their camps.",
-                       fac()->id.c_str(), captured_with_camp.kcal(),
-                       fac()->food_supply().kcal(),
-                       1.0 / static_cast<double>( num_of_owned_camps ) * 100.0 );
+        if( old_fac != nullptr ) {
+            captured_with_camp = old_fac->food_supply() / num_of_owned_camps;
+            nutrients taken_from_camp = -captured_with_camp;
+            camp_food_supply( taken_from_camp );
+            add_msg_debug( debugmode::DF_CAMPS,
+                           "Food supplies of %s plundered by %d kilocalories!  Total food supply reduced to %d kilocalories after losing %.1f%% of their camps.",
+                           old_fac->id.c_str(), captured_with_camp.kcal(),
+                           old_fac->food_supply().kcal(),
+                           1.0 / static_cast<double>( num_of_owned_camps ) * 100.0 );
+        }
         captured_food = true;
     } );
     if( !transitioned ) {
@@ -383,11 +400,16 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
     // single publish point above.
     std::map<time_point, nutrients> added;
     added[calendar::turn_zero] = captured_with_camp;
-    fac()->add_to_food_supply( added );
-    add_msg_debug( debugmode::DF_CAMPS,
-                   "Food supply of new owner %s has increased to %d kilocalories due to takeover of camp %s!",
-                   fac()->id.c_str(), new_owner->food_supply().kcal(), name );
-    if( new_owner == pc.get_faction()->id ) {
+    faction *const owner_fac = fac();
+    if( owner_fac != nullptr ) {
+        owner_fac->add_to_food_supply( added );
+        add_msg_debug( debugmode::DF_CAMPS,
+                       "Food supply of new owner %s has increased to %d kilocalories due to takeover of camp %s!",
+                       owner_fac->id.c_str(),
+                       new_fac != nullptr ? new_fac->food_supply().kcal() : owner_fac->food_supply().kcal(),
+                       name );
+    }
+    if( pc.get_faction() != nullptr && new_owner == pc.get_faction()->id ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp",
             string_format(
@@ -458,7 +480,11 @@ bool basecamp_action_components::choose_components()
         return false;
     }
     const auto filter = is_crafting_component;
-    avatar &player_character = ( base_.world() != nullptr ? base_.world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const wr = base_.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return false;
+    }
+    avatar &player_character = wr->u();
     const requirement_data *req;
     if( making_.is_blueprint() ) {
         const std::unordered_map<mapgen_arguments, build_reqs> &reqs_map =
@@ -504,8 +530,12 @@ bool basecamp_action_components::choose_components()
 
 void basecamp_action_components::consume_components()
 {
+    ccb::sim::WorldRuntime *const wr = base_.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return;
+    }
     map &target_map = base_.get_camp_map();
-    avatar &player_character = ( base_.world() != nullptr ? base_.world()->u() : g->runtime().u() );
+    avatar &player_character = wr->u();
     std::vector<tripoint_bub_ms> src;
     src.reserve( base_.src_set.size() );
     for( const tripoint_abs_ms &p : base_.src_set ) {

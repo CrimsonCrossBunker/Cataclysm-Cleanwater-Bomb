@@ -311,8 +311,13 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
     chatbin.talk_mission_describe_urgent = tguy.chatbin.talk_mission_describe_urgent;
 
     for( const mission_type_id &miss_id : tguy.miss_ids ) {
-        add_new_mission( ( world() != nullptr ? world() : &g->runtime() )->missions()->reserve_new( miss_id,
-                getID() ) );
+        if( const ccb::sim::WorldRuntime *const rt = world();
+            rt != nullptr && rt->missions() != nullptr ) {
+            add_new_mission( rt->missions()->reserve_new( miss_id, getID() ) );
+        } else if( g != nullptr ) {
+            // STEP3-LEGACY-WRAPPER: detached test npc without WorldRuntime
+            add_new_mission( g->runtime().missions()->reserve_new( miss_id, getID() ) );
+        }
     }
     identity_.death_eocs = tguy.identity().death_eocs;
     identity_.lua_platform_death_mod = tguy.identity().lua_platform_death_mod;

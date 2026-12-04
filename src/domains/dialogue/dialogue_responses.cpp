@@ -1,7 +1,6 @@
 #include "dialogue_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "sim/scripting/domain_script_port.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "rng.h"
 
@@ -288,8 +287,7 @@ std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &nati
 
     const std::string &topic = the_topic.id;
     if( std::optional<std::string> lua_line =
-            ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).dialogue_dynamic_line( *this, the_topic ) ) {
+            ccb::sim::scripting::domain_script_port( world() ).dialogue_dynamic_line( *this, the_topic ) ) {
         return *lua_line;
     }
     if( !mission_dialogue::participants_live( *this ) ) {
@@ -318,8 +316,7 @@ void dialogue::apply_speaker_effects( const talk_topic &the_topic )
     }
     const restore_on_out_of_scope restore_step( response_step_in_progress_ );
     response_step_in_progress_ = true;
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).apply_lua_dialogue_speaker_effects( *this,
+    ccb::sim::scripting::domain_script_port( world() ).apply_lua_dialogue_speaker_effects( *this,
                     the_topic );
     if( !mission_dialogue::participants_live( *this ) ) {
         return;
@@ -456,8 +453,7 @@ void dialogue::gen_responses( const talk_topic &the_topic )
     responses.clear();
     response_condition_exists.clear();
     response_condition_eval.clear();
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).clear_dialogue_response_callbacks( *this );
+    ccb::sim::scripting::domain_script_port( world() ).clear_dialogue_response_callbacks( *this );
     if( done || !mission_dialogue::participants_live( *this ) ||
         response_revision_ == std::numeric_limits < std::uint64_t >::max() ) {
         return;
@@ -471,8 +467,7 @@ void dialogue::gen_responses( const talk_topic &the_topic )
     } );
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
 
-    if( ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).gen_lua_dialogue_responses( *this, the_topic ) ||
+    if( ccb::sim::scripting::domain_script_port( world() ).gen_lua_dialogue_responses( *this, the_topic ) ||
         !mission_dialogue::participants_live( *this ) ) {
         return;
     }
@@ -482,8 +477,7 @@ void dialogue::gen_responses( const talk_topic &the_topic )
         json_talk_topic &jtt = iter->second;
         if( jtt.gen_responses( *this ) ) {
             if( mission_dialogue::participants_live( *this ) ) {
-                ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-                        ( g != nullptr ? &g->runtime() : nullptr ) ) ).extend_lua_dialogue_responses( *this, the_topic );
+                ccb::sim::scripting::domain_script_port( world() ).extend_lua_dialogue_responses( *this, the_topic );
             }
             return;
         }
@@ -491,8 +485,7 @@ void dialogue::gen_responses( const talk_topic &the_topic )
     if( !mission_dialogue::participants_live( *this ) ) {
         return;
     }
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).extend_lua_dialogue_responses( *this, the_topic );
+    ccb::sim::scripting::domain_script_port( world() ).extend_lua_dialogue_responses( *this, the_topic );
     if( !mission_dialogue::participants_live( *this ) ) {
         return;
     }

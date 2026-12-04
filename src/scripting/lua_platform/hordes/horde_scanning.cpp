@@ -26,9 +26,9 @@ extern "C" {
 #include <vector>
 
 #include "coordinates.h"
-#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
+#include "sim/world/world_runtime.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
@@ -405,6 +405,7 @@ bool within_query(
 }
 
 entity_scan scan_entities(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &center,
     const horde_query_options &options,
     const std::string &api_name )
@@ -413,7 +414,7 @@ entity_scan scan_entities(
     const overmap_scan_bounds bounds =
         query_overmap_bounds(
             center, options.radius, api_name );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return result;
     }
@@ -478,6 +479,7 @@ entity_scan scan_entities(
 }
 
 legacy_scan scan_legacy_groups(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &center,
     const horde_query_options &options,
     const std::string &api_name )
@@ -512,7 +514,7 @@ legacy_scan scan_legacy_groups(
             api_name +
             " query bounds cannot be represented as native submap coordinates" );
     }
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     if( omb == nullptr ) {
         return result;
     }

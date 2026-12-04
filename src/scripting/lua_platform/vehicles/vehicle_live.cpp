@@ -40,7 +40,6 @@
 
 enum class veh_spawn_status : int;
 
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/vehicles/vehicles_internal.h"
 namespace cata::lua_platform::vehicles_detail
@@ -207,9 +206,14 @@ sol::table list_live_parts(
     const std::size_t last = std::min<std::size_t>(
                                  first + options.limit,
                                  indices.size() );
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     sol::table items = state.create_table(
                            static_cast<int>( last - first ), 0 );
     for( std::size_t index = first;
@@ -263,9 +267,14 @@ sol::table list_vehicle_fuels(
     const std::size_t returned = std::min(
                                      ids.size(),
                                      maximum_fuel_entries );
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     sol::table items = state.create_table(
                            static_cast<int>( returned ), 0 );
     std::size_t index = 0;
@@ -363,9 +372,14 @@ sol::table set_cruise_velocity(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     const int minimum =
         entry->max_reverse_velocity( here );
     const int maximum =
@@ -446,12 +460,17 @@ sol::table stop_vehicle(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     sol::table before =
         snapshot_live_vehicle(
-            state, here, *entry );
+            state, rt, here, *entry );
     if( options.motion ) {
         entry->stop( here );
         entry->cruise_velocity = 0;
@@ -469,7 +488,7 @@ sol::table stop_vehicle(
     value["before"] = std::move( before );
     value["after"] =
         snapshot_live_vehicle(
-            state, here, *entry );
+            state, rt, here, *entry );
     return make_game_value_result(
                state, sol::make_object(
                    state, std::move( value ) ) );
@@ -544,9 +563,14 @@ sol::table set_vehicle_part_enabled(
             "The requested vehicle part cannot be enabled"
         } );
     }
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     sol::table before =
         snapshot_live_part(
             state, here, *entry,

@@ -77,7 +77,6 @@
 #include "units_utility.h"
 #include "vitamin.h"
 #include "domains/character/char_mutations_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -104,9 +103,8 @@ void avatar::store( JsonOut &json ) const
     if( identity_.prof != nullptr ) {
         json.member( "profession", identity_.prof->ident() );
     }
-    if( ( world() != nullptr ? world()->scenario() : g->runtime().scenario() ) != nullptr ) {
-        json.member( "scenario", ( world() != nullptr ? world()->scenario() :
-                                   g->runtime().scenario() )->ident() );
+    if( world() != nullptr && world()->scenario() != nullptr ) {
+        json.member( "scenario", world()->scenario()->ident() );
     }
     if( !identity_.hobbies.empty() ) {
         json.member( "hobbies" );
@@ -178,6 +176,11 @@ void avatar::deserialize( const JsonObject &data )
 
 void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
 {
+    if( world() != nullptr && data.world() == nullptr ) {
+        data.bind_world( world() );
+    } else if( world() == nullptr && data.world() != nullptr ) {
+        bind_world( data.world() );
+    }
     // Validate before mutating the Character. A corrupt identity must not
     // silently become a new player, and an old save must clear any prior ID.
     player_id restored_player;
@@ -208,6 +211,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     data.read( "followers", follower_ids );
     if( data.has_member( "shadow_npc" ) ) {
         shadow_npc = std::make_unique<npc>();
+        shadow_npc->bind_world( world() );
         data.read( "shadow_npc", *shadow_npc );
     }
     data.read( "controlling_vehicle", body_state_.controlling_vehicle );
@@ -219,21 +223,22 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     ccb::domains::character::calc_mutation_levels( *this );
     ccb::domains::character::drench_mut_calc( *this );
     std::string scen_ident = "(null)";
-    if( data.read( "scenario", scen_ident ) && string_id<scenario>( scen_ident ).is_valid() ) {
-        ( world() != nullptr ? world() : &g->runtime() )->set_scenario( &string_id<scenario>
-                ( scen_ident ).obj() );
+    if( ccb::sim::WorldRuntime *const wr = world() ) {
+        if( data.read( "scenario", scen_ident ) && string_id<scenario>( scen_ident ).is_valid() ) {
+            wr->set_scenario( &string_id<scenario>( scen_ident ).obj() );
 
-        if( !( world() != nullptr ? world()->scenario() : g->runtime().scenario() )->allowed_start(
-                identity_.start_location ) ) {
-            identity_.start_location = ( world() != nullptr ? world()->scenario() :
-                                         g->runtime().scenario() )->random_start_location( world() );
+            if( wr->scenario() != nullptr && !wr->scenario()->allowed_start( identity_.start_location ) ) {
+                identity_.start_location = wr->scenario()->random_start_location( wr );
+            }
+        } else {
+            const scenario *generic_scenario = scenario::generic();
+
+            debugmsg( "Tried to use non-existent scenario '%s'. Setting to generic '%s'.",
+                      scen_ident.c_str(), generic_scenario->ident().c_str() );
+            wr->set_scenario( generic_scenario );
         }
     } else {
-        const scenario *generic_scenario = scenario::generic();
-
-        debugmsg( "Tried to use non-existent scenario '%s'. Setting to generic '%s'.",
-                  scen_ident.c_str(), generic_scenario->ident().c_str() );
-        ( world() != nullptr ? world() : &g->runtime() )->set_scenario( generic_scenario );
+        static_cast<void>( data.read( "scenario", scen_ident ) );
     }
 
 
@@ -449,15 +454,20 @@ void dialogue_chatbin::deserialize( const JsonObject &data )
 
     std::vector<int> tmpmissions;
     data.read( "missions", tmpmissions );
-    missions = ( *g->runtime().missions() ).to_ptr_vector( tmpmissions, /* ok_missing */ true );
+    ccb::sim::WorldRuntime *const world = data.world();
+    missions = ( world != nullptr && world->missions() != nullptr ) ?
+               world->missions()->to_ptr_vector( tmpmissions, /* ok_missing */ true ) :
+               std::vector<mission *>();
     std::vector<int> tmpmissions_assigned;
     data.read( "missions_assigned", tmpmissions_assigned );
-    missions_assigned = ( *g->runtime().missions() ).to_ptr_vector(
-                            tmpmissions_assigned, /* ok_missing */ true );
+    missions_assigned = ( world != nullptr && world->missions() != nullptr ) ?
+                        world->missions()->to_ptr_vector( tmpmissions_assigned, /* ok_missing */ true ) :
+                        std::vector<mission *>();
 
     int tmpmission_selected = 0;
     mission_selected = nullptr;
-    if( data.read( "mission_selected", tmpmission_selected ) && tmpmission_selected != -1 ) {
-        mission_selected = ( *g->runtime().missions() ).find( tmpmission_selected, /* ok_missing */ true );
+    if( data.read( "mission_selected", tmpmission_selected ) && tmpmission_selected != -1 &&
+        world != nullptr && world->missions() != nullptr ) {
+        mission_selected = world->missions()->find( tmpmission_selected, /* ok_missing */ true );
     }
 }

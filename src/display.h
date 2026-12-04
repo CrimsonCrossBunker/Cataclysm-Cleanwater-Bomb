@@ -170,13 +170,19 @@ std::pair<std::string, nc_color> temp_text_color( const Character &u,
 std::pair<std::string, nc_color> power_text_color( const Character &u );
 std::pair<std::string, nc_color> power_balance_text_color( const avatar &u );
 
+std::pair<std::string, nc_color> safe_mode_text_color( const ccb::sim::WorldRuntime &rt,
+        bool classic_mode );
 std::pair<std::string, nc_color> safe_mode_text_color( bool classic_mode );
 std::pair<std::string, nc_color> wind_text_color( const Character &u );
 std::pair<std::string, nc_color> snow_depth_text_color( const Character &u );
 std::pair<std::string, nc_color> weather_text_color( const Character &u );
 
 // Get visible threats by cardinal direction - Already colorized
+std::string colorized_compass_text( const ccb::sim::WorldRuntime &rt, cardinal_direction dir,
+                                    int width );
 std::string colorized_compass_text( cardinal_direction dir, int width );
+std::string colorized_compass_legend_text( const ccb::sim::WorldRuntime &rt, int width,
+        int max_height, int &height );
 std::string colorized_compass_legend_text( int width, int max_height, int &height );
 
 // Get color-coded body graph representing body part HP

@@ -103,10 +103,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -461,7 +458,8 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
             char_self.add_msg_if_player( m_bad, _( "Your %s detonates!" ),
                                it.tname() );
             ccb::domains::items::set_fault( it,  fault_overheat_melting );
-            explosion_handler::explosion( (&char_self), char_self.pos_bub(), 1200, 0.4 );
+            explosion_handler::explosion( &char_self, &target_map( char_self ), char_self.pos_bub(), 1200,
+                                          0.4 );
             return false;
         } else if( ccb::domains::items::faults_potential( it ).count( fault_overheat_melting ) && fault_roll > 6 ) {
             char_self.add_msg_if_player( m_bad, _( "Acrid smoke pours from your %s as its internals fuse together." ),

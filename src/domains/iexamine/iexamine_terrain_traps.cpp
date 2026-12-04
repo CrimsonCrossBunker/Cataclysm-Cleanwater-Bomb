@@ -6,6 +6,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -139,6 +140,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "character.h"
 
 namespace
@@ -148,7 +150,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -336,7 +338,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
         //~ %1$s: terrain/furniture name, %2$s: prying tool name
         you.add_msg_if_player( _( "You attempt to pry open the %1$s using your %2$s…" ),
                                target_name, best_prying.tname() );
-        if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+        if( you.world() != nullptr && &you == &you.world()->player() &&
             cata_mp::client_examine_pry(
                 item_location( you, &best_prying ), here.get_abs( examp ) ) ) {
             return;
@@ -426,7 +428,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         const ret_val<void> can_use = iuse_fn->can_call( you, *it, examp );
         if( can_use.success() ) {
             std::string method = "PICK_LOCK";
-            if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+            if( you.world() != nullptr && &you == &you.world()->player() &&
                 cata_mp::client_activate_item(
                     item_location( you, it ), method, here.get_abs( examp ) ) ) {
                 return;
@@ -441,19 +443,18 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
 
 void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
 {
-    g->validate_camps();
+    if( you.world() == nullptr || you.world()->overmaps() == nullptr ) {
+        return;
+    }
+    ccb::domains::game::validate_camps( *you.world() );
     map &here = target_map( you );
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
-                         ? *here.world()->overmaps()
-                         : ( ( you.world() && you.world()->overmaps() )
-                             ? *you.world()->overmaps()
-                             : *g->runtime().overmaps() );
+    overmapbuffer &omb = *you.world()->overmaps();
     point_abs_omt omt( coords::project_to<coords::omt>( here.get_abs( examp ) ).xy() );
     std::optional<basecamp *> bcp = omb.find_camp( omt );
     if( bcp ) {
         basecamp *temp_camp = *bcp;
         if( !temp_camp->allowed_access_by( you ) ) {
-            if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ) {
+            if( &you != &you.world()->player() ) {
                 return; // One day, NPCs may be able to use bulletin boards
             }
             // Checks the reality bubble for NPCs
@@ -527,12 +528,12 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
             you.i_add_or_drop( eye );
 
             // Send in a few wyrms to start things off.
-            ( *( you.world() != nullptr &&
-                 you.world()->events() != nullptr ? you.world()->events() :
-                 g->runtime().events() ) ).send<event_type::awakes_dark_wyrms>();
+            if( you.world() != nullptr && you.world()->events() != nullptr ) {
+                you.world()->events()->send<event_type::awakes_dark_wyrms>();
+            }
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                if( here.ter( p ) == ter_t_orifice ) {
-                    g->place_critter_around( mon_dark_wyrm, p, 1 );
+                if( here.ter( p ) == ter_t_orifice && you.world() != nullptr ) {
+                    ccb::domains::game::place_critter_around( *you.world(), mon_dark_wyrm, p, 1 );
                 }
             }
 
@@ -540,10 +541,10 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
                            "misc", "stones_grinding" );
             ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_rock_floor );
-            ( *( you.world() != nullptr &&
-                 you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-                 g->runtime().timed_events() ) ).add( timed_event_type::SPAWN_WYRMS,
-                         calendar::now( you.world() ) + ccb::sim::random::range( you.world(),  30_seconds, 60_seconds ) );
+            if( you.world() != nullptr && you.world()->timed_events() != nullptr ) {
+                you.world()->timed_events()->add( timed_event_type::SPAWN_WYRMS,
+                                                  calendar::now( you.world() ) + ccb::sim::random::range( you.world(),  30_seconds, 60_seconds ) );
+            }
         } else {
             none( you, examp );
             ccb::sim::messages::push( you.world(),
@@ -564,10 +565,10 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
         here.ter_set( examp, ter_t_dirt );
         here.i_clear( examp );
-        ( *( you.world() != nullptr &&
-             you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN,
-                     calendar::now( you.world() ) + 10_seconds );
+        if( you.world() != nullptr && you.world()->timed_events() != nullptr ) {
+            you.world()->timed_events()->add( timed_event_type::TEMPLE_OPEN,
+                                              calendar::now( you.world() ) + 10_seconds );
+        }
     } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
         const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
         if( ccb::sim::prompts::confirm_iexamine_yn(
@@ -575,10 +576,10 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
             you.use_amount( itype_petrified_eye, 1 );
             ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_dirt );
-            ( *( you.world() != nullptr &&
-                 you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-                 g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN,
-                         calendar::now( you.world() ) + 10_seconds );
+            if( you.world() != nullptr && you.world()->timed_events() != nullptr ) {
+                you.world()->timed_events()->add( timed_event_type::TEMPLE_OPEN,
+                                                  calendar::now( you.world() ) + 10_seconds );
+            }
             return;
         }
         ccb::sim::messages::push( you.world(),
@@ -616,7 +617,9 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
                            "iexamine::door_peephole", title, labels, ids );
     if( choice == 0 ) {
         // Peek
-        g->peek( examp );
+        if( you.world() != nullptr ) {
+            ccb::domains::game::peek( *you.world(), examp );
+        }
         you.add_msg_if_player( _( "You peek through the peephole." ) );
     } else if( choice == 1 ) {
         here.open_door( you, examp, true, false );
@@ -692,8 +695,8 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
         }
     }
     ccb::sim::messages::push( you.world(),  m_warning, _( "You hear the rumble of rock shifting." ) );
-    ( *( you.world() != nullptr &&
-         you.world()->timed_events() != nullptr ? you.world()->timed_events() :
-         g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_SPAWN,
-                 calendar::now( you.world() ) + 3_turns );
+    if( you.world() != nullptr && you.world()->timed_events() != nullptr ) {
+        you.world()->timed_events()->add( timed_event_type::TEMPLE_SPAWN,
+                                          calendar::now( you.world() ) + 3_turns );
+    }
 }

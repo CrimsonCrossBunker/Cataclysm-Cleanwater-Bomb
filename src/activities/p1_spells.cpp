@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -196,10 +197,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 
 spell casting_spell_snapshot( Character &who, const spell_id &id, const std::optional<int> &level )
@@ -318,11 +319,12 @@ void handle_spellcasting_failure( Character &who, const character_action_guard &
     if( !lifetime ) {
         return;
     }
-    ( *( who.world() != nullptr ? *who.world() :
-         g->runtime() ).events() ).send<event_type::spellcasting_finish>( who.getID(), false, sp,
-                 spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
-                 spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
-                 spell_being_cast.damage( who ) );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::spellcasting_finish>( who.getID(), false, sp,
+                spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
+                spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
+                spell_being_cast.damage( who ) );
+    }
 }
 
 void consume_spellcasting_item_uses( Character &who, item_location &spell_item_casting )
@@ -375,11 +377,12 @@ void award_spellcasting_exp_and_event( Character &who, const character_action_gu
     if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
         spell_being_cast = who.progression().magic->get_spell( sp );
     }
-    ( *( who.world() != nullptr ? *who.world() :
-         g->runtime() ).events() ).send<event_type::spellcasting_finish>( who.getID(), true, sp,
-                 spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
-                 spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
-                 spell_being_cast.damage( who ) );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::spellcasting_finish>( who.getID(), true, sp,
+                spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
+                spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
+                spell_being_cast.damage( who ) );
+    }
 }
 
 } // namespace
@@ -438,11 +441,12 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
             who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
                                    _( "You no longer have the components to cast %s." ),
                                    spell_being_cast.name() );
-            ( *( who.world() != nullptr ? *who.world() :
-                 g->runtime() ).events() ).send<event_type::spellcasting_finish>( who.getID(), false, sp,
-                         spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
-                         spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
-                         spell_being_cast.damage( who ) );
+            if( who.world() != nullptr && who.world()->events() != nullptr ) {
+                who.world()->events()->send<event_type::spellcasting_finish>( who.getID(), false, sp,
+                        spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
+                        spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
+                        spell_being_cast.damage( who ) );
+            }
             return;
         }
 

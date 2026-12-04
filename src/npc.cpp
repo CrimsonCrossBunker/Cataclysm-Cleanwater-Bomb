@@ -1,3 +1,4 @@
+#include "cata_assert.h"
 #include "domains/npc/npc_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -22,14 +23,16 @@ nc_color npc::basic_symbol_color() const
 
 std::vector<std::string> npc::extended_description() const
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                      world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
+                 wr->primary_character() != nullptr );
+    const map &here = wr->current_map();
 
     std::vector<std::string> tmp = Character::extended_description();
 
     tmp.emplace_back( "--" );
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = wr->player();
     Attitude att = attitude_to( player_character );
     const std::pair<translation, nc_color> res = Creature::get_attitude_ui_data( att );
     tmp.emplace_back( string_format( "%s; %s", colorize( res.first, res.second ),

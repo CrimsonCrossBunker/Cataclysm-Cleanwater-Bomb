@@ -53,8 +53,9 @@ extern "C" {
 #include "enum_conversions.h"
 #include "explosion.h"
 #include "faction.h"
-#include "game.h"
 #include "gun_mode.h"
+#include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "item.h"
 #include "itype.h"
 #include "lua_platform_bindings_coords.h"
@@ -177,7 +178,8 @@ game_handle make_creature_handle(
 
 sol::table snapshot_creature(
     sol::state_view lua, const Creature &creature,
-    const Creature *observer = nullptr );
+    const Creature *observer = nullptr,
+    const ccb::sim::WorldRuntime *world = nullptr );
 
 sol::table creature_snapshot_result(
     sol::this_state lua, const game_handle &handle,
@@ -246,7 +248,8 @@ sol::table nearby_monsters(
     const game_handle_runtime &runtime_generation, std::size_t world_generation );
 
 sol::table count_nearby_monsters(
-    sol::this_state lua, const script_tripoint_coord &origin,
+    sol::this_state lua, const ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested_ids,
     const sol::optional<sol::table> &requested_options,
     nearby_monster_filter_kind kind );
@@ -266,15 +269,17 @@ sol::table nearby_characters(
 bool character_has_profession(
     const Character &character, const profession_id &requested );
 
-bool character_is_alive_value( const Character &character );
+bool character_is_alive_value( const Character &character,
+                               const ccb::sim::WorldRuntime *world );
 
-bool character_is_underwater_value( const Character &character );
+bool character_is_underwater_value( const Character &character,
+                                    const ccb::sim::WorldRuntime *world );
 
 sol::table character_boolean_query(
     sol::this_state lua, const game_handle &handle,
     const game_handle_runtime &runtime_generation,
     std::size_t world_generation,
-    bool ( *predicate )( const Character & ) );
+    bool ( *predicate )( const Character &, const ccb::sim::WorldRuntime * ) );
 
 void require_id_kind( const script_game_id &id, const std::string &kind,
                       const std::string &api_name );
@@ -433,7 +438,8 @@ bool combat_boolean_option(
 script_tripoint_coord combat_coordinate_option(
     const sol::object &value, std::string_view api_name, std::string_view name );
 
-tripoint_bub_ms combat_bub_position( const script_tripoint_coord &coordinate );
+tripoint_bub_ms combat_bub_position( const ccb::sim::WorldRuntime *world,
+                                     const script_tripoint_coord &coordinate );
 
 std::vector<matec_id> read_technique_blacklist_impl(
     const sol::object &value, std::string_view api_name );

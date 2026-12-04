@@ -303,7 +303,8 @@ sol::object platform_talker_to_lua( runtime &owner,
                                     const const_talker &talker );
 sol::object platform_callback_talker_to_lua(
     runtime &owner, const native_callback_talker &talker );
-Character *platform_event_character( const character_id &id );
+Character *platform_event_character( const ccb::sim::WorldRuntime *world,
+                                     const character_id &id );
 game_handle platform_creature_handle( const runtime &owner,
                                       const Creature &creature );
 game_handle platform_item_handle( const runtime &owner,
@@ -484,7 +485,7 @@ std::string invoke_ordered_dialogue_line(
     std::string_view mod_id, std::string_view handler_id,
     ::dialogue &dialogue );
 
-void start_runtime_event_bridge();
+void start_runtime_event_bridge( ccb::sim::WorldRuntime *world );
 void stop_runtime_event_bridge();
 void clear_orphan_runtime_records();
 

@@ -60,9 +60,12 @@ Character *resolve_manager( basecamp &camp, const game_handle &handle,
         };
         return nullptr;
     }
-    if( g == nullptr ||
+    const ccb::sim::WorldRuntime *const world =
+        manager->world() != nullptr ? manager->world() :
+        ( camp.world() != nullptr ? camp.world() : runtime.world_runtime() );
+    if( world == nullptr || world->factions() == nullptr ||
         camp.get_owner().is_null() ||
-        cata::lua_platform::game_factions( *g ).get( camp.get_owner(), false ) == nullptr ) {
+        world->factions()->get( camp.get_owner(), false ) == nullptr ) {
         error = game_handle_error{
             "invalid_owner", "The camp has no live owner faction"
         };
@@ -93,9 +96,16 @@ npc_ptr resolve_worker( basecamp &camp, const game_handle &handle,
         };
         return nullptr;
     }
-    overmapbuffer &omb = ( worker->world() && worker->world()->overmaps() )
-                         ? *worker->world()->overmaps()
-                         : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const world =
+        worker->world() != nullptr ? worker->world() :
+        ( camp.world() != nullptr ? camp.world() : runtime.world_runtime() );
+    if( world == nullptr || world->overmaps() == nullptr ) {
+        error = game_handle_error{
+            "unavailable", "No overmap buffer is available"
+        };
+        return nullptr;
+    }
+    overmapbuffer &omb = *world->overmaps();
     npc_ptr exact = omb.find_npc( worker->getID() );
     if( !exact || exact.get() != worker ) {
         error = game_handle_error{

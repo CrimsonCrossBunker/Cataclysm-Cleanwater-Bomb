@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <list>
+#include <stdexcept>
 
 #include "character_action_guard.h"
 #include "character_id.h"
@@ -55,10 +56,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 
 // Delayed plant work owns its actor and absolute plot, never whichever
@@ -88,8 +89,9 @@ bool validate_crop_target( player_activity &act, Character &who,
 } // namespace
 
 fertilize_plant_activity_actor::fertilize_plant_activity_actor(
-    time_duration initial_moves, const tripoint_bub_ms &position, itype_id fertilizer ) :
-    initial_moves( initial_moves ), plant_position( g->runtime().current_map().get_abs( position ) ),
+    time_duration initial_moves, const map &here, const tripoint_bub_ms &position,
+    itype_id fertilizer ) :
+    initial_moves( initial_moves ), plant_position( here.get_abs( position ) ),
     fertilizer( fertilizer )
 {
 }
@@ -111,7 +113,8 @@ bool fertilize_plant_activity_actor::continue_work( player_activity &act, Charac
     }
     if( capture_seed ) {
         if( item *seed = iexamine::get_seed_at( here, position ) ) {
-            seed_source = capture_item_source( who, item_location( map_cursor( plant_position ), seed ) );
+            seed_source = capture_item_source( who, item_location( map_cursor( here, plant_position ),
+                                               seed ) );
         }
     }
     if( !seed_source || seed_source->position != plant_position ||
@@ -148,9 +151,9 @@ void fertilize_terrain_growth_tile( map &here, Character &who, const ter_t &terr
                                     const character_action_guard &lifetime,
                                     const safe_reference<map> &context )
 {
-    const float crop_growth_speed = ::options_manager::get_option<float>( (
-            who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
-                nullptr ) ),  "CROP_GROWTH_SPEED" );
+    const float crop_growth_speed = ::options_manager::get_option<float>(
+                                        who.world() != nullptr ? who.world()->options() : nullptr,
+                                        "CROP_GROWTH_SPEED" );
     const double survival_level = who.get_skill_level( skill_survival );
     const double fertilizer_quality = fertilizer->fertilizer_quality;
     const double reduction_pct = std::min(
@@ -200,10 +203,11 @@ void notify_fertilized_plant( map &here, Character &who, const tool_activity_tar
         fertilized_position );
     const std::string stage = stage_idx >= 0 ?
                               fertilized_seed->type->seed->get_growth_stages()[stage_idx].first.str() : "";
-    ( *( here.world() != nullptr ? *here.world() :
-         g->runtime() ).events() ).send<event_type::character_fertilizes_plant>(
-             who.getID(), expected.position.raw(), seed_id, furniture,
-             fertilizer, to_turns<int>( reduction ) );
+    if( here.world() != nullptr && here.world()->events() != nullptr ) {
+        here.world()->events()->send<event_type::character_fertilizes_plant>(
+            who.getID(), expected.position.raw(), seed_id, furniture,
+            fertilizer, to_turns<int>( reduction ) );
+    }
     if( !lifetime || !context ) {
         return;
     }
@@ -246,9 +250,9 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
     }
     const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
         mature_stage_idx );
-    const float crop_growth_speed = ::options_manager::get_option<float>( (
-            who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
-                nullptr ) ),  "CROP_GROWTH_SPEED" );
+    const float crop_growth_speed = ::options_manager::get_option<float>(
+                                        who.world() != nullptr ? who.world()->options() : nullptr,
+                                        "CROP_GROWTH_SPEED" );
     const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
                                             growth_multiplier, calendar::now( who.world() ) );
     const time_duration distance_to_mature = mature_threshold - current_effective;
@@ -359,7 +363,10 @@ std::unique_ptr<activity_actor> fertilize_plant_activity_actor::deserialize( Jso
     } else {
         tripoint_bub_ms legacy;
         data.read( "plant_position", legacy );
-        actor.plant_position = g->runtime().current_map().get_abs( legacy );
+        if( jsin.world() == nullptr ) {
+            throw std::logic_error( "fertilize_plant_activity_actor::deserialize legacy position without WorldRuntime" );
+        }
+        actor.plant_position = jsin.world()->current_map().get_abs( legacy );
     }
     data.read( "initial_moves", actor.initial_moves );
     data.read( "fertilizer", actor.fertilizer );
@@ -584,7 +591,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     for( item &value : generated ) {
         item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
         if( !stored.is_null() ) {
-            products.emplace_back( map_cursor( origin ), &stored );
+            products.emplace_back( map_cursor( here, origin ), &stored );
         }
     }
     if( products.empty() ) {

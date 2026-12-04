@@ -51,7 +51,6 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
@@ -221,8 +220,12 @@ sol::table drop_stolen_npc_items(
         return make_game_error_result( state, *error );
     }
 
-    Character &player_character = ( entry->world() != nullptr ? entry->world()->player() :
-                                    g->runtime().player() );
+    const ccb::sim::WorldRuntime *const world =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( world == nullptr || world->primary_character() == nullptr ) {
+        throw std::runtime_error( "services.npcs.drop_stolen requires an active world runtime" );
+    }
+    Character &player_character = world->player();
     std::vector<item *> stolen_items;
     if( entry->get_faction() != nullptr ) {
         for( item *const candidate : player_character.inv_dump() ) {
@@ -364,9 +367,14 @@ sol::table add_assigned_npc_mission(
                             state, *provider,
                             runtime_generation,
                             world_generation );
-    mission *created = ( *g->runtime().missions() ).reserve_new(
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() :
+        ( owner->world() != nullptr ? owner->world() : runtime_generation.world_runtime() );
+    mission *created = ( world != nullptr && world->missions() != nullptr )
+                       ? world->missions()->reserve_new(
                            mission_type_id( requested_mission.value() ),
-                           provider->getID() );
+                           provider->getID() )
+                       : nullptr;
     if( created == nullptr ) {
         return make_game_error_result( state, {
             "rejected",
@@ -378,7 +386,8 @@ sol::table add_assigned_npc_mission(
         assigned_after = provider->chatbin.missions_assigned;
         assigned_after.push_back( created );
     } catch( const std::exception & ) {
-        const bool rolled_back = ( *g->runtime().missions() ).remove_unassigned( created->get_id() );
+        const bool rolled_back = world != nullptr && world->missions() != nullptr &&
+                                 world->missions()->remove_unassigned( created->get_id() );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The NPC mission assignment could not be staged" :
@@ -391,7 +400,8 @@ sol::table add_assigned_npc_mission(
     } catch( ... ) {
         const bool rolled_back = created->is_assigned() ?
                                  rollback_new_assigned_mission( created, *owner ) :
-                                 ( *g->runtime().missions() ).remove_unassigned( created_uid );
+                                 ( world != nullptr && world->missions() != nullptr &&
+                                   world->missions()->remove_unassigned( created_uid ) );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The engine rejected explicit NPC mission assignment" :
@@ -402,7 +412,8 @@ sol::table add_assigned_npc_mission(
         created->get_assigned_player_id() != owner->getID() ) {
         const bool rolled_back = created->is_assigned() ?
                                  rollback_new_assigned_mission( created, *owner ) :
-                                 ( *g->runtime().missions() ).remove_unassigned( created_uid );
+                                 ( world != nullptr && world->missions() != nullptr &&
+                                   world->missions()->remove_unassigned( created_uid ) );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The engine rejected explicit NPC mission assignment" :
@@ -626,9 +637,13 @@ sol::table start_selected_npc_training(
     }
     ::dialogue *conversation = service_conversation( *provider, runtime_generation,
         world_generation );
+    const ccb::sim::WorldRuntime *const world =
+        student->world() != nullptr ? student->world() :
+        ( provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime() );
     if( !owns_dialogue_service( conversation, *student ) ||
         ( !conversation &&
-          student != &( student->world() != nullptr ? student->world()->u() : g->runtime().u() ) ) ) {
+          ( world == nullptr || world->primary_avatar() == nullptr ||
+            student != &world->u() ) ) ) {
         return make_game_error_result( state, {
             "invalid_patient", "Selected training requires the current player participant"
         } );

@@ -78,12 +78,14 @@ static dimension_travel_options read_dimension_travel_options(
 }
 
 static sol::table travel_to_dimension(
-    sol::this_state lua, const std::string &requested_dimension,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &requested_dimension,
     const sol::optional<sol::table> &requested_options )
 {
     constexpr std::string_view api_name =
         "services.relocation.travel_to_dimension";
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const dimension_travel_options options =
         read_dimension_travel_options( requested_options );
     const dimension_id destination( requested_dimension );
@@ -94,7 +96,12 @@ static sol::table travel_to_dimension(
             "services.relocation.travel_to_dimension requires a valid dimension id"
         } );
     }
-    const dimension_id before = g->get_dimension_prefix();
+    if( world->sim_ops() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active world simulation ops are available"
+        } );
+    }
+    const dimension_id before( world->sim_ops()->dimension_prefix_str() );
     if( destination == before ) {
         sol::table value = state.create_table();
         value["accepted"] = false;
@@ -109,10 +116,11 @@ static sol::table travel_to_dimension(
     std::vector<npc *> travellers;
     if( options.npc_travel_radius > 0 &&
         options.npc_travel_filter != "none" ) {
-        avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+        avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
         const int radius = options.npc_travel_radius;
         const std::string filter = options.npc_travel_filter;
-        travellers = g->get_npcs_if( [&player, radius, filter]( const npc & candidate ) {
+        travellers = ( *world->creatures() ).get_npcs_if( [&player, radius,
+        filter]( const npc & candidate ) {
             if( rl_dist( candidate.pos_abs(), player.pos_abs() ) > radius ) {
                 return false;
             }
@@ -129,11 +137,11 @@ static sol::table travel_to_dimension(
     std::vector<item_location> items;
     std::optional<tripoint_bub_ms> item_center;
     if( options.item_travel_radius >= 0 ) {
-        item_center = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub( here );
+        item_center = ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_bub( here );
         for( const tripoint_bub_ms &position : here.points_in_radius(
                  *item_center, options.item_travel_radius ) ) {
             for( item &entry : here.i_at( position ) ) {
-                items.emplace_back( map_cursor( position ), &entry );
+                items.emplace_back( map_cursor( here, position ), &entry );
             }
         }
     }
@@ -141,7 +149,7 @@ static sol::table travel_to_dimension(
     vehicle *vehicle_to_take = nullptr;
     if( options.take_vehicle ) {
         const optional_vpart_position vehicle_position = here.veh_at(
-                ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub( here ) );
+                ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_bub( here ) );
         if( !vehicle_position ) {
             return make_game_error_result( state, {
                 "no_vehicle",
@@ -151,10 +159,14 @@ static sol::table travel_to_dimension(
         vehicle_to_take = &vehicle_position->vehicle();
     }
 
-    const bool accepted = g->travel_to_dimension(
-                              destination, travellers, items, item_center,
-                              vehicle_to_take );
-    const dimension_id after = g->get_dimension_prefix();
+    const std::optional<ccb::protocol::world_coord> item_center_wc =
+        item_center ? std::optional<ccb::protocol::world_coord>(
+            ccb::protocol::world_coord{ item_center->x(), item_center->y(), item_center->z() } )
+        : std::nullopt;
+    const bool accepted = world->sim_ops()->travel_to_dimension(
+                              destination.str(), travellers, items.data(), items.size(),
+                              item_center_wc, vehicle_to_take );
+    const dimension_id after( world->sim_ops()->dimension_prefix_str() );
     sol::table value = state.create_table();
     value["accepted"] = accepted;
     value["changed"] = before != after;
@@ -168,7 +180,9 @@ static sol::table travel_to_dimension(
 }
 
 static sol::table clear_saved_dimension(
-    sol::this_state lua, const std::string &requested_dimension )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &requested_dimension )
 {
     constexpr std::string_view api_name =
         "services.relocation.clear_dimension";
@@ -189,13 +203,13 @@ static sol::table clear_saved_dimension(
             "services.relocation.clear_dimension requires a valid dimension id"
         } );
     }
-    if( g == nullptr ) {
+    if( world == nullptr || world->sim_ops() == nullptr ) {
         return make_game_error_result( state, {
             "world_unavailable",
             "services.relocation.clear_dimension requires an active world"
         } );
     }
-    if( dimension == g->get_dimension_prefix() ) {
+    if( dimension.str() == world->sim_ops()->dimension_prefix_str() ) {
         return make_game_error_result( state, {
             "active_dimension",
             "The active dimension cannot be cleared"
@@ -232,17 +246,18 @@ static sol::table clear_saved_dimension(
 
 static sol::table relocate_local(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &requested_position )
 {
     constexpr std::string_view api_name =
         "services.relocation.local_at";
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms destination = require_loaded_position(
                                             here, requested_position, api_name );
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
     sol::state_view state( lua );
     if( destination == player.pos_bub( here ) ) {
-        return relocation_snapshot( state, false );
+        return relocation_snapshot( state, world, false );
     }
     if( cata_mp::is_mp_mode() ) {
         return make_game_error_result(
@@ -266,7 +281,9 @@ static sol::table relocate_local(
             "blocked", "The relocation destination is impassable"
         } );
     }
-    if( g->is_dangerous_tile( destination ) ) {
+    const ccb::protocol::world_coord dest_wc{
+        destination.x(), destination.y(), destination.z() };
+    if( world->sim_ops() != nullptr && world->sim_ops()->is_dangerous_tile( dest_wc ) ) {
         return make_game_error_result(
         state, {
             "dangerous",
@@ -274,7 +291,7 @@ static sol::table relocate_local(
         } );
     }
     Creature *occupant =
-        ( *g->runtime().creatures() ).creature_at<Creature>(
+        ( *world->creatures() ).creature_at<Creature>(
             destination, true );
     if( occupant != nullptr ) {
         return make_game_error_result(
@@ -283,8 +300,15 @@ static sol::table relocate_local(
             "The relocation destination contains another creature"
         } );
     }
-    g->place_player( destination, true );
-    return relocation_snapshot( state, true );
+    if( world->sim_ops() == nullptr ) {
+        return make_game_error_result(
+        state, {
+            "unavailable",
+            "No active world simulation ops are available"
+        } );
+    }
+    world->sim_ops()->place_player( dest_wc, true );
+    return relocation_snapshot( state, world, true );
 }
 
 void register_relocation_world_services(
@@ -306,12 +330,13 @@ void register_relocation_world_services(
     };
     relocation.set_function(
         "local_at",
-        [authorize_relocation](
+        [authorize_relocation, current_runtime_generation](
             sol::this_state lua,
     const script_tripoint_coord & position ) {
         authorize_relocation(
             "services.relocation.local_at" );
-        return relocate_local( lua, position );
+        return relocate_local(
+                   lua, current_runtime_generation().world_runtime(), position );
     } );
     relocation.set_function(
         "travel_to_omt",
@@ -358,36 +383,42 @@ void register_relocation_world_services(
     } );
     relocation.set_function(
         "travel_to_dimension",
-        [authorize_relocation, require_write](
+        [authorize_relocation, current_runtime_generation, require_write](
             sol::this_state lua, const std::string & dimension,
     const sol::optional<sol::table> &options ) {
         require_write();
         authorize_relocation(
             "services.relocation.travel_to_dimension" );
-        return travel_to_dimension( lua, dimension, options );
+        return travel_to_dimension(
+                   lua, current_runtime_generation().world_runtime(), dimension, options );
     } );
     relocation.set_function(
         "clear_dimension",
-        [authorize_relocation, require_write](
+        [authorize_relocation, current_runtime_generation, require_write](
     sol::this_state lua, const std::string & dimension ) {
         require_write();
         authorize_relocation(
             "services.relocation.clear_dimension" );
-        return clear_saved_dimension( lua, dimension );
+        return clear_saved_dimension(
+                   lua, current_runtime_generation().world_runtime(), dimension );
     } );
     relocation.set_function(
         "teleport_deceased_avatar",
-        [authorize_relocation, require_write, has_avatar_death_callback](
+        [authorize_relocation, current_runtime_generation, require_write, has_avatar_death_callback](
     const script_tripoint_coord & position, const sol::optional<sol::table> &requested ) {
         constexpr std::string_view api_name = "services.relocation.teleport_deceased_avatar";
         require_write();
         authorize_relocation( api_name );
-        avatar &player = g->runtime().u();
+        ccb::sim::WorldRuntime *const world = current_runtime_generation().world_runtime();
+        if( world == nullptr ) {
+            throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+        }
+        avatar &player = world->u();
         if( !has_avatar_death_callback() || !player.is_dead_state() ) {
             throw std::runtime_error( "services.relocation.teleport_deceased_avatar requires avatar_death" );
         }
         const character_teleport_options options = read_character_teleport_options( requested, api_name );
-        return perform_creature_teleport( player, require_absolute_ms( position, api_name ),
+        return perform_creature_teleport( world, player, require_absolute_ms( position, api_name ),
                                           options, api_name ).accepted;
     } );
 }

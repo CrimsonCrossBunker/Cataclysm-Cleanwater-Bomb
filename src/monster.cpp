@@ -1,3 +1,4 @@
+#include "cata_assert.h"
 #include "domains/creatures/mon_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "talker_monster.h"
@@ -125,8 +126,9 @@ void monster::get_HP_Bar( nc_color &color, std::string &text ) const
 
 std::pair<std::string, nc_color> monster::get_attitude() const
 {
-    const auto att = attitude_names.at( attitude( &( world() != nullptr ? world()->player() :
-        g->runtime().player() ) ) );
+    const ccb::sim::WorldRuntime *const wr = world();
+    const Character *const pc = wr != nullptr ? wr->primary_character() : nullptr;
+    const auto att = attitude_names.at( attitude( pc ) );
     return {
         _( att.first ),
         all_colors.get( att.second )
@@ -173,6 +175,7 @@ std::string monster::speed_description( float mon_speed_rating,
         return std::string();
     }
 
+    // WAVE2-CROSS-SHARD
     const avatar &ply = g->runtime().u();
     double player_runcost = ccb::domains::character::run_cost( ply,  100 );
     if( player_runcost <= 0.00 ) {
@@ -210,8 +213,10 @@ struct monster_debug_snapshot {
 void append_monster_status_description( const monster &mon, const map &here, Character &pc,
                                         int cur_hp, std::vector<std::string> &tmp )
 {
-    if( options_manager::get_option<bool>( here.world() != nullptr ? here.world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "SHOW_OVERMAP_MOD_SOURCE" ) ) {
+    const ccb::sim::WorldRuntime *const wr = mon.world() != nullptr ? mon.world() :
+        ( here.world() != nullptr ? here.world() : pc.world() );
+    if( options_manager::get_option<bool>( wr != nullptr ? wr->options() : nullptr,
+                                           "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         tmp.emplace_back( get_origin( mon.type->src ) );
         tmp.emplace_back( "--" );
     }
@@ -448,10 +453,11 @@ void append_monster_debug_description( const monster &mon, const monster_debug_s
 
 std::vector<std::string> monster::extended_description() const
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
-                      ? world()->current_map()
-                      : g->runtime().current_map();
-    Character &pc = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    const ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
+                 wr->primary_character() != nullptr );
+    const map &here = wr->current_map();
+    Character &pc = wr->player();
 
     std::vector<std::string> tmp;
     // Reserve the number of elements we know we will need.

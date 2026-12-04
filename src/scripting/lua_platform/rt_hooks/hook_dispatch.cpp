@@ -5,7 +5,6 @@
 #include "event_bus.h"
 #include "event_subscriber.h"
 #include "lua_platform_loader.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::detail
@@ -168,11 +167,12 @@ void apply_platform_hook_table( const std::string_view name, const sol::table &t
     stop = stop || platform_hook_bool( table, "stop" ).value_or( false );
 }
 
-void dispatch_platform_event( const cata::event &event, const item *event_item,
+void dispatch_platform_event( ccb::sim::WorldRuntime *world,
+                              const cata::event &event, const item *event_item,
                               const talker *alpha_actor,
                               const talker *beta_actor )
 {
-    if( g == nullptr || event.type() == event_type::num_event_types ) {
+    if( world == nullptr || event.type() == event_type::num_event_types ) {
         return;
     }
     const std::string event_name = "game:" + io::enum_to_string( event.type() );
@@ -192,7 +192,7 @@ void dispatch_platform_event( const cata::event &event, const item *event_item,
     }
     platform_event_dispatch_scope event_scope;
     const std::map<std::string, Character *> characters =
-        platform_event_characters( event );
+        platform_event_characters( world, event );
     struct pending_callback {
         std::shared_ptr<runtime> owner;
         std::string handler_id;
@@ -241,33 +241,38 @@ namespace
 class platform_event_bridge : public event_subscriber
 {
     public:
+        explicit platform_event_bridge( ccb::sim::WorldRuntime *world )
+            : world_( world ) {}
+
         void notify( const cata::event &event ) override {
-            dispatch_platform_event( event, nullptr, nullptr, nullptr );
+            dispatch_platform_event( world_, event, nullptr, nullptr, nullptr );
         }
 
         void notify( const cata::event &event, std::unique_ptr<talker> alpha_actor,
                      std::unique_ptr<talker> beta_actor ) override {
             dispatch_platform_event(
-                event, platform_event_item( event, beta_actor.get() ),
+                world_, event, platform_event_item( event, beta_actor.get() ),
                 alpha_actor.get(), beta_actor.get() );
         }
+
+    private:
+        ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
 std::unique_ptr<platform_event_bridge> event_bridge;
 } // namespace
 
-void start_runtime_event_bridge()
+void start_runtime_event_bridge( ccb::sim::WorldRuntime *world )
 {
-    if( !event_bridge ) {
-        event_bridge = std::make_unique<platform_event_bridge>();
-        ( *g->runtime().events() ).subscribe( event_bridge.get() );
+    if( !event_bridge && world != nullptr && world->events() != nullptr ) {
+        event_bridge = std::make_unique<platform_event_bridge>( world );
+        world->events()->subscribe( event_bridge.get() );
     }
 }
 
 void stop_runtime_event_bridge()
 {
-    // event_subscriber releases its own bus subscription.  The global game
-    // pointer may already be null while game::~game() shuts down Lua.
+    // event_subscriber releases its own bus subscription while shutting down Lua.
     event_bridge.reset();
 }
 
@@ -452,7 +457,14 @@ cata::lua_platform::native_hook_result dispatch_runtime_hook(
 
 void on_restored_avatar_event( const cata::event &event )
 {
-    detail::dispatch_platform_event( event, nullptr, nullptr, nullptr );
+    ccb::sim::WorldRuntime *world = nullptr;
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( owner && owner->world_runtime != nullptr ) {
+            world = owner->world_runtime;
+            break;
+        }
+    }
+    detail::dispatch_platform_event( world, event, nullptr, nullptr, nullptr );
 }
 
 } // namespace cata::lua_platform

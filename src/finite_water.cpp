@@ -128,8 +128,7 @@ bool locate_tile( map &here, const tripoint_abs_ms &p, tile_location &loc )
     std::tie( abs_sm, local ) = project_remain<coords::sm>( p );
     loc.local = local;
     loc.in_bubble = here.inbounds( loc.bub );
-    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() :
-                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() : nullptr;
     loc.sm = mb != nullptr ? mb->lookup_submap( abs_sm ) : nullptr;
     return loc.sm != nullptr;
 }
@@ -369,8 +368,10 @@ ter_id migrate_legacy_water( map &here, const tripoint_abs_ms &p, const ter_id &
     if( !is_legacy_closed_water( tid ) ) {
         return tid;
     }
-    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
-                         *here.world()->overmaps() : *g->runtime().overmaps();
+    if( here.world() == nullptr || here.world()->overmaps() == nullptr ) {
+        return tid;
+    }
+    overmapbuffer &omb = *here.world()->overmaps();
     const oter_id omt = omb.ter( project_to<coords::omt>( p ) );
     if( is_core_fresh_water( tid ) &&
         ( is_lake_or_river( omt ) || omt->has_flag( oter_flags::stream ) ) ) {
@@ -441,14 +442,14 @@ tile_water_kind classify_uncached( map &here, const tripoint_abs_ms &p )
         return tile_water_kind::other_water;
     }
 
-    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
-                         *here.world()->overmaps() : *g->runtime().overmaps();
-    const oter_id omt = omb.ter( project_to<coords::omt>( p ) );
-    if( is_core_fresh_water( tid ) &&
+    overmapbuffer *const omb = here.world() != nullptr ? here.world()->overmaps() : nullptr;
+    const oter_id omt = omb != nullptr ? omb->ter( project_to<coords::omt>( p ) ) :
+                        oter_id();
+    if( omb != nullptr && is_core_fresh_water( tid ) &&
         ( is_lake_or_river( omt ) || omt->has_flag( oter_flags::stream ) ) ) {
         return tile_water_kind::natural_fresh;
     }
-    if( is_core_salt_water( tid ) && is_ocean( omt ) ) {
+    if( omb != nullptr && is_core_salt_water( tid ) && is_ocean( omt ) ) {
         return tile_water_kind::natural_salt;
     }
     if( !ter.liquid_source_item_id.is_null() &&
@@ -748,10 +749,9 @@ bool belongs_to_finite_body( map &here, const tripoint_abs_ms &p, tile_water_kin
     return !canonical.is_null() && finite_liquid_id_at( here, p, kind ) == canonical;
 }
 
-std::vector<tripoint_abs_ms> collect_finite_tiles( const tripoint_abs_ms &p, bool connect_target,
-        const itype_id &liquid_id )
+std::vector<tripoint_abs_ms> collect_finite_tiles( map &here, const tripoint_abs_ms &p,
+        bool connect_target, const itype_id &liquid_id )
 {
-    map &here = g->runtime().current_map();
     tile_classifier tiles( here );
     std::vector<tripoint_abs_ms> result;
     std::deque<tripoint_abs_ms> queue;
@@ -934,14 +934,9 @@ void set_channel_flow_state( map &here, const std::vector<tripoint_abs_ms> &tile
     }
 }
 
-int pour_into_finite_water_impl( const tripoint_abs_ms &p, item &liquid,
-                                 const itype_id &liquid_id );
-
-} // namespace
-
-water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_target )
+water_source_kind check_connection_on_map( map &here, const tripoint_abs_ms &p,
+        bool connect_target )
 {
-    map &here = g->runtime().current_map();
     tile_classifier tiles( here );
     connection_state state;
     std::deque<tripoint_abs_ms> queue;
@@ -974,139 +969,16 @@ water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_targe
     return finish_connection( state );
 }
 
-item finite_liquid_from( const tripoint_abs_ms &p,
-                         std::vector<tripoint_abs_ms> *body_tiles )
-{
-    if( body_tiles != nullptr ) {
-        body_tiles->clear();
-    }
-    map &here = g->runtime().current_map();
-    const tile_water_kind kind = classify_uncached( here, p );
-    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
-    if( liquid_id.is_null() ) {
-        return item();
-    }
-
-    std::vector<tripoint_abs_ms> local_tiles;
-    std::vector<tripoint_abs_ms> &tiles = body_tiles != nullptr ? *body_tiles : local_tiles;
-    tiles = collect_finite_tiles( p, false, liquid_id );
-    const int total = body_total( here, tiles );
-    if( total <= 0 ) {
-        return item();
-    }
-    if( tile_water_charges( here, p ) <= 0 ) {
-        return item();
-    }
-    const ter_t &source_terrain = terrain_at( here, p ).obj();
-    item result( source_terrain.liquid_source_item_id, calendar::now( here.world() ) );
-    result.charges = total;
-    tile_location loc;
-    const units::temperature minimum = units::from_celsius( source_terrain.liquid_source_min_temp );
-    ccb::domains::items::set_item_temperature( result,  locate_tile( here, p, loc ) && loc.in_bubble ?
-            std::max( ( here.world() != nullptr ? here.world() : &g->runtime() )->weather()->get_temperature(
-                          loc.bub ), minimum ) : minimum );
-    return result;
-}
-
-tripoint_abs_ms finite_liquid_body_anchor( const tripoint_abs_ms &p )
-{
-    map &here = g->runtime().current_map();
-    const tile_water_kind kind = classify_uncached( here, p );
-    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
-    if( liquid_id.is_null() ) {
-        return p;
-    }
-    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( p, false, liquid_id );
-    return tiles.empty() ? p : tiles.front();
-}
-
-int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,
-                            bool *source_has_liquid,
-                            const std::vector<tripoint_abs_ms> *body_tiles )
-{
-    if( source_has_liquid != nullptr ) {
-        *source_has_liquid = false;
-    }
-    if( amount <= 0 ) {
-        return 0;
-    }
-    map &here = g->runtime().current_map();
-    const tile_water_kind kind = classify_uncached( here, p );
-    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
-    if( liquid_id.is_null() ) {
-        return 0;
-    }
-
-    std::vector<tripoint_abs_ms> local_tiles;
-    if( body_tiles == nullptr ) {
-        local_tiles = collect_finite_tiles( p, false, liquid_id );
-        body_tiles = &local_tiles;
-    }
-    const std::vector<tripoint_abs_ms> &tiles = *body_tiles;
-    const int total = body_total( here, tiles );
-    if( tile_water_charges( here, p ) <= 0 ) {
-        return 0;
-    }
-    const int withdrawn = std::min( amount, total );
-    if( withdrawn > 0 && !rebalance_body( here, tiles, total - withdrawn, liquid_id, &p ) ) {
-        return 0;
-    }
-    if( source_has_liquid != nullptr ) {
-        *source_has_liquid = tile_water_charges( here, p ) > 0;
-    }
-    return withdrawn;
-}
-
-int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid )
-{
-    map &here = g->runtime().current_map();
-    const tile_water_kind kind = classify_uncached( here, p );
-    if( kind != tile_water_kind::channel_dry && kind != tile_water_kind::channel_fresh &&
-        kind != tile_water_kind::channel_salt && kind != tile_water_kind::pond_water &&
-        kind != tile_water_kind::pond_dry && kind != tile_water_kind::salt_pond_water &&
-        kind != tile_water_kind::salt_pond_dry && kind != tile_water_kind::other_water &&
-        kind != tile_water_kind::other_dry ) {
-        ccb::sim::messages::push( here.world(),  m_info, _( "You can't pour that there." ) );
-        return 0;
-    }
-    itype_id liquid_id = finite_liquid_id_at( here, p, kind );
-    if( kind == tile_water_kind::channel_dry ) {
-        liquid_id = canonical_liquid_id( liquid.typeId() );
-        if( liquid_id != itype_water && liquid_id != itype_salt_water ) {
-            ccb::sim::messages::push( here.world(),  m_warning,
-                                      _( "That liquid does not belong in a water channel." ) );
-            return 0;
-        }
-    }
-    const water_source_kind connected = check_connection( p, false );
-    const bool connected_fresh = connected == water_source_kind::fresh_infinite ||
-                                 connected == water_source_kind::fresh_finite;
-    const bool connected_salt = connected == water_source_kind::salt_infinite ||
-                                connected == water_source_kind::salt_finite;
-    if( connected == water_source_kind::conflict ||
-        ( liquid_id == itype_salt_water && connected_fresh ) ||
-        ( liquid_id == itype_water && connected_salt ) ) {
-        ccb::sim::messages::push( here.world(),  m_warning,
-                                  _( "That would mix fresh water and salt water." ) );
-        return 0;
-    }
-    return pour_into_finite_water_impl( p, liquid, liquid_id );
-}
-
-namespace
-{
-
-int pour_into_finite_water_impl( const tripoint_abs_ms &p, item &liquid,
+int pour_into_finite_water_impl( map &here, const tripoint_abs_ms &p, item &liquid,
                                  const itype_id &liquid_id )
 {
-    map &here = g->runtime().current_map();
     if( canonical_liquid_id( liquid.typeId() ) != canonical_liquid_id( liquid_id ) ) {
         ccb::sim::messages::push( here.world(),  m_warning, _( "You can't pour %s into this water." ),
                                   liquid.tname() );
         return 0;
     }
 
-    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( p, false, liquid_id );
+    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( here, p, false, liquid_id );
     if( tiles.empty() ) {
         return 0;
     }
@@ -1139,19 +1011,133 @@ int pour_into_finite_water_impl( const tripoint_abs_ms &p, item &liquid,
     return poured;
 }
 
-} // namespace
-
-void refresh_connected_water( const tripoint_abs_ms &p )
+item finite_liquid_from_on_map( map &here, const tripoint_abs_ms &p,
+                                std::vector<tripoint_abs_ms> *body_tiles )
 {
-    map &here = g->runtime().current_map();
-    const water_source_kind source = check_connection( p, false );
+    if( body_tiles != nullptr ) {
+        body_tiles->clear();
+    }
+    const tile_water_kind kind = classify_uncached( here, p );
+    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
+    if( liquid_id.is_null() ) {
+        return item();
+    }
+
+    std::vector<tripoint_abs_ms> local_tiles;
+    std::vector<tripoint_abs_ms> &tiles = body_tiles != nullptr ? *body_tiles : local_tiles;
+    tiles = collect_finite_tiles( here, p, false, liquid_id );
+    const int total = body_total( here, tiles );
+    if( total <= 0 ) {
+        return item();
+    }
+    if( tile_water_charges( here, p ) <= 0 ) {
+        return item();
+    }
+    const ter_t &source_terrain = terrain_at( here, p ).obj();
+    item result( source_terrain.liquid_source_item_id, calendar::now( here.world() ) );
+    result.charges = total;
+    tile_location loc;
+    const units::temperature minimum = units::from_celsius( source_terrain.liquid_source_min_temp );
+    const units::temperature temp =
+        locate_tile( here, p, loc ) && loc.in_bubble && here.world() != nullptr &&
+        here.world()->weather() != nullptr ?
+        std::max( here.world()->weather()->get_temperature( loc.bub ), minimum ) : minimum;
+    ccb::domains::items::set_item_temperature( result, temp );
+    return result;
+}
+
+tripoint_abs_ms finite_liquid_body_anchor_on_map( map &here, const tripoint_abs_ms &p )
+{
+    const tile_water_kind kind = classify_uncached( here, p );
+    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
+    if( liquid_id.is_null() ) {
+        return p;
+    }
+    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( here, p, false, liquid_id );
+    return tiles.empty() ? p : tiles.front();
+}
+
+int withdraw_finite_liquid_on_map( map &here, const tripoint_abs_ms &p, int amount,
+                                   bool *source_has_liquid,
+                                   const std::vector<tripoint_abs_ms> *body_tiles )
+{
+    if( source_has_liquid != nullptr ) {
+        *source_has_liquid = false;
+    }
+    if( amount <= 0 ) {
+        return 0;
+    }
+    const tile_water_kind kind = classify_uncached( here, p );
+    const itype_id liquid_id = finite_liquid_id_at( here, p, kind );
+    if( liquid_id.is_null() ) {
+        return 0;
+    }
+
+    std::vector<tripoint_abs_ms> local_tiles;
+    if( body_tiles == nullptr ) {
+        local_tiles = collect_finite_tiles( here, p, false, liquid_id );
+        body_tiles = &local_tiles;
+    }
+    const std::vector<tripoint_abs_ms> &tiles = *body_tiles;
+    const int total = body_total( here, tiles );
+    if( tile_water_charges( here, p ) <= 0 ) {
+        return 0;
+    }
+    const int withdrawn = std::min( amount, total );
+    if( withdrawn > 0 && !rebalance_body( here, tiles, total - withdrawn, liquid_id, &p ) ) {
+        return 0;
+    }
+    if( source_has_liquid != nullptr ) {
+        *source_has_liquid = tile_water_charges( here, p ) > 0;
+    }
+    return withdrawn;
+}
+
+int pour_into_finite_water_on_map( map &here, const tripoint_abs_ms &p, item &liquid )
+{
+    const tile_water_kind kind = classify_uncached( here, p );
+    if( kind != tile_water_kind::channel_dry && kind != tile_water_kind::channel_fresh &&
+        kind != tile_water_kind::channel_salt && kind != tile_water_kind::pond_water &&
+        kind != tile_water_kind::pond_dry && kind != tile_water_kind::salt_pond_water &&
+        kind != tile_water_kind::salt_pond_dry && kind != tile_water_kind::other_water &&
+        kind != tile_water_kind::other_dry ) {
+        ccb::sim::messages::push( here.world(),  m_info, _( "You can't pour that there." ) );
+        return 0;
+    }
+    itype_id liquid_id = finite_liquid_id_at( here, p, kind );
+    if( kind == tile_water_kind::channel_dry ) {
+        liquid_id = canonical_liquid_id( liquid.typeId() );
+        if( liquid_id != itype_water && liquid_id != itype_salt_water ) {
+            ccb::sim::messages::push( here.world(),  m_warning,
+                                      _( "That liquid does not belong in a water channel." ) );
+            return 0;
+        }
+    }
+    const water_source_kind connected = check_connection_on_map( here, p, false );
+    const bool connected_fresh = connected == water_source_kind::fresh_infinite ||
+                                 connected == water_source_kind::fresh_finite;
+    const bool connected_salt = connected == water_source_kind::salt_infinite ||
+                                connected == water_source_kind::salt_finite;
+    if( connected == water_source_kind::conflict ||
+        ( liquid_id == itype_salt_water && connected_fresh ) ||
+        ( liquid_id == itype_water && connected_salt ) ) {
+        ccb::sim::messages::push( here.world(),  m_warning,
+                                  _( "That would mix fresh water and salt water." ) );
+        return 0;
+    }
+    return pour_into_finite_water_impl( here, p, liquid, liquid_id );
+}
+
+void refresh_connected_water_on_map( map &here, const tripoint_abs_ms &p )
+{
+    const water_source_kind source = check_connection_on_map( here, p, false );
     const bool salt = source == water_source_kind::salt_infinite ||
                       source == water_source_kind::salt_finite;
     if( source == water_source_kind::conflict || source == water_source_kind::none ) {
         return;
     }
     const itype_id liquid_id = salt ? itype_salt_water : itype_water;
-    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( p, false, liquid_id );
+    const std::vector<tripoint_abs_ms> tiles = collect_finite_tiles( here, p, false, liquid_id );
     if( source == water_source_kind::fresh_finite || source == water_source_kind::salt_finite ) {
         normalize_body( here, tiles, liquid_id, &p );
         set_channel_flow_state( here, tiles, false, salt );
@@ -1165,16 +1151,15 @@ void refresh_connected_water( const tripoint_abs_ms &p )
     set_channel_flow_state( here, tiles, true, salt );
 }
 
-void fill_channel_at( const tripoint_abs_ms &p )
+void fill_channel_at_on_map( map &here, const tripoint_abs_ms &p )
 {
-    map &here = g->runtime().current_map();
-    const water_source_kind kind = check_connection( p, false );
+    const water_source_kind kind = check_connection_on_map( here, p, false );
     switch( kind ) {
         case water_source_kind::fresh_infinite:
         case water_source_kind::salt_infinite:
         case water_source_kind::fresh_finite:
         case water_source_kind::salt_finite:
-            refresh_connected_water( p );
+            refresh_connected_water_on_map( here, p );
             if( is_salt_channel_ter( terrain_at( here, p ) ) ) {
                 ccb::sim::messages::push( here.world(),  m_good, _( "The open channels fill with salt water." ) );
             } else if( is_fresh_channel_ter( terrain_at( here, p ) ) ) {
@@ -1195,21 +1180,19 @@ void fill_channel_at( const tripoint_abs_ms &p )
     }
 }
 
-void refresh_adjacent_waterways( const tripoint_abs_ms &p )
+void refresh_adjacent_waterways_on_map( map &here, const tripoint_abs_ms &p )
 {
-    map &here = g->runtime().current_map();
     for( const point &offset : four_adjacent_offsets ) {
         const tripoint_abs_ms adjacent = p + offset;
         const ter_id tid = terrain_at( here, adjacent );
         if( is_channel_ter( tid ) || is_pond_or_pool_ter( tid ) ) {
-            refresh_connected_water( adjacent );
+            refresh_connected_water_on_map( here, adjacent );
         }
     }
 }
 
-bool can_pour_into( const tripoint_abs_ms &p )
+bool can_pour_into_on_map( map &here, const tripoint_abs_ms &p )
 {
-    map &here = g->runtime().current_map();
     const ter_id tid = terrain_at( here, p );
     if( is_channel_ter( tid ) || is_pond_or_pool_ter( tid ) || is_legacy_pool_ter( tid ) ) {
         return true;
@@ -1222,9 +1205,8 @@ bool can_pour_into( const tripoint_abs_ms &p )
            kind == tile_water_kind::other_dry;
 }
 
-bool manages_liquid_source( const tripoint_abs_ms &p )
+bool manages_liquid_source_on_map( map &here, const tripoint_abs_ms &p )
 {
-    map &here = g->runtime().current_map();
     const tile_water_kind kind = classify_uncached( here, p );
     return kind == tile_water_kind::natural_fresh || kind == tile_water_kind::natural_salt ||
            kind == tile_water_kind::channel_fresh || kind == tile_water_kind::channel_salt ||
@@ -1232,6 +1214,72 @@ bool manages_liquid_source( const tripoint_abs_ms &p )
            kind == tile_water_kind::pond_dry || kind == tile_water_kind::salt_pond_water ||
            kind == tile_water_kind::salt_pond_dry || kind == tile_water_kind::other_water ||
            kind == tile_water_kind::other_dry;
+}
+
+} // namespace
+
+water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_target )
+{
+    // WAVE2-CROSS-SHARD
+    return check_connection_on_map( g->runtime().current_map(), p, connect_target );
+}
+
+item finite_liquid_from( const tripoint_abs_ms &p,
+                         std::vector<tripoint_abs_ms> *body_tiles )
+{
+    // WAVE2-CROSS-SHARD
+    return finite_liquid_from_on_map( g->runtime().current_map(), p, body_tiles );
+}
+
+tripoint_abs_ms finite_liquid_body_anchor( const tripoint_abs_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    return finite_liquid_body_anchor_on_map( g->runtime().current_map(), p );
+}
+
+int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,
+                            bool *source_has_liquid,
+                            const std::vector<tripoint_abs_ms> *body_tiles )
+{
+    // WAVE2-CROSS-SHARD
+    return withdraw_finite_liquid_on_map( g->runtime().current_map(), p, amount,
+                                          source_has_liquid, body_tiles );
+}
+
+int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid )
+{
+    // WAVE2-CROSS-SHARD
+    return pour_into_finite_water_on_map( g->runtime().current_map(), p, liquid );
+}
+
+void refresh_connected_water( const tripoint_abs_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    refresh_connected_water_on_map( g->runtime().current_map(), p );
+}
+
+void fill_channel_at( const tripoint_abs_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    fill_channel_at_on_map( g->runtime().current_map(), p );
+}
+
+void refresh_adjacent_waterways( const tripoint_abs_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    refresh_adjacent_waterways_on_map( g->runtime().current_map(), p );
+}
+
+bool can_pour_into( const tripoint_abs_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    return can_pour_into_on_map( g->runtime().current_map(), p );
+}
+
+bool manages_liquid_source( const tripoint_abs_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    return manages_liquid_source_on_map( g->runtime().current_map(), p );
 }
 
 } // namespace finite_water

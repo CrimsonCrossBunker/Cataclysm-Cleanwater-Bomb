@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -156,7 +157,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -202,7 +203,7 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
             for( item &map_it : here.i_at( pos ) ) {
                 if( water_filter( map_it ) ) {
                     opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
                 }
             }
         }
@@ -210,9 +211,8 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
             p->add_msg_if_player( m_info, _( "You don't have water to purify." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            here.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::water_purifier", _( "Purify what?" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -323,9 +323,8 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "There is nothing to mop nearby." ) );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const mop_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const mop_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::target_coord( "iuse::mop", _( "Mop where?" ),
             std::move( mop_hints ) ) );
     if( !mop_ans || mop_ans->cancelled || !mop_ans->target_coord ) {
@@ -544,7 +543,7 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
         }
         for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
             for( item &map_it : here.i_at( pos ) ) {
-                item_location cand( map_cursor( here.get_abs( pos ) ), &map_it );
+                item_location cand( map_cursor( here, pos ), &map_it );
                 if( filter( cand ) ) {
                     clean_opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
                     candidates.push_back( std::move( cand ) );
@@ -555,9 +554,8 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             p->add_msg_if_player( m_info, _( "You have nothing to clean." ) );
             return std::nullopt;
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            here.world(),
             ccb::protocol::ChoiceSpec::select_many(
                 "iuse::wash_items",
                 string_format( _( "Items to clean (water: %d, cleanser: %d):" ),

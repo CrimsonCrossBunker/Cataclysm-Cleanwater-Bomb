@@ -295,7 +295,7 @@ bool game::reload_active_save( const save_t &save_file )
 {
     // A rollback replaces the actors/map behind every pending command. End the
     // old session before clearing those objects, then load as a solo world.
-    cata_mp::mp_on_world_exit();
+    cata_mp::mp_on_world_exit( runtime() );
     // In-place reload: tear down the current game's runtime state and reload
     // the save WITHOUT bouncing through the main menu (which would re-run the
     // expensive JSON/mod load). Used by quickload and snapshot restore.
@@ -374,7 +374,7 @@ void game::legacy_migrate_npctalk_var_prefix( global_variables::impl_t &map_of_v
 }
 bool game::is_game_over()
 {
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         if( sim_world().uquit == QUIT_NO && !sim_world().u.is_dead_state() ) {
             return false;
         }

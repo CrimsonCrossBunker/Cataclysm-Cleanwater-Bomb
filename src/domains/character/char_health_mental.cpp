@@ -253,10 +253,12 @@ void ccb::domains::character::calc_discomfort( Character &char_self )
 
 void ccb::domains::character::apply_murder_penalties( Character &char_self,  Creature *victim )
 {
-    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
-                                  g->runtime().player();
+    cata_assert( char_self.world() != nullptr && ( &char_self ) == char_self.world()->primary_character() );
+    if( char_self.world() == nullptr || char_self.world()->primary_character() == nullptr ) {
+        return;
+    }
+    Character &player_character = *char_self.world()->primary_character();
     // Currently no support for handling anyone else's murdering
-    cata_assert( (&char_self) == &player_character );
     if( !victim || !victim->is_dead_state() || victim->get_killer() != &player_character ) {
         return; // Nothing to do here
     }
@@ -458,11 +460,10 @@ int Character::get_effective_focus() const
     int effective_focus = get_focus();
     effective_focus = enchantment_cache->modify_value( enchant_vals::mod::LEARNING_FOCUS,
         effective_focus );
+    const options_manager *const opts = world() != nullptr ? world()->options() : nullptr;
     effective_focus *= 1.0 + ( 0.01f * ( get_int() -
-                                         options_manager::get_option<int>( world() != nullptr ? world()->options() :
-                                             ( g != nullptr ? g->runtime().options() : nullptr ),  "INT_BASED_LEARNING_BASE_VALUE" ) ) *
-                               options_manager::get_option<int>( world() != nullptr ? world()->options() :
-                                   ( g != nullptr ? g->runtime().options() : nullptr ),  "INT_BASED_LEARNING_FOCUS_ADJUSTMENT" ) );
+                                         options_manager::get_option<int>( opts, "INT_BASED_LEARNING_BASE_VALUE" ) ) *
+                               options_manager::get_option<int>( opts, "INT_BASED_LEARNING_FOCUS_ADJUSTMENT" ) );
     return std::max( effective_focus, 1 );
 }
 

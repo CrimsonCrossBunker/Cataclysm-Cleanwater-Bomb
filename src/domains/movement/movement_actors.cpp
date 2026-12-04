@@ -139,12 +139,12 @@ monster_movement_result MovementSystem::execute_monster_step( monster &mon, map 
     if( result == monster_movement_result::blocked ) {
         mon.mod_moves( -mon.get_speed() );
     }
-    creature_tracker &creatures = ( *( here.world() != nullptr &&
-                                       here.world()->creatures() != nullptr ? here.world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker *const creatures = here.world() != nullptr ? here.world()->creatures() : nullptr;
     if( mon.has_effect( effect_dragging ) && dragged_foe != nullptr ) {
         if( !dragged_foe->has_effect( effect_grabbed ) ) {
             mon.remove_effect( effect_dragging );
-        } else if( drag_to != mon.pos_abs() && creatures.creature_at( drag_to ) == nullptr ) {
+        } else if( creatures != nullptr && drag_to != mon.pos_abs() &&
+                   creatures->creature_at( drag_to ) == nullptr ) {
             dragged_foe->move_to( drag_to );
         }
     }
@@ -172,8 +172,8 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
     out_aborted = false;
     const tripoint_bub_ms pos = who.pos_bub();
     bool moved = false;
-    Character &player_character = who.world() != nullptr ? who.world()->player() :
-                                  ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
+    Character *const player_character = who.world() != nullptr ? who.world()->primary_character() :
+                                        ( here.world() != nullptr ? here.world()->primary_character() : nullptr );
     if( p.z() != pos.z() ) {
         if( who.is_mounted() ) {
             who.move_pause();
@@ -182,9 +182,9 @@ bool MovementSystem::execute_npc_step( npc &who, map &here, const tripoint_bub_m
         }
         who.mod_moves( -who.get_speed() );
         moved = true;
-    } else if( who.has_effect( effect_stumbled_into_invisible ) &&
-               ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) && !who.sees( here, player_character ) &&
-               who.attitude_to( player_character ) == Creature::Attitude::HOSTILE ) {
+    } else if( player_character != nullptr && who.has_effect( effect_stumbled_into_invisible ) &&
+               ccb::domains::maps::has_field_at( here,  p, field_fd_last_known ) && !who.sees( here, *player_character ) &&
+               who.attitude_to( *player_character ) == Creature::Attitude::HOSTILE ) {
         who.attack_air( p );
         who.move_pause();
     } else if( here.passable_through( p ) && !here.has_flag( ter_furn_flag::TFLAG_DOOR, p ) ) {

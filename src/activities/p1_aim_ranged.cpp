@@ -9,6 +9,7 @@
 #include <limits>
 #include <list>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
@@ -71,6 +72,7 @@
 #include "weather_type.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -84,17 +86,12 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
-
-aim_activity_actor::aim_activity_actor()
-{
-    initial_view_offset = g->runtime().u().mind().view_offset;
-}
 
 aim_activity_actor aim_activity_actor::use_wielded( bool sweeping )
 {
@@ -129,6 +126,10 @@ aim_activity_actor aim_activity_actor::use_mutation( const item &fake_gun )
 
 void aim_activity_actor::start( player_activity &act, Character &who )
 {
+    if( !initial_view_offset_captured ) {
+        initial_view_offset = who.mind().view_offset;
+        initial_view_offset_captured = true;
+    }
     // Time spent on aiming is determined on the go by the player.
     act.moves_total = 1;
     act.moves_left = 1;
@@ -166,8 +167,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = target_map( who );
 
-    if( who.world() != nullptr ? &who != &who.world()->u() :
-        ( g == nullptr || &who != &g->runtime().u() ) ) {
+    if( who.world() == nullptr || &who != who.world()->primary_avatar() ) {
         debugmsg( "ACT_AIM not implemented for NPCs" );
         aborted = true;
         act.moves_left = 0;
@@ -178,7 +178,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = 0;
         return;
     }
-    avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
+    avatar &you = *who.world()->primary_avatar();
 
     if( turret_vehicle_id != 0 ) {
         // Direct fire uses the verified vehicle-control command, which requires no active activity.
@@ -186,8 +186,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         const tripoint_abs_ms position = who.pos_abs();
         const optional_vpart_position at = here.veh_at( position );
         if( at && at->vehicle().uid().get_value() == turret_vehicle_id &&
-            options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
-                    ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AIM_AFTER_FIRING" ) &&
+            options_manager::get_option<bool>( who.world()->options(), "AIM_AFTER_FIRING" ) &&
             !cata_mp::is_client_mode() ) {
             vehicle &veh = at->vehicle();
             const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh,  position );
@@ -226,7 +225,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
     // We need to make sure RAS weapon is loaded/reloaded in case the aim activity was temp. suspended
     // therefore the order of evaluation matters here
     if( gun->has_flag( flag_RELOAD_AND_SHOOT ) && !gun->ammo_remaining( ) && !reload_loc ) {
-        if( !load_RAS_weapon() ) {
+        if( !load_RAS_weapon( you ) ) {
             aborted = true;
             act.moves_left = 0;
             return;
@@ -282,19 +281,21 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
         if( remote && bionic_uid && !aborted ) {
             cata_mp::client_cancel_firearm_activity( false );
         }
-        restore_view();
+        restore_view( who );
         return;
     }
     if( aborted ) {
         if( !remote ) {
-            unload_RAS_weapon();
+            unload_RAS_weapon( who );
         }
         if( reload_requested ) {
             // Reload the gun / select different arrows
             // May assign ACT_RELOAD
-            g->reload_wielded( true );
+            if( who.world() != nullptr ) {
+                ccb::domains::game::reload_wielded( *who.world(), true );
+            }
         }
-        restore_view();
+        restore_view( who );
         return;
     }
 
@@ -309,13 +310,13 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     }
 
     if( sweeping ||
-        !options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AIM_AFTER_FIRING" ) ||
+        !options_manager::get_option<bool>( who.world() != nullptr ? who.world()->options() : nullptr,
+                                           "AIM_AFTER_FIRING" ) ||
         ccb::domains::items::has_fault_of_type( *( weapon.get_item() ),  gun_mechanical_simple ) ) {
         if( remote && bionic_uid ) {
             cata_mp::client_cancel_firearm_activity( false );
         }
-        restore_view();
+        restore_view( who );
         return;
     }
 
@@ -326,6 +327,7 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     aim_actor.bionic_uid = bionic_uid;
     aim_actor.bionic_weapon_source = bionic_weapon_source;
     aim_actor.initial_view_offset = this->initial_view_offset;
+    aim_actor.initial_view_offset_captured = this->initial_view_offset_captured;
 
     // if invalid target or it's dead - reset it so a new one is acquired
     shared_ptr_fast<Creature> last_target = who.mind().last_target.lock();
@@ -339,7 +341,7 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     who.assign_activity( aim_actor );
 }
 
-void aim_activity_actor::canceled( player_activity &/*act*/, Character &/*who*/ )
+void aim_activity_actor::canceled( player_activity &/*act*/, Character &who )
 {
     if( turret_vehicle_id != 0 ) {
         return;
@@ -351,9 +353,9 @@ void aim_activity_actor::canceled( player_activity &/*act*/, Character &/*who*/ 
         cata_mp::client_finish_firearm_activity();
     }
     if( !cata_mp::is_client_mode() ) {
-        unload_RAS_weapon();
+        unload_RAS_weapon( who );
     }
-    restore_view();
+    restore_view( who );
 }
 
 void aim_activity_actor::serialize( JsonOut &jsout ) const
@@ -416,6 +418,7 @@ std::unique_ptr<activity_actor> aim_activity_actor::deserialize( JsonValue &jsin
     data.read( "reload_loc", actor.reload_loc );
     data.read( "shifting_view", actor.shifting_view );
     data.read( "initial_view_offset", actor.initial_view_offset );
+    actor.initial_view_offset_captured = true;
     data.read( "aborted", actor.aborted );
     data.read( "reload_requested", actor.reload_requested );
     data.read( "abort_if_no_targets", actor.abort_if_no_targets );
@@ -424,9 +427,9 @@ std::unique_ptr<activity_actor> aim_activity_actor::deserialize( JsonValue &jsin
     return actor.clone();
 }
 
-item_location aim_activity_actor::get_weapon()
+item_location aim_activity_actor::get_weapon() // WAVE2-CROSS-SHARD
 {
-    return get_weapon( g->runtime().player() );
+    return get_weapon( g->runtime().player() ); // WAVE2-CROSS-SHARD
 }
 
 item_location aim_activity_actor::get_weapon( Character &who )
@@ -450,25 +453,29 @@ void aim_activity_actor::update_bionic_weapon( unsigned int uid, const item &wea
     }
 }
 
-void aim_activity_actor::restore_view() const
+void aim_activity_actor::restore_view( Character &who ) const
 {
-    avatar &player_character = g->runtime().u();
-    bool changed_z = player_character.mind().view_offset.z() != initial_view_offset.z();
-    player_character.mind().view_offset = initial_view_offset;
+    avatar *player_character = dynamic_cast<avatar *>( &who );
+    if( player_character == nullptr && who.world() != nullptr ) {
+        player_character = who.world()->primary_avatar();
+    }
+    if( player_character == nullptr ) {
+        return;
+    }
+    bool changed_z = player_character->mind().view_offset.z() != initial_view_offset.z();
+    player_character->mind().view_offset = initial_view_offset;
     if( changed_z ) {
         // bubble_map to indicate need to adjust when/if remote operation is implemented.
-        map &bubble_map = player_character.world() ? player_character.bubble_map() :
-                          *g->runtime().primary_map();
-        bubble_map.invalidate_map_cache( player_character.mind().view_offset.z() );
+        map &bubble_map = target_map( *player_character );
+        bubble_map.invalidate_map_cache( player_character->mind().view_offset.z() );
         ccb::sim::session::invalidate_main_ui();
     }
 }
 
-bool aim_activity_actor::load_RAS_weapon()
+bool aim_activity_actor::load_RAS_weapon( Character &you )
 {
     // TODO: use activity for fetching ammo and loading weapon
-    Character &you = g->runtime().u();
-    item_location weapon = get_weapon();
+    item_location weapon = get_weapon( you );
     gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
     // selected gun_mode might come from a gunmod
     item_location used_gun = &*gun != &*weapon ? item_location( weapon, &*gun ) : weapon;
@@ -499,10 +506,9 @@ bool aim_activity_actor::load_RAS_weapon()
     return true;
 }
 
-void aim_activity_actor::unload_RAS_weapon()
+void aim_activity_actor::unload_RAS_weapon( Character &you )
 {
-    avatar &you = g->runtime().u();
-    item_location weapon = get_weapon();
+    item_location weapon = get_weapon( you );
     if( !weapon || !should_unload_RAS ) {
         return;
     }

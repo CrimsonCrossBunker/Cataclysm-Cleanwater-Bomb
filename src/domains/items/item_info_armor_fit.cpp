@@ -12,10 +12,10 @@ static const bodygraph_id bodygraph_full_body_iteminfo( "full_body_iteminfo" );
 static const itype_id itype_rad_badge( "rad_badge" );
 static const itype_id itype_rm13_armor( "rm13_armor" );
 
-static bool armor_encumb_header_info( const item &it, std::vector<iteminfo> &info )
+static bool armor_encumb_header_info( const item &it, std::vector<iteminfo> &info,
+                                      Character &player_character )
 {
     std::string format;
-    Character &player_character = g->runtime().player();
     const bool sizing_matters = ccb::domains::items::get_sizing( it,  player_character ) != item::sizing::ignore;
 
     if( it.has_flag( flag_FIT ) ) {
@@ -209,7 +209,7 @@ void armor_encumbrance_info( const item &item_self, std::vector<iteminfo> &info,
     const std::string space = "  ";
     std::map<armor_encumb_data, std::vector<bodypart_id>> limb_groups;
 
-    armor_encumb_header_info( item_self, info );
+    armor_encumb_header_info( item_self, info, const_cast<Character &>( viewer ) );
     for( const bodypart_str_id &bp : display_parts ) {
         armor_encumb_data encumbrance(
             ccb::domains::items::get_encumber( item_self, viewer, bp, item::encumber_flags::assume_empty ),
@@ -247,11 +247,12 @@ void armor_encumbrance_info( const item &item_self, std::vector<iteminfo> &info,
 }
 
 void emit_armor_protection( const item &target, std::vector<iteminfo> &info,
-                            const iteminfo_query *parts, int batch, bool debug )
+                            const iteminfo_query *parts, int batch, bool debug,
+                            const ccb::sim::WorldRuntime *world )
 {
     bool print_prot = true;
     if( parts->test( iteminfo_parts::ARMOR_PROTECTION ) ) {
-        print_prot = !ccb::domains::items::armor_full_protection_info( target, info, parts );
+        print_prot = !ccb::domains::items::armor_full_protection_info( target, info, parts, world );
     }
     if( print_prot ) {
         ccb::domains::items::armor_protection_info( target, info, parts, batch, debug );
@@ -259,7 +260,8 @@ void emit_armor_protection( const item &target, std::vector<iteminfo> &info,
     armor_protect_dmg_info( target.damage(), info );
 }
 
-void armor_bodygraph_info( const item &item_self, std::vector<iteminfo> &info )
+void armor_bodygraph_info( const item &item_self, std::vector<iteminfo> &info,
+                           const Character &viewer )
 {
     insert_separation_line( info );
 
@@ -292,7 +294,7 @@ void armor_bodygraph_info( const item &item_self, std::vector<iteminfo> &info )
         }
         return colorize( sym, clr );
     };
-    std::vector<std::string> bg_lines = get_bodygraph_lines( g->runtime().player(), bg_cb,
+    std::vector<std::string> bg_lines = get_bodygraph_lines( viewer, bg_cb,
                                         bodygraph_full_body_iteminfo );
     for( const std::string &line : bg_lines ) {
         info.emplace_back( "ARMOR", rtrim( line ), iteminfo::is_art );
@@ -304,19 +306,26 @@ void armor_bodygraph_info( const item &item_self, std::vector<iteminfo> &info )
 void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminfo> &info,
                                       const iteminfo_query *parts, int batch, bool debug )
 {
-    if( !item_self.is_armor() ) {
+    ccb::domains::items::armor_info( item_self, info, parts, batch, debug,
+                                     g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts, int batch, bool debug,
+                                      const ccb::sim::WorldRuntime *world )
+{
+    if( !item_self.is_armor() || world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
 
     body_part_set covered_parts = ccb::domains::items::get_covered_body_parts( item_self );
     bool covers_anything = covered_parts.any();
-    const bool show_bodygraph = options_manager::get_option<bool>( ( g != nullptr ?
-        g->runtime().options() : nullptr ),  "ITEM_BODYGRAPH" ) &&
+    const bool show_bodygraph = options_manager::get_option<bool>( world->options(), "ITEM_BODYGRAPH" ) &&
                                 parts->test( iteminfo_parts::ARMOR_BODYGRAPH );
 
     // Filter displayed body parts to the viewing character's actual anatomy.
     // A human sees "arms", a feathered-arm mutant sees "feathered arms", etc.
-    const Character &viewer = g->runtime().player();
+    const Character &viewer = world->player();
     body_part_set viewer_parts;
     viewer_parts.fill( viewer.get_all_body_parts() );
     body_part_set display_parts = covered_parts.make_intersection( viewer_parts );
@@ -374,14 +383,14 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
             item tmp = item_self;
             //no need to clutter the ui with inactive versions when the armor is already active
             if( !( item_self.active || ( item_self.type->tool && item_self.type->tool->power_draw > 0_W ) ) ) {
-                emit_armor_protection( tmp, info, parts, batch, debug );
+                emit_armor_protection( tmp, info, parts, batch, debug, world );
                 insert_separation_line( info );
                 info.emplace_back( "ARMOR", _( "<bold>When active</bold>:" ) );
                 tmp = tmp.convert( itype_id( tmp.typeId().str() + "_on" ) );
             }
-            emit_armor_protection( tmp, info, parts, batch, debug );
+            emit_armor_protection( tmp, info, parts, batch, debug, world );
         } else {
-            emit_armor_protection( item_self, info, parts, batch, debug );
+            emit_armor_protection( item_self, info, parts, batch, debug, world );
         }
     }
 
@@ -389,7 +398,7 @@ void ccb::domains::items::armor_info( const item &item_self, std::vector<iteminf
     info.back().bNewLine = true;
 
     if( show_bodygraph ) {
-        armor_bodygraph_info( item_self, info );
+        armor_bodygraph_info( item_self, info, viewer );
     }
 }
 
@@ -522,13 +531,21 @@ void armor_fit_varsize_info( const item &item_self, std::vector<iteminfo> &info,
 } // namespace
 
 void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<iteminfo> &info,
-        const iteminfo_query *parts, int /*batch*/, bool /*debug*/ )
+        const iteminfo_query *parts, int batch, bool debug )
 {
-    if( !item_self.is_armor() ) {
+    ccb::domains::items::armor_fit_info( item_self, info, parts, batch, debug,
+                                         g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::armor_fit_info( const item &item_self, std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int /*batch*/, bool /*debug*/,
+        const ccb::sim::WorldRuntime *world )
+{
+    if( !item_self.is_armor() || world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
 
-    Character &player_character = g->runtime().player();
+    Character &player_character = world->player();
     const item::sizing sizing_level = ccb::domains::items::get_sizing( item_self, player_character );
 
     if( parts->test( iteminfo_parts::DESCRIPTION_FLAGS_FITS ) ) {

@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -7,7 +8,6 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "options.h"
 #include "messages.h"
 #include "rng.h"
@@ -15,10 +15,8 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -115,8 +113,9 @@ Creature *monster::attack_target()
         return nullptr;
     }
 
-    Creature *target = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
-                           get_dest() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    Creature *target = ( rt != nullptr && rt->creatures() != nullptr ) ?
+                       rt->creatures()->creature_at( get_dest() ) : nullptr;
     if( target == nullptr || target == this ||
         attitude_to( *target ) == Attitude::FRIENDLY || !sees( here,  *target ) ||
         target->is_hallucination() ) {
@@ -131,9 +130,12 @@ void monster::witness_thievery( item *it )
     ccb::sim::messages::push( world(),  m_bad, _( "%1$s saw the %2$s being stolen!" ), get_name(),
                               it->tname() );
     std::vector<npc *> friends;
-    for( npc &guy : g->all_npcs() ) {
-        if( guy.get_faction() && guy.get_faction()->mon_faction == faction.id() ) {
-            friends.push_back( &guy );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->creatures() != nullptr ) {
+        for( npc &guy : rt->creatures()->all_npcs() ) {
+            if( guy.get_faction() && guy.get_faction()->mon_faction == faction.id() ) {
+                friends.push_back( &guy );
+            }
         }
     }
     if( friends.empty() ) {
@@ -306,8 +308,8 @@ monster_attitude monster::attitude( const Character *u ) const
     if( u != nullptr && faction == monfaction_nether_player_hate &&
         !( ( u->world() != nullptr && u->world()->controls() != nullptr ) ?
            u->world()->controls()->controlled( *u ) : u->has_native_player_control() ) &&
-        options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "PORTAL_STORM_IGNORE_NPC" ) ) {
+        options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
+                                           "PORTAL_STORM_IGNORE_NPC" ) ) {
         return MATT_FPASSIVE;
     }
 
@@ -489,8 +491,7 @@ void monster::make_pet( Character &actor )
         { "character", static_cast<const Character *>( &actor ) },
         { "monster", static_cast<const Creature *>( this ) }
     };
-    ccb::sim::scripting::domain_script_port(
-        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    ccb::sim::scripting::domain_script_port( world() )
     .dispatch_native_hook( "on_monster_tame", payload );
 }
 
@@ -560,8 +561,10 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         return;
     }
     // only trigger this if the monster is not friendly or the source isn't the player
+    const ccb::sim::WorldRuntime *const rt = world();
     if( friendly == 0 ||
-        source != ( world() != nullptr ? world()->player() : g->runtime().player() ).pos_bub() ) {
+        ( rt != nullptr && rt->primary_character() != nullptr &&
+          source != rt->player().pos_bub() ) ) {
         process_trigger( mon_trigger::SOUND, volume );
     }
     provocative_sound = tmp_provocative;

@@ -41,6 +41,7 @@
 #include "viewer.h"
 #include "vpart_position.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
@@ -56,10 +57,165 @@ static const material_id material_glass( "glass" );
 
 // Gates namespace
 
-static gate_id get_gate_id( const tripoint_bub_ms &pos )
+namespace
 {
-    return gate_id( g->runtime().current_map().ter( pos ).id().str() );
+
+gate_id get_gate_id_on_map( const map &here, const tripoint_bub_ms &pos )
+{
+    return gate_id( here.ter( pos ).id().str() );
 }
+
+bool is_suitable_wall_on_map( const gate_data &gate, const map &here,
+                              const tripoint_bub_ms &pos )
+{
+    const ter_id &wid = here.ter( pos );
+    if( gate.walls.empty() ) {
+        return wid->has_flag( "WALL" );
+    }
+
+    const auto iter = std::find_if( gate.walls.begin(),
+    gate.walls.end(), [wid]( const ter_str_id & wall ) {
+        return wall.id() == wid;
+    } );
+    return iter != gate.walls.end();
+}
+
+bool forced_door_closing_on_map( map &m, const tripoint_bub_ms &p,
+                                 const std::vector<tripoint_bub_ms> &affected_tiles,
+                                 const ter_id &door_type, int bash_dmg )
+{
+    ccb::sim::WorldRuntime *const wr = m.world();
+    if( wr == nullptr ) {
+        return false;
+    }
+    avatar &u = wr->u();
+    const int &x = p.x();
+    const int &y = p.y();
+    const std::string &door_name = door_type.obj().name();
+    const auto valid_location = [&]( const tripoint_bub_ms & pvl ) {
+        return ( ccb::domains::game::is_empty( *wr, pvl ) && pvl != p &&
+                 std::find( affected_tiles.cbegin(), affected_tiles.cend(), pvl ) == std::end( affected_tiles ) );
+    };
+    const std::optional<tripoint_bub_ms> pos = random_point( wr, m.points_in_radius( p, 2 ),
+        valid_location );
+    if( !pos.has_value() ) {
+        // can't pushback any creatures anywhere, that means the door can't close.
+        return false;
+    }
+    const tripoint_bub_ms displace = pos.value();
+    //knockback trajectory requires the line be flipped
+    const tripoint_bub_ms kbp( -displace.x() + x * 2, -displace.y() + y * 2, displace.z() );
+    const bool can_see = u.sees( m, kbp );
+    if( wr->creatures() == nullptr ) {
+        return false;
+    }
+    creature_tracker &creatures = *wr->creatures();
+    Character *npc_or_player = creatures.creature_at<Character>( p, false );
+    if( npc_or_player != nullptr ) {
+        if( bash_dmg <= 0 ) {
+            return false;
+        }
+        npc_or_player->on_gate_hit_message( door_name );
+        if( npc_or_player->mind().activity ) {
+            npc_or_player->cancel_activity();
+        }
+        // TODO: make the npc angry?
+        ccb::domains::character::hitall( *( npc_or_player ),  bash_dmg, 0, nullptr );
+        ccb::domains::game::knockback( *wr, kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
+        // TODO: perhaps damage/destroy the gate
+        // if the npc was really big?
+        if( creatures.creature_at<Character>( p, false ) != nullptr ) {
+            return false;
+        }
+    }
+    if( monster *const mon_ptr = creatures.creature_at<monster>( p ) ) {
+        monster &critter = *mon_ptr;
+        if( bash_dmg <= 0 ) {
+            return false;
+        }
+        if( can_see ) {
+            ccb::sim::messages::push( wr,  _( "The %1$s hits the %2$s." ), door_name, critter.name() );
+        }
+        if( critter.get_size() <= creature_size::small ) {
+            critter.die_in_explosion( nullptr );
+        } else {
+            critter.apply_damage( nullptr, bodypart_id( "torso" ), bash_dmg );
+            critter.check_dead_state( &m );
+        }
+        if( !critter.is_dead() && critter.get_size() >= creature_size::huge ) {
+            // big critters simply prevent the gate from closing
+            // TODO: perhaps damage/destroy the gate
+            // if the critter was really big?
+            return false;
+        }
+        if( !critter.is_dead() ) {
+            // Still alive? Move the critter away so the door can close
+            ccb::domains::game::knockback( *wr, kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
+            if( creatures.creature_at( p ) ) {
+                return false;
+            }
+        }
+    }
+    if( const optional_vpart_position vp = m.veh_at( p ) ) {
+        if( bash_dmg <= 0 ) {
+            return false;
+        }
+        ccb::domains::vehicles::collision::damage( vp->vehicle(),  m, vp->part_index(), bash_dmg );
+        if( m.veh_at( p ) ) {
+            // Check again in case all parts at the door tile
+            // have been destroyed, if there is still a vehicle
+            // there, the door can not be closed
+            return false;
+        }
+    }
+
+    // Check if there are any items on the door tile
+    // If there are, and the door is open -> smash them
+    if( bash_dmg < 0 && !m.i_at( point_bub_ms( x, y ) ).empty() ) {
+        return false;
+    }
+    if( bash_dmg == 0 ) {
+        for( item &elem : m.i_at( point_bub_ms( x, y ) ) ) {
+            if( elem.made_of( phase_id::LIQUID ) ) {
+                // Liquids are OK, will be destroyed later
+                continue;
+            }
+            if( elem.volume() < 250_ml ) {
+                // Dito for small items, will be moved away
+                continue;
+            }
+            // Everything else prevents the door from closing
+            return false;
+        }
+    }
+
+    m.ter_set( point_bub_ms( x, y ), door_type );
+    if( m.has_flag( ter_furn_flag::TFLAG_NOITEM, point_bub_ms( x, y ) ) ) {
+        map_stack items = m.i_at( point_bub_ms( x, y ) );
+        for( map_stack::iterator it = items.begin(); it != items.end(); ) {
+            if( it->made_of( phase_id::LIQUID ) ) {
+                it = items.erase( it );
+                continue;
+            }
+            const int glass_portion = it->made_of( material_glass );
+            const float glass_fraction = glass_portion / static_cast<float>( it->type->mat_portion_total );
+            if( glass_portion && rng_float( wr, 0.0f, 1.0f ) < glass_fraction * 0.5f ) {
+                if( can_see ) {
+                    ccb::sim::messages::push( wr, m_warning, _( "A %s shatters!" ), it->tname() );
+                } else {
+                    ccb::sim::messages::push( wr, m_warning, _( "Something shatters!" ) );
+                }
+                it = items.erase( it );
+                continue;
+            }
+            m.add_item_or_charges( kbp, *it );
+            it = items.erase( it );
+        }
+    }
+    return true;
+}
+
+} // namespace
 
 generic_factory<gate_data> gates_data( "gate type" );
 
@@ -131,15 +287,8 @@ void gate_data::check() const
 
 bool gate_data::is_suitable_wall( const tripoint_bub_ms &pos ) const
 {
-    const ter_id &wid = g->runtime().current_map().ter( pos );
-    if( walls.empty() ) {
-        return wid->has_flag( "WALL" );
-    }
-
-    const auto iter = std::find_if( walls.begin(), walls.end(), [ wid ]( const ter_str_id & wall ) {
-        return wall.id() == wid;
-    } );
-    return iter != walls.end();
+    // STEP3-LEGACY-WRAPPER
+    return is_suitable_wall_on_map( *this, g->runtime().current_map(), pos );
 }
 
 void gates::load( const JsonObject &jo, const std::string &src )
@@ -162,21 +311,11 @@ void gates::reset()
     gates_data.reset();
 }
 
-// A gate handle is adjacent to a wall section, and next to that wall section on one side or
-// another is the gate.  There may be a handle on the other side, but this is optional.
-// The gate continues until it reaches a non-floor tile, so they can be arbitrary length.
-//
-//   |  !|!  -++-++-  !|++++-
-//   +   +      !      +
-//   +   +   -++-++-   +
-//   +   +             +
-//   +   +   !|++++-   +
-//  !|   |!        !   |
-//
-
-void gates::open_gate( const tripoint_bub_ms &pos )
+namespace
 {
-    const gate_id gid = get_gate_id( pos );
+void open_gate_on_map( map &here, const tripoint_bub_ms &pos )
+{
+    const gate_id gid = get_gate_id_on_map( here, pos );
 
     if( !gates_data.is_valid( gid ) ) {
         return;
@@ -188,11 +327,10 @@ void gates::open_gate( const tripoint_bub_ms &pos )
     bool close = false;
     bool fail = false;
 
-    map &here = g->runtime().current_map();
     for( const point &wall_offset : four_adjacent_offsets ) {
         const tripoint_bub_ms wall_pos = pos + wall_offset;
 
-        if( !gate.is_suitable_wall( wall_pos ) ) {
+        if( !is_suitable_wall_on_map( gate, here, wall_pos ) ) {
             continue;
         }
 
@@ -212,8 +350,8 @@ void gates::open_gate( const tripoint_bub_ms &pos )
                 }
                 cur_pos = gate_pos;
                 while( here.ter( cur_pos ) == gate.floor.id() ) {
-                    fail = !doors::forced_door_closing( cur_pos, all_gate_tiles, gate.door.id(), gate.bash_dmg ) ||
-                           fail;
+                    fail = !forced_door_closing_on_map( here, cur_pos, all_gate_tiles, gate.door.id(),
+                                                        gate.bash_dmg ) || fail;
                     close = !fail;
                     cur_pos += gate_offset;
                 }
@@ -236,7 +374,8 @@ void gates::open_gate( const tripoint_bub_ms &pos )
         }
     }
 
-    if( g->runtime().player_view()->sees( here, pos ) ) {
+    if( here.world() != nullptr && here.world()->player_view() != nullptr &&
+        here.world()->player_view()->sees( here, pos ) ) {
         if( open ) {
             ccb::sim::messages::push( here.world(),  gate.open_message );
         } else if( close ) {
@@ -248,10 +387,33 @@ void gates::open_gate( const tripoint_bub_ms &pos )
         }
     }
 }
+} // namespace
+
+// A gate handle is adjacent to a wall section, and next to that wall section on one side or
+// another is the gate.  There may be a handle on the other side, but this is optional.
+// The gate continues until it reaches a non-floor tile, so they can be arbitrary length.
+//
+//   |  !|!  -++-++-  !|++++-
+//   +   +      !      +
+//   +   +   -++-++-   +
+//   +   +             +
+//   +   +   !|++++-   +
+//  !|   |!        !   |
+//
+
+void gates::open_gate( const tripoint_bub_ms &pos )
+{
+    // WAVE2-CROSS-SHARD
+    open_gate_on_map( g->runtime().current_map(), pos );
+}
 
 void gates::open_gate( const tripoint_bub_ms &pos, Character &p )
 {
-    const gate_id gid = get_gate_id( pos );
+    if( p.world() == nullptr || p.world()->active_map_context() == nullptr ) {
+        p.add_msg_if_player( _( "Nothing happens." ) );
+        return;
+    }
+    const gate_id gid = get_gate_id_on_map( p.world()->current_map(), pos );
 
     if( !gates_data.is_valid( gid ) ) {
         p.add_msg_if_player( _( "Nothing happens." ) );
@@ -390,8 +552,7 @@ bool doors::open_immediately( map &here, Character &who, const tripoint_bub_ms &
 
 std::string Creature::blocking_gate_message() const
 {
-    if( ( world() != nullptr && this == &world()->u() ) ||
-        ( world() == nullptr && g != nullptr && this == &g->runtime().u() ) ) {
+    if( world() != nullptr && this == &world()->u() ) {
         return _( "There's some buffoon in the way!" );
     }
     return string_format( _( "%s is in the way!" ), disp_name() );
@@ -416,6 +577,7 @@ void avatar::on_gate_hit_message( const std::string &door_name ) const
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )
 {
     const Creature *const mon = ( who.world() != nullptr ? who.world() :
+                                  // WAVE2-CROSS-SHARD
                                   &g->runtime() )->creatures()->creature_at( p );
     if( mon ) {
         who.add_msg_if_player( m_info, mon->blocking_gate_message() );
@@ -427,126 +589,9 @@ bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms 
 bool doors::forced_door_closing( const tripoint_bub_ms &p,
                                  std::vector<tripoint_bub_ms> affected_tiles, const ter_id &door_type, int bash_dmg )
 {
-    map &m = g->runtime().current_map();
-    avatar &u = g->runtime().u();
-    const int &x = p.x();
-    const int &y = p.y();
-    const std::string &door_name = door_type.obj().name();
-    const auto valid_location = [&]( const tripoint_bub_ms & pvl ) {
-        return ( g->is_empty( pvl ) && pvl != p &&
-                 std::find( affected_tiles.cbegin(), affected_tiles.cend(), pvl ) == std::end( affected_tiles ) );
-    };
-    const std::optional<tripoint_bub_ms> pos = random_point( u.world(),  m.points_in_radius( p, 2 ),
-        valid_location );
-    if( !pos.has_value() ) {
-        // can't pushback any creatures anywhere, that means the door can't close.
-        return false;
-    }
-    const tripoint_bub_ms displace = pos.value();
-    //knockback trajectory requires the line be flipped
-    const tripoint_bub_ms kbp( -displace.x() + x * 2, -displace.y() + y * 2, displace.z() );
-    const bool can_see = u.sees( m, kbp );
-    creature_tracker &creatures = *( m.world() != nullptr ? m.world() : &g->runtime() )->creatures();
-    Character *npc_or_player = creatures.creature_at<Character>( p, false );
-    if( npc_or_player != nullptr ) {
-        if( bash_dmg <= 0 ) {
-            return false;
-        }
-        npc_or_player->on_gate_hit_message( door_name );
-        if( npc_or_player->mind().activity ) {
-            npc_or_player->cancel_activity();
-        }
-        // TODO: make the npc angry?
-        ccb::domains::character::hitall( *(npc_or_player),  bash_dmg, 0, nullptr );
-        g->knockback( kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
-        // TODO: perhaps damage/destroy the gate
-        // if the npc was really big?
-        if( creatures.creature_at<Character>( p, false ) != nullptr ) {
-            return false;
-        }
-    }
-    if( monster *const mon_ptr = creatures.creature_at<monster>( p ) ) {
-        monster &critter = *mon_ptr;
-        if( bash_dmg <= 0 ) {
-            return false;
-        }
-        if( can_see ) {
-            ccb::sim::messages::push( u.world(),  _( "The %1$s hits the %2$s." ), door_name, critter.name() );
-        }
-        if( critter.get_size() <= creature_size::small ) {
-            critter.die_in_explosion( nullptr );
-        } else {
-            critter.apply_damage( nullptr, bodypart_id( "torso" ), bash_dmg );
-            critter.check_dead_state( &m );
-        }
-        if( !critter.is_dead() && critter.get_size() >= creature_size::huge ) {
-            // big critters simply prevent the gate from closing
-            // TODO: perhaps damage/destroy the gate
-            // if the critter was really big?
-            return false;
-        }
-        if( !critter.is_dead() ) {
-            // Still alive? Move the critter away so the door can close
-            g->knockback( kbp, p, std::max( 1, bash_dmg / 10 ), -1, 1 );
-            if( creatures.creature_at( p ) ) {
-                return false;
-            }
-        }
-    }
-    if( const optional_vpart_position vp = m.veh_at( p ) ) {
-        if( bash_dmg <= 0 ) {
-            return false;
-        }
-        ccb::domains::vehicles::collision::damage( vp->vehicle(),  m, vp->part_index(), bash_dmg );
-        if( m.veh_at( p ) ) {
-            // Check again in case all parts at the door tile
-            // have been destroyed, if there is still a vehicle
-            // there, the door can not be closed
-            return false;
-        }
-    }
-    if( bash_dmg < 0 && !m.i_at( point_bub_ms( x, y ) ).empty() ) {
-        return false;
-    }
-    if( bash_dmg == 0 ) {
-        for( item &elem : m.i_at( point_bub_ms( x, y ) ) ) {
-            if( elem.made_of( phase_id::LIQUID ) ) {
-                // Liquids are OK, will be destroyed later
-                continue;
-            }
-            if( elem.volume() < 250_ml ) {
-                // Dito for small items, will be moved away
-                continue;
-            }
-            // Everything else prevents the door from closing
-            return false;
-        }
-    }
-
-    m.ter_set( point_bub_ms( x, y ), door_type );
-    if( m.has_flag( ter_furn_flag::TFLAG_NOITEM, point_bub_ms( x, y ) ) ) {
-        map_stack items = m.i_at( point_bub_ms( x, y ) );
-        for( map_stack::iterator it = items.begin(); it != items.end(); ) {
-            if( it->made_of( phase_id::LIQUID ) ) {
-                it = items.erase( it );
-                continue;
-            }
-            const int glass_portion = it->made_of( material_glass );
-            const float glass_fraction = glass_portion / static_cast<float>( it->type->mat_portion_total );
-            if( glass_portion && rng_float( u.world(),  0.0f, 1.0f ) < glass_fraction * 0.5f ) {
-                if( can_see ) {
-                    ccb::sim::messages::push( u.world(),  m_warning, _( "A %s shatters!" ), it->tname() );
-                } else {
-                    ccb::sim::messages::push( u.world(),  m_warning, _( "Something shatters!" ) );
-                }
-                it = items.erase( it );
-                continue;
-            }
-            m.add_item_or_charges( kbp, *it );
-            it = items.erase( it );
-        }
-    }
-    return true;
+    // STEP3-LEGACY-WRAPPER
+    return forced_door_closing_on_map( g->runtime().current_map(), p, affected_tiles, door_type,
+                                       bash_dmg );
 }
 
 // If you update this, look at doors::can_lock_door too.
@@ -584,7 +629,7 @@ bool doors::lock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         }
     }
     if( didit ) {
-        sounds::sound( lockp, 1, sounds::sound_t::activity, _( "a soft chk." ) );
+        sounds::sound( m.world(), lockp, 1, sounds::sound_t::activity, _( "a soft chk." ) );
         who.mod_moves( -90 );
     }
     return didit;
@@ -657,7 +702,7 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
         }
     }
     if( didit ) {
-        sounds::sound( lockp, 1, sounds::sound_t::activity, _( "a soft click." ) );
+        sounds::sound( m.world(), lockp, 1, sounds::sound_t::activity, _( "a soft click." ) );
         who.mod_moves( -90 );
     }
     return didit;

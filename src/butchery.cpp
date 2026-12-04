@@ -24,11 +24,13 @@
 #include "butchery_requirements.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
 #include "event.h"
@@ -238,15 +240,18 @@ bool character_has_butchery_empathy( const Character &character, const mtype_id 
 
 static std::string butchery_empathy_prompt( const Character &you, const mtype_id &monster )
 {
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     const bool you_empathize = character_has_butchery_empathy( you, monster );
     bool nearby_empathetic_npc = false;
-    for( const npc &guy : g->all_npcs() ) {
-        if( guy.getID() != you.getID() && guy.is_active() && guy.sees( here, you ) &&
-            character_has_butchery_empathy( guy, monster ) ) {
-            nearby_empathetic_npc = true;
-            break;
+    if( wr->creatures() != nullptr ) {
+        for( const npc &guy : wr->creatures()->all_npcs() ) {
+            if( guy.getID() != you.getID() && guy.is_active() && guy.sees( here, you ) &&
+                character_has_butchery_empathy( guy, monster ) ) {
+                nearby_empathetic_npc = true;
+                break;
+            }
         }
     }
     if( you_empathize && nearby_empathetic_npc ) {
@@ -280,23 +285,26 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
                                   you, "butchery::empathy", prompt ) ) ) {
         return false;
     }
-    if( &you != &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
+    const ccb::sim::WorldRuntime *const wr = you.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr || &you != &wr->u() ) {
         // Per-player NPC relationships are migrated with the dialogue domain;
         // never apply another player's deed to the host's op_of_u in the interim.
         return true;
     }
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
-    for( npc &guy : g->all_npcs() ) {
-        if( guy.is_active() && guy.sees( here, you ) &&
-            character_has_butchery_empathy( guy, monster ) ) {
-            guy.say( _( "<swear!>?  Are you butchering them?  That's not okay, <name_b>." ) );
-            // massive opinion penalty
-            guy.op_of_u.trust -= 5;
-            guy.op_of_u.value -= 5;
-            guy.op_of_u.anger += 5;
-            if( guy.turned_hostile() ) {
-                guy.make_angry();
+    cata_assert( wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
+    if( wr->creatures() != nullptr ) {
+        for( npc &guy : wr->creatures()->all_npcs() ) {
+            if( guy.is_active() && guy.sees( here, you ) &&
+                character_has_butchery_empathy( guy, monster ) ) {
+                guy.say( _( "<swear!>?  Are you butchering them?  That's not okay, <name_b>." ) );
+                // massive opinion penalty
+                guy.op_of_u.trust -= 5;
+                guy.op_of_u.value -= 5;
+                guy.op_of_u.anger += 5;
+                if( guy.turned_hostile() ) {
+                    guy.make_angry();
+                }
             }
         }
     }
@@ -326,8 +334,9 @@ void butchery_selection::deserialize( const JsonObject &data )
 
 bool accessible_butchery_corpse( Character &who, const item_location &corpse )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     return corpse && corpse->is_corpse() &&
            !activity_helpers::activity_item_reserved_for_other( *corpse, who ) &&
            resolve_item_source( who, here, capture_item_source( who, corpse ) ) == corpse &&
@@ -340,8 +349,9 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     const auto origin = who.pos_abs();
     selected.clear();
@@ -388,8 +398,9 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
 
 bool start_owned_butchery( Character &who, const std::vector<butchery_selection> &selected )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !who.has_morale_to_craft() || selected.empty() ) {
         return false;
@@ -514,7 +525,8 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
                  &you, 45, c_light_gray, you.crafting_inventory( you.pos_bub(), pickup_range ) ) ) {
             popup_output += str + '\n';
         }
-        if( &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
+        const ccb::sim::WorldRuntime *const wr = you.world();
+        if( wr != nullptr && wr->primary_avatar() != nullptr && &you == &wr->u() ) {
             ccb::sim::prompts::notify_crafting_popup( "butchery::missing_tools", popup_output );
         } else {
             you.add_msg_if_player( m_info, "%s", popup_output );
@@ -1065,8 +1077,9 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         std::vector<butchery_product> &products )
 {
     const character_action_guard lifetime( you );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
     const auto origin = you.pos_abs();
@@ -1259,10 +1272,11 @@ static void finish_butchery_splatter_and_report(
     }
     if( continuing() ) {
         you.body_state().recoil = MAX_RECOIL;
-        ( *( you.world() != nullptr &&
-             you.world()->events() != nullptr ? you.world()->events() :
-             g->runtime().events() ) ).send<event_type::character_butchered_corpse>( you.getID(),
-                     corpse->id, "ACT_" + io::enum_to_string<butcher_type>( action ) );
+        ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : here.world();
+        if( wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::character_butchered_corpse>( you.getID(),
+                    corpse->id, "ACT_" + io::enum_to_string<butcher_type>( action ) );
+        }
     }
 }
 
@@ -1312,8 +1326,9 @@ static bool transfer_placed_butchery_products(
 
 std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = you.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
@@ -1408,7 +1423,7 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
             if( value.is_null() ) {
                 continue;
             }
-            item_location location( map_cursor( product.position ), &value );
+            item_location location( map_cursor( here, product.position ), &value );
             if( activity_helpers::activity_item_owned_by( *location, owner ) ) {
                 claimed.push_back( location );
                 you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
@@ -1581,6 +1596,7 @@ static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
 std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterator> &corpses,
         int index )
 {
+    // WAVE2-CROSS-SHARD
     avatar &player_character = g->runtime().u();
     constexpr int num_butcher_types = static_cast<int>( butcher_type::NUM_TYPES );
 

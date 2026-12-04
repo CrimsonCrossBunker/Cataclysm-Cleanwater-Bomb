@@ -419,9 +419,11 @@ bool veh_menu::query()
         return false;
     }
     const veh_menu_item &chosen = items[static_cast<size_t>( res.selected_index )];
+    ccb::sim::WorldRuntime *const wr = veh.world() != nullptr ? veh.world() :
+                                       // WAVE2-CROSS-SHARD
+                                       ( g != nullptr ? &g->runtime() : nullptr );
     if( chosen._check_theft &&
-        !veh.handle_potential_theft( veh.world() != nullptr ? veh.world()->player() :
-                                     g->runtime().player() ) ) {
+        !veh.handle_potential_theft( wr->player() ) ) {
         return false;
     }
     if( !chosen._on_submit ) {
@@ -429,8 +431,9 @@ bool veh_menu::query()
         return false;
     }
     chosen._on_submit();
+    // WAVE2-CROSS-SHARD
     if( !g->sim_world().swapping_dimensions ) {
-        map &here = g->runtime().current_map();
+        map &here = wr->current_map();
         veh.refresh();
         here.invalidate_visibility_cache();
         here.invalidate_map_cache( here.get_abs_sub().z() );

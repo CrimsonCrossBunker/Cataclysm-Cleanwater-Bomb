@@ -24,7 +24,6 @@ extern "C" {
 #include "action.h"
 #include "cached_options.h"
 #include "coordinates.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "map.h"
 #include "overmap_ui.h"
@@ -409,14 +408,16 @@ void require_target_prompt(
     }
 }
 
-map &require_active_map( const std::string_view api_name )
+map &require_active_map(
+    ccb::sim::WorldRuntime *world,
+    const std::string_view api_name )
 {
-    if( g == nullptr ) {
+    if( world == nullptr ) {
         throw std::runtime_error(
             std::string( api_name ) +
             " requires an active game" );
     }
-    return g->runtime().current_map();
+    return world->current_map();
 }
 
 tripoint_bub_ms require_loaded_position(
@@ -439,6 +440,7 @@ tripoint_bub_ms require_loaded_position(
 }
 
 void emit_gameplay_sound(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position, const int volume,
     const std::string &category, const std::string &description,
     const sol::optional<bool> &ambient,
@@ -461,7 +463,7 @@ void emit_gameplay_sound(
     if( variant && !variant->empty() ) {
         require_sound_id( *variant, "variant", api_name );
     }
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms local =
         require_loaded_position( here, position, api_name );
     sounds::sound(

@@ -23,7 +23,7 @@
 #include "point.h"
 #include "requirements.h"
 #include "type_id.h"
-#include "domains/game/sim_world.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 static const activity_id ACT_MIGRATION_CANCEL( "ACT_MIGRATION_CANCEL" );
@@ -54,7 +54,9 @@ static void deserialize( weak_ptr_fast<monster> &obj, const JsonObject &data )
 
     obj.reset();
     if( data.read( "monster_at", temp_pos ) ) {
-        const auto monp = g->sim_world().critter_tracker->find( temp_pos );
+        ccb::sim::WorldRuntime *const world = data.world();
+        creature_tracker *const creatures = world != nullptr ? world->creatures() : nullptr;
+        const auto monp = creatures != nullptr ? creatures->find( temp_pos ) : nullptr;
 
         if( monp == nullptr ) {
             debugmsg( "no monster found at %s", temp_pos.to_string_writable() );
@@ -67,7 +69,7 @@ static void deserialize( weak_ptr_fast<monster> &obj, const JsonObject &data )
     // TODO: if monsters/Creatures ever get unique ids,
     // look for a differently named member, e.g.
     //     data.read( "unique_id", unique_id );
-    //     obj = g->id_registry->from_id( unique_id)
+    //     obj = id_registry->from_id( unique_id );
     //    }
 }
 

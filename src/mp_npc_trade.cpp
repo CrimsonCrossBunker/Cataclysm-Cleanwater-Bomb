@@ -195,7 +195,7 @@ void npc_trade_session::refresh( Character &player, npc &trader, const map &here
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
     const trade_item_locations stock = live_trade_locations( player, trader, here );
     bank_available_ = options_manager::get_option<bool>( ( player.world() != nullptr ?
-        player.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+        player.world()->options() : nullptr ),
         "CAPITALISM" ) && !trader.will_exchange_items_freely();
     use_bank_ = use_bank_ && bank_available_;
     const auto collect = [&]( const Character & buyer, const Character & seller,
@@ -401,7 +401,8 @@ bool npc_trade_session::apply( Character &player, npc &trader, const map &here,
     return true;
 }
 
-std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt )
+std::optional<npc_trade_choice> choose_npc_trade( ccb::sim::WorldRuntime *world,
+        const npc_trade_prompt &prompt )
 {
     constexpr int switch_side = -20;
     constexpr int previous = -21;
@@ -465,8 +466,7 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
         }
     }
     const std::string full_prompt = body.empty() ? header : ( header + "\n" + body );
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( world,
         ccb::protocol::ChoiceSpec::select_one(
             "mp::npc_trade_action", full_prompt, std::move( menu_opts ) ) );
     int ret = -1;
@@ -508,8 +508,7 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
     if( row.available == 1 ) {
         quantity = row.quantity == 0 ? 1 : 0;
     } else {
-        const ccb::protocol::ChoiceAnswer *qty_ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *qty_ans = ccb::sim::ChoiceSession::query_active( world,
             ccb::protocol::ChoiceSpec::integer_input(
                 "mp::npc_trade_quantity",
                 string_format( _( "%1$s: choose 0 to %2$d (0 removes it)." ),
@@ -521,6 +520,12 @@ std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt
         quantity = *qty_ans->int_value;
     }
     return npc_trade_choice{ prompt.id, prompt.revision, "adjust", row.uid, quantity };
+}
+
+// STEP3-LEGACY-WRAPPER
+std::optional<npc_trade_choice> choose_npc_trade( const npc_trade_prompt &prompt )
+{
+    return choose_npc_trade( g != nullptr ? &g->runtime() : nullptr, prompt );
 }
 
 } // namespace cata_mp

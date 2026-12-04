@@ -456,8 +456,9 @@ void append_recipe_memorization_sources( std::ostringstream &oss, const recipe &
     if( !knowing_helpers.empty() ) {
         const std::string enumerated_helpers = enumerate_as_string( knowing_helpers,
         []( const Character * helper ) {
-            return colorize( ( helper->world() != nullptr ? helper == &helper->world()->player() :
-                               ( g != nullptr && helper == &g->runtime().player() ) ) ? _( "You" ) :
+            const ccb::sim::WorldRuntime *const wr = helper->world();
+            return colorize( ( wr != nullptr && wr->primary_character() != nullptr &&
+                               helper == &wr->player() ) ? _( "You" ) :
                              helper->get_name(), c_cyan );
         } );
         oss << string_format( _( "Known by: %s\n" ), enumerated_helpers );

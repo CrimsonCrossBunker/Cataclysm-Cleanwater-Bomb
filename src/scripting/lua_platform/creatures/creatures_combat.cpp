@@ -2,7 +2,7 @@
 #include "item_reload.h"
 #include "ranged.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
+#include "sim/world/world_sim_ops.h"
 #include "rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -114,9 +114,10 @@ script_tripoint_coord combat_coordinate_option(
     return coordinate;
 }
 
-tripoint_bub_ms combat_bub_position( const script_tripoint_coord &coordinate )
+tripoint_bub_ms combat_bub_position( const ccb::sim::WorldRuntime *world,
+                                     const script_tripoint_coord &coordinate )
 {
-    return g->runtime().current_map().get_bub( tripoint_abs_ms( coordinate.to_native() ) );
+    return world->current_map().get_bub( tripoint_abs_ms( coordinate.to_native() ) );
 }
 
 struct character_attack_options {
@@ -334,10 +335,16 @@ sol::table ranged_attack_character(
         const int available = mode.shots_available( calendar::now( attacker->world() ) );
         if( available > 0 &&
             ccb::domains::items::ammo_sufficient( *( wielded ),  attacker, available * 2 ) ) {
+            ccb::sim::WorldRuntime *const rt =
+                attacker->world() != nullptr ? attacker->world() :
+                runtime_generation.world_runtime();
+            if( rt == nullptr || rt->active_map_context() == nullptr ) {
+                return make_game_error_result( state, {
+                    "unavailable", "No active game map is available"
+                } );
+            }
             attempted = true;
-            map &here = ( attacker->world() != nullptr &&
-                          attacker->world()->active_map_context() != nullptr ) ? attacker->world()->current_map() :
-                        g->runtime().current_map();
+            map &here = rt->current_map();
             shots = attacker->fire_gun( here, target.value->pos_bub(), mode );
         }
     }
@@ -407,19 +414,19 @@ sol::table knockback_character(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr || rt->sim_ops() == nullptr ) {
         return make_game_error_result( state, {
             "unavailable", "services.characters.knockback requires an active game"
         } );
     }
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    map &here = rt->current_map();
     const tripoint_bub_ms actor_position = character->pos_bub( here );
     const tripoint_bub_ms target = options.target ?
-                                   combat_bub_position( *options.target ) : actor_position;
+                                   combat_bub_position( rt, *options.target ) : actor_position;
     tripoint_bub_ms direction = options.direction ?
-                                combat_bub_position( *options.direction ) : actor_position;
+                                combat_bub_position( rt, *options.direction ) : actor_position;
     if( direction == target ) {
         point random_direction( ccb::sim::random::range( here.world(),  -1, 1 ),
                                 ccb::sim::random::range( here.world(),  -1, 1 ) );
@@ -429,8 +436,9 @@ sol::table knockback_character(
         }
         direction += random_direction;
     }
-    g->knockback( direction, target, options.force, options.stun,
-                  options.dam_mult );
+    rt->sim_ops()->knockback( { direction.x(), direction.y(), direction.z() },
+                              { target.x(), target.y(), target.z() },
+                              options.force, options.stun, options.dam_mult );
     sol::table value = state.create_table();
     value["target"] = script_tripoint_coord::from_native(
                           coords::origin::abs, coords::scale::map_square,
@@ -581,11 +589,16 @@ sol::table explosion_character(
         throw std::invalid_argument(
             "services.characters.explosion shrapnel drop must be a valid item id or null" );
     }
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     const tripoint_bub_ms target = options.target ?
-                                   combat_bub_position( *options.target ) :
+                                   combat_bub_position( rt, *options.target ) :
                                    character->pos_bub( here );
     explosion_data data;
     data.power = static_cast<float>( options.power );
@@ -597,17 +610,16 @@ sol::table explosion_character(
                         static_cast<float>( options.fragment_mass ),
                         options.recovery, drop );
     explosion_handler::explosion( character, target, data );
-    ccb::sim::WorldRuntime &rt = character->world() != nullptr ? *character->world() : g->runtime();
     if( options.emp_blast ) {
-        explosion_handler::emp_blast( rt, target );
+        explosion_handler::emp_blast( *rt, target );
     }
     if( options.scrambler_blast ) {
-        explosion_handler::scrambler_blast( rt, target );
+        explosion_handler::scrambler_blast( *rt, target );
     }
     if( options.flashbang ) {
         explosion_handler::flashbang(
-            target, options.flashbang_avatar_is_immune ? & ( here.world() != nullptr ? here.world()->player() :
-                    g->runtime().player() ) : nullptr,
+            target, options.flashbang_avatar_is_immune && rt->primary_character() != nullptr ?
+            &rt->player() : nullptr,
             options.flashbang_radius );
     }
     sol::table value = state.create_table();
@@ -652,9 +664,14 @@ sol::table emit_character(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( character->world() != nullptr &&
-                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     here.emit_field( character->pos_bub( here ), requested,
                      static_cast<float>( chance ) );
     sol::table value = state.create_table();

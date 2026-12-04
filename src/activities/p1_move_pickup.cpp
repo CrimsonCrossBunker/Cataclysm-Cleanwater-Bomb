@@ -1,6 +1,7 @@
 #include "activity_actor.h"
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 #include "activity_actor_definitions.h"
@@ -47,10 +48,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -256,11 +257,11 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
     }
 
     // False indicates that the player canceled pickup when met with some prompt
+    const bool is_primary_player =
+        who.world() != nullptr && &who == who.world()->primary_character();
     const bool keep_going = Pickup::do_pickup( who, target_items, quantities, autopickup,
         stash_successful, info,
-        ( who.world() != nullptr ? &who == &who.world()->player() :
-          ( g != nullptr && &who == &g->runtime().player() ) ) ?
-        Pickup::interaction::interactive : Pickup::interaction::unattended );
+        is_primary_player ? Pickup::interaction::interactive : Pickup::interaction::unattended );
 
     // If there are items left we ran out of moves, so continue the activity
     // Otherwise, we are done.
@@ -271,9 +272,7 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
 
         cancel_pickup( who );
 
-        if( !keep_going &&
-            ( who.world() != nullptr ? &who == &who.world()->player() :
-              ( g != nullptr && &who == &g->runtime().player() ) ) ) {
+        if( !keep_going && is_primary_player ) {
             // The user canceled the activity, so we're done
             // AIM might have more pickup activities pending, also cancel them.
             // TODO: Move this to advanced inventory instead of hacking it in here

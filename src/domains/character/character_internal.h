@@ -7,7 +7,7 @@
 namespace ccb::internal::character_split
 {
 
-bool is_obstacle( tripoint_bub_ms pos );
+bool is_obstacle( const map &here, tripoint_bub_ms pos );
 
 } // namespace ccb::internal::character_split
 

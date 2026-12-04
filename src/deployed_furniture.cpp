@@ -115,8 +115,9 @@ bool take_down_deployed_furniture( Character &who, map &here,
         }
     }
     item_location placed;
-    ccb::domains::maps::settle_item_on_ground( here,  drop_tile, item_location( map_cursor( drop ), &staged ), &who,
-                                &placed );
+    ccb::domains::maps::settle_item_on_ground( here,  drop_tile, item_location( map_cursor( here,
+            drop ), &staged ), &who,
+            &placed );
     if( changed_tiles && context && placed && placed.pos_abs() != drop &&
         placed.pos_abs() != choice.target ) {
         changed_tiles->push_back( placed.pos_abs() );

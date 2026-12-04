@@ -15,6 +15,10 @@
 class Character;
 class Creature;
 class monster;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -24,9 +28,11 @@ class game_handle_runtime;
 namespace detail
 {
 std::string creature_kind( const Creature &creature );
-std::size_t count_native_nearby_monsters( const tripoint_abs_ms &origin, int radius,
+std::size_t count_native_nearby_monsters( const ccb::sim::WorldRuntime *world,
+        const tripoint_abs_ms &origin, int radius,
         std::string_view attitude, const std::function<bool( const monster & )> &matches );
-std::size_t count_native_nearby_characters( const tripoint_abs_ms &origin, int radius,
+std::size_t count_native_nearby_characters( const ccb::sim::WorldRuntime *world,
+        const tripoint_abs_ms &origin, int radius,
         std::string_view attitude, const Character *observer, bool allow_hallucinations );
 std::vector<matec_id> read_technique_blacklist( const sol::object &value,
         std::string_view api_name );

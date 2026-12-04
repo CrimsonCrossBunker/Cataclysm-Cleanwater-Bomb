@@ -83,7 +83,10 @@ std::vector<tripoint_bub_ms> vfx_shape_tiles( const vfx_emit &e )
     return std::vector<tripoint_bub_ms>( out.begin(), out.end() );
 }
 
-void explosion_handler::play_vfx( const vfx_emit &e )
+namespace
+{
+
+void play_vfx_impl( const vfx_emit &e, map &here )
 {
     const std::vector<tripoint_bub_ms> tiles = vfx_shape_tiles( e );
     if( tiles.empty() ) {
@@ -96,7 +99,6 @@ void explosion_handler::play_vfx( const vfx_emit &e )
     // effect can reach, so light can't bleed through walls"). The origin tile is
     // always kept. Range is the shape's own reach (disc radius / beam range), with
     // a floor so a point/degenerate emit still lights its own tile.
-    map &here = g->runtime().current_map();
     const int los_range = std::max( { 1, e.radius, e.range } );
     // The modern overlay ignores the per-tile nc_color (the recipe drives the
     // colour); it only needs the tile keys. Pass a placeholder colour.
@@ -118,5 +120,14 @@ void explosion_handler::play_vfx( const vfx_emit &e )
     const std::optional<tripoint_bub_ms> shock_target =
         radial ? std::nullopt : std::optional<tripoint_bub_ms>( e.target );
     const double arc = e.shape == vfx_shape::cone ? static_cast<double>( e.arc_degrees ) : 0.0;
-    draw_custom_explosion( area, std::nullopt, e.light, e.origin, radial, shock_target, arc );
+    explosion_handler::draw_custom_explosion( area, std::nullopt, e.light, e.origin, radial,
+            shock_target, arc );
+}
+
+} // namespace
+
+void explosion_handler::play_vfx( const vfx_emit &e )
+{
+    // WAVE2-CROSS-SHARD
+    play_vfx_impl( e, g->runtime().current_map() );
 }

@@ -56,6 +56,7 @@
 #include "timed_event.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 
 class overmap_connection;
 
@@ -377,7 +378,7 @@ void game::load_shortcuts( const cata_path &path )
         JsonValue jsin = json_loader::from_path( path );
         JsonObject data = jsin.get_object();
 
-        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        if( options_manager::get_option<bool>( runtime().options(),
                                                "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
             quick_shortcuts_map.clear();
             for( const JsonMember &member : data.get_object( "quick_shortcuts" ) ) {
@@ -398,7 +399,7 @@ void game::save_shortcuts( std::ostream &fout )
     JsonOut json( fout, true ); // pretty-print
 
     json.start_object();
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( runtime().options(),
                                            "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
         json.member( "quick_shortcuts" );
         json.start_object();
@@ -937,7 +938,9 @@ void overmap::unserialize( const JsonObject &jsobj )
             JsonArray camps_json = om_member;
             for( JsonObject camp_json : camps_json ) {
                 basecamp new_camp;
-                new_camp.bind_world( world() ? world() : ( g ? &g->runtime() : nullptr ) );
+                new_camp.bind_world( world() ? world() :
+                                     // WAVE2-CROSS-SHARD
+                                     ( g ? &g->runtime() : nullptr ) );
                 new_camp.deserialize( camp_json );
                 add_camp( new_camp.camp_omt_pos().xy(), new_camp );
             }
@@ -1804,6 +1807,11 @@ void mission_store::unserialize_all( const JsonArray &ja )
     }
 }
 
+static void serialize_weather( const weather_manager &weather, JsonOut &json );
+static void unserialize_weather( weather_manager &weather, const JsonObject &w );
+static void serialize_timed_events( const timed_event_manager &events_mgr, JsonOut &jsout );
+static void unserialize_timed_events( timed_event_manager &events_mgr, const JsonArray &ja );
+
 void game::unserialize_master( const cata_path &file_name, std::istream &fin )
 {
     savegame_loading_version = 0;
@@ -1848,9 +1856,9 @@ void game::unserialize_master( const JsonValue &jv )
         } else if( name == "climate_origin" ) {
             jsin.read( sim_world().weather.climate_origin );
         } else if( name == "weather" ) {
-            weather_manager::unserialize_all( jsin );
+            unserialize_weather( *runtime().weather(), jsin );
         } else if( name == "timed_events" ) {
-            timed_event_manager::unserialize_all( jsin );
+            unserialize_timed_events( *runtime().timed_events(), jsin );
         } else if( name == "item_wakeups" ) {
             runtime().item_wakeups()->deserialize( jsin );
         } else if( name == "overmapbuffer" ) {
@@ -1880,7 +1888,7 @@ void game::unserialize_dimension_data( const JsonValue &jv )
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "weather" ) {
-            weather_manager::unserialize_all( jsin );
+            unserialize_weather( *runtime().weather(), jsin );
         } else if( name == "overmapbuffer" ) {
             runtime().overmaps()->global_state.deserialize( jsin );
         } else if( name == "placed_unique_specials" ) {
@@ -1900,9 +1908,8 @@ void mission_store::serialize_all( JsonOut &json ) const
     json.end_array();
 }
 
-void weather_manager::serialize_all( JsonOut &json )
+static void serialize_weather( const weather_manager &weather, JsonOut &json )
 {
-    weather_manager &weather = *g->runtime().weather();
     json.start_object();
     json.member( "lightning", weather.lightning_active );
     json.member( "weather_id", weather.weather_id );
@@ -1935,9 +1942,14 @@ void weather_manager::serialize_all( JsonOut &json )
     json.end_object();
 }
 
-void weather_manager::unserialize_all( const JsonObject &w )
+void weather_manager::serialize_all( JsonOut &json )
 {
-    weather_manager &weather = *g->runtime().weather();
+    // STEP3-LEGACY-WRAPPER
+    serialize_weather( *g->runtime().weather(), json );
+}
+
+static void unserialize_weather( weather_manager &weather, const JsonObject &w )
+{
     w.read( "lightning", weather.lightning_active );
     w.read( "weather_id", weather.weather_id );
     w.read( "next_weather", weather.nextweather );
@@ -1978,6 +1990,12 @@ void weather_manager::unserialize_all( const JsonObject &w )
     }
 }
 
+void weather_manager::unserialize_all( const JsonObject &w )
+{
+    // STEP3-LEGACY-WRAPPER
+    unserialize_weather( *g->runtime().weather(), w );
+}
+
 void global_variables::unserialize( const JsonObject &jo )
 {
     // global variables
@@ -1994,7 +2012,7 @@ void global_variables::unserialize( const JsonObject &jo )
     game::legacy_migrate_npctalk_var_prefix( global_values );
 }
 
-void timed_event_manager::unserialize_all( const JsonArray &ja )
+static void unserialize_timed_events( timed_event_manager &events_mgr, const JsonArray &ja )
 {
     for( JsonObject jo : ja ) {
         int type;
@@ -2050,11 +2068,17 @@ void timed_event_manager::unserialize_all( const JsonArray &ja )
         if( jo.has_member( "revert_cosmetics" ) ) {
             revert.load( jo.get_member( "revert_cosmetics" ), "cosmetics", savegame_loading_version );
         }
-        g->runtime().timed_events()->add( static_cast < timed_event_type >( type ), when, faction_id,
-                                          map_square,
-                                          strength,
-                                          string_id, std::move( revert ), key );
+        events_mgr.add( static_cast < timed_event_type >( type ), when, faction_id,
+                        map_square,
+                        strength,
+                        string_id, std::move( revert ), key );
     }
+}
+
+void timed_event_manager::unserialize_all( const JsonArray &ja )
+{
+    // STEP3-LEGACY-WRAPPER
+    unserialize_timed_events( *g->runtime().timed_events(), ja );
 }
 
 void game::serialize_master( std::ostream &fout )
@@ -2075,7 +2099,7 @@ void game::serialize_master( std::ostream &fout )
         runtime().missions()->serialize_all( json );
 
         json.member( "timed_events" );
-        timed_event_manager::serialize_all( json );
+        serialize_timed_events( *runtime().timed_events(), json );
 
         json.member( "item_wakeups" );
         runtime().item_wakeups()->serialize( json );
@@ -2106,7 +2130,7 @@ void game::serialize_dimension_data( std::ostream &fout )
         runtime().overmaps()->global_state.serialize( json );
 
         json.member( "weather" );
-        weather_manager::serialize_all( json );
+        serialize_weather( *runtime().weather(), json );
 
         json.member( "power_networks" );
         power_networks().serialize( json );
@@ -2138,12 +2162,14 @@ void global_variables::load_migrations( const JsonObject &jo, std::string_view )
     const std::string to = jo.has_string( "to" )
                            ? jo.get_string( "to" )
                            : "NULL_VALUE";
+    // STEP3-LEGACY-WRAPPER
     g->runtime().global_vars()->migrations[ from ] = to;
 }
 
 void cata::lua_platform::detail::insert_platform_var_migration(
     const platform_migration_data &value )
 {
+    // WAVE2-CROSS-SHARD
     g->runtime().global_vars()->migrations[ value.from_id ] =
         value.to_id.empty() ? "NULL_VALUE" : value.to_id;
 }
@@ -2151,6 +2177,7 @@ void cata::lua_platform::detail::insert_platform_var_migration(
 void cata::lua_platform::detail::erase_platform_var_migration(
     const platform_migration_data &value )
 {
+    // WAVE2-CROSS-SHARD
     g->runtime().global_vars()->migrations.erase( value.from_id );
 }
 
@@ -2158,6 +2185,7 @@ std::vector < std::pair < std::string, std::string>>
 cata::lua_platform::detail::var_migration_snapshot()
 {
     std::vector < std::pair < std::string, std::string>> result;
+    // WAVE2-CROSS-SHARD
     const std::map < std::string, std::string > &migrations =
         g->runtime().global_vars()->migrations;
     result.reserve( migrations.size() );
@@ -2168,10 +2196,10 @@ cata::lua_platform::detail::var_migration_snapshot()
     return result;
 }
 
-void timed_event_manager::serialize_all( JsonOut &jsout )
+static void serialize_timed_events( const timed_event_manager &events_mgr, JsonOut &jsout )
 {
     jsout.start_array();
-    for( const timed_event &elem : g->runtime().timed_events()->events ) {
+    for( const timed_event &elem : events_mgr.get_all() ) {
         jsout.start_object();
         jsout.member( "faction", elem.faction_id );
         jsout.member( "map_point", elem.map_point );
@@ -2223,6 +2251,12 @@ void timed_event_manager::serialize_all( JsonOut &jsout )
         jsout.end_object();
     }
     jsout.end_array();
+}
+
+void timed_event_manager::serialize_all( JsonOut &jsout )
+{
+    // STEP3-LEGACY-WRAPPER
+    serialize_timed_events( *g->runtime().timed_events(), jsout );
 }
 
 void faction_manager::deserialize( const JsonValue &jv )
@@ -2368,12 +2402,23 @@ void npc::import_and_clean( const cata_path &path )
 
 void npc::import_and_clean( const JsonObject &data )
 {
+    ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
+                                       ( data.world() != nullptr ? const_cast<ccb::sim::WorldRuntime *>( data.world() ) :
+                                         // WAVE2-CROSS-SHARD
+                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( world() == nullptr && wr != nullptr ) {
+        bind_world( wr );
+    }
+    data.bind_world( wr );
     deserialize( data );
 
     npc defaults;  // to avoid hardcoding defaults here
 
     // avoid duplicate id
-    ccb::domains::character::setID( *this,  g->assign_npc_id(), /* force */ true );
+    if( wr != nullptr ) {
+        ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *wr ),
+                                        /* force */ true );
+    }
 
     // timestamps are irrelevant if importing into a different world
     last_updated = defaults.last_updated;

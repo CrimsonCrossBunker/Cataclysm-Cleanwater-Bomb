@@ -21,6 +21,7 @@ std::map<radio_type, std::string> radio_type_names =
 {{ {radio_type::MESSAGE_BROADCAST, "broadcast"}, {radio_type::WEATHER_RADIO, "weather"} }};
 
 // *** BEGIN overmap FUNCTIONS ***
+// WAVE2-CROSS-SHARD
 overmap::overmap( const point_abs_om &p ) : loc( p )
 {
     overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
@@ -514,8 +515,7 @@ bool overmap::is_omt_generated( const tripoint_om_omt &loc ) const
     tripoint_abs_sm global_sm_loc =
         project_to<coords::sm>( project_combine( pos(), loc ) );
 
-    mapbuffer *const mb = world() != nullptr ? world()->submaps() :
-                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    mapbuffer *const mb = world() != nullptr ? world()->submaps() : nullptr;
     return mb != nullptr && mb->submap_exists( global_sm_loc );
 }
 
@@ -527,9 +527,12 @@ const oter_str_id oter_unexplored_disp( "unexplored" );
 const oter_type_str_id oter_type_forest_trail_disp( "forest_trail" );
 const trait_id trait_DEBUG_CLAIRVOYANCE_disp( "DEBUG_CLAIRVOYANCE" );
 
-bool get_scent_glyph( const tripoint_abs_omt &pos, nc_color &ter_color, std::string &ter_sym )
+bool get_scent_glyph( const ccb::sim::WorldRuntime &rt, const tripoint_abs_omt &pos,
+                      nc_color &ter_color, std::string &ter_sym )
 {
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    if( rt.overmaps() == nullptr ) {
+        return false;
+    }
     scent_trace possible_scent = rt.overmaps()->scent_at( pos );
     if( possible_scent.creation_time != calendar::before_time_starts ) {
         color_manager &color_list = get_all_colors();
@@ -616,6 +619,7 @@ std::tuple<char, nc_color, size_t> get_note_display_info( std::string_view note 
     return result;
 }
 
+// STEP3-LEGACY-WRAPPER
 weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
 {
     // Weather calculation is a bit expensive, so it's cached here.
@@ -631,6 +635,7 @@ weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
     if( iter == weather_cache.end() ) {
         const tripoint_abs_ms abs_ms_pos = project_to<coords::ms>( pos );
         const weather_generator_id &wgen = rt->overmaps()->get_settings( pos ).weather;
+        // STEP3-LEGACY-WRAPPER
         const weather_type_id weather = wgen->get_weather_conditions( abs_ms_pos, now,
             g->get_seed() );
         iter = weather_cache.insert( std::make_pair( pos, weather ) ).first;
@@ -649,6 +654,7 @@ bool get_and_assign_los( int &los, avatar &player_character, const tripoint_abs_
 
 } // namespace overmap_ui
 
+// WAVE2-CROSS-SHARD
 oter_vision::blended_omt oter_vision::get_blended_omt_info( const tripoint_abs_omt &omp,
         om_vision_level vision )
 {
@@ -741,15 +747,18 @@ std::pair<std::string, nc_color> oter_display_lru::get_symbol_and_color( const o
     return ret;
 }
 
+// STEP3-LEGACY-WRAPPER
 std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &omp,
         oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru )
 {
     std::pair<std::string, nc_color> ret;
-    overmapbuffer &omb = *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime &rt = g->runtime();
+    overmapbuffer &omb = *rt.overmaps();
 
     oter_id cur_ter = oter_str_id::NULL_ID();
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = const_cast<ccb::sim::WorldRuntime &>( rt ).u();
     std::vector<point_abs_omt> plist;
+    // STEP3-LEGACY-WRAPPER
     const bool blink = opts.blink || g->overmap_data.overmap_only_auto_travel;
 
     if( blink && !opts.mission_inbounds && opts.mission_target ) {
@@ -776,9 +785,10 @@ std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &
         const weather_type_id type = overmap_ui::get_weather_at_point( omp );
         ret.second = type->map_color;
         ret.first = type->get_symbol();
-    } else if( opts.debug_scent && get_scent_glyph( omp, ret.second, ret.first ) ) {
+    } else if( opts.debug_scent && get_scent_glyph( rt, omp, ret.second, ret.first ) ) {
         // get_scent_glyph has changed ret.second and ret.first if omp has a scent
     } else if( blink &&
+               // STEP3-LEGACY-WRAPPER
                omb.distance_limit_line( g->overmap_data.distance, g->overmap_data.origin_pos, omp ) ) {
         ret.second = c_light_red;
         ret.first = "X";

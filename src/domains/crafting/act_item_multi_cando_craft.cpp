@@ -110,22 +110,22 @@ namespace
 {
 
 bool _can_construct(
-    tripoint_bub_ms const &loc, construction_id const &idx, construction const &check,
+    const map &here, tripoint_bub_ms const &loc, construction_id const &idx, construction const &check,
     std::optional<construction_id> const &part_con_idx )
 {
     return ( part_con_idx && *part_con_idx == check.id ) ||
            ( ( check.pre_terrain.find( idx->post_terrain ) == check.pre_terrain.end() ) &&
-             can_construct( check, loc ) );
+             can_construct( here, check, loc ) );
 }
 
 construction const *
-_find_alt_construction( tripoint_bub_ms const &loc, construction_id const &idx,
+_find_alt_construction( const map &here, tripoint_bub_ms const &loc, construction_id const &idx,
                         std::optional<construction_id> const &part_con_idx,
                         std::function<bool( construction const & )> const &filter )
 {
     std::vector<const construction *> cons = constructions_by_filter( filter );
     for( construction const *el : cons ) {
-        if( _can_construct( loc, idx, *el, part_con_idx ) ) {
+        if( _can_construct( here, loc, idx, *el, part_con_idx ) ) {
             return el;
         }
     }
@@ -138,7 +138,8 @@ ID _get_id( construction_id const &idx )
     return idx->post_terrain.empty() ? ID() : ID( idx->post_terrain );
 }
 
-construction const *_find_prereq( tripoint_bub_ms const &loc, construction_id const &target,
+construction const *_find_prereq( const map &here, tripoint_bub_ms const &loc,
+                                  construction_id const &target,
                                   std::optional<construction_id> const &part_con_idx )
 {
     // Search all variants breadth-first. A depth-first walk can choose to build
@@ -167,7 +168,7 @@ construction const *_find_prereq( tripoint_bub_ms const &loc, construction_id co
                    ( it.pre_flags.empty() || !has_pre_flags( it, f, t ) );
         } );
         for( const construction *candidate : cons ) {
-            if( _can_construct( loc, idx, *candidate, part_con_idx ) ) {
+            if( _can_construct( here, loc, idx, *candidate, part_con_idx ) ) {
                 return candidate;
             }
             if( !candidate->pre_terrain.empty() || !candidate->pre_flags.empty() ) {
@@ -196,21 +197,23 @@ static activity_reason_info find_base_construction(
     const std::optional<construction_id> &part_con_idx,
     const construction_id &idx )
 {
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    const map &here = you.world()->current_map();
     if( already_done( here, idx.obj(), loc ) ) {
         return activity_reason_info::build( do_activity_reason::ALREADY_DONE, false, idx->id );
     }
-    bool cc = can_construct( idx.obj(), loc );
+    bool cc = can_construct( here, idx.obj(), loc );
     construction const *con = nullptr;
 
     if( !cc ) {
         // try to build a variant from the same group
-        con = _find_alt_construction( loc, idx, part_con_idx, [&idx]( construction const & it ) {
+        con = _find_alt_construction( here, loc, idx, part_con_idx, [&idx]( construction const & it ) {
             return it.group == idx->group;
         } );
         if( !idx->strict && con == nullptr ) {
-            con = _find_prereq( loc, idx, part_con_idx );
+            con = _find_prereq( here, loc, idx, part_con_idx );
         }
         cc = con != nullptr;
     }
@@ -254,9 +257,11 @@ activity_reason_info multi_study_activity_actor::multi_activity_can_do( Characte
         const tripoint_bub_ms &src_loc )
 {
     const auto query = query_for( you );
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    const map &here = you.world()->current_map();
+    zone_manager &mgr = *you.world()->zones();
     const tripoint_abs_ms abspos = here.get_abs( src_loc );
     if( !mgr.has( zone_type_STUDY_ZONE, abspos, ccb::internal::crafting_split::act_item_fac_id( you ),
                   &query ) ) {
@@ -276,8 +281,10 @@ activity_reason_info multi_chop_planks_activity_actor::multi_activity_can_do( Ch
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
     //are there even any logs there?
     for( item &i : here.i_at( src_loc ) ) {
         if( i.typeId() == itype_log ) {
@@ -297,9 +304,14 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
 {
     const auto query = query_for( you );
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
+    zone_manager &mgr = *you.world()->zones();
     std::vector<zone_data> zones;
 
     zones = mgr.get_zones( zone_type_CONSTRUCTION_BLUEPRINT,
@@ -332,14 +344,20 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
 {
     const auto query = query_for( you );
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->zones() == nullptr || you.world()->weather() == nullptr ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
 
     // Synchronize furniture flag and effective growth time before deciding
     // what this farm tile needs.
     ccb::domains::maps::grow_plant( here,  src_loc );
 
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    zone_manager &mgr = *you.world()->zones();
     std::vector<zone_data> zones;
 
     zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
@@ -347,8 +365,7 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
     for( const zone_data &zone : zones ) {
         const itype_id seed = zone.options().get_plot_seed();
         ret_val<void>can_plant = !seed.is_empty() ?
-                                 warm_enough_to_plant( *( here.world() != nullptr &&
-                                     here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ), src_loc,
+                                 warm_enough_to_plant( *here.world()->weather(), src_loc,
                                      seed ) : ret_val<void>::make_success();
 
         if( iexamine::is_plant_overgrown( here, src_loc ) ) {
@@ -487,8 +504,10 @@ activity_reason_info multi_disassemble_activity_actor::multi_activity_can_do( Ch
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return activity_reason_info::fail( do_activity_reason::NO_ZONE );
+    }
+    map &here = you.world()->current_map();
     // Is there anything to be disassembled?
     const temp_crafting_inventory &inv = you.crafting_inventory( src_loc, pickup_range, false );
     requirement_data req;
@@ -522,7 +541,7 @@ activity_reason_info multi_disassemble_activity_actor::multi_activity_can_do( Ch
                 continue;
             }
             // check passed, mark the item
-            activity_helpers::reserve_activity_item( you, item_location( map_cursor( src_loc ), &i ) );
+            activity_helpers::reserve_activity_item( you, item_location( map_cursor( here, src_loc ), &i ) );
             return activity_reason_info::ok( do_activity_reason::NEEDS_DISASSEMBLE );
         }
     }

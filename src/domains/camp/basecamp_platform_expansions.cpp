@@ -100,8 +100,11 @@ bool basecamp::platform_validate_expansion_placement(
     // A Platform preflight must observe an existing OMT.  Calling the
     // overmapbuffer accessor that generates an OMT here would mutate the world
     // even when a later eligibility check rejects the request.
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        error = "camp world overmap service is not available";
+        return false;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     const overmap_with_local_coords target =
         omb.get_existing_om_global( position );
     if( !target.om ) {
@@ -181,8 +184,11 @@ bool basecamp::platform_validate_upgrade_target(
         return false;
     }
     const expansion_data &target = legacy_it->second;
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        error = "camp world overmap service is not available";
+        return false;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     const oter_id &actual_terrain = omb.ter_existing( expected_position );
     if( !actual_terrain.is_valid() || actual_terrain.id().str() != work.target_terrain ) {
         error = "upgrade_work target terrain changed since the task was created";
@@ -307,8 +313,11 @@ basecamp_platform_upgrade_commit_state basecamp::platform_upgrade_commit_state(
         error = "upgrade_work applying marker has no authoritative target metadata";
         return basecamp_platform_upgrade_commit_state::unknown;
     }
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        error = "camp world overmap service is not available";
+        return basecamp_platform_upgrade_commit_state::unknown;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     const overmap_with_local_coords target =
         omb.get_existing_om_global( work.target_position );
     if( !target.om ) {

@@ -33,6 +33,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "sim/effects/periodic_effect_engine.h"
 #include "sim/world/world_runtime.h"
@@ -372,9 +373,7 @@ void suffer::while_underwater( Character &you )
         }
     }
     if( you.has_trait( trait_FRESHWATEROSMOSIS ) && you.get_thirst() > -60 ) {
-        const map &here = ( you.world() != nullptr &&
-                            you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                          g->runtime().current_map();
+        const map &here = you.active_map();
         if( !here.has_flag_ter( ter_furn_flag::TFLAG_SALT_WATER, you.pos_bub() ) ) {
             you.mod_thirst( -1 );
         }
@@ -390,11 +389,8 @@ void suffer::while_grabbed( Character &you )
     // TODO: crowd crush without grabs
     // Count the number of monsters who can shove you
     // TODO: expand the search area - use the same logic as GROUP_BASH?
-    map &here = ( you.world() != nullptr &&
-                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &creatures = ( *( you.world() != nullptr ? *you.world() :
-                                       g->runtime() ).creatures() );
+    map &here = you.active_map();
+    creature_tracker *creatures = you.world() != nullptr ? you.world()->creatures() : nullptr;
     int crowd = 0;
     float crowd_pressure = 0.0f;
     int impassable_ter = 0;
@@ -405,7 +401,7 @@ void suffer::while_grabbed( Character &you )
     crush_grabs_req = std::max( 1, crush_grabs_req );
 
     for( auto&& dest : here.points_in_radius( you.pos_bub(), 1, 0 ) ) { // *NOPAD*
-        const monster *const mon = creatures.creature_at<monster>( dest );
+        const monster *const mon = creatures != nullptr ? creatures->creature_at<monster>( dest ) : nullptr;
         if( mon && mon->has_flag( mon_flag_GROUP_BASH ) ) {
             crowd++;
             const float bash_damage = mon->type->melee_damage.type_damage( damage_bash ) +
@@ -490,9 +486,9 @@ void suffer::while_grabbed( Character &you )
     // a few warnings before starting to take damage
     if( you.metabolism().oxygen <= 5 ) {
         you.add_msg_if_player( m_bad, _( "You're suffocating!" ) );
-        if( uistate.distraction_oxygen &&
-            &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
-            g->cancel_activity_or_ignore_query( distraction_type::oxygen, _( "You're suffocating!" ) );
+        if( uistate.distraction_oxygen && you.world() != nullptr && &you == &you.world()->u() ) {
+            ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::oxygen,
+                    _( "You're suffocating!" ) );
         }
         // your characters chest is being crushed and you are dying
         you.apply_damage( nullptr, you.get_random_body_part_of_type( bp_type::torso ),
@@ -522,10 +518,9 @@ void suffer::from_addictions( Character &you )
         }
         if( cur_addiction.sated <= 0_turns &&
             cur_addiction.intensity >= MIN_ADDICTION_LEVEL ) {
-            if( uistate.distraction_withdrawal &&
-                &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
-                g->cancel_activity_or_ignore_query( distraction_type::withdrawal,
-                                                    _( "You start having withdrawals!" ) );
+            if( uistate.distraction_withdrawal && you.world() != nullptr && &you == &you.world()->u() ) {
+                ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::withdrawal,
+                        _( "You start having withdrawals!" ) );
             }
             cur_addiction.run_effect( you );
         }
@@ -714,9 +709,7 @@ void suffer::from_asthma( Character &you, const int current_stim )
     you.add_msg_player_or_npc( m_bad, _( "You have an asthma attack!" ),
                                _( "<npcname> starts wheezing and coughing." ) );
 
-    map &here = ( you.world() != nullptr &&
-                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                g->runtime().current_map();
+    map &here = you.active_map();
     if( you.in_sleep_state() && !you.has_effect( effect_narcosis ) ) {
         temp_crafting_inventory map_inv;
         map_inv.form_from_map( you.pos_bub(), 2, &you );
@@ -758,10 +751,9 @@ void suffer::from_asthma( Character &you, const int current_stim )
                     you.wake_up();
                 }
             } else {
-                if( uistate.distraction_asthma &&
-                    &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
-                    g->cancel_activity_or_ignore_query( distraction_type::asthma,
-                                                        _( "You can't focus while choking!" ) );
+                if( uistate.distraction_asthma && you.world() != nullptr && &you == &you.world()->u() ) {
+                    ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::asthma,
+                            _( "You can't focus while choking!" ) );
                 }
             }
         }
@@ -798,10 +790,9 @@ void suffer::from_asthma( Character &you, const int current_stim )
         }
     } else {
         you.add_effect( effect_asthma, ccb::sim::random::range( you.world(),  5_minutes, 20_minutes ) );
-        if( uistate.distraction_asthma &&
-            &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) ) {
-            g->cancel_activity_or_ignore_query( distraction_type::asthma,
-                                                _( "You can't focus while choking!" ) );
+        if( uistate.distraction_asthma && you.world() != nullptr && &you == &you.world()->u() ) {
+            ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::asthma,
+                    _( "You can't focus while choking!" ) );
         }
     }
 }
@@ -810,7 +801,7 @@ void suffer::in_sunlight( Character &you )
 {
     const tripoint_bub_ms position = you.pos_bub();
 
-    if( !g->is_in_sunlight( position ) ) {
+    if( you.world() == nullptr || !ccb::domains::game::is_in_sunlight( *you.world(), position ) ) {
         return;
     }
 
@@ -818,17 +809,17 @@ void suffer::in_sunlight( Character &you )
                        you.has_trait( trait_LEAVES2 ) ||
                        you.has_trait( trait_LEAVES3 );
     int sunlight_nutrition = 0;
-    if( leafy ) {
+    if( leafy && you.world()->weather() != nullptr ) {
         const bool leafier = you.has_trait( trait_LEAVES2 );
         const bool leafiest = you.has_trait( trait_LEAVES3 );
         const double sleeve_factor = ccb::domains::character::armwear_factor( you );
         const bool has_hat = ccb::domains::character::wearing_something_on( you,  bodypart_id( "head" ) );
-        const float weather_factor = std::min( incident_sun_irradiance( ( *( you.world() != nullptr ?
-                                               *you.world() : g->runtime() ).weather() ).weather_id,
-                                               calendar::now( you.world() ) ) / irradiance::moderate, 1.f );
-        const int player_local_temp = units::to_fahrenheit( ( *( you.world() != nullptr ? *you.world() :
-                                      g->runtime() ).weather() ).get_temperature(
-                                          position ) );
+        const float weather_factor = std::min( incident_sun_irradiance(
+                you.world()->weather()->weather_id,
+                calendar::now( you.world() ) ) / irradiance::moderate, 1.f );
+        const int player_local_temp = units::to_fahrenheit(
+                                          you.world()->weather()->get_temperature(
+                                              position ) );
         const int flux = ( player_local_temp - 65 ) / 2;
         if( !has_hat ) {
             sunlight_nutrition += ( 100 + flux ) * weather_factor;
@@ -853,8 +844,9 @@ void suffer::in_sunlight( Character &you )
     }
 
     if( ( you.has_trait( trait_TROGLO ) || you.has_trait( trait_TROGLO2 ) ) &&
-        incident_sun_irradiance( ( *( you.world() != nullptr ? *you.world() :
-                                      g->runtime() ).weather() ).weather_id, calendar::now( you.world() ) ) > irradiance::moderate ) {
+        you.world()->weather() != nullptr &&
+        incident_sun_irradiance( you.world()->weather()->weather_id,
+                                 calendar::now( you.world() ) ) > irradiance::moderate ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo",
                 "Sunlight", -1 );
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo",
@@ -866,8 +858,9 @@ void suffer::in_sunlight( Character &you )
                 "Sunlight", -1 );
     }
     if( you.has_trait( trait_TROGLO2 ) &&
-        incident_sun_irradiance( ( *( you.world() != nullptr ? *you.world() :
-                                      g->runtime() ).weather() ).weather_id, calendar::now( you.world() ) ) > irradiance::low ) {
+        you.world()->weather() != nullptr &&
+        incident_sun_irradiance( you.world()->weather()->weather_id,
+                                 calendar::now( you.world() ) ) > irradiance::low ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo2",
                 "Sunlight", -1 );
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo2",
@@ -1081,9 +1074,7 @@ void suffer::from_item_dropping( Character &you )
 
 void suffer::from_other_mutations( Character &you )
 {
-    map &here = ( you.world() != nullptr &&
-                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                g->runtime().current_map();
+    map &here = you.active_map();
     const tripoint_bub_ms position = you.pos_bub();
     if( you.has_trait( trait_SHARKTEETH ) && one_turn_in( you.world(),  24_hours ) ) {
         you.add_msg_if_player( m_neutral, _( "You shed a tooth!" ) );
@@ -1172,9 +1163,7 @@ void suffer::from_other_mutations( Character &you )
 
 void suffer::from_radiation( Character &you )
 {
-    map &here = ( you.world() != nullptr &&
-                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                g->runtime().current_map();
+    map &here = you.active_map();
     // get radioactive leak level of your inventory
     float item_radiation = ccb::domains::character::get_leak_level( you );
     const int map_radiation = ccb::domains::maps::get_radiation( here,  you.pos_bub() );
@@ -1248,11 +1237,12 @@ void suffer::from_radiation( Character &you )
         // 200 rads = 100 / 10000 = 1 / 100
         // 1000 rads = 900 / 10000 = 9 / 100 = 10% !!!
         // 2000 rads = 2000 / 10000 = 1 / 5 = 20% !!!
-        if( options_manager::get_option<bool>( ( you.world() != nullptr ? you.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "RAD_MUTATION" ) &&
+        if( options_manager::get_option<bool>( you.world() != nullptr ? you.world()->options() :
+                                               nullptr, "RAD_MUTATION" ) &&
             ccb::sim::random::range( you.world(),  100, 10000 ) < you.get_rad() ) {
-            ( *( you.world() != nullptr ? *you.world() :
-                 g->runtime() ).events() ).send<event_type::character_radioactively_mutates>( you.getID() );
+            if( you.world() != nullptr && you.world()->events() != nullptr ) {
+                you.world()->events()->send<event_type::character_radioactively_mutates>( you.getID() );
+            }
         }
         if( you.get_rad() > 50 && ccb::sim::random::range( you.world(),  1, 3000 ) < you.get_rad() &&
             ( you.metabolism().stomach.contains() > 0_ml || radiation_increasing || !you.in_sleep_state() ) ) {
@@ -1337,8 +1327,9 @@ void suffer::from_bad_bionics( Character &you )
         }
         you.hurtall( 1, nullptr );
         sfx::play_variant_sound( "bionics", "acid_discharge", 100 );
-        sfx::do_player_death_hurt( you.world() != nullptr ? you.world()->player() : g->runtime().player(),
-                                   false );
+        if( you.world() != nullptr ) {
+            sfx::do_player_death_hurt( you.world()->player(), false );
+        }
     }
     if( you.has_bionic( bio_power_weakness ) && you.has_max_power() &&
         you.get_power_level() >= you.get_max_power_level() * .75 ) {
@@ -1616,9 +1607,7 @@ void suffer::from_tourniquet( Character &you )
 void suffer::from_nyctophobia( Character &you )
 {
     const float nyctophobia_threshold = LIGHT_AMBIENT_LIT - 3.0f;
-    const map &here = ( you.world() != nullptr &&
-                        you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = you.active_map();
 
     const bool in_darkness = here.ambient_light_at( you.pos_bub() ) < nyctophobia_threshold;
     if( in_darkness ) {
@@ -1655,9 +1644,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
             if( rng_outcome == 1 ) {
                 you.add_msg_player_or_npc( m_bad, _( "You attract the attention of something horrible." ),
                                            _( "<npcname> attracts the attention of something horrible." ) );
-                map &here = ( you.world() != nullptr &&
-                              you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                            g->runtime().current_map();
+                map &here = you.active_map();
                 for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
                     if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
                         here.add_field( dest, fd_tindalos_rift, 3 );
@@ -1667,9 +1654,7 @@ void suffer::from_artifact_resonance( Character &you, int amt )
             } else if( rng_outcome == 2 ) {
                 you.add_msg_player_or_npc( m_bad, _( "Reality gives way under your feet like rotten scaffolding." ),
                                            _( "Reality gives way under <npcname>'s feet like rotten scaffolding." ) );
-                map &here = ( you.world() != nullptr &&
-                              you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
-                            g->runtime().current_map();
+                map &here = you.active_map();
                 here.add_field( you.pos_bub(), fd_fatigue, 1 );
             } else if( rng_outcome == 3 ) {
                 you.add_msg_player_or_npc( m_bad, _( "You suddenly lose all substance and corporeality." ),
@@ -1982,8 +1967,9 @@ void ccb::domains::character::mend( Character &char_self,  int rate_multiplier )
         if( eff.get_duration() >= eff.get_max_duration() ) {
             char_self.set_part_hp_cur( bp, 1 );
             char_self.remove_effect( effect_mending, bp );
-            ( *( char_self.world() != nullptr ? *char_self.world() :
-                 g->runtime() ).events() ).send<event_type::broken_bone_mends>( char_self.getID(), bp );
+            if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+                char_self.world()->events()->send<event_type::broken_bone_mends>( char_self.getID(), bp );
+            }
             //~ %s is bodypart
             char_self.add_msg_if_player( m_good, _( "Your %s has started to mend!" ),
                                          body_part_name( bp ) );
@@ -2186,8 +2172,9 @@ void Character::add_addiction( const addiction_id &type, int strength )
         const std::string type_name = type->get_type_name().translated();
         add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", disp_name(), type_name );
         metabolism_.addictions.emplace_back( type, 1 );
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::gains_addiction>
-        ( getID(), type );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::gains_addiction>( getID(), type );
+        }
     }
 }
 
@@ -2209,8 +2196,9 @@ void Character::rem_addiction( const addiction_id &type )
 
     if( iter != metabolism_.addictions.end() ) {
         metabolism_.addictions.erase( iter );
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::loses_addiction>
-        ( getID(), type );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::loses_addiction>( getID(), type );
+        }
     }
 }
 

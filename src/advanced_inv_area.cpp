@@ -36,6 +36,7 @@
 
 int advanced_inv_area::get_item_count() const
 {
+    // STEP3-LEGACY-WRAPPER
     Character &player_character = g->runtime().player();
     if( id == AIM_INVENTORY ) {
         return player_character.inventory_state().inv->size();
@@ -46,9 +47,7 @@ int advanced_inv_area::get_item_count() const
     } else if( id == AIM_DRAGGED ) {
         return can_store_in_vehicle() ? get_vehicle_stack().size() : 0;
     } else {
-        map &here = ( player_character.world() != nullptr &&
-                      player_character.world()->active_map_context() != nullptr ) ?
-                    player_character.world()->current_map() : g->runtime().current_map();
+        map &here = player_character.world()->current_map();
         return here.i_at( pos ).size();
     }
 }
@@ -67,6 +66,7 @@ advanced_inv_area::advanced_inv_area( aim_location id, const point &h, tripoint 
 
 void advanced_inv_area::init()
 {
+    // STEP3-LEGACY-WRAPPER
     avatar &player_character = g->runtime().u();
     pos = player_character.pos_bub() + off;
     veh = nullptr;
@@ -77,9 +77,7 @@ void advanced_inv_area::init()
     // must update in main function
     weight = 0_gram;
     weight_veh = 0_gram;
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
+    map &here = player_character.world()->current_map();
     switch( id ) {
         case AIM_INVENTORY:
         case AIM_WORN:
@@ -230,6 +228,7 @@ static tripoint_rel_ms aim_vector( aim_location id )
 
 void advanced_inv_area::set_container_position()
 {
+    // STEP3-LEGACY-WRAPPER
     avatar &player_character = g->runtime().u();
     // update the offset of the container based on location
     if( uistate.adv_inv_container_location == AIM_DRAGGED ) {
@@ -240,9 +239,7 @@ void advanced_inv_area::set_container_position()
     // update the absolute position
     pos = player_character.pos_bub() + off;
     // update vehicle information
-    const map &here = ( player_character.world() != nullptr &&
-                        player_character.world()->active_map_context() != nullptr ) ?
-                      player_character.world()->current_map() : g->runtime().current_map();
+    const map &here = player_character.world()->current_map();
     if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
         veh = &vp->vehicle();
         vstor = vp->part_index();

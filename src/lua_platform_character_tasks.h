@@ -9,15 +9,22 @@
 
 class Character;
 class time_point;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
 inline constexpr std::string_view character_task_data_prefix = "data:";
 void queue_character_task( Character &actor, time_point due, std::string_view mod,
                            std::string_view handler, const global_variables::impl_t &data = {} );
-void queue_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler );
-void ensure_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler );
-bool has_avatar_turn_task( std::string_view mod, std::string_view handler );
+void queue_avatar_turn_task( ccb::sim::WorldRuntime *world, time_point due,
+                             std::string_view mod, std::string_view handler );
+void ensure_avatar_turn_task( ccb::sim::WorldRuntime *world, time_point due,
+                              std::string_view mod, std::string_view handler );
+bool has_avatar_turn_task( ccb::sim::WorldRuntime *world,
+                           std::string_view mod, std::string_view handler );
 bool has_character_turn_task( const Character &actor, std::string_view mod,
                               std::string_view handler );
 void invoke_character_task( Character &actor, time_point due, const std::string &mod,

@@ -175,10 +175,12 @@ zone_edit_session::zone_edit_session( const Character &who, zone_manager &manage
     for( zone_data &zone : manager.zones ) {
         visible.push_back( &zone );
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
-    for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here,  who.pos_abs().z() ) ) {
-        visible.push_back( zone );
+    ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : manager.world();
+    if( wr != nullptr && wr->active_map_context() != nullptr ) {
+        map &here = wr->current_map();
+        for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here,  who.pos_abs().z() ) ) {
+            visible.push_back( zone );
+        }
     }
     for( const zone_data *entry : visible ) {
         const zone_data &zone = *entry;
@@ -376,15 +378,14 @@ bool bounded_edit_geometry( const Character &who, const zone_edit_definition &de
            within_bounds( definition.end );
 }
 
-vehicle *resolve_zone_vehicle( const zone_edit_definition &definition, const faction_id &faction,
-                               tripoint_rel_ms *mount = nullptr )
+vehicle *resolve_zone_vehicle( map &here, const zone_edit_definition &definition,
+                               const faction_id &faction, tripoint_rel_ms *mount = nullptr )
 {
     if( !definition.vehicle_bound || definition.personal || definition.vehicle <= 0 ||
         definition.part <= 0 ||
         definition.start != definition.end ) {
         return nullptr;
     }
-    map &here = g->runtime().current_map();
     const tripoint_abs_ms position( definition.start );
     if( !here.inbounds( position ) ) {
         return nullptr;
@@ -438,7 +439,7 @@ bool collect_live_zones( std::vector<zone_data> &zones, map &here, const faction
 }
 
 bool validate_zone_edit_change(
-    const Character &who, const faction_id &faction, const zone_query_context &query,
+    map &here, const Character &who, const faction_id &faction, const zone_query_context &query,
     bool local_debug, const std::map<std::string, zone_data *> &live,
     const zone_edit_change &change, int64_t &geometry_budget, std::set<std::string> &changed,
     std::set<std::string> &resulting_ids,
@@ -457,7 +458,7 @@ bool validate_zone_edit_change(
             zone_edit_definition::capture( *found_zone ) != *change.before ) {
             return false;
         }
-        if( change.before->vehicle_bound && !resolve_zone_vehicle( *change.before, faction ) ) {
+        if( change.before->vehicle_bound && !resolve_zone_vehicle( here, *change.before, faction ) ) {
             return false;
         }
         if( !local_debug && change.before->type.is_valid() && change.before->type->hidden ) {
@@ -503,7 +504,7 @@ bool validate_zone_edit_change(
             return false;
         }
         tripoint_rel_ms mount;
-        vehicle *owner = resolve_zone_vehicle( definition, faction, &mount );
+        vehicle *owner = resolve_zone_vehicle( here, definition, faction, &mount );
         if( !owner || ( change.before && ( definition.vehicle != change.before->vehicle ||
                                            definition.part != change.before->part || geometry_changed ) ) ) {
             return false;
@@ -620,16 +621,17 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         batch.expected_order.size() > maximum_zone_edits ) {
         return false;
     }
-    const bool local_debug = g != nullptr &&
-                             &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
-                             debug_mode;
+    ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : manager.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return false;
+    }
+    const bool local_debug = &who == &wr->u() && debug_mode;
     const faction_id faction = batch.faction;
     if( faction != who.get_faction_id() && !local_debug ) {
         return false;
     }
     const zone_query_context query = zone_query_context::for_character( who, who.pos_abs() );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = wr->current_map();
     std::map<std::string, zone_data *> live;
     std::vector<std::string> current_order;
     if( !collect_live_zones( manager.zones, here, faction, query, live, current_order ) ||
@@ -648,7 +650,7 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
     std::set<std::string> resulting_ids( current_order.begin(), current_order.end() );
     for( const zone_edit_change &change : batch.changes ) {
         zone_data *found_zone = nullptr;
-        if( !validate_zone_edit_change( who, faction, query, local_debug, live, change,
+        if( !validate_zone_edit_change( here, who, faction, query, local_debug, live, change,
                                         geometry_budget, changed, resulting_ids,
                                         vehicle_targets, found_zone ) ) {
             return false;

@@ -23,6 +23,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "color.h"
@@ -31,6 +32,7 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "enums.h"
 #include "event.h"
@@ -789,8 +791,8 @@ void ccb::domains::character::vitamins_mod( Character &char_self,  const std::ma
 
 int Character::vitamin_get( const vitamin_id &vit ) const
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ), "NO_VITAMINS" ) &&
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+                                           "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return 0;
     }
@@ -801,8 +803,8 @@ int Character::vitamin_get( const vitamin_id &vit ) const
 
 int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ), "NO_VITAMINS" ) &&
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+                                           "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return 0;
     }
@@ -818,8 +820,8 @@ int Character::get_daily_vitamin( const vitamin_id &vit, bool actual ) const
 
 void Character::reset_daily_vitamin( const vitamin_id &vit )
 {
-    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ), "NO_VITAMINS" ) &&
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+                                           "NO_VITAMINS" ) &&
         vit->type() == vitamin_type::VITAMIN ) {
         return;
     }
@@ -839,9 +841,9 @@ void Character::vitamin_set( const vitamin_id &vit, int qty )
 float ccb::domains::character::metabolic_rate_base( const Character &char_self )
 {
     static const std::string hunger_rate_string( "PLAYER_HUNGER_RATE" );
-    float hunger_rate = options_manager::get_option<float>( char_self.world() != nullptr ?
-        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),
-        hunger_rate_string );
+    float hunger_rate = options_manager::get_option<float>(
+                            char_self.world() != nullptr ? char_self.world()->options() : nullptr,
+                            hunger_rate_string );
     const float final_hunger_rate = char_self.enchantment_cache->modify_value(
                                         enchant_vals::mod::METABOLISM,
                                         hunger_rate );
@@ -1117,13 +1119,14 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
 
     // To avoid hardcoding a check for mutant_toxin we instead iterate all vitamin types.
     // Break this out into its own function?
+    ccb::sim::WorldRuntime *const wr = char_self.world();
     for( const vitamin &v : vitamin::all() ) {
         if( v.type() == vitamin_type::TOXIN ) {
-            if( ccb::domains::items::has_vitamin( food,  v.id ) && ( !( char_self.world() != nullptr &&
-                    char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
-                        char_self ) : char_self.has_native_player_control() ) ||
-                    ( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() &&
-                      uistate.distraction_toxin_food ) ) ) {
+            if( ccb::domains::items::has_vitamin( food,  v.id ) &&
+                ( !( wr != nullptr && wr->controls() != nullptr ?
+                     wr->controls()->controlled( char_self ) : char_self.has_native_player_control() ) ||
+                  ( wr != nullptr && wr->primary_character() != nullptr &&
+                    &char_self == &wr->player() && uistate.distraction_toxin_food ) ) ) {
                 // NOTE: Purely visual information. Nausea is not actually a symptom of consuming mutant toxin.
                 add_consequence( _( "This is disgusting!" ), NAUSEA );
             }
@@ -1320,9 +1323,9 @@ void apply_eat_post_effects( Character &you, const item &food, bool will_vomit )
         }
     }
 
-    ( *( you.world() != nullptr &&
-         you.world()->events() != nullptr ? you.world()->events() :
-         g->runtime().events() ) ).send<event_type::character_eats_item>( you.getID(), food.typeId() );
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::character_eats_item>( you.getID(), food.typeId() );
+    }
 
     if( will_vomit ) {
         you.vomit();
@@ -1682,9 +1685,9 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
     if( !food.has_flag( flag_NO_INGEST ) &&
         food.get_comestible()->comesttype != "MED" &&
         food.get_comestible()->comesttype != comesttype_DRINK ) {
-        map &here = ( char_self.world() != nullptr &&
-                      char_self.world()->active_map_context() != nullptr ) ?
-                    char_self.world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = char_self.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &here = wr->current_map();
         if( ccb::domains::maps::has_nearby_chair( here,  char_self.pos_bub(), 1 ) && ccb::domains::maps::has_nearby_table( here,  char_self.pos_bub(), 1 ) ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
                 char_self.rem_morale( morale_ate_without_table );
@@ -1848,9 +1851,13 @@ void apply_hibernation_and_slimespawner_effects( Character &char_self,
                                      _( "You feel as though you're going to split open!  In a good way?" ) );
         char_self.mod_pain( 5 );
         int numslime = 1;
+        ccb::sim::WorldRuntime *const wr = char_self.world();
         for( int i = 0; i < numslime; i++ ) {
-            if( monster *const slime = g->place_critter_around( mon_player_blob, char_self.pos_bub(), 1 ) ) {
-                slime->friendly = -1;
+            if( wr != nullptr ) {
+                if( monster *const slime = ccb::domains::game::place_critter_around(
+                                               *wr, mon_player_blob, char_self.pos_bub(), 1 ) ) {
+                    slime->friendly = -1;
+                }
             }
         }
         char_self.mod_hunger( 40 );
@@ -1954,9 +1961,10 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     }
 
     // update speculative values
-    if( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() ) {
-        ( char_self.world() != nullptr ? char_self.world()->u() :
-          g->runtime().u() ).add_ingested_kcal( ingested.nutr.calories / 1000 );
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    if( wr != nullptr && wr->primary_character() != nullptr && &char_self == &wr->player() &&
+        wr->primary_avatar() != nullptr ) {
+        wr->u().add_ingested_kcal( ingested.nutr.calories / 1000 );
     }
     for( const auto &v : ingested.nutr.vitamins() ) {
         // update the estimated values for daily vitamins
@@ -2080,7 +2088,9 @@ bool query_consumption_ownership( const item &target, Character &p )
             return false;
         } else if( thief_mode != "THIEF_STEAL" ) {
             // Default (THIEF_ASK) - check faction steal_persist
-            faction *owner_fac = g->sim_world().faction_manager_ptr->get( target.get_owner(), false );
+            ccb::sim::WorldRuntime *const wr = p.world();
+            faction *owner_fac = ( wr != nullptr && wr->factions() != nullptr ) ?
+                                 wr->factions()->get( target.get_owner(), false ) : nullptr;
             if( owner_fac && owner_fac->steal_persist.has_value() ) {
                 if( !*owner_fac->steal_persist ) {
                     return false; // NEVER
@@ -2184,7 +2194,8 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
         }
         return trinary::NONE;
     }
-    if( &char_self == &( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).player() &&
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    if( wr != nullptr && wr->primary_character() != nullptr && &char_self == &wr->player() &&
         !ownership_confirmed &&
         !query_consumption_ownership( target, char_self ) ) {
         return trinary::NONE;
@@ -2192,11 +2203,13 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
     if( !lifetime || !target_lifetime ) {
         return trinary::NONE;
     }
-    if( ( ( char_self.world() != nullptr &&
-            char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
+    if( ( ( wr != nullptr &&
+            wr->controls() != nullptr ? wr->controls()->controlled(
                 char_self ) : char_self.has_native_player_control() ) || ownership_confirmed ) &&
         !target.is_owned_by( char_self, true ) ) {
-        g->on_witness_theft( target, char_self );
+        if( wr != nullptr ) {
+            ccb::domains::game::on_witness_theft( *wr, target, char_self );
+        }
     }
     if( !lifetime || !target_lifetime ) {
         return trinary::NONE;
@@ -2210,10 +2223,10 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
         trinary result = !target_lifetime || !target.count_by_charges() || target.charges <= 0 ?
                          trinary::ALL : trinary::SOME;
         if( lifetime && target_lifetime ) {
-            ( *( char_self.world() != nullptr &&
-                 char_self.world()->events() != nullptr ? char_self.world()->events() :
-                 g->runtime().events() ) ).send<event_type::character_consumes_item>( char_self.getID(),
-                         target.typeId() );
+            if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+                char_self.world()->events()->send<event_type::character_consumes_item>( char_self.getID(),
+                        target.typeId() );
+            }
         }
         if( lifetime && target_lifetime ) {
             char_self.invalidate_weight_carried_cache();

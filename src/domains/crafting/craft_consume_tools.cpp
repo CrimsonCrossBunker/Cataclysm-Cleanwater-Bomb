@@ -315,16 +315,17 @@ bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_
             targets[s] = step_done ? 20 : step_buckets_for_fraction( f );
         }
     }
-    const step_source_context src = resolve_step_source( craft, loc );
+    const step_source_context src = resolve_step_source( char_self.world(), craft, loc );
     return ccb::domains::character::consume_step_tool_targets( char_self,  craft, targets, src.origin, src.radius,
                                       /*pin_to_map=*/src.present_char == nullptr, report_shortfall );
 }
 
 void ccb::domains::character::consume_tools( Character &char_self,  const comp_selection < tool_comp > &tool, int batch )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = char_self.world()->current_map();
     ccb::domains::character::consume_tools( char_self,  here, tool, batch, char_self.pos_bub(),
                                             pickup_range );
 }

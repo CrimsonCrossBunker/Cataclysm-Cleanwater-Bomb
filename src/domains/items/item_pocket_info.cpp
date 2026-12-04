@@ -165,7 +165,7 @@ void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodyp
     }
     if( !no_rigid.empty() ) {
         std::vector<sub_bodypart_id> no_rigid_vec( no_rigid.begin(), no_rigid.end() );
-        const Character &viewer = g->runtime().player();
+        const Character &viewer = g->runtime().player(); // WAVE2-CROSS-SHARD
         body_part_set viewer_parts;
         viewer_parts.fill( viewer.get_all_body_parts() );
         erase_if( no_rigid_vec, [&viewer_parts]( const sub_bodypart_id & sbp ) {

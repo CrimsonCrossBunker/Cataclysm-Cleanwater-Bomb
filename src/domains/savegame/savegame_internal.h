@@ -19,6 +19,11 @@ struct basecamp_platform_recipe_escrow_item;
 struct basecamp_platform_task;
 struct item_comp;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 void serialize( const item_comp &value, JsonOut &jsout );
 void deserialize( item_comp &value, const JsonObject &jo );
 
@@ -46,7 +51,8 @@ void read_basecamp_platform_task_work(
     const std::vector<basecamp_platform_recipe_escrow_item> &preserved_upgrade_escrow,
     bool preserved_upgrade_escrow_structurally_valid, bool &valid );
 void validate_basecamp_platform_task_work_state(
-    const basecamp_platform_task &task, bool escrow_terminal, bool &valid );
+    const basecamp_platform_task &task, bool escrow_terminal, bool &valid,
+    ccb::sim::WorldRuntime *world = nullptr );
 
 } // namespace ccb::internal::savegame_split
 

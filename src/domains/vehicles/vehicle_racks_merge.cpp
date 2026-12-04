@@ -348,10 +348,10 @@ void apply_rackable_vehicle_merge( vehicle &veh_self, map *here, vehicle *carry_
         }
     }
     for( auto &new_zone : new_zones ) {
-        ( *( veh_self.world() != nullptr &&
-             veh_self.world()->zones() != nullptr ? veh_self.world()->zones() :
-             g->runtime().zones() ) ).create_vehicle_loot_zone(
-                 veh_self, new_zone.first, new_zone.second, here );
+        if( veh_self.world() != nullptr && veh_self.world()->zones() != nullptr ) {
+            veh_self.world()->zones()->create_vehicle_loot_zone(
+                veh_self, new_zone.first, new_zone.second, here );
+        }
     }
     veh_self.zones_dirty = true;
     ccb::domains::vehicles::topology::remove_fake_parts( veh_self, *here, /* cleanup = */ true );
@@ -463,14 +463,19 @@ bool ccb::domains::vehicles::topology::merge_appliance_into_grid( vehicle &veh_s
             who.grab( object_type::NONE );
         }
     };
-    release_grab( veh_self.world() != nullptr ? veh_self.world()->u() :
-                  ( here != nullptr && here->world() != nullptr ? here->world()->u() : g->runtime().u() ) );
-    for( npc &who : g->all_npcs() ) {
-        const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
-            ( here != nullptr ? here->world() : veh_self.world() );
-        if( rt != nullptr && rt->controls() != nullptr ?
-            rt->controls()->controlled( who ) : who.has_native_player_control() ) {
-            release_grab( who );
+    if( avatar *const u = veh_self.world() != nullptr ? veh_self.world()->primary_avatar() :
+                          ( here != nullptr && here->world() != nullptr ? here->world()->primary_avatar() : nullptr ) ) {
+        release_grab( *u );
+    }
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+            ( here != nullptr ? here->world() : nullptr );
+    if( wr != nullptr && wr->creatures() != nullptr ) {
+        for( npc &who : wr->creatures()->all_npcs() ) {
+            const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : wr;
+            if( rt != nullptr && rt->controls() != nullptr ?
+                rt->controls()->controlled( who ) : who.has_native_player_control() ) {
+                release_grab( who );
+            }
         }
     }
     //Reset both grid turn_dir to prevent rotation on merge

@@ -35,13 +35,13 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "event.h"
 #include "field.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_uid.h"
@@ -59,6 +59,8 @@
 #include "npc.h"
 #include "point.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "talker.h"
 #include "type_id.h"
 #include "units.h"
@@ -74,6 +76,7 @@ namespace cata::lua_platform::detail
 
 bool platform_event_contract_exists( std::string_view name );
 std::map<std::string, Character *> platform_event_characters(
+    const ccb::sim::WorldRuntime *world,
     const cata::event &event );
 const item *platform_event_item( const cata::event &event,
                                  const talker *item_actor );
@@ -96,13 +99,14 @@ sol::table collect_enchantment_character_inputs(
     runtime &owner, const const_dialogue &dialogue,
     const enchantment_character_inputs &requested );
 sol::table collect_enchantment_vision_target(
-    sol::state &lua, const const_dialogue &dialogue,
+    runtime &owner, const const_dialogue &dialogue,
     const enchantment_vision_target_inputs &requested );
 
 void apply_platform_hook_table( std::string_view name, const sol::table &table,
                                 cata::lua_platform::native_hook_result &aggregate,
                                 bool &stop, bool shared_results );
-void dispatch_platform_event( const cata::event &event, const item *event_item,
+void dispatch_platform_event( ccb::sim::WorldRuntime *world,
+                              const cata::event &event, const item *event_item,
                               const talker *alpha_actor,
                               const talker *beta_actor );
 

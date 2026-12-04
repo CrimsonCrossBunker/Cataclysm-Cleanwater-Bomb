@@ -1,3 +1,4 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "domains/vehicles/vehicle_work_types.h"
@@ -14,10 +15,8 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -307,7 +306,7 @@ void talk_function::start_vehicle_full_repair( npc &p )
     }
     const time_duration repair_time = time_duration::from_turns( static_cast<int>
         ( time_value->dbl() ) );
-    ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).assign_activity(
+    ( p.world() != nullptr && p.world()->primary_avatar() != nullptr ? p.world()->player() : p ).assign_activity(
         vehicle_part_repair_service_activity_actor(
             repair_time, p.getID(), true ) );
     p.add_effect( effect_currently_busy, repair_time );
@@ -416,10 +415,10 @@ static std::vector<vehicle_part_install_candidate> vehicle_part_sources(
 static std::optional<tripoint_abs_ms> vehicle_service_output_position( map &here,
         const npc &mechanic )
 {
-    const std::unordered_set<tripoint_abs_ms> candidates = ( here.world() != nullptr ? here.world() :
-        ( mechanic.world() != nullptr ? mechanic.world() : &g->runtime() ) )->zones()->get_near(
-            zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
-            mechanic.get_fac_id() );
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : mechanic.world();
+    cata_assert( rt != nullptr && rt->zones() != nullptr );
+    const std::unordered_set<tripoint_abs_ms> candidates = rt->zones()->get_near(
+        zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr, mechanic.get_fac_id() );
     std::optional<tripoint_abs_ms> result;
     size_t result_item_count = std::numeric_limits<size_t>::max();
     for( const tripoint_abs_ms &candidate : candidates ) {
@@ -440,10 +439,10 @@ static bool vehicle_service_output_is_valid( map &here, const npc &mechanic,
         const tripoint_abs_ms &output )
 {
     const tripoint_bub_ms local = here.get_bub( output );
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : mechanic.world();
     return here.inbounds( local ) && here.furn( local ) == furn_f_counter &&
-           ( here.world() != nullptr ? here.world() : ( mechanic.world() != nullptr ? mechanic.world() :
-                   &g->runtime() ) )->zones()->has( zone_type_VEHICLE_SERVICE_OUTPUT, output,
-                           mechanic.get_fac_id() );
+           rt != nullptr && rt->zones() != nullptr &&
+           rt->zones()->has( zone_type_VEHICLE_SERVICE_OUTPUT, output, mechanic.get_fac_id() );
 }
 
 namespace ccb::internal::dialogue_split
@@ -451,7 +450,7 @@ namespace ccb::internal::dialogue_split
 
 vehicle *marked_vehicle_part_repair_target( map &here )
 {
-    avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    avatar &player_character = here.world()->u();
     for( wrapped_vehicle &wrapped : here.get_vehicles() ) {
         vehicle &veh = *wrapped.v;
         const diag_value *marker = veh.maybe_get_value( vehicle_part_repair_target );
@@ -488,7 +487,7 @@ void execute_vehicle_part_repair_service( map &here, npc &p, avatar &player_char
     }
     const time_duration repair_time = vehicle_part_repair_service_time( part, p );
     const ccb::protocol::ChoiceAnswer *const repair_ans = ccb::sim::ChoiceSession::query_active( (
-            here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            here.world() ),
         ccb::protocol::ChoiceSpec::confirm(
             "npctalk_funcs::repair_vehicle_part",
             string_format( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
@@ -551,7 +550,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
     const bool disable_flyable = ccb::domains::vehicles::kinematics::would_removal_prevent_flyable( veh,  part, player_character );
     if( disable_flyable ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                here.world() ),
             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::remove_vehicle_part_flyable",
                 _( "Removing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
@@ -561,7 +560,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
     }
     if( veh.part_count_real() <= 1 ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+                here.world() ),
             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::remove_vehicle_part_final",
                 _( "Removing this final part will completely dismantle the vehicle.  Continue?" ) ) );
@@ -570,7 +569,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
         }
     }
     const ccb::protocol::ChoiceAnswer *const remove_ans = ccb::sim::ChoiceSession::query_active( (
-            here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            here.world() ),
         ccb::protocol::ChoiceSpec::confirm(
             "npctalk_funcs::remove_vehicle_part",
             string_format( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
@@ -653,7 +652,7 @@ static bool confirm_vehicle_part_install_warnings(
 {
     if( ccb::domains::vehicles::topology::is_foldable( veh ) && !part.folded_volume ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::confirm(
+    player_character.world() ),             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::install_vehicle_part_unfoldable",
                 _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
@@ -664,7 +663,7 @@ static bool confirm_vehicle_part_install_warnings(
                           veh, part, player_character );
     if( disable_flyable ) {
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::confirm(
+    player_character.world() ),             ccb::protocol::ChoiceSpec::confirm(
                 "npctalk_funcs::install_vehicle_part_flyable",
                 _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
         if( !ans || ans->cancelled || !ans->confirmed ) {
@@ -680,9 +679,9 @@ static bool confirm_vehicle_part_install_warnings(
         string_format( _( "Install %1$s into the %2$s for %3$s?  Estimated time: %4$s." ),
                        candidates.front().location->tname(), veh.name, format_money( total_cost ),
                        to_string_approx( total_time ) );
-    const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
-        ccb::protocol::ChoiceSpec::confirm( "npctalk_funcs::install_vehicle_part", confirmation ) );
+    const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active(
+                player_character.world(),
+                ccb::protocol::ChoiceSpec::confirm( "npctalk_funcs::install_vehicle_part", confirmation ) );
     return install_ans && !install_ans->cancelled && install_ans->confirmed;
 }
 

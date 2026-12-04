@@ -31,6 +31,7 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "item.h"
 #include "item_group.h"
 #include "lua_platform_content.h"
@@ -51,7 +52,6 @@
 #include "type_id.h"
 #include "units.h"
 #include "weakpoint.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 struct itype;
@@ -575,10 +575,9 @@ void MonsterGenerator::finalize_mtypes()
         mon.size = volume_to_size( mon.volume );
 
         // adjust for worldgen difficulty parameters
-        mon.speed *= options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-            "MONSTER_SPEED" )      / 100.0;
-        mon.hp    *= options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-            "MONSTER_RESILIENCE" ) / 100.0;
+        const options_manager *const opts = DynamicDataLoader::get_instance().options();
+        mon.speed *= options_manager::get_option<int>( opts, "MONSTER_SPEED" )      / 100.0;
+        mon.hp    *= options_manager::get_option<int>( opts, "MONSTER_RESILIENCE" ) / 100.0;
 
         for( const monster_adjustment &adj : adjustments ) {
             adj.apply( mon );
@@ -664,10 +663,9 @@ void MonsterGenerator::finalize_lua_first_mtype_if_ready( mtype &mon,
     validate_species_ids( mon );
     mon.size = volume_to_size( mon.volume );
 
-    mon.speed *= options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-        "MONSTER_SPEED" ) / 100.0;
-    mon.hp *= options_manager::get_option<int>( g != nullptr ? g->runtime().options() : nullptr,
-        "MONSTER_RESILIENCE" ) / 100.0;
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
+    mon.speed *= options_manager::get_option<int>( opts, "MONSTER_SPEED" ) / 100.0;
+    mon.hp *= options_manager::get_option<int>( opts, "MONSTER_RESILIENCE" ) / 100.0;
     for( const monster_adjustment &adjustment : adjustments ) {
         adjustment.apply( mon );
     }

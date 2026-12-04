@@ -44,7 +44,8 @@ bool ready_to_revive( const item &item_self, map &here, const tripoint_bub_ms &p
 bool made_of_any_food_components( const item &item_self, bool deep_search = false );
 std::string display_money( const item &item_self, unsigned int quantity, unsigned int total, const std::optional<unsigned int> &selected = std::nullopt );
 std::string display_name_with_count( const item &item_self, unsigned int quantity, bool color_faults = false );
-std::string print_compatible_mags_or_flags( const item &item_self );
+std::string print_compatible_mags_or_flags( const item &item_self,
+        const ccb::sim::WorldRuntime *world = nullptr );
 std::string layer_to_string( layer_level data );
 bool is_internal_plutonium_fuel( const item &item_self );
 void mark_internal_plutonium_fuel( item &item_self );
@@ -57,6 +58,8 @@ void add_rain_to_container( item &item_self, int charges = 1,
                             time_point turn = calendar::turn_zero );
 bool has_quality_nonrecursive( const item &item_self, const quality_id &qual, int level = 1 );
 int get_quality_nonrecursive( const item &item_self, const quality_id &id, bool strict_boiling = true );
+int get_quality_nonrecursive( const item &item_self, const quality_id &id, bool strict_boiling,
+                              const ccb::sim::WorldRuntime *world );
 float get_quality_speed( const item &item_self, const quality_id &id, int level, const Character *crafter = nullptr );
 void compress_charges_or_liquid( item &item_self, int &compcount );
 bool craft_has_charges( const item &item_self );
@@ -88,6 +91,7 @@ bool has_property( const item &item_self, const std::string &prop );
 std::string get_property_string( const item &item_self, const std::string &prop, const std::string &def = "" );
 int64_t get_property_int64_t( const item &item_self, const std::string &prop, int64_t def = 0 );
 bool has_itype_variant( const item &item_self, bool check_option = true );
+bool has_itype_variant( const item &item_self, bool check_option, const ccb::sim::WorldRuntime *world );
 const itype_variant_data &itype_variant( const item &item_self );
 void set_itype_variant( item &item_self, const std::string &variant,
                         const ccb::sim::WorldRuntime *world = nullptr );

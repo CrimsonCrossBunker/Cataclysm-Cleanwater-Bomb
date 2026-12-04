@@ -148,7 +148,10 @@ static std::optional<tripoint_bub_ms> find_refuel_spot_zone( map &here,
         const tripoint_bub_ms &center,
         const faction_id &fac, const zone_query_context &query )
 {
-    const zone_manager &mgr = *( here.world() != nullptr ? here.world() : &g->runtime() )->zones();
+    if( here.world() == nullptr || here.world()->zones() == nullptr ) {
+        return std::nullopt;
+    }
+    const zone_manager &mgr = *here.world()->zones();
     const tripoint_abs_ms center_abs = here.get_abs( center );
 
     const std::unordered_set<tripoint_abs_ms> tiles_abs_unordered =
@@ -270,15 +273,17 @@ int get_auto_consume_moves( Character &you, const bool food )
     }
 
     const tripoint_bub_ms pos = you.pos_bub();
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return 0;
+    }
+    zone_manager &mgr = *you.world()->zones();
     zone_type_id consume_type_zone( "" );
     if( food ) {
         consume_type_zone = zone_type_AUTO_EAT;
     } else {
         consume_type_zone = zone_type_AUTO_DRINK;
     }
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.world()->current_map();
     const std::unordered_set<tripoint_abs_ms> &dest_set =
         mgr.get_near( consume_type_zone, here.get_abs( pos ), MAX_VIEW_DISTANCE, nullptr,
                       ccb::internal::crafting_split::act_item_fac_id( you ), &query );
@@ -363,7 +368,7 @@ int get_auto_consume_moves( Character &you, const bool food )
             }
         } else {
             for( item &it : here.i_at( here.get_bub( loc ) ) ) {
-                item_location i_loc( map_cursor( loc ), &it );
+                item_location i_loc( map_cursor( here, loc ), &it );
                 visit_item_contents( i_loc, visit );
             }
         }
@@ -392,8 +397,10 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
     const tripoint_bub_ms pos = you.pos_bub();
     std::vector<tripoint_bub_ms> adjacent = closest_points_first( pos, 1, pickup_range );
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     std::optional<tripoint_bub_ms> best_fire =
         fire_target ? fire_target : find_best_fire( here, adjacent, pos );
 

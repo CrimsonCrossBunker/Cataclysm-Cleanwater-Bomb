@@ -153,14 +153,15 @@ tripoint_abs_omt find_starting_omt(
     std::unordered_map<std::string, std::string> &associated_parameters )
 {
 #ifdef MP_ENABLED
-    tripoint_abs_omt omtstart = cata_mp::is_client_mode()
-                                ? cata_mp::mp_client_spawn_omt()
-                                : tripoint_abs_omt::invalid;
+    tripoint_abs_omt omtstart =
+        ( u.world() != nullptr && cata_mp::is_client_mode( *u.world()->multiplayer_session() ) )
+        ? cata_mp::mp_client_spawn_omt( *u.world()->multiplayer_session() )
+        : tripoint_abs_omt::invalid;
 #else
     tripoint_abs_omt omtstart = tripoint_abs_omt::invalid;
 #endif
-    const bool select_starting_city = options_manager::get_option<bool>( g != nullptr ?
-        g->runtime().options() : nullptr,  "SELECT_STARTING_CITY" );
+    const bool select_starting_city = options_manager::get_option<bool>(
+                                          u.world() != nullptr ? u.world()->options() : nullptr, "SELECT_STARTING_CITY" );
     do {
 #ifdef MP_ENABLED
         if( !omtstart.is_invalid() ) {
@@ -286,7 +287,7 @@ void spawn_starting_monsters( game &gm, map &here, const start_location &start_l
         gm.runtime().scenario()->surround_groups();
     const bool surrounded_start_scenario = !surround_groups.empty();
     const bool surrounded_start_options = options_manager::get_option<bool>
-                                          ( g != nullptr ? g->runtime().options() : nullptr,  "BLACK_ROAD" );
+                                          ( gm.runtime().options(), "BLACK_ROAD" );
     if( surrounded_start_options && !surrounded_start_scenario ) {
         surround_groups.emplace_back( GROUP_BLACK_ROAD, 70.0f );
     }
@@ -394,9 +395,9 @@ void apply_starting_scenario_world_effects( game &gm, map &here, const start_loc
     }
 }
 
-void assign_starting_missions( avatar &u, const scenario &scen )
+void assign_starting_missions( const ccb::sim::WorldRuntime &wr, avatar &u, const scenario &scen )
 {
-    mission_store *const missions = ( u.world() != nullptr ? u.world() : &g->runtime() )->missions();
+    mission_store *const missions = ( u.world() != nullptr ? u.world() : &wr )->missions();
     // Assign all of this scenario's missions to the player.
     for( const mission_type_id &m : scen.missions() ) {
         mission *new_mission = missions->reserve_new( m, character_id() );
@@ -457,8 +458,8 @@ bool game::start_game()
     sim_world().new_game = true;
     start_calendar();
     sim_world().weather.nextweather = calendar::now( runtime() );
-    sim_world().safe_mode = options_manager::get_option<bool>( g != nullptr ? g->runtime().options() :
-        nullptr,  "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
+    sim_world().safe_mode = options_manager::get_option<bool>( runtime().options(),
+        "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
     sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
     get_safemode().load_global();
 
@@ -476,7 +477,7 @@ bool game::start_game()
         sim_world().north_america_world = true;
     }
 #ifdef MP_ENABLED
-    cata_mp::mp_client_prepare_spawn();
+    cata_mp::mp_client_prepare_spawn( runtime() );
 #endif
     ccb::domains::character::setID( sim_world().u,  assign_npc_id() ); // should be as soon as possible, but *after* load_master
     // A template can carry a previous world's profile. Starting a new game
@@ -535,7 +536,7 @@ bool game::start_game()
                                std::vector<std::string> {} ) ) {
         debugmsg( "could not place starting vehicle" );
     }
-    assign_starting_missions( sim_world().u, *sim_world().scen );
+    assign_starting_missions( runtime(), sim_world().u, *sim_world().scen );
     finalize_new_game_session( *this, omb );
     return true;
 }

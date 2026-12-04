@@ -21,6 +21,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "sim/world/world_runtime.h"
 #include "lua_platform_content.h"
 #include "pimpl.h"
 #include "string_formatter.h"
@@ -230,7 +231,9 @@ void faction::remove_member( const character_id &guy_id )
                 return;
             }
         }
-        g->sim_world().faction_manager_ptr->remove_faction( id );
+        if( ccb::sim::WorldRuntime *const wr = world(); wr != nullptr && wr->factions() != nullptr ) {
+            wr->factions()->remove_faction( id );
+        }
     }
 }
 
@@ -496,6 +499,7 @@ std::string fac_combat_ability_text( int val )
     return pgettext( "Faction combat lvl", "Worthless" );
 }
 
+// STEP3-LEGACY-WRAPPER
 void npc_factions::finalize()
 {
     g->sim_world().faction_manager_ptr->create_if_needed();
@@ -596,6 +600,7 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
     return nullptr;
 }
 
+// STEP3-LEGACY-WRAPPER
 template<>
 bool string_id<faction>::is_valid() const
 {

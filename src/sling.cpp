@@ -15,6 +15,7 @@
 
 #include "avatar.h"
 #include "ballistics.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "coordinates.h"
@@ -123,9 +124,9 @@ ret_val<void> can_launch_sling( const Character &who, const item_location &ammo 
         return ret_val<void>::make_failure( _( "That is too heavy to launch." ) );
     }
     const item round = single_round( *ammo );
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     return sling_activation( *ammo )->can_use_from_sling( who, round, &here, who.pos_bub() );
 }
 
@@ -157,8 +158,9 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     const int moves = sling_launch_moves( who, ammo );
     const int stamina = ccb::domains::character::get_standard_stamina_cost( who,  &round );
     const float stamina_multiplier = ccb::domains::character::throw_stamina_multiplier( who,  round );
+    ccb::sim::WorldRuntime *const wr = who.world();
     const int dispersion = ccb::domains::character::throwing_dispersion( who,  round,
-        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( *target ),
+        wr != nullptr && wr->creatures() != nullptr ? wr->creatures()->creature_at( *target ) : nullptr,
         false );
     projectile proj = ccb::domains::character::thrown_item_projectile( who,  round );
     proj.impact = damage_instance( damage_bash,
@@ -180,9 +182,8 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     const itype_id inactive_type = round.typeId();
     // Only a confirmed, valid shot can consume ignition resources or start the fuse.
     // Do not copy AMMO explosion effects: the dropped live item owns detonation.
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( !activation || !activation->use_from_sling( who, round, &here, who.pos_bub() ) ||
         round.typeId() == inactive_type || !round.active ) {
         return std::nullopt;
@@ -217,9 +218,8 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         const float range_factor = std::min<float>( proj.range, who.get_skill_level( skill_throw ) + 3 );
         const float xp = range_factor * 5.0f * std::sqrt( proj.impact.total_damage() / 5.0f );
         who.practice( skill_throw, xp / ( 1.0f + result.missed_by ), MAX_SKILL );
-        if( result.headshot ) {
-            ( *( who.world() != nullptr ? *who.world() :
-                 g->runtime() ).events() ).send<event_type::character_gets_headshot>( who.getID() );
+        if( result.headshot && wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::character_gets_headshot>( who.getID() );
         }
     } else {
         who.practice( skill_throw, 5, 2 );
@@ -296,9 +296,9 @@ void aim_sling( avatar &who )
             sling_launch_moves( who, ammo ) );
     if( cata_mp::is_client_mode() ) {
         if( !trajectory.empty() ) {
-            const map &here = ( who.world() != nullptr &&
-                                who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                              g->runtime().current_map();
+            const ccb::sim::WorldRuntime *const wr = who.world();
+            cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+            const map &here = wr->current_map();
             intent.target = here.get_abs( trajectory.back() );
             cata_mp::client_request_throw( intent );
             cata_mp::client_finish_firearm_activity();

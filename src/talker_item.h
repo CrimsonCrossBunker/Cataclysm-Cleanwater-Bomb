@@ -29,6 +29,7 @@ class talker_item_const: public const_talker_cloner<talker_item_const>
         item_location const *get_const_item() const override {
             return me_it_const;
         }
+        ccb::sim::WorldRuntime *world() const noexcept override;
 
         // identity and location
         std::string disp_name() const override;

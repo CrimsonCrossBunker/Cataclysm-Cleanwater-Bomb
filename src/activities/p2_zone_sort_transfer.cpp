@@ -4,6 +4,7 @@
 #include <climits>
 #include <cstddef>
 #include <iterator>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "activity_liquid_handling.h"
@@ -27,6 +28,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/crafting/crafting_internal.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -37,25 +39,26 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
 
-static item_location sorting_source_location( const tripoint_bub_ms &source,
+static item_location sorting_source_location( const map &here, const tripoint_bub_ms &source,
         const zone_sorting::zone_items::value_type &entry )
 {
     if( entry.second ) {
-        const auto cargo = zone_sorting::cargo_part_from_index( source, *entry.second );
+        const auto cargo = ccb::internal::crafting_split::zone_cargo_part_from_index(
+                               here, source, *entry.second );
         return cargo ? item_location( vehicle_cursor( cargo->vehicle(), cargo->part_index() ),
                                       entry.first ) : item_location();
     }
-    return item_location( map_cursor( source ), entry.first );
+    return item_location( map_cursor( here, here.get_abs( source ) ), entry.first );
 }
 
 // Native cargo insertion has no drop callback for non-spillable items. Ground
@@ -72,7 +75,8 @@ static int transfer_sorted_item( Character &who, item_location source,
     item copy( *source );
     activity_helpers::clear_activity_item( copy );
     const int count = copy.count();
-    for( const vpart_reference &cargo : zone_sorting::cargo_parts_at( destination ) ) {
+    for( const vpart_reference &cargo :
+         ccb::internal::crafting_split::zone_cargo_parts_at( here, destination ) ) {
         const vehicle_cursor *current = source.veh_cursor();
         if( current && &current->veh == &cargo.vehicle() &&
             current->part == static_cast<std::ptrdiff_t>( cargo.part_index() ) ) {
@@ -183,7 +187,7 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    const zone_manager &mgr = *( you.world()->zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
@@ -282,13 +286,13 @@ bool zone_sort_activity_actor::try_adjacent_delivery( Character &you, item &this
         zone_sorting::zone_items::iterator it, bool &drop_callback )
 {
     map &here = target_map( you );
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    const zone_manager &mgr = *( you.world()->zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
     const tripoint_abs_ms src( placement );
 
-    item_location source = sorting_source_location( src_bub, *it );
+    item_location source = sorting_source_location( here, src_bub, *it );
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
@@ -347,7 +351,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
-    item_location source = sorting_source_location( src_bub, *it );
+    item_location source = sorting_source_location( here, src_bub, *it );
     if( !source ) {
         return std::nullopt;
     }
@@ -357,8 +361,8 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
     if( cart_at_source && it->second ) {
         // Virtual pickup: cart IS the transport. Leave item in cart cargo,
         // just create an item_location pointing at the original.
-        const std::optional<vpart_reference> src_vp = zone_sorting::cargo_part_from_index(
-                src_bub, *it->second );
+        const std::optional<vpart_reference> src_vp =
+            ccb::internal::crafting_split::zone_cargo_part_from_index( here, src_bub, *it->second );
         if( !src_vp ) {
             return std::nullopt;
         }
@@ -490,7 +494,7 @@ bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mg
         float spoil_multiplier = 1.0f;
         if( it->second ) {
             if( const std::optional<vpart_reference> ovp =
-                    zone_sorting::cargo_part_from_index( src_bub, *it->second ) ) {
+                    ccb::internal::crafting_split::zone_cargo_part_from_index( here, src_bub, *it->second ) ) {
                 spoil_multiplier = ovp->info().cargo_spoil_multiplier / 100.0f;
             }
         }
@@ -505,7 +509,8 @@ bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mg
             mgr.get_near( zt_id, abspos, MAX_VIEW_DISTANCE, &thisitem, fac_id, &query );
         for( auto dit = dest_set.begin(); dit != dest_set.end(); ) {
             if( zt_id != zone_type_id::NULL_ID() &&
-                !zone_sorting::dest_has_capacity( *dit, zt_id, thisitem, fac_id, &query ) ) {
+                !ccb::internal::crafting_split::zone_dest_has_capacity(
+                    here, *dit, zt_id, thisitem, fac_id, &query ) ) {
                 dit = dest_set.erase( dit );
             } else {
                 ++dit;
@@ -513,7 +518,8 @@ bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mg
         }
         std::optional<bool> move_and_reset = zone_sorting::unload_item( you, src,
             zone_unload_options,
-            it->second ? zone_sorting::cargo_part_from_index( src_bub, *it->second ) : std::nullopt,
+            it->second ? ccb::internal::crafting_split::zone_cargo_part_from_index(
+                here, src_bub, *it->second ) : std::nullopt,
             it->first, dest_set, num_processed, &query );
         if( !still_sorting() || !source || !move_and_reset || *move_and_reset ) {
             return false;
@@ -669,7 +675,7 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         return lifetime && context && you.mind().activity.identity_generation() == activity_generation &&
                you.mind().activity.actor.get() == this;
     };
-    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    const zone_manager &mgr = *( you.world()->zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms src( placement );
@@ -704,11 +710,12 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         return;
     }
 
-    zone_sorting::zone_items items = zone_sorting::populate_items( src_bub );
+    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items(
+                                         here, src_bub );
     std::vector<item_location> sources;
     sources.reserve( items.size() );
     for( const auto &entry : items ) {
-        sources.push_back( sorting_source_location( src_bub, entry ) );
+        sources.push_back( sorting_source_location( here, src_bub, entry ) );
     }
     zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
         false, &query );

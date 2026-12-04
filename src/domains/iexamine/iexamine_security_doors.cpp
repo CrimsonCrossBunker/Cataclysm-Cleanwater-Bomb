@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -140,6 +141,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/game_types.h"
+#include "domains/game/world_ops.h"
 #include "character.h"
 
 namespace
@@ -149,7 +152,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -189,7 +192,9 @@ void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
         none( you, examp );
         return;
     }
-    g->open_gate( examp );
+    if( you.world() != nullptr ) {
+        ccb::domains::game::open_gate( *you.world(), examp );
+    }
 }
 
 bool iexamine::can_hack( Character &you )
@@ -302,23 +307,29 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
 
 void iexamine::intercom_balthazar( Character &you, const tripoint_bub_ms &examp )
 {
-    const std::vector<npc *> intercom_npcs = g->get_npcs_if( [examp]( const npc & guy ) {
+    const std::vector<npc *> intercom_npcs =
+        ( you.world() != nullptr && you.world()->creatures() != nullptr ) ?
+        you.world()->creatures()->get_npcs_if( [examp]( const npc & guy ) {
         return guy.myclass == NC_BALTHAZAR_INTERCOM && rl_dist( guy.pos_bub(), examp ) < 10;
-    } );
+    } ) : std::vector<npc *>{};
     if( intercom_npcs.empty() ) {
         you.add_msg_if_player( m_info, _( "No one responds." ) );
     } else {
         // TODO: This needs to be converted a talker_console or something
-        ( you.world() != nullptr ? you.world()->u() : g->runtime().u() ).talk_to( talker::create(
-                    *intercom_npcs.front() ), false );
+        if( you.world() != nullptr ) {
+            you.world()->u().talk_to( talker::create( *intercom_npcs.front() ), false );
+        }
     }
 }
 
-npc *find_intercom_operator( const trait_id &marker_trait,
+npc *find_intercom_operator( const ccb::sim::WorldRuntime *rt, const trait_id &marker_trait,
                              const faction_id &fac_id )
 {
+    if( rt == nullptr || rt->creatures() == nullptr ) {
+        return nullptr;
+    }
     npc *fallback = nullptr;
-    for( npc *guy : g->get_npcs_if( [&marker_trait, &fac_id]( const npc & n ) {
+    for( npc *guy : rt->creatures()->get_npcs_if( [&marker_trait, &fac_id]( const npc & n ) {
     return n.has_trait( marker_trait ) &&
                n.get_faction() && n.get_faction()->id == fac_id &&
                !n.in_sleep_state();
@@ -337,26 +348,35 @@ npc *find_intercom_operator( const trait_id &marker_trait,
     return fallback;
 }
 
+npc *find_intercom_operator( const trait_id &marker_trait,
+                             const faction_id &fac_id )
+{
+    return find_intercom_operator( g != nullptr ? &g->runtime() : nullptr, marker_trait, // STEP3-LEGACY-WRAPPER
+                                   fac_id ); // STEP3-LEGACY-WRAPPER
+}
+
 void iexamine::intercom( Character &you, const tripoint_bub_ms &examp )
 {
     // Prefer trait-based operators (new worlds with shift rotation)
-    npc *op = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+    npc *op = find_intercom_operator( you.world(), trait_INTERCOM_OPERATOR, faction_robofac );
     if( !op ) {
         // Legacy fallback: old class-based NPC (existing saves).
         // Preserves original 10-tile distance check.
-        const std::vector<npc *> legacy = g->get_npcs_if( [examp]( const npc & n ) {
+        const std::vector<npc *> legacy =
+            ( you.world() != nullptr && you.world()->creatures() != nullptr ) ?
+            you.world()->creatures()->get_npcs_if( [examp]( const npc & n ) {
             return n.myclass == NC_ROBOFAC_INTERCOM && rl_dist( n.pos_bub(), examp ) < 10;
-        } );
+        } ) : std::vector<npc *>{};
         if( !legacy.empty() ) {
             op = legacy.front();
         }
     }
     if( !op ) {
         you.add_msg_if_player( m_info, _( "No one responds." ) );
-    } else {
-        ( you.world() != nullptr ? you.world()->u() : g->runtime().u() ).talk_to( talker::create( *op ),
-                false, false, false, "",
-                _( "the intercom" ) );
+    } else if( you.world() != nullptr ) {
+        you.world()->u().talk_to( talker::create( *op ),
+                                  false, false, false, "",
+                                  _( "the intercom" ) );
     }
 }
 
@@ -377,9 +397,8 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
     }
     map &here = target_map( you );
     if( here.veh_at( examp ) || here.can_see_trap_at( examp, you ) ||
-        ( *( you.world() != nullptr &&
-             you.world()->creatures() != nullptr ? you.world()->creatures() :
-             g->runtime().creatures() ) ).creature_at( examp ) != nullptr ) {
+        ( you.world() != nullptr && you.world()->creatures() != nullptr &&
+          you.world()->creatures()->creature_at( examp ) != nullptr ) ) {
         const std::string prompt_msg = string_format( _( "Clear up that %s?" ), here.furnname( examp ) );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::rubble_clear", prompt_msg ) ) {
@@ -462,15 +481,17 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         move_cost = 100;
     } else {
         move_cost = you.has_trait( trait_BADKNEES ) ? 800 : 400;
-        if( g->slip_down( you, game::climb_maneuver::over_obstacle, climbing_aid_furn_CLIMBABLE ) ) {
+        if( you.world() != nullptr &&
+            ccb::domains::game::slip_down( *you.world(), you, game_climb_maneuver::over_obstacle,
+                                           climbing_aid_furn_CLIMBABLE ) ) {
             you.mod_moves( -move_cost );
             return;
         }
     }
-    Character &player_character = ( you.world() != nullptr ? you.world()->player() :
-                                    g->runtime().player() );
+    const tripoint_bub_ms listener_pos = you.world() != nullptr ?
+                                         you.world()->player().pos_bub() : you.pos_bub();
     sfx::play_variant_sound( "plmove", "clear_obstacle",
-                             sfx::get_heard_volume( player_character.pos_bub() ) );
+                             sfx::get_heard_volume( you.world(), listener_pos ) );
     add_msg_debug( debugmode::DF_IEXAMINE,
                    "Move cost to vault: %d, limb score modifier %.1f", move_cost,
                    ccb::domains::character::get_modifier( you,  character_modifier_obstacle_climb_mod ) );
@@ -484,8 +505,8 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
     you.setpos( here, examp );
     if( examp.x() < HALF_MAPSIZE_X || examp.y() < HALF_MAPSIZE_Y ||
         examp.x() >= HALF_MAPSIZE_X + SEEX || examp.y() >= HALF_MAPSIZE_Y + SEEY ) {
-        if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) {
-            g->update_map( you );
+        if( you.world() != nullptr && &you == &you.world()->player() ) {
+            ccb::domains::game::update_map( *you.world(), you );
         }
     }
 }
@@ -525,7 +546,7 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
 
     const deployed_furniture_selection choice{ you.pos_abs(), here.get_abs( pos ), here.furn( pos ).id() };
     const character_action_guard lifetime( you );
-    if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+    if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
         !can_take_down_deployed_furniture( you, here, choice ) ) {
         return;
     }
@@ -576,7 +597,7 @@ void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp 
 
     if( tent_item_type.second ) {
         const iuse_actor &actor = *tent_item_type.second;
-        if( !actor.check_intact( examp ) ) {
+        if( !actor.check_intact( here, examp ) ) {
             const std::optional<itype_id> broken_item = actor.tent_broken_item_type();
             if( !broken_item ) {
                 ccb::sim::messages::push( you.world(),  _( "The %s is broken and can not be picked up." ), name );

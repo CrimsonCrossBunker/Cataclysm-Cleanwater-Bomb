@@ -40,7 +40,7 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "lua_platform_handle.h"
 #include "lua_platform_state.h"
 #include "mapdata.h"
@@ -470,11 +470,12 @@ std::shared_ptr<runtime> find_active_runtime( const std::string_view id )
 std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        std::size_t generation,
                                        sol::state &lua,
-                                       const std::filesystem::path &mod_root )
+                                       const std::filesystem::path &mod_root,
+                                       ccb::sim::WorldRuntime *const world )
 {
     std::shared_ptr<runtime> created = std::make_shared<runtime>( mod_id, generation, lua, mod_root );
-    if( g != nullptr ) {
-        created->world_runtime = &g->runtime();
+    if( world != nullptr ) {
+        created->world_runtime = world;
         created->game_handle_owner->set_world_runtime( created->world_runtime );
     }
     return created;
@@ -689,6 +690,16 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
         return false;
     }
     return value->content.validate( *value, check_engine_state, error );
+}
+
+// STEP3-LEGACY-WRAPPER
+std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
+                                       std::size_t generation,
+                                       sol::state &lua,
+                                       const std::filesystem::path &mod_root )
+{
+    return make_runtime( mod_id, generation, lua, mod_root,
+                         g != nullptr ? &g->runtime() : nullptr );
 }
 
 } // namespace cata::lua_platform

@@ -305,7 +305,9 @@ static void board_up( tinymap &m, const tripoint_range<tripoint_omt_ms> &range )
         ///\EFFECT_STR determines what furniture might be used as a starting area barricade
         const furn_t &fo = m.furn( p ).obj();
         if( fo.is_movable() &&
-            fo.move_str_req < g->runtime().player().get_str() ) {
+            fo.move_str_req < ( m.world() != nullptr ? m.world()->player() :
+                                // STEP3-LEGACY-WRAPPER
+                                g->runtime().player() ).get_str() ) {
             if( fo.movecost == 0 ) {
                 // Obstacles are better, prefer them
                 furnitures1.push_back( p );
@@ -346,6 +348,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
     // Spiral out from the world origin scanning for a compatible starting location,
     // creating overmaps as necessary.
     const int radius = 3;
+    // WAVE2-CROSS-SHARD
     overmapbuffer &omb = *g->runtime().overmaps();
     const omt_types_parameters chosen_target = random_target( omb.world() );
     if( outskirts ) {
@@ -388,6 +391,7 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
 std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         start_location::find_player_initial_location( const city &origin ) const
 {
+    // WAVE2-CROSS-SHARD
     overmapbuffer &omb = *g->runtime().overmaps();
     overmap &omap = omb.get( origin.pos_om );
     std::vector<std::pair<tripoint_om_omt, omt_types_parameters>> valid;
@@ -429,6 +433,7 @@ void start_location::set_parameters( const tripoint_abs_omt &omtstart,
     if( parameters_to_set.empty() ) {
         return;
     }
+    // WAVE2-CROSS-SHARD
     overmapbuffer &omb = *g->runtime().overmaps();
     omb.externally_set_args = true;
     std::optional<mapgen_arguments> *maybe_args = omb.mapgen_args( omtstart );
@@ -478,6 +483,7 @@ void start_location::set_parameters( const tripoint_abs_omt &omtstart,
 void start_location::prepare_map( const tripoint_abs_omt &omtstart ) const
 {
     // Now prepare the initial map (change terrain etc.)
+    // WAVE2-CROSS-SHARD
     tinymap player_start( &g->runtime() );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *player_start.cast_to_map() );
@@ -494,7 +500,7 @@ void start_location::prepare_map( const tripoint_abs_omt &omtstart ) const
  * Maybe TODO: Allow "picking up" items or parts of bashable furniture
  *             and using them to help with bash attempts.
  */
-static int rate_location( map &m, const tripoint_bub_ms &p,
+static int rate_location( map &m, avatar &you, const tripoint_bub_ms &p,
                           const bool must_be_inside, const bool accommodate_npc,
                           const int bash_str, const int attempt,
                           cata::mdarray<int, point_bub_ms> &checked )
@@ -525,7 +531,7 @@ static int rate_location( map &m, const tripoint_bub_ms &p,
         const tripoint_bub_ms pt( add_p, p.z() );
         if( m.passable_through( pt ) ||
             m.bash_resistance( pt ) <= bash_str ||
-            m.open_door( g->runtime().u(), pt, !m.is_outside( from ), true ) ) {
+            m.open_door( you, pt, !m.is_outside( from ), true ) ) {
             st.push_back( pt );
         }
     };
@@ -558,9 +564,14 @@ static int rate_location( map &m, const tripoint_bub_ms &p,
 
 void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart ) const
 {
+    ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() :
+                                       // WAVE2-CROSS-SHARD
+                                       ( g != nullptr ? &g->runtime() : nullptr );
     // Need the "real" map with it's inside/outside cache and the like.
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
+                wr->current_map() :
+                // WAVE2-CROSS-SHARD
+                g->runtime().current_map();
     // Start us off somewhere in the center of the map
     you.set_pos_abs_only( midpoint( project_bounds<coords::ms>( omtstart ) ) );
     here.invalidate_map_cache( here.get_abs_sub().z() );
@@ -583,7 +594,9 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     bool found_good_spot = false;
 
     //Check if a start_point zone exists first
-    const zone_manager &mgr = *g->runtime().zones();
+    const zone_manager &mgr = ( wr != nullptr && wr->zones() != nullptr ) ? *wr->zones() :
+                              // WAVE2-CROSS-SHARD
+                              *g->runtime().zones();
     for( const auto &i : mgr.get_zones() ) {
         const zone_data &zone = i.get();
         if( zone.get_type() == zone_type_ZONE_START_POINT ) {
@@ -600,7 +613,7 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     int tries = 0;
     const auto check_spot = [&]( const tripoint_bub_ms & pt ) {
         ++tries;
-        const int rate = rate_location( here, pt, must_be_inside, accommodate_npc, bash, tries,
+        const int rate = rate_location( here, you, pt, must_be_inside, accommodate_npc, bash, tries,
                                         checked );
         if( best_rate < rate ) {
             best_rate = rate;
@@ -642,12 +655,14 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
 void start_location::burn( const tripoint_abs_omt &omtstart, const size_t count,
                            const int rad ) const
 {
-    tinymap m( &g->runtime() );
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime &wr = g->runtime();
+    tinymap m( &wr );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *m.cast_to_map() );
     m.load( omtstart, false );
     m.build_outside_cache( m.get_abs_sub().z() );
-    point_bub_ms player_pos = g->runtime().player().pos_bub().xy();
+    point_bub_ms player_pos = wr.player().pos_bub().xy();
     const point_bub_ms u( player_pos.x() % HALF_MAPSIZE_X, player_pos.y() % HALF_MAPSIZE_Y );
     std::vector<tripoint_omt_ms> valid;
     for( const tripoint_omt_ms &p : m.points_on_zlevel() ) {
@@ -672,6 +687,7 @@ void start_location::burn( const tripoint_abs_omt &omtstart, const size_t count,
 void start_location::add_map_extra( const tripoint_abs_omt &omtstart,
                                     const map_extra_id &map_extra ) const
 {
+    // WAVE2-CROSS-SHARD
     tinymap m( &g->runtime() );
     m.load( omtstart, false );
 
@@ -711,10 +727,15 @@ void start_location::handle_heli_crash( avatar &you ) const
     }
 }
 
-static void add_monsters( const tripoint_abs_omt &omtstart, const mongroup_id &type,
+static void add_monsters( const ccb::sim::WorldRuntime *const world,
+                          const tripoint_abs_omt &omtstart, const mongroup_id &type,
                           float expected_points )
 {
-    tinymap m( &g->runtime() );
+    ccb::sim::WorldRuntime *const wr =
+        world != nullptr ? const_cast<ccb::sim::WorldRuntime *>( world ) :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime() : nullptr );
+    tinymap m( wr );
     m.load( omtstart, false );
     // map::place_spawns internally multiplies density by rng(10, 50)
     const float density = expected_points / ( ( 10 + 50 ) / 2.0 );
@@ -730,7 +751,7 @@ void start_location::surround_with_monsters(
 {
     for( const tripoint_abs_omt &p : points_in_radius( omtstart, 1 ) ) {
         if( p != omtstart ) {
-            add_monsters( p, type, roll_remainder( world,  expected_points / 8.0f ) );
+            add_monsters( world, p, type, roll_remainder( world, expected_points / 8.0f ) );
         }
     }
 }

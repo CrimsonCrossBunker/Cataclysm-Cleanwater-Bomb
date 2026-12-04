@@ -360,6 +360,7 @@ void spell_events::notify( const cata::event &e )
                  it != spell_cast.learn_spells.end(); ++it ) {
                 int learn_at_level = it->second;
                 const std::string learn_spell_id = it->first;
+                // WAVE2-ROOT-HDR: magic.h spell_events lacks WorldRuntime*
                 Character &player_character = g->runtime().player();
                 if( learn_at_level <= slvl &&
                     !player_character.progression().magic->knows_spell( learn_spell_id ) &&

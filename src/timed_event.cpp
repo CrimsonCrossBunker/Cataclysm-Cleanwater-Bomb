@@ -17,6 +17,7 @@
 #include "character.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -144,16 +145,22 @@ timed_event::timed_event( timed_event_type e_t, const time_point &w, const tripo
 namespace
 {
 
-void actualize_robot_attack( const timed_event &ev, avatar &player_character )
+void actualize_robot_attack( const timed_event &ev, avatar &player_character,
+                             ccb::sim::WorldRuntime *const wr )
 {
     const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
     if( rl_dist( u_pos, ev.map_point ) > 4 ) {
         return;
     }
     int mod_load_type = 0;
-    ccb::sim::WorldRuntime *rt = player_character.world() != nullptr ? player_character.world() :
-                                 ( g != nullptr ? &g->runtime() : nullptr );
-    if( WORLD *cur = rt != nullptr ? rt->current_world() : nullptr ) {
+    ccb::sim::WorldRuntime *const rt = player_character.world() != nullptr ? player_character.world() :
+                                       ( wr != nullptr ? wr :
+                                         // WAVE2-CROSS-SHARD
+                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( rt == nullptr ) {
+        return;
+    }
+    if( WORLD *cur = rt->current_world() ) {
         for( const mod_id &mod : cur->active_mod_order ) {
             if( mod == MOD_INFORMATION_aftershock_exoplanet && mod_load_type == 0 ) {
                 mod_load_type = 1;
@@ -168,52 +175,66 @@ void actualize_robot_attack( const timed_event &ev, avatar &player_character )
                                      2 ) ? ( mod_load_type == 1 ? mon_afs_copbot : mon_fcl_copbot )
                                      : ( mod_load_type == 1 ? mon_afs_riotbot : mon_fcl_riotbot );
 
-        ( rt != nullptr ? rt : &g->runtime() )->events()->send<event_type::becomes_wanted>
-        ( player_character.getID() );
+        rt->events()->send<event_type::becomes_wanted>( player_character.getID() );
         point rob( u_pos.x() > ev.map_point.x() ? 0 - SEEX * 2 : SEEX * 4,
                    u_pos.y() > ev.map_point.y() ? 0 - SEEY * 2 : SEEY * 4 );
         tripoint_bub_ms rob_final( tripoint( rob, u_pos.z() ) );
 
-        g->place_critter_at( robot_type, rob_final );
+        ccb::domains::game::place_critter_at( *rt, robot_type, rob_final );
     }
 }
 
-void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_bub_ms &pos )
+void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_bub_ms &pos,
+                            ccb::sim::WorldRuntime *const wr )
 {
     if( here.get_abs_sub().z() >= 0 ) {
         return;
     }
-    ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
+                                       ( player_character.world() != nullptr ? player_character.world() :
+                                         ( wr != nullptr ? wr :
+                                           // WAVE2-CROSS-SHARD
+                                           ( g != nullptr ? &g->runtime() : nullptr ) ) );
+    if( rt == nullptr ) {
+        return;
+    }
+    rt->memorial()->add(
         pgettext( "memorial_male", "Drew the attention of more dark wyrms!" ),
         pgettext( "memorial_female", "Drew the attention of more dark wyrms!" ) );
 
     // 50% chance to spawn a dark wyrm near every orifice on the level.
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) == ter_id( "t_orifice" ) ) {
-            g->place_critter_around( mon_dark_wyrm, p, 1 );
+            ccb::domains::game::place_critter_around( *rt, mon_dark_wyrm, p, 1 );
         }
     }
 
     // You could drop the flag, you know.
     if( player_character.has_amount( itype_petrified_eye, 1 ) ) {
-        sounds::sound( pos, MAX_VIEW_DISTANCE, sounds::sound_t::alert,
+        sounds::sound( rt, pos, MAX_VIEW_DISTANCE, sounds::sound_t::alert,
                        _( "a tortured scream!" ),
                        false,
                        "shout",
                        "scream_tortured" );
         if( !player_character.is_deaf() ) {
-            ccb::sim::messages::push( player_character.world(),
+            ccb::sim::messages::push( rt,
                                       _( "The eye you're carrying lets out a tortured scream!" ) );
             player_character.add_morale( morale_scream, -15, 0, 30_minutes, 30_seconds );
         }
     }
 }
 
-void actualize_amigara( map &here, const tripoint_bub_ms &pos )
+void actualize_amigara( map &here, const tripoint_bub_ms &pos, ccb::sim::WorldRuntime *const wr )
 {
-    ( here.world() != nullptr ? here.world() :
-      &g->runtime() )->events()->send<event_type::angers_amigara_horrors>();
-    int num_horrors = ccb::sim::random::range( here.world(),  3, 5 );
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
+                                       ( wr != nullptr ? wr :
+                                         // WAVE2-CROSS-SHARD
+                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( rt == nullptr ) {
+        return;
+    }
+    rt->events()->send<event_type::angers_amigara_horrors>();
+    int num_horrors = ccb::sim::random::range( rt, 3, 5 );
     std::optional<tripoint_bub_ms> fault_point;
     bool horizontal = false;
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
@@ -228,7 +249,7 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos )
         for( int tries = 0; tries < 10; ++tries ) {
             tripoint_bub_ms monp = pos;
             if( horizontal ) {
-                monp.x() = ccb::sim::random::range( here.world(),  fault_point->x(),
+                monp.x() = ccb::sim::random::range( rt, fault_point->x(),
                                                     fault_point->x() + 2 * SEEX - 8 );
                 for( int n = -1; n <= 1; n++ ) {
                     if( here.ter( point_bub_ms( monp.x(), fault_point->y() + n ) ) == ter_t_rock_floor ) {
@@ -237,7 +258,7 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos )
                 }
             } else {
                 // Vertical fault
-                monp.y() = ccb::sim::random::range( here.world(),  fault_point->y(),
+                monp.y() = ccb::sim::random::range( rt, fault_point->y(),
                                                     fault_point->y() + 2 * SEEY - 8 );
                 for( int n = -1; n <= 1; n++ ) {
                     if( here.ter( point_bub_ms( fault_point->x() + n, monp.y() ) ) == ter_t_rock_floor ) {
@@ -245,14 +266,15 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos )
                     }
                 }
             }
-            if( g->place_critter_at( mon_amigara_horror, monp ) ) {
+            if( ccb::domains::game::place_critter_at( *rt, mon_amigara_horror, monp ) ) {
                 break;
             }
         }
     }
 }
 
-void actualize_temple_flood( avatar &player_character, map &here, const tripoint_bub_ms &pos )
+void actualize_temple_flood( avatar &player_character, map &here, const tripoint_bub_ms &pos,
+                             ccb::sim::WorldRuntime *const wr )
 {
     bool flooded = false;
 
@@ -292,21 +314,30 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
         // We finished flooding the entire chamber!
         return;
     }
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
+                                       ( player_character.world() != nullptr ? player_character.world() :
+                                         ( wr != nullptr ? wr :
+                                           // WAVE2-CROSS-SHARD
+                                           ( g != nullptr ? &g->runtime() : nullptr ) ) );
     // Check if we should print a message
     if( flood_buf[pos.x()][pos.y()] != here.ter( pos ) ) {
         if( flood_buf[pos.x()][pos.y()] == ter_t_water_sh ) {
-            ccb::sim::messages::push( player_character.world(),  m_warning,
+            ccb::sim::messages::push( rt, m_warning,
                                       _( "Water quickly floods up to your knees." ) );
-            ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
-                pgettext( "memorial_male", "Water level reached knees." ),
-                pgettext( "memorial_female", "Water level reached knees." ) );
+            if( rt != nullptr ) {
+                rt->memorial()->add(
+                    pgettext( "memorial_male", "Water level reached knees." ),
+                    pgettext( "memorial_female", "Water level reached knees." ) );
+            }
         } else {
             // Must be deep water!
-            ccb::sim::messages::push( player_character.world(),  m_warning,
+            ccb::sim::messages::push( rt, m_warning,
                                       _( "Water fills nearly to the ceiling!" ) );
-            ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
-                pgettext( "memorial_male", "Water level reached the ceiling." ),
-                pgettext( "memorial_female", "Water level reached the ceiling." ) );
+            if( rt != nullptr ) {
+                rt->memorial()->add(
+                    pgettext( "memorial_male", "Water level reached the ceiling." ),
+                    pgettext( "memorial_female", "Water level reached the ceiling." ) );
+            }
             avatar_action::swim( here, player_character, pos );
         }
     }
@@ -314,77 +345,77 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         here.ter_set( p, flood_buf[p.x()][p.y()] );
     }
-    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::TEMPLE_FLOOD,
-        calendar::now( player_character.world() ) + ccb::sim::random::range( player_character.world(),
-                2_turns, 3_turns ) );
+    if( rt != nullptr ) {
+        rt->timed_events()->add(
+            timed_event_type::TEMPLE_FLOOD,
+            calendar::now( rt ) + ccb::sim::random::range( rt, 2_turns, 3_turns ) );
+    }
 }
 
-void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here )
+void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here,
+                                ccb::sim::WorldRuntime *const wr )
 {
     const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
     if( rl_dist( u_pos, ev.map_point ) <= 4 ) {
         const tripoint_bub_ms spot = here.get_bub( project_to<coords::ms>( ev.map_point ) );
         monster dispatcher( mon_dsa_alien_dispatch );
+        dispatcher.bind_world( here.world() != nullptr ? here.world() :
+                               ( player_character.world() != nullptr ? player_character.world() : wr ) );
         fake_spell summoning( spell_dks_summon_alrp, true, 12 );
         summoning.get_spell( player_character ).cast_all_effects( dispatcher, spot );
     } else {
         const tripoint_abs_omt omt_point = project_to<coords::omt>( ev.map_point );
-        ccb::sim::WorldRuntime *rt = here.world() != nullptr ? here.world() :
-                                     ( player_character.world() != nullptr ? player_character.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr ) );
+        ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() :
+                                           ( player_character.world() != nullptr ? player_character.world() :
+                                             ( wr != nullptr ? wr :
+                                               // WAVE2-CROSS-SHARD
+                                               ( g != nullptr ? &g->runtime() : nullptr ) ) );
         tinymap mx_map( rt );
         mx_map.load( omt_point, false );
         MapExtras::apply_function( map_extra_mx_dsa_alrp, mx_map, omt_point );
-        g->load_npcs();
+        if( rt != nullptr ) {
+            ccb::domains::game::load_npcs( *rt );
+        }
         here.invalidate_map_cache( ev.map_point.z() );
     }
 }
 
-} // namespace
-
-void timed_event::actualize()
+void timed_event_actualize_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr )
 {
-    avatar &player_character = g->runtime().u();
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
+    avatar &player_character = wr.u();
+    map &here = wr.active_map_context() != nullptr ? wr.current_map() : wr.current_map();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
-    ccb::sim::WorldRuntime *rt = here.world() != nullptr ? here.world() :
-                                 ( g != nullptr ? &g->runtime() : nullptr );
-    map *bubble = here.world() != nullptr ? &here.bubble_map() :
-                  ( rt != nullptr ? rt->primary_map() : nullptr );
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : &wr;
+    map *bubble = here.world() != nullptr ? &here.bubble_map() : rt->primary_map();
 
-    switch( type ) {
+    switch( ev.type ) {
         case timed_event_type::HELP:
             debugmsg( "Currently disabled while NPC and monster factions are being rewritten." );
             break;
 
         case timed_event_type::ROBOT_ATTACK:
-            actualize_robot_attack( *this, player_character );
+            actualize_robot_attack( ev, player_character, rt );
             break;
 
         case timed_event_type::SPAWN_WYRMS:
-            actualize_spawn_wyrms( player_character, here, pos );
+            actualize_spawn_wyrms( player_character, here, pos, rt );
             break;
 
         case timed_event_type::AMIGARA:
-            actualize_amigara( here, pos );
+            actualize_amigara( here, pos, rt );
             break;
 
         case timed_event_type::ROOTS_DIE:
-            ( here.world() != nullptr ? here.world() :
-              &g->runtime() )->events()->send<event_type::destroys_triffid_grove>();
+            rt->events()->send<event_type::destroys_triffid_grove>();
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                if( here.ter( p ) == ter_t_root_wall && ccb::sim::random::chance( rt,  3 ) ) {
+                if( here.ter( p ) == ter_t_root_wall && ccb::sim::random::chance( rt, 3 ) ) {
                     here.ter_set( p, ter_t_underbrush );
                 }
             }
             break;
 
         case timed_event_type::TEMPLE_OPEN: {
-            ( here.world() != nullptr ? here.world() :
-              &g->runtime() )->events()->send<event_type::opens_temple>();
+            rt->events()->send<event_type::opens_temple>();
             bool saw_grate = false;
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
                 if( here.ter( p ) == ter_t_grate ) {
@@ -395,13 +426,13 @@ void timed_event::actualize()
                 }
             }
             if( saw_grate ) {
-                ccb::sim::messages::push( rt,  _( "The nearby grates open to reveal a staircase!" ) );
+                ccb::sim::messages::push( rt, _( "The nearby grates open to reveal a staircase!" ) );
             }
         }
         break;
 
         case timed_event_type::TEMPLE_FLOOD:
-            actualize_temple_flood( player_character, here, pos );
+            actualize_temple_flood( player_character, here, pos, rt );
             break;
 
         case timed_event_type::TEMPLE_SPAWN: {
@@ -409,46 +440,46 @@ void timed_event::actualize()
                     mon_sewer_snake, mon_dermatik, mon_spider_widow_giant, mon_spider_cellar_giant
                 }
             };
-            const mtype_id &montype = random_entry( rt,  temple_monsters );
-            g->place_critter_around( montype, pos, 2 );
+            const mtype_id &montype = random_entry( rt, temple_monsters );
+            ccb::domains::game::place_critter_around( *rt, montype, pos, 2 );
         }
         break;
 
         case timed_event_type::EXPLOSION: {
-            explosion_handler::explosion( &player_character, here.get_bub( map_square ),
-                                          expl_data );
+            explosion_handler::explosion( &player_character, here.get_bub( ev.map_square ),
+                                          ev.expl_data );
         }
         break;
 
         case timed_event_type::DSA_ALRP_SUMMON:
-            actualize_dsa_alrp_summon( *this, player_character, here );
+            actualize_dsa_alrp_summon( ev, player_character, here, rt );
             break;
 
         case timed_event_type::TRANSFORM_RADIUS: {
             map tm;
             tm.bind_world( rt );
-            tm.load( project_to<coords::sm>( map_square - point{ strength, strength} ), false );
-            tm.transform_radius( ter_furn_transform_id( string_id ), strength,
-                                 map_square );
+            tm.load( project_to<coords::sm>( ev.map_square - point{ ev.strength, ev.strength } ), false );
+            tm.transform_radius( ter_furn_transform_id( ev.string_id ), ev.strength,
+                                 ev.map_square );
             break;
         }
         case timed_event_type::UPDATE_MAPGEN:
             run_mapgen_update_func(
-                update_mapgen_id( string_id ), project_to<coords::omt>( map_point ), {}, nullptr );
-            set_queued_points( rt != nullptr ? *rt : g->runtime() );
+                update_mapgen_id( ev.string_id ), project_to<coords::omt>( ev.map_point ), {}, nullptr );
+            set_queued_points( *rt );
             if( bubble != nullptr ) {
-                bubble->invalidate_map_cache( map_point.z() );
+                bubble->invalidate_map_cache( ev.map_point.z() );
             }
             break;
 
         case timed_event_type::REVERT_SUBMAP: {
-            if( rt != nullptr && rt->submaps() != nullptr ) {
-                if( submap *sm = rt->submaps()->lookup_submap( map_point ) ) {
-                    sm->revert_submap( revert );
+            if( rt->submaps() != nullptr ) {
+                if( submap *sm = rt->submaps()->lookup_submap( ev.map_point ) ) {
+                    sm->revert_submap( ev.revert );
                 }
             }
             if( bubble != nullptr ) {
-                bubble->invalidate_map_cache( map_point.z() );
+                bubble->invalidate_map_cache( ev.map_point.z() );
             }
             break;
         }
@@ -459,34 +490,30 @@ void timed_event::actualize()
     }
 }
 
-void timed_event::per_turn()
+void timed_event_per_turn_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr )
 {
-    ccb::sim::WorldRuntime &rt = g->runtime();
-    Character &player_character = rt.player();
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
-    const ccb::sim::WorldRuntime &clock_rt = player_character.world() != nullptr ?
-            *player_character.world() : rt;
-    switch( type ) {
+    Character &player_character = wr.player();
+    ccb::sim::WorldRuntime &rt = player_character.world() != nullptr ? *player_character.world() : wr;
+    map &here = rt.current_map();
+    switch( ev.type ) {
 
         case timed_event_type::SPAWN_WYRMS:
             if( here.get_abs_sub().z() >= 0 ) {
-                when -= 1_turns;
+                ev.when -= 1_turns;
                 return;
             }
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( ccb::sim::random::range( &rt,  2,
+            if( calendar::once_every( rt, time_duration::from_seconds( ccb::sim::random::range( &rt, 2,
                                       3 ) ) ) &&
                 !player_character.is_deaf() ) {
-                ccb::sim::messages::push( &rt,  m_warning,
+                ccb::sim::messages::push( &rt, m_warning,
                                           _( "You hear screeches from the rock above and around you!" ) );
             }
             break;
 
         case timed_event_type::AMIGARA:
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( ccb::sim::random::range( &rt,  2,
+            if( calendar::once_every( rt, time_duration::from_seconds( ccb::sim::random::range( &rt, 2,
                                       3 ) ) ) ) {
-                ccb::sim::messages::push( &rt,  m_warning, _( "The entire cavern shakes!" ) );
+                ccb::sim::messages::push( &rt, m_warning, _( "The entire cavern shakes!" ) );
             }
             break;
 
@@ -499,17 +526,17 @@ void timed_event::per_turn()
                 }
             }
 
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( 10 ) ) && faults ) {
-                ccb::sim::messages::push( &rt,  m_info, _( "You hear someone whispering \"%s\"" ),
+            if( calendar::once_every( rt, time_duration::from_seconds( 10 ) ) && faults ) {
+                ccb::sim::messages::push( &rt, m_info, _( "You hear someone whispering \"%s\"" ),
                                           SNIPPET.random_from_category( "amigara_whispers", &rt ).value_or( translation() ) );
             }
         }
         break;
 
         case timed_event_type::TEMPLE_OPEN:
-            if( calendar::once_every( clock_rt, time_duration::from_seconds( ccb::sim::random::range( &rt,  2,
+            if( calendar::once_every( rt, time_duration::from_seconds( ccb::sim::random::range( &rt, 2,
                                       3 ) ) ) ) {
-                ccb::sim::messages::push( &rt,  m_warning, _( "The earth rumbles." ) );
+                ccb::sim::messages::push( &rt, m_warning, _( "The earth rumbles." ) );
             }
             break;
 
@@ -519,12 +546,36 @@ void timed_event::per_turn()
     }
 }
 
+} // namespace
+
+void timed_event::actualize()
+{
+    // STEP3-LEGACY-WRAPPER
+    if( g != nullptr ) {
+        timed_event_actualize_on_world( *this, g->runtime() );
+    }
+}
+
+void timed_event::per_turn()
+{
+    // STEP3-LEGACY-WRAPPER
+    if( g != nullptr ) {
+        timed_event_per_turn_on_world( *this, g->runtime() );
+    }
+}
+
 void timed_event_manager::process()
 {
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       // STEP3-LEGACY-WRAPPER
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    if( rt == nullptr ) {
+        return;
+    }
     for( auto it = events.begin(); it != events.end(); ) {
-        it->per_turn();
-        if( it->when <= calendar::now( world() ) ) {
-            it->actualize();
+        timed_event_per_turn_on_world( *it, *rt );
+        if( it->when <= calendar::now( rt ) ) {
+            timed_event_actualize_on_world( *it, *rt );
             it = events.erase( it );
         } else {
             ++it;
@@ -535,7 +586,13 @@ void timed_event_manager::process()
 void timed_event_manager::add( timed_event_type type, const time_point &when,
                                const int faction_id, int strength, const std::string &key )
 {
-    add( type, when, faction_id, g->runtime().player().pos_abs(), strength, "", key );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       // WAVE2-CROSS-SHARD
+                                       ( g != nullptr ? &g->runtime() : nullptr );
+    if( rt == nullptr ) {
+        return;
+    }
+    add( type, when, faction_id, rt->player().pos_abs(), strength, "", key );
 }
 
 void timed_event_manager::add( timed_event_type type, const time_point &when,
@@ -613,6 +670,7 @@ void timed_event_manager::set_all( const std::string &key, time_duration time_in
 
 bool you_know_where_you_are()
 {
+    // WAVE2-CROSS-SHARD
     return g == nullptr || g->runtime().timed_events() == nullptr ||
            !g->runtime().timed_events()->get( timed_event_type::OVERRIDE_PLACE );
 }

@@ -201,8 +201,8 @@ bool valid_vehicle_turret_control( Character &who, map &here, vehicle &target,
         who.pos_abs() != choice.operator_position || choice.turrets.empty() ||
         ( !aim && choice.operation != "targeting" && choice.operation != "mode" ) ||
         ( aim != choice.target.has_value() ) ||
-        ( choice.sweep_end && ( !direct || g == nullptr ||
-                                &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ||
+        ( choice.sweep_end && ( !direct || who.world() == nullptr ||
+                                &who != &who.world()->u() ||
                                 !here.inbounds( *choice.sweep_end ) ) ) ||
         ( !choice.sweep_end && choice.sweep_speed != 0 ) ||
         ( ( direct || choice.operation == "aim_single" ) && choice.turrets.size() != 1 ) ||
@@ -276,9 +276,13 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
     const character_action_guard lifetime( who );
     if( aim ) {
         who.mind().last_target_pos = *choice.target;
-        Creature *victim = ( *( who.world() != nullptr ? *who.world() :
-                                g->runtime() ).creatures() ).creature_at( here.get_bub( *choice.target ), true );
-        who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+        const ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+        creature_tracker *creatures = world != nullptr ? world->creatures() : nullptr;
+        Creature *victim = creatures != nullptr ? creatures->creature_at( here.get_bub( *choice.target ),
+                           true ) : nullptr;
+        who.mind().last_target = ( victim != nullptr && creatures != nullptr )
+                                 ? creatures->shared_from( *victim )
+                                 : shared_ptr_fast<Creature>();
         mark_ranged_target( who, true );
         if( !lifetime ) {
             return false;
@@ -347,10 +351,9 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
             if( vehicle_part *remaining = find_turret( *live, selected ) ) {
                 remaining->reset_target( live->abs_part_pos( *remaining ) );
                 if( direct && shots > 0 && !choice.sweep_end && lifetime &&
-                    g != nullptr && &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+                    who.world() != nullptr && &who == &who.world()->u() &&
                     !who.mind().activity && !cata_mp::is_client_mode() &&
-                    options_manager::get_option<bool>( who.world() != nullptr ? who.world()->options() :
-                                                       ( g != nullptr ? g->runtime().options() : nullptr ),  "AIM_AFTER_FIRING" ) &&
+                    options_manager::get_option<bool>( who.world()->options(), "AIM_AFTER_FIRING" ) &&
                     who.pos_abs() == selected.position &&
                     ccb::domains::vehicles::interaction::turret_query( *( live ),
                             *remaining ).query() == turret_data::status::ready ) {
@@ -530,8 +533,8 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
         vehicle &target, const tripoint_abs_ms &position, const std::string &operation,
         const item_location *remote_source, bool sweeping, bool reaiming )
 {
-    if( g == nullptr ||
-        &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ||
+    if( who.world() == nullptr ||
+        &who != &who.world()->u() ||
         ( sweeping && cata_mp::is_client_mode() ) ) {
         return std::nullopt;
     }

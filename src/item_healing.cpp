@@ -6,6 +6,7 @@
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "bodypart.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "creature_tracker.h"
 #include "game.h"
@@ -36,10 +37,9 @@ namespace
 {
 map &target_map( const Character &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -58,12 +58,18 @@ Character *find_healing_patient( Character &healer, character_id id )
     if( id == healer.getID() ) {
         return &healer;
     }
-    avatar &player_character = ( healer.world() != nullptr ? healer.world()->u() : g->runtime().u() );
-    if( id == player_character.getID() ) {
-        return &player_character;
+    ccb::sim::WorldRuntime *const wr = healer.world();
+    if( wr == nullptr ) {
+        return nullptr;
+    }
+    if( wr->primary_avatar() != nullptr ) {
+        avatar &player_character = wr->u();
+        if( id == player_character.getID() ) {
+            return &player_character;
+        }
     }
     // Loaded actors only: treatment must never reach an unloaded NPC by ID.
-    return g->critter_by_id<npc>( id );
+    return wr->creatures() != nullptr ? wr->creatures()->critter_by_id<npc>( id ) : nullptr;
 }
 
 bool healing_allowed( Character &healer, Character &patient, const item_location &source,
@@ -124,8 +130,10 @@ bool start_owned_healing( Character &healer, Character &patient, const item_loca
 void select_client_healing( Character &healer, const item_location &source,
                             Character *patient, bool reprompt )
 {
+    ccb::sim::WorldRuntime *const wr = healer.world();
     if( !cata_mp::is_client_mode() ||
-        &healer != &( healer.world() != nullptr ? healer.world()->u() : g->runtime().u() ) ||
+        wr == nullptr || wr->primary_avatar() == nullptr ||
+        &healer != &wr->u() ||
         cata_mp::is_client_waiting_for_ack() || healer.get_moves() <= 0 ) {
         return;
     }
@@ -140,8 +148,8 @@ void select_client_healing( Character &healer, const item_location &source,
         std::vector<std::string> labels{ _( "Yourself" ) };
         map &here = target_map( healer );
         for( const tripoint_bub_ms &pos : here.points_in_radius( healer.pos_bub(), 1 ) ) {
-            Character *other = ( *( healer.world() != nullptr ? *healer.world() :
-                                    g->runtime() ).creatures() ).creature_at<Character>( pos );
+            Character *other = wr->creatures() != nullptr ?
+                               wr->creatures()->creature_at<Character>( pos ) : nullptr;
             if( other && other != &healer && !other->is_dead_state() ) {
                 labels.push_back( other->disp_name() );
                 candidates.push_back( other->get_safe_reference() );

@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <map>
+#include <stdexcept>
 
 #include "character_action_guard.h"
 #include "debug.h"
@@ -33,10 +34,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -111,7 +112,8 @@ void oxytorch_activity_actor::do_turn( player_activity &act, Character &who )
 
     if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
         ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
-        sfx::play_activity_sound( "tool", "oxytorch", sfx::get_heard_volume( target ) );
+        sfx::play_activity_sound( "tool", "oxytorch",
+                                  sfx::get_heard_volume( who.world(), target ) );
         if( calendar::once_every( who.world(), 2_turns ) ) {
             sounds::sound( target, 10, sounds::sound_t::destructive_activity, _( "hissssssssss!" ) );
         }
@@ -395,7 +397,8 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
         const int uses = iter == tool->type->ammo_scale.end() ? 1 : iter->second;
         ccb::domains::items::consume_tool_uses( *(tool),  uses, here, tool.pos_bub( here ), &who );
         if( prying_nails ) {
-            sfx::play_activity_sound( "tool", "hammer", sfx::get_heard_volume( target ) );
+            sfx::play_activity_sound( "tool", "hammer",
+                                      sfx::get_heard_volume( who.world(), target ) );
         }
     } else {
         tool_out_of_charges( who, tool->tname() );
@@ -517,8 +520,9 @@ void prying_activity_actor::handle_prying( Character &who )
     }
 
     if( pdata.alarm ) {
-        ( *( who.world() != nullptr ? *who.world() :
-             g->runtime() ).events() ).send<event_type::triggers_alarm>( who.getID() );
+        if( who.world() != nullptr && who.world()->events() != nullptr ) {
+            who.world()->events()->send<event_type::triggers_alarm>( who.getID() );
+        }
         sounds::sound( who.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ), true,
                        "environment",
                        "alarm" );

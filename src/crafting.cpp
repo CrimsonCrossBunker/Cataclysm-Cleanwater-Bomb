@@ -280,9 +280,9 @@ float ccb::domains::character::workbench_crafting_speed_multiplier( const Charac
     units::mass allowed_mass;
     units::volume allowed_volume;
 
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     if( !loc ) {
         // std::nullopt indicates crafting from inventory
         // Use values from f_fake_bench_hands
@@ -446,8 +446,7 @@ std::pair<const recipe *, int> select_craft_recipe_choice(
         "crafting::select_recipe", _( "Choose recipe" ), std::move( opts ) );
     spec.prompt_key = filterstring;
     const ccb::protocol::ChoiceAnswer *ans =
-        ccb::sim::ChoiceSession::query_active( ( char_self.world() != nullptr ? char_self.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ), std::move( spec ) );
+        ccb::sim::ChoiceSession::query_active( char_self.world(), std::move( spec ) );
     if( ans == nullptr || ans->cancelled ) {
         return { nullptr, 0 };
     }
@@ -631,12 +630,12 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
         if( has_timepiece ) {
             menu_opts.push_back( { "set_timer", _( "Set a timer" ), true } );
         }
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::select_one(
-                "crafting::plan_attention_" + std::to_string( i ), menu_text, std::move( menu_opts ) ) );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                crafter.world(), ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::plan_attention_" + std::to_string( i ), menu_text, std::move( menu_opts ) ) );
         int menu_ret = -1;
         if( ans == nullptr ) {
-            if( ccb::sim::active_choice_session( ( g != nullptr ? &g->runtime() : nullptr ) ) == nullptr ) {
+            if( ccb::sim::active_choice_session( crafter.world() ) == nullptr ) {
                 menu_ret = 0; // headless fallback: wait
             } else {
                 return std::nullopt;
@@ -670,10 +669,10 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                     five_before_enabled
                 }
             };
-            const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),                 ccb::protocol::ChoiceSpec::select_one(
-                    "crafting::plan_alarm_" + std::to_string( i ),
-                    _( "Set an alarm for when?" ), alarm_opts ) );
+            const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active(
+                    crafter.world(), ccb::protocol::ChoiceSpec::select_one(
+                        "crafting::plan_alarm_" + std::to_string( i ),
+                        _( "Set an alarm for when?" ), alarm_opts ) );
             if( alarm_ans == nullptr || alarm_ans->cancelled ||
                 ( alarm_ans->selected_id != "finish" && alarm_ans->selected_id != "five_before" ) ) {
                 return std::nullopt;

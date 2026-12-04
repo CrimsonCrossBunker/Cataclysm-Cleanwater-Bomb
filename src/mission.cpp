@@ -19,12 +19,15 @@
 #include <utility>
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_chatbin.h"
+#include "domains/game/world_ops.h"
 #include "enum_conversions.h"
 #include "game.h"
 #include "item.h"
@@ -61,10 +64,12 @@ static const mission_type_id mission_NULL( "NULL" );
 
 mission mission_type::create( const character_id &npc_id ) const
 {
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime &rt = g->runtime();
     mission ret;
-    ret.uid = g->assign_mission_id();
+    ret.uid = ccb::domains::game::assign_mission_id( rt );
     ret.type = this;
-    ret.dimension = g->get_dimension_prefix();
+    ret.dimension = ccb::domains::game::get_dimension_prefix( rt );
     ret.npc_id = npc_id;
     ret.item_id = item_id;
     ret.item_count = item_count;
@@ -74,9 +79,9 @@ mission mission_type::create( const character_id &npc_id ) const
     ret.monster_type = monster_type;
     ret.monster_kill_goal = monster_kill_goal;
 
-    ccb::sim::WorldRuntime &rt = g->runtime();
     struct dialogue d( talker::create( rt.player() ),
-                       talker::create( g->find_npc( npc_id ) ) );
+                       talker::create( rt.creatures() != nullptr ?
+                                       rt.creatures()->find_npc( npc_id ) : nullptr ) );
     time_duration deadline_as_var = deadline.evaluate( d );
     if( deadline_as_var != 0_turns ) {
         ret.deadline = calendar::now( rt ) + deadline_as_var;
@@ -94,11 +99,6 @@ std::string mission_type::tname() const
 
 namespace
 {
-
-ccb::sim::WorldRuntime &mission_runtime( ccb::sim::WorldRuntime *w )
-{
-    return w != nullptr ? *w : g->runtime();
-}
 
 std::unordered_set<itype_id> present_mission_items( ccb::sim::WorldRuntime &rt,
         const std::unordered_set<itype_id> &targets )
@@ -175,10 +175,12 @@ mission *mission_store::find( int id, bool ok_missing )
 
 void mission_store::process_all()
 {
-    if( cata_mp::is_client_mode() ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    if( cata_mp::is_client_mode() || wr == nullptr || wr->primary_avatar() == nullptr ||
+        wr->active_map_context() == nullptr ) {
         return;
     }
-    ccb::sim::WorldRuntime &rt = mission_runtime( world() );
+    ccb::sim::WorldRuntime &rt = *wr;
     avatar &player_character = rt.u();
     std::unordered_set<itype_id> targets;
     for( const auto &e : world_missions ) {
@@ -224,9 +226,12 @@ void mission_store::process_all()
     }
 }
 
-static monster *find_mission_monster( const int uid )
+static monster *find_mission_monster( const ccb::sim::WorldRuntime *const wr, const int uid )
 {
-    for( Creature &critter : g->all_creatures() ) {
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return nullptr;
+    }
+    for( Creature &critter : wr->creatures()->all_creatures() ) {
         if( monster *const mon = critter.as_monster(); mon && mon->mission_ids.count( uid ) ) {
             return mon;
         }
@@ -244,15 +249,17 @@ void mission_store::on_creature_death( Creature &poor_dead_dude )
 
         std::set<int> quest_ids = mon->mission_ids;
         if( mon->is_nemesis() && quest_ids.empty() ) {
-            const ccb::sim::WorldRuntime &rt = mission_runtime( world() );
+            const ccb::sim::WorldRuntime *const wr = world();
             // Old unbound nemeses predate quest identities on hordes. Only
             // those retain the original local-avatar association.
-            for( const auto &entry : world_missions ) {
-                const mission &task = entry.second;
-                if( task.in_progress() && task.type->goal == MGOAL_KILL_NEMESIS &&
-                    task.player_id == rt.u().getID() ) {
-                    quest_ids.insert( entry.first );
-                    break;
+            if( wr != nullptr && wr->primary_avatar() != nullptr ) {
+                for( const auto &entry : world_missions ) {
+                    const mission &task = entry.second;
+                    if( task.in_progress() && task.type->goal == MGOAL_KILL_NEMESIS &&
+                        task.player_id == wr->u().getID() ) {
+                        quest_ids.insert( entry.first );
+                        break;
+                    }
                 }
             }
         }
@@ -388,7 +395,7 @@ void mission::on_talk_with_npc( const character_id &npc_id )
 mission *mission_store::reserve_random( const mission_origin origin, const tripoint_abs_omt &p,
                                         const character_id &npc_id )
 {
-    const mission_type_id type = mission_type::get_random_id( origin, p );
+    const mission_type_id type = mission_type::get_random_id( origin, p, world() );
     if( type.is_null() ) {
         return nullptr;
     }
@@ -400,20 +407,26 @@ Character *mission::assigned_character() const
     if( !player_id.is_valid() ) {
         return nullptr;
     }
-    ccb::sim::WorldRuntime &rt = world() != nullptr ? *world() : g->runtime();
-    avatar &local = rt.u();
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return nullptr;
+    }
+    avatar &local = wr->u();
     if( local.getID() == player_id ) {
         return local.is_dead_state() ? nullptr : &local;
     }
-    npc *owner = g->find_npc( player_id );
-    if( !owner || owner->is_dead() || !g->shared_from( *owner ) ) {
+    npc *owner = wr->creatures() != nullptr ? wr->creatures()->find_npc( player_id ) : nullptr;
+    if( !owner || owner->is_dead() || !wr->creatures()->shared_from( *owner ) ) {
+        return nullptr;
+    }
+    if( wr->npc_lifetimes() == nullptr ) {
         return nullptr;
     }
     // Registry entries are weak: an active NPC need not already have a held
     // reference. Confirm native loading before tracking, and never reactivate
     // an explicitly retired incarnation.
-    const npc_lifetime active = g->npc_lifetimes().track_active( *owner );
-    return active.resolve( g->npc_lifetimes() ) == owner ? owner : nullptr;
+    const npc_lifetime active = wr->npc_lifetimes()->track_active( *owner );
+    return active.resolve( *wr->npc_lifetimes() ) == owner ? owner : nullptr;
 }
 
 void mission::assign( Character &u )
@@ -440,8 +453,7 @@ void mission::assign( Character &u )
     }
     const int mission_id = uid;
     const std::size_t generation = identity_generation_;
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( u.world() != nullptr ? u.world() : &g->runtime() );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : u.world();
     const auto live = [&]() {
         auto *const store = rt != nullptr ? rt->missions() : nullptr;
         const mission *current = store != nullptr ? store->find( mission_id, true ) : nullptr;
@@ -453,7 +465,9 @@ void mission::assign( Character &u )
     } else if( type->goal == MGOAL_KILL_MONSTER_SPEC ) {
         kill_count_to_reach = kills.kill_count( monster_species ) + monster_kill_goal;
     }
-    dialogue d( talker::create( u ), talker::create( g->find_npc( npc_id ) ) );
+    dialogue d( talker::create( u ),
+                talker::create( ( rt != nullptr && rt->creatures() != nullptr ) ?
+                                rt->creatures()->find_npc( npc_id ) : nullptr ) );
     const time_duration deadline_as_var = type->deadline.evaluate( d );
     if( !live() ) {
         return;
@@ -521,8 +535,7 @@ void mission::finish_failure( Character &who )
     if( fail_phase ) {
         fail_phase( this, who );
     }
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( who.world() != nullptr ? who.world() : &g->runtime() );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : who.world();
     auto *const store = rt != nullptr ? rt->missions() : nullptr;
     const mission *current = store != nullptr ? store->find( mission_id, true ) : nullptr;
     if( !owner || current != this || current->identity_generation() != generation ) {
@@ -537,7 +550,9 @@ void mission::finish_failure( Character &who )
 
 void mission::set_target_to_mission_giver()
 {
-    const npc *giver = g->find_npc( npc_id );
+    const ccb::sim::WorldRuntime *const wr = world();
+    const npc *giver = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                       wr->creatures()->find_npc( npc_id ) : nullptr;
     if( giver != nullptr ) {
         target = giver->pos_abs_omt();
     } else {
@@ -584,8 +599,7 @@ void mission::wrap_up( Character &player_character )
     }
     const int mission_id = uid;
     const std::size_t generation = identity_generation_;
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( player_character.world() != nullptr ? player_character.world() : &g->runtime() );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : player_character.world();
     const auto live = [&]() {
         auto *const store = rt != nullptr ? rt->missions() : nullptr;
         const mission *current = store != nullptr ? store->find( mission_id, true ) : nullptr;
@@ -671,7 +685,7 @@ void mission::wrap_up( Character &player_character )
             ccb::domains::character::remove_mission_items( player_character,  uid );
             break;
         case MGOAL_FIND_MONSTER: {
-            if( monster *found_monster = find_mission_monster( uid ) ) {
+            if( monster *found_monster = find_mission_monster( rt, uid ) ) {
                 found_monster->mission_ids.erase( uid );
                 found_monster->remove_effect( effect_pet );
                 found_monster->remove_effect( effect_run );
@@ -714,8 +728,9 @@ bool mission::is_complete( const character_id &_npc_id ) const
     if( Character *owner = assigned_character() ) {
         return is_complete( _npc_id, *owner );
     }
-    ccb::sim::WorldRuntime &rt = world() != nullptr ? *world() : g->runtime();
-    return !is_assigned() && is_complete( _npc_id, rt.u() );
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    return !is_assigned() && is_complete( _npc_id, wr->u() );
 }
 
 namespace
@@ -732,9 +747,9 @@ bool check_mission_find_item_goal( const itype_id &item_id, const int item_count
         return false;
     }
     item item_sought( item_id );
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = player_character.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     int found_quantity = 0;
     const bool charges = item_sought.count_by_charges();
     const bool software = ccb::domains::items::is_software( item_sought );
@@ -777,7 +792,9 @@ bool check_mission_condition_goal( const mission_type &type, const character_id 
         if( mission_npc_id != _npc_id ) {
             return false;
         }
-        npc *n = g->find_npc( _npc_id );
+        const ccb::sim::WorldRuntime *const wr = player_character.world();
+        npc *n = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                 wr->creatures()->find_npc( _npc_id ) : nullptr;
         if( n == nullptr ) {
             return false;
         }
@@ -819,9 +836,10 @@ bool mission::is_complete( const character_id &_npc_id,
         }
 
         case MGOAL_GO_TO_TYPE: {
-            overmapbuffer &omb = ( player_character.world() != nullptr &&
-                                   player_character.world()->overmaps() != nullptr ) ?
-                                 *player_character.world()->overmaps() : *g->runtime().overmaps();
+            const ccb::sim::WorldRuntime *const wr =
+                world() != nullptr ? world() : player_character.world();
+            cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+            overmapbuffer &omb = *wr->overmaps();
             const oter_id cur_ter = omb.ter( player_character.pos_abs_omt() );
             return ( cur_ter->get_type_id() == oter_type_str_id( type->target_id.str() ) );
         }
@@ -862,17 +880,22 @@ bool mission::is_complete( const character_id &_npc_id,
             if( npc_id.is_valid() && npc_id != _npc_id ) {
                 return false;
             }
-            return find_mission_monster( uid ) != nullptr;
+            return find_mission_monster( world() != nullptr ? world() : player_character.world(),
+                                         uid ) != nullptr;
 
         case MGOAL_RECRUIT_NPC: {
-            npc *p = g->find_npc( target_npc_id );
+            const ccb::sim::WorldRuntime *const wr =
+                world() != nullptr ? world() : player_character.world();
+            npc *p = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                     wr->creatures()->find_npc( target_npc_id ) : nullptr;
             return p != nullptr && p->get_attitude() == NPCATT_FOLLOW;
         }
 
         case MGOAL_RECRUIT_NPC_CLASS: {
-            overmapbuffer &omb = ( player_character.world() != nullptr &&
-                                   player_character.world()->overmaps() != nullptr ) ?
-                                 *player_character.world()->overmaps() : *g->runtime().overmaps();
+            const ccb::sim::WorldRuntime *const wr =
+                world() != nullptr ? world() : player_character.world();
+            cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+            overmapbuffer &omb = *wr->overmaps();
             const auto npcs = omb.get_npcs_near( player_character.pos_abs_sm(), 100 );
             for( const auto &npc : npcs ) {
                 if( npc->myclass == recruit_class && npc->get_attitude() == NPCATT_FOLLOW ) {

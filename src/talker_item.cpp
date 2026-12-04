@@ -18,12 +18,16 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const ammotype ammo_battery( "battery" );
 
 static const itype_id itype_battery( "battery" );
+
+ccb::sim::WorldRuntime *talker_item_const::world() const noexcept
+{
+    return me_it_const != nullptr ? me_it_const->world() : nullptr;
+}
 
 std::string talker_item_const::disp_name() const
 {
@@ -62,7 +66,11 @@ tripoint_abs_ms talker_item_const::pos_abs() const
 
 tripoint_abs_omt talker_item_const::pos_abs_omt() const
 {
-    return g->runtime().player().pos_abs_omt();
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr != nullptr && wr->primary_character() != nullptr ) {
+        return wr->player().pos_abs_omt();
+    }
+    return tripoint_abs_omt::invalid;
 }
 
 diag_value const *talker_item_const::maybe_get_value( const std::string &var_name ) const
@@ -134,8 +142,11 @@ int talker_item_const::coverage_at( bodypart_id &id ) const
 
 int talker_item_const::encumbrance_at( bodypart_id &id ) const
 {
-    return ccb::domains::items::get_encumber( *( me_it_const->get_item() ),  g->runtime().player(),
-            id );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->primary_character() == nullptr ) {
+        return 0;
+    }
+    return ccb::domains::items::get_encumber( *( me_it_const->get_item() ), wr->player(), id );
 }
 
 int talker_item_const::get_volume() const

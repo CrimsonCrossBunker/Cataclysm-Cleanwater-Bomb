@@ -8,6 +8,7 @@
 
 #include "activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "cata_utility.h"
 #include "crafting.h"
@@ -115,8 +116,9 @@ bool accessible_disassembly( Character &who, const item_location &target )
         ( target.carrier() && !target.held_by( who ) ) ) {
         return false;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     return resolve_item_source( who, here, capture_item_source( who, target ) ) == target &&
            ( target.held_by( who ) || here.clear_path( who.pos_bub(), target.pos_bub( here ), 1, 1, 100 ) );
 }
@@ -135,8 +137,9 @@ disassembly_selection capture_disassembly( Character &who, const item_location &
 
 item_location resolve_disassembly( Character &who, const disassembly_selection &selected )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     item_location target = resolve_item_source( who, here, selected.source );
     if( !accessible_disassembly( who, target ) || target->typeId() != selected.type ||
         !ccb::domains::items::is_disassemblable( *(target) ) || uncraft_recipe( *target ).ident() != selected.recipe ||
@@ -165,7 +168,8 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     }
     disassembly_selection selected = capture_disassembly( who, target,
         target->count_by_charges() ? target->charges : 1 );
-    const bool player = &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    const bool player = wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player();
     if( target->is_favorite && ( !player ||
                                  !ccb::sim::prompts::confirm_actor_yn_or_decline(
                                      who, "disassembly::favorite",
@@ -190,8 +194,8 @@ std::optional<disassembly_selection> query_disassembly_selection( Character &who
     selected.allow_theft = !target->is_owned_by( who, true );
     const recipe &rec = uncraft_recipe( *target );
     if( player && interactive &&
-        options_manager::get_option<bool>( ( who.world() != nullptr ? who.world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "QUERY_DISASSEMBLE" ) &&
+        options_manager::get_option<bool>( wr != nullptr ? wr->options() : nullptr,
+                                           "QUERY_DISASSEMBLE" ) &&
         target->typeId() != itype_disassembly ) {
         std::string list;
         for( const item_comp &component : ccb::domains::items::get_uncraft_components( *( target ) ) ) {
@@ -233,7 +237,9 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     disassembly_preparation choice;
     choice.source = target->uid().get_value();
     const item preview = preview_disassembly( *target, selected.quantity );
-    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    const bool player = wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player();
+    if( player ) {
         const auto placement = query_craft_placement( who, preview, std::nullopt, false );
         if( !placement ) {
             return std::nullopt;
@@ -254,8 +260,9 @@ std::optional<disassembly_preparation> query_disassembly_preparation( Character 
     nearby.form_from_map( who.pos_bub(), pickup_range, &who );
     const requirement_data requirements = uncraft_recipe( *target ).disassembly_requirements();
     for( const auto &group : requirements.get_tools() ) {
-        choice.tools.push_back( ccb::domains::character::select_tool_component( who,  group, 1, nearby, true, true,
-                &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) );
+        choice.tools.push_back( ccb::domains::character::select_tool_component( who,  group, 1, nearby,
+                true, true,
+                player ) );
     }
     return validate_disassembly_preparation( who, selected, choice ) ?
            std::make_optional( choice ) : std::nullopt;
@@ -278,8 +285,9 @@ bool validate_disassembly_preparation( Character &who, const disassembly_selecti
     const bool puts_weapon_away = preparation.placement == craft_placement::wield &&
                                   who.has_wield_conflicts( preview ) && target != who.get_wielded_item();
     if( puts_weapon_away ) {
-        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                    who.world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = who.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        map &here = wr->current_map();
         const item_location weapon = resolve_item_source( who, here, preparation.weapon );
         if( !weapon || weapon != who.get_wielded_item() || !preparation.disposition ||
             !valid_item_disposition( who, weapon, *preparation.disposition ) ) {

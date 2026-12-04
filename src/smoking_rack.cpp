@@ -156,7 +156,7 @@ bool move_portions( Character &who, map &here, const tripoint_bub_ms &pos,
                         source = item_location();
                         break;
                     }
-                    source = item_location( map_cursor( request.target.position ), &it );
+                    source = item_location( map_cursor( here, request.target.position ), &it );
                 }
             }
             if( !source || source->count() != selected.quantity || !removable( *source, request.action ) ) {
@@ -315,7 +315,7 @@ preparation prepare( Character &who, map &here, const tripoint_bub_ms &pos, bool
             }
             const int cost = ccb::domains::character::item_handling_cost( who,  it );
             const character_action_guard lifetime( who );
-            item_location source( map_cursor( here.get_abs( pos ) ), &it );
+            item_location source( map_cursor( here, here.get_abs( pos ) ), &it );
             if( ccb::domains::maps::unload_furniture_item( here,  source, who ) == 0 ) {
                 return preparation::unready;
             }

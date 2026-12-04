@@ -1,6 +1,8 @@
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
 
+#include <stdexcept>
+
 #include "character_action_guard.h"
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
@@ -36,10 +38,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -329,8 +331,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
     const item *tool = ccb::domains::items::get_usable_item( *(fire_starter),  "firestarter" );
     if( tool->has_flag( flag_REQUIRES_TINDER ) && !used_tinder ) {
         if( !tinder_source && !selected_tinder &&
-            ( who.world() != nullptr ? &who == &who.world()->player() :
-              ( g != nullptr && &who == &g->runtime().player() ) ) &&
+            who.world() != nullptr && &who == who.world()->primary_character() &&
             act.execution() != activity_execution::authoritative ) {
             // Compatibility for an old single-player save that had not yet
             // displayed its tinder picker. New activities select before start.

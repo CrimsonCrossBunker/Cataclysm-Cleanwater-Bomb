@@ -237,14 +237,14 @@ void iuse_transform::load( const JsonObject &obj, const std::string & )
     optional( obj, false, "menu_text", menu_text );
 }
 
-bool iuse_transform::query_activation_choices( item_activation_choices &choices ) const
+bool iuse_transform::query_activation_choices( ccb::sim::WorldRuntime *rt,
+        item_activation_choices &choices ) const
 {
     choices = {};
     if( !set_timer ) {
         return true;
     }
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    ccb::sim::WorldRuntime *rt = g != nullptr ? &g->runtime() : nullptr;
     const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
                 rt,
                 ccb::protocol::ChoiceSpec::integer_input( "iuse_actor::iuse_transform_timer", prompt_msg ) );
@@ -253,6 +253,11 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
     }
     choices.timer_seconds = *ans->int_value;
     return valid_activation_choices( choices, calendar::now( rt ) );
+}
+
+bool iuse_transform::query_activation_choices( item_activation_choices &choices ) const // WAVE2-CROSS-SHARD
+{
+    return query_activation_choices( g != nullptr ? &g->runtime() : nullptr, choices ); // WAVE2-CROSS-SHARD
 }
 
 bool iuse_transform::valid_activation_choices( const item_activation_choices &choices,
@@ -329,14 +334,13 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
 
     int timer_time = 0;
     bool got_timer_value = false;
-    ccb::sim::WorldRuntime *rt = p->world() != nullptr ? p->world() : ( here != nullptr ? here->world()
-                                 :
-                                 ( g != nullptr ? &g->runtime() : nullptr ) );
+    ccb::sim::WorldRuntime *rt = p->world() != nullptr ? p->world()
+                                 : ( here != nullptr ? here->world() : nullptr );
 
     if( set_timer && ( choices || ( rt != nullptr && p == &rt->player() ) ) ) {
         item_activation_choices selected;
         got_timer_value = choices ? valid_activation_choices( *choices, calendar::now( rt ) ) :
-                          query_activation_choices( selected );
+                          query_activation_choices( rt, selected );
         if( !got_timer_value ) {
             p->add_msg_if_player( _( "Never mind." ) );
             return std::nullopt;

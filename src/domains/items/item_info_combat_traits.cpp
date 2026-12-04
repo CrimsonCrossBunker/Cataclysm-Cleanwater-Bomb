@@ -180,7 +180,14 @@ void ccb::domains::items::repair_info( const item &item_self,  std::vector<itemi
 }
 
 void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                             int /*batch*/, bool /*debug*/ )
+                                 int batch, bool debug )
+{
+    ccb::domains::items::disassembly_info( item_self, info, parts, batch, debug,
+                                           g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
+                                 int /*batch*/, bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( !item_self.components.empty() && parts->test( iteminfo_parts::DESCRIPTION_COMPONENTS_MADEFROM ) ) {
         return;
@@ -192,8 +199,8 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
     const recipe &dis = ( item_self.typeId() == itype_disassembly ) ? ccb::domains::items::get_making( item_self ) :
                         recipe_dictionary::get_uncraft( item_self.typeId() );
     const requirement_data &req = dis.disassembly_requirements();
-    if( !req.is_empty() ) {
-        const std::string approx_time = to_string_approx( dis.time_to_craft( g->runtime().player(),
+    if( !req.is_empty() && world != nullptr && world->primary_avatar() != nullptr ) {
+        const std::string approx_time = to_string_approx( dis.time_to_craft( world->player(),
             {}, recipe_time_flag::ignore_proficiencies ) );
 
         const requirement_data::alter_item_comp_vector &comps_list = req.get_components();
@@ -234,8 +241,15 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
     }
 }
 
+void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                           bool debug )
+{
+    ccb::domains::items::qualities_info( item_self, info, parts, batch, debug,
+                                         g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
 void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                           bool /*debug*/ )
+                           bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     // Inline function to emplace a given quality (and its level) onto the info vector
     auto name_quality = [&info]( const std::pair<quality_id, int> &q ) {
@@ -280,7 +294,9 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
         // List them, and show whether there is enough charge to use those qualities.
         if( !item_self.type->charged_qualities.empty() && ccb::domains::items::needs_charges_to_use( item_self ) ) {
             // Use ammo_sufficient() with player character to include bionic/UPS power
-            if( ccb::domains::items::ammo_sufficient( item_self,  &g->runtime().player() ) ) {
+            const Character *const viewer = ( world != nullptr && world->primary_avatar() != nullptr )
+                                            ? &world->player() : nullptr;
+            if( ccb::domains::items::ammo_sufficient( item_self, viewer ) ) {
                 info.emplace_back( "QUALITIES", "", _( "<good>Has enough charges</good> for qualities:" ) );
             } else if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
                 info.emplace_back( "QUALITIES", "",
@@ -321,8 +337,15 @@ void ccb::domains::items::qualities_info( const item &item_self,  std::vector<it
     }
 }
 
+void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
+                        bool debug )
+{
+    ccb::domains::items::bionic_info( item_self, info, parts, batch, debug,
+                                      g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
 void ccb::domains::items::bionic_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,
-                        bool /*debug*/ )
+                        bool /*debug*/, const ccb::sim::WorldRuntime *world )
 {
     if( !ccb::domains::items::is_bionic( item_self ) ) {
         return;
@@ -331,7 +354,7 @@ void ccb::domains::items::bionic_info( const item &item_self,  std::vector<itemi
     insert_separation_line( info );
 
     // TODO: Unhide when enforcing limits
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                                            "CBM_SLOTS_ENABLED" )
         && parts->test( iteminfo_parts::DESCRIPTION_CBM_SLOTS ) ) {
         info.emplace_back( "DESCRIPTION", list_occupied_bps( item_self.type->bionic->id,
@@ -550,8 +573,19 @@ void melee_average_damage_info( const item &item_self, Character &player_charact
 } // namespace
 
 void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<iteminfo> &info,
-        const iteminfo_query *parts, int /*batch*/, bool /*debug*/ )
+        const iteminfo_query *parts, int batch, bool debug )
 {
+    ccb::domains::items::melee_combat_info( item_self, info, parts, batch, debug,
+                                            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int /*batch*/, bool /*debug*/,
+        const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
     const std::string space = "  ";
 
     std::map<damage_type_id, int> dmg_types;
@@ -562,7 +596,7 @@ void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<
         }
     }
 
-    Character &player_character = g->runtime().player();
+    Character &player_character = world->player();
     if( parts->test( iteminfo_parts::BASE_DAMAGE ) ) {
         insert_separation_line( info );
         std::string sep;

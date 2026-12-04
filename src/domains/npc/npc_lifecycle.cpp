@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "calendar.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -164,14 +167,16 @@ standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
                             const std::vector<itype_id> &clothing,
                             int sk_lvl, int s_str, int s_dex, int s_int, int s_per )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    // STEP3-LEGACY-WRAPPER: standard_npc ctor in npc.h lacks WorldRuntime* for detached tests
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                        ( g != nullptr ? &g->runtime() : nullptr );
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     this->identity().name = name;
     set_pos_bub_only( here, pos );
     if( !getID().is_valid() ) {
-        ccb::domains::character::setID( *this,  g->assign_npc_id() );
+        ccb::domains::character::setID( *this, ccb::domains::game::assign_npc_id( *rt ) );
     }
 
     set_str_base( s_str );
@@ -239,12 +244,13 @@ void npc::on_move( const tripoint_abs_ms &old_pos )
     const point_abs_om pos_om_old = project_to<coords::om>( old_pos.xy() );
     const point_abs_om pos_om_new = project_to<coords::om>( pos_abs().xy() );
     if( !is_fake() && pos_om_old != pos_om_new ) {
-        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                             *g->runtime().overmaps();
+        ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         overmap &om_old = omb.get( pos_om_old );
         overmap &om_new = omb.get( pos_om_new );
         if( !unique_id.empty() ) {
-            g->update_unique_npc_location( unique_id, pos_om_new );
+            ccb::domains::game::update_unique_npc_location( *rt, unique_id, pos_om_new );
         }
         if( const auto ptr = om_old.erase_npc( getID() ) ) {
             om_new.insert_npc( ptr );
@@ -265,8 +271,9 @@ void npc::travel_overmap( const tripoint_abs_omt &pos )
         reach_omt_destination();
     }
     if( !is_fake() && pos_om_old != pos_om_new ) {
-        overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                             *g->runtime().overmaps();
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         overmap &om_old = omb.get( pos_om_old );
         overmap &om_new = omb.get( pos_om_new );
         if( const auto ptr = om_old.erase_npc( getID() ) ) {
@@ -294,14 +301,18 @@ void npc::spawn_at_precise( const tripoint_abs_ms &p )
 
 void npc::place_on_map( map *here )
 {
-    if( g->is_empty( here, pos_abs() ) || is_mounted() ) {
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                        ( here != nullptr ? here->world() : nullptr );
+    cata_assert( rt != nullptr );
+    if( ccb::domains::game::is_empty( *rt, here, pos_abs() ) || is_mounted() ) {
         return;
     }
 
     const tripoint_bub_ms pos = pos_bub( *here );
 
     for( const tripoint_bub_ms &p : closest_points_first( pos, 1, SEEX + 1 ) ) {
-        if( here->has_loaded_submap( p ) && g->is_empty( here, here->get_abs( p ) ) ) {
+        if( here->has_loaded_submap( p ) &&
+            ccb::domains::game::is_empty( *rt, here, here->get_abs( p ) ) ) {
             setpos( *here, p );
             return;
         }
@@ -391,20 +402,22 @@ void npc::die( map *here, Creature *nkiller )
         return;
     }
     prevent_death_reminder = false;
-    if( !ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_npc_fatal( *this, nkiller ) ) {
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                        ( here != nullptr ? here->world() : nullptr );
+    cata_assert( rt != nullptr );
+    if( !ccb::sim::scripting::domain_script_port( rt ).dispatch_npc_fatal( *this, nkiller ) ) {
         return;
     }
     const std::optional<bool> continue_death =
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).invoke_npc_death_handler(
+        ccb::sim::scripting::domain_script_port( rt ).invoke_npc_death_handler(
             idz.str(), identity_.lua_platform_death_mod, identity_.lua_platform_death_handler,
             *this, nkiller, ccb::sim::scripting::to_domain_point3( pos_abs() ) );
     if( continue_death && !*continue_death ) {
         return;
     }
-    ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::character_dies>
-    ( getID() );
+    if( rt->events() != nullptr ) {
+        rt->events()->send<event_type::character_dies>( getID() );
+    }
     // Check if npc doesn't die due to EoC as a result
     if( prevent_death_reminder ) {
         prevent_death_reminder = false;
@@ -413,8 +426,8 @@ void npc::die( map *here, Creature *nkiller )
         }
     }
 
-    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                         *g->runtime().overmaps();
+    cata_assert( rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     if( assigned_camp ) {
         std::optional<basecamp *> bcp = omb.find_camp( ( *assigned_camp ).xy() );
         if( bcp ) {
@@ -469,12 +482,13 @@ void npc::die( map *here, Creature *nkiller )
 
     if( const std::optional<int> killer_id = killer != nullptr ? killer->character_stable_id() :
         std::nullopt ) {
-        ( world() != nullptr ? world() :
-          &g->runtime() )->events()->send<event_type::character_kills_character>( character_id( *killer_id ),
-              getID(),
-              get_name(), myclass.c_str() );
+        if( rt->events() != nullptr ) {
+            rt->events()->send<event_type::character_kills_character>( character_id( *killer_id ),
+                    getID(), get_name(), myclass.c_str() );
+        }
     }
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    cata_assert( rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     if( killer == &player_character ) {
         ccb::domains::character::apply_murder_penalties( player_character,  this );
     }
@@ -497,8 +511,9 @@ void npc::on_unload()
     // active map.  Retire the actor-bound handle lifetime and release only
     // the ephemeral live reservation; the durable Platform task record must
     // survive until this stable NPC id is reconciled after load.
-    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                         *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     omb.foreach_loaded_camp( [this]( basecamp & camp ) {
         camp.platform_release_worker_reservation( *this );
     } );
@@ -510,8 +525,9 @@ void npc::update_bodytemp_and_wetness()
 {
     if( ccb::domains::character::needs_food( *this ) ) {
         ccb::domains::character::update_bodytemp( *this );
-        ccb::domains::character::update_body_wetness( *this,
-                *( world() != nullptr ? world() : &g->runtime() )->weather()->weather_precise );
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->weather() != nullptr );
+        ccb::domains::character::update_body_wetness( *this, *rt->weather()->weather_precise );
     }
 }
 
@@ -540,9 +556,11 @@ static void reconcile_npc_load_position_and_camp( npc &who, map *here )
         ccb::domains::maps::board_vehicle( *( here ), who.pos_bub( *here ), &who );
     }
     if( who.has_effect( effect_riding ) && !who.body_state().mounted_creature ) {
-        if( const monster *const mon = ( who.world() != nullptr ? who.world() :
-                                         &g->runtime() )->creatures()->creature_at<monster>( who.pos_abs() ) ) {
-            who.body_state().mounted_creature = g->shared_from( *mon );
+        const ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
+                ( here != nullptr ? here->world() : nullptr );
+        cata_assert( rt != nullptr && rt->creatures() != nullptr );
+        if( const monster *const mon = rt->creatures()->creature_at<monster>( who.pos_abs() ) ) {
+            who.body_state().mounted_creature = rt->creatures()->shared_from( *mon );
         } else {
             add_msg_debug( debugmode::DF_NPC,
                            "NPC is meant to be riding, though the mount is not found when %s is loaded",
@@ -645,8 +663,10 @@ void npc::on_load( map *here )
         return;
     }
     activate_npc_lifetime( *this );
-    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                         *g->runtime().overmaps();
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                        ( here != nullptr ? here->world() : nullptr );
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     omb.platform_register_npc( *this );
     omb.reconcile_platform_camp_tasks();
 
@@ -654,14 +674,11 @@ void npc::on_load( map *here )
         { "creature", static_cast<const Creature *>( this ) },
         { "npc", static_cast<const Character *>( this ) }
     };
-    if( ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_creature_loaded" ) ) {
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_creature_loaded", payload );
+    auto &script_port = ccb::sim::scripting::domain_script_port( rt );
+    if( script_port.has_native_hook( "on_creature_loaded" ) ) {
+        script_port.dispatch_native_hook( "on_creature_loaded", payload );
     }
-    if( ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_npc_loaded" ) ) {
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_npc_loaded", payload );
+    if( script_port.has_native_hook( "on_npc_loaded" ) ) {
+        script_port.dispatch_native_hook( "on_npc_loaded", payload );
     }
 }

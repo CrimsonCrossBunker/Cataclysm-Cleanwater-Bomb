@@ -22,6 +22,10 @@
 struct mapgen_arguments;
 class overmap;
 enum class om_vision_level : int8_t;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 namespace cata::lua_platform
 {
@@ -219,6 +223,7 @@ bool matches_any(
     const oter_id &terrain,
     const std::vector<terrain_selector> &selectors );
 bool matches_filters(
+    const ccb::sim::WorldRuntime *world,
     const oter_id &terrain,
     const tripoint_abs_omt &position,
     const om_vision_level vision,
@@ -228,6 +233,7 @@ std::int64_t distance_key(
     const tripoint_abs_omt &origin,
     const tripoint_abs_omt &position );
 overmap_search_scan scan_existing_overmap(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &origin,
     const overmap_search_options &options );
 script_enum_value vision_value(
@@ -237,6 +243,7 @@ om_vision_level require_vision_level(
     const std::string &api_name );
 sol::table snapshot_overmap_tile(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &position );
 sol::table overmap_tile_snapshot_from_token(
     sol::this_state lua,
@@ -250,44 +257,55 @@ sol::table overmap_tile_token_from_position(
 sol::table overmap_limits( sol::this_state lua );
 sol::table overmap_search(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested );
 sol::table overmap_closest(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested );
 std::optional<script_tripoint_coord> overmap_find_target(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::object &requested_selector,
     const sol::optional<sol::table> &requested_options,
     const std::function<void()> &require_write );
 sol::table overmap_closest_city(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<bool> &requested_known );
 sol::table overmap_random(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested,
     const std::function<std::size_t( std::size_t )> &random_index );
 bool overmap_matches(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const sol::object &requested,
     const sol::optional<script_enum_value> &requested_match );
 bool overmap_matches_terrain(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested );
 bool overmap_matches_location(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested );
 bool overmap_matches_location_near(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested,
     const int radius );
 bool overmap_is_camp(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const bool include_legacy_terrain );
 bool overmap_is_camp_start(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position );
 sol::table edit_overmap(
     sol::this_state lua,
@@ -301,12 +319,15 @@ void validate_note(
     const std::string &api_name );
 sol::table reveal_existing_overmap(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &center,
     const int radius );
 bool reveal_native_overmap(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &center,
     const sol::object &raw_radius );
 bool reveal_overmap_route(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &start,
     const script_tripoint_coord &end,
     const sol::object &raw_radius,

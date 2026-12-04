@@ -344,7 +344,11 @@ sol::table world_items_nearby(
 {
     constexpr std::string_view api_name =
         "services.world.items_nearby";
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms center =
         require_loaded_position(
             here, origin, std::string( api_name ) );
@@ -468,7 +472,11 @@ sol::table world_vehicles(
 {
     const vehicle_options options =
         read_vehicle_options( requested_options );
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        throw std::runtime_error( "services.world.vehicles requires an active game" );
+    }
+    map &here = world->current_map();
     VehicleList entries = here.get_vehicles();
     entries.erase(
         std::remove_if(

@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -7,17 +9,15 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -80,8 +80,11 @@ bool mattack::eat_crop( monster *z )
 bool mattack::split( monster *z )
 {
     bool split_performed = false;
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr );
     while( z->get_hp() / 2 > z->type->hp ) {
-        monster *const spawn = g->place_critter_around( z->type->id, z->pos_bub(), 1 );
+        monster *const spawn = ccb::domains::game::place_critter_around( *rt, z->type->id,
+                               z->pos_bub(), 1 );
         if( !spawn ) {
             break;
         }
@@ -199,9 +202,10 @@ bool mattack::eat_food( monster *z )
             continue;
         }
         // Don't snap up food RIGHT under the player's nose.
+        const ccb::sim::WorldRuntime *const rt = z->world();
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
         if( z->friendly &&
-            rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
-                     p ) <= 2 ) {
+            rl_dist( rt->player().pos_bub(), p ) <= 2 ) {
             continue;
         }
         map_stack items = here.i_at( p );
@@ -233,8 +237,9 @@ bool mattack::eat_carrion( monster *z )
     map &here = target_map( z );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Don't snap up food RIGHT under the player's nose.
-        if( rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
-                     p ) <= 2 ) {
+        const ccb::sim::WorldRuntime *const rt = z->world();
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+        if( rl_dist( rt->player().pos_bub(), p ) <= 2 ) {
             continue;
         }
         map_stack items = here.i_at( p );
@@ -261,9 +266,10 @@ bool mattack::graze( monster *z )
     //Grazers eat grass and entire plants or bushes. Toxic/inedible plants can be blacklisted with GRAZER_INEDIBLE.
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         //Don't eat grass right next to the player.
+        const ccb::sim::WorldRuntime *const rt = z->world();
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
         if( z->friendly &&
-            rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
-                     p ) <= 2 ) {
+            rl_dist( rt->player().pos_bub(), p ) <= 2 ) {
             continue;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_FLOWER, p ) &&
@@ -294,9 +300,10 @@ bool mattack::browse( monster *z )
     //Browsers eat fruit/nuts/etc off of seasonally harvestable plants and trees.
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Don't forage for food if the player is right there.
+        const ccb::sim::WorldRuntime *const rt = z->world();
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
         if( z->friendly &&
-            rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
-                     p ) <= 2 ) {
+            rl_dist( rt->player().pos_bub(), p ) <= 2 ) {
             continue;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_BROWSABLE, p ) ) {
@@ -376,8 +383,9 @@ bool mattack::shriek_stun( monster *z )
 
     units::angle target_angle = coord_to_angle( z->pos_bub(), target->pos_bub() );
     units::angle cone_angle = 20_degrees;
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &cone : here.points_in_radius( z->pos_bub(), 4 ) ) {
         units::angle tile_angle = coord_to_angle( z->pos_bub().raw(), cone.raw() );
         units::angle diff = units::abs( target_angle - tile_angle );
@@ -413,7 +421,9 @@ bool mattack::rattle( monster *z )
 
     // TODO: Let it rattle at non-player friendlies
     const int min_dist = z->friendly != 0 ? 1 : 4;
-    Creature *target = &( z->world() != nullptr ? z->world()->player() : g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Creature *target = &rt->player();
     // Can't use attack_target - the snake has no target
     if( rl_dist( z->pos_abs(), target->pos_abs() ) > min_dist ||
         !z->sees( here, *target ) ) {
@@ -437,7 +447,9 @@ bool mattack::absorb_meat( monster *z )
     const int max_meat_absorbed = monster_volume / 10.0f * average_meat_chunk_volume;
     //For every milliliter of meat absorbed, heal this many HP
     const float meat_absorption_factor = 0.01f;
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     map &here = target_map( z );
     //Search surrounding tiles for meat
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
@@ -495,7 +507,9 @@ bool mattack::blow_whistle( monster *z )
         return false;
     }
     // Only blow whistle if we can see you!
-    if( !z->sees( here, z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ) {
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    if( !z->sees( here, rt->player() ) ) {
         return false;
     }
     add_msg_if_player_sees( *z, m_warning, _( "The %1$s loudly blows their whistle!" ), z->name() );
@@ -534,9 +548,10 @@ bool mattack::parrot( monster *z )
 bool mattack::parrot_at_danger( monster *parrot )
 {
     const map &here = target_map( parrot );
+    const ccb::sim::WorldRuntime *const rt = parrot->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
 
-    Creature *other = ( *( parrot != nullptr &&
-                           parrot->world() != nullptr ? *parrot->world() : g->runtime() ).creatures() ).find_reachable(
+    Creature *other = rt->creatures()->find_reachable(
                           *parrot, [parrot,
     &here]( Creature * creature ) {
         if( !creature->is_hallucination() && ccb::sim::random::chance( here.world(),  20 ) ) {
@@ -574,8 +589,9 @@ bool mattack::eat_clone( monster *z )
     monster *nearest_clone = nullptr;
     int nearest_distance = search_range + 1;
 
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), search_range ) ) {
         monster *critter = creatures.creature_at<monster>( p );
         if( critter != nullptr && critter->type->id == mon_devourer_daitya_clone ) {
@@ -609,15 +625,17 @@ bool mattack::doot( monster *z )
     z->mod_moves( -to_moves<int>( 3_seconds ) );
     add_msg_if_player_sees( *z, _( "The %s doots its trumpet!" ), z->name() );
     int spooks = 0;
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr );
     for( const tripoint_bub_ms &spookyscary : target_map( z ).points_in_radius( z->pos_bub(), 2 ) ) {
-        if( !g->is_empty( spookyscary ) ) {
+        if( !ccb::domains::game::is_empty( *rt, spookyscary ) ) {
             continue;
         }
         const int dist = rl_dist( z->pos_bub(), spookyscary );
-        if( ( ccb::sim::random::chance( ( z != nullptr ? z->world() : nullptr ),  dist + 3 ) ||
+        if( ( ccb::sim::random::chance( rt, dist + 3 ) ||
               spooks == 0 ) && spooks < 5 ) {
             add_msg_if_player_sees( spookyscary, _( "A spooky skeleton rises from the ground!" ) );
-            g->place_critter_at( mon_zombie_skeltal_minion, spookyscary );
+            ccb::domains::game::place_critter_at( *rt, mon_zombie_skeltal_minion, spookyscary );
             spooks++;
             continue;
         }

@@ -39,6 +39,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "game.h"
+#include "init.h"
 #include "sim/world/world_runtime.h"
 
 static const itype_id itype_acetaminophen( "acetaminophen" );
@@ -284,9 +285,10 @@ void inventory::update_cache_with_item( item &newit )
     invlet_cache.set( newit.invlet, newit.typeId() );
 }
 
-char inventory::find_usable_cached_invlet( const itype_id &item_type )
+template<typename Cache, typename Assigned>
+static char find_usable_cached_invlet_for( const Character &player_character,
+        const Cache &invlet_cache, const Assigned &assigned_invlet, const itype_id &item_type )
 {
-    Character &player_character = g->runtime().player();
     // Some of our preferred letters might already be used.
     for( char invlet : invlet_cache.invlets_for( item_type ) ) {
         // Don't overwrite user assignments.
@@ -303,10 +305,19 @@ char inventory::find_usable_cached_invlet( const itype_id &item_type )
     return 0;
 }
 
+char inventory::find_usable_cached_invlet( const itype_id &item_type )
+{
+    // STEP3-LEGACY-WRAPPER
+    Character &player_character = g->runtime().player();
+    return find_usable_cached_invlet_for( player_character, invlet_cache, assigned_invlet,
+                                            item_type );
+}
+
 item &inventory::add_item( item newit, bool keep_invlet, bool assign_invlet, bool should_stack )
 {
     binned = false;
 
+    // WAVE2-CROSS-SHARD
     Character &player_character = g->runtime().player();
     if( should_stack ) {
         // See if we can't stack this item.
@@ -811,11 +822,10 @@ item *inventory::most_appropriate_painkiller( int pain )
 
 void inventory::rust_iron_items()
 {
-    Character &player_character = g->runtime().player();
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr )
-                ? player_character.world()->current_map()
-                : g->runtime().current_map();
+    // WAVE2-CROSS-SHARD
+    ccb::sim::WorldRuntime &wr = g->runtime();
+    Character &player_character = wr.player();
+    map &here = wr.current_map();
     for( auto &elem : items ) {
         for( item &elem_stack_iter : elem ) {
             if( elem_stack_iter.made_of( material_iron ) &&
@@ -952,9 +962,10 @@ int inventory::count_item( const itype_id &item_type ) const
 
 void inventory::assign_empty_invlet( item &it, const Character &p, const bool force )
 {
-    const std::string auto_setting = options_manager::get_option<std::string>( (
-            p.world() != nullptr ? p.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "AUTO_INV_ASSIGN" );
+    const options_manager *const opts =
+        p.world() != nullptr ? p.world()->options() : DynamicDataLoader::get_instance().options();
+    const std::string auto_setting = options_manager::get_option<std::string>( opts,
+                                     "AUTO_INV_ASSIGN" );
     if( auto_setting == "disabled" || ( ( auto_setting == "favorites" ) && !it.is_favorite ) ) {
         return;
     }
@@ -1027,6 +1038,7 @@ void inventory::update_invlet( item &newit, bool assign_invlet,
         }
     }
 
+    // WAVE2-CROSS-SHARD
     Character &player_character = g->runtime().player();
     // Remove letters that have been assigned to other items in the inventory
     if( newit.invlet ) {
@@ -1042,7 +1054,8 @@ void inventory::update_invlet( item &newit, bool assign_invlet,
     if( assign_invlet ) {
         // Assign a cached letter to the item
         if( !newit.invlet ) {
-            newit.invlet = find_usable_cached_invlet( newit.typeId() );
+            newit.invlet = find_usable_cached_invlet_for( player_character, invlet_cache,
+                           assigned_invlet, newit.typeId() );
         }
 
         // Give the item an invlet if it has none

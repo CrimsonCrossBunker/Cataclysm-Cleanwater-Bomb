@@ -24,7 +24,6 @@ extern "C" {
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/achievements/achievements_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::achievements_detail
@@ -304,6 +303,7 @@ achievement_list_options read_list_options(
 
 std::vector<const achievement *>
 matching_achievements(
+    const ccb::sim::WorldRuntime *world,
     const achievement_list_options &options,
     const bool include_live_filters,
     const std::unordered_set <
@@ -345,11 +345,10 @@ matching_achievements(
                 continue;
             }
             if( options.completion &&
-                io::enum_to_string(
-                    ( *g->runtime().achievements() ).
-                    is_completed(
-                        entry.id ) ) !=
-                *options.completion ) {
+                ( world == nullptr || world->achievements() == nullptr ||
+                  io::enum_to_string(
+                      world->achievements()->is_completed( entry.id ) ) !=
+                  *options.completion ) ) {
                 continue;
             }
         }
@@ -384,7 +383,7 @@ sol::table list_achievement_definitions(
     const std::vector <
     const achievement * > matches =
         matching_achievements(
-            options, false,
+            nullptr, options, false,
             empty_valid );
     const std::size_t first =
         std::min<std::size_t>(

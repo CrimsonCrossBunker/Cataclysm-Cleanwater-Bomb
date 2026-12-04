@@ -36,6 +36,7 @@ extern "C" {
 #include "weather_gen.h"
 #include "weather_type.h"
 
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/weather/weather_internal.h"
 
 namespace cata::lua_platform::weather_detail
@@ -266,14 +267,16 @@ sol::table snapshot_weather_definition(
     return result;
 }
 
-void require_active_game(
+ccb::sim::WorldRuntime &require_active_game(
+    ccb::sim::WorldRuntime *world,
     const std::string_view api_name )
 {
-    if( g == nullptr ) {
+    if( world == nullptr ) {
         throw std::runtime_error(
             std::string( api_name ) +
             " requires an active game" );
     }
+    return *world;
 }
 
 void require_weather_id(

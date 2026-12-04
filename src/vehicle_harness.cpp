@@ -9,6 +9,7 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "item.h"
 #include "json.h"
@@ -18,6 +19,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "vehicle.h"
 #include "vehicle_control.h"
@@ -57,19 +59,19 @@ void vehicle_harness_selection::deserialize( const JsonObject &data )
 bool valid_vehicle_harness( Character &who, map &here, vehicle &target,
                             const tripoint_abs_ms &position, const vehicle_harness_selection &choice )
 {
+    ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
     if( who.is_dead_state() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         choice.part <= 0 || choice.animal <= 0 ||
         !here.inbounds( position ) || !here.inbounds( choice.animal_position ) ||
         who.pos_abs().z() != position.z() || who.pos_abs().z() != choice.animal_position.z() ||
         rl_dist( who.pos_abs(), position ) > 1 ||
         rl_dist( who.pos_abs(), choice.animal_position ) > 1 ||
-        !g->is_empty( &here, position ) ) {
+        wr == nullptr || wr->creatures() == nullptr ||
+        !ccb::domains::game::is_empty( *wr, &here, position ) ) {
         return false;
     }
     const vehicle_part *part = find_harness( target, position, choice.part );
-    const auto animal = ( *( who.world() != nullptr &&
-                             who.world()->creatures() != nullptr ? who.world()->creatures() :
-                             g->runtime().creatures() ) ).find_by_uid( choice.animal );
+    const auto animal = wr->creatures()->find_by_uid( choice.animal );
     return part && animal && !animal->is_dead_state() &&
            animal->pos_abs() == choice.animal_position && animal->friendly != 0 &&
            !animal->has_effect( efftype_id( "harnessed" ) ) &&
@@ -84,21 +86,22 @@ bool execute_vehicle_harness( Character &who, map &here, vehicle &target,
     if( !valid_vehicle_harness( who, here, target, position, choice ) ) {
         return false;
     }
+    ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return false;
+    }
     const character_action_guard lifetime( who );
-    const auto animal = ( *( who.world() != nullptr &&
-                             who.world()->creatures() != nullptr ? who.world()->creatures() :
-                             g->runtime().creatures() ) ).find_by_uid( choice.animal );
+    const auto animal = wr->creatures()->find_by_uid( choice.animal );
     const int64_t vehicle_id = target.uid().get_value();
     const std::string vehicle_name = target.disp_name();
     const std::string animal_name = animal->get_name();
     animal->add_effect( efftype_id( "harnessed" ), 1_turns, true );
     vehicle *live = vehicle::find_vehicle_by_uid( here, vehicle_id );
     if( !lifetime || animal->is_dead_state() ||
-        ( *( who.world() != nullptr &&
-             who.world()->creatures() != nullptr ? who.world()->creatures() :
-             g->runtime().creatures() ) ).find_by_uid( choice.animal ) != animal ||
+        wr->creatures()->find_by_uid( choice.animal ) != animal ||
         !live || !find_harness( *live, position, choice.part ) ||
-        animal->pos_abs() != choice.animal_position || !g->is_empty( &here, position ) ) {
+        animal->pos_abs() != choice.animal_position ||
+        !ccb::domains::game::is_empty( *wr, &here, position ) ) {
         animal->remove_effect( efftype_id( "harnessed" ) );
         return false;
     }
@@ -134,10 +137,11 @@ std::optional<vehicle_control_selection> query_vehicle_harness( Character &who, 
         return std::nullopt;
     }
     vehicle_part *harness = find_harness( *live, position, part );
-    if( !command || !harness ) {
+    ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
+    if( !command || !harness || wr == nullptr || wr->creatures() == nullptr ) {
         return std::nullopt;
     }
-    if( !g->is_empty( &here, position ) ) {
+    if( !ccb::domains::game::is_empty( *wr, &here, position ) ) {
         who.add_msg_if_player( m_info, _( "The harness is blocked." ) );
         return std::nullopt;
     }
@@ -150,8 +154,7 @@ std::optional<vehicle_control_selection> query_vehicle_harness( Character &who, 
     if( !selected || !lifetime || !live ) {
         return std::nullopt;
     }
-    const auto animal = ( *( who.world() != nullptr &&
-                             who.world()->creatures() != nullptr ? who.world()->creatures() : g->runtime().creatures() ) ).find(
+    const auto animal = wr->creatures()->find(
                             here.get_abs( tripoint_bub_ms( selected->x, selected->y, selected->z ) ) );
     if( !animal ) {
         who.add_msg_if_player( m_info, _( "No creature there." ) );

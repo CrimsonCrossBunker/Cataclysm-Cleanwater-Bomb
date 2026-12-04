@@ -66,9 +66,9 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
+static std::string mp_partial_con_sig( const map &m, const tripoint_bub_ms &bub )
 {
-    const partial_con *pc = ccb::domains::maps::partial_con_at( g->runtime().current_map(),  bub );
+    const partial_con *pc = ccb::domains::maps::partial_con_at( const_cast<map &>( m ), bub );
     if( !pc ) {
         return std::string();
     }
@@ -79,9 +79,9 @@ static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
 
 // Serialize the tile's partial_con to a JSON object.  Caller must confirm one
 // exists (partial_con_at != nullptr) before calling.
-static std::string mp_partial_con_obj_json( const tripoint_bub_ms &bub )
+static std::string mp_partial_con_obj_json( const map &m, const tripoint_bub_ms &bub )
 {
-    const partial_con *pc = ccb::domains::maps::partial_con_at( g->runtime().current_map(),  bub );
+    const partial_con *pc = ccb::domains::maps::partial_con_at( const_cast<map &>( m ), bub );
     std::string comp_json = "[";
     bool cfirst = true;
     for( const item &it : pc->components ) {
@@ -102,12 +102,13 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-std::string build_tile_changes( remote_player_session &recipient,
+std::string build_tile_changes( const ccb::sim::WorldRuntime &rt,
+                                remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius )
 {
     std::string out = "[";
     bool first = true;
-    map &m = g->runtime().current_map();
+    map &m = rt.current_map();
 
     for( int dy = -radius; dy <= radius; ++dy ) {
         for( int dx = -radius; dx <= radius; ++dx ) {
@@ -176,7 +177,7 @@ std::string build_tile_changes( remote_player_session &recipient,
             // Partial construction (in-progress build site).  Its counter changes
             // every turn during a build, so it must enter the diff or the build
             // tile would be skipped once ter/furn/items settle.
-            const std::string partial_con_sig = mp_partial_con_sig( bub );
+            const std::string partial_con_sig = mp_partial_con_sig( m, bub );
             const bool has_pc = ccb::domains::maps::partial_con_at( m,  bub ) != nullptr;
 
             auto &baseline = recipient.replication.tile_baseline[abs];
@@ -229,7 +230,7 @@ std::string build_tile_changes( remote_player_session &recipient,
             out += json_escape_str( graffiti_sig );
             out += '"';
             if( has_pc ) {
-                out += ",\"partial_con\":" + mp_partial_con_obj_json( bub );
+                out += ",\"partial_con\":" + mp_partial_con_obj_json( m, bub );
             } else if( had_pc ) {
                 out += ",\"partial_con_remove\":true";
             }
@@ -240,7 +241,8 @@ std::string build_tile_changes( remote_player_session &recipient,
     return out;
 }
 
-std::string build_monster_list( remote_player_session &recipient,
+std::string build_monster_list( const ccb::sim::WorldRuntime &rt,
+                                remote_player_session &recipient,
                                 const tripoint_abs_ms &center, int radius )
 {
     // Periodic keyframe: every KEYFRAME_INTERVAL broadcasts, drop the delta cache
@@ -262,14 +264,14 @@ std::string build_monster_list( remote_player_session &recipient,
         recipient.replication.server_mon_last_sent.clear();
     }
 
-    const auto *peek = active_peek( recipient );
+    const auto *peek = active_peek( rt, recipient );
     std::string out = "[";
     bool first = true;
     int n_sent = 0;        // monsters actually written to the wire this call
     int n_skipped = 0;     // in-radius but unchanged → omitted (the delta win)
     std::unordered_set<uint32_t> seen_nids;  // in-radius nids this call (for pruning)
     std::string excluded_near;  // in reality bubble but outside broadcast radius
-    for( const auto &mon_ptr : g->runtime().creatures()->get_monsters_list() ) {
+    for( const auto &mon_ptr : rt.creatures()->get_monsters_list() ) {
         if( !mon_ptr ) {
             continue;
         }
@@ -292,7 +294,7 @@ std::string build_monster_list( remote_player_session &recipient,
         // Assign a stable network ID the first time this monster enters sync range.
         // Done for EVERY in-radius monster (even ones we delta-omit below) so the
         // removed_monsters diff (g_server_mon_known_nids) stays accurate.
-        const uint32_t nid = mp_session().replication.entity_ids.assign( *mon_ptr );
+        const uint32_t nid = rt.multiplayer_session()->replication.entity_ids.assign( *mon_ptr );
         seen_nids.insert( nid );
         const int mon_facing = ( mon_ptr->facing == FacingDirection::LEFT ) ? 0 : 1;
         std::ostringstream nickname;
@@ -335,8 +337,8 @@ std::string build_monster_list( remote_player_session &recipient,
     }
     // Log only when the excluded-near set changes — this fires every broadcast
     // while a distant monster lingers in the 40–84 band and would otherwise spam.
-    if( excluded_near != mp_session().presentation.last_excluded_near ) {
-        mp_session().presentation.last_excluded_near = excluded_near;
+    if( excluded_near != rt.multiplayer_session()->presentation.last_excluded_near ) {
+        rt.multiplayer_session()->presentation.last_excluded_near = excluded_near;
         if( !excluded_near.empty() ) {
             mp_log( "[cdda-mp] MON-BROADCAST: sent=" + std::to_string( n_sent ) +
                     " radius=" + std::to_string( radius ) +
@@ -349,10 +351,10 @@ std::string build_monster_list( remote_player_session &recipient,
     // client can fill with its own divergent local-mapgen monsters that the host
     // has no copy of ("client sees enemies the host can't kill" report). Pair this
     // with the client's MON-PHANTOM line. Logged on change to avoid per-tick spam.
-    if( n_sent != mp_session().presentation.last_n_sent ) {
-        mp_session().presentation.last_n_sent = n_sent;
+    if( n_sent != rt.multiplayer_session()->presentation.last_n_sent ) {
+        rt.multiplayer_session()->presentation.last_n_sent = n_sent;
         int n_tracker = 0;
-        for( const auto &t_ptr : g->runtime().creatures()->get_monsters_list() ) {
+        for( const auto &t_ptr : rt.creatures()->get_monsters_list() ) {
             if( t_ptr && !t_ptr->is_dead() ) {
                 ++n_tracker;
             }
@@ -365,16 +367,17 @@ std::string build_monster_list( remote_player_session &recipient,
     return out;
 }
 
-std::string build_viewport( remote_player_session &recipient, const tripoint_bub_ms &center )
+std::string build_viewport( const ccb::sim::WorldRuntime &rt,
+                            remote_player_session &recipient, const tripoint_bub_ms &center )
 {
     constexpr int W = 41;
     constexpr int H = 21;
 
-    avatar &u = g->runtime().u();
+    avatar &u = rt.u();
     map &m = ( u.world() != nullptr &&
                u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
-             g->runtime().current_map();
-    npc *remote = mp_remote_actor( recipient );
+             rt.current_map();
+    npc *remote = mp_remote_actor( rt, recipient );
 
     tripoint_bub_ms avatar_pos = u.pos_bub();
 
@@ -421,18 +424,19 @@ std::string build_viewport( remote_player_session &recipient, const tripoint_bub
            R"(,"tiles":")" + tiles + "\"}";
 }
 
-std::string build_player_roster( remote_player_session &recipient )
+std::string build_player_roster( const ccb::sim::WorldRuntime &rt,
+                                 remote_player_session &recipient )
 {
     std::ostringstream encoded;
     JsonOut out( encoded );
     out.start_array();
     std::set<std::string> present;
-    for( const auto &entry : mp_session().remote_players ) {
+    for( const auto &entry : rt.multiplayer_session()->remote_players ) {
         cata_mp::remote_player_session &other = *entry.second;
         if( &other == &recipient || !other.connected ) {
             continue;
         }
-        if( const npc *actor = mp_remote_actor( other ) ) {
+        if( const npc *actor = mp_remote_actor( rt, other ) ) {
             const std::string &id = other.credentials.id.str();
             present.insert( id );
             write_player_view( out, other.credentials.id, *actor, other.observation,
@@ -448,17 +452,18 @@ std::string build_player_roster( remote_player_session &recipient )
     return encoded.str();
 }
 
-std::string build_npc_roster( remote_player_session &recipient, const Character &viewer )
+std::string build_npc_roster( const ccb::sim::WorldRuntime &rt,
+                              remote_player_session &recipient, const Character &viewer )
 {
     std::ostringstream encoded;
     JsonOut out( encoded );
     out.start_array();
     std::set<int> present;
-    const bool has_regions = mp_session().has_regions();
+    const bool has_regions = rt.multiplayer_session()->has_regions();
     const map *here = has_regions ? &( ( viewer.world() != nullptr &&
                                          viewer.world()->active_map_context() != nullptr ) ?
-                                       viewer.world()->current_map() : g->runtime().current_map() ) : nullptr;
-    for( const npc &actor : g->all_npcs() ) {
+                                       viewer.world()->current_map() : rt.current_map() ) : nullptr;
+    for( const npc &actor : rt.creatures()->all_npcs() ) {
         if( actor.is_dead() || actor.is_hallucination() || is_player_proxy( actor ) ||
             ( here != nullptr && !here->has_loaded_submap( actor.pos_abs_sm() ) ) ||
             !actor.getID().is_valid() ) {

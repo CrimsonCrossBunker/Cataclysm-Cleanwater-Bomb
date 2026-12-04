@@ -8,6 +8,7 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "avatar.h"
+#include "cata_assert.h"
 #include "creature_tracker.h"
 #include "cata_scope_helpers.h"
 #include "character_action_guard.h"
@@ -41,6 +42,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -190,7 +192,9 @@ std::optional<vertical_move_selection> vertical_move_prompt::query( Character &w
     const auto unchanged = [&]() {
         return lifetime && who.pos_abs() == origin;
     };
-    if( !unchanged() || &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( !unchanged() || wr == nullptr || wr->primary_avatar() == nullptr ||
+        &who != &wr->u() ) {
         return std::nullopt;
     }
     if( options.empty() ) {
@@ -276,6 +280,8 @@ vertical_move_prompt make_climb_down_prompt( Character &who, map &here,
         square_dist( who.pos_bub( here ).xy(), ledge.xy() ) > 1 ) {
         return prompt;
     }
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr );
     for( const auto &entry : ccb::internal::game_split::collect_climb_down_options( who, ledge ) ) {
         const int_id<climbing_aid> aid( entry.encoded_id - 0x1000 );
         if( !aid.is_valid() ) {
@@ -289,7 +295,7 @@ vertical_move_prompt make_climb_down_prompt( Character &who, map &here,
         choice.action = "climb";
         choice.aid = aid.id();
         option.label = entry.text;
-        const auto risk = g->climb_down_prompt( who, ledge, choice.aid );
+        const auto risk = ccb::domains::game::climb_down_prompt( *wr, who, ledge, choice.aid );
         option.enabled = entry.enabled && risk.has_value();
         if( risk ) {
             option.confirmation = *risk;
@@ -366,10 +372,12 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
     const auto stairs_flag = direction > 0 ? ter_furn_flag::TFLAG_GOES_UP :
                              ter_furn_flag::TFLAG_GOES_DOWN;
     if( here.has_flag( stairs_flag, origin ) ) {
-        if( const auto stairs = g->find_stairs( here, vertical.z(), origin ) ) {
-            const Creature *blocker = ( *( who.world() != nullptr &&
-                                           who.world()->creatures() != nullptr ? who.world()->creatures() :
-                                           g->runtime().creatures() ) ).creature_at( *stairs );
+        ccb::sim::WorldRuntime *const wr = who.world();
+        cata_assert( wr != nullptr );
+        if( const auto stairs = ccb::domains::game::find_stairs( *wr, here, vertical.z(), origin ) ) {
+            const Creature *blocker = wr->creatures() != nullptr ?
+                                      wr->creatures()->creature_at( *stairs ) :
+                                      nullptr;
             if( !blocker || blocker == &who || is_yieldable_stair_occupant( *blocker ) ) {
                 append( *stairs );
             }
@@ -492,6 +500,8 @@ vertical_move_prompt make_ledge_move_prompt( Character &who, map &here,
 
 static bool execute_ledge_move( Character &who, map &here, const vertical_move_selection &choice )
 {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr );
     const character_action_guard lifetime( who );
     const auto origin = who.pos_abs();
     const auto map_origin = here.get_abs_sub();
@@ -527,9 +537,8 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
                    !ccb::domains::maps::valid_move( here,  ledge, landing, false, true ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "You cannot jump over an obstacle - something is blocking the way." ) );
-        } else if( const Creature *blocker = ( *( who.world() != nullptr &&
-            who.world()->creatures() != nullptr ? who.world()->creatures() :
-            g->runtime().creatures() ) ).creature_at( landing ) ) {
+        } else if( const Creature *blocker = wr->creatures() != nullptr ?
+                                             wr->creatures()->creature_at( landing ) : nullptr ) {
             who.add_msg_if_player( m_warning,
                                    _( "You cannot jump over an obstacle - there is %s blocking the way." ), blocker->disp_name() );
         } else if( ccb::domains::maps::is_open_air( here,  landing ) ) {
@@ -538,15 +547,14 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         } else {
             who.add_msg_if_player( m_info, _( "You jump over an obstacle." ) );
             ccb::domains::character::set_activity_level( who,  BRISK_EXERCISE );
-            g->place_character( who, landing );
+            ccb::domains::game::place_character( *wr, who, landing );
             return true;
         }
         return false;
     }
     if( choice.action == "ledge_fall" ) {
-        if( !choice.choices.allow_one_way || ( *( who.world() != nullptr &&
-                who.world()->creatures() != nullptr ? who.world()->creatures() :
-                g->runtime().creatures() ) ).creature_at( ledge ) ) {
+        if( !choice.choices.allow_one_way ||
+            ( wr->creatures() != nullptr && wr->creatures()->creature_at( ledge ) != nullptr ) ) {
             return false;
         }
         who.mod_moves( -to_moves<int>( 1_seconds ) );
@@ -555,9 +563,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         }
         if( !ccb::domains::maps::is_open_air( here,  ledge ) ||
             !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) ||
-            ( *( who.world() != nullptr &&
-                 who.world()->creatures() != nullptr ? who.world()->creatures() :
-                 g->runtime().creatures() ) ).creature_at( ledge ) ) {
+            ( wr->creatures() != nullptr && wr->creatures()->creature_at( ledge ) != nullptr ) ) {
             return false;
         }
         if( who.has_effect_with_flag( json_character_flag( "LEVITATION" ) ) ) {
@@ -573,9 +579,7 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         return true;
     }
     if( choice.action != "ledge_glide" || !can_glide_from_ledge( who ) ||
-        ( *( who.world() != nullptr &&
-             who.world()->creatures() != nullptr ? who.world()->creatures() :
-             g->runtime().creatures() ) ).creature_at( ledge ) ) {
+        ( wr->creatures() != nullptr && wr->creatures()->creature_at( ledge ) != nullptr ) ) {
         return false;
     }
     if( !ccb::domains::character::can_fly( who ) ) {
@@ -599,8 +603,8 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         return false;
     }
     const int direction = std::distance( headings.begin(), found );
-    const weather_manager &weather = ( *( who.world() != nullptr &&
-                                          who.world()->weather() != nullptr ? who.world()->weather() : g->runtime().weather() ) );
+    cata_assert( wr->weather() != nullptr );
+    const weather_manager &weather = *wr->weather();
     int distance = 5;
     int difference = std::abs( weather.winddirection - direction * 45 );
     difference = std::min( difference, 360 - difference );
@@ -697,11 +701,12 @@ bool populate_vertical_terrain_option( Character &who, const map &here, int dire
             }
             return true;
         }
-    } else if( const auto stairs = g->find_stairs( here, vertical.z(), pos ) ) {
+    } else if( ccb::sim::WorldRuntime *const wr = who.world();
+               wr != nullptr && ccb::domains::game::find_stairs( *wr, here, vertical.z(), pos ).has_value() ) {
+        const auto stairs = ccb::domains::game::find_stairs( *wr, here, vertical.z(), pos );
         choices.landing = here.get_abs( *stairs );
-        if( const Creature *blocker = ( *( who.world() != nullptr &&
-                                           who.world()->creatures() != nullptr ? who.world()->creatures() :
-                                           g->runtime().creatures() ) ).creature_at( *stairs ) ) {
+        if( const Creature *blocker = wr->creatures() != nullptr ?
+                                      wr->creatures()->creature_at( *stairs ) : nullptr ) {
             if( blocker->is_blocking_other_player_stairs( who ) ) {
                 prompt.title = _( "Another player is blocking the stairs." );
                 return true;
@@ -786,9 +791,10 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
     if( const auto source = here.veh_at( pos ) ) {
         if( const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),
             here, pos, direction ) ) {
-            if( who.is_mounted() || ( *( who.world() != nullptr &&
-                                         who.world()->creatures() != nullptr ? who.world()->creatures() :
-                                         g->runtime().creatures() ) ).creature_at( *destination ) ) {
+            ccb::sim::WorldRuntime *const wr = who.world();
+            if( who.is_mounted() ||
+                ( wr != nullptr && wr->creatures() != nullptr &&
+                  wr->creatures()->creature_at( *destination ) != nullptr ) ) {
                 prompt.title = _( "The vehicle stairs are blocked." );
                 return prompt;
             }
@@ -850,8 +856,9 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
 std::optional<vertical_move_selection> query_vertical_move( Character &who, map &here,
         int direction )
 {
-    if( &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ||
-        !g->check_safe_mode_allowed() ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr || &who != &wr->u() ||
+        !ccb::domains::game::check_safe_mode_allowed( *wr ) ) {
         return std::nullopt;
     }
     return make_vertical_move_prompt( who, here, direction ).query( who );
@@ -865,6 +872,8 @@ std::optional<vertical_move_selection> query_climb_down( Character &who, map &he
 
 bool execute_vertical_move( Character &who, map &here, const vertical_move_selection &selection )
 {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr );
     const character_action_guard lifetime( who );
     if( !lifetime || who.pos_abs() != selection.origin ||
         ( selection.direction != -1 && selection.direction != 1 ) ||
@@ -878,10 +887,12 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
     }
     if( selection.action == "climb" ) {
         if( selection.direction != -1 || !here.inbounds( selection.target ) ||
-            !g->can_climb_down_using( who, here.get_bub( selection.target ), selection.aid ) ) {
+            !ccb::domains::game::can_climb_down_using(
+                *wr, who, here.get_bub( selection.target ), selection.aid ) ) {
             return false;
         }
-        g->climb_down_using( who, here.get_bub( selection.target ), selection.aid, true, true );
+        ccb::domains::game::climb_down_using(
+            *wr, who, here.get_bub( selection.target ), selection.aid, true, true );
         return true;
     }
     if( selection.action == "vehicle_deck" ) {
@@ -892,13 +903,12 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
         }
         const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, selection.direction );
         if( !destination || here.get_abs( *destination ) != selection.target ||
-            ( *( who.world() != nullptr &&
-                 who.world()->creatures() != nullptr ? who.world()->creatures() :
-                 g->runtime().creatures() ) ).creature_at( *destination ) ||
+            ( wr->creatures() != nullptr && wr->creatures()->creature_at( *destination ) != nullptr ) ||
             ( here.dangerous_field_at( *destination ) && !selection.choices.allow_danger ) ) {
             return false;
         }
-        g->vertical_move( who, selection.direction, false, false, &selection.choices );
+        ccb::domains::game::vertical_move(
+            *wr, who, selection.direction, false, false, &selection.choices );
         return lifetime && who.pos_abs() == selection.target;
     }
     if( selection.action == "ladder" ) {
@@ -919,7 +929,8 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
         if( !lifetime || who.pos_abs() != selection.origin ) {
             return false;
         }
-        g->vertical_move( who, destination->z() - pos.z(), true, false, &selection.choices );
+        ccb::domains::game::vertical_move(
+            *wr, who, destination->z() - pos.z(), true, false, &selection.choices );
         if( lifetime && !who.body_state().in_vehicle &&
             here.veh_at( who.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
             ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
@@ -929,7 +940,8 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
     if( selection.action != "stairs" || who.body_state().in_vehicle ) {
         return false;
     }
-    g->vertical_move( who, selection.direction, who.has_flag( json_character_flag( "PHASE_MOVEMENT" ) ),
-                      false, &selection.choices );
+    ccb::domains::game::vertical_move( *wr, who, selection.direction,
+                                       who.has_flag( json_character_flag( "PHASE_MOVEMENT" ) ),
+                                       false, &selection.choices );
     return true;
 }

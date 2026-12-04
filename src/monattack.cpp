@@ -3,8 +3,10 @@
 #include "sim/behaviors/behavior_primitives.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "player_control.h"
+#include "cata_assert.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/world/world_runtime.h"
 #include "memorial_logger.h"
@@ -36,8 +38,10 @@ bool mattack::fungus_fortify( monster *z )
         // TODO: handle friendly monsters
         return false;
     }
-    Character &player_character = ( ( z != nullptr &&
-                                      z->world() != nullptr ) ? z->world()->player() : g->runtime().player() );
+    ccb::sim::WorldRuntime *const wr = z != nullptr ? z->world() : nullptr;
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr &&
+                 wr->active_map_context() != nullptr );
+    Character &player_character = wr->player();
     Creature *target = &player_character;
     bool mycus = false;
     bool peaceful = true;
@@ -46,9 +50,7 @@ bool mattack::fungus_fortify( monster *z )
         player_character.has_trait( trait_THRESH_MYCUS ) ) {
         mycus = true;
     }
-    map &here = ( z->world() != nullptr && z->world()->active_map_context() != nullptr )
-                ? z->world()->current_map()
-                : g->runtime().current_map();
+    map &here = wr->current_map();
     if( player_character.has_trait( trait_MARLOSS ) &&
         player_character.has_trait( trait_MARLOSS_BLUE ) &&
         !player_character.crossed_threshold() && !mycus ) {
@@ -71,10 +73,11 @@ bool mattack::fungus_fortify( monster *z )
                 player_character.set_mutation( trait_THRESH_MARLOSS );
                 here.ter_set( player_character.pos_bub(),
                               ter_t_marloss ); // We only show you the door.  You walk through it on your own.
-                ( *( z->world() != nullptr &&
-                     z->world()->memorial() != nullptr ? z->world()->memorial() : g->runtime().memorial() ) ).add(
-                         pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
-                         pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
+                if( wr->memorial() != nullptr ) {
+                    wr->memorial()->add(
+                        pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
+                        pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
+                }
                 ccb::sim::messages::push( player_character.world(),  m_good,
                          _( "You wake up in a Marloss bush.  Almost *cradled* in it, actually, as though it grew there for you." ) );
                 ccb::sim::messages::push( player_character.world(),  m_good,
@@ -95,7 +98,8 @@ bool mattack::fungus_fortify( monster *z )
         if( player_character.pos_bub() == dest ) {
             push_player = true;
         }
-        if( monster *const wall = g->place_critter_at( mon_fungal_hedgerow, dest ) ) {
+        if( monster *const wall = ccb::domains::game::place_critter_at(
+                                      *wr, mon_fungal_hedgerow, dest ) ) {
             wall->make_ally( *z );
             fortified = true;
         }
@@ -103,9 +107,9 @@ bool mattack::fungus_fortify( monster *z )
     if( push_player ) {
         ccb::sim::messages::push( player_character.world(),  m_bad,
                                   _( "You're shoved away as a fungal hedgerow grows!" ) );
-        g->fling_creature( &player_character, coord_to_angle( z->pos_bub(), player_character.pos_bub() ),
-                           ccb::sim::random::range( player_character.world(),  10,
-                                50 ) );
+        ccb::domains::game::fling_creature( *wr, &player_character,
+                                            coord_to_angle( z->pos_bub(), player_character.pos_bub() ),
+                                            ccb::sim::random::range( player_character.world(), 10, 50 ) );
     }
     if( fortified || mycus || peaceful ) {
         return true;
@@ -133,7 +137,8 @@ bool mattack::fungus_fortify( monster *z )
                                           ccb::sim::random::range( player_character.world(),  5, 11 ) ) );
             player_character.check_dead_state( &here );
             // Probably doesn't have spores available *just* yet.  Let's be nice.
-        } else if( monster *const tendril = g->place_critter_at( mon_fungal_tendril, hit_pos ) ) {
+        } else if( monster *const tendril = ccb::domains::game::place_critter_at(
+                                                *wr, mon_fungal_tendril, hit_pos ) ) {
             ccb::sim::messages::push( player_character.world(),  m_bad,
                                       _( "A fungal tendril bursts forth from the earth!" ) );
             tendril->make_ally( *z );
@@ -187,7 +192,7 @@ namespace
 
 void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoint_bub_ms &z_pos )
 {
-    sounds::sound( z_pos, 15, sounds::sound_t::electronic_speech,
+    sounds::sound( here.world(), z_pos, 15, sounds::sound_t::electronic_speech,
                    _( "Please stay in place, citizen, do not make any movements!" ), false, "speech",
                    z->type->id.str() );
     if( !z->is_adjacent( foe, false ) ) {
@@ -245,14 +250,14 @@ void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoi
             ccb::sim::messages::push( here.world(),  m_bad, _( "The robot puts handcuffs on you." ) );
         }
 
-        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+        sounds::sound( here.world(), z_pos, 5, sounds::sound_t::electronic_speech,
                        _( "You are under arrest, citizen.  You have the right to remain silent.  If you do not remain silent, anything you say may be used against you in a court of law." ),
                        false, "speech", z->type->id.str() );
-        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+        sounds::sound( here.world(), z_pos, 5, sounds::sound_t::electronic_speech,
                        _( "You have the right to an attorney.  If you cannot afford an attorney, one will be provided at no cost to you.  You may have your attorney present during any questioning." ) );
-        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+        sounds::sound( here.world(), z_pos, 5, sounds::sound_t::electronic_speech,
                        _( "If you do not understand these rights, an officer will explain them in greater detail when taking you into custody." ) );
-        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+        sounds::sound( here.world(), z_pos, 5, sounds::sound_t::electronic_speech,
                        _( "Do not attempt to flee or to remove the handcuffs, citizen.  That can be dangerous to your health." ) );
         z->mod_moves( -to_moves<int>( 3_seconds ) );
         return;
@@ -293,7 +298,8 @@ void riotbot_fire_flash( monster *z, map &here, const tripoint_bub_ms &z_pos,
                                 target_pos.y() + ccb::sim::random::range( here.world(),  0,
                                         delta ) - ccb::sim::random::range( here.world(),  0, delta ),
                                 target_pos.z() );
-    sounds::sound( z_pos, 3, sounds::sound_t::combat, _( "fzzzzzt" ), false, "misc", "flash" );
+    sounds::sound( here.world(), z_pos, 3, sounds::sound_t::combat, _( "fzzzzzt" ), false, "misc",
+                   "flash" );
     std::vector<tripoint_bub_ms> traj = line_to( z_pos, dest, 0, 0 );
     for( tripoint_bub_ms &elem : traj ) {
         if( !ccb::domains::maps::is_transparent( here, elem ) ) {
@@ -307,9 +313,9 @@ void riotbot_fire_flash( monster *z, map &here, const tripoint_bub_ms &z_pos,
 
 bool mattack::riotbot( monster *z )
 {
-    map &here = ( z->world() != nullptr && z->world()->active_map_context() != nullptr )
-                ? z->world()->current_map()
-                : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = z->world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     const tripoint_bub_ms z_pos = z->pos_bub( here );
 
     Creature *target = z->attack_target();
@@ -337,8 +343,7 @@ bool mattack::riotbot( monster *z )
         plan_in.target_restrained_or_armless =
             foe_weapon && ( foe_weapon->typeId() == itype_e_handcuffs ||
                             !ccb::domains::character::has_two_arms_lifting( *( foe ) ) );
-        const ccb::sim::WorldRuntime *const rt = foe->world() != nullptr ? foe->world() :
-            ( g != nullptr ? &g->runtime() : nullptr );
+        const ccb::sim::WorldRuntime *const rt = foe->world();
         plan_in.target_interactive_unarmed =
             rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( *foe ) &&
             !foe->is_armed();
@@ -356,7 +361,7 @@ bool mattack::riotbot( monster *z )
         case ccb::sim::behaviors::RiotbotPhase::already_restrained:
             z->anger = 0;
             if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 25_turns ) ) {
-                sounds::sound( z_pos, 10, sounds::sound_t::electronic_speech,
+                sounds::sound( here.world(), z_pos, 10, sounds::sound_t::electronic_speech,
                                _( "Halt and submit to arrest, citizen!  The police will be here any moment." ),
                                false, "speech", z->type->id.str() );
             }
@@ -369,7 +374,7 @@ bool mattack::riotbot( monster *z )
             return true;
         case ccb::sim::behaviors::RiotbotPhase::warn_or_flash:
             if( calendar::once_every( z->world() != nullptr ? z->world() : here.world(), 5_turns ) ) {
-                sounds::sound( z_pos, 25, sounds::sound_t::electronic_speech,
+                sounds::sound( here.world(), z_pos, 25, sounds::sound_t::electronic_speech,
                                _( "Empty your hands and hold your position, citizen!" ),
                                false, "speech", z->type->id.str() );
             }

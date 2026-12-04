@@ -14,11 +14,13 @@
 #include <utility>
 #include <vector>
 
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "game.h"
 #include "line.h"
@@ -666,14 +668,15 @@ void expand_route_vertical_transitions(
     }
 
     bool rope_ladder = false;
-    map &active = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
-                  map_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = map_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &active = wr->current_map();
     const const_maptile &parent_tile = ccb::domains::maps::maptile_at_internal( map_self, cur );
     const ter_t &parent_terrain = parent_tile.get_ter_t();
     if( settings.allow_climb_stairs && cur.z() > min.z() &&
         parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) {
-        std::optional<tripoint_bub_ms> opt_dest = g->find_or_make_stairs( active,
-                cur.z() - 1, rope_ladder, false, cur );
+        std::optional<tripoint_bub_ms> opt_dest = ccb::domains::game::find_or_make_stairs(
+                *wr, active, cur.z() - 1, rope_ladder, false, cur );
         if( !opt_dest ) {
             return;
         }
@@ -690,8 +693,8 @@ void expand_route_vertical_transitions(
     }
     if( settings.allow_climb_stairs && cur.z() < max.z() &&
         parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_UP ) ) {
-        std::optional<tripoint_bub_ms> opt_dest = g->find_or_make_stairs( active,
-                cur.z() + 1, rope_ladder, false, cur );
+        std::optional<tripoint_bub_ms> opt_dest = ccb::domains::game::find_or_make_stairs(
+                *wr, active, cur.z() + 1, rope_ladder, false, cur );
         if( !opt_dest ) {
             return;
         }

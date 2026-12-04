@@ -245,8 +245,7 @@ void drink_vehicle_liquid( Character &who, map &here, item_location liquid )
 void vehicle_liquid_transfer_turn( player_activity &act, Character &who, const item_source &source,
                                    const unload_liquid_choice &destination )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.active_map();
     item_location liquid = resolve_vehicle_water_source( who, here, source );
     liquid_dest_opt to;
     std::optional<int> destination_tank;
@@ -259,11 +258,11 @@ void vehicle_liquid_transfer_turn( player_activity &act, Character &who, const i
     portion.charges = std::min( liquid->charges,
                                 std::max( 1, ccb::domains::items::charges_per_volume( *( liquid ),  250_ml ) ) );
     if( ccb::domains::items::has_temperature( portion ) &&
-        units::to_joule_per_gram( portion.specific_energy ) < 0 ) {
-        ccb::domains::items::set_item_temperature( portion,  std::max( ( *( who.world() != nullptr &&
-                who.world()->weather() != nullptr ? who.world()->weather() :
-                g->runtime().weather() ) ).get_temperature( who.pos_bub() ),
-                temperatures::cold ) );
+        units::to_joule_per_gram( portion.specific_energy ) < 0 &&
+        who.world() != nullptr && who.world()->weather() != nullptr ) {
+        ccb::domains::items::set_item_temperature( portion,
+                std::max( who.world()->weather()->get_temperature( who.pos_bub() ),
+                          temperatures::cold ) );
     }
 
     const int available = portion.charges;
@@ -521,9 +520,8 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
         }
         bool enabled = true;
         if( operation == "drink" ) {
-            Character &who = ( target.world() != nullptr ? target.world()->player() :
-                               ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
-            enabled = ccb::domains::character::will_eat( who, target.part(
+            ccb::sim::WorldRuntime *wr = target.world() != nullptr ? target.world() : here.world();
+            enabled = wr != nullptr && ccb::domains::character::will_eat( wr->player(), target.part(
                           water_part ).get_base().only_item() ).success();
         } else if( operation == "purify" ) {
             enabled = target.fuel_left( here, water ) > 0 &&
@@ -538,8 +536,12 @@ void add_vehicle_water_menu( veh_menu &menu, map &here, vehicle &target,
             {
                 return;
             }
-            Character &who = ( current->world() != nullptr ? current->world()->player() :
-                               ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+            ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : here.world();
+            if( wr == nullptr )
+            {
+                return;
+            }
+            Character &who = wr->player();
             const auto request = query_vehicle_water( who, here, *current, position, operation );
             if( request && !cata_mp::client_vehicle_control( *request ) )
             {

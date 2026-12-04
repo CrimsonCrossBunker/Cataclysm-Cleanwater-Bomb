@@ -569,16 +569,30 @@ item_location reload_item_at( item_location root, const std::vector<size_t> &pat
 
 bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p, std::vector<item> &drops )
 {
-    Character &player_character = g->runtime().player();
-    const Creature *source = player_character.get_faction()->id == item_self.runtime_state().owner
-                             ? &player_character
-                             : nullptr;
+    return ccb::domains::items::detonate( item_self, p, drops,
+                                          g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p,
+                                    std::vector<item> &drops, const ccb::sim::WorldRuntime *world )
+{
+    const Creature *source = nullptr;
+    if( world != nullptr && world->primary_avatar() != nullptr ) {
+        Character &player_character = world->player();
+        if( player_character.get_faction()->id == item_self.runtime_state().owner ) {
+            source = &player_character;
+        }
+    }
     if( item_self.type->explosion.power >= 0 ) {
-        explosion_handler::explosion( source, p, item_self.type->explosion );
+        if( world != nullptr && world->active_map_context() != nullptr ) {
+            explosion_handler::explosion( source, &world->current_map(), p, item_self.type->explosion );
+        } else {
+            explosion_handler::explosion( source, p, item_self.type->explosion );
+        }
         return true;
     } else if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff || item_self.type->ammo->cookoff ) ) {
         int charges_remaining = item_self.charges;
-        const int rounds_exploded = ccb::sim::random::range( player_character.world(),  1,
+        const int rounds_exploded = ccb::sim::random::range( world, 1,
                                     charges_remaining / 2 );
         if( item_self.type->ammo->special_cookoff ) {
             // If it has a special effect just trigger it.

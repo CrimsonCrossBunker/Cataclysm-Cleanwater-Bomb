@@ -98,7 +98,7 @@ map &target_map( const Character *carrier )
         carrier->world()->active_map_context() != nullptr ) {
         return carrier->world()->current_map();
     }
-    return g->runtime().current_map();
+    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 
 map &target_map( const vehicle &veh )
@@ -106,7 +106,7 @@ map &target_map( const vehicle &veh )
     if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
         return veh.world()->current_map();
     }
-    return g->runtime().current_map();
+    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 } // namespace
 
@@ -428,10 +428,22 @@ int ccb::domains::items::remaining_ammo_capacity( const item &item_self,  int we
 
 int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &ammo, bool include_linked )
 {
+    return ccb::domains::items::ammo_capacity( item_self, ammo, include_linked,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &ammo,
+        bool include_linked, const ccb::sim::WorldRuntime *world )
+{
     if( include_linked && ccb::domains::items::has_link_data( item_self ) ) {
         const vehicle *linked_veh = ccb::domains::items::link( item_self ).t_veh.get();
-        return linked_veh ? linked_veh->connected_battery_power_level( target_map(
-                    *linked_veh ) ).second : 0;
+        if( linked_veh == nullptr ) {
+            return 0;
+        }
+        map &here = ( world != nullptr && world->active_map_context() != nullptr )
+                    ? world->current_map()
+                    : target_map( *linked_veh );
+        return linked_veh->connected_battery_power_level( here ).second;
     }
 
     // Route per-ammotype lookup through the matching pocket; magazine_current()
@@ -439,7 +451,7 @@ int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &
     if( const item_pocket *p = ccb::domains::items::pocket_for_ammo( item_self,  ammo ) ) {
         if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
             if( const item *mag = p->magazine_current() ) {
-                return ccb::domains::items::ammo_capacity( *(mag),  ammo );
+                return ccb::domains::items::ammo_capacity( *(mag), ammo, false, world );
             }
             // Multimag hosts surface the default mag's capacity for unloaded
             // wells so item info shows the projected per-well number. Single-
@@ -462,10 +474,10 @@ int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &
     }
 
     if( const item *mag = ccb::domains::items::magazine_current( item_self ) ) {
-        return ccb::domains::items::ammo_capacity( *(mag),  ammo );
+        return ccb::domains::items::ammo_capacity( *(mag), ammo, false, world );
     }
     if( item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
-        return units::to_kilojoule( g->runtime().player().get_max_power_level() );
+        return world != nullptr ? units::to_kilojoule( world->player().get_max_power_level() ) : 0;
     }
 
     if( item_self.get_contents().has_pocket_type( pocket_type::MAGAZINE ) ) {

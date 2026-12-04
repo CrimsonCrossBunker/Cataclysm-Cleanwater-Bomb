@@ -24,10 +24,6 @@ using choice_resolver_fn =
 
 dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
                                     sim::prompt_queue &prompts,
-                                    choice_resolver_fn choice_resolver = {} );
-
-dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
-                                    sim::prompt_queue &prompts,
                                     sim::WorldRuntime &runtime,
                                     sim::CommandDispatcher &commands,
                                     choice_resolver_fn choice_resolver = {} );

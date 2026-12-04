@@ -7,8 +7,7 @@ namespace
 
 bool overmap_compression_enabled( const overmap &om )
 {
-    const ccb::sim::WorldRuntime *const rt = om.world() != nullptr ? om.world() :
-        ( g != nullptr ? &g->runtime() : nullptr );
+    const ccb::sim::WorldRuntime *const rt = om.world();
     const WORLD *const cur_world = rt != nullptr ? rt->current_world() : nullptr;
     return cur_world != nullptr && cur_world->has_compression_enabled();
 }
@@ -157,27 +156,25 @@ void overmap::migrate_oter_ids( const std::unordered_map<tripoint_om_omt, std::s
 
 void overmap::migrate_camps( const std::vector<tripoint_abs_omt> &points ) const
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
+    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      &world()->current_map() : nullptr;
+    if( omb == nullptr || here == nullptr ) {
+        return;
+    }
     for( const tripoint_abs_omt &point : points ) {
-        std::optional<basecamp *> bcp = omb.find_camp( point.xy() );
+        std::optional<basecamp *> bcp = omb->find_camp( point.xy() );
         if( bcp ) {
             continue; // Already a camp nearby, can't put down another one
         }
-        map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                    world()->current_map() : g->runtime().current_map();
-        here.add_camp( point, "faction_camp", false );
-        bcp = omb.find_camp( point.xy() );
+        here->add_camp( point, "faction_camp", false );
+        bcp = omb->find_camp( point.xy() );
         if( !bcp ) {
             debugmsg( "Camp placement failed during migration?!" );
             continue;
         }
         basecamp *temp_camp = *bcp;
-        if( world() != nullptr ) {
-            temp_camp->bind_world( world() );
-        } else if( temp_camp->world() == nullptr && g != nullptr ) {
-            temp_camp->bind_world( &g->runtime() );
-        }
+        temp_camp->bind_world( world() );
         const oter_type_str_id &keyvalue = ter( project_remain<coords::om>
                                                 ( point ).remainder_tripoint )->get_type_id();
         temp_camp->set_owner( camp_migration_map[keyvalue].second );
@@ -239,12 +236,11 @@ void overmap::open( overmap_special_batch &enabled_specials )
     }
 
     // pointers looks like (north, south, west, east)
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
     std::vector<const overmap *> neighbors;
     neighbors.reserve( four_adjacent_offsets.size() );
     for( const point &adjacent : four_adjacent_offsets ) {
-        neighbors.emplace_back( omb.get_existing( loc + adjacent ) );
+        neighbors.emplace_back( omb != nullptr ? omb->get_existing( loc + adjacent ) : nullptr );
     }
     generate( neighbors, enabled_specials );
 }

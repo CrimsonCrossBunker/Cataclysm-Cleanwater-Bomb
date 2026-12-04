@@ -25,6 +25,7 @@
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "catacharset.h"
 #include "character.h"
@@ -146,8 +147,9 @@ void ccb::domains::character::handle_contents_changed( Character &char_self,  co
 
     std::multiset<item_loc_with_depth, sort_by_depth> sorted_containers(
         containers.begin(), containers.end() );
-    map &m = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) ?
-             char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &m = wr->current_map();
 
     // unseal and handle containers, from innermost (max depth) to outermost (min depth)
     // so inner containers are always handled before outer containers are possibly removed.
@@ -226,8 +228,9 @@ void Character::drop( item_location loc, const tripoint_bub_ms &where )
 void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
                       bool stash )
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     if( what.empty() ) {
         return;
@@ -248,7 +251,7 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
     const tripoint_rel_ms placement = target - pos_bub();
     std::vector<drop_or_stash_item_info> items;
     for( drop_location item_pair : what ) {
-        if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+        if( wr->primary_avatar() != nullptr && this == &wr->u() &&
             vp.has_value() && ccb::domains::items::is_bucket_nonempty( *( item_pair.first ) ) &&
             !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_inventory::spill_contents",
@@ -269,8 +272,9 @@ void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
 
 void Character::pick_up( const drop_locations &what )
 {
-    if( cata_mp::is_client_mode() &&
-        this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    if( cata_mp::is_client_mode() && wr != nullptr && wr->primary_avatar() != nullptr &&
+        this == &wr->u() ) {
         Pickup::selection selection;
         for( const auto &[location, quantity] : what ) {
             selection.targets.push_back( location );
@@ -334,9 +338,9 @@ ret_val<void> Character::can_drop( const item &it ) const
 
 void ccb::domains::character::drop_invalid_inventory( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     if( char_self.inventory_state().cache_inventory_is_valid ) {
         return;

@@ -10,6 +10,7 @@
 #include "anatomy.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "character_attire.h"
@@ -42,17 +43,14 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -283,7 +281,7 @@ dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
 void Creature::deal_damage_handle_type( const effect_source &source, const damage_unit &du,
                                         bodypart_id bp, int &damage, int &pain )
 {
-    const map &here = target_map( *this );
+    const ccb::sim::WorldRuntime *const rt = world();
 
     // Handles ACIDPROOF, electric immunity etc.
     if( is_immune_damage( du.type ) ) {
@@ -304,15 +302,17 @@ void Creature::deal_damage_handle_type( const effect_source &source, const damag
         div = 5.0f;
     } else if( du.type == damage_heat ) {
         // heat damage sets us on fire sometimes
-        if( ccb::sim::random::range( here.world(),  0, 100 ) < adjusted_damage ) {
-            add_effect( source, effect_onfire, ccb::sim::random::range( here.world(),  1_turns, 3_turns ), bp );
-            ccb::internal::creature_split::notify_pyromania_fire_seen( here, *this );
+        if( ccb::sim::random::range( rt,  0, 100 ) < adjusted_damage ) {
+            add_effect( source, effect_onfire, ccb::sim::random::range( rt,  1_turns, 3_turns ), bp );
+            if( rt != nullptr && rt->active_map_context() != nullptr ) {
+                ccb::internal::creature_split::notify_pyromania_fire_seen( rt->current_map(), *this );
+            }
         }
     } else if( du.type == damage_electric ) {
         // Electrical damage adds a major speed/dex debuff
         const double multiplier = electric_status_chance_multiplier();
         const int chance = std::log10( ( adjusted_damage + 2 ) * 0.5 ) * 100 * multiplier;
-        if( ccb::sim::random::ratio( here.world(),  chance, 100 ) ) {
+        if( ccb::sim::random::ratio( rt,  chance, 100 ) ) {
             const int duration = std::max( adjusted_damage / 10.0 * multiplier, 2.0 );
             add_effect( source, effect_zapped, 1_turns * duration );
         }
@@ -325,7 +325,7 @@ void Creature::deal_damage_handle_type( const effect_source &source, const damag
     on_damage_of_type( source, adjusted_damage, du.type, bp );
 
     damage += adjusted_damage;
-    pain += roll_remainder( here.world(),  adjusted_damage / div );
+    pain += roll_remainder( rt,  adjusted_damage / div );
 }
 
 void Creature::heal_bp( bodypart_id /* bp */, int /* dam */ )
@@ -343,8 +343,10 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
 
     std::vector<tripoint_bub_ms> path = line_to( pos_bub( here ), p, 0, 0 );
     Creature *c = nullptr;
+    const ccb::sim::WorldRuntime *const rt = world();
     for( const tripoint_bub_ms &path_p : path ) {
-        c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at( path_p );
+        c = ( rt != nullptr && rt->creatures() != nullptr ) ? rt->creatures()->creature_at( path_p ) :
+            nullptr;
         if( c == nullptr && here.impassable( path_p ) ) {
             add_msg_if_player( m_warning, _( "There's an obstacle in the way!" ) );
             return;
@@ -412,8 +414,8 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
     mod_moves( -attack_air_move_cost() );
 
     // Attack animation
-    if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ANIMATIONS" ) ) {
+    if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() : nullptr ),
+                                           "ANIMATIONS" ) ) {
         std::map<tripoint_bub_ms, nc_color> area_color;
         area_color[ p ] = c_black;
         explosion_handler::draw_custom_explosion( area_color, "animation_hit" );

@@ -248,11 +248,8 @@ void enumerate_map_terrain_and_env_providers(
 // Deliberately unfiltered: validation searches this layer for providers this craft
 // already holds.
 std::vector<provider_candidate> enumerate_admitted_providers(
-    const step_source_context &src )
+    map &m, const step_source_context &src )
 {
-    map &m = ( src.present_char != nullptr && src.present_char->world() != nullptr &&
-               src.present_char->world()->active_map_context() != nullptr ) ?
-             src.present_char->world()->current_map() : g->runtime().current_map();
     std::vector<provider_candidate> out;
     const std::vector<tripoint_bub_ms> reachable =
         ccb::domains::maps::reachable_flood_steps( m, src.origin, src.radius, 1, 100 );
@@ -355,7 +352,7 @@ std::vector < provider_candidate > filter_available_for_binding(
 // rather than a mid-craft pause.  Models the real debit: batch-scaled units through the
 // remaining buckets, times charge_factor, against the pool each allocation draws from.
 bool charged_pool_feasible_without(
-    const item &craft, const step_source_context &src,
+    map &here, const item &craft, const step_source_context &src,
     const std::vector < provider_candidate > &debitable,
     const std::vector < craft_reservation::binding > &selected )
 {
@@ -417,9 +414,6 @@ bool charged_pool_feasible_without(
                    hidden_carried_uids.count( it.uid().get_value() ) == 0;
         } );
     };
-    map &here = ( src.present_char != nullptr && src.present_char->world() != nullptr &&
-                  src.present_char->world()->active_map_context() != nullptr ) ?
-                src.present_char->world()->current_map() : g->runtime().current_map();
     const auto map_charges = [&]( const itype_id & type ) {
         if( unmetered_map_source( type ) ) {
             return INT_MAX;

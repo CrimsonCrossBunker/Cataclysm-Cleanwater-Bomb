@@ -29,7 +29,6 @@ extern "C" {
 #include "clzones.h"
 #include "computer.h"
 #include "debug.h"
-#include "game.h"
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -54,9 +53,9 @@ namespace cata::lua_platform
 {
 namespace
 {
-void invalidate_bubble_cache( const int z )
+void invalidate_bubble_cache( const ccb::sim::WorldRuntime *world, const int z )
 {
-    if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
+    if( map *bubble = world != nullptr ? world->primary_map() : nullptr ) {
         bubble->invalidate_map_cache( z );
     }
 }
@@ -355,9 +354,12 @@ sol::table apply_mapgen_update(
         options.mirror_vertical, options.rotation, std::nullopt,
         std::nullopt, &report );
 
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
     if( report.state == platform_mapgen_transaction_state::committed ) {
-        set_queued_points( g->runtime() );
-        invalidate_bubble_cache( target.native_position().z() );
+        if( rt != nullptr ) {
+            set_queued_points( *rt );
+        }
+        invalidate_bubble_cache( rt, target.native_position().z() );
         bump_map_mutation_epoch();
         notify_overmap_tile_mutation( target.native_position() );
         return make_game_value_result(
@@ -367,7 +369,7 @@ sol::table apply_mapgen_update(
     }
 
     if( report.state == platform_mapgen_transaction_state::rollback_failed ) {
-        invalidate_bubble_cache( target.native_position().z() );
+        invalidate_bubble_cache( rt, target.native_position().z() );
         bump_map_mutation_epoch();
         notify_overmap_tile_mutation( target.native_position() );
     }
@@ -553,8 +555,11 @@ sol::table run_mapgen_update(
                                   patch->run( target.native_position(), active_mission, cancel_on_collision ) :
                                   run_mapgen_update_func( update->native_id(), target.native_position(), {},
                                       active_mission, cancel_on_collision );
-    set_queued_points( g->runtime() );
-    invalidate_bubble_cache( target.native_position().z() );
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt != nullptr ) {
+        set_queued_points( *rt );
+    }
+    invalidate_bubble_cache( rt, target.native_position().z() );
     // A native failure can still have changed map state before it returned.
     bump_map_mutation_epoch();
     notify_overmap_tile_mutation( target.native_position() );
@@ -613,10 +618,15 @@ sol::table schedule_mapgen_update(
     require_write();
     // Match the native delayed path's one-second offset: timed events run
     // before the player turn, while the originating callbacks run during it.
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->timed_events() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game is available"
+        } );
+    }
     const time_point when = timed_event_due_time(
-                                calendar::now( rt ), requested_delay.to_native(), 1_seconds );
-    ( *rt.timed_events() ).add(
+                                calendar::now( *rt ), requested_delay.to_native(), 1_seconds );
+    ( *rt->timed_events() ).add(
         timed_event_type::UPDATE_MAPGEN, when, -1,
         event_position, 0,
         update.native_id().str(), key );

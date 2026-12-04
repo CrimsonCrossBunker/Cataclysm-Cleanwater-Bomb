@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <list>
+#include <stdexcept>
 
 #include "activity_liquid_handling.h"
 #include "cata_utility.h"
@@ -34,6 +35,7 @@
 #include "vpart_range.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
@@ -45,10 +47,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -270,15 +272,14 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
         return;
     }
     act.set_to_null();
-    if( you.world() != nullptr ? &you == &you.world()->player() :
-        ( g != nullptr && &you == &g->runtime().player() ) ) {
+    if( you.world() != nullptr && &you == you.world()->primary_character() ) {
         if( target_ref ) {
             here.invalidate_map_cache( here.get_abs_sub().z() );
             if( you.mind().backlog.empty() || !you.mind().backlog.front().is_multi_type() ) {
                 if( target_ref->is_appliance() ) {
-                    g->exam_appliance( *target_ref, mount_loc );
+                    ccb::domains::game::exam_appliance( *you.world(), *target_ref, mount_loc );
                 } else {
-                    g->exam_vehicle( *target_ref, mount_loc, deck );
+                    ccb::domains::game::exam_vehicle( *you.world(), *target_ref, mount_loc, deck );
                 }
             }
             return;
@@ -375,8 +376,8 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
 
     const tripoint_bub_ms vehp = veh.bub_part_pos( here, partnum );
     // TODO: allow boarding for non-players as well.
-    Character *const pl = ( *( you.world() != nullptr ? *you.world() :
-                               g->runtime() ).creatures() ).creature_at<Character>( vehp );
+    Character *const pl = ( you.world() != nullptr && you.world()->creatures() != nullptr ) ?
+                          you.world()->creatures()->creature_at<Character>( vehp ) : nullptr;
     if( vpinfo.has_flag( VPFLAG_BOARDABLE ) && pl ) {
         ccb::domains::maps::board_vehicle( here, vehp, pl );
     }

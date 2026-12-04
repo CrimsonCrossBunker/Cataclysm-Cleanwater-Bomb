@@ -5,6 +5,7 @@
 #include <item_disposition.h>
 #include <climits>
 #include <cmath>
+#include <stdexcept>
 
 #include "activity_liquid_handling.h"
 #include "character_action_guard.h"
@@ -33,6 +34,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -42,10 +44,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -103,8 +105,9 @@ void disassemble_activity_actor::queue_recursive( Character &who )
     }
     // Each recursive pass is a fresh native same-tile snapshot. It cannot extend
     // the initial consent to newly arrived favorite, worn or foreign-owned items.
-    for( item &value : target_map( who ).i_at( who.pos_bub() ) ) {
-        item_location location( map_cursor( who.pos_abs() ), &value );
+    map &here = target_map( who );
+    for( item &value : here.i_at( who.pos_bub() ) ) {
+        item_location location( map_cursor( here, who.pos_abs() ), &value );
         if( !ccb::domains::items::is_disassemblable( value ) || value.typeId() == itype_disassembly ||
             !accessible_disassembly( who, location ) ||
             !ccb::domains::character::can_disassemble( who,  value, who.crafting_inventory() ).success() ) {
@@ -178,7 +181,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
     };
     item_location original = resolve_disassembly( who, *selected );
     if( !original->is_owned_by( who, true ) && original->get_owner() ) {
-        g->on_witness_theft( *original, who );
+        ccb::domains::game::on_witness_theft( *who.world(), *original, who );
         if( !continuing() || !validate_disassembly_preparation( who, *selected, choice ) ) {
             return false;
         }

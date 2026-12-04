@@ -50,6 +50,7 @@
 #include "field.h"
 #include "filesystem.h"
 #include "get_version.h"
+#include "domains/game/world_ops.h"
 #include "path_info.h"
 #include "sim/world/world_runtime.h"
 #include "worldfactory.h"
@@ -67,20 +68,19 @@ namespace
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 
-static cata_path mp_world_marker_path( const std::string &worldname )
+static cata_path mp_world_marker_path( const worldfactory *wf, const std::string &worldname )
 {
-    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    WORLD *w = wf != nullptr ? wf->get_world( worldname ) : nullptr;
+    WORLD *w = wf != nullptr ? const_cast<worldfactory *>( wf )->get_world( worldname ) : nullptr;
     if( !w ) {
         return cata_path();
     }
     return w->folder_path() / "mp_world.json";
 }
 
-static void mp_world_marker_save( const std::string &worldname,
+static void mp_world_marker_save( const worldfactory *wf, const std::string &worldname,
                                   const mp_world_marker &m )
 {
-    const cata_path path = mp_world_marker_path( worldname );
+    const cata_path path = mp_world_marker_path( wf, worldname );
     if( path.get_unrelative_path().empty() ) {
         return;
     }
@@ -104,36 +104,43 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void mp_client_apply_host_seed()
+void mp_client_apply_host_seed( ccb::sim::WorldRuntime &rt )
 {
-    if( mp_session().admission.client_host_seed_applied ||
-        mp_session().admission.client_host_seed == 0 ) {
+    world_session &session = *rt.multiplayer_session();
+    if( session.admission.client_host_seed_applied ||
+        session.admission.client_host_seed == 0 ) {
         return;
     }
-    const unsigned int before = g->get_seed();
-    g->set_seed( mp_session().admission.client_host_seed );
-    mp_session().admission.client_host_seed_applied = true;
+    const unsigned int before = ccb::domains::game::get_seed( rt );
+    ccb::domains::game::set_seed( rt, session.admission.client_host_seed );
+    session.admission.client_host_seed_applied = true;
     mp_log( "[cdda-mp] SEED: client adopted host seed " +
-            std::to_string( mp_session().admission.client_host_seed ) + " (was " + std::to_string(
+            std::to_string( session.admission.client_host_seed ) + " (was " + std::to_string(
                 before ) + ")" );
 }
 
-void parse_welcome_fields( const std::string &msg, bool apply_seed_now )
+void parse_welcome_fields( ccb::sim::WorldRuntime *rt, const std::string &msg,
+                           bool apply_seed_now )
 {
+    // STEP3-LEGACY-WRAPPER
+    world_session &session = rt != nullptr ? *rt->multiplayer_session() : mp_session();
     try {
         JsonValue jv = json_loader::from_string( msg );
+        if( rt != nullptr ) {
+            jv.bind_world( rt );
+        }
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
-        mp_session().admission.client_host_north_america_world = jo.get_bool( "north_america_world",
+        session.admission.client_host_north_america_world = jo.get_bool( "north_america_world",
             false );
         const std::string wn = jo.get_string( "world", "" );
         if( !wn.empty() && wn != "default" ) {
-            mp_session().admission.client_host_world_name = wn;
+            session.admission.client_host_world_name = wn;
             mp_log( "[cdda-mp] welcome: host world='" + wn + "'" );
         }
         const std::string hn = jo.get_string( "host_name", "" );
         if( !hn.empty() ) {
-            mp_set_client_host_player_name( hn );
+            session.admission.client_host_player_name = hn;
             mp_log( "[cdda-mp] welcome: host player='" + hn + "'" );
         }
         // The host's OMT — start_game spawns the client here (host's area)
@@ -141,9 +148,9 @@ void parse_welcome_fields( const std::string &msg, bool apply_seed_now )
         if( jo.has_array( "host_omt" ) ) {
             JsonArray ho = jo.get_array( "host_omt" );
             if( ho.size() >= 3 ) {
-                mp_session().admission.client_host_spawn_omt = tripoint_abs_omt(
+                session.admission.client_host_spawn_omt = tripoint_abs_omt(
                         ho.get_int( 0 ), ho.get_int( 1 ), ho.get_int( 2 ) );
-                mp_log( "[cdda-mp] welcome: host_omt=" + mp_session().admission.client_host_spawn_omt.to_string() );
+                mp_log( "[cdda-mp] welcome: host_omt=" + session.admission.client_host_spawn_omt.to_string() );
             }
         }
     } catch( const JsonError & ) {}
@@ -151,57 +158,67 @@ void parse_welcome_fields( const std::string &msg, bool apply_seed_now )
     if( spos != std::string::npos ) {
         // Seed is an unsigned int serialized as a bare JSON number.
         const unsigned long parsed = std::strtoul( msg.c_str() + spos + 7, nullptr, 10 );
-        mp_session().admission.client_host_seed = static_cast<unsigned int>( parsed );
+        session.admission.client_host_seed = static_cast<unsigned int>( parsed );
+        const unsigned int local_seed = rt != nullptr ? ccb::domains::game::get_seed( *rt ) : 0;
         mp_log( "[cdda-mp] SEED: welcome " + std::string( apply_seed_now ? "received" : "stored" ) +
-                " host seed " + std::to_string( mp_session().admission.client_host_seed ) + " (local was " +
-                std::to_string( g->get_seed() ) + ")" );
-        if( apply_seed_now ) {
-            mp_client_apply_host_seed();
+                " host seed " + std::to_string( session.admission.client_host_seed ) + " (local was " +
+                std::to_string( local_seed ) + ")" );
+        if( apply_seed_now && rt != nullptr ) {
+            mp_client_apply_host_seed( *rt );
         }
     } else {
         mp_log( "[cdda-mp] SEED: welcome had no seed field" );
     }
 }
 
-void mp_start_pending_host()
+void mp_start_pending_host( ccb::sim::WorldRuntime &rt )
 {
-    auto &pending = mp_session().pending_host_start;
+    world_session &session = *rt.multiplayer_session();
+    auto &pending = session.pending_host_start;
     if( !pending ) {
         return;
     }
     const cata_mp::world_session::host_start_request request = std::move( *pending );
     pending.reset();
     try {
-        WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+        WORLD *cur = rt.current_world();
         if( cur == nullptr ) {
             throw std::runtime_error( "No active world" );
         }
         WORLD &world = *cur;
-        const avatar &u = g->runtime().u();
+        const avatar &u = rt.u();
         const tripoint_abs_omt location = u.pos_abs_omt();
-        mp_session().host_info = {
-            world.world_name, u.identity().name, g->get_seed(),
+        session.host_info = {
+            world.world_name, u.identity().name, ccb::domains::game::get_seed( rt ),
             std::array<int, 3>{ location.x(), location.y(), location.z() }, world.identity(),
-                    g->sim_world().north_america_world
+                    rt.sim_world()->north_america_world
         };
     } catch( const std::exception &error ) {
-        ccb::sim::messages::push( mp_session().world(),  m_bad, _( "Unable to start multiplayer host: %s" ),
+        ccb::sim::messages::push( &rt, m_bad, _( "Unable to start multiplayer host: %s" ),
                                   error.what() );
-        set_host_mode( false );
+        set_host_mode( session, false );
         return;
     }
-    if( !mp_session().hosting.start( request.port, request.password, request.version,
-                                     mp_session().host_info, request.room_players ) ) {
-        mp_log( "[ccb-mp] HOST-START failed: " + mp_session().hosting.error() );
-        ccb::sim::messages::push( mp_session().world(),  m_bad, _( "Unable to start multiplayer host: %s" ),
-                                  mp_session().hosting.error() );
-        set_host_mode( false );
+    if( !session.hosting.start( request.port, request.password, request.version,
+                                session.host_info, request.room_players ) ) {
+        mp_log( "[ccb-mp] HOST-START failed: " + session.hosting.error() );
+        ccb::sim::messages::push( &rt, m_bad, _( "Unable to start multiplayer host: %s" ),
+                                  session.hosting.error() );
+        set_host_mode( session, false );
     }
 }
 
-void mp_clear_pending_host_start()
+// STEP3-LEGACY-WRAPPER
+void mp_start_pending_host()
 {
-    mp_session().pending_host_start.reset();
+    if( g != nullptr ) {
+        mp_start_pending_host( g->runtime() );
+    }
+}
+
+void mp_clear_pending_host_start( world_session &session )
+{
+    session.pending_host_start.reset();
 }
 } // namespace ccb::internal::mp_split
 
@@ -209,72 +226,100 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void mp_capture_host_omt( const tripoint_abs_omt &p )
+void mp_capture_host_omt( world_session &session, const tripoint_abs_omt &p )
 {
-    mp_session().host_info.host_omt = std::array<int, 3> { p.x(), p.y(), p.z() };
+    session.host_info.host_omt = std::array<int, 3> { p.x(), p.y(), p.z() };
 }
 
+// STEP3-LEGACY-WRAPPER
+void mp_capture_host_omt( const tripoint_abs_omt &p )
+{
+    mp_capture_host_omt( mp_session(), p );
+}
+
+// STEP3-LEGACY-WRAPPER
 bool mp_host_omt_valid()
 {
     return mp_session().host_info.host_omt.has_value();
 }
 
+// STEP3-LEGACY-WRAPPER
 tripoint_abs_omt mp_host_omt()
 {
     const auto position = mp_session().host_info.host_omt.value_or( std::array<int, 3> {} );
     return tripoint_abs_omt( position[0], position[1], position[2] );
 }
 
-tripoint_abs_omt mp_client_spawn_omt()
+tripoint_abs_omt mp_client_spawn_omt( const world_session &session )
 {
-    return mp_session().admission.client_host_spawn_omt;
+    return session.admission.client_host_spawn_omt;
 }
 
+// STEP3-LEGACY-WRAPPER
 unsigned int mp_host_world_seed()
 {
     return mp_session().host_info.seed;
 }
 
-void mp_set_host_world_name( const std::string &name )
+void mp_set_host_world_name( world_session &session, const std::string &name )
 {
-    mp_session().host_info.world_name = name;
+    session.host_info.world_name = name;
 }
 
+// STEP3-LEGACY-WRAPPER
+void mp_set_host_world_name( const std::string &name )
+{
+    mp_set_host_world_name( mp_session(), name );
+}
+
+// STEP3-LEGACY-WRAPPER
 std::string mp_get_host_world_name()
 {
     return mp_session().host_info.world_name;
 }
 
+// STEP3-LEGACY-WRAPPER
 std::string mp_client_host_world_name()
 {
     return mp_session().admission.client_host_world_name;
 }
 
+// STEP3-LEGACY-WRAPPER
 void mp_set_client_host_world_name( const std::string &name )
 {
     mp_session().admission.client_host_world_name = name;
 }
 
-void mp_set_host_player_name( const std::string &name )
+void mp_set_host_player_name( world_session &session, const std::string &name )
 {
-    mp_session().host_info.player_name = name;
+    session.host_info.player_name = name;
 }
 
+// STEP3-LEGACY-WRAPPER
+void mp_set_host_player_name( const std::string &name )
+{
+    mp_set_host_player_name( mp_session(), name );
+}
+
+// STEP3-LEGACY-WRAPPER
 std::string mp_get_host_player_name()
 {
     return mp_session().host_info.player_name;
 }
 
+// STEP3-LEGACY-WRAPPER
 std::string mp_client_host_player_name()
 {
     return mp_session().admission.client_host_player_name;
 }
 
+// STEP3-LEGACY-WRAPPER
 void mp_set_client_host_player_name( const std::string &name )
 {
     mp_session().admission.client_host_player_name = name;
 }
 
+// STEP3-LEGACY-WRAPPER
 void mp_store_pending_welcome( const std::string &msg )
 {
     // Validate before replacing a previous admission or replication state.
@@ -289,7 +334,7 @@ void mp_store_pending_welcome( const std::string &msg )
     mp_session().admission = {};
     mp_session().admission.host_world = host_world;
     mp_session().admission.pending_welcome = msg;
-    parse_welcome_fields( msg, /*apply_seed_now=*/false );
+    parse_welcome_fields( nullptr, msg, /*apply_seed_now=*/false );
 }
 
 // Client: called from game::start_game() right after seed = rng_bits() and
@@ -297,21 +342,24 @@ void mp_store_pending_welcome( const std::string &msg )
 // the client's base terrain matches the host's. The spawn OMT was already set by
 // mp_store_pending_welcome() (read via mp_client_spawn_omt()). No-op on the host
 // or when no welcome has been stashed.
-void mp_client_prepare_spawn()
+void mp_client_prepare_spawn( ccb::sim::WorldRuntime &rt )
 {
-    if( !is_client_mode() || mp_session().admission.pending_welcome.empty() ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_client_mode( session ) || session.admission.pending_welcome.empty() ) {
         return;
     }
-    mp_client_apply_host_seed();
-    g->sim_world().north_america_world = mp_session().admission.client_host_north_america_world;
+    mp_client_apply_host_seed( rt );
+    rt.sim_world()->north_america_world = session.admission.client_host_north_america_world;
 }
 
+// STEP3-LEGACY-WRAPPER
 bool mp_request_host_session( uint16_t port, const std::string &password,
                               const std::string &version )
 {
     return mp_request_host_session( port, password, version, default_room_players );
 }
 
+// STEP3-LEGACY-WRAPPER
 bool mp_request_host_session( uint16_t port, const std::string &password,
                               const std::string &version, int room_players )
 {
@@ -326,11 +374,13 @@ bool mp_request_host_session( uint16_t port, const std::string &password,
     return true;
 }
 
+// STEP3-LEGACY-WRAPPER
 bool mp_menu_start_host_session()
 {
     return mp_request_host_session( 8080, "", getVersionString() );
 }
 
+// STEP3-LEGACY-WRAPPER
 void mp_menu_cancel_host()
 {
     mp_session().pending_host_start.reset();
@@ -338,27 +388,35 @@ void mp_menu_cancel_host()
     set_host_mode( false );
 }
 
-bool mp_close_host_session()
+bool mp_close_host_session( ccb::sim::WorldRuntime &rt )
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
-    if( !is_host_mode() || is_client_mode() || is_server_mode() || g->sim_world().uquit != QUIT_NO ||
-        cur == nullptr || !g->save() ) {
+    world_session &session = *rt.multiplayer_session();
+    WORLD *cur = rt.current_world();
+    if( !is_host_mode( session ) || is_client_mode( session ) || is_server_mode( session ) ||
+        rt.sim_world()->uquit != QUIT_NO || cur == nullptr || !ccb::domains::game::save( rt ) ) {
         return false;
     }
 
     // Save with the actors still bound. If any save step fails, they retain
     // control and the owner can retry without discarding unsaved progress.
-    mp_notify_session_ending();
-    for( auto it = mp_session().remote_players.begin(); it != mp_session().remote_players.end(); ) {
+    mp_notify_session_ending( session );
+    for( auto it = session.remote_players.begin(); it != session.remote_players.end(); ) {
         remote_player_session &guest = *it++->second;
-        release_remote_player( guest );
+        release_remote_player( rt, guest );
     }
-    mp_on_world_exit();
-    g->unload_creatures_outside_resident_maps();
+    mp_on_world_exit( rt );
+    ccb::domains::game::unload_creatures_outside_resident_maps( rt );
     ccb::sim::session::invalidate_main_ui();
     return true;
 }
 
+// STEP3-LEGACY-WRAPPER
+bool mp_close_host_session()
+{
+    return g != nullptr && mp_close_host_session( g->runtime() );
+}
+
+// STEP3-LEGACY-WRAPPER
 std::string mp_game_report_section()
 {
     std::string s;
@@ -389,6 +447,7 @@ std::string mp_game_report_section()
     return s;
 }
 
+// STEP3-LEGACY-WRAPPER
 WORLD *mp_ensure_client_scratch_world()
 {
     // Leading underscore is rejected by worldfactory's lexical validity
@@ -397,6 +456,7 @@ WORLD *mp_ensure_client_scratch_world()
     // the host.  Named to make it obvious in the world menu that it's internal
     // and must not be hand-selected.  (ASCII only — this becomes a directory.)
     static const std::string SCRATCH_NAME = "Co-op (auto) - DO NOT SELECT";
+    // STEP3-LEGACY-WRAPPER
     worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
     if( wf == nullptr ) {
         return nullptr;
@@ -414,6 +474,7 @@ WORLD *mp_ensure_client_scratch_world()
     return neww;
 }
 
+// STEP3-LEGACY-WRAPPER
 bool mp_world_coop_block( const std::string &worldname,
                           std::vector<std::string> &block_reasons,
                           std::vector<std::string> &warn_reasons )
@@ -464,10 +525,12 @@ bool mp_world_coop_block( const std::string &worldname,
     return !block_reasons.empty();
 }
 
-mp_world_marker mp_world_marker_load( const std::string &worldname )
+} // namespace cata_mp
+
+static mp_world_marker mp_world_marker_load( const worldfactory *wf, const std::string &worldname )
 {
     mp_world_marker m;
-    const cata_path path = mp_world_marker_path( worldname );
+    const cata_path path = mp_world_marker_path( wf, worldname );
     if( path.get_unrelative_path().empty() ) {
         return m;
     }
@@ -480,10 +543,11 @@ mp_world_marker mp_world_marker_load( const std::string &worldname )
     return m;
 }
 
-bool mp_world_has_history( const std::string &worldname )
+namespace ccb::internal::mp_split
 {
-    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    WORLD *w = wf != nullptr ? wf->get_world( worldname ) : nullptr;
+bool mp_world_has_history( const worldfactory *wf, const std::string &worldname )
+{
+    WORLD *w = wf != nullptr ? const_cast<worldfactory *>( wf )->get_world( worldname ) : nullptr;
     if( !w ) {
         return false;
     }
@@ -501,13 +565,27 @@ bool mp_world_has_history( const std::string &worldname )
             "mp_player_", folder, false, false );
     return !players.empty() || !get_files_from_path( "mp_actor_", folder, false, false ).empty();
 }
+} // namespace ccb::internal::mp_split
 
+namespace cata_mp
+{
+using namespace ccb::internal::mp_split;
+
+// STEP3-LEGACY-WRAPPER
+bool mp_world_has_history( const std::string &worldname )
+{
+    const worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    return ccb::internal::mp_split::mp_world_has_history( wf, worldname );
+}
+
+// STEP3-LEGACY-WRAPPER
 std::string mp_world_marker_badge( const std::string &worldname )
 {
-    if( !mp_world_has_history( worldname ) ) {
+    const worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
+    if( !ccb::internal::mp_split::mp_world_has_history( wf, worldname ) ) {
         return std::string();
     }
-    const mp_world_marker m = mp_world_marker_load( worldname );
+    const mp_world_marker m = mp_world_marker_load( wf, worldname );
     std::string body = "co-op";
     if( !m.last_role.empty() ) {
         body += ", " + m.last_role;
@@ -515,12 +593,13 @@ std::string mp_world_marker_badge( const std::string &worldname )
     return "  (" + body + ")";
 }
 
-void mp_world_marker_update()
+void mp_world_marker_update( ccb::sim::WorldRuntime &rt )
 {
-    if( !is_host_mode() && !is_client_mode() ) {
+    world_session &session = *rt.multiplayer_session();
+    if( !is_host_mode( session ) && !is_client_mode( session ) ) {
         return;
     }
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    WORLD *cur = rt.current_world();
     if( cur == nullptr ) {
         return;
     }
@@ -529,10 +608,10 @@ void mp_world_marker_update()
         return;
     }
     // One write per loaded-world lifetime, including reloading the same world.
-    if( mp_session().last_marked_world == worldname ) {
+    if( session.last_marked_world == worldname ) {
         return;
     }
-    mp_session().last_marked_world = worldname;
+    session.last_marked_world = worldname;
 
     // Local-time string is fine; mp_world.json is human-readable, not parsed
     // for arithmetic.
@@ -542,14 +621,23 @@ void mp_world_marker_update()
                            std::localtime( &now ) );
     const std::string now_iso( buf );
 
-    mp_world_marker m = mp_world_marker_load( worldname );
+    const worldfactory *wf = rt.worlds();
+    mp_world_marker m = mp_world_marker_load( wf, worldname );
     if( m.first_seen_iso.empty() ) {
         m.first_seen_iso = now_iso;
     }
     m.last_seen_iso = now_iso;
-    m.last_role = is_host_mode() ? "host" : "client";
-    mp_world_marker_save( worldname, m );
+    m.last_role = is_host_mode( session ) ? "host" : "client";
+    mp_world_marker_save( wf, worldname, m );
     mp_log( "[cdda-mp] world-marker: wrote " + worldname + " as " + m.last_role );
+}
+
+// STEP3-LEGACY-WRAPPER
+void mp_world_marker_update()
+{
+    if( g != nullptr ) {
+        mp_world_marker_update( g->runtime() );
+    }
 }
 
 std::vector<mp_recent_host> mp_recent_hosts_load()
@@ -615,6 +703,7 @@ void mp_recent_hosts_remember( const std::string &host, uint16_t port,
     mp_recent_hosts_save( list );
 }
 
+// STEP3-LEGACY-WRAPPER
 std::string mp_menu_coop_status_text()
 {
     if( is_host_mode() ) {

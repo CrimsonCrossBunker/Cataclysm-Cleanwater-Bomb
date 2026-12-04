@@ -29,6 +29,7 @@ class aim_activity_actor : public activity_actor
         item_location reload_loc;
         bool shifting_view = false;
         tripoint_rel_ms initial_view_offset;
+        bool initial_view_offset_captured = false;
         /** Target UI requested to abort aiming */
         bool aborted = false;
         /** if true abort if no targets are available when re-entering aiming ui after shooting */
@@ -46,7 +47,7 @@ class aim_activity_actor : public activity_actor
          */
         std::vector<weak_ptr_fast<Creature>> acceptable_losses; // NOLINT(cata-serialize)
 
-        aim_activity_actor();
+        aim_activity_actor() = default;
 
         /** Aiming wielded gun */
         static aim_activity_actor use_wielded( bool sweeping = false );
@@ -78,7 +79,7 @@ class aim_activity_actor : public activity_actor
         void serialize( JsonOut &jsout ) const override;
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 
-        item_location get_weapon();
+        item_location get_weapon(); // WAVE2-CROSS-SHARD
         item_location get_weapon( Character &who );
         unsigned int bionic_source() const {
             return bionic_uid;
@@ -86,10 +87,10 @@ class aim_activity_actor : public activity_actor
         void update_bionic_weapon( unsigned int uid, const item &weapon );
         bool resolve_aim_weapon( Character &who, item_location &out ) override;
         bool apply_bionic_weapon_preview( unsigned int uid, const item &preview ) override;
-        void restore_view() const;
+        void restore_view( Character &who ) const;
         // Load/unload a RELOAD_AND_SHOOT weapon
-        bool load_RAS_weapon();
-        void unload_RAS_weapon();
+        bool load_RAS_weapon( Character &you );
+        void unload_RAS_weapon( Character &you );
 };
 
 class autodrive_activity_actor : public activity_actor

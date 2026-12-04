@@ -41,10 +41,10 @@ namespace
 template<typename T>
 map &target_map( const T &obj )
 {
-    if( obj.world() != nullptr && obj.world()->active_map_context() != nullptr ) {
-        return obj.world()->current_map();
+    if( obj.world() == nullptr ) {
+        throw std::logic_error( "Object has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return obj.world()->current_map();
 }
 } // namespace
 
@@ -81,9 +81,9 @@ void fill_liquid_activity_actor::set_source( const vehicle &veh, const int part_
     liquid_serialized = ::serialize( liquid );
 }
 
-void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const item &liquid )
+void fill_liquid_activity_actor::set_source( map &here, const tripoint_bub_ms &pos,
+        const item &liquid )
 {
-    map &here = g->runtime().current_map();
     const map_stack stack = here.i_at( pos );
     // Need to store the index of the item on the ground, or detect finite/infinite map source.
     const auto iter = std::find_if( stack.begin(), stack.end(), [&]( const item & i ) {
@@ -105,6 +105,11 @@ void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const i
     liquid_serialized = ::serialize( liquid );
 }
 
+void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const item &liquid ) // WAVE2-CROSS-SHARD
+{
+    set_source( g->runtime().current_map(), pos, liquid ); // WAVE2-CROSS-SHARD
+}
+
 void fill_liquid_activity_actor::set_target( const vpart_reference &vp )
 {
     map &here = target_map( vp.vehicle() );
@@ -124,13 +129,18 @@ void fill_liquid_activity_actor::set_target( const item_location &container_item
     target_container = container_item;
 }
 
-void fill_liquid_activity_actor::set_target( const tripoint_bub_ms &pos )
+void fill_liquid_activity_actor::set_target( const map &here, const tripoint_bub_ms &pos )
 {
     target_type = liquid_target_type::MAP;
-    target_pos = g->runtime().current_map().get_abs( pos );
+    target_pos = here.get_abs( pos );
     target_part_index = -1;
     has_target_container = false;
     target_container = item_location();
+}
+
+void fill_liquid_activity_actor::set_target( const tripoint_bub_ms &pos ) // WAVE2-CROSS-SHARD
+{
+    set_target( g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
 }
 
 namespace
@@ -182,8 +192,8 @@ bool gather_liquid_source( map &here, player_activity &act, liquid_source_type s
             src.liquid = *src.on_ground;
             break;
         case liquid_source_type::MONSTER: {
-            Creature *c = ( *( here.world() != nullptr ? *here.world() :
-                               g->runtime() ).creatures() ).creature_at( src_bub );
+            Creature *c = ( here.world() != nullptr && here.world()->creatures() != nullptr ) ?
+                          here.world()->creatures()->creature_at( src_bub ) : nullptr;
             src.source_mon = dynamic_cast<monster *>( c );
             if( src.source_mon == nullptr ) {
                 debugmsg( "could not find source creature for liquid transfer" );
@@ -233,8 +243,8 @@ bool transfer_liquid_to_target( map &here, player_activity &act, Character &who,
             ccb::domains::character::pour_into( who, target_container, liquid, true, true );
             break;
         case liquid_target_type::MAP:
-            if( iexamine::has_keg( here.get_bub( target_pos ) ) ) {
-                iexamine::pour_into_keg( here.get_bub( target_pos ), liquid, false );
+            if( iexamine::has_keg( here, here.get_bub( target_pos ) ) ) {
+                iexamine::pour_into_keg( here, here.get_bub( target_pos ), liquid, false );
             } else if( finite_water::can_pour_into( target_pos ) ) {
                 finite_water::pour_into_finite_water( target_pos, liquid );
             } else {
@@ -303,7 +313,7 @@ void consume_liquid_source( map &here, player_activity &act, liquid_source_type 
                     if( here.i_at( src_bub ).empty() && f == furn_f_compost_full ) {
                         here.furn_set( src_bub, furn_f_compost_empty );
                     }
-                } else if( iexamine::has_keg( src_bub ) ) {
+                } else if( iexamine::has_keg( here, src_bub ) ) {
                     ccb::sim::messages::push( here.world(),  _( "You squeeze the last drops of %1$s from the %2$s." ),
                              src.liquid.type_name( 1 ), here.furnname( src_bub ) );
                 }
@@ -354,10 +364,11 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
         src.liquid.charges = std::min( charges_per_second, src.liquid.charges );
         const int original_charges = src.liquid.charges;
         if( ccb::domains::items::has_temperature( src.liquid ) &&
-            units::to_joule_per_gram( src.liquid.specific_energy ) < 0 ) {
+            units::to_joule_per_gram( src.liquid.specific_energy ) < 0 &&
+            who.world() != nullptr && who.world()->weather() != nullptr ) {
             ccb::domains::items::set_item_temperature( src.liquid,
-                    std::max( ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).get_temperature(
-                                  who.pos_bub() ), temperatures::cold ) );
+                    std::max( who.world()->weather()->get_temperature( who.pos_bub() ),
+                              temperatures::cold ) );
         }
 
         const vehicle *target_veh = nullptr;

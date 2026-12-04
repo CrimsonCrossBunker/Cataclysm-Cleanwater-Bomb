@@ -10,7 +10,8 @@
 #include "game.h"
 using namespace ccb::internal::item_sub_split;
 
-std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self )
+std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self,
+        const ccb::sim::WorldRuntime *world )
 {
     std::string display = _( "<bold>Compatible magazines</bold>:" );
 
@@ -21,7 +22,7 @@ std::string ccb::domains::items::print_compatible_mags_or_flags( const item &ite
         std::string mag_names;
 
         // if variants are on…
-        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        if( options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                                                "SHOW_GUN_VARIANTS" ) ) {
             for( const itype_id &i : mag_compatible ) {
                 const std::set<std::string> all_variant_names = i->all_variant_names();
@@ -210,11 +211,12 @@ void append_gun_damage_and_range_info( const item *mod, const item *loaded_mod,
 
 void append_gun_handling_info( const item *mod, const item *loaded_mod, const item &tmp,
                                const Skill &skill, avatar &player_character,
-                               std::vector<iteminfo> &info, const iteminfo_query *parts )
+                               std::vector<iteminfo> &info, const iteminfo_query *parts,
+                               const ccb::sim::WorldRuntime *world )
 {
-    double gun_dispersion = ccb::domains::items::gun_dispersion( *( mod ), false, false ) / 100.0;
+    double gun_dispersion = ccb::domains::items::gun_dispersion( *( mod ), world, false, false ) / 100.0;
     if( ccb::domains::items::ammo_required( *( mod ) ) ) {
-        gun_dispersion = ccb::domains::items::gun_dispersion( *( loaded_mod ), true, false ) / 100.0;
+        gun_dispersion = ccb::domains::items::gun_dispersion( *( loaded_mod ), world, true, false ) / 100.0;
     }
     if( parts->test( iteminfo_parts::GUN_DISPERSION ) ) {
         info.emplace_back( "GUN", _( "Dispersion: " ), _( "<num> MOA" ),
@@ -428,7 +430,8 @@ void append_gun_ammo_usage_info( const item *mod, std::vector<iteminfo> &info,
 
 void append_gun_modes_and_mods_info( const item &item_self, const item *mod, const item *loaded_mod,
                                      const islot_gun &gun, avatar &player_character,
-                                     std::vector<iteminfo> &info, const iteminfo_query *parts )
+                                     std::vector<iteminfo> &info, const iteminfo_query *parts,
+                                     const ccb::sim::WorldRuntime *world )
 {
     if( parts->test( iteminfo_parts::GUN_AIMING_STATS ) ) {
         insert_separation_line( info );
@@ -464,7 +467,8 @@ void append_gun_modes_and_mods_info( const item &item_self, const item *mod, con
         parts->test( iteminfo_parts::GUN_ALLOWED_MAGAZINES ) ) {
         insert_separation_line( info );
         if( ccb::domains::items::uses_magazine( item_self ) ) {
-            info.emplace_back( "DESCRIPTION", ccb::domains::items::print_compatible_mags_or_flags( item_self ) );
+            info.emplace_back( "DESCRIPTION",
+                               ccb::domains::items::print_compatible_mags_or_flags( item_self, world ) );
         }
     }
     if( !gun.valid_mod_locations.empty() && parts->test( iteminfo_parts::DESCRIPTION_GUN_MODS ) ) {
@@ -636,8 +640,19 @@ void append_gunmod_compatibility_info( const islot_gunmod &mod, std::vector<item
 } // namespace
 
 void ccb::domains::items::gun_info( const item &item_self, const item *mod, std::vector<iteminfo> &info,
-                                    const iteminfo_query *parts, int /* batch */, bool /* debug */ )
+                                    const iteminfo_query *parts, int batch, bool debug )
 {
+    ccb::domains::items::gun_info( item_self, mod, info, parts, batch, debug,
+                                   g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::gun_info( const item &item_self, const item *mod, std::vector<iteminfo> &info,
+                                    const iteminfo_query *parts, int /* batch */, bool /* debug */,
+                                    const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return;
+    }
     const islot_gun &gun = *mod->type->gun;
     const Skill &skill = *ccb::domains::items::gun_skill( *( mod ) );
     const item *loaded_mod = mod;
@@ -646,12 +661,12 @@ void ccb::domains::items::gun_info( const item &item_self, const item *mod, std:
     if( !resolve_gun_info_ammo( item_self, mod, info, parts, tmp, loaded_mod, curammo ) ) {
         return;
     }
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = world->u();
     append_gun_damage_and_range_info( mod, loaded_mod, gun, curammo, player_character, info, parts );
-    append_gun_handling_info( mod, loaded_mod, tmp, skill, player_character, info, parts );
+    append_gun_handling_info( mod, loaded_mod, tmp, skill, player_character, info, parts, world );
     append_gun_magazine_capacity_info( item_self, mod, info, parts );
     append_gun_ammo_usage_info( mod, info, parts );
-    append_gun_modes_and_mods_info( item_self, mod, loaded_mod, gun, player_character, info, parts );
+    append_gun_modes_and_mods_info( item_self, mod, loaded_mod, gun, player_character, info, parts, world );
 }
 
 void ccb::domains::items::gunmod_info( const item &item_self, std::vector<iteminfo> &info,

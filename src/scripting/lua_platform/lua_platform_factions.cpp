@@ -23,10 +23,11 @@
 #include <utility>
 #include <vector>
 
+#include "character.h"
 #include "faction.h"
-#include "game.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
+#include "sim/world/world_runtime.h"
 
 #include "scripting/lua_platform/factions/factions_internal.h"
 
@@ -92,19 +93,21 @@ policy_update read_policy_update(
 }
 
 sol::table set_faction_policy(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::table &requested )
 {
     const policy_update update =
         read_policy_update( requested );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -206,7 +209,9 @@ relationship_updates read_relationship_updates(
 }
 
 sol::table set_faction_relationship(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const script_game_id &target,
     const sol::table &requested )
 {
@@ -214,13 +219,13 @@ sol::table set_faction_relationship(
     const relationship_updates updates =
         read_relationship_updates( requested );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -228,7 +233,7 @@ sol::table set_faction_relationship(
             "The requested faction does not exist"
         } );
     }
-    if( resolve_faction( target ) == nullptr ) {
+    if( resolve_faction( world, target ) == nullptr ) {
         return make_game_error_result(
         state, {
             "target_not_found",
@@ -284,7 +289,9 @@ sol::table character_faction(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const world =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( world == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
@@ -316,19 +323,19 @@ void install_faction_api(
     sol::table factions = lua.create_table();
     factions.set_function(
         "list",
-        [require_read]( sol::this_state lua_state,
+        [current_runtime_generation, require_read]( sol::this_state lua_state,
     const sol::optional<sol::table> &options ) {
         require_read();
         return list_factions(
-                   lua_state, options );
+                   lua_state, current_runtime_generation().world_runtime(), options );
     } );
     factions.set_function(
         "get",
-        [require_read]( sol::this_state lua_state,
+        [current_runtime_generation, require_read]( sol::this_state lua_state,
     const script_game_id & id ) {
         require_read();
         return get_faction(
-                   lua_state, id );
+                   lua_state, current_runtime_generation().world_runtime(), id );
     } );
     factions.set_function(
         "for_character",
@@ -342,107 +349,112 @@ void install_faction_api(
     } );
     factions.set_function(
         "members",
-        [require_read]( sol::this_state lua_state,
-                        const script_game_id & id,
+        [current_runtime_generation, require_read]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::optional<sol::table> &options ) {
         require_read();
         return faction_members(
-                   lua_state, id, options );
+                   lua_state, current_runtime_generation().world_runtime(), id, options );
     } );
     factions.set_function(
         "relationships",
-        [require_read]( sol::this_state lua_state,
-                        const script_game_id & id,
+        [current_runtime_generation, require_read]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::optional<sol::table> &options ) {
         require_read();
         return faction_relationships(
-                   lua_state, id, options );
+                   lua_state, current_runtime_generation().world_runtime(), id, options );
     } );
     factions.set_function(
         "relationship",
-        [require_read]( sol::this_state lua_state,
-                        const script_game_id & id,
+        [current_runtime_generation, require_read]( sol::this_state lua_state,
+                const script_game_id & id,
     const script_game_id & target ) {
         require_read();
         return faction_relationship(
-                   lua_state, id, target );
+                   lua_state, current_runtime_generation().world_runtime(), id, target );
     } );
     factions.set_function(
         "food",
-        [require_read]( sol::this_state lua_state,
-                        const script_game_id & id,
+        [current_runtime_generation, require_read]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::optional<sol::table> &options ) {
         require_read();
         return faction_food(
-                   lua_state, id, options );
+                   lua_state, current_runtime_generation().world_runtime(), id, options );
     } );
     factions.set_function(
         "rename",
-        [require_write]( sol::this_state lua_state,
-                         const script_game_id & id,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
+                const script_game_id & id,
     const std::string & name ) {
         require_write();
         return rename_faction(
-                   lua_state, id, name );
+                   lua_state, current_runtime_generation().world_runtime(), id, name );
     } );
     factions.set_function(
         "set_known",
-        [require_write]( sol::this_state lua_state,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
     const script_game_id & id, const bool known ) {
         require_write();
         return set_faction_known(
-                   lua_state, id, known );
+                   lua_state, current_runtime_generation().world_runtime(), id, known );
     } );
     factions.set_function(
         "modify_reputation",
-        [require_write]( sol::this_state lua_state,
-                         const script_game_id & id,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::table & deltas ) {
         require_write();
-        return update_faction_reputation( lua_state, id, deltas, reputation_operation::modify );
+        return update_faction_reputation(
+                   lua_state, current_runtime_generation().world_runtime(), id,
+                   deltas, reputation_operation::modify );
     } );
     factions.set_function(
         "set_reputation",
-        [require_write]( sol::this_state lua_state, const script_game_id & id,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::table & values ) {
         require_write();
-        return update_faction_reputation( lua_state, id, values, reputation_operation::set );
+        return update_faction_reputation(
+                   lua_state, current_runtime_generation().world_runtime(), id,
+                   values, reputation_operation::set );
     } );
     factions.set_function(
         "modify_resources",
-        [require_write]( sol::this_state lua_state,
-                         const script_game_id & id,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::table & deltas ) {
         require_write();
         return modify_faction_resources(
-                   lua_state, id, deltas );
+                   lua_state, current_runtime_generation().world_runtime(), id, deltas );
     } );
     factions.set_function(
         "modify_food",
-        [require_write]( sol::this_state lua_state,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
     const script_game_id & id, const int kcal ) {
         require_write();
         return modify_faction_food(
-                   lua_state, id, kcal );
+                   lua_state, current_runtime_generation().world_runtime(), id, kcal );
     } );
     factions.set_function(
         "set_policy",
-        [require_write]( sol::this_state lua_state,
-                         const script_game_id & id,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
+                const script_game_id & id,
     const sol::table & options ) {
         require_write();
         return set_faction_policy(
-                   lua_state, id, options );
+                   lua_state, current_runtime_generation().world_runtime(), id, options );
     } );
     factions.set_function(
         "set_relationship",
-        [require_write]( sol::this_state lua_state,
-                         const script_game_id & id,
-                         const script_game_id & target,
+        [current_runtime_generation, require_write]( sol::this_state lua_state,
+                const script_game_id & id,
+                const script_game_id & target,
     const sol::table & options ) {
         require_write();
         return set_faction_relationship(
-                   lua_state, id, target, options );
+                   lua_state, current_runtime_generation().world_runtime(), id, target, options );
     } );
     services["factions"] = std::move( factions );
 }

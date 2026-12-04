@@ -1,6 +1,6 @@
 #include "bionics.h"
+#include "domains/game/world_ops.h"
 #include "domains/systems/systems_internal.h"
-#include "game.h"
 
 #include "radio_car_control.h"
 #include <flat_set.h>
@@ -242,13 +242,14 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
                                      const std::vector<item *> &connected_solar,
                                      units::energy &energy_gain )
 {
+    ccb::sim::WorldRuntime *const world = ch.world();
     const bool solar_powered = ( !current_bio.id->fuel_opts.empty() &&
                                  current_bio.id->fuel_opts.front() == fuel_type_sun_light ) ||
                                !connected_solar.empty();
-    if( energy_gain == 0_J && solar_powered && !g->is_sheltered( ch.pos_bub() ) ) {
-        const weather_type_id &wtype = current_weather( *( ch.world() != nullptr &&
-                                       ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ), ch.pos_abs() );
-        float intensity = incident_sun_irradiance( wtype, calendar::now( ch.world() ) ); // W/m2
+    if( energy_gain == 0_J && solar_powered && world != nullptr && world->weather() != nullptr &&
+        !ccb::domains::game::is_sheltered( *world, &here, ch.pos_bub() ) ) {
+        const weather_type_id &wtype = current_weather( *world->weather(), ch.pos_abs() );
+        float intensity = incident_sun_irradiance( wtype, calendar::now( world ) ); // W/m2
         if( !connected_solar.empty() ) {
             intensity *= connected_solar.front()->type->solar_efficiency;
         }
@@ -270,19 +271,18 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
 
     const bool wind_powered = !current_bio.id->fuel_opts.empty() &&
                               current_bio.id->fuel_opts.front() == fuel_type_wind;
-    if( energy_gain == 0_J && wind_powered ) {
+    if( energy_gain == 0_J && wind_powered && world != nullptr && world->weather() != nullptr &&
+        world->overmaps() != nullptr ) {
         int vehwindspeed = 0;
         const optional_vpart_position vp = here.veh_at( ch.pos_bub() );
         if( vp ) {
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
         }
-        weather_manager &weather = ( *( ch.world() != nullptr &&
-                                        ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) );
-        overmapbuffer &omb = ( ch.world() && ch.world()->overmaps() ) ? *ch.world()->overmaps() :
-                             *g->runtime().overmaps();
+        weather_manager &weather = *world->weather();
+        overmapbuffer &omb = *world->overmaps();
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
             omb.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
-            g->is_sheltered( ch.pos_bub() ) );
+            ccb::domains::game::is_sheltered( *world, &here, ch.pos_bub() ) );
         energy_gain = 1_kJ * windpower;
     }
     return true;
@@ -325,9 +325,10 @@ void Character::burn_fuel( bionic &bio )
     bionic &current_bio = **current_bionic;
 
     units::energy energy_gain = 0_kJ;
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = world()->current_map();
 
     if( !result.connected_vehicles.empty() ) {
         for( vehicle *veh : result.connected_vehicles ) {
@@ -356,10 +357,9 @@ void Character::burn_fuel( bionic &bio )
     if( !character_reference ) {
         return;
     }
-    map &emit_here = ( world() != nullptr &&
-                       world()->active_map_context() != nullptr ) ? world()->current_map() :
-                     g->runtime().current_map();
-    emit_here.emit_field( pos_bub(), power_generation_emission );
+    if( world() != nullptr && world()->active_map_context() != nullptr ) {
+        world()->current_map().emit_field( pos_bub(), power_generation_emission );
+    }
 }
 
 void ccb::domains::character::heat_emission( Character &char_self,  const bionic &bio, units::energy fuel_energy )
@@ -382,12 +382,10 @@ void ccb::domains::character::heat_emission( Character &char_self,  const bionic
     if( !character_reference ) {
         return;
     }
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
-    if( hotness.is_valid() ) {
+    if( hotness.is_valid() && char_self.world() != nullptr &&
+        char_self.world()->active_map_context() != nullptr ) {
         const int heat_spread = std::max( heat_prod / 10 - heat_level, 1 );
-        here.emit_field( char_self.pos_bub(), hotness, heat_spread );
+        char_self.world()->current_map().emit_field( char_self.pos_bub(), hotness, heat_spread );
     }
     for( const bodypart_id &part : occupied_body_parts ) {
         if( !character_reference ) {
@@ -516,13 +514,12 @@ void process_bionic_evaporator( Character &ch, const safe_reference<Creature> &c
         }
     }
 
-    if( calendar::once_every( ch.world(), 5_minutes ) ) {
-        const w_point weatherPoint = *( *( ch.world() != nullptr &&
-                                           ch.world()->weather() != nullptr ? ch.world()->weather() :
-                                           g->runtime().weather() ) ).weather_precise;
-        const int humidity = get_local_humidity( weatherPoint.humidity, ( *( ch.world() != nullptr &&
-            ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) ).weather_id,
-            g->is_sheltered( ch.pos_bub() ) );
+    if( calendar::once_every( ch.world(), 5_minutes ) && ch.world() != nullptr &&
+        ch.world()->weather() != nullptr ) {
+        const weather_manager &weather = *ch.world()->weather();
+        const w_point weatherPoint = *weather.weather_precise;
+        const int humidity = get_local_humidity( weatherPoint.humidity, weather.weather_id,
+            ccb::domains::game::is_sheltered( *ch.world(), ch.pos_bub() ) );
         const int water_available = std::lround( humidity * 3.0 / 100.0 );
         if( water_available == 0 ) {
             ch.add_msg_if_player( m_bad,
@@ -552,14 +549,14 @@ void process_active_bionic_effects( Character &ch, bionic &bio,
                                     const bionic_uid processed_uid, const units::energy &cost )
 {
     if( bio.id == bio_remote ) {
-        map &here = ( ch.world() != nullptr &&
-                      ch.world()->active_map_context() != nullptr ) ? ch.world()->current_map() :
-                    g->runtime().current_map();
-        if( get_remote_vehicle( ch, here ) == nullptr &&
-            !has_radio_car_control( ch, here ) ) {
-            bio.powered = false;
-            ch.add_msg_if_player( m_warning, _( "Your %s has lost connection and is turning off." ),
-                                  bio.info().name );
+        if( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) {
+            map &here = ch.world()->current_map();
+            if( get_remote_vehicle( ch, here ) == nullptr &&
+                !has_radio_car_control( ch, here ) ) {
+                bio.powered = false;
+                ch.add_msg_if_player( m_warning, _( "Your %s has lost connection and is turning off." ),
+                                      bio.info().name );
+            }
         }
     } else if( bio.id == bio_nanobots ) {
         process_bionic_nanobots( ch, character_reference, cost );
@@ -664,8 +661,7 @@ void Character::process_bionic( bionic &initial_bio )
     }
     const bionic_id processed_bionic_id = ( **before_callbacks ).id;
     const units::energy overtime_cost = ( **before_callbacks ).info().power_over_time;
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-    ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook( "on_bionic_processed", {
+    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook( "on_bionic_processed", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", processed_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( processed_uid ) },

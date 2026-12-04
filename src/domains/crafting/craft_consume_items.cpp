@@ -282,9 +282,10 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
     // Each connected body has one budget shared by all selections and passes.
     // Only these snapshots are reduced; previewing must never drain the map.
     finite_water_preview finite_sources;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return std::nullopt;
+    }
+    map &here = char_self.world()->current_map();
     for( const comp_selection < item_comp > &selection : selections ) {
         const bool by_charges = item::count_by_charges( selection.comp.type ) &&
                                 selection.comp.count > 0;
@@ -407,9 +408,11 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
 std::list < item > Character::consume_items( const comp_selection < item_comp > &is, int batch,
         const std::function < bool( const item & ) > &filter, bool select_ind, bool disable_preference )
 {
-    map &m = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-             world()->current_map() : g->runtime().current_map();
     std::list < item > ret;
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return ret;
+    }
+    map &m = world()->current_map();
 
     if( has_trait( trait_DEBUG_HS ) ) {
         return ret;

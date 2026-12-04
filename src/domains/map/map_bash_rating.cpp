@@ -7,7 +7,6 @@
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
@@ -334,8 +333,8 @@ void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, 
                 // open air above us
                 map_self.furn_set( tz, furn_str_id::NULL_ID() );
                 map_self.ter_set( tz, ter_t_open_air );
-                Creature *critter = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                         g->runtime() ).creatures() ).creature_at( tz );
+                creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+                Creature *critter = creatures != nullptr ? creatures->creature_at( tz ) : nullptr;
                 if( critter != nullptr ) {
                     ccb::domains::maps::creature_on_trap( map_self,  *critter );
                 }
@@ -368,13 +367,14 @@ void smash_item_with_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::
         const mtype_id corpse_type = ccb::domains::items::get_corpse_mon( *i )->id;
         i = map_self.i_rem( p, i );
         monster mon( corpse_type );
+        mon.bind_world( map_self.world() );
         mon.set_hp( mon.get_hp_max() * -2 );
         mon.setpos( map_self.get_abs( p ) );
         mdeath::splatter( &map_self, mon );
         return;
     }
     if( ccb::domains::items::is_salvageable( *i ) ) {
-        item_location there( map_cursor( p ), &*i );
+        item_location there( map_cursor( map_self, p ), &*i );
         std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1,
                                           calendar::now( map_self.world() ) );
         i = map_self.i_rem( p, i );
@@ -458,8 +458,7 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
                            const std::string &damaged_item_name,
                            const std::vector<std::string> &wheel_damage_messages )
 {
-    ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = map_self.world();
     map *const bubble = rt != nullptr ? rt->primary_map() : nullptr;
     if( bubble != nullptr ) {
         map &bubble_map = *bubble;
@@ -483,10 +482,10 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
         }
     }
 
-    const Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                        g->runtime().player();
-    const bool player_is_driver = veh != nullptr && &player_character == veh->get_driver( map_self );
-    const bool player_sees_damage = player_character.sees( map_self, p );
+    const Character *const player_character = rt != nullptr ? rt->primary_character() : nullptr;
+    const bool player_is_driver = veh != nullptr && player_character != nullptr &&
+                                  player_character == veh->get_driver( map_self );
+    const bool player_sees_damage = player_character != nullptr && player_character->sees( map_self, p );
     if( !wheel_damage_messages.empty() && ( player_is_driver || player_sees_damage ) ) {
         for( const std::string &msg : wheel_damage_messages ) {
             ccb::sim::messages::push( rt,  m_bad, msg );

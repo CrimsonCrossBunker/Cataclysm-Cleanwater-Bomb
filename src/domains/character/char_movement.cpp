@@ -296,9 +296,7 @@ void ccb::domains::character::set_player_movement_mode( Character &char_self,  c
     if( !new_mode.is_valid() ) {
         return;
     }
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
 
     if( char_self.can_switch_to( new_mode ) ) {
         if( char_self.is_hauling() && new_mode->stop_hauling() ) {
@@ -425,9 +423,7 @@ void Character::on_move( const tripoint_abs_ms &old_pos )
     if( this->posz() != old_pos.z() ) {
         // Make sure caches are rebuilt in a timely manner to ensure companions aren't
         // caught in the "dark" because the caches aren't updated on their next move.
-        map &here = ( world() != nullptr &&
-                      world()->active_map_context() != nullptr ) ? world()->current_map() :
-                    g->runtime().current_map();
+        map &here = active_map();
         ccb::domains::maps::build_map_cache( here,  this->posz() );
     }
     // In case we've moved out of range of lifting assist.
@@ -536,9 +532,7 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
 {
     std::vector<run_cost_effect> effects;
     const bool flatground = movecost < 105;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     // The "FLAT" tag includes soft surfaces, so not a good fit.
     const bool on_road = flatground && here.has_flag( ter_furn_flag::TFLAG_ROAD, char_self.pos_bub() );
     const bool on_fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, char_self.pos_bub() );
@@ -603,9 +597,9 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
     if( !char_self.has_flag( json_flag_LEVITATION ) && !char_self.has_flag( json_flag_SNOWWALKING ) &&
         !( char_self.is_mounted() && char_self.body_state().mounted_creature &&
            char_self.body_state().mounted_creature->flies() ) ) {
-        const int penalty = snow_move_penalty(
-                                ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).weather() ).get_snow_cover(
-                                    here, destination.value_or( char_self.pos_bub() ) ) );
+        const int penalty = ( char_self.world() != nullptr && char_self.world()->weather() != nullptr ) ?
+                            snow_move_penalty( char_self.world()->weather()->get_snow_cover(
+                                    here, destination.value_or( char_self.pos_bub() ) ) ) : 0;
         if( penalty > 0 ) {
             add_run_cost_effect( movecost, effects, penalty, _( "Snow" ) );
         }
@@ -707,9 +701,9 @@ bool ccb::domains::character::can_glide( const Character &char_self )
 // FIXME: Relies on hardcoded bash damage type
 
 
-int ccb::domains::character::climbing_cost( const Character & /*char_self*/, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+int ccb::domains::character::climbing_cost( const Character &char_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
-    map &here = g->runtime().current_map();
+    const map &here = char_self.active_map();
     if( !ccb::domains::maps::valid_move( here,  from, to, false, true ) ) {
         return 0;
     }

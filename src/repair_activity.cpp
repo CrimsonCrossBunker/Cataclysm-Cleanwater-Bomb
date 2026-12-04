@@ -10,6 +10,7 @@
 #include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "line.h"
 #include "units.h"
@@ -54,10 +55,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 
 static const ammotype ammo_battery( "battery" );
@@ -428,8 +428,9 @@ void repair_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( waiting ) {
         act.moves_left = 1;
+        ccb::sim::WorldRuntime *const wr = who.world();
         if( !cata_mp::is_client_mode() &&
-            &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+            wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
             run_local( who );
         } else {
             who.set_moves( 0 );
@@ -551,8 +552,9 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
         preferred_target.reset();
     }
     act.moves_left = waiting ? 1 : tool->action->move_cost;
+    ccb::sim::WorldRuntime *const wr = who.world();
     if( waiting && !cata_mp::is_client_mode() &&
-        &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+        wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
         run_local( who );
     }
 }
@@ -788,7 +790,8 @@ std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, m
 bool query_mounted_repair( Character &who, const item &tool, const tripoint_bub_ms &position,
                            const std::string &method )
 {
-    if( &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr || &who != &wr->u() ) {
         return false;
     }
     map &here = target_map( who );

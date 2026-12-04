@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -160,7 +161,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -228,15 +229,17 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
     };
 
     // check NPCs that can hear the source of the music
-    for( npc &guy : g->all_npcs() ) {
+    ccb::sim::WorldRuntime *const rt = p != nullptr ? p->world() : nullptr;
+    if( rt == nullptr || rt->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::play_music requires bound WorldRuntime creatures" );
+    }
+    for( npc &guy : rt->creatures()->all_npcs() ) {
         if( guy.is_active() && lambda_should_do_effects( &guy ) ) {
             lambda_add_music_effects( guy );
         }
     }
 
     // player is not a NPC so they need to check separately
-    ccb::sim::WorldRuntime *rt = ( p != nullptr && p->world() != nullptr ) ? p->world() :
-                                 ( g != nullptr ? &g->runtime() : nullptr );
     Character &player_character = rt->player();
     if( lambda_should_do_effects( &player_character ) ) {
         lambda_add_music_effects( player_character );
@@ -333,8 +336,12 @@ std::optional<int> iuse::rpgdie( Character *you, item *die, const tripoint_bub_m
 std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_bub_ms & )
 {
     const map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::portable_game requires WorldRuntime creatures" );
+    }
 
-    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( !( p == &world->player() ) ) {
         // Long action
         return std::nullopt;
     }
@@ -353,7 +360,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
     } else {
         std::string loaded_software = "robot_finds_kitten";
         // number of nearby friends with gaming devices
-        std::vector<npc *> friends_w_game = g->get_npcs_if( [&it, p, &here]( const npc & n ) {
+        std::vector<npc *> friends_w_game = world->creatures()->get_npcs_if( [&it, p, &here]( const npc & n ) {
             return n.is_player_ally() && p->sees( here,  n ) &&
                    ccb::domains::character::can_hear( n,  p->pos_bub(), ccb::domains::character::get_shout_volume( *(p) ) ) &&
             n.has_item_with( [&it]( const item & i ) {
@@ -374,9 +381,8 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             game_options.push_back( { "play_friends", _( "Play something with friends" ), true } );
             game_options.push_back( { "play_alone", _( "Play something alone" ), true } );
         }
-        const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::portable_game", _( "What do you want to play?" ),
                 std::move( game_options ) ) );
@@ -616,11 +622,15 @@ std::optional<int> iuse::coin_flip( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_ms & )
 {
     const map &here = target_map( p );
-    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::play_game requires WorldRuntime creatures" );
+    }
+    if( !( p == &world->player() ) ) {
         return std::nullopt;
     }
 
-    std::vector<npc *> followers = g->get_npcs_if( [p, &here]( const npc & n ) {
+    std::vector<npc *> followers = world->creatures()->get_npcs_if( [p, &here]( const npc & n ) {
         return n.is_ally( *p ) && p->sees( here, n ) && ccb::domains::character::can_hear( n,  p->pos_bub(), ccb::domains::character::get_shout_volume( *(p) ) );
     } );
     int fcount = followers.size();
@@ -644,26 +654,25 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
             { "FRIENDS", _( "Play with friends" ), true },
             { "ME", _( "Play alone" ), true },
         };
-        const ccb::protocol::ChoiceAnswer *const f_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const f_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::entertain_friends", string_format( qstr, it->tname() ),
                 std::move( friend_opts ) ) );
         const std::string res = ( f_ans && !f_ans->cancelled ) ? f_ans->selected_id : "";
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
-                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                ccb::sim::messages::push( world,
                                           n_gettext( "You and your %d friend start playing.",
                                                      "You and your %d friends start playing.", fcount ), fcount );
             } else {
-                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),
+                ccb::sim::messages::push( world,
                                           _( "You and your friend start playing." ) );
             }
             for( npc *n : followers ) {
                 entertain_players.emplace_back( n->getID() );
             }
-            winner_index = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, fcount );
+            winner_index = ccb::sim::random::range( world, 0, fcount );
             assign_game_activity( p );
             for( npc *n : followers ) {
                 assign_game_activity( n );
@@ -678,9 +687,8 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     } // else, fall through to playing alone
 
     const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
-    const ccb::protocol::ChoiceAnswer *const alone_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const alone_ans = ccb::sim::ChoiceSession::query_active(
+        world,
         ccb::protocol::ChoiceSpec::confirm( "iuse::entertain_alone", play_prompt ) );
     if( alone_ans && !alone_ans->cancelled && alone_ans->confirmed ) {
         p->add_msg_if_player( _( "You start playing." ) );

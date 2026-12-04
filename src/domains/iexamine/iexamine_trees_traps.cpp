@@ -6,6 +6,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -146,7 +147,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -178,12 +179,13 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
         farming_action::marloss );
     const bool offering = !who.has_trait( trait_THRESH_MYCUS ) &&
                           who.has_trait( trait_THRESH_MARLOSS );
-    const bool automatic = options_manager::get_option<bool>( ( who.world() != nullptr ?
-        who.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "AUTO_FEATURES" ) &&
-                           options_manager::get_option<std::string>( ( who.world() != nullptr ? who.world()->options() :
-                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) != "off";
-    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && !offering &&
+    const bool automatic = options_manager::get_option<bool>(
+                               who.world() != nullptr ? who.world()->options() : nullptr,
+                               "AUTO_FEATURES" ) &&
+                           options_manager::get_option<std::string>(
+                               who.world() != nullptr ? who.world()->options() : nullptr,
+                               "AUTO_FORAGING" ) != "off";
+    if( who.world() != nullptr && &who == &who.world()->player() && !offering &&
         !automatic ) {
         const std::string prompt_msg = string_format( _( "Harvest the %s?" ), here.tername( position ) );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
@@ -202,19 +204,21 @@ void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
 
 void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
 {
-    const bool automatic = options_manager::get_option<bool>( ( you.world() != nullptr ?
-        you.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-        "AUTO_FEATURES" ) &&
-                           ( options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
-                               ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "all" ||
-                             options_manager::get_option<std::string>( ( you.world() != nullptr ? you.world()->options() :
-                                 ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_FORAGING" ) == "trees" );
+    const bool automatic = options_manager::get_option<bool>(
+                               you.world() != nullptr ? you.world()->options() : nullptr,
+                               "AUTO_FEATURES" ) &&
+                           ( options_manager::get_option<std::string>(
+                                 you.world() != nullptr ? you.world()->options() : nullptr,
+                                 "AUTO_FORAGING" ) == "all" ||
+                             options_manager::get_option<std::string>(
+                                 you.world() != nullptr ? you.world()->options() : nullptr,
+                                 "AUTO_FORAGING" ) == "trees" );
     map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
         farming_action::gather );
-    if( !automatic && &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+    if( !automatic && you.world() != nullptr && &you == &you.world()->player() &&
         you.has_quality( qual_DIG ) ) {
         const std::string prompt_msg = string_format(
                                            _( "Dig up %s?  This kills the tree!" ), here.tername( examp ) );
@@ -257,7 +261,7 @@ item_location maple_tree_sap_container()
 std::optional<farming_command> query_maple_work( Character &who,
         const tripoint_bub_ms &position, bool installing )
 {
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() ) ) {
         return std::nullopt;
     }
     // All previews and menus are display work; the caller executes only after
@@ -429,11 +433,11 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
     const farming_command choice = capture_farming_command( you, here,
         here.get_abs( examp ), farming_action::forage );
     // NPCs already chose to forage via address_needs; the local frontend owns prompts.
-    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+    if( you.world() != nullptr && &you == &you.world()->player() &&
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
-          here.can_see_trap_at( examp, you ) || ( *( you.world() != nullptr &&
-                  you.world()->creatures() != nullptr ? you.world()->creatures() :
-                  g->runtime().creatures() ) ).creature_at( examp ) ) ) {
+          here.can_see_trap_at( examp, you ) ||
+          ( you.world()->creatures() != nullptr &&
+            you.world()->creatures()->creature_at( examp ) != nullptr ) ) ) {
         const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::shrub_wildveggies", prompt_msg ) ) {
@@ -451,7 +455,7 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
 
 void trap::examine( const tripoint_bub_ms &examp ) const
 {
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = g->runtime().u(); // WAVE2-CROSS-SHARD
     map &here = target_map( player_character );
 
     // If the player can't see the trap, they can't interact with it.

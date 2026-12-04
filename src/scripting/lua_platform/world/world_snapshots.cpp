@@ -315,7 +315,11 @@ sol::table world_region(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation )
 {
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        throw std::runtime_error( "services.world.region requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms local_center =
         require_loaded_position(
             here, center, "services.world.region" );

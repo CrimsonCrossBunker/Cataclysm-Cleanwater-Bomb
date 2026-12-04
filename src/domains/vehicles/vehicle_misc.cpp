@@ -358,7 +358,7 @@ vpart_display ccb::domains::vehicles::interaction::get_display_of_tile(
 
     // armor color override
     if( options_manager::get_option<bool>( veh_self.world() != nullptr ? veh_self.world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "VEHICLE_ARMOR_COLOR" ) ) {
+                                           nullptr, "VEHICLE_ARMOR_COLOR" ) ) {
         const int parm = veh_self.part_with_feature( dp, VPFLAG_ARMOR, true );
         if( parm != -1 ) {
             const vehicle_part &vp_armor = veh_self.parts[parm];

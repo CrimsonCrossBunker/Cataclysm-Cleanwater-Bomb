@@ -5,7 +5,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "messages.h"
 static const damage_type_id damage_bash( "bash" );
 
@@ -201,15 +201,15 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
     ccb::domains::vehicles::autopilot::stop_autodriving( veh2 );
 
     // Check whether avatar sees the collision, and log a message if so
-    const avatar &you = map_self.world() != nullptr ? map_self.world()->u() : g->runtime().u();
+    const avatar *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
     const tripoint_bub_ms part1_pos = veh.bub_part_pos( map_self, vp1 );
     const tripoint_bub_ms part2_pos = veh2.bub_part_pos( map_self, vp2 );
-    if( you.sees( map_self, part1_pos ) || you.sees( map_self, part2_pos ) ) {
+    if( you != nullptr && ( you->sees( map_self, part1_pos ) || you->sees( map_self, part2_pos ) ) ) {
         //~ %1$s: first vehicle name (without "the")
         //~ %2$s: first part name
         //~ %3$s: second vehicle display name (with "the")
         //~ %4$s: second part name
-        ccb::sim::messages::push( you.world(),  m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
+        ccb::sim::messages::push( you->world(),  m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
                  veh.name, vp1.info().name(),
                  veh2.disp_name(), vp2.info().name() );
     }
@@ -268,9 +268,8 @@ std::vector<zone_data *> ccb::domains::maps::get_vehicle_zones( map &map_self,  
             }
         }
     }
-    if( rebuild ) {
-        ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() ).cache_vzones( (
-                    &map_self ) );
+    if( rebuild && map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+        map_self.world()->zones()->cache_vzones( &map_self );
     }
     return veh_zones;
 }
@@ -394,7 +393,7 @@ bool find_vehicle_submap_slot( map &map_self, const vehicle &veh, submap *&src_s
     return false;
 }
 
-void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &player_character,
+void displace_vehicle_riders( map &map_self, vehicle &veh, const Character *player_character,
                               const tripoint_bub_ms &src, const tripoint_bub_ms &dst,
                               const tripoint_rel_ms &dp, int ramp_offset,
                               const std::set<int> &parts_to_move,
@@ -405,8 +404,7 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
 
     // Move passengers and pets
     bool complete = false;
-    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
     // loop until everyone has moved or for each passenger
     for( size_t i = 0; !complete && i < riders.size(); i++ ) {
         complete = true;
@@ -424,7 +422,8 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
             if( psg == nullptr ) {
                 debugmsg( "Empty passenger for part #%d at %s player at %s?",
                           prt, part_pos.to_string_writable(),
-                          player_character.pos_bub( map_self ).to_string_writable() );
+                          player_character != nullptr ?
+                          player_character->pos_bub( map_self ).to_string_writable() : "<none>" );
                 veh.part( prt ).remove_flag( vp_flag::passenger_flag );
                 r.moved = true;
                 continue;
@@ -454,12 +453,12 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
             // Place passenger on the new part location
             tripoint_bub_ms psgp( dst + next_pos + tripoint( 0, 0, psg_offset_z ) );
             // someone is in the way so try again
-            if( creatures.creature_at( psgp ) ) {
+            if( creatures != nullptr && creatures->creature_at( psgp ) ) {
                 complete = false;
                 continue;
             }
-            if( g != nullptr &&
-                psg == &( psg->world() != nullptr ? psg->world() : &g->runtime() )->u() ) {
+            ccb::sim::WorldRuntime *const rt = psg->world() != nullptr ? psg->world() : map_self.world();
+            if( rt != nullptr && rt->primary_avatar() == psg ) {
                 // If passenger is you, we need to update the map
                 need_update = true;
                 z_change = psgp.z() - part_pos.z();
@@ -474,11 +473,15 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
     }
 }
 
-void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, Character &player_character,
+void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, Character *player_character,
         submap *dst_submap, const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int z_change )
 {
-    if( z_change ) {
-        g->vertical_move( player_character, z_change, true );
+    if( z_change && player_character != nullptr ) {
+        ccb::sim::WorldRuntime *const rt = player_character->world() != nullptr ?
+                                           player_character->world() : map_self.world();
+        if( rt != nullptr ) {
+            ccb::domains::game::vertical_move( *rt, *player_character, z_change, true );
+        }
         // vertical moves can flush the caches, so make sure we're still in the cache
         ccb::domains::maps::cache_vehicle_parts( map_self, veh );
     }
@@ -556,10 +559,10 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
 
     ccb::domains::maps::memory_clear_vehicle_points( map_self, veh );
 
-    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                  g->runtime().player();
+    Character *const player_character = map_self.world() != nullptr ?
+                                        map_self.world()->primary_character() : nullptr;
     // Need old coordinates to check for remote control
-    const bool remote = veh.remote_controlled( player_character );
+    const bool remote = player_character != nullptr && veh.remote_controlled( *player_character );
 
     bool need_update = false;
     int z_change = 0;
@@ -579,8 +582,8 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
         src_submap->vehicles.erase( src_submap_veh_it );
         ccb::domains::maps::invalidate_max_populated_zlev( map_self, dst.z() );
     }
-    if( need_update ) {
-        g->update_map( player_character );
+    if( need_update && player_character != nullptr && map_self.world() != nullptr ) {
+        ccb::domains::game::update_map( *map_self.world(), *player_character );
     }
     ccb::domains::maps::cache_vehicle_parts( map_self, veh );
 
@@ -589,9 +592,9 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
                                             z_change );
     }
 
-    if( remote ) {
+    if( remote && map_self.world() != nullptr ) {
         // Has to be after update_map or coordinates won't be valid
-        g->setremoteveh( &veh );
+        ccb::domains::game::setremoteveh( *map_self.world(), &veh );
     }
 
     veh.zones_dirty = true; // invalidate zone positions

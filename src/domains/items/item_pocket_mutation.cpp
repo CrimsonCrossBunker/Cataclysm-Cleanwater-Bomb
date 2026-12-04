@@ -129,8 +129,7 @@ static void move_to_parent_pocket_recursive( map &here, const tripoint_bub_ms &p
                                         _( "<npcname>'s %s falls to the ground." ), it.display_name() );
     } else {
         // TODO: Make operation map aware.
-        const map &bubble_map = here.world() ? here.bubble_map() :
-                                ( g ? *g->runtime().primary_map() : here );
+        const map &bubble_map = here.world() ? here.bubble_map() : here;
         add_msg_if_player_sees( bubble_map.get_bub( here.get_abs( pos ) ), m_bad,
                                 _( "The %s falls to the ground." ),
                                 it.display_name() );
@@ -265,7 +264,7 @@ void item_pocket::on_contents_changed()
 
 bool item_pocket::spill_contents( const tripoint_bub_ms &pos )
 {
-    return item_pocket::spill_contents( &g->runtime().current_map(), pos );
+    return item_pocket::spill_contents( &g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
 }
 
 bool item_pocket::spill_contents( map *here, const tripoint_bub_ms &pos )
@@ -364,7 +363,7 @@ void item_pocket::leak( map &here, Character *carrier, const tripoint_bub_ms &po
                 pocke->add( *it );
             } else {
                 iter->unset_flag( flag_FROM_FROZEN_LIQUID );
-                ccb::domains::items::on_drop( *(iter),  pos );
+                ccb::domains::items::on_drop( *( iter ), pos, here, carrier );
                 here.add_item_or_charges( pos, *iter );
                 if( carrier != nullptr ) {
                     carrier->invalidate_weight_carried_cache();

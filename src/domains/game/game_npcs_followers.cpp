@@ -507,14 +507,13 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
 }
 namespace
 {
-faction *forbidden_local_faction( Character &who, bool public_goods )
+faction *forbidden_local_faction( const game &gm, Character &who, bool public_goods )
 {
-    if( !options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
-                                            "FACTION_TERRITORY_CHECKS" ) ) {
+    if( !options_manager::get_option<bool>( gm.runtime().options(), "FACTION_TERRITORY_CHECKS" ) ) {
         return nullptr;
     }
     overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
-                         *g->runtime().overmaps();
+                         *gm.runtime().overmaps();
     const auto camp = omb.find_camp( who.pos_abs_omt().xy() );
     if( !camp ) {
         return nullptr;
@@ -524,13 +523,13 @@ faction *forbidden_local_faction( Character &who, bool public_goods )
         base.allowed_access_by( who, public_goods ) || base.get_owner()->likes_u < -10 ) {
         return nullptr;
     }
-    return g->sim_world().faction_manager_ptr->get( base.get_owner() );
+    return gm.sim_world().faction_manager_ptr->get( base.get_owner() );
 }
 } // namespace
 
 std::string game::local_faction_action_warning( Character &who, bool public_goods ) const
 {
-    const faction *owner = forbidden_local_faction( who, public_goods );
+    const faction *owner = forbidden_local_faction( *this, who, public_goods );
     return owner ? string_format(
                _( "You're in the territory of %s, they probably won't appreciate your actions.  Continue anyway?" ),
                owner->get_name() ) : std::string();
@@ -539,7 +538,7 @@ std::string game::local_faction_action_warning( Character &who, bool public_good
 bool game::warn_character_maybe_anger_local_faction( Character &who, bool really_bad_offense,
         bool public_goods, std::optional<bool> consent ) const
 {
-    faction *owner = forbidden_local_faction( who, public_goods );
+    faction *owner = forbidden_local_faction( *this, who, public_goods );
     if( !owner ) {
         return true;
     }
@@ -569,8 +568,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
 
     overmapbuffer &omb = *runtime().overmaps();
     const double spawn_time = omb.get_settings( sim_world().u.pos_abs_omt() ).npc_spawn_time *
-                              options_manager::get_option<float>( g != nullptr ? g->runtime().options() : nullptr,
-                                  "NPC_SPAWNTIME" ) / 4.0;
+                              options_manager::get_option<float>( runtime().options(), "NPC_SPAWNTIME" ) / 4.0;
     if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {
         return;
     }

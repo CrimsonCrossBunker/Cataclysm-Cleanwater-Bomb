@@ -3,6 +3,7 @@
 #include "activity_actor_definitions.h"
 
 #include <list>
+#include <stdexcept>
 
 #include "avatar.h"
 #include "avatar_action.h"
@@ -39,10 +40,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -269,8 +270,8 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     const safe_reference<item> tool_lifetime = used_tool->get_safe_reference();
 
     // Capture pre-heal state so we can reward the player for helping NPCs.
-    npc *patient_npc = ( who.world() != nullptr ? &who == &who.world()->u() :
-                         ( g != nullptr && &who == &g->runtime().u() ) ) ? patient->as_npc() : nullptr;
+    npc *patient_npc = ( who.world() != nullptr && &who == who.world()->primary_avatar() ) ?
+                       patient->as_npc() : nullptr;
     npc_pre_heal_snapshot pre;
     if( patient_npc ) {
         pre.pre_hp = patient->get_part_hp_cur( healed );
@@ -301,13 +302,15 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     who.mind().activity.values.clear();
 
     if( !owned && patient == &who &&
-        ( who.world() != nullptr ? &who == &who.world()->u() :
-          ( g != nullptr && &who == &g->runtime().u() ) ) ) {
-        uistate.open_menu = []() {
+        who.world() != nullptr && &who == who.world()->primary_avatar() ) {
+        ccb::sim::WorldRuntime *const world = who.world();
+        uistate.open_menu = [world]() {
             item_location consume_loc;
             ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr,
                                                  consume_loc );
-            avatar_action::eat_or_use( g->runtime().u(), consume_loc );
+            if( world != nullptr && world->primary_avatar() != nullptr ) {
+                avatar_action::eat_or_use( *world->primary_avatar(), consume_loc );
+            }
         };
     }
 }
@@ -317,8 +320,7 @@ void firstaid_activity_actor::canceled( player_activity &, Character &who )
     if( view_only ) {
         cata_mp::client_cancel_inventory_activity();
     }
-    if( who.world() != nullptr ? &who == &who.world()->u() :
-        ( g != nullptr && &who == &g->runtime().u() ) ) {
+    if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
         uistate.consume_uistate.clear();
     }
 }

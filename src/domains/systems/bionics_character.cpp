@@ -58,8 +58,8 @@
 #include "explosion.h"
 #include "field_type.h"
 #include "flag.h"
+#include "domains/game/world_ops.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "handle_liquid.h"
 #include "item_location.h"
@@ -237,9 +237,9 @@ int ccb::domains::character::get_used_bionics_slots( const Character &char_self,
 std::map<bodypart_id, int> ccb::domains::character::bionic_installation_issues( const Character &char_self,  const bionic_id &bioid )
 {
     std::map<bodypart_id, int> issues;
-    if( !options_manager::get_option<bool>( ( char_self.world() != nullptr ?
-            char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-                                            "CBM_SLOTS_ENABLED" ) ) {
+    if( !options_manager::get_option<bool>(
+            char_self.world() != nullptr ? char_self.world()->options() : nullptr,
+            "CBM_SLOTS_ENABLED" ) ) {
         return issues;
     }
     for( const std::pair<const string_id<body_part_type>, size_t> &elem : bioid->occupied_bodyparts ) {
@@ -363,10 +363,10 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
 
     calc_encumbrance();
     ccb::domains::character::recalc_sight_limits( *this );
-    if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) &&
+    if( world() != nullptr && this == world()->primary_avatar() &&
         has_flag( json_flag_ENHANCED_VISION ) ) {
         // enhanced vision counts as optics for overmap sight range.
-        g->update_overmap_seen();
+        ccb::domains::game::update_overmap_seen( *world() );
     }
     if( !bionic_type->enchantments.empty() ) {
         recalculate_enchantment_cache();

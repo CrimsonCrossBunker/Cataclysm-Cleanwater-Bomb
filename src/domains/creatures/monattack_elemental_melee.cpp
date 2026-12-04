@@ -1,4 +1,6 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -6,17 +8,15 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -127,8 +127,8 @@ bool mattack::acid_barf( monster *z )
 
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
-        game_message_type msg_type = ( g != nullptr &&
-                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+        game_message_type msg_type = ( target->world() != nullptr &&
+                                       target == target->world()->primary_avatar() ) ?
                                      m_warning : m_info;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %s barfs acid at you, but you dodge!" ),
@@ -146,8 +146,8 @@ bool mattack::acid_barf( monster *z )
     target->add_env_effect( effect_corroding, hit, 5, time_duration::from_turns( dam / 2 + 5 ), hit );
 
     if( dam > 0 ) {
-        game_message_type msg_type = ( g != nullptr &&
-                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+        game_message_type msg_type = ( target->world() != nullptr &&
+                                       target == target->world()->primary_avatar() ) ?
                                      m_bad : m_info;
         target->add_msg_player_or_npc( msg_type,
                                        //~ 1$s is monster name, 2$s bodypart in accusative
@@ -191,7 +191,9 @@ bool mattack::shockstorm( monster *z )
 
     const tripoint_bub_ms target_pos = target->pos_bub( here );
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     bool seen = player_character.sees( here, *z );
 
     bool can_attack = z->sees( here, *target ) && rl_dist( z->pos_abs(), target->pos_abs() ) <= 12;
@@ -214,14 +216,14 @@ bool mattack::shockstorm( monster *z )
     z->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
 
     if( seen ) {
-        game_message_type msg_type = ( g != nullptr &&
-                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+        game_message_type msg_type = ( target->world() != nullptr &&
+                                       target == target->world()->primary_avatar() ) ?
                                      m_bad : m_neutral;
         ccb::sim::messages::push( player_character.world(),  msg_type,
                                   _( "A bolt of electricity arcs towards %s!" ), target->disp_name() );
     }
     if( !player_character.is_deaf() ) {
-        sfx::play_variant_sound( "fire_gun", "bio_lightning", sfx::get_heard_volume( z_pos ) );
+        sfx::play_variant_sound( "fire_gun", "bio_lightning", sfx::get_heard_volume( rt, z_pos ) );
     }
     tripoint_bub_ms tarp( target_pos.x() + ccb::sim::random::range( player_character.world(),  -1,
                           1 ) + ccb::sim::random::range( player_character.world(),  -1, 1 ),
@@ -312,8 +314,8 @@ bool mattack::pull_metal_weapon( monster *z )
                             limb_score_grip ) ) - ( 6 * wp_skill ),
                                         0.0f );
                 }
-                game_message_type m_type = ( g != nullptr &&
-                                             foe == &( foe->world() != nullptr ? foe->world() : &g->runtime() )->u() ) ?
+                game_message_type m_type = ( foe->world() != nullptr &&
+                                             foe == foe->world()->primary_avatar() ) ?
                                            m_bad : m_neutral;
                 if( ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1,
                                              100 ) <= success ) {
@@ -357,9 +359,10 @@ void revive_selected_corpse( monster *z, map &here, Character &player_character,
     cata_assert( raised.second );
     // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
     const float corpse_damage = raised.second->damage_level();
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
-    if( !g->revive_corpse( raised.first, *raised.second ) ) {
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
+    if( !ccb::domains::game::revive_corpse( *rt, raised.first, *raised.second ) ) {
         return;
     }
     here.i_rem( raised.first, raised.second );
@@ -406,19 +409,22 @@ bool mattack::resurrect( monster *z )
         raising_level = z->get_effect_int( effect_raising ) * 40;
     }
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->creatures() != nullptr );
+    Character &player_character = rt->player();
     const bool sees_necromancer = player_character.sees( here, *z );
     std::vector<std::pair<tripoint_bub_ms, item *>> corpses;
     const int range = 10;
     bool found_eligible_corpse = false;
     int lowest_raise_score = INT_MAX;
     std::unordered_map<tripoint_bub_ms, bool> sees_and_is_empty_cache;
-    auto sees_and_is_empty = [&sees_and_is_empty_cache, &z, &here]( const tripoint_bub_ms & T ) {
+    auto sees_and_is_empty = [&sees_and_is_empty_cache, &z, &here, rt]( const tripoint_bub_ms & T ) {
         auto iter = sees_and_is_empty_cache.find( T );
         if( iter != sees_and_is_empty_cache.end() ) {
             return iter->second;
         }
-        sees_and_is_empty_cache[T] = here.sees( z->pos_bub(), T, -1 ) && g->is_empty( T );
+        sees_and_is_empty_cache[T] = here.sees( z->pos_bub(), T, -1 ) &&
+                                     ccb::domains::game::is_empty( *rt, T );
         return sees_and_is_empty_cache[T];
     };
 
@@ -468,7 +474,7 @@ bool mattack::resurrect( monster *z )
         } else if( raising_level != 0 ) {
             z->remove_effect( effect_raising );
         }
-        const bool allies = g->get_creature_if( [&]( const Creature & critter ) {
+        const bool allies = rt->creatures()->get_creature_if( [&]( const Creature & critter ) {
             return &critter != z && critter.has_flag( mon_flag_REVIVES ) &&
                    critter.in_species( species_ZOMBIE ) &&
                    z->attitude_to( critter ) == Creature::Attitude::FRIENDLY &&
@@ -537,8 +543,10 @@ bool mattack::smash( monster *z )
     z->remove_effect( effect_grabbing );
 
     // TODO: Make this parabolic
-    g->fling_creature( target, coord_to_angle( z->pos_bub(), target->pos_bub() ),
-                       z->type->melee_sides * z->type->melee_dice * 3 );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr );
+    ccb::domains::game::fling_creature( *rt, target, coord_to_angle( z->pos_bub(), target->pos_bub() ),
+                                        z->type->melee_sides * z->type->melee_dice * 3 );
 
     return true;
 }
@@ -562,8 +570,9 @@ bool mattack::lunge( monster *z )
         return false;
     }
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     bool seen = player_view.sees( here, *z );
     if( dist > 1 ) {
         if( ccb::sim::random::chance( ( target != nullptr ? target->world() : nullptr ),  5 ) ) {
@@ -605,8 +614,8 @@ bool mattack::lunge( monster *z )
 
     int dam = target->deal_damage( z, hit, dam_inst ).total_damage();
     if( dam > 0 ) {
-        game_message_type msg_type = ( g != nullptr &&
-                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+        game_message_type msg_type = ( target->world() != nullptr &&
+                                       target == target->world()->primary_avatar() ) ?
                                      m_bad : m_warning;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %1$s lunges at your %2$s, battering it for %3$d damage!" ),
@@ -650,8 +659,8 @@ bool mattack::evolve_kill_strike( monster *z )
                                          5, 15 ), 1.0, 0.5 ) );
 
     if( target->dodge_check( z, bodypart_id( "torso" ), damage ) ) {
-        game_message_type msg_type = ( g != nullptr &&
-                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+        game_message_type msg_type = ( target->world() != nullptr &&
+                                       target == target->world()->primary_avatar() ) ?
                                      m_warning : m_info;
         target->add_msg_player_or_npc( msg_type, _( "The %s lunges at you, but you dodge!" ),
                                        _( "The %s lunges at <npcname>, but they dodge!" ),
@@ -668,8 +677,8 @@ bool mattack::evolve_kill_strike( monster *z )
 
     int damage_dealt = target->deal_damage( z, bodypart_id( "torso" ), damage ).total_damage();
     if( damage_dealt > 0 ) {
-        game_message_type msg_type = ( g != nullptr &&
-                                       target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+        game_message_type msg_type = ( target->world() != nullptr &&
+                                       target == target->world()->primary_avatar() ) ?
                                      m_bad : m_warning;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %1$s impales your chest for %2$d damage!" ),
@@ -682,8 +691,10 @@ bool mattack::evolve_kill_strike( monster *z )
             z->name() );
         return true;
     }
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
-    if( target->is_dead_state() && g->is_empty( &here, target_pos ) &&
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
+    if( target->is_dead_state() && ccb::domains::game::is_empty( *rt, &here, target_pos ) &&
         target->made_of_any( Creature::cmat_flesh ) ) {
         const std::string old_name = z->name();
         const bool could_see_z = player_character.sees( here, *z );

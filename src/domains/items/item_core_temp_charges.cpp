@@ -117,7 +117,7 @@ map &target_map( const Character *carrier )
         carrier->world()->active_map_context() != nullptr ) {
         return carrier->world()->current_map();
     }
-    return g->runtime().current_map();
+    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 } // namespace
 
@@ -168,8 +168,12 @@ int ccb::domains::items::getlight_emit( const item &item_self )
     const map &here = ( linked_veh != nullptr && linked_veh->world() != nullptr &&
                         linked_veh->world()->active_map_context() != nullptr )
                       ? linked_veh->world()->current_map()
-                      : g->runtime().current_map();
+                      : g->runtime().current_map(); // WAVE2-CROSS-SHARD
+    return ccb::domains::items::getlight_emit( item_self, here );
+}
 
+int ccb::domains::items::getlight_emit( const item &item_self, const map &here )
+{
     float lumint = item_self.type->light_emission;
 
     if( lumint == 0 ) {
@@ -178,7 +182,7 @@ int ccb::domains::items::getlight_emit( const item &item_self )
         if( item_self.is_gun() && !ccb::domains::items::gunmods( item_self ).empty() ) {
             for( const item *maybe_flashlight : ccb::domains::items::gunmods( item_self ) ) {
                 if( maybe_flashlight->type->light_emission != 0 ) {
-                    return ccb::domains::items::getlight_emit( *(maybe_flashlight) );
+                    return ccb::domains::items::getlight_emit( *(maybe_flashlight), here );
                 }
             }
             return 0;

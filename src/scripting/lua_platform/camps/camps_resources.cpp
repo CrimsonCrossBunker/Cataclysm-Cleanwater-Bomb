@@ -7,9 +7,12 @@ namespace cata::lua_platform::camps_service_detail
 {
 
 static faction *resolve_camp_owner( basecamp &camp,
+                                    const game_handle_runtime &runtime,
                                     std::optional<game_handle_error> &error )
 {
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const world =
+        camp.world() != nullptr ? camp.world() : runtime.world_runtime();
+    if( world == nullptr || world->factions() == nullptr ) {
         error = game_handle_error{ "unavailable", "No faction manager is available" };
         return nullptr;
     }
@@ -18,7 +21,7 @@ static faction *resolve_camp_owner( basecamp &camp,
         error = game_handle_error{ "invalid_owner", "The camp has no owner faction" };
         return nullptr;
     }
-    faction *owner = cata::lua_platform::game_factions( *g ).get( owner_id, false );
+    faction *owner = world->factions()->get( owner_id, false );
     if( owner == nullptr ) {
         error = game_handle_error{ "invalid_owner", "The camp owner faction is not live" };
         return nullptr;
@@ -101,7 +104,7 @@ static sol::table camp_resources_snapshot(
     if( resolve_manager( *camp, manager_handle, runtime, world_generation, error ) == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    faction *owner = resolve_camp_owner( *camp, error );
+    faction *owner = resolve_camp_owner( *camp, runtime, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }
@@ -208,7 +211,7 @@ static sol::table adjust_camp_food(
     if( resolve_manager( *camp, manager_handle, runtime, world_generation, error ) == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    faction *owner = resolve_camp_owner( *camp, error );
+    faction *owner = resolve_camp_owner( *camp, runtime, error );
     if( owner == nullptr ) {
         return make_game_error_result( state, *error );
     }

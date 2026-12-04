@@ -2,6 +2,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
+#include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -39,10 +40,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -189,7 +189,7 @@ item_location locate_cutting_tool( Character &who, item &tool )
     }
     if( tool.has_flag( flag_ALLOWS_REMOTE_USE ) ) {
         map &here = target_map( who );
-        for( map_cursor &cursor : map_selector( who.pos_bub( here ), 1 ) ) {
+        for( map_cursor &cursor : map_selector( here, who.pos_bub( here ), 1 ) ) {
             if( item_location found = locate( cursor ) ) {
                 return found;
             }

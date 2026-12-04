@@ -60,6 +60,7 @@
 
 #include "mtype.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_armor_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -79,7 +80,9 @@ static bool can_call_npc( const map &here, const Character &who, const npc &targ
         is_player_proxy( target ) ) {
         return false;
     }
-    const bool follower = target.is_ally( who ) && g->get_follower_list().count( target.getID() ) > 0;
+    ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+    const bool follower = target.is_ally( who ) && world != nullptr &&
+                          ccb::domains::game::get_follower_list( *world ).count( target.getID() ) > 0;
     if( !follower && !npc_radio::knows_representative( who, target ) ) {
         return false;
     }
@@ -210,39 +213,48 @@ struct owned_dialogue_session {
         }
     }
 
+    template<typename Fn>
+    auto with_radio_context( ccb::sim::WorldRuntime *world, Fn &&fn ) -> decltype( fn() ) {
+        if( world != nullptr && world->primary_avatar() != nullptr ) {
+            avatar &you = world->u();
+            const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
+            const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
+            you.dialogue_by_radio = radio_contact;
+            you.dialogue_remote_name = remote_name;
+            return fn();
+        }
+        return fn();
+    }
+
     void finish( Character &who ) {
         modal.emplace<std::monostate>();
         const character_action_guard actor( who );
-        avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
-        const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
-        const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
-        you.dialogue_by_radio = radio_contact;
-        you.dialogue_remote_name = remote_name;
-        const activity_execution previous = who.mind().activity.execution();
-        who.mind().activity.set_execution( activity_execution::authoritative );
-        const on_out_of_scope restore_execution( [&]() {
-            if( actor ) {
-                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
+        with_radio_context( who.world(), [&]() {
+            const activity_execution previous = who.mind().activity.execution();
+            who.mind().activity.set_execution( activity_execution::authoritative );
+            const on_out_of_scope restore_execution( [&]() {
+                if( actor ) {
+                    who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                                       previous );
+                }
+            } );
+            session.finish_conversation();
+            if( actor && who.mind().activity.id() == ACT_AIM && !who.has_weapon() ) {
+                who.cancel_activity();
             }
         } );
-        session.finish_conversation();
-        if( actor && who.mind().activity.id() == ACT_AIM && !who.has_weapon() ) {
-            who.cancel_activity();
-        }
     }
 
     void cancel() {
         modal.emplace<std::monostate>();
         if( session.conversation_active() ) {
-            avatar &you = g->runtime().u();
-            const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
-            const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
-            you.dialogue_by_radio = radio_contact;
-            you.dialogue_remote_name = remote_name;
-            if( session.reason.empty() ) {
-                session.reason = "cancelled";
-            }
-            session.finish_conversation();
+            Character *alpha_char = session.actor( false ) ? session.actor( false )->get_character() : nullptr;
+            with_radio_context( alpha_char != nullptr ? alpha_char->world() : nullptr, [&]() {
+                if( session.reason.empty() ) {
+                    session.reason = "cancelled";
+                }
+                session.finish_conversation();
+            } );
         }
     }
 
@@ -406,23 +418,21 @@ struct owned_dialogue_session {
 
     bool start( Character &who, const map &here ) {
         const character_action_guard actor( who );
-        avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
-        const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
-        const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
-        you.dialogue_by_radio = radio_contact;
-        you.dialogue_remote_name = remote_name;
-        const activity_execution previous = who.mind().activity.execution();
-        who.mind().activity.set_execution( activity_execution::authoritative );
-        const on_out_of_scope restore_execution( [&]() {
-            if( actor ) {
-                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
+        return with_radio_context( who.world() != nullptr ? who.world() : here.world(), [&]() -> bool {
+            const activity_execution previous = who.mind().activity.execution();
+            who.mind().activity.set_execution( activity_execution::authoritative );
+            const on_out_of_scope restore_execution( [&]() {
+                if( actor ) {
+                    who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                                       previous );
+                }
+            } );
+            if( session.begin_conversation( radio_contact, "", false ) !=
+                dialogue_start_result::started ) {
+                return false;
             }
+            return actor && resume( who, here, std::nullopt, {} );
         } );
-        if( session.begin_conversation( radio_contact, "", false ) !=
-            dialogue_start_result::started ) {
-            return false;
-        }
-        return actor && resume( who, here, std::nullopt, {} );
     }
 
     bool choose_seminar( Character &who, map &here, const JsonObject &request,
@@ -560,44 +570,42 @@ struct owned_dialogue_session {
         }
         const uint64_t revision = static_cast<uint64_t>( raw_revision );
         const character_action_guard actor( who );
-        avatar &you = who.world() != nullptr ? who.world()->u() : g->runtime().u();
-        const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
-        const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
-        you.dialogue_by_radio = radio_contact;
-        you.dialogue_remote_name = remote_name;
-        const activity_execution previous = who.mind().activity.execution();
-        who.mind().activity.set_execution( activity_execution::authoritative );
-        const on_out_of_scope restore_execution( [&]() {
-            if( actor ) {
-                who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
-            }
-        } );
+        return with_radio_context( who.world() != nullptr ? who.world() : here.world(), [&]() -> bool {
+            const activity_execution previous = who.mind().activity.execution();
+            who.mind().activity.set_execution( activity_execution::authoritative );
+            const on_out_of_scope restore_execution( [&]() {
+                if( actor ) {
+                    who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative :
+                                                       previous );
+                }
+            } );
 
-        if( auto *offer = std::get_if<owned_npc_item_offer>( &modal ) ) {
-            if( !request.has_object( "npc_item_offer" ) ) {
-                return true;
+            if( auto *offer = std::get_if<owned_npc_item_offer>( &modal ) ) {
+                if( !request.has_object( "npc_item_offer" ) ) {
+                    return true;
+                }
+                const JsonObject choice = request.get_object( "npc_item_offer" );
+                choice.allow_omitted_members();
+                return choose_item_offer( who, here, choice, *offer, state );
             }
-            const JsonObject choice = request.get_object( "npc_item_offer" );
-            choice.allow_omitted_members();
-            return choose_item_offer( who, here, choice, *offer, state );
-        }
-        if( auto *seminar = std::get_if<dialogue_seminar_request>( &modal ) ) {
-            return choose_seminar( who, here, request, *seminar, actor );
-        }
-        if( auto *trade = std::get_if<npc_trade_session>( &modal ) ) {
-            npc_trade_choice choice;
-            if( !request.has_object( "npc_trade" ) || !request.read( "npc_trade", choice, true ) ) {
-                return true;
+            if( auto *seminar = std::get_if<dialogue_seminar_request>( &modal ) ) {
+                return choose_seminar( who, here, request, *seminar, actor );
             }
-            npc *provider = trade_provider();
-            if( provider && trade->apply( who, *provider, here, choice, state.changed_tiles ) ) {
-                current_prompt.trade = std::make_shared<npc_trade_prompt>( trade->prompt() );
-                return true;
+            if( auto *trade = std::get_if<npc_trade_session>( &modal ) ) {
+                npc_trade_choice choice;
+                if( !request.has_object( "npc_trade" ) || !request.read( "npc_trade", choice, true ) ) {
+                    return true;
+                }
+                npc *provider = trade_provider();
+                if( provider && trade->apply( who, *provider, here, choice, state.changed_tiles ) ) {
+                    current_prompt.trade = std::make_shared<npc_trade_prompt>( trade->prompt() );
+                    return true;
+                }
+                refresh_vehicles_at_changed_tiles( here, state );
+                return actor && finish_modal( who, here );
             }
-            refresh_vehicles_at_changed_tiles( here, state );
-            return actor && finish_modal( who, here );
-        }
-        return choose_dialogue_response( who, here, request, revision, actor );
+            return choose_dialogue_response( who, here, request, revision, actor );
+        } );
     }
 };
 } // namespace cata_mp
@@ -637,7 +645,10 @@ void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
             return;
         }
         const character_id target_id( raw_id );
-        npc *guy = radio_contact ? g->find_npc( target_id ) : g->critter_by_id<npc>( target_id );
+        ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+        npc *guy = ( world != nullptr && world->creatures() != nullptr ) ?
+                   ( radio_contact ? world->creatures()->find_npc( target_id ) :
+                     world->creatures()->critter_by_id<npc>( target_id ) ) : nullptr;
         if( !guy || guy == &who || guy->is_dead() || guy->is_hallucination() ||
             is_player_proxy( *guy ) ) {
             return;
@@ -658,8 +669,9 @@ void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
         if( !here.inbounds( target_pos ) ) {
             return;
         }
-        Creature *critter = ( here.world() != nullptr ? here.world() :
-                              &g->runtime() )->creatures()->creature_at( here.get_bub( target_pos ) );
+        ccb::sim::WorldRuntime *const world = here.world() != nullptr ? here.world() : who.world();
+        Creature *critter = ( world != nullptr && world->creatures() != nullptr ) ?
+                            world->creatures()->creature_at( here.get_bub( target_pos ) ) : nullptr;
         if( critter != nullptr && critter->can_converse_with_player() ) {
             const diag_value *proxy_tag = critter->maybe_get_value( "mp_proxy" );
             const bool proxy = proxy_tag != nullptr && proxy_tag->is_str() && proxy_tag->str() == "1";

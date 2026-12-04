@@ -134,7 +134,8 @@ float mongroup::avg_speed() const
     return avg_speed;
 }
 
-static const ccb::sim::WorldRuntime *mongroup_world()
+// WAVE2-CROSS-SHARD
+static ccb::sim::WorldRuntime *mongroup_world()
 {
     return ::g != nullptr ? &::g->runtime() : nullptr;
 }
@@ -313,9 +314,8 @@ bool MonsterGroup::IsMonsterInGroup( const mtype_id &mtypeid ) const
 
 int MonsterGroup::event_adjusted_freq_total( holiday event ) const
 {
-    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
-        ? ::g->runtime().options() :
-        nullptr, "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>(
+                          DynamicDataLoader::get_instance().options(), "EVENT_SPAWNS" );
     if( opt != "monsters" && opt != "both" ) {
         return freq_total;
     } else if( event == holiday::num_holiday ) {
@@ -350,9 +350,8 @@ std::vector<mtype_id> MonsterGroupManager::GetMonstersFromGroup( const mongroup_
 {
     const MonsterGroup &g = group.obj();
     std::vector<mtype_id> monsters;
-    std::string opt = options_manager::get_option<std::string>( ::g != nullptr
-        ? ::g->runtime().options() :
-        nullptr, "EVENT_SPAWNS" );
+    std::string opt = options_manager::get_option<std::string>(
+                          DynamicDataLoader::get_instance().options(), "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
 
     for( const MonsterGroupEntry &elem : g.monsters ) {
@@ -553,8 +552,9 @@ std::map<std::string, int> monster_group_evolution_multipliers;
 
 int monster_group_evolution_multiplier()
 {
-    const float factor = options_manager::get_option<float>( g != nullptr ? g->runtime().options() :
-        nullptr,  "EVOLUTION_INVERSE_MULTIPLIER" );
+    const float factor = options_manager::get_option<float>(
+                             DynamicDataLoader::get_instance().options(),
+                             "EVOLUTION_INVERSE_MULTIPLIER" );
     return factor > 0 ? static_cast<int>( factor ) : 1;
 }
 
@@ -863,11 +863,15 @@ bool mongroup::nemesis_targets( const character_id who ) const
     if( !who.is_valid() || behaviour != horde_behaviour::nemesis ) {
         return false;
     }
-    if( nemesis_mission_id < 0 ) {
-        return who == g->runtime().u().getID();
+    ccb::sim::WorldRuntime *const wr = mongroup_world();
+    if( wr == nullptr ) {
+        return false;
     }
-    const auto *missions = g->runtime().missions();
-    const mission *task = missions != nullptr ? g->runtime().missions()->find( nemesis_mission_id,
+    if( nemesis_mission_id < 0 ) {
+        return who == wr->u().getID();
+    }
+    auto *missions = wr->missions();
+    const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
         true ) : nullptr;
     return task && task->get_type().goal == MGOAL_KILL_NEMESIS &&
            task->get_assigned_player_id() == who;
@@ -878,8 +882,9 @@ bool mongroup::nemesis_orphaned() const
     if( behaviour != horde_behaviour::nemesis || nemesis_mission_id < 0 ) {
         return false;
     }
-    const auto *missions = g->runtime().missions();
-    const mission *task = missions != nullptr ? g->runtime().missions()->find( nemesis_mission_id,
+    ccb::sim::WorldRuntime *const wr = mongroup_world();
+    auto *missions = wr != nullptr ? wr->missions() : nullptr;
+    const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
         true ) : nullptr;
     return !task || task->get_type().goal != MGOAL_KILL_NEMESIS || !task->is_assigned();
 }

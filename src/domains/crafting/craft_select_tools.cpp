@@ -166,8 +166,7 @@ ccb::domains::character::select_tool_component( Character &char_self,  const std
     }
 
     if( ( both_has.size() + player_has.size() + map_has.size() == 1 ) || automatic ||
-        ( !npc_query && !( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-                           ( g != nullptr && &char_self == &g->runtime().player() ) ) ) ) {
+        ( !npc_query && !( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) ) ) {
         if( !both_has.empty() ) {
             selected.use_from = usage_from::both;
             selected.comp = both_has[0];
@@ -234,8 +233,8 @@ ccb::domains::character::select_tool_component( Character &char_self,  const std
         for( size_t i = 0; i < entries.size(); ++i ) {
             options.push_back( { entries[i].id, entries[i].label, true } );
         }
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            char_self.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "crafting::select_tool_component", prompt_title, std::move( options ), can_cancel ) );
         const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
@@ -468,9 +467,11 @@ for( const std::pair < const itype_id, int > &n : need )
         return false;
     }
 
-    map &m = ( char_self.world() != nullptr &&
-               char_self.world()->active_map_context() != nullptr ) ?
-             char_self.world()->current_map() : g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        ccb::domains::items::set_tools_to_continue( craft,  false );
+        return false;
+    }
+    map &m = char_self.world()->current_map();
     for( const pending_tool_debit &d : debits ) {
         comp_selection < tool_comp > to_consume = d.sel;
         to_consume.use_from = d.eff_use;

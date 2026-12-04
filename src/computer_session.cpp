@@ -23,6 +23,7 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "domains/computer/computer_fsm.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -170,8 +171,9 @@ void computer_session::use()
 
 void computer_session::use_loop()
 {
+    // STEP3-LEGACY-WRAPPER
     map &here = g->runtime().current_map();
-    avatar &player_character = here.world() != nullptr ? here.world()->u() : g->runtime().u();
+    avatar &player_character = here.world()->u();
     print_line( _( "Logging into %s…" ), comp.name );
 
     auto build_context = [&]() {
@@ -360,15 +362,23 @@ static item *pick_estorage( units::ememory can_hold_ememory, avatar &you )
 
 static void remove_submap_turrets( const map &here, const avatar &you )
 {
-    for( monster &critter : g->all_monsters() ) {
+    ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : here.world();
+    if( wr == nullptr || wr->creatures() == nullptr ) {
+        return;
+    }
+    std::vector<monster *> to_remove;
+    for( monster &critter : wr->creatures()->all_monsters() ) {
         // Check 1) same overmap coords, 2) turret, 3) hostile
         if( coords::project_to<coords::omt>( here.get_abs( critter.pos_bub() ) ) ==
             coords::project_to<coords::omt>( here.get_abs(
                     you.pos_bub() ) ) &&
             critter.has_flag( mon_flag_CONSOLE_DESPAWN ) &&
             critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
-            g->remove_zombie( critter );
+            to_remove.push_back( &critter );
         }
+    }
+    for( monster *critter : to_remove ) {
+        wr->creatures()->remove( *critter );
     }
 }
 
@@ -453,8 +463,10 @@ bool computer_session::can_activate( computer_action action, const map &here, co
             return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_reinforced_glass_lab, 3 );
 
         case COMPACT_TERMINATE: {
-            creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
-                                             &g->runtime() )->creatures();
+            if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
+                return false;
+            }
+            creature_tracker &creatures = *here.world()->creatures();
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
                 monster *const mon = creatures.creature_at<monster>( p );
                 if( !mon ) {
@@ -552,7 +564,7 @@ void computer_session::action_toll( map & /*here*/, avatar &you )
         reset_terminal();
     } else {
         comp.next_attempt = calendar::now( you.world() ) + 1_minutes;
-        sounds::sound( you.pos_bub(), 120, sounds::sound_t::alarm,
+        sounds::sound( you.world(), you.pos_bub(), 120, sounds::sound_t::alarm,
                        //~ the sound of a church bell ringing
                        _( "Bohm…  Bohm…  Bohm…" ), true, "environment", "church_bells" );
 
@@ -594,7 +606,7 @@ void computer_session::action_sample( map &here, avatar &you )
 
 void computer_session::helper_release( float radius, map &here, const avatar &you )
 {
-    sounds::sound( you.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ),
+    sounds::sound( you.world(), you.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ),
                    false,
                    "environment",
                    "alarm" );
@@ -607,8 +619,9 @@ void computer_session::helper_release( float radius, map &here, const avatar &yo
 
 void computer_session::action_release( map &here, avatar &you )
 {
-    ( you.world() != nullptr ? you.world() :
-      &g->runtime() )->events()->send<event_type::releases_subspace_specimens>();
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::releases_subspace_specimens>();
+    }
     helper_release( 25.0, here, you );
 }
 
@@ -625,8 +638,13 @@ void computer_session::action_release_bionics( map &here, avatar &you )
 
 void computer_session::action_terminate( map &here, avatar &you )
 {
-    const ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : &g->runtime();
-    rt->events()->send<event_type::terminates_subspace_specimens>();
+    const ccb::sim::WorldRuntime *const rt = here.world();
+    if( rt == nullptr || rt->creatures() == nullptr ) {
+        return;
+    }
+    if( rt->events() != nullptr ) {
+        rt->events()->send<event_type::terminates_subspace_specimens>();
+    }
     creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         monster *const mon = creatures.creature_at<monster>( p );
@@ -642,8 +660,9 @@ void computer_session::action_terminate( map &here, avatar &you )
 
 void computer_session::action_portal( map &here, avatar & /*you*/ )
 {
-    ( here.world() != nullptr ? here.world() :
-      &g->runtime() )->events()->send<event_type::opens_portal>();
+    if( here.world() != nullptr && here.world()->events() != nullptr ) {
+        here.world()->events()->send<event_type::opens_portal>();
+    }
     for( const tripoint_bub_ms &tmp : here.points_on_zlevel() ) {
         int numtowers = 0;
         for( const tripoint_bub_ms &tmp2 : here.points_in_radius( tmp, 2 ) ) {
@@ -666,8 +685,9 @@ void computer_session::action_cascade( map &here, avatar &you )
     if( !query_bool( _( "WARNING: Resonance cascade carries severe risk!  Continue?" ) ) ) {
         return;
     }
-    ( you.world() != nullptr ? you.world() :
-      &g->runtime() )->events()->send<event_type::causes_resonance_cascade>();
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::causes_resonance_cascade>();
+    }
     tripoint_bub_ms player_pos = you.pos_bub();
     std::vector<tripoint_bub_ms> cascade_points;
     for( const tripoint_bub_ms &dest : here.points_in_radius( player_pos, 10 ) ) {
@@ -707,8 +727,8 @@ void computer_session::action_radio_archive( map & /*here*/, avatar &you )
 {
     you.mod_moves( -to_moves<int>( 3_seconds ) );
     sfx::fade_audio_channel( sfx::channel::radio, 100 );
-    sfx::play_ambient_variant_sound( "radio", "inaudible_chatter", 100, sfx::channel::radio,
-                                     2000 );
+    sfx::play_ambient_variant_sound( you.world(), "radio", "inaudible_chatter", 100,
+                                     sfx::channel::radio, 2000 );
     print_text( "Accessing archive.  Playing audio recording nr %d.\n%s",
                 ccb::sim::random::range( you.world(),  1, 9999 ),
                 SNIPPET.random_from_category( "radio_archive", you.world() ).value_or( translation() ) );
@@ -725,9 +745,9 @@ void computer_session::action_maps( map & /*here*/, avatar &you )
 {
     you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     const tripoint_abs_omt center = you.pos_abs_omt();
-    overmapbuffer &omb = ( you.world() && you.world()->overmaps() ) ? *you.world()->overmaps() :
-                         *g->runtime().overmaps();
-    omb.reveal( center.xy(), 40, 0 );
+    if( you.world() != nullptr && you.world()->overmaps() != nullptr ) {
+        you.world()->overmaps()->reveal( center.xy(), 40, 0 );
+    }
     query_any(
         _( "Surface map data downloaded.  Local anomalous-access error logged.  Press any key…" ) );
     comp.remove_option( COMPACT_MAPS );
@@ -740,14 +760,15 @@ void computer_session::helper_map( bool ( *func )( const oter_id & ), const char
     you.mod_moves( -to_moves<int>( 1_seconds ) * 0.3 );
     const tripoint_abs_omt center = you.pos_abs_omt();
     std::unordered_set<tripoint_abs_omt> visited;
-    overmapbuffer &omb = ( you.world() && you.world()->overmaps() ) ? *you.world()->overmaps() :
-                         *g->runtime().overmaps();
-    const auto pred = [&center, &func, &omb]( const tripoint_abs_omt & p ) {
-        const oter_id &oter = omb.ter( p );
-        return square_dist( center, p ) <= 90 && func( oter );
-    };
-    for( const auto p : ff::point_flood_fill_4_connected<std::vector>( center, visited, pred ) ) {
-        omb.set_seen( p, om_vision_level::details );
+    if( you.world() != nullptr && you.world()->overmaps() != nullptr ) {
+        overmapbuffer &omb = *you.world()->overmaps();
+        const auto pred = [&center, &func, &omb]( const tripoint_abs_omt & p ) {
+            const oter_id &oter = omb.ter( p );
+            return square_dist( center, p ) <= 90 && func( oter );
+        };
+        for( const auto p : ff::point_flood_fill_4_connected<std::vector>( center, visited, pred ) ) {
+            omb.set_seen( p, om_vision_level::details );
+        }
     }
     query_any( query );
     comp.remove_option( action );
@@ -778,8 +799,9 @@ void computer_session::action_miss_disarm( map &here, avatar &you )
     const std::string prompt_msg = _( "Disarm missile." );
     if( ccb::sim::prompts::confirm_gameplay_yn(
             "computer_session::action_miss_disarm", prompt_msg ) ) {
-        ( you.world() != nullptr ? you.world() :
-          &g->runtime() )->events()->send<event_type::disarms_nuke>();
+        if( you.world() != nullptr && you.world()->events() != nullptr ) {
+            you.world()->events()->send<event_type::disarms_nuke>();
+        }
         ccb::sim::messages::push( you.world(),  m_info, _( "Nuclear missile disarmed!" ) );
         //disable missile.
         comp.options.clear();
@@ -827,7 +849,7 @@ void computer_session::action_miss_launch( map &here, avatar &you )
     // For each level between here and the surface, remove the missile
     for( int level = here.get_abs_sub().z(); level <= 0; level++ ) {
         map tmpmap;
-        tmpmap.bind_world( here.world() ? here.world() : &g->runtime() );
+        tmpmap.bind_world( here.world() );
         tmpmap.load( tripoint_abs_sm( here.get_abs_sub().xy(), level ),
                      false );
 
@@ -839,11 +861,11 @@ void computer_session::action_miss_launch( map &here, avatar &you )
         tmpmap.save();
     }
 
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() ) ? *here.world()->overmaps() :
-                         *g->runtime().overmaps();
-    omb.place_special( *overmap_special_Crater,
-                       tripoint_abs_omt( target_opt->x, target_opt->y, target_opt->z ),
-                       om_direction::type::north, false, true );
+    if( here.world() != nullptr && here.world()->overmaps() != nullptr ) {
+        here.world()->overmaps()->place_special( *overmap_special_Crater,
+                tripoint_abs_omt( target_opt->x, target_opt->y, target_opt->z ),
+                om_direction::type::north, false, true );
+    }
 
     activate_failure( COMPFAIL_SHUTDOWN, here, you );
 }
@@ -963,8 +985,10 @@ void computer_session::action_elevator_on( map &here, avatar & /*you*/ )
 
 void computer_session::action_amigara_log( map &here, avatar &you )
 {
-    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::AMIGARA_WHISPERS, calendar::now( here.world() ) + 5_minutes );
+    if( here.world() != nullptr && here.world()->timed_events() != nullptr ) {
+        here.world()->timed_events()->add(
+            timed_event_type::AMIGARA_WHISPERS, calendar::now( here.world() ) + 5_minutes );
+    }
 
     tripoint_abs_sm abs_loc = here.get_abs_sub();
     point_abs_sm abs_sub = abs_loc.xy();
@@ -1010,8 +1034,10 @@ void computer_session::action_amigara_log( map &here, avatar &you )
 
 void computer_session::action_amigara_start( map &here, avatar & /*you*/ )
 {
-    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::AMIGARA, calendar::now( here.world() ) + 10_seconds );
+    if( here.world() != nullptr && here.world()->timed_events() != nullptr ) {
+        here.world()->timed_events()->add(
+            timed_event_type::AMIGARA, calendar::now( here.world() ) + 10_seconds );
+    }
     // Disable this action to prevent further amigara events, which would lead to
     // further amigara monster, which would lead to further artifacts.
     comp.remove_option( COMPACT_AMIGARA_START );
@@ -1069,8 +1095,8 @@ void computer_session::action_repeater_mod( map &here, avatar &you )
 
 void computer_session::action_download_software( map & /*here*/, avatar &you )
 {
-    mission *miss = ( you.world() != nullptr ? you.world() : &g->runtime() )->missions()->find(
-                        comp.mission_id );
+    mission *miss = ( you.world() != nullptr && you.world()->missions() != nullptr ) ?
+                    you.world()->missions()->find( comp.mission_id ) : nullptr;
     if( miss == nullptr ) {
         debugmsg( _( "Computer couldn't find its mission!" ) );
         return;
@@ -1221,8 +1247,9 @@ void computer_session::action_srcf_seal_order( map & /*here*/, avatar & /*you*/ 
 
 void computer_session::action_srcf_seal( map &here, avatar &you )
 {
-    ( you.world() != nullptr ? you.world() :
-      &g->runtime() )->events()->send<event_type::seals_hazardous_material_sarcophagus>();
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::seals_hazardous_material_sarcophagus>();
+    }
     print_line( _( "Charges Detonated" ) );
     print_line( _( "Backup Generator Power Failing" ) );
     print_line( _( "Evacuate Immediately" ) );
@@ -1343,7 +1370,7 @@ void computer_session::action_irradiator( map &here, avatar &you )
                         print_error( _( "  >> Radiation spike detected!\n" ) );
                         print_error( _( "WARNING [912]: Catastrophic malfunction!  Contamination detected!" ) );
                         print_error( _( "EMERGENCY PROCEDURE [1]:  Evacuate.  Evacuate.  Evacuate.\n" ) );
-                        sounds::sound( you.pos_bub(), 30, sounds::sound_t::alarm, _( "an alarm sound!" ),
+                        sounds::sound( you.world(), you.pos_bub(), 30, sounds::sound_t::alarm, _( "an alarm sound!" ),
                                        false,
                                        "environment",
                                        "alarm" );
@@ -1610,9 +1637,10 @@ void computer_session::failure_shutdown( map &here, avatar &you )
 
 void computer_session::failure_alarm( map & /*here*/, avatar &you )
 {
-    ( you.world() != nullptr ? you.world() :
-      &g->runtime() )->events()->send<event_type::triggers_alarm>( you.getID() );
-    sounds::sound( you.pos_bub(), 60, sounds::sound_t::alarm, _( "an alarm sound!" ),
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::triggers_alarm>( you.getID() );
+    }
+    sounds::sound( you.world(), you.pos_bub(), 60, sounds::sound_t::alarm, _( "an alarm sound!" ),
                    false,
                    "environment",
                    "alarm" );
@@ -1623,8 +1651,9 @@ void computer_session::failure_manhacks( map &here, avatar &you )
     int num_robots = ccb::sim::random::range( you.world(),  4, 8 );
     const tripoint_range<tripoint_bub_ms> range =
         here.points_in_radius( you.pos_bub(), 3 );
+    ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : here.world();
     for( int i = 0; i < num_robots; i++ ) {
-        if( g->place_critter_within( mon_manhack, range ) ) {
+        if( wr != nullptr && ccb::domains::game::place_critter_within( *wr, mon_manhack, range ) ) {
             ccb::sim::messages::push( you.world(),  m_warning,
                                       _( "Manhacks drop from compartments in the ceiling." ) );
         }
@@ -1635,7 +1664,8 @@ void computer_session::failure_secubots( map &here, avatar &you )
 {
     const tripoint_range<tripoint_bub_ms> range =
         here.points_in_radius( you.pos_bub(), 3 );
-    if( g->place_critter_within( mon_secubot, range ) ) {
+    ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : here.world();
+    if( wr != nullptr && ccb::domains::game::place_critter_within( *wr, mon_secubot, range ) ) {
         ccb::sim::messages::push( you.world(),  m_warning,
                                   _( "A secubot emerges from a compartment in the floor." ) );
     }
@@ -1695,8 +1725,10 @@ void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
 
 void computer_session::failure_amigara( map &here, avatar &you )
 {
-    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
-        timed_event_type::AMIGARA, calendar::now( here.world() ) + 30_seconds );
+    if( here.world() != nullptr && here.world()->timed_events() != nullptr ) {
+        here.world()->timed_events()->add(
+            timed_event_type::AMIGARA, calendar::now( here.world() ) + 30_seconds );
+    }
     you.add_effect( effect_amigara, 2_minutes );
     explosion_handler::explosion( &you,
                                   tripoint_bub_ms( ccb::sim::random::range( you.world(),  0, MAPSIZE_X ),
@@ -1754,9 +1786,9 @@ void computer_session::action_emerg_ref_center( map & /*here*/, avatar &you )
 
     const bool has_mission = std::any_of( missions.begin(), missions.end(), is_refugee_mission );
 
-    if( !has_mission ) {
+    if( !has_mission && you.world() != nullptr && you.world()->missions() != nullptr ) {
         mission *new_mission =
-            ( you.world() != nullptr ? you.world() : &g->runtime() )->missions()->reserve_new(
+            you.world()->missions()->reserve_new(
                 mission_MISSION_REACH_REFUGEE_CENTER, character_id() );
         new_mission->assign( you );
         mission_target = new_mission->get_target();

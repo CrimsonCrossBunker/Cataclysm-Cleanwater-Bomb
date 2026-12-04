@@ -75,8 +75,52 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void apply_host_appearance_and_gear( const JsonObject &jo )
+static void apply_host_mutations( npc &host_npc, const JsonObject &jo )
 {
+    if( !jo.has_array( "host_appearance" ) ) {
+        return;
+    }
+    // Snapshot then clear — modifying the set while iterating crashes.
+    std::vector<trait_id> to_unset;
+    for( const trait_id &existing : host_npc.get_mutations() ) {
+        to_unset.push_back( existing );
+    }
+    for( const trait_id &old : to_unset ) {
+        host_npc.unset_mutation( old );
+    }
+    int applied = 0;
+    for( const JsonValue &av : jo.get_array( "host_appearance" ) ) {
+        JsonObject ao = av.get_object();
+        ao.allow_omitted_members();
+        const std::string mid = ao.get_string( "id", "" );
+        if( mid.empty() ) {
+            continue;
+        }
+        const trait_id tid( mid );
+        if( !tid.is_valid() ) {
+            continue;
+        }
+        const std::string var_str = ao.get_string( "var", "" );
+        const mutation_variant *var = var_str.empty()
+                                      ? nullptr
+                                      : tid.obj().variant( var_str );
+        host_npc.set_mutation( tid, var );
+        ++applied;
+    }
+    mp_log( "[cdda-mp] host_appearance: cleared "
+            + std::to_string( to_unset.size() )
+            + " applied " + std::to_string( applied ) );
+    std::string ov_log;
+    for( const auto &ov : host_npc.get_overlay_ids() ) {
+        ov_log += ov.first + ' ';
+    }
+    mp_log( "[cdda-mp] host_npc overlays after appearance: [" + ov_log + "]" );
+}
+
+void apply_host_appearance_and_gear( ccb::sim::WorldRuntime &rt, const JsonObject &jo )
+{
+    jo.bind_world( &rt );
+    world_session &session = *rt.multiplayer_session();
     if( jo.has_array( "host_worn" ) ) {
         // Fingerprint: worn list + appearance array raw string + wielded.
         std::string sig;
@@ -101,11 +145,11 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
             sig += "|w" + std::to_string( jo.get_int( "host_weight" ) );
         }
 
-        if( sig != mp_session().replication.client.client_host_worn_sig &&
-            mp_session().client_host_spawned ) {
-            mp_apply_step _dress( "dress-host-npc" );
-            mp_session().replication.client.client_host_worn_sig = sig;
-            npc *host_npc = mp_host_view_actor();
+        if( sig != session.replication.client.client_host_worn_sig &&
+            session.client_host_spawned ) {
+            mp_apply_step _dress( rt, "dress-host-npc" );
+            session.replication.client.client_host_worn_sig = sig;
+            npc *host_npc = mp_host_view_actor( rt );
             if( host_npc ) {
                 if( jo.has_bool( "host_male" ) ) {
                     host_npc->identity().male = jo.get_bool( "host_male" );
@@ -138,48 +182,7 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
                     }
                 }
                 mp_log( "[cdda-mp] host_worn applied: [" + applied_log + "]" );
-                // Apply all mutations from the host_appearance array.  Full
-                // state sync: clear every mutation on the proxy first, then
-                // apply the host's list.  Earlier per-type clearing missed
-                // physical mutations (Fangs, Sleek Fur, Spines, etc.) since
-                // they have different type tags than the chargen cosmetics.
-                if( jo.has_array( "host_appearance" ) ) {
-                    // Snapshot then clear — modifying the set while iterating crashes.
-                    std::vector<trait_id> to_unset;
-                    for( const trait_id &existing : host_npc->get_mutations() ) {
-                        to_unset.push_back( existing );
-                    }
-                    for( const trait_id &old : to_unset ) {
-                        host_npc->unset_mutation( old );
-                    }
-                    int applied = 0;
-                    for( const JsonValue &av : jo.get_array( "host_appearance" ) ) {
-                        JsonObject ao = av.get_object();
-                        ao.allow_omitted_members();
-                        const std::string mid = ao.get_string( "id", "" );
-                        if( mid.empty() ) {
-                            continue;
-                        }
-                        const trait_id tid( mid );
-                        if( !tid.is_valid() ) {
-                            continue;
-                        }
-                        const std::string var_str = ao.get_string( "var", "" );
-                        const mutation_variant *var = var_str.empty()
-                                                      ? nullptr
-                                                      : tid.obj().variant( var_str );
-                        host_npc->set_mutation( tid, var );
-                        ++applied;
-                    }
-                    mp_log( "[cdda-mp] host_appearance: cleared "
-                            + std::to_string( to_unset.size() )
-                            + " applied " + std::to_string( applied ) );
-                    std::string ov_log;
-                    for( const auto &ov : host_npc->get_overlay_ids() ) {
-                        ov_log += ov.first + ' ';
-                    }
-                    mp_log( "[cdda-mp] host_npc overlays after appearance: [" + ov_log + "]" );
-                }
+                apply_host_mutations( *host_npc, jo );
                 // Apply or clear the host's wielded weapon (full object preferred).
                 bool applied_wielded_full = false;
                 if( jo.has_object( "host_wielded_obj" ) ) {
@@ -227,10 +230,11 @@ void apply_host_appearance_and_gear( const JsonObject &jo )
     }
 }
 
-void apply_host_effects_and_hp( const JsonObject &jo )
+void apply_host_effects_and_hp( ccb::sim::WorldRuntime &rt, const JsonObject &jo )
 {
-    if( jo.has_array( "host_effects" ) && mp_session().client_host_spawned ) {
-        npc *host_npc = mp_host_view_actor();
+    world_session &session = *rt.multiplayer_session();
+    if( jo.has_array( "host_effects" ) && session.client_host_spawned ) {
+        npc *host_npc = mp_host_view_actor( rt );
         if( host_npc ) {
             host_npc->clear_effects();
             for( const JsonValue &ev : jo.get_array( "host_effects" ) ) {
@@ -260,8 +264,8 @@ void apply_host_effects_and_hp( const JsonObject &jo )
 
     // Apply the host's per-bodypart HP so the co-op partner-HP HUD reflects
     // the host's real health (the bar reads partner->get_hp() off the proxy).
-    if( jo.has_array( "host_hp" ) && mp_session().client_host_spawned ) {
-        npc *host_npc = mp_host_view_actor();
+    if( jo.has_array( "host_hp" ) && session.client_host_spawned ) {
+        npc *host_npc = mp_host_view_actor( rt );
         if( host_npc ) {
             for( const JsonValue &hv : jo.get_array( "host_hp" ) ) {
                 JsonObject ho = hv.get_object();
@@ -284,10 +288,11 @@ void apply_host_effects_and_hp( const JsonObject &jo )
     }
 }
 
-void apply_client_bodyparts_and_damage( const JsonObject &jo )
+void apply_client_bodyparts_and_damage( ccb::sim::WorldRuntime &rt, const JsonObject &jo )
 {
+    world_session &session = *rt.multiplayer_session();
     if( jo.has_array( "bodyparts" ) ) {
-        avatar &av = g->runtime().u();
+        avatar &av = rt.u();
         int total_damage = 0;
         int n_parts = 0;          // parts in this sync
         int n_dropped = 0;        // parts whose HP fell vs. baseline
@@ -307,7 +312,7 @@ void apply_client_bodyparts_and_damage( const JsonObject &jo )
             if( !bp.is_valid() || !av.has_part( bp ) ) {
                 continue;
             }
-            const auto prev_it = mp_session().replication.client.last_bodypart_hp.find( bp_str );
+            const auto prev_it = session.replication.client.last_bodypart_hp.find( bp_str );
             ++n_parts;
             // Synthesise a "you were hit" message from HP deltas — but only
             // when the previous baseline was a *valid* HP (<= this part's
@@ -317,7 +322,7 @@ void apply_client_bodyparts_and_damage( const JsonObject &jo )
             // down.  That clamp is not combat damage; counting it made the
             // client cry "You are hit for 204 damage!" on join with no
             // attacker (confirmed 2026-06-02: all parts 105->88/max95).
-            if( prev_it != mp_session().replication.client.last_bodypart_hp.end() && new_hp < prev_it->second
+            if( prev_it != session.replication.client.last_bodypart_hp.end() && new_hp < prev_it->second
                 && prev_it->second <= av.get_part_hp_max( bp ) ) {
                 const int delta = prev_it->second - new_hp;
                 mp_log( "[cdda-mp] BP-DELTA: " + bp_str
@@ -333,7 +338,7 @@ void apply_client_bodyparts_and_damage( const JsonObject &jo )
                 }
                 ++n_dropped;
             }
-            mp_session().replication.client.last_bodypart_hp[bp_str] = new_hp;
+            session.replication.client.last_bodypart_hp[bp_str] = new_hp;
             av.set_part_hp_cur( bp, new_hp );
         }
         // Suppress the message for the recompute signature: EVERY part in the
@@ -361,67 +366,68 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void client_process_incoming()
+void client_process_incoming( ccb::sim::WorldRuntime &rt )
 {
-    if( g->sim_world().uquit != QUIT_NO ) {
+    if( rt.sim_world()->uquit != QUIT_NO ) {
         return;
     }
+    world_session &session = *rt.multiplayer_session();
 
     // Send the join message on the first tick — the save is loaded by now.
-    const bool was_joined = client_join_is_sent();
+    const bool was_joined = client_join_is_sent( session );
     if( !was_joined ) {
         try {
-            if( !mp_session().local_player ) {
-                mp_session().local_player = load_server_player_credentials(
-                                                PATH_INFO::config_dir_path(), client_identity_scope() );
+            if( !session.local_player ) {
+                session.local_player = load_server_player_credentials(
+                                           PATH_INFO::config_dir_path(), client_identity_scope() );
             }
-            const world_id &host = mp_session().admission.host_world;
+            const world_id &host = session.admission.host_world;
             if( host.valid() ) {
-                g->runtime().u().use_guest_map_memory( PATH_INFO::config_dir_path() /
-                                                   "mp_map_memory" / host.str() /
-                                                   mp_session().local_player->id.str() );
+                rt.u().use_guest_map_memory( PATH_INFO::config_dir_path() /
+                                             "mp_map_memory" / host.str() /
+                                             session.local_player->id.str() );
             }
-            client_send_join( *mp_session().local_player );
+            client_send_join( session, *session.local_player );
         } catch( const std::exception & ) {
-            leave_client_replica(
+            leave_client_replica( rt,
                 _( "Could not load or save your multiplayer identity.  Restore its configuration backup before reconnecting." ) );
             return;
         }
     }
-    if( !was_joined && client_join_is_sent() ) {
+    if( !was_joined && client_join_is_sent( session ) ) {
         // A loaded character can still have local AP. Wait for the first
         // authoritative grant before allowing an action in the new session.
-        g->runtime().u().set_moves( 0 );
-        mp_session().client_turn.client_waiting_for_ack = false;
-        mp_session().client_turn.client_last_grant_seq = 0;
-        mp_session().client_turn.last_character_revision = 0;
-        mp_session().client_turn.observed_host_turn = calendar::before_time_starts;
-        mp_session().client_turn.processed_host_turn = calendar::before_time_starts;
-        mp_session().client_pickup = {};
+        rt.u().set_moves( 0 );
+        session.client_turn.client_waiting_for_ack = false;
+        session.client_turn.client_last_grant_seq = 0;
+        session.client_turn.last_character_revision = 0;
+        session.client_turn.observed_host_turn = calendar::before_time_starts;
+        session.client_turn.processed_host_turn = calendar::before_time_starts;
+        session.client_pickup = {};
         // Templates wire-sync: send local template list so the host can request
         // anything it's missing.  Host sends its own list independently.
-        mp_templates_sync_on_join();
+        mp_templates_sync_on_join( session );
     }
     // A successful host snapshot creates its proxy. Before that admission,
     // retain local NPCs: a missing profile or rejected join must not erase them.
-    if( mp_session().client_host_spawned ) {
-        mp_cull_local_npcs();
+    if( session.client_host_spawned ) {
+        mp_cull_local_npcs( rt );
     }
     std::string msg;
     int recv_count = 0;
-    while( client_recv_pop( msg ) ) {
+    while( client_recv_pop( session, msg ) ) {
         ++recv_count;
         const std::string::size_type m_pos = msg.find( "\"moves\":" );
         const std::string moves_str = ( m_pos != std::string::npos )
                                       ? msg.substr( m_pos, 16 ) : "no-moves";
-        const int pre_apply_moves = g->runtime().u().get_moves();
+        const int pre_apply_moves = rt.u().get_moves();
         mp_log( "[cdda-mp] CLI-RECV#" + std::to_string( recv_count ) + ": " + moves_str +
                 " pre_apply_moves=" + std::to_string( pre_apply_moves ) );
-        client_apply_message( msg );
-        if( g->sim_world().uquit != QUIT_NO ) {
+        client_apply_message( rt, msg );
+        if( rt.sim_world()->uquit != QUIT_NO ) {
             return;
         }
-        const int post_apply_moves = g->runtime().u().get_moves();
+        const int post_apply_moves = rt.u().get_moves();
         if( post_apply_moves != pre_apply_moves ) {
             mp_log( "[cdda-mp] CLI-RECV#" + std::to_string( recv_count ) +
                     ": moves changed " + std::to_string( pre_apply_moves ) + "->" +
@@ -430,13 +436,13 @@ void client_process_incoming()
     }
     // Snapshot drain-end state. Deduped so idle/locked do_turn (~60Hz) doesn't flood log.
     {
-        const std::string msg = "[cdda-mp] CLI-DRAIN-END: moves=" +
-                                std::to_string( g->runtime().u().get_moves() ) +
-                                " ack=" + std::to_string( mp_session().client_turn.client_waiting_for_ack ) +
-                                " last_seq=" + std::to_string( mp_session().client_turn.client_last_grant_seq );
-        if( msg != mp_session().presentation.client_drain_last ) {
-            mp_log( msg );
-            mp_session().presentation.client_drain_last = msg;
+        const std::string drain_msg = "[cdda-mp] CLI-DRAIN-END: moves=" +
+                                      std::to_string( rt.u().get_moves() ) +
+                                      " ack=" + std::to_string( session.client_turn.client_waiting_for_ack ) +
+                                      " last_seq=" + std::to_string( session.client_turn.client_last_grant_seq );
+        if( drain_msg != session.presentation.client_drain_last ) {
+            mp_log( drain_msg );
+            session.presentation.client_drain_last = drain_msg;
         }
     }
     // Repaint when we processed incoming messages so calendar/time/messages/
@@ -463,9 +469,18 @@ void client_process_incoming()
     }
 }
 
-std::string client_enrich_action( const std::string &json )
+// STEP3-LEGACY-WRAPPER
+void client_process_incoming()
 {
-    const avatar &av = g->runtime().u();
+    if( g != nullptr ) {
+        client_process_incoming( g->runtime() );
+    }
+}
+
+std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::string &json )
+{
+    const avatar &av = rt.u();
+    world_session &session = *rt.multiplayer_session();
 
     std::string enriched = json;
     if( !enriched.empty() && enriched.back() == '}' ) {
@@ -478,23 +493,23 @@ std::string client_enrich_action( const std::string &json )
         // packet still gets reconciled on the next normal action.  Refresh
         // from live av.activity when present so an activity assigned mid-turn
         // is reflected here too.
-        mp_session().client_turn.client_turn_activity = av.mind().activity ? av.mind().activity.id().str() : "";
-        enriched += ",\"grant_seq\":" + std::to_string( mp_session().client_turn.client_last_grant_seq );
-        const std::string client_act_id = mp_session().client_turn.client_turn_activity;
+        session.client_turn.client_turn_activity = av.mind().activity ? av.mind().activity.id().str() : "";
+        enriched += ",\"grant_seq\":" + std::to_string( session.client_turn.client_last_grant_seq );
+        const std::string client_act_id = session.client_turn.client_turn_activity;
         enriched += R"(,"client_activity":")" + client_act_id + "\"";
         enriched += ",\"client_help_target\":" + wire_quote( activity_help_target( av.mind().activity ) );
         // Progress percentage of the live activity, for the host's Co-op panel.
         // mp_compute_activity_pct handles crafting (item_counter-based) as
         // well as standard moves_total-based activities.
         enriched += ",\"client_activity_pct\":" + std::to_string(
-                        mp_compute_activity_pct( av.mind().activity ) );
+                        mp_compute_activity_pct( rt, av.mind().activity ) );
         // Total moves of the live activity, so the host's bump menu can gate
         // the "Help with task" option on "long enough to warrant it".
         enriched += ",\"client_activity_moves_total\":" + std::to_string(
                         av.mind().activity ? av.mind().activity.moves_total : 0 );
         // Local calendar turn so the host can show a sync-drift indicator.
         enriched += ",\"client_calendar_turn\":" + std::to_string(
-                        to_turn<int>( calendar::now( av.world() ) ) );
+                        to_turn<int>( calendar::now( rt ) ) );
         // Morale level for the host's Co-op panel mood indicator.
         enriched += ",\"client_morale\":" + std::to_string( av.get_morale_level() );
         // Worst-limb real cur/max HP so the host's panel bar matches our sidebar.
@@ -508,25 +523,32 @@ std::string client_enrich_action( const std::string &json )
         // measured so the host's panel shows the same latency number.
         {
             const int64_t stamp = mp_mono_ms();
-            mp_session().client_turn.pending_ping_stamp = stamp;
+            session.client_turn.pending_ping_stamp = stamp;
             enriched += ",\"client_ping\":" + std::to_string( stamp );
-            enriched += ",\"client_rtt\":" + std::to_string( mp_session().host_observation.partner_ping_ms );
+            enriched += ",\"client_rtt\":" + std::to_string( session.host_observation.partner_ping_ms );
         }
         enriched += '}';
     }
     return enriched;
 }
 
-void client_wait_for_initial_position()
+// STEP3-LEGACY-WRAPPER
+std::string client_enrich_action( const std::string &json )
+{
+    return g != nullptr ? client_enrich_action( g->runtime(), json ) : json;
+}
+
+void client_wait_for_initial_position( ccb::sim::WorldRuntime &rt )
 {
     using namespace std::chrono_literals;
+    world_session &session = *rt.multiplayer_session();
     const auto deadline = std::chrono::steady_clock::now() + 5s;
-    while( !mp_session().replication.client.position_received ) {
+    while( !session.replication.client.position_received ) {
         if( std::chrono::steady_clock::now() >= deadline ) {
             std::cout << "[cdda-mp] Timed out waiting for initial position from server." << std::endl;
             break;
         }
-        client_process_incoming();
+        client_process_incoming( rt );
         std::this_thread::sleep_for( 50ms );
     }
 }

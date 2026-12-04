@@ -5,6 +5,7 @@
 #include <spell_casting_choice.h>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <vector>
 #include "activity_actor_definitions.h"
@@ -65,10 +66,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -133,16 +134,14 @@ void consume_activity_actor::start( player_activity &act, Character &who )
     const bool allowed = target && ( server_owned ||
                                      ( ground_continuation && allow_consequences ? ccb::domains::character::can_eat( who,  *target ) :
                                        ccb::domains::character::will_eat( who,  *target,
-                                           ( who.world() != nullptr ? &who == &who.world()->u() :
-                                               ( g != nullptr && &who == &g->runtime().u() ) ) &&
+                                           ( who.world() != nullptr && &who == who.world()->primary_avatar() ) &&
                                            !ground_continuation ) ).success() );
     if( !allowed ) {
         was_canceled = true;
         if( !target ) {
             reprompt_consume_menu = false;
         }
-        if( who.world() != nullptr ? &who == &who.world()->u() :
-            ( g != nullptr && &who == &g->runtime().u() ) ) {
+        if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
             uistate.consume_uistate.clear();
         }
     }
@@ -193,8 +192,7 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     if( ground ) {
         return;
     }
-    if( ( who.world() != nullptr ? &who != &who.world()->u() :
-          ( g == nullptr || &who != &g->runtime().u() ) ) || owned ) {
+    if( ( who.world() == nullptr || &who != who.world()->primary_avatar() ) || owned ) {
         return;
     }
     if( act.id() == ACT_FIRSTAID && location ) {
@@ -210,8 +208,7 @@ void consume_activity_actor::canceled( player_activity &, Character &who )
     if( view_only ) {
         cata_mp::client_cancel_inventory_activity();
     }
-    if( who.world() != nullptr ? &who == &who.world()->u() :
-        ( g != nullptr && &who == &g->runtime().u() ) ) {
+    if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
         uistate.consume_uistate.clear();
     }
 }
@@ -284,8 +281,9 @@ void try_sleep_activity_actor::start( player_activity &act, Character &who )
     act.moves_left = act.moves_total;
     const character_action_guard lifetime( who );
     const auto identity = act.identity_generation();
-    ( *( who.world() != nullptr ? *who.world() :
-         g->runtime() ).events() ).send<event_type::character_attempt_to_fall_asleep>( who.getID() );
+    if( who.world() != nullptr && who.world()->events() != nullptr ) {
+        who.world()->events()->send<event_type::character_attempt_to_fall_asleep>( who.getID() );
+    }
     if( !lifetime || act.identity_generation() != identity ) {
         return;
     }
@@ -336,8 +334,7 @@ void try_sleep_activity_actor::canceled( player_activity &, Character &who )
 
 void try_sleep_activity_actor::query_keep_trying( player_activity &act, Character &who )
 {
-    if( disable_query || ( who.world() != nullptr ? &who != &who.world()->u() :
-                           ( g == nullptr || &who != &g->runtime().u() ) ) ) {
+    if( disable_query || who.world() == nullptr || &who != who.world()->primary_avatar() ) {
         return;
     }
 
@@ -346,16 +343,14 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         { "continue", _( "Continue trying to fall asleep." ), true },
         { "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true }
     };
-    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active( (
-            who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
-        ccb::protocol::ChoiceSpec::select_one(
-            "activity::keep_trying_sleep",
-            _( "You have trouble sleeping, keep trying?" ), options ) );
+    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
+            who.world(),
+            ccb::protocol::ChoiceSpec::select_one(
+                "activity::keep_trying_sleep",
+                _( "You have trouble sleeping, keep trying?" ), options ) );
     if( !ans ) {
-        if( ccb::sim::active_choice_session( ( who.world() != nullptr ? who.world() :
-                                               ( g != nullptr ? &g->runtime() : nullptr ) ) ) != nullptr &&
-            ccb::sim::active_choice_session( ( who.world() != nullptr ? who.world() :
-                                               ( g != nullptr ? &g->runtime() : nullptr ) ) )->has_pending_choice() ) {
+        if( ccb::sim::active_choice_session( who.world() ) != nullptr &&
+            ccb::sim::active_choice_session( who.world() )->has_pending_choice() ) {
             return;
         }
         act.set_to_null();

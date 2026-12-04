@@ -2,14 +2,15 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "domains/game/world_ops.h"
 #include "options.h"
-#include "game.h"
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
     if( !who ) {
         return;
     }
     who->bind_world( world() );
+    overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
     for( shared_ptr_fast<npc> &entry : npcs ) {
         if( !entry || entry->getID() != who->getID() ) {
             continue;
@@ -22,27 +23,35 @@ void overmap::insert_npc( const shared_ptr_fast<npc> &who )
         // replacement, not an ordinary overmap relocation.  Retire the old
         // task records before publishing the replacement instance.
         const shared_ptr_fast<npc> &replaced = entry;
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
-        omb.foreach_loaded_camp( [&replaced]( basecamp & camp ) {
-            camp.platform_retire_tasks_for_worker( *replaced );
-        } );
-        omb.platform_unregister_npc( replaced );
-        ccb::sim::scripting::domain_script_port(
-            world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
-        .retire_npc_handle_identity( *replaced );
+        if( omb != nullptr ) {
+            omb->foreach_loaded_camp( [&replaced]( basecamp & camp ) {
+                camp.platform_retire_tasks_for_worker( *replaced );
+            } );
+            omb->platform_unregister_npc( replaced );
+        }
+        ccb::sim::scripting::domain_script_port( world() ).retire_npc_handle_identity( *replaced );
         entry = who;
-        omb.platform_register_npc( who );
-        g->set_npcs_dirty();
-        omb.reconcile_platform_camp_tasks();
+        if( omb != nullptr ) {
+            omb->platform_register_npc( who );
+        }
+        if( world() != nullptr ) {
+            ccb::domains::game::set_npcs_dirty( *world() );
+        }
+        if( omb != nullptr ) {
+            omb->reconcile_platform_camp_tasks();
+        }
         return;
     }
     npcs.push_back( who );
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    omb.platform_register_npc( who );
-    g->set_npcs_dirty();
-    omb.reconcile_platform_camp_tasks();
+    if( omb != nullptr ) {
+        omb->platform_register_npc( who );
+    }
+    if( world() != nullptr ) {
+        ccb::domains::game::set_npcs_dirty( *world() );
+    }
+    if( omb != nullptr ) {
+        omb->reconcile_platform_camp_tasks();
+    }
 }
 
 shared_ptr_fast<npc> overmap::erase_npc( const character_id &id )
@@ -56,10 +65,12 @@ shared_ptr_fast<npc> overmap::erase_npc( const character_id &id )
     }
     auto ptr = *iter;
     npcs.erase( iter );
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    omb.platform_unregister_npc( ptr );
-    g->set_npcs_dirty();
+    if( world() != nullptr && world()->overmaps() != nullptr ) {
+        world()->overmaps()->platform_unregister_npc( ptr );
+    }
+    if( world() != nullptr ) {
+        ccb::domains::game::set_npcs_dirty( *world() );
+    }
     return ptr;
 }
 
@@ -68,9 +79,9 @@ std::vector<shared_ptr_fast<npc>> overmap::get_npcs( const
         &predicate ) const
 {
     std::vector<shared_ptr_fast<npc>> result;
-    for( const auto &g : npcs ) {
-        if( predicate( *g ) ) {
-            result.push_back( g );
+    for( const auto &guy : npcs ) {
+        if( predicate( *guy ) ) {
+            result.push_back( guy );
         }
     }
     return result;
@@ -265,8 +276,8 @@ void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
 
     if( !force_add && extra->visibility == map_extra_visibility::same_tile ) {
         tripoint_abs_omt target = project_combine( this->pos(), p );
-        const avatar &u = world() != nullptr ? world()->u() : g->runtime().u();
-        if( target != u.pos_abs_omt() ) {
+        const avatar *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
+        if( u == nullptr || target != u->pos_abs_omt() ) {
             return;
         }
     }
@@ -277,10 +288,10 @@ void overmap::add_extra_note( const tripoint_om_omt &p, bool force_add )
     // The player has discovered a map extra of this type.
     auto_note_settings.set_discovered( extra );
 
-    if( options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_NOTES" ) &&
-        options_manager::get_option<bool>( ( world() != nullptr ? world()->options() :
-                ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AUTO_NOTES_MAP_EXTRAS" ) ) {
+    if( options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+                                           "AUTO_NOTES" ) &&
+        options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
+                                           "AUTO_NOTES_MAP_EXTRAS" ) ) {
         // Only place note if the user has not disabled it via the auto note manager
         if( !auto_note_settings.has_auto_note_enabled( extra, true ) ) {
             return;
@@ -373,15 +384,12 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
     const auto bind_added_camp = [this]( basecamp & target ) {
         if( world() != nullptr ) {
             target.bind_world( world() );
-        } else if( target.world() == nullptr && g != nullptr ) {
-            target.bind_world( &g->runtime() );
         }
     };
     const auto inserted = camps.emplace( p, camp );
     if( inserted.second ) {
         bind_added_camp( inserted.first->second );
-        ccb::sim::scripting::domain_script_port(
-            world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+        ccb::sim::scripting::domain_script_port( world() )
         .register_camp_handle_identity( inserted.first->second );
         return;
     }
@@ -396,13 +404,11 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
     if( !inserted.first->second.platform_retire_tasks_for_camp() ) {
         return;
     }
-    ccb::sim::scripting::domain_script_port(
-        world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+    ccb::sim::scripting::domain_script_port( world() )
     .retire_camp_handle_identity( inserted.first->second );
     inserted.first->second = camp;
     bind_added_camp( inserted.first->second );
-    ccb::sim::scripting::domain_script_port(
-        world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+    ccb::sim::scripting::domain_script_port( world() )
     .register_camp_handle_identity( inserted.first->second );
 }
 
@@ -426,8 +432,7 @@ void overmap::remove_camp( const point_abs_omt &p )
         if( !it->second.platform_retire_tasks_for_camp() ) {
             return;
         }
-        ccb::sim::scripting::domain_script_port(
-            world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) )
+        ccb::sim::scripting::domain_script_port( world() )
         .retire_camp_handle_identity( it->second );
         camps.erase( it );
     }

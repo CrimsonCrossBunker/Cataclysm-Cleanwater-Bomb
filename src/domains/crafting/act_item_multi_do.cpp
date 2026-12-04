@@ -94,6 +94,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
@@ -113,8 +114,10 @@ static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
 static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, int vpindex,
                               vehicle_action type )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
     if( !veh || vpindex < 0 ) {
         return false;
@@ -165,24 +168,25 @@ static bool construction_activity( Character &you, const map &construction_map,
         get_craft_reservations().provider_tile_reserved( site ) ) {
         return false;
     }
-    if( ( you.world() != nullptr ? &you == &you.world()->player() :
-          ( g != nullptr && &you == &g->runtime().player() ) ) && cata_mp::is_client_mode() ) {
+    if( ( you.world() != nullptr && &you == you.world()->primary_character() ) &&
+        cata_mp::is_client_mode() ) {
         // Keep blueprint planning local; only the authoritative actor consumes
         // materials and advances the site. assign_activity preserves the planner.
         return cata_mp::client_start_blueprint_construction( built_chosen.id, site );
     }
     const auto selected = construction_selection::prepare( you, built_chosen, site, true );
     return selected && selected->start( you,
-                                        !( you.world() != nullptr ? &you == &you.world()->player() :
-                                           ( g != nullptr && &you == &g->runtime().player() ) ) &&
+                                        !( you.world() != nullptr && &you == you.world()->primary_character() ) &&
                                         you.mind().activity.execution() == activity_execution::authoritative );
 }
 
 static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_loc,
                                      const do_activity_reason &reason )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     map_stack items = here.i_at( src_loc );
     std::vector<butchery_data> bd;
     for( item &elem : items ) {
@@ -192,7 +196,7 @@ static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_
             if( corpse.size > creature_size::medium && reason != do_activity_reason::NEEDS_BIG_BUTCHERING ) {
                 continue;
             }
-            item_location corpse_loc = item_location( map_cursor( src_loc ), &elem );
+            item_location corpse_loc = item_location( map_cursor( here, src_loc ), &elem );
             bd.emplace_back( corpse_loc, butcher_type::FULL );
         }
     }
@@ -206,18 +210,17 @@ static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_
 static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
     item &best = ccb::domains::character::best_unreserved_item_with_quality( you,  qual_AXE );
-    if( best.is_null() ) {
+    if( best.is_null() || you.world() == nullptr || !you.world()->active_map_context() ) {
         return false;
     }
     item_location tool( you, &best );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    map &here = you.world()->current_map();
     for( item &value : here.i_at( src_loc ) ) {
         if( value.typeId() != itype_log || !craft_reservation::usable_by_automation( value ) ) {
             continue;
         }
         const lumber_selection selected{ capture_item_source( you,
-                item_location( map_cursor( src_loc ), &value ) ), false };
+                item_location( map_cursor( here, src_loc ), &value ) ), false };
         const character_action_guard lifetime( you );
         if( !start_plank_work( you, tool, selected, here.get_abs( src_loc ), true ) ) {
             return false;
@@ -232,8 +235,10 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
 
 static bool mine_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    const map &here = you.world()->current_map();
     // We pre-exclude jackhammers for wall mining here, just in case the character is carrying both a jackhammer and a pickaxe.
     // If we don't then our iteration will preferentially select the (powered) jackhammer and always fail in subsequent calls to dig_tool(). Very troublesome!
     const bool is_wall_mining = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, src_loc );
@@ -284,8 +289,10 @@ static bool mine_activity( Character &you, const tripoint_bub_ms &src_loc )
 static bool mop_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
     // iuse::mop costs 15 moves per use
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    const map &here = you.world()->current_map();
     you.assign_activity( mop_activity_actor( 15 ) );
     you.mind().activity.placement = here.get_abs( src_loc );
     return true;
@@ -299,8 +306,10 @@ static bool chop_tree_activity( Character &you, const tripoint_bub_ms &src_loc )
     }
     item_location tool( you, &best );
     const character_action_guard lifetime( you );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     if( !start_chopping_work( you, tool, here.get_abs( src_loc ), true ) ) {
         return false;
     }
@@ -316,9 +325,14 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
 {
     const auto query = query_for( you );
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return true;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const do_activity_reason &reason = act_info.reason;
 
     // Synchronize furniture flag with effective growth time before acting.
@@ -440,24 +454,27 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
         const tripoint_abs_ms &src, const tripoint_bub_ms &src_loc )
 {
     const auto query = query_for( you );
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     const do_activity_reason &reason = act_info.reason;
-    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return true;
+    }
+    const zone_manager &mgr = *you.world()->zones();
     const zone_data *zone =
-        mgr.get_zone_at( src, multi_activity_actor::get_zone_for_act( src_loc, mgr,
+        mgr.get_zone_at( src, ccb::internal::crafting_split::get_zone_for_act( here, src_loc, mgr,
             ACT_MULTIPLE_CONSTRUCTION, ccb::internal::crafting_split::act_item_fac_id( you ), &query ),
                          ccb::internal::crafting_split::act_item_fac_id( you ), &query );
 
     if( reason == do_activity_reason::CAN_DO_CONSTRUCTION ) {
         if( const partial_con *site = ccb::domains::maps::partial_con_at( here,  src_loc ) ) {
-            if( ( you.world() != nullptr ? &you == &you.world()->player() :
-                  ( g != nullptr && &you == &g->runtime().player() ) ) && cata_mp::is_client_mode() ) {
+            if( &you == you.world()->primary_character() && cata_mp::is_client_mode() ) {
                 return !cata_mp::client_change_construction( src, site->uid, false );
             }
             you.assign_activity( build_construction_activity_actor( src,
-                    !( you.world() != nullptr ? &you == &you.world()->player() :
-                       ( g != nullptr && &you == &g->runtime().player() ) ) &&
+                    &you != you.world()->primary_character() &&
                     you.mind().activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
             return false;
         }
@@ -491,11 +508,15 @@ bool multi_fish_activity_actor::multi_activity_do( Character &you,
 
     if( reason == do_activity_reason::NEEDS_FISHING &&
         ccb::domains::character::has_unreserved_quality( you,  qual_FISHING_ROD, 1 ) ) {
+        if( you.world() == nullptr ) {
+            return true;
+        }
         // we don't want to keep repeating the fishing activity, just piggybacking on this functions structure to find requirements.
         you.mind().activity = player_activity();
         item_location best_rod_loc( you, &ccb::domains::character::best_unreserved_item_with_quality( you,  qual_FISHING_ROD ) );
         you.assign_activity( fish_activity_actor( best_rod_loc,
-                g->get_fishable_locations_abs( MAX_VIEW_DISTANCE, src_loc ), 5_hours ) );
+                ccb::domains::game::get_fishable_locations_abs( *you.world(), MAX_VIEW_DISTANCE, src_loc ),
+                5_hours ) );
         return false;
     }
     return true;
@@ -588,8 +609,10 @@ bool multi_disassemble_activity_actor::multi_activity_do( Character &you,
         const tripoint_abs_ms &, const tripoint_bub_ms &src_loc )
 {
     const do_activity_reason &reason = act_info.reason;
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
 
     if( reason == do_activity_reason::NEEDS_DISASSEMBLE ) {
         map_stack items = here.i_at( src_loc );
@@ -603,7 +626,7 @@ bool multi_disassemble_activity_actor::multi_activity_do( Character &you,
                                               elem.charges );
                     player_activity act = player_activity( disassemble_activity_actor( r.time_to_craft_moves( you, {},
                         recipe_time_flag::ignore_proficiencies ) * qty ) );
-                    act.targets.emplace_back( map_cursor( src_loc ), &elem );
+                    act.targets.emplace_back( map_cursor( here, src_loc ), &elem );
                     act.placement = here.get_abs( src_loc );
                     act.position = qty;
                     act.index = false;

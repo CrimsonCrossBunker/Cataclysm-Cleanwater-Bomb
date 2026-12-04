@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -85,9 +87,9 @@ const char *classify_comparison( decision_category bt, decision_category cascade
 static bool has_combat_action_window( const npc &who, const npc_short_term_cache &cache,
                                       const Creature &target, int move_cost )
 {
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = who.world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     const tripoint_bub_ms here_pos = who.pos_bub( here );
     const int own_speed = who.get_speed();
     const auto safe_from = [&]( const Creature & enemy ) {
@@ -128,9 +130,9 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
         who.has_effect( effect_npc_fire_bad ) || !cache.dangerous_explosives.empty() ) {
         return npc_undecided;
     }
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = who.world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( here.dangerous_field_at( who.pos_bub() ) || rl_dist( who.pos_abs(), target.pos_abs() ) <= 2 ) {
         return npc_undecided;
     }
@@ -190,10 +192,14 @@ npc_action npc::autonomous_needs_action()
         sees_dangerous_field( pos_bub() ) || !ai_cache.dangerous_explosives.empty() ) {
         return npc_undecided;
     }
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr );
     const Character *leader = follower_leader();
-    const map *here = leader ? &( ( world() != nullptr &&
-                                    world()->active_map_context() != nullptr ) ? world()->current_map() :
-                                  g->runtime().current_map() ) : nullptr;
+    const map *here = nullptr;
+    if( leader != nullptr ) {
+        cata_assert( rt->active_map_context() != nullptr );
+        here = &rt->current_map();
+    }
     const bool together = leader && leader->posz() == posz() && sees( *here, *leader ) &&
                           rl_dist( pos_bub(), leader->pos_bub() ) <= 6;
     // Separated followers may care for themselves, but must not start an external scavenging trip.
@@ -288,7 +294,8 @@ npc_action npc::autonomous_needs_action()
             if( patient == this ) {
                 return npc_heal;
             }
-            ai_cache.ally = g->shared_from<Creature>( *patient );
+            cata_assert( rt->creatures() != nullptr );
+            ai_cache.ally = rt->creatures()->shared_from<Creature>( *patient );
             autonomy.rescue_patient = patient->getID();
             autonomy.rescue_until = calendar::now( world() ) + 5_seconds;
             return npc_heal_player;
@@ -381,9 +388,12 @@ npc_action npc::autonomous_combat_action()
     healing_options rescue_options;
     rescue_options.clear_all();
     int rescue_score = 0;
-    const map *here = ai_cache.friends.empty() ? nullptr : &( ( world() != nullptr &&
-                      world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    const map *here = nullptr;
+    if( !ai_cache.friends.empty() ) {
+        cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+        here = &rt->current_map();
+    }
     for( const auto &friend_ref : ai_cache.friends ) {
         const auto friend_ptr = friend_ref.lock();
         Character *patient = friend_ptr ? dynamic_cast<Character *>( friend_ptr.get() ) : nullptr;
@@ -530,10 +540,13 @@ void npc::evaluate_best_attack( const Creature *target )
         }
         return VisitResponse::NEXT;
     } );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr );
     if( progression_.magic->spells().empty() ) {
         progression_.magic->clear_opens_spellbook_data();
-        ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::opens_spellbook>
-        ( getID() );
+        if( rt->events() != nullptr ) {
+            rt->events()->send<event_type::opens_spellbook>( getID() );
+        }
         progression_.magic->evaluate_opens_spellbook_data( *this );
     }
     for( const spell_id &sp : progression_.magic->spells() ) {
@@ -545,8 +558,8 @@ void npc::evaluate_best_attack( const Creature *target )
     autonomy.attack_target.reset();
     autonomy.committed_damage = 0;
     if( best_evaluated_attack > 0 ) {
-        const Creature *chosen = ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at(
-                                     best_evaluated_attack.target() );
+        cata_assert( rt->creatures() != nullptr );
+        const Creature *chosen = rt->creatures()->creature_at( best_evaluated_attack.target() );
         if( chosen && best_evaluated_attack.expected_damage() > 0 ) {
             autonomous_reserve_attack( *chosen, best_evaluated_attack.expected_damage() );
         }

@@ -1,5 +1,7 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -26,8 +28,14 @@ character_id npc::opinion_owner() const
 {
     // Old saves have only op_of_u. Bind that slot to the world owner, never to
     // whichever remote participant happens to speak to the NPC first.
-    return legacy_opinion_owner.is_valid() ? legacy_opinion_owner :
-           ( world() != nullptr ? world()->u() : g->runtime().u() ).getID();
+    if( legacy_opinion_owner.is_valid() ) {
+        return legacy_opinion_owner;
+    }
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_avatar() == nullptr ) {
+        return character_id();
+    }
+    return rt->u().getID();
 }
 
 const npc_opinion &npc::opinion_of( const character_id who ) const
@@ -109,8 +117,9 @@ npc_opinion npc::get_opinion_values( const Character &you ) const
     npc_values.fear += ( you.get_str_base() / 4 ) - 2;
 
     // is your health low
-    for( const std::pair<const bodypart_str_id, bodypart> &elem :
-         ( world() != nullptr ? world()->player() : g->runtime().player() ).get_body() ) {
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    for( const std::pair<const bodypart_str_id, bodypart> &elem : rt->player().get_body() ) {
         const int hp_max = elem.second.get_hp_max();
         const int hp_cur = elem.second.get_hp_cur();
         if( hp_cur <= hp_max / 2 ) {
@@ -192,15 +201,14 @@ npc_opinion npc::get_opinion_values( const Character &you ) const
 
 void npc::mutiny()
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr );
+    const map &here = rt->current_map();
 
     if( !identity_.my_fac || !is_player_ally() ) {
         return;
     }
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
+    viewer &player_view = *rt->player_view();
     const bool seen = player_view.sees( here, pos_bub( here ) );
     if( seen ) {
         ccb::sim::messages::push( here.world(),  m_bad,
@@ -216,7 +224,7 @@ void npc::mutiny()
     identity_.my_fac->likes_u = std::max( 0, identity_.my_fac->likes_u / 2 + 10 );
     identity_.my_fac->respects_u -= 5;
     identity_.my_fac->trusts_u -= 5;
-    g->remove_npc_follower( getID() );
+    ccb::domains::game::remove_npc_follower( *rt, getID() );
     set_follower_leader( character_id() );
     set_fac( faction_amf );
     rules = npc_follower_rules(); // Mutinous NPCs no longer follower your rules
@@ -234,9 +242,9 @@ void npc::mutiny()
 
 float npc::vehicle_danger( int radius ) const
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     const tripoint_bub_ms pos = pos_bub( here );
 
     const tripoint_bub_ms from( pos.x() - radius, pos.y() - radius, pos.z() );
@@ -305,14 +313,14 @@ void npc::make_angry()
 
 void npc::on_attacked( const Creature &attacker, const bool intentional )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const self_rt = world();
+    cata_assert( self_rt != nullptr && self_rt->active_map_context() != nullptr );
+    map &here = self_rt->current_map();
 
     hallucination_die( &here, nullptr );
 
     const ccb::sim::WorldRuntime *const rt = attacker.world() != nullptr ? attacker.world() :
-        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+        self_rt;
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( attacker ) &&
         !is_enemy() && !is_dead() && !guaranteed_hostile() ) {
         if( is_player_ally() ) {

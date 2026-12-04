@@ -94,7 +94,8 @@ using ccb::internal::crafting_split::player_can_see_to_build;
 static const deferred_color color_title = def_c_light_red; //color for titles
 static const deferred_color color_data = def_c_cyan; //color for data parts
 
-static std::string furniture_qualities_string( const furn_id &fid )
+static std::string furniture_qualities_string( const furn_id &fid,
+        const ccb::sim::WorldRuntime *world )
 {
     std::string ret = "\n";
     // Make a pseudo item instance so we can use qualities_info later
@@ -104,7 +105,7 @@ static std::string furniture_qualities_string( const furn_id &fid )
     const iteminfo_query quality_query( quality_part );
     // Render info into info_vec
     std::vector<iteminfo> info_vec;
-    ccb::domains::items::qualities_info( pseudo,  info_vec, &quality_query, 1, false );
+    ccb::domains::items::qualities_info( pseudo, info_vec, &quality_query, 1, false, world );
     // Get a newline-separated string of quality info, then parse and print each line
     ret += format_item_info( info_vec, {} );
 
@@ -121,18 +122,14 @@ bool has_pre_flags( const construction &con, furn_id const &f, ter_id const &t )
 }
 
 // Returns a colorized list of pre_flags, red for unmatched flags, green for matched flags.
-static std::string has_pre_flags_colorize( const construction &con )
+static std::string has_pre_flags_colorize( const map &here, const Character &player_character,
+        const construction &con )
 {
     if( con.pre_flags.empty() ) {
         return "";
     }
 
     std::vector<std::string> flags_colorized;
-
-    const Character &player_character = g->runtime().player();
-    const map &here = ( player_character.world() != nullptr &&
-                        player_character.world()->active_map_context() != nullptr ) ?
-                      player_character.world()->current_map() : g->runtime().current_map();
 
     const tripoint_bub_ms &avatar_pos = player_character.pos_bub();
     const auto points = here.points_in_radius( avatar_pos, 1 );
@@ -170,19 +167,24 @@ static std::string has_pre_flags_colorize( const construction &con )
 
 float construction::time_scale() const
 {
+    return time_scale( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER
+}
+
+float construction::time_scale( const ccb::sim::WorldRuntime *const world ) const
+{
     //incorporate construction time scaling
-    if( options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<int>( ( world != nullptr ? world->options() : nullptr ),
                                           "CONSTRUCTION_SCALING" ) == 0 ) {
         return calendar::season_ratio();
     } else {
-        return options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        return options_manager::get_option<int>( ( world != nullptr ? world->options() : nullptr ),
                 "CONSTRUCTION_SCALING" ) / 100.0;
     }
 }
 
 int construction::adjusted_time() const
 {
-    return adjusted_time( g->runtime().u() );
+    return adjusted_time( g->runtime().u() ); // STEP3-LEGACY-WRAPPER
 }
 
 int construction::adjusted_time( const Character &builder ) const
@@ -202,20 +204,33 @@ int construction::adjusted_time( const Character &builder ) const
         final_time *= 0.75f;
     }
 
-    final_time *= time_scale();
+    final_time *= time_scale( builder.world() );
 
     return final_time;
 }
 
 std::string construction::get_time_string() const
 {
-    const time_duration turns = time_duration::from_moves( adjusted_time() );
+    return get_time_string( g->runtime().u() ); // STEP3-LEGACY-WRAPPER
+}
+
+std::string construction::get_time_string( const Character &builder ) const
+{
+    const time_duration turns = time_duration::from_moves( adjusted_time( builder ) );
     return _( "Time to complete: " ) + colorize( to_string( turns ), color_data );
 }
 
 std::vector < std::string > construction::get_folded_time_string( int width ) const
 {
     std::string time_text = get_time_string();
+    std::vector < std::string > folded_time = foldstring( time_text, width );
+    return folded_time;
+}
+
+std::vector < std::string > construction::get_folded_time_string( int width,
+        const Character &builder ) const
+{
+    std::string time_text = get_time_string( builder );
     std::vector < std::string > folded_time = foldstring( time_text, width );
     return folded_time;
 }
@@ -395,7 +410,7 @@ std::vector<std::string> format_construction_stage_buffer(
             current_line += colorize( furn_str_id( current_con.post_terrain ).obj().description, color_data );
             furn_id fid( current_con.post_terrain );
             if( !fid->crafting_pseudo_item.is_empty() ) {
-                current_line += furniture_qualities_string( fid );
+                current_line += furniture_qualities_string( fid, player_character.world() );
             }
         } else {
             current_line += colorize( ter_str_id( current_con.post_terrain ).obj().description, color_data );
@@ -430,18 +445,25 @@ std::vector<std::string> format_construction_stage_buffer(
                 return ter_str_id( pre_terrain )->name();
             } );
         }
-        const nc_color pre_color = has_pre_terrain( current_con ) ? c_green : c_red;
+        const nc_color pre_color = ( player_character.world() != nullptr &&
+                                     player_character.world()->active_map_context() &&
+                                     has_pre_terrain( player_character.world()->current_map(),
+                                             player_character, current_con ) )
+                                   ? c_green : c_red;
         add_line( _( "Requires: " ) + colorize( enumerate_as_string( require_names,
                   enumeration_conjunction::or_ ), pre_color ) );
     }
-    if( !current_con.pre_flags.empty() ) {
-        add_line( string_format( _( "Required conditions: %s" ), has_pre_flags_colorize( current_con ) ) );
+    if( !current_con.pre_flags.empty() && player_character.world() != nullptr &&
+        player_character.world()->active_map_context() ) {
+        add_line( string_format( _( "Required conditions: %s" ),
+                                 has_pre_flags_colorize( player_character.world()->current_map(),
+                                         player_character, current_con ) ) );
     }
     if( !current_con.pre_note.empty() ) {
         add_line( _( "Annotation: " ) + colorize( current_con.pre_note, color_data ) );
     }
 
-    add_folded( current_con.get_folded_time_string( available_window_width ) );
+    add_folded( current_con.get_folded_time_string( available_window_width, player_character ) );
     add_folded( current_con.requirements->get_folded_tools_list(
                     &player_character, available_window_width, color_stage, total_inv ) );
     add_folded( current_con.requirements->get_folded_components_list(
@@ -473,17 +495,20 @@ void build_construction_info_buffer(
     construct_buffer_breakpoints.clear();
     full_construct_buffer.clear();
 
+    const map *const here = ( player_character.world() != nullptr &&
+                              player_character.world()->active_map_context() )
+                            ? &player_character.world()->current_map() : nullptr;
     int stage_counter = 0;
     for( const construction *current_con : options ) {
         stage_counter++;
         if( filter_mode == 1 ) {
             if( !( ::player_can_build( player_character, total_inv, *current_con, true ) &&
-                   !can_construct( *current_con ) ) ) {
+                   ( here == nullptr || !can_construct( *here, player_character, *current_con ) ) ) ) {
                 continue;
             }
         } else if( filter_mode == 2 ) {
             if( !( ::player_can_build( player_character, total_inv, *current_con, true ) &&
-                   can_construct( *current_con ) ) ) {
+                   here != nullptr && can_construct( *here, player_character, *current_con ) ) ) {
                 continue;
             }
         }
@@ -517,10 +542,19 @@ void finish_place_construction(
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons )
 {
-    avatar &player_character = g->runtime().u();
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
+    finish_place_construction( g->runtime().u(), pnt, valid, cons ); // STEP3-LEGACY-WRAPPER
+}
+
+void finish_place_construction(
+    avatar &player_character,
+    const tripoint_bub_ms &pnt,
+    const std::map<tripoint_bub_ms, const construction *> &valid,
+    const std::vector<const construction *> &cons )
+{
+    if( player_character.world() == nullptr || !player_character.world()->active_map_context() ) {
+        return;
+    }
+    map &here = player_character.world()->current_map();
     if( valid.find( pnt ) == valid.end() ) {
         cons.front()->explain_failure( here.world(), pnt );
         return;

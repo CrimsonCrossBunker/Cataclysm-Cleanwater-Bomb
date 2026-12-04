@@ -54,7 +54,7 @@ void drop_curtain_materials( Character &who, map &here, const tripoint_abs_ms &p
         if( auto material = here.prepare_spawn_item( tile, type, charges, calendar::now( who.world() ) ) ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  tile, std::move( *material ) );
             if( !stored.is_null() ) {
-                products.emplace_back( map_cursor( position ), &stored );
+                products.emplace_back( map_cursor( here, position ), &stored );
             }
         }
     }

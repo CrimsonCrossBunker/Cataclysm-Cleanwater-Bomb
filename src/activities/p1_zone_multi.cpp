@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <unordered_set>
@@ -22,6 +23,7 @@
 #include "construction.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "domains/crafting/crafting_internal.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "event.h"
@@ -65,10 +67,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -292,8 +294,9 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
 
     const auto cache = progress;
     const bool use_cache = !check_only && current_activity != ACT_FETCH_REQUIRED;
-    const uint64_t revision = ( *( you.world() != nullptr ? *you.world() :
-                                   g->runtime() ).zones() ).revision();
+    const uint64_t revision =
+        ( you.world() != nullptr && you.world()->zones() != nullptr ) ?
+        you.world()->zones()->revision() : 0;
     const bool cache_hit = use_cache && cache->act_type == current_activity &&
                            cache->scan_origin == abspos && cache->owner == you.getID() &&
                            cache->zone_revision == revision &&
@@ -311,8 +314,9 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
             cache->sources = src_set;
             cache->act_type = current_activity;
             cache->scan_origin = abspos;
-            cache->zone_revision = ( *( you.world() != nullptr ? *you.world() :
-                                        g->runtime() ).zones() ).revision();
+            cache->zone_revision =
+                ( you.world() != nullptr && you.world()->zones() != nullptr ) ?
+                you.world()->zones()->revision() : 0;
         }
     }
 
@@ -366,18 +370,22 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
 {
     const zone_query_context query = query_for( you );
     map &here = target_map( you );
-    zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return requirement_check_result::SKIP_LOCATION;
+    }
+    zone_manager &mgr = *you.world()->zones();
     const activity_id act_id = get_type();
 
     bool &can_do_it = act_info.can_do;
     const do_activity_reason &reason = act_info.reason;
     const faction_id fac_id = you.get_faction_id();
     const zone_data *zone =
-        mgr.get_zone_at( src, multi_activity_actor::get_zone_for_act( src_loc, mgr, act_id, fac_id,
-            &query ),
+        mgr.get_zone_at( src, ccb::internal::crafting_split::get_zone_for_act(
+            here, src_loc, mgr, act_id, fac_id, &query ),
                          fac_id, &query );
 
-    const bool needs_to_be_in_zone = multi_activity_actor::activity_must_be_in_zone( act_id, src_loc );
+    const bool needs_to_be_in_zone =
+        ccb::internal::crafting_split::activity_must_be_in_zone( here, act_id, src_loc );
     // some activities require the target tile to be part of a zone.
     // tidy up activity doesn't - it wants things that may not be in a zone already - things that may have been left lying around.
     if( needs_to_be_in_zone && !zone ) {
@@ -573,7 +581,7 @@ std::unordered_set<tripoint_abs_ms> fetch_required_activity_actor::multi_activit
         const tripoint_bub_ms &elem_point = std::get<0>( elem );
         src_set.insert( here.get_abs( elem_point ) );
     }
-    multi_activity_actor::prune_dangerous_field_locations( src_set );
+    ccb::internal::crafting_split::prune_dangerous_field_locations( here, src_set );
 
     return src_set;
 }

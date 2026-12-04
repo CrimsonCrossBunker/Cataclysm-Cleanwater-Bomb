@@ -54,6 +54,7 @@
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
@@ -173,10 +174,11 @@ void ccb::domains::character::react_to_felt_pain( Character &char_self,  int int
     if( intensity <= 0 ) {
         return;
     }
-    if( uistate.distraction_pain && g != nullptr &&
-        &char_self == &( char_self.world() != nullptr ? char_self.world() : &g->runtime() )->u() &&
-        intensity >= 2 ) {
-        g->cancel_activity_or_ignore_query( distraction_type::pain, _( "Ouch, something hurts!" ) );
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    if( uistate.distraction_pain && wr != nullptr && wr->primary_avatar() != nullptr &&
+        &char_self == &wr->u() && intensity >= 2 ) {
+        ccb::domains::game::cancel_activity_or_ignore_query(
+            *wr, distraction_type::pain, _( "Ouch, something hurts!" ) );
     }
     // Only a large pain burst will actually wake people while sleeping.
     if( char_self.has_effect( effect_sleep ) && char_self.get_effect( effect_sleep ).get_duration() > 0_turns &&
@@ -321,8 +323,8 @@ void Character::conduct_blood_analysis()
         colors.emplace_back( elem.first->get_rating() == m_good ? c_green : c_red );
     }
 
-    if( g == nullptr ||
-        this != &( world() != nullptr ? world() : &g->runtime() )->u() ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr || this != &wr->u() ) {
         // A controlled body reports to its owner without opening a modal on
         // the host. The player's message log keeps the full result readable.
         add_msg_if_player( m_info, _( "Blood Test Results" ) );
@@ -359,9 +361,13 @@ int ccb::domains::character::get_standard_stamina_cost( const Character &char_se
 }
 
 // Actual player death is mostly handled in game::is_game_over
-void Character::die( map *, Creature *nkiller )
+void Character::die( map *here, Creature *nkiller )
 {
-    g->set_critter_died();
+    ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
+                                       ( here != nullptr ? here->world() : nullptr );
+    if( wr != nullptr ) {
+        ccb::domains::game::set_critter_died( *wr );
+    }
     set_all_parts_hp_cur( 0 );
     set_killer( nkiller );
     ccb::domains::character::set_time_died( *this,  calendar::now( world() ) );
@@ -379,9 +385,9 @@ void Character::die( map *, Creature *nkiller )
     if( has_killer ) {
         killer_ref = nkiller->get_safe_reference();
     }
-    ( *( world() != nullptr &&
-         world()->missions() != nullptr ? world()->missions() :
-         g->runtime().missions() ) ).on_creature_death( *this );
+    if( wr != nullptr && wr->missions() != nullptr ) {
+        wr->missions()->on_creature_death( *this );
+    }
     if( !self_ref ) {
         return;
     }
@@ -404,8 +410,9 @@ std::pair<int, int> Character::climate_control_strength() const
     int power_heat = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_HEAT );
     int power_chill = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_CHILL );
 
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     if( has_trait( trait_M_SKIN3 ) &&
         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() ) &&
         in_sleep_state() ) {

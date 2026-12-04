@@ -9,7 +9,7 @@
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "messages.h"
 #include "rng.h"
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
@@ -139,8 +139,8 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
             }
         }
 
-        if( ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).creatures() ).creature_at(
-                below_dest ) != nullptr ) {
+        creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+        if( creatures != nullptr && creatures->creature_at( below_dest ) != nullptr ) {
             // Smash a critter
             return SS_CREATURE;
         }
@@ -209,8 +209,8 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
         const std::string &furn_name = frn_obj.name();
         ccb::domains::maps::bash( map_self,  current, dmg, false, false, false );
         tripoint_bub_ms below{ current + tripoint::below };
-        Creature *critter = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                 g->runtime() ).creatures() ).creature_at( below );
+        creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+        Creature *critter = creatures != nullptr ? creatures->creature_at( below ) : nullptr;
         if( critter == nullptr ) {
             debugmsg( "drop_furniture couldn't find creature at %d,%d,%d",
                       below.x(), below.y(), below.z() );
@@ -282,8 +282,8 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
             debugmsg( "Tried to calculate damage for falling item, but item somehow fell less than one z-level!" );
             max_height_fallen = 1;
         }
-        Creature *creature_below = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                        g->runtime() ).creatures() ).creature_at( below );
+        creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+        Creature *creature_below = creatures != nullptr ? creatures->creature_at( below ) : nullptr;
         double height_fallen = max_height_fallen;
         if( creature_below ) {
             // Discount most of the first z-level's falling distance, depending on how big the creature is
@@ -402,16 +402,15 @@ void ccb::domains::maps::drop_fields( map &map_self,  const tripoint_bub_ms &p )
 
 void ccb::domains::maps::drop_creature( map &map_self,  const tripoint_bub_ms &p )
 {
-    monster *mon_at_p = ( *( map_self.world() != nullptr ? *map_self.world() :
-                             g->runtime() ).creatures() ).creature_at<monster>( p );
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
+    monster *mon_at_p = creatures != nullptr ? creatures->creature_at<monster>( p ) : nullptr;
     if( mon_at_p ) {
         mon_at_p->gravity_check( ( &map_self ) );
         // Handle character potentially standing on monster ("zed walking")
         ccb::domains::maps::drop_creature( map_self,  p + tripoint_rel_ms::above );
         return;
     }
-    Character *char_at_p = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                g->runtime() ).creatures() ).creature_at<Character>( p );
+    Character *char_at_p = creatures != nullptr ? creatures->creature_at<Character>( p ) : nullptr;
     if( char_at_p ) {
         char_at_p->gravity_check( ( &map_self ) );
     }
@@ -423,17 +422,16 @@ void ccb::domains::maps::support_dirty( map &map_self,  const tripoint_bub_ms &p
     if( !map_self.supports_zlevels() || !map_self.inbounds( p ) ) {
         return;
     }
-    if( g && g->multiplayer_session().has_regions() && map_self.has_loaded_submap( p ) ) {
-        auto &session = g->multiplayer_session();
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    cata_mp::world_session *const session = rt != nullptr ? rt->multiplayer_session() : nullptr;
+    if( session != nullptr && session->has_regions() && map_self.has_loaded_submap( p ) ) {
         const tripoint_abs_ms absolute = map_self.get_abs( p );
-        ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
-                                           ( g != nullptr ? &g->runtime() : nullptr );
-        map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
+        map *const primary = rt->primary_map();
         const map *const owner = primary != nullptr ?
-                                 session.loaded_map_at( *primary, project_to<coords::sm>( absolute ) ) : nullptr;
+                                 session->loaded_map_at( *primary, project_to<coords::sm>( absolute ) ) : nullptr;
         if( owner && owner->unsafe_get_submap_at( owner->get_bub( absolute ) ) ==
             map_self.unsafe_get_submap_at( p ) ) {
-            session.pending_support.insert( absolute );
+            session->pending_support.insert( absolute );
             return;
         }
     }
@@ -449,20 +447,21 @@ void ccb::domains::maps::process_falling( map &map_self )
         return;
     }
 
-    if( g && map_self.is_reality_bubble() && g->multiplayer_session().has_regions() ) {
-        auto &session = g->multiplayer_session();
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    cata_mp::world_session *const session = rt != nullptr ? rt->multiplayer_session() : nullptr;
+    if( session != nullptr && map_self.is_reality_bubble() && session->has_regions() ) {
         // Local queues can contain work scheduled just before a view joined.
         // Collect all due cells before dropping anything. A drop can enqueue
         // another cell for the next pass.
-        auto due = std::exchange( session.pending_support, {} );
-        session.visit_resident_maps( map_self, [&]( map & view ) {
+        auto due = std::exchange( session->pending_support, {} );
+        session->visit_resident_maps( map_self, [&]( map & view ) {
             for( const tripoint_bub_ms &p : view.support_cache_dirty ) {
                 due.insert( view.get_abs( p ) );
             }
             view.support_cache_dirty.clear();
         } );
         for( const tripoint_abs_ms &absolute : due ) {
-            map *const owner = session.loaded_map_at( map_self, project_to<coords::sm>( absolute ) );
+            map *const owner = session->loaded_map_at( map_self, project_to<coords::sm>( absolute ) );
             if( !owner ) {
                 continue;
             }
@@ -499,8 +498,8 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
         creature_tracker &creatures, const tripoint_bub_ms &below )
 {
     const Character *ch = c.as_character();
-    const ccb::sim::WorldRuntime *const rt = ch != nullptr ?
-        ( ch->world() != nullptr ? ch->world() : map_self.world() ) : nullptr;
+    ccb::sim::WorldRuntime *const rt = ch != nullptr ?
+                                       ( ch->world() != nullptr ? ch->world() : map_self.world() ) : map_self.world();
     if( ch == nullptr || !( rt != nullptr && rt->controls() != nullptr ?
                             rt->controls()->controlled( *ch ) : ch->has_native_player_control() ) ) {
         return false;
@@ -513,7 +512,7 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
 
     std::vector<tripoint_bub_ms> valid;
     for( const tripoint_bub_ms &pt : map_self.points_in_radius( below, 1 ) ) {
-        if( g->is_empty( pt ) ) {
+        if( rt != nullptr && ccb::domains::game::is_empty( *rt, pt ) ) {
             valid.push_back( pt );
         }
     }
@@ -583,7 +582,9 @@ void resolve_character_fall_landing( map &map_self, Character &you,
     where = map_self.get_bub( landing );
     if( map_self.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, where ) ) {
         ccb::domains::character::set_underwater( you, true );
-        g->water_affect_items( you );
+        if( ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : map_self.world() ) {
+            ccb::domains::game::water_affect_items( *rt, you );
+        }
         if( !lifetime ) {
             return;
         }
@@ -614,12 +615,10 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
     int height = 0;
     tripoint_bub_ms where( p );
     tripoint_bub_ms below( where + tripoint_rel_ms::below );
-    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker *const creatures = map_self.world() != nullptr ? map_self.world()->creatures() : nullptr;
     while( ccb::domains::maps::valid_move( map_self, where, below, false, true ) ) {
         where.z()--;
-        if( ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).creatures() ).creature_at(
-                where ) != nullptr ) {
+        if( creatures != nullptr && creatures->creature_at( where ) != nullptr ) {
             where.z()++;
             break;
         }
@@ -629,7 +628,8 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
     }
 
     if( height == 0 ) {
-        if( !displace_monster_under_falling_player( map_self, *c, creatures, below ) ) {
+        if( creatures == nullptr ||
+            !displace_monster_under_falling_player( map_self, *c, *creatures, below ) ) {
             return false;
         }
         height++;
@@ -664,14 +664,18 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
         return false;
     }
 
-    const ccb::sim::WorldRuntime *const rt = you->world() != nullptr ? you->world() : map_self.world();
+    ccb::sim::WorldRuntime *const rt = you->world() != nullptr ? you->world() : map_self.world();
     if( rt != nullptr && rt->controls() != nullptr ?
         rt->controls()->controlled( *you ) : you->has_native_player_control() ) {
         you->add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
                                 height ),
                                 height );
         // Remote players use the same vertical costs and move hooks as the host.
-        g->vertical_move( *you, -height, true );
+        if( rt != nullptr ) {
+            ccb::domains::game::vertical_move( *rt, *you, -height, true );
+        } else {
+            you->setpos( map_self, where );
+        }
     } else {
         you->setpos( map_self, where );
     }

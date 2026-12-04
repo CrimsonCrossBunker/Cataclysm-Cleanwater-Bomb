@@ -12,6 +12,11 @@
 #include "item_disposition.h"
 #include "mp_item_source.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class item_location;
 class JsonObject;
@@ -48,6 +53,7 @@ void client_select_equipment( const std::string &operation, item_location source
                               bool unseal = false, int quantity = 0 );
 void client_select_wear( const std::vector<item_location> &sources,
                          const std::vector<int> &quantities );
+void client_request_equipment( ccb::sim::WorldRuntime &rt, const equipment_intent &intent );
 void client_request_equipment( const equipment_intent &intent );
 } // namespace cata_mp
 #endif // CATA_SRC_MP_EQUIPMENT_H

@@ -1,4 +1,7 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
@@ -189,7 +192,11 @@ bool npc::is_ally( const Character &p ) const
             return true;
         }
         if( identity_.faction_api_version < 2 ) {
-            Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+            const ccb::sim::WorldRuntime *const rt = world();
+            if( rt == nullptr || rt->primary_character() == nullptr ) {
+                return false;
+            }
+            Character &player_character = rt->player();
             if( is_ally( player_character ) && p.is_ally( player_character ) ) {
                 return true;
             }
@@ -204,7 +211,11 @@ bool npc::is_ally( const Character &p ) const
 
 bool npc::is_player_ally() const
 {
-    return is_ally( world() != nullptr ? world()->player() : g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return false;
+    }
+    return is_ally( rt->player() );
 }
 
 bool npc::is_friendly( const Character &p ) const
@@ -221,10 +232,12 @@ bool npc::is_minion() const
 
 bool npc::guaranteed_hostile() const
 {
-    return ( attitude_to( world() != nullptr ? world()->player() : g->runtime().player() ) ==
-             Attitude::HOSTILE ) ||
-           is_enemy() ||
-           ( identity_.my_fac && identity_.my_fac->likes_u < -10 );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->primary_character() != nullptr &&
+        attitude_to( rt->player() ) == Attitude::HOSTILE ) {
+        return true;
+    }
+    return is_enemy() || ( identity_.my_fac && identity_.my_fac->likes_u < -10 );
 }
 
 bool npc::is_walking_with() const
@@ -240,7 +253,11 @@ bool npc::can_follow_player_now() const
     if( has_flag( json_flag_CANNOT_MOVE ) ) {
         return false;
     }
-    const Character &player = world() != nullptr ? world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return false;
+    }
+    const Character &player = rt->player();
     if( player.body_state().in_vehicle && !body_state_.in_vehicle ) {
         return false;
     }
@@ -338,22 +355,27 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         }
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
-    if( is_player_ally() ) {
-        // Friendly NPCs share player's alliances
-        return player_character.attitude_to( other );
-    }
-
-    if( other.script_actor_kind() == "npc" ) {
-        // Hostile NPCs are also hostile towards player's allies
-        if( is_enemy() && other.attitude_to( player_character ) == Attitude::FRIENDLY ) {
-            return Attitude::HOSTILE;
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->primary_character() != nullptr ) {
+        Character &player_character = rt->player();
+        if( is_player_ally() ) {
+            // Friendly NPCs share player's alliances
+            return player_character.attitude_to( other );
         }
 
+        if( other.script_actor_kind() == "npc" ) {
+            // Hostile NPCs are also hostile towards player's allies
+            if( is_enemy() && other.attitude_to( player_character ) == Attitude::FRIENDLY ) {
+                return Attitude::HOSTILE;
+            }
+
+            return Attitude::NEUTRAL;
+        } else if( other.script_actor_kind() == "avatar" ) {
+            // For now, make it symmetric.
+            return other.attitude_to( *this );
+        }
+    } else if( other.script_actor_kind() == "npc" || other.script_actor_kind() == "avatar" ) {
         return Attitude::NEUTRAL;
-    } else if( other.script_actor_kind() == "avatar" ) {
-        // For now, make it symmetric.
-        return other.attitude_to( *this );
     }
 
     // TODO: Get rid of the ugly cast without duplicating checks
@@ -382,9 +404,9 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
 
 void npc::npc_dismount()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     if( !body_state_.mounted_creature || !has_effect( effect_riding ) ) {
         add_msg_debug( debugmode::DF_NPC,
@@ -394,7 +416,7 @@ void npc::npc_dismount()
     }
     std::optional<tripoint_bub_ms> pnt;
     for( const tripoint_bub_ms &elem : here.points_in_radius( pos_bub( here ), 1 ) ) {
-        if( g->is_empty( elem ) ) {
+        if( ccb::domains::game::is_empty( *rt, elem ) ) {
             pnt = elem;
             break;
         }
@@ -455,16 +477,20 @@ bool npc::emergency( float danger ) const
 //Active npcs are the npcs near the player that are actively simulated.
 bool npc::is_active() const
 {
-    return ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at<npc>
-           ( pos_bub() ) == this;
+    const ccb::sim::WorldRuntime *const rt = world();
+    return rt != nullptr && rt->creatures() != nullptr &&
+           rt->creatures()->creature_at<npc>( pos_bub() ) == this;
 }
 
 int npc::follow_distance() const
 {
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ||
+        rt->active_map_context() == nullptr ) {
+        return rules.has_flag( ally_rule::follow_distance_2 ) ? 2 : 4;
+    }
+    Character &player_character = rt->player();
+    map &here = rt->current_map();
     // HACK: If the player is standing on stairs, follow closely
     // This makes the stair hack less painful to use
     if( is_walking_with() &&
@@ -604,7 +630,9 @@ void npc::set_unique_id( const std::string &id )
         debugmsg( "Tried to set unique_id of npc with one already of value: ", unique_id );
     } else {
         unique_id = id;
-        g->update_unique_npc_location( id, project_to<coords::om>( pos_abs().xy() ) );
+        if( ccb::sim::WorldRuntime *const rt = world(); rt != nullptr ) {
+            ccb::domains::game::update_unique_npc_location( *rt, id, project_to<coords::om>( pos_abs().xy() ) );
+        }
     }
 }
 
@@ -636,25 +664,35 @@ bool npc::has_activity() const
 
 character_id npc::follower_leader_id() const
 {
-    return follower_leader_.is_valid() ? follower_leader_ :
-           ( world() != nullptr ? world()->player() : g->runtime().player() ).getID();
+    if( follower_leader_.is_valid() ) {
+        return follower_leader_;
+    }
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return character_id();
+    }
+    return rt->player().getID();
 }
 
 Character *npc::follower_leader() const
 {
-    Character &host = world() != nullptr ? world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
+        return nullptr;
+    }
+    Character &host = rt->player();
     if( !follower_leader_.is_valid() || follower_leader_ == host.getID() ) {
         return host.is_dead_state() ? nullptr : &host;
     }
-    Character *leader = g->critter_by_id<Character>( follower_leader_ );
+    cata_assert( rt->creatures() != nullptr );
+    Character *leader = rt->creatures()->critter_by_id<Character>( follower_leader_ );
     if( !leader || leader->is_dead_state() ||
         !( leader->world() != nullptr && leader->world()->controls() != nullptr ?
            leader->world()->controls()->controlled( *leader ) : leader->has_native_player_control() ) ) {
         return nullptr;
     }
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    cata_assert( rt->active_map_context() != nullptr );
+    const map &here = rt->current_map();
     if( !here.has_loaded_submap( leader->pos_bub() ) ) {
         return nullptr;
     }
@@ -694,10 +732,6 @@ npc_attitude npc::get_attitude() const
 
 void npc::set_attitude( npc_attitude new_attitude )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
-
     if( new_attitude == attitude ) {
         return;
     }
@@ -713,9 +747,10 @@ void npc::set_attitude( npc_attitude new_attitude )
                    get_name(), npc_attitude_id( attitude ), npc_attitude_id( new_attitude ) );
     attitude_group new_group = get_attitude_group( new_attitude );
     attitude_group old_group = get_attitude_group( attitude );
-    if( new_group != old_group && !is_fake() &&
-        ( ( world() != nullptr && world()->player_view() != nullptr ) ?
-          *world()->player_view() : *g->runtime().player_view() ).sees( here, *this ) ) {
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( new_group != old_group && !is_fake() && rt != nullptr &&
+        rt->active_map_context() != nullptr && rt->player_view() != nullptr &&
+        rt->player_view()->sees( rt->current_map(), *this ) ) {
         switch( new_group ) {
             case attitude_group::hostile:
                 add_msg_if_npc( m_bad, _( "<npcname> gets angry!" ) );

@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -10,10 +11,9 @@ namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -83,9 +83,10 @@ bool mattack::nurse_check_up( monster *z )
 bool mattack::nurse_assist( monster *z )
 {
     const map &here = target_map( z );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const viewer &player_view = *rt->player_view();
     const bool u_see = player_view.sees( here, *z );
 
     if( u_see && ccb::sim::random::chance( here.world(),  100 ) ) {
@@ -130,7 +131,9 @@ bool mattack::nurse_operate( monster *z )
     if( z->has_effect( effect_dragging ) || z->has_effect( effect_operating ) ) {
         return false;
     }
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     const bool u_see = player_character.sees( here, *z );
 
     if( u_see && ccb::sim::random::chance( player_character.world(),  100 ) ) {
@@ -346,8 +349,9 @@ bool mattack::bio_op_takedown( monster *z )
         return false;
     }
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     bool seen = player_view.sees( here, *z );
     Character *foe = dynamic_cast< Character * >( target );
     if( seen ) {
@@ -461,8 +465,9 @@ bool mattack::bio_op_impale( monster *z )
         return false;
     }
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     const bool seen = player_view.sees( here, *z );
     if( seen ) {
         ccb::sim::messages::push( ( target != nullptr ? target->world() : nullptr ),
@@ -549,8 +554,9 @@ bool mattack::bio_op_disarm( monster *z )
         return false;
     }
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     const bool seen = player_view.sees( here, *z );
     Character *foe = dynamic_cast< Character * >( target );
 

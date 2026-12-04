@@ -23,9 +23,9 @@
 #include "bionics.h"
 #include "calendar.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "effect.h"
 #include "field.h"
-#include "game.h"
 #include "item_category.h"
 #include "lua_platform_handle.h"
 #include "map.h"
@@ -93,9 +93,10 @@ sol::table current_tile_snapshot( sol::this_state lua, const Character &player,
 {
     const int field_limit = bounded_limit( requested_field_limit, default_field_snapshot_limit,
                                            maximum_snapshot_limit, "services.current_tile_snapshot" );
-    map &here = ( player.world() != nullptr &&
-                  player.world()->active_map_context() != nullptr ) ? player.world()->current_map() :
-                g->runtime().current_map();
+    if( player.world() == nullptr || player.world()->active_map_context() == nullptr ) {
+        throw std::runtime_error( "services.current_tile_snapshot requires an active map context" );
+    }
+    map &here = player.world()->current_map();
     const tripoint_bub_ms position = player.pos_bub();
     const tripoint_abs_ms absolute = here.get_abs( position );
     const field &fields_at_position = here.field_at( position );
@@ -351,10 +352,15 @@ sol::table nearby_creatures_snapshot( sol::this_state lua, const Character &play
     const int limit = bounded_limit( requested_limit, default_creature_snapshot_limit,
                                      maximum_creature_snapshot_limit,
                                      "services.nearby_creatures_snapshot" );
-    map &here = g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const world = player.world();
+    if( world == nullptr || world->active_map_context() == nullptr ) {
+        throw std::runtime_error(
+            "services.nearby_creatures_snapshot requires an active map context" );
+    }
+    map &here = world->current_map();
     std::vector<Creature *> creatures;
-    if( g != nullptr ) {
-        creatures = g->get_creatures_if( [&]( const Creature & candidate ) {
+    if( world->creatures() != nullptr ) {
+        creatures = world->creatures()->get_creatures_if( [&]( const Creature & candidate ) {
             return &candidate != &player &&
                    rl_dist( player.pos_bub(), candidate.pos_bub( here ) ) <= radius &&
                    player.sees( here, candidate );
@@ -423,9 +429,11 @@ void install_core_snapshots(
         require_read();
         return time_snapshot( lua, current_time ? current_time() : ::time_point{} );
     } );
-    services.set_function( "weather_snapshot", [require_read]( sol::this_state lua ) {
+    services.set_function( "weather_snapshot", [
+                               current_runtime_generation, require_read
+    ]( sol::this_state lua ) {
         require_read();
-        return weather_snapshot( lua );
+        return weather_snapshot( lua, current_runtime_generation().world_runtime() );
     } );
     services.set_function( "inventory_snapshot", [
                                current_runtime_generation, current_world_generation, require_read

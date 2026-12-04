@@ -138,6 +138,7 @@
 #include "domains/character/char_health_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "character.h"
 
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
@@ -194,8 +195,7 @@ void populate_autodoc_patient_context( map &here, Character &you, const tripoint
     }
     ctx.arm_splint_count = static_cast<int>( arm_splints.size() );
     ctx.leg_splint_count = static_cast<int>( leg_splints.size() );
-    ctx.patient_is_avatar = &patient == &( patient.world() != nullptr ? *patient.world() :
-                                           g->runtime() ).player();
+    ctx.patient_is_avatar = patient.world() != nullptr && &patient == &patient.world()->player();
     ctx.patient_disp_name = patient.disp_name();
     for( const bionic &bio : *patient.body_state().my_bionics ) {
         if( item::type_is_defined( bio.info().itype() ) ) {
@@ -396,8 +396,7 @@ void autodoc_execute_bonesetting( map &here, Character &patient, const tripoint_
         }
     }
     if( broken_limbs_count == 0 ) {
-        const std::string notice = &patient == &( patient.world() != nullptr ? *patient.world() :
-            g->runtime() ).player()
+        const std::string notice = ( patient.world() != nullptr && &patient == &patient.world()->player() )
                                    ? _( "You have no limbs that require splinting." )
                                    : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
         ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_notice", notice );
@@ -499,9 +498,10 @@ void autodoc_execute_rad_away( Character &patient )
 
 void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
-                ? you.world()->current_map()
-                : g->runtime().current_map();
+    if( you.world() == nullptr || you.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = you.world()->current_map();
 
     bool adjacent_couch = false;
     static avatar null_player;
@@ -510,7 +510,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     Character &Operator = operator_present( you, examp, null_player );
 
     static item null_cyborg;
-    item &cyborg = cyborg_on_couch( couch_pos, null_cyborg );
+    item &cyborg = cyborg_on_couch( here, couch_pos, null_cyborg );
 
     ccb::domains::iexamine::autodoc_context ctx;
     ctx.adjacent_couch = adjacent_couch;
@@ -544,7 +544,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
         return;
     }
     if( step.action == ccb::domains::iexamine::autodoc_action::save_cyborg ) {
-        g->save_cyborg( &cyborg, couch_pos, you );
+        ccb::domains::game::save_cyborg( *you.world(), &cyborg, couch_pos, you );
         return;
     }
 

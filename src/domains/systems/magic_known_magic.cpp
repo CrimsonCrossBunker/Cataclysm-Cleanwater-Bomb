@@ -42,7 +42,6 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "sim/world/world_runtime.h"
@@ -244,7 +243,7 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
             const std::string learn_msg = string_format(
                                               _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
                                               sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
-            if( &guy != &( guy.world() != nullptr ? guy.world()->u() : g->runtime().u() ) ||
+            if( ( guy.world() == nullptr || &guy != guy.world()->primary_avatar() ) ||
                 ccb::sim::prompts::confirm_gameplay_yn( "magic::learn_spell", learn_msg ) ) {
                 guy.set_mutation( sp->spell_class );
                 ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
@@ -256,9 +255,9 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
     }
     if( force || can_learn_spell( guy, sp->id ) ) {
         spellbook.emplace( sp->id, temp_spell );
-        ( *( guy.world() != nullptr &&
-             guy.world()->events() != nullptr ? guy.world()->events() :
-             g->runtime().events() ) ).send<event_type::character_learns_spell>( guy.getID(), sp->id );
+        if( guy.world() != nullptr && guy.world()->events() != nullptr ) {
+            guy.world()->events()->send<event_type::character_learns_spell>( guy.getID(), sp->id );
+        }
         guy.add_msg_player_or_npc( m_good, _( "You learned %s!" ), _( "<npcname> learned %s!" ), sp->name );
     } else {
         guy.add_msg_player_or_npc( m_bad, _( "You can't learn this spell." ),
@@ -277,12 +276,11 @@ void known_magic::forget_spell( const spell_id &sp, const ccb::sim::WorldRuntime
         debugmsg( "Can't forget a spell you don't know!" );
         return;
     }
-    const ccb::sim::WorldRuntime *const rt = world != nullptr ? world :
-            ( g != nullptr ? &g->runtime() : nullptr );
-    ccb::sim::messages::push( rt, m_bad, _( "All knowledge of %s leaves you." ), sp->name );
+    ccb::sim::messages::push( world, m_bad, _( "All knowledge of %s leaves you." ), sp->name );
     // TODO: add parameter for owner of known_magic for this function
-    if( rt != nullptr && rt->events() != nullptr ) {
-        rt->events()->send<event_type::character_forgets_spell>( rt->player().getID(), sp->id );
+    if( world != nullptr && world->events() != nullptr && world->primary_avatar() != nullptr ) {
+        world->events()->send<event_type::character_forgets_spell>(
+            world->primary_avatar()->getID(), sp->id );
     }
     spellbook.erase( sp );
 }
@@ -294,18 +292,18 @@ void known_magic::set_spell_level( const spell_id &sp, int new_level, const Char
         if( new_level >= 0 ) {
             temp_spell.set_level( *guy, new_level );
             spellbook.emplace( sp->id, spell( temp_spell ) );
-            ( *( guy->world() != nullptr &&
-                 guy->world()->events() != nullptr ? guy->world()->events() :
-                 g->runtime().events() ) ).send<event_type::character_learns_spell>( guy->getID(), sp->id );
+            if( guy->world() != nullptr && guy->world()->events() != nullptr ) {
+                guy->world()->events()->send<event_type::character_learns_spell>( guy->getID(), sp->id );
+            }
         }
     } else {
         if( new_level >= 0 ) {
             spell &temp_sp = get_spell( sp );
             temp_sp.set_level( *guy, new_level );
         } else {
-            ( *( guy->world() != nullptr &&
-                 guy->world()->events() != nullptr ? guy->world()->events() :
-                 g->runtime().events() ) ).send<event_type::character_forgets_spell>( guy->getID(), sp->id );
+            if( guy->world() != nullptr && guy->world()->events() != nullptr ) {
+                guy->world()->events()->send<event_type::character_forgets_spell>( guy->getID(), sp->id );
+            }
             spellbook.erase( sp );
         }
     }
@@ -318,9 +316,9 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
         if( new_exp >= 0 ) {
             temp_spell.set_exp( new_exp );
             spellbook.emplace( sp->id, spell( temp_spell ) );
-            ( *( guy->world() != nullptr &&
-                 guy->world()->events() != nullptr ? guy->world()->events() :
-                 g->runtime().events() ) ).send<event_type::character_learns_spell>( guy->getID(), sp->id );
+            if( guy->world() != nullptr && guy->world()->events() != nullptr ) {
+                guy->world()->events()->send<event_type::character_learns_spell>( guy->getID(), sp->id );
+            }
         }
     } else {
         if( new_exp >= 0 ) {
@@ -330,17 +328,16 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
             const bool controlled = guy->world() != nullptr && guy->world()->controls() != nullptr ?
                                     guy->world()->controls()->controlled( *guy ) :
                                     guy->has_native_player_control();
-            if( controlled && old_level != temp_sp.get_level() ) {
-                ( *( guy->world() != nullptr &&
-                     guy->world()->events() != nullptr ? guy->world()->events() :
-                     g->runtime().events() ) ).send<event_type::player_levels_spell>( guy->getID(), sp->id,
-                             temp_sp.get_level(),
-                             sp->spell_class );
+            if( controlled && old_level != temp_sp.get_level() &&
+                guy->world() != nullptr && guy->world()->events() != nullptr ) {
+                guy->world()->events()->send<event_type::player_levels_spell>( guy->getID(), sp->id,
+                        temp_sp.get_level(),
+                        sp->spell_class );
             }
         } else {
-            ( *( guy->world() != nullptr &&
-                 guy->world()->events() != nullptr ? guy->world()->events() :
-                 g->runtime().events() ) ).send<event_type::character_forgets_spell>( guy->getID(), sp->id );
+            if( guy->world() != nullptr && guy->world()->events() != nullptr ) {
+                guy->world()->events()->send<event_type::character_forgets_spell>( guy->getID(), sp->id );
+            }
             spellbook.erase( sp );
         }
     }
@@ -458,9 +455,10 @@ void known_magic::channel_magic( Character &guy )
         return;
     }
 
-    const map &here = ( guy.world() != nullptr &&
-                        guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
-                      g->runtime().current_map();
+    if( guy.world() == nullptr || guy.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    const map &here = guy.world()->current_map();
     tripoint_bub_ms target = here.get_bub( guy.mind().last_magic_target_pos.value() );
     // choose the spell to channel, use channel_end_spell if the effect intensity is equal to max channelling_turns
     spell_id channel_spell_id = guy.get_effect_int( effect_magic_channeling ) < sp_id->channelling_turns
@@ -504,9 +502,10 @@ void known_magic::break_channeling( Character &guy )
                                    spell_id( sp_id->channel_interrupt_spell )->name );
             spell interrupt_spell( spell_id( sp_id->channel_interrupt_spell ) );
             interrupt_spell.set_level( guy, guy.progression().magic->get_spell( sp_id ).get_effective_level() );
-            const map &here = ( guy.world() != nullptr &&
-                                guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
-                              g->runtime().current_map();
+            if( guy.world() == nullptr || guy.world()->active_map_context() == nullptr ) {
+                return;
+            }
+            const map &here = guy.world()->current_map();
             tripoint_bub_ms target = here.get_bub( guy.mind().last_magic_target_pos.value() );
             interrupt_spell.cast_all_effects( guy, target );
         }

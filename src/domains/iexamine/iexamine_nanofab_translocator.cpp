@@ -6,6 +6,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -145,7 +146,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -385,7 +386,7 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
                 }
 
             } else {
-                item_location loc( map_cursor( examp ), &*item_it );
+                item_location loc( map_cursor( here, examp ), &*item_it );
                 liquid_handler::handle_liquid( loc, nullptr, 1 );
             }
             return;
@@ -399,7 +400,10 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
 
     const tripoint_abs_omt omt_loc( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
-    avatar &player_character = ( you.world() != nullptr ? you.world()->u() : g->runtime().u() );
+    if( you.world() == nullptr ) {
+        return;
+    }
+    avatar &player_character = you.world()->u();
     const bool activated = player_character.translocators.knows_translocator( omt_loc );
 
     if( here.has_flag_furn( ter_furn_flag::TFLAG_TRANSLOCATOR_GREATER, examp ) ) {
@@ -422,7 +426,7 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
 
         switch( ret ) {
             case TELEPORT: {
-                if( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ) {
+                if( &you != &you.world()->player() ) {
                     return;
                 }
                 you.translocate( { you.pos_bub() } );

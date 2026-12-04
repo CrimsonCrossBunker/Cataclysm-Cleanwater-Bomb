@@ -260,7 +260,10 @@ sol::table take_control_of_npc(
             "services.npcs.take_control requires an allied NPC"
         } );
     }
-    if( g == nullptr ) {
+    const ccb::sim::WorldRuntime *const world =
+        owner->world() != nullptr ? owner->world() :
+        ( entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime() );
+    if( world == nullptr ) {
         return make_game_error_result( state, {
             "world_unavailable",
             "services.npcs.take_control requires an active game world"

@@ -580,10 +580,10 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self,  map &
         // because we need only to move the zone once per mount, not per part. If we move per
         // part, we will end up with duplicates of the zone per part on the same mount
         for( auto &zone : new_zones ) {
-            ( *( veh_self.world() != nullptr &&
-                 veh_self.world()->zones() != nullptr ? veh_self.world()->zones() :
-                 g->runtime().zones() ) ).create_vehicle_loot_zone( *new_vehicle, zone.first, zone.second,
-                         &here );
+            if( veh_self.world() != nullptr && veh_self.world()->zones() != nullptr ) {
+                veh_self.world()->zones()->create_vehicle_loot_zone( *new_vehicle, zone.first, zone.second,
+                        &here );
+            }
         }
 
         // create_vehicle_loot_zone marks the vehicle as not dirty but since we got these zones
@@ -636,9 +636,9 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self,  map &
             }
         }
         if( !split_log.empty() ) {
-            ( *( veh_self.world() != nullptr &&
-                 veh_self.world()->events() != nullptr ? veh_self.world()->events() :
-                 g->runtime().events() ) ).publish_mutation_log( split_log );
+            if( veh_self.world() != nullptr && veh_self.world()->events() != nullptr ) {
+                veh_self.world()->events()->publish_mutation_log( split_log );
+            }
         }
     }
     return did_split;

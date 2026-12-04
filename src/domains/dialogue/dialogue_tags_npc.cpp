@@ -1,10 +1,12 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "init.h"
 #include "player_control.h"
-#include "game.h"
 #include "clzones.h"
 #include "options.h"
 #include "rng.h"
@@ -17,9 +19,10 @@ using namespace ccb::internal::dialogue_split;
 void npc::handle_sound( const sounds::sound_t spriority, const std::string &description,
                         int heard_volume, const tripoint_bub_ms &spos )
 {
-    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
-                      ? world()->current_map()
-                      : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_avatar() != nullptr && rt->creatures() != nullptr );
+    const map &here = rt->current_map();
     const tripoint_abs_ms s_abs_pos = here.get_abs( spos );
     const tripoint_abs_ms my_abs_pos = pos_abs();
 
@@ -28,10 +31,9 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
                    disp_name(), description, static_cast < int >( spriority ), heard_volume,
                    s_abs_pos.x(), s_abs_pos.y(), my_abs_pos.x(), my_abs_pos.y() );
 
-    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    Character &player_character = rt->player();
     bool player_ally = player_character.pos_bub() == spos && is_player_ally();
-    Character *const sound_source = ( world() != nullptr ? world() :
-                                      &g->runtime() )->creatures()->creature_at < Character > ( spos );
+    Character *const sound_source = rt->creatures()->creature_at < Character > ( spos );
     bool npc_ally = sound_source && !( sound_source->world() != nullptr &&
                                        sound_source->world()->controls() != nullptr ? sound_source->world()->controls()->controlled(
                                            *sound_source ) : sound_source->has_native_player_control() ) && is_ally( *sound_source );
@@ -94,7 +96,8 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
             }
             bool should_check = rl_dist( pos_bub(), spos ) < investigate_dist;
             if( should_check ) {
-                const zone_manager &mgr = *( world() != nullptr ? world() : &g->runtime() )->zones();
+                cata_assert( rt->zones() != nullptr );
+                const zone_manager &mgr = *rt->zones();
                 // NOLINTNEXTLINE(bugprone-branch-clone)
                 if( mgr.has( zone_type_NPC_NO_INVESTIGATE, s_abs_pos, identity_.fac_id ) ) {
                     should_check = false;
@@ -209,8 +212,14 @@ std::optional<std::string> resolve_simple_dialogue_tag(
         if( trader == nullptr ) {
             return _( "the future" );
         }
-        if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                                               "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
+        const options_manager *const opts =
+            ( me_npc != nullptr && me_npc->world() != nullptr && me_npc->world()->options() != nullptr )
+            ? me_npc->world()->options()
+            : ( u.world() != nullptr && u.world()->options() != nullptr
+                ? u.world()->options()
+                : DynamicDataLoader::get_instance().options() );
+        if( options_manager::get_option<bool>( opts, "SHOW_MONTHS" ) &&
+            calendar::year_length() == 364_days ) {
             const std::pair<month, int> month_day = month_and_day( trader->restock_time() );
             return string_format( pgettext( "month, day and time", "%1$s %2$d, %3$s" ),
                                   to_string( month_day.first ), month_day.second,
@@ -222,19 +231,25 @@ std::optional<std::string> resolve_simple_dialogue_tag(
                               to_string_time_of_day( trader->restock_time() ) );
     }
     if( tag.find( "<city>" ) == 0 ) {
-        const ccb::sim::WorldRuntime &rt = g->runtime();
-        const map &here = rt.current_map();
+        const Character *speaker = u.get_const_character();
+        const ccb::sim::WorldRuntime *const rt =
+            ( speaker != nullptr && speaker->world() != nullptr ) ? speaker->world()
+            : ( u.world() != nullptr ? u.world() : me.world() );
+        if( rt == nullptr || rt->active_map_context() == nullptr || rt->overmaps() == nullptr ) {
+            return std::string( "nowhere" );
+        }
+        const map &here = rt->current_map();
         overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                              ? *here.world()->overmaps()
-                             : *rt.overmaps();
+                             : *rt->overmaps();
         const city *c = omb.closest_city( here.get_abs_sub() ).city;
         return c != nullptr ? c->name : std::string( "nowhere" );
     }
     if( tag.find( "<time_survived>" ) == 0 ) {
         const Character *speaker = u.get_const_character();
         const ccb::sim::WorldRuntime *const rt =
-            ( speaker != nullptr && speaker->world() != nullptr ) ? speaker->world() :
-            ( g != nullptr ? &g->runtime() : nullptr );
+            ( speaker != nullptr && speaker->world() != nullptr ) ? speaker->world()
+            : ( u.world() != nullptr ? u.world() : me.world() );
         return to_string( calendar::now( rt ) - calendar::start_of_game, true );
     }
     if( tag.find( "<total_kills>" ) == 0 ) {
@@ -263,8 +278,9 @@ std::optional<std::string> resolve_parameterized_dialogue_tag(
         return me.get_value( extract_nested() ).to_string();
     }
     if( tag.find( "<global_val:" ) == 0 ) {
-        return ( me.world() != nullptr ? me.world() : &g->runtime() )->global_vars()->get_global_value(
-                   extract_nested() ).to_string();
+        const ccb::sim::WorldRuntime *const rt = me.world() != nullptr ? me.world() : u.world();
+        cata_assert( rt != nullptr && rt->global_vars() != nullptr );
+        return rt->global_vars()->get_global_value( extract_nested() ).to_string();
     }
     if( tag.find( "<context_val:" ) == 0 ) {
         return d.get_value( extract_nested() ).to_string();

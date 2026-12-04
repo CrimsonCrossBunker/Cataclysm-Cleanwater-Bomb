@@ -8,10 +8,9 @@
 #include <thread>
 
 #include "crash.h"
+#include "init.h"
 #include "options.h"
 #include "rng.h"
-#include "game.h"
-#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -42,7 +41,7 @@ unsigned compute_workers()
     }
     // The safe value-only domains have independent enable/admission options.
     // The legacy switch still controls only generic parallel_for callers.
-    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
     if( options_manager::has_option( opts, "MULTITHREADING_ENABLED" ) &&
         options_manager::get_option<bool>( opts, "MULTITHREADING_ENABLED" ) ) {
         const int requested = options_manager::get_option<int>( opts, "THREAD_POOL_WORKERS" );
@@ -66,7 +65,7 @@ std::shared_ptr<cata_thread_pool> get_compute_pool()
 
 cata_thread_pool &get_thread_pool()
 {
-    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
     static const bool enabled = options_manager::has_option( opts, "MULTITHREADING_ENABLED" ) &&
                                 options_manager::get_option<bool>( opts, "MULTITHREADING_ENABLED" );
     if( !enabled ) {

@@ -1,19 +1,20 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -52,8 +53,9 @@ static const trait_id trait_THRESH_MYCUS( "THRESH_MYCUS" );
 bool mattack::growplants( monster *z )
 {
     map &here = target_map( z );
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 3 ) ) {
 
         // Only affect natural, dirtlike terrain or trees.
@@ -149,18 +151,20 @@ bool mattack::growplants( monster *z )
 
 bool mattack::grow_vine( monster *z )
 {
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
     if( z->friendly ) {
-        if( rl_dist( ( z->world() != nullptr ? z->world()->player() : g->runtime().player() ).pos_bub(),
-                     z->pos_bub() ) <= 3 ) {
+        if( rl_dist( rt->player().pos_bub(), z->pos_bub() ) <= 3 ) {
             // Friendly vines keep the area around you free, so you can move.
             return false;
         }
     }
     z->mod_moves( -to_moves<int>( 1_seconds ) );
     // Attempt to fill up to 8 surrounding tiles.
-    for( int i = 0; i < ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),  1, 8 );
+    for( int i = 0; i < ccb::sim::random::range( rt, 1, 8 );
          ++i ) {
-        if( monster *const vine = g->place_critter_around( mon_creeper_vine, z->pos_bub(), 1 ) ) {
+        if( monster *const vine = ccb::domains::game::place_critter_around( *rt, mon_creeper_vine,
+                                  z->pos_bub(), 1 ) ) {
             vine->make_ally( *z );
             // Store position of parent hub in vine goal point.
             vine->set_dest( z->pos_abs() );
@@ -176,9 +180,9 @@ static bool has_vine_parent( monster *z )
     if( !z->has_dest() || !target_map( z ).inbounds( z->get_dest() ) ) {
         return false;
     }
-    const monster *parent = ( *( z != nullptr &&
-                                 z->world() != nullptr ? *z->world() : g->runtime() ).creatures() ).creature_at<monster>
-                            ( z->get_dest() );
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const monster *parent = rt->creatures()->creature_at<monster>( z->get_dest() );
     return parent != nullptr && parent->type->id == mon_creeper_hub;
 }
 
@@ -190,8 +194,9 @@ bool mattack::vine( monster *z )
     }
     int vine_neighbors = 0;
     map &here = target_map( z );
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     z->mod_moves( -to_moves<int>( 1_seconds ) );
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 1 ) ) {
         Creature *critter = creatures.creature_at( dest );
@@ -229,7 +234,8 @@ bool mattack::vine( monster *z )
         !ccb::sim::random::chance( here.world(),  dist_from_hub ) ) {
         return true;
     }
-    if( monster *const vine = g->place_critter_around( mon_creeper_vine, z->pos_bub(), 1 ) ) {
+    if( monster *const vine = ccb::domains::game::place_critter_around( *rt, mon_creeper_vine,
+                              z->pos_bub(), 1 ) ) {
         vine->make_ally( *z );
         vine->reset_special( "VINE" );
         // Store position of parent hub in vine goal point.
@@ -277,7 +283,9 @@ bool mattack::triffid_heartbeat( monster *z )
         return true;
         // TODO: when friendly: open a way to the stairs, don't spawn monsters
     }
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->creatures() != nullptr );
+    Character &player_character = rt->player();
     if( player_character.posz() != z->posz() ) {
         // Maybe remove this and allow spawning monsters above?
         return true;
@@ -287,8 +295,7 @@ bool mattack::triffid_heartbeat( monster *z )
     const tripoint_bub_ms pos = player_character.pos_bub( here );
     const tripoint_bub_ms z_pos = z->pos_bub( here );
 
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    creature_tracker &creatures = *rt->creatures();
     static pathfinding_settings root_pathfind( {{damage_bash, 10}}, 20, 50, 0, false, false, false,
     false, false, false );
     const pathfinding_target pf_t = pathfinding_target::point( z_pos );
@@ -297,7 +304,8 @@ bool mattack::triffid_heartbeat( monster *z )
         ccb::sim::messages::push( player_character.world(),  m_warning,
                                   _( "The root walls creak around you." ) );
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 3 ) ) {
-            if( g->is_empty( dest ) && ccb::sim::random::chance( player_character.world(),  4 ) ) {
+            if( ccb::domains::game::is_empty( *rt, dest ) &&
+                ccb::sim::random::chance( player_character.world(),  4 ) ) {
                 here.ter_set( dest, ter_t_root_wall );
             } else if( here.ter( dest ) == ter_t_root_wall &&
                        ccb::sim::random::chance( player_character.world(),  10 ) ) {
@@ -313,7 +321,7 @@ bool mattack::triffid_heartbeat( monster *z )
             tripoint_bub_ms dest( p, z->posz() );
             tries++;
             here.ter_set( dest, ter_t_dirt );
-            if( rl_dist( dest, pos ) > 3 && g->num_creatures() < 30 &&
+            if( rl_dist( dest, pos ) > 3 && creatures.num_creatures() < 30 &&
                 !creatures.creature_at( dest ) &&
                 ccb::sim::random::chance( player_character.world(),  20 ) ) { // Spawn an extra monster
                 mtype_id montype = mon_triffid;
@@ -322,7 +330,7 @@ bool mattack::triffid_heartbeat( monster *z )
                 } else if( ccb::sim::random::chance( player_character.world(),  3 ) ) {
                     montype = mon_biollante;
                 }
-                if( monster *const plant = g->place_critter_at( montype, dest ) ) {
+                if( monster *const plant = ccb::domains::game::place_critter_at( *rt, montype, dest ) ) {
                     plant->make_ally( *z );
                 }
             }
@@ -332,7 +340,8 @@ bool mattack::triffid_heartbeat( monster *z )
 
         // Spawn a monster in (about) every second surrounding tile.
         for( int i = 0; i < 4; ++i ) {
-            if( monster *const triffid = g->place_critter_around( mon_triffid, z_pos, 1 ) ) {
+            if( monster *const triffid = ccb::domains::game::place_critter_around( *rt, mon_triffid, z_pos,
+                                         1 ) ) {
                 triffid->make_ally( *z );
             }
         }
@@ -354,7 +363,10 @@ bool mattack::fungus( monster *z )
     // Use less laggy methods of reproduction when there is a lot of mons around
     double spore_chance = 0.25;
     int radius = 1;
-    if( g->num_creatures() > 25 ) {
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const int creature_count = rt->creatures()->num_creatures();
+    if( creature_count > 25 ) {
         // Number of creatures in the bubble and the resulting average number of spores per "Pouf!":
         // 0-25: 2
         // 50  : 0.5
@@ -365,8 +377,8 @@ bool mattack::fungus( monster *z )
         // 50  : 25
         // 75  : 17
         // 100 : 13
-        spore_chance *= ( 25.0 / g->num_creatures() ) * ( 25.0 / g->num_creatures() );
-        if( ccb::sim::random::ratio( ( z != nullptr ? z->world() : nullptr ),  g->num_creatures(), 100 ) ) {
+        spore_chance *= ( 25.0 / creature_count ) * ( 25.0 / creature_count );
+        if( ccb::sim::random::ratio( rt, creature_count, 100 ) ) {
             // Don't make the increased radius spawn more spores
             const double old_area = ( ( 2 * radius + 1 ) * ( 2 * radius + 1 ) ) - 1;
             radius++;
@@ -400,8 +412,9 @@ bool mattack::fungus_corporate( monster *z )
 
     if( ccb::sim::random::ratio( here.world(),  1, 20 ) ) {
         sounds::sound( z->pos_bub(), 10, sounds::sound_t::speech, _( "\"Buy SpOreos™ now!\"" ) );
-        const viewer &player_view = ( z->world() != nullptr &&
-                                      z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+        const ccb::sim::WorldRuntime *const rt = z->world();
+        cata_assert( rt != nullptr && rt->player_view() != nullptr );
+        const viewer &player_view = *rt->player_view();
         if( player_view.sees( here, *z ) ) {
             ccb::sim::messages::push( here.world(),  m_warning,
                                       _( "Delicious snacks are released from the %s!" ), z->name() );
@@ -433,8 +446,9 @@ bool mattack::fungus_big_blossom( monster *z )
     map &here = target_map( z );
 
     bool firealarm = false;
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     const bool u_see = player_view.sees( here, *z );
     // Fungal fire-suppressor! >:D
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 6 ) ) {
@@ -484,7 +498,9 @@ bool mattack::fungus_inject( monster *z )
 {
     map &here = target_map( z );
     // For faster copy+paste
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     Creature *target = &player_character;
     if( rl_dist( z->pos_bub(), player_character.pos_bub() ) > 1 ) {
         return false;
@@ -556,7 +572,9 @@ bool mattack::fungus_bristle( monster *z )
 {
     map &here = target_map( z );
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     if( player_character.has_trait( trait_THRESH_MARLOSS ) ||
         player_character.has_trait( trait_THRESH_MYCUS ) ) {
         z->friendly = 1;
@@ -568,8 +586,8 @@ bool mattack::fungus_bristle( monster *z )
         return false;
     }
 
-    game_message_type msg_type = ( g != nullptr &&
-                                   target == &( target->world() != nullptr ? target->world() : &g->runtime() )->u() ) ?
+    game_message_type msg_type = ( target->world() != nullptr &&
+                                   target == target->world()->primary_avatar() ) ?
                                  m_warning : m_neutral;
 
     add_msg_if_player_sees( *z, msg_type, _( "The %1$s swipes at %2$s with a barbed tendril!" ),
@@ -625,12 +643,14 @@ bool mattack::fungus_sprout( monster *z )
 {
     // To avoid map shift weirdness
     bool push_player = false;
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     for( const tripoint_bub_ms &dest : target_map( z ).points_in_radius( z->pos_bub(), 1 ) ) {
         if( player_character.pos_bub() == dest ) {
             push_player = true;
         }
-        if( monster *const wall = g->place_critter_at( mon_fungal_wall, dest ) ) {
+        if( monster *const wall = ccb::domains::game::place_critter_at( *rt, mon_fungal_wall, dest ) ) {
             wall->make_ally( *z );
         }
     }
@@ -639,8 +659,8 @@ bool mattack::fungus_sprout( monster *z )
         const units::angle angle = coord_to_angle( z->pos_bub(), player_character.pos_bub() );
         ccb::sim::messages::push( player_character.world(),  m_bad,
                                   _( "You're shoved away as a fungal wall grows!" ) );
-        g->fling_creature( &player_character, angle, ccb::sim::random::range( player_character.world(),  10,
-                           50 ) );
+        ccb::domains::game::fling_creature( *rt, &player_character, angle,
+                                            ccb::sim::random::range( player_character.world(), 10, 50 ) );
     }
 
     return true;
@@ -661,7 +681,9 @@ bool mattack::plant( monster *z )
     const bool is_fungi = here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, monster_position );
     // Spores taking seed and growing into a fungaloid
     fe.spread_fungus( monster_position );
-    if( is_fungi && ccb::sim::random::chance( here.world(),  10 + g->num_creatures() / 5 ) ) {
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    if( is_fungi && ccb::sim::random::chance( rt, 10 + rt->creatures()->num_creatures() / 5 ) ) {
         add_msg_if_player_sees( *z, m_warning, _( "The %s takes seed and becomes a young fungaloid!" ),
                                 z->name() );
 
@@ -690,11 +712,12 @@ bool mattack::leech_spawner( monster *z )
 {
     const map &here = target_map( z );
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr && rt->creatures() != nullptr );
+    const viewer &player_view = *rt->player_view();
     const bool u_see = player_view.sees( here, *z );
     std::list<monster *> allies;
-    for( monster &candidate : g->all_monsters() ) {
+    for( monster &candidate : rt->creatures()->all_monsters() ) {
         if( candidate.in_species( species_LEECH_PLANT ) && !( candidate.has_flag( mon_flag_IMMOBILE ) ||
                 candidate.has_flag( json_flag_CANNOT_MOVE ) ) ) {
             allies.push_back( &candidate );
@@ -707,7 +730,8 @@ bool mattack::leech_spawner( monster *z )
     const mtype_id monster_type = ccb::sim::random::chance( here.world(),
                                   3 ) ? mon_leech_root_runner : mon_leech_root_drone;
     for( int i = 0; i < monsters_spawned; i++ ) {
-        if( monster *const new_mon = g->place_critter_around( monster_type, z->pos_bub( here ), 1 ) ) {
+        if( monster *const new_mon = ccb::domains::game::place_critter_around( *rt, monster_type,
+                                     z->pos_bub( here ), 1 ) ) {
             if( u_see ) {
                 ccb::sim::messages::push( here.world(),  m_warning,
                          _( "An egg pod ruptures and a %s crawls out from the remains!" ), new_mon->name() );
@@ -727,8 +751,10 @@ bool mattack::leech_spawner( monster *z )
 bool mattack::mon_leech_evolution( monster *z )
 {
     const bool is_queen = z->has_flag( mon_flag_QUEEN );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
     std::list<monster *> queens;
-    for( monster &candidate : g->all_monsters() ) {
+    for( monster &candidate : rt->creatures()->all_monsters() ) {
         if( candidate.in_species( species_LEECH_PLANT ) && candidate.has_flag( mon_flag_QUEEN ) &&
             rl_dist( z->pos_bub(), candidate.pos_bub() ) < 35 ) {
             queens.push_back( &candidate );

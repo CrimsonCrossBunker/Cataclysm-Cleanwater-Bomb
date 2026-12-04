@@ -130,10 +130,12 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
     const Character &you, const tripoint_bub_ms &dest )
 {
     std::unordered_set<tripoint_bub_ms> passable_tiles;
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
-    creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
-                                     &g->runtime() )->creatures();
+    if( you.world() == nullptr || !you.world()->active_map_context() ||
+        you.world()->creatures() == nullptr ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
+    creature_tracker &creatures = *here.world()->creatures();
     for( const tripoint_bub_ms &tp : here.points_in_radius( dest, 1 ) ) {
         if( tp == you.pos_bub() || ( here.passable_through( tp ) && !creatures.creature_at( tp ) ) ) {
             passable_tiles.insert( tp );
@@ -211,6 +213,17 @@ namespace multi_activity_actor
 zone_type_id get_zone_for_act( const tripoint_bub_ms &src_loc, const zone_manager &mgr,
                                const activity_id &act_id, const faction_id &fac_id, const zone_query_context *query )
 {
+    return ccb::internal::crafting_split::get_zone_for_act(
+               g->runtime().current_map(), src_loc, mgr, act_id, fac_id, query ); // STEP3-LEGACY-WRAPPER
+}
+} // namespace multi_activity_actor
+
+namespace ccb::internal::crafting_split
+{
+zone_type_id get_zone_for_act( const map &here, const tripoint_bub_ms &src_loc,
+                               const zone_manager &mgr, const activity_id &act_id,
+                               const faction_id &fac_id, const zone_query_context *query )
+{
     zone_type_id ret = zone_type_;
     if( act_id == ACT_VEHICLE_DECONSTRUCTION ) {
         ret = zone_type_VEHICLE_DECONSTRUCT;
@@ -249,22 +262,27 @@ zone_type_id get_zone_for_act( const tripoint_bub_ms &src_loc, const zone_manage
         ret = zone_type_STUDY_ZONE;
     }
     if( src_loc != tripoint_bub_ms() && act_id == ACT_FETCH_REQUIRED ) {
-        const zone_data *zd = mgr.get_zone_at( g->runtime().current_map().get_abs( src_loc ), false, fac_id,
-                                               query );
+        const zone_data *zd = mgr.get_zone_at( here.get_abs( src_loc ), false, fac_id, query );
         if( zd ) {
             ret = zd->get_type();
         }
     }
     return ret;
 }
+} // namespace ccb::internal::crafting_split
+
+namespace multi_activity_actor
+{
 
 void prune_same_tile_locations( Character &you, std::unordered_set<tripoint_abs_ms> &src_set )
 {
-
+    if( you.world() == nullptr || you.world()->creatures() == nullptr ) {
+        return;
+    }
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
         bool skip = false;
 
-        for( const npc &guy : g->all_npcs() ) {
+        for( const npc &guy : you.world()->creatures()->all_npcs() ) {
             if( &guy == &you ) {
                 continue;
             }
@@ -285,8 +303,10 @@ void prune_same_tile_locations( Character &you, std::unordered_set<tripoint_abs_
 void prune_dark_locations( Character &you, std::unordered_set<tripoint_abs_ms> &src_set,
                            const activity_id &act_id )
 {
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return;
+    }
+    map &here = you.world()->current_map();
     bool src_set_empty = src_set.empty();
 
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
@@ -306,9 +326,15 @@ void prune_dark_locations( Character &you, std::unordered_set<tripoint_abs_ms> &
 
 void prune_dangerous_field_locations( std::unordered_set<tripoint_abs_ms> &src_set )
 {
+    ccb::internal::crafting_split::prune_dangerous_field_locations(
+        g->runtime().current_map(), src_set ); // STEP3-LEGACY-WRAPPER
+}
+} // namespace multi_activity_actor
 
-    map &here = g->runtime().current_map();
-
+namespace ccb::internal::crafting_split
+{
+void prune_dangerous_field_locations( map &here, std::unordered_set<tripoint_abs_ms> &src_set )
+{
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
         // remove dangerous tiles
         const tripoint_bub_ms set_pt = here.get_bub( *src_set_iter );
@@ -319,6 +345,10 @@ void prune_dangerous_field_locations( std::unordered_set<tripoint_abs_ms> &src_s
         ++src_set_iter;
     }
 }
+} // namespace ccb::internal::crafting_split
+
+namespace multi_activity_actor
+{
 
 std::unordered_set<tripoint_abs_ms> generic_locations( Character &you, const activity_id &act_id,
         const zone_query_context *query )
@@ -327,17 +357,22 @@ std::unordered_set<tripoint_abs_ms> generic_locations( Character &you, const act
     if( !query ) {
         query = &owned_query;
     }
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
+    zone_manager &mgr = *you.world()->zones();
     std::unordered_set<tripoint_abs_ms> src_set;
 
-    zone_type_id zone_type = multi_activity_actor::get_zone_for_act( tripoint_bub_ms::zero, mgr, act_id,
+    zone_type_id zone_type = ccb::internal::crafting_split::get_zone_for_act(
+        here, tripoint_bub_ms::zero, mgr, act_id,
         ccb::internal::crafting_split::act_item_fac_id( you ), query );
     src_set = mgr.get_near( zone_type, you.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
                             ccb::internal::crafting_split::act_item_fac_id( you ),
                             query );
 
     // prune the set to remove tiles that are never gonna work out.
-    multi_activity_actor::prune_dangerous_field_locations( src_set );
+    ccb::internal::crafting_split::prune_dangerous_field_locations( here, src_set );
     if( !multi_activity_actor::can_do_in_dark( act_id ) ) {
         multi_activity_actor::prune_dark_locations( you, src_set, act_id );
     }
@@ -362,8 +397,10 @@ multi_build_construction_activity_actor::multi_activity_locations(
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
 
     // multiple construction will form a list of targets based on blueprint zones and unfinished constructions
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
@@ -374,7 +411,7 @@ multi_build_construction_activity_actor::multi_activity_locations(
             src_set.insert( here.get_abs( elem ) );
         }
     }
-    multi_activity_actor::prune_dangerous_field_locations( src_set );
+    ccb::internal::crafting_split::prune_dangerous_field_locations( here, src_set );
     multi_activity_actor::prune_same_tile_locations( you, src_set );
     multi_activity_actor::prune_dark_locations( you, src_set, act_id );
 
@@ -385,8 +422,10 @@ std::unordered_set<tripoint_abs_ms> multi_read_activity_actor::multi_activity_lo
     Character &you )
 {
     const activity_id act_id = get_type();
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
     const tripoint_bub_ms localpos = you.pos_bub();
     std::unordered_set<tripoint_abs_ms> src_set;
 
@@ -394,7 +433,7 @@ std::unordered_set<tripoint_abs_ms> multi_read_activity_actor::multi_activity_lo
     for( const tripoint_bub_ms &elem : here.points_in_radius( localpos, MAX_VIEW_DISTANCE ) ) {
         src_set.insert( here.get_abs( elem ) );
     }
-    multi_activity_actor::prune_dangerous_field_locations( src_set );
+    ccb::internal::crafting_split::prune_dangerous_field_locations( here, src_set );
     multi_activity_actor::prune_dark_locations( you, src_set, act_id );
     return src_set;
 }
@@ -404,9 +443,11 @@ std::unordered_set<tripoint_abs_ms> multi_study_activity_actor::multi_activity_l
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || !you.world()->active_map_context() || you.world()->zones() == nullptr ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
+    zone_manager &mgr = *you.world()->zones();
     const tripoint_abs_ms abspos = here.get_abs( you.pos_bub() );
     std::unordered_set<tripoint_abs_ms> src_set;
 
@@ -417,7 +458,7 @@ std::unordered_set<tripoint_abs_ms> multi_study_activity_actor::multi_activity_l
             src_set.insert( zone_pos );
         }
     }
-    multi_activity_actor::prune_dangerous_field_locations( src_set );
+    ccb::internal::crafting_split::prune_dangerous_field_locations( here, src_set );
     multi_activity_actor::prune_dark_locations( you, src_set, act_id );
     return src_set;
 }
@@ -426,15 +467,17 @@ std::unordered_set<tripoint_abs_ms> multi_craft_activity_actor::multi_activity_l
     Character &you )
 {
     const activity_id act_id = get_type();
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                      you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
     const tripoint_bub_ms localpos = you.pos_bub();
     std::unordered_set<tripoint_abs_ms> src_set;
 
     // Craft only with what is on the spot
     // TODO: add zone type like zone_type_CRAFT?
     src_set.insert( here.get_abs( localpos ) );
-    multi_activity_actor::prune_dangerous_field_locations( src_set );
+    ccb::internal::crafting_split::prune_dangerous_field_locations( here, src_set );
     multi_activity_actor::prune_dark_locations( you, src_set, act_id );
 
     return src_set;
@@ -445,8 +488,10 @@ std::unordered_set<tripoint_abs_ms> multi_fish_activity_actor::multi_activity_lo
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
         act_id, &query );
 
@@ -467,8 +512,10 @@ std::unordered_set<tripoint_abs_ms> multi_mop_activity_actor::multi_activity_loc
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
         act_id, &query );
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {

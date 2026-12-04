@@ -18,6 +18,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -38,6 +39,7 @@
 #include "craft_reservation.h"
 #include "craft_command.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "effect.h" // for weed_msg
 #include "enum_bitset.h"
@@ -237,7 +239,10 @@ bool item::is_owned_by( const monster &m, bool available_to_take ) const
     if( get_owner().is_null() ) {
         return available_to_take;
     }
-    for( const std::pair<const faction_id, faction> &fact : g->sim_world().faction_manager_ptr->all() ) {
+    if( m.world() == nullptr || m.world()->factions() == nullptr ) {
+        return false;
+    }
+    for( const std::pair<const faction_id, faction> &fact : m.world()->factions()->all() ) {
         if( fact.second.mon_faction != m.faction.id() ) {
             continue;
         }
@@ -260,20 +265,36 @@ bool ccb::domains::items::is_old_owner( const item &item_self,  const Character 
 
 std::string ccb::domains::items::get_old_owner_name( const item &item_self )
 {
-    if( !g->sim_world().faction_manager_ptr->get( item_self.get_old_owner() ) ) {
+    return ccb::domains::items::get_old_owner_name( item_self,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+std::string ccb::domains::items::get_old_owner_name( const item &item_self,
+        const ccb::sim::WorldRuntime *world )
+{
+    faction_manager *const factions = world != nullptr ? world->factions() : nullptr;
+    if( factions == nullptr || !factions->get( item_self.get_old_owner() ) ) {
         debugmsg( "item::get_owner_name() item %s has no valid nor null faction id", item_self.tname() );
         return "no owner";
     }
-    return g->sim_world().faction_manager_ptr->get( item_self.get_old_owner() )->get_name();
+    return factions->get( item_self.get_old_owner() )->get_name();
 }
 
 std::string ccb::domains::items::get_owner_name( const item &item_self )
 {
-    if( !g->sim_world().faction_manager_ptr->get( item_self.get_owner() ) ) {
+    return ccb::domains::items::get_owner_name( item_self,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+std::string ccb::domains::items::get_owner_name( const item &item_self,
+        const ccb::sim::WorldRuntime *world )
+{
+    faction_manager *const factions = world != nullptr ? world->factions() : nullptr;
+    if( factions == nullptr || !factions->get( item_self.get_owner() ) ) {
         debugmsg( "item::get_owner_name() item %s has no valid nor null faction id ", item_self.tname() );
         return "no owner";
     }
-    return g->sim_world().faction_manager_ptr->get( item_self.get_owner() )->get_name();
+    return factions->get( item_self.get_owner() )->get_name();
 }
 
 void item::set_owner( const faction_id &new_owner )
@@ -307,10 +328,21 @@ faction_id item::get_old_owner() const
 
 void ccb::domains::items::validate_ownership( const item &item_self )
 {
-    if( !item_self.runtime_state().old_owner.is_null() && !g->sim_world().faction_manager_ptr->get( item_self.runtime_state().old_owner, false ) ) {
+    ccb::domains::items::validate_ownership( item_self,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::validate_ownership( const item &item_self,
+        const ccb::sim::WorldRuntime *world )
+{
+    faction_manager *const factions = world != nullptr ? world->factions() : nullptr;
+    if( factions == nullptr ) {
+        return;
+    }
+    if( !item_self.runtime_state().old_owner.is_null() && !factions->get( item_self.runtime_state().old_owner, false ) ) {
         ccb::domains::items::remove_old_owner( item_self );
     }
-    if( !item_self.runtime_state().owner.is_null() && !g->sim_world().faction_manager_ptr->get( item_self.runtime_state().owner, false ) ) {
+    if( !item_self.runtime_state().owner.is_null() && !factions->get( item_self.runtime_state().owner, false ) ) {
         ccb::domains::items::remove_owner( item_self );
     }
 }
@@ -563,7 +595,7 @@ std::optional<nc_color> color_for_book_item(
 
 nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const Character *const ch )
 {
-    const Character &player_character = ch ? *ch : g->runtime().player();
+    const Character &player_character = ch ? *ch : g->runtime().player(); // WAVE2-CROSS-SHARD
 
     // Only item not otherwise colored gets colored as favorite
     const nc_color base = item_self.is_favorite ? c_white : c_light_gray;
@@ -590,9 +622,10 @@ nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const 
 
 void ccb::domains::items::handle_pickup_ownership( item &item_self,  Character &c )
 {
-    const map &here = ( c.world() != nullptr && c.world()->active_map_context() != nullptr )
-                      ? c.world()->current_map()
-                      : g->runtime().current_map();
+    if( c.world() == nullptr ) {
+        throw std::logic_error( "Character has no bound WorldRuntime" );
+    }
+    const map &here = c.world()->current_map();
 
     if( item_self.is_owned_by( c ) ) {
         return;
@@ -601,13 +634,15 @@ void ccb::domains::items::handle_pickup_ownership( item &item_self,  Character &
     if( item_self.runtime_state().owner.is_null() ) {
         item_self.set_owner( c );
     } else {
-        if( !item_self.is_owned_by( c ) && ( c.world() != nullptr &&
-                                             c.world()->controls() != nullptr ? c.world()->controls()->controlled( c ) :
+        if( !item_self.is_owned_by( c ) && ( c.world()->controls() != nullptr ?
+                                             c.world()->controls()->controlled( c ) :
                                              c.has_native_player_control() ) ) {
-            const std::vector<Creature *> candidates = g->get_creatures_if( [&c, &here]( const Creature & cr ) {
+            const std::vector<Creature *> candidates =
+                c.world()->creatures() != nullptr ?
+                c.world()->creatures()->get_creatures_if( [&c, &here]( const Creature & cr ) {
                 return &cr != &c && rl_dist( cr.pos_abs(), c.pos_abs() ) < MAX_VIEW_DISTANCE &&
                        cr.sees( here, c );
-            } );
+            } ) : std::vector<Creature *> {};
             struct theft_witness {
                 Creature *creature;
                 const npc *witness_npc;
@@ -664,7 +699,8 @@ void ccb::domains::items::on_pickup( item &item_self,  Character &p )
         return;
     }
     // if game is loaded - don't want ownership assigned during char creation
-    if( ( p.world() != nullptr ? p.world()->player() : g->runtime().player() ).getID().is_valid() ) {
+    if( p.world() != nullptr && p.world()->primary_character() != nullptr &&
+        p.world()->primary_character()->getID().is_valid() ) {
         ccb::domains::items::handle_pickup_ownership( item_self,  p );
     }
     item_self.get_contents().on_pickup( p, (&item_self) );

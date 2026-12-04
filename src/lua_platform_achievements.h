@@ -7,6 +7,11 @@
 #include "lua_platform_sol.h"
 #include "calendar.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -15,7 +20,8 @@ void install_achievement_api(
     sol::table &services,
     std::function<void()> require_read,
     std::function<void()> require_write,
-    std::function<time_point()> current_time );
+    std::function<time_point()> current_time,
+    std::function<ccb::sim::WorldRuntime *()> world_runtime );
 
 } // namespace cata::lua_platform
 

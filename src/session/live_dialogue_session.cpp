@@ -7,8 +7,8 @@
 #include "character_id.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "dialogue.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "memory_fast.h"
@@ -115,13 +115,16 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
 }
 
 std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::start_dialogue_nearest(
-    Character &speaker_avatar, const std::int64_t preferred_npc_id, std::string &err )
+    sim::WorldRuntime *const runtime, Character &speaker_avatar,
+    const std::int64_t preferred_npc_id, std::string &err )
 {
     if( speaker_avatar.is_dead_state() ) {
         err = "Dialogue speaker is dead";
         return std::nullopt;
     }
-    if( !g ) {
+    sim::WorldRuntime *const world =
+        runtime != nullptr ? runtime : ( speaker_avatar.world() != nullptr ? speaker_avatar.world() : runtime_ );
+    if( world == nullptr ) {
         err = "Game instance unavailable";
         return std::nullopt;
     }
@@ -132,7 +135,7 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
             return std::nullopt;
         }
         const character_id cid( static_cast<int>( preferred_npc_id ) );
-        const shared_ptr_fast<npc> guy = g->runtime().overmaps()->find_npc( cid );
+        const shared_ptr_fast<npc> guy = world->overmaps()->find_npc( cid );
         if( !guy || guy->is_dead_state() ) {
             err = "Target NPC not found or dead";
             return std::nullopt;
@@ -144,9 +147,9 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
     int best_dist = max_nearest_npc_range + 1;
     const map &here = ( speaker_avatar.world() != nullptr &&
                         speaker_avatar.world()->active_map_context() != nullptr ) ?
-                      speaker_avatar.world()->current_map() : g->runtime().current_map();
+                      speaker_avatar.world()->current_map() : world->current_map();
     const tripoint_bub_ms origin = speaker_avatar.pos_bub( here );
-    for( npc &cand : g->all_npcs() ) {
+    for( npc &cand : ( *world->creatures() ).all_npcs() ) {
         if( &cand == &speaker_avatar || cand.is_dead_state() ) {
             continue;
         }
@@ -161,6 +164,12 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
         return std::nullopt;
     }
     return start_dialogue( speaker_avatar, *nearest, err );
+}
+
+std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::start_dialogue_nearest(
+    Character &speaker_avatar, const std::int64_t preferred_npc_id, std::string &err )
+{
+    return start_dialogue_nearest( runtime_, speaker_avatar, preferred_npc_id, err );
 }
 
 std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::advance_dialogue(

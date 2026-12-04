@@ -26,6 +26,7 @@
 #include "cata_scope_helpers.h"
 #include "character_action_guard.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "effect.h"
@@ -67,7 +68,6 @@
 #include <system_error>
 #include <unordered_map>
 #include "lua_platform_sol.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
 
@@ -152,7 +152,8 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
                          std::optional<game_handle> &actor_handle )
 {
     if( task.actor_character_id ) {
-        Character *actor_character = platform_event_character( *task.actor_character_id );
+        Character *actor_character = platform_event_character(
+                                         owner.world_runtime, *task.actor_character_id );
         if( actor_character == nullptr ) {
             DebugLog( D_WARNING, D_MAIN )
                     << "Discarding Lua-first task " << task.id
@@ -163,7 +164,8 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         actor_handle = platform_creature_handle( owner, *actor_character );
     } else if( task.actor_item_uid ) {
         item_location actor_item = find_item_by_uid(
-                                       *task.actor_item_uid, persistent_task_item_hint( task ) );
+                                       owner.world_runtime, *task.actor_item_uid,
+                                       persistent_task_item_hint( task ) );
         if( !actor_item ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_item_task_retry_turns ) {
@@ -183,9 +185,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         actor_handle = platform_item_handle( owner, actor_item, stored_hint );
     } else if( task.actor_monster_uid ) {
         const shared_ptr_fast<monster> actor_monster =
-            ( *( owner.world_runtime != nullptr &&
-                 owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
-                 g->runtime().creatures() ) ).find_by_uid( *task.actor_monster_uid );
+            ( owner.world_runtime != nullptr && owner.world_runtime->creatures() != nullptr )
+            ? owner.world_runtime->creatures()->find_by_uid( *task.actor_monster_uid )
+            : shared_ptr_fast<monster>{};
         if( !actor_monster ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_monster_task_retry_turns ) {
@@ -202,11 +204,12 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         }
         actor_handle = platform_creature_handle( owner, *actor_monster );
     } else if( task.actor_vehicle_uid ) {
-        map &here = ( owner.world_runtime != nullptr &&
-                      owner.world_runtime->active_map_context() != nullptr )
-                    ? owner.world_runtime->current_map() : g->runtime().current_map();
-        vehicle *actor_vehicle = vehicle::find_vehicle_by_uid(
-                                     here, *task.actor_vehicle_uid );
+        vehicle *actor_vehicle =
+            ( owner.world_runtime != nullptr &&
+              owner.world_runtime->active_map_context() != nullptr )
+            ? vehicle::find_vehicle_by_uid(
+                owner.world_runtime->current_map(), *task.actor_vehicle_uid )
+            : nullptr;
         if( actor_vehicle == nullptr ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_vehicle_task_retry_turns ) {
@@ -241,6 +244,7 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
                     break;
                 }
                 Character *value = platform_event_character(
+                                       owner.world_runtime,
                                        character_id( static_cast<int>( participant.stable_id ) ) );
                 if( value != nullptr ) {
                     participant_handle = platform_creature_handle( owner, *value );
@@ -249,6 +253,7 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
             }
             case persistent_task_participant_kind::item: {
                 item_location value = find_item_by_uid(
+                                          owner.world_runtime,
                                           participant.stable_id,
                                           persistent_item_hint( participant.hint ) );
                 if( value ) {
@@ -258,19 +263,21 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
             }
             case persistent_task_participant_kind::monster: {
                 const shared_ptr_fast<monster> value =
-                    ( *( owner.world_runtime != nullptr &&
-                         owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
-                         g->runtime().creatures() ) ).find_by_uid( participant.stable_id );
+                    ( owner.world_runtime != nullptr && owner.world_runtime->creatures() != nullptr )
+                    ? owner.world_runtime->creatures()->find_by_uid( participant.stable_id )
+                    : shared_ptr_fast<monster>{};
                 if( value ) {
                     participant_handle = platform_creature_handle( owner, *value );
                 }
                 break;
             }
             case persistent_task_participant_kind::vehicle: {
-                map &here = ( owner.world_runtime != nullptr &&
-                              owner.world_runtime->active_map_context() != nullptr )
-                            ? owner.world_runtime->current_map() : g->runtime().current_map();
-                vehicle *value = vehicle::find_vehicle_by_uid( here, participant.stable_id );
+                vehicle *value =
+                    ( owner.world_runtime != nullptr &&
+                      owner.world_runtime->active_map_context() != nullptr )
+                    ? vehicle::find_vehicle_by_uid(
+                        owner.world_runtime->current_map(), participant.stable_id )
+                    : nullptr;
                 if( value != nullptr ) {
                     participant_handle = platform_vehicle_handle( owner, *value );
                 }
@@ -407,7 +414,8 @@ void dispatch_due_task( runtime &owner, const persistent_task &task, const std::
     }
     const auto state_id = task.state_character_id ? task.state_character_id :
                           task.actor_character_id;
-    Character *state_actor = state_id ? platform_event_character( *state_id ) : nullptr;
+    Character *state_actor = state_id ?
+                             platform_event_character( owner.world_runtime, *state_id ) : nullptr;
     if( state_id && !state_actor ) {
         // An unloaded player is not the host. Keep its work pending.
         if( now <= std::numeric_limits<std::int64_t>::max() -

@@ -38,7 +38,7 @@ extern "C" {
 
 #include "scripting/lua_platform/weather/weather_internal.h"
 #include "character.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -154,15 +154,16 @@ wind_options read_wind_options(
 
 sol::table set_wind(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const sol::table &requested )
 {
     const wind_options options =
         read_wind_options(
             requested );
-    require_active_game(
-        "services.weather.set_wind" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.set_wind" );
     weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     if( options.speed ) {
         weather.windspeed_override =
             options.speed;
@@ -178,16 +179,17 @@ sol::table set_wind(
             std::nullopt;
     }
     return refreshed_weather_result(
-               lua, weather );
+               lua, world, weather );
 }
 
 sol::table clear_overrides(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.clear_overrides" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.clear_overrides" );
     weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     weather.weather_override =
         WEATHER_NULL;
     weather.forced_temperature =
@@ -198,29 +200,31 @@ sol::table clear_overrides(
         std::nullopt;
     weather.clear_temp_cache();
     return refreshed_weather_result(
-               lua, weather );
+               lua, world, weather );
 }
 
 sol::table refresh_weather(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.refresh" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.refresh" );
     return refreshed_weather_result(
-               lua, ( *g->runtime().weather() ) );
+               lua, world, ( *rt.weather() ) );
 }
 
 sol::table activate_lightning(
-    sol::this_state lua )
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    require_active_game(
-        "services.weather.activate_lightning" );
+    ccb::sim::WorldRuntime &rt = require_active_game(
+                                     world, "services.weather.activate_lightning" );
     weather_manager &weather =
-        ( *g->runtime().weather() );
+        ( *rt.weather() );
     // Preserve the legacy lightning EOC's altitude gate.  The effect only
     // arms lightning for an above-ground player; it never clears a pending
     // strike when the player is underground.
-    if( g->runtime().player().posz() >= 0 ) {
+    if( rt.player().posz() >= 0 ) {
         weather.lightning_active = true;
     }
     sol::state_view state( lua );
@@ -229,17 +233,19 @@ sol::table activate_lightning(
                sol::make_object(
                    state,
                    snapshot_current_weather(
-                       lua ) ) );
+                       lua, world ) ) );
 }
 
 sol::table override_light(
-    sol::this_state lua, const int level,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const int level,
     const script_time_duration &requested_duration,
     const sol::optional<std::string> &requested_key )
 {
     constexpr std::string_view api_name =
         "services.weather.override_light";
-    require_active_game( api_name );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api_name );
     if( level < 0 ||
         level > maximum_custom_light_level ) {
         throw std::invalid_argument(
@@ -260,7 +266,6 @@ sol::table override_light(
         throw std::invalid_argument(
             "services.weather.override_light key exceeds 256 bytes" );
     }
-    ccb::sim::WorldRuntime &rt = g->runtime();
     const std::int64_t requested_when_turn =
         to_turn<std::int64_t>( calendar::now( rt ) ) +
         to_turns<std::int64_t>( duration );
@@ -324,16 +329,17 @@ sol::table override_light(
 }
 
 sol::table append_light_event(
-    sol::this_state lua, const int level,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const int level,
     const script_time_duration &requested_duration,
     const sol::optional<std::string> &requested_key )
 {
     constexpr std::string_view api_name =
         "services.weather.append_light_event";
-    require_active_game( api_name );
+    ccb::sim::WorldRuntime &rt = require_active_game( world, api_name );
     const time_duration duration =
         requested_duration.to_native();
-    ccb::sim::WorldRuntime &rt = g->runtime();
     const std::int64_t requested_when_turn =
         to_turn<std::int64_t>( calendar::now( rt ) ) +
         to_turns<std::int64_t>( duration );
@@ -418,7 +424,8 @@ sol::table weather_limits(
 
 void install_weather_read_functions(
     sol::table &weather,
-    const std::function<void()> &require_read )
+    const std::function<void()> &require_read,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     weather.set_function(
         "types",
@@ -438,23 +445,26 @@ void install_weather_read_functions(
     } );
     weather.set_function(
         "current",
-        [require_read]( sol::this_state state ) {
+        [require_read, world_runtime]( sol::this_state state ) {
         require_read();
-        return snapshot_current_weather( state );
+        return snapshot_current_weather(
+                   state, world_runtime ? world_runtime() : nullptr );
     } );
     weather.set_function(
         "generator",
-        [require_read]( sol::this_state state ) {
+        [require_read, world_runtime]( sol::this_state state ) {
         require_read();
-        return snapshot_generator( state );
+        return snapshot_generator(
+                   state, world_runtime ? world_runtime() : nullptr );
     } );
     weather.set_function(
         "forecast",
-        [require_read](
+        [require_read, world_runtime](
             sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
-        return forecast_weather( state, options );
+        return forecast_weather(
+                   state, world_runtime ? world_runtime() : nullptr, options );
     } );
     weather.set_function(
         "limits",
@@ -466,115 +476,129 @@ void install_weather_read_functions(
 
 void install_weather_climate_writes(
     sol::table &weather,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_write,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     weather.set_function(
         "set_override",
-        [require_write](
+        [require_write, world_runtime](
             sol::this_state state,
     const script_game_id & id ) {
         require_write();
-        return set_weather_override( state, id );
+        return set_weather_override(
+                   state, world_runtime ? world_runtime() : nullptr, id );
     } );
     weather.set_function(
         "clear_override",
-        [require_write]( sol::this_state state ) {
+        [require_write, world_runtime]( sol::this_state state ) {
         require_write();
-        return clear_weather_override( state );
+        return clear_weather_override(
+                   state, world_runtime ? world_runtime() : nullptr );
     } );
     weather.set_function(
         "set_current_temperature",
-    [require_write]( sol::this_state state, const script_unit_value & temperature ) {
+        [require_write, world_runtime](
+    sol::this_state state, const script_unit_value & temperature ) {
         require_write();
-        return set_current_temperature( state, temperature );
+        return set_current_temperature(
+                   state, world_runtime ? world_runtime() : nullptr, temperature );
     } );
     weather.set_function(
         "set_humidity",
-    [require_write]( sol::this_state state, const double humidity ) {
+    [require_write, world_runtime]( sol::this_state state, const double humidity ) {
         require_write();
-        return set_humidity( state, humidity );
+        return set_humidity(
+                   state, world_runtime ? world_runtime() : nullptr, humidity );
     } );
     weather.set_function(
         "set_pressure",
-    [require_write]( sol::this_state state, const double pressure ) {
+    [require_write, world_runtime]( sol::this_state state, const double pressure ) {
         require_write();
-        return set_pressure( state, pressure );
+        return set_pressure(
+                   state, world_runtime ? world_runtime() : nullptr, pressure );
     } );
     weather.set_function(
         "set_windpower",
-    [require_write]( sol::this_state state, const double windpower ) {
+    [require_write, world_runtime]( sol::this_state state, const double windpower ) {
         require_write();
-        return set_windpower( state, windpower );
+        return set_windpower(
+                   state, world_runtime ? world_runtime() : nullptr, windpower );
     } );
     weather.set_function(
         "set_temperature_override",
-        [require_write](
+        [require_write, world_runtime](
             sol::this_state state,
     const script_unit_value & temperature ) {
         require_write();
-        return set_temperature_override( state, temperature );
+        return set_temperature_override(
+                   state, world_runtime ? world_runtime() : nullptr, temperature );
     } );
     weather.set_function(
         "clear_temperature_override",
-        [require_write]( sol::this_state state ) {
+        [require_write, world_runtime]( sol::this_state state ) {
         require_write();
-        return clear_temperature_override( state );
+        return clear_temperature_override(
+                   state, world_runtime ? world_runtime() : nullptr );
     } );
 }
 
 void install_weather_event_writes(
     sol::table &weather,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_write,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     weather.set_function(
         "set_wind",
-        [require_write](
+        [require_write, world_runtime](
             sol::this_state state,
     const sol::table & options ) {
         require_write();
-        return set_wind( state, options );
+        return set_wind( state, world_runtime ? world_runtime() : nullptr, options );
     } );
     weather.set_function(
         "clear_overrides",
-        [require_write]( sol::this_state state ) {
+        [require_write, world_runtime]( sol::this_state state ) {
         require_write();
-        return clear_overrides( state );
+        return clear_overrides( state, world_runtime ? world_runtime() : nullptr );
     } );
     weather.set_function(
         "refresh",
-        [require_write]( sol::this_state state ) {
+        [require_write, world_runtime]( sol::this_state state ) {
         require_write();
-        return refresh_weather( state );
+        return refresh_weather( state, world_runtime ? world_runtime() : nullptr );
     } );
-    weather.set_function( "request_update", [require_write]() {
+    weather.set_function( "request_update", [require_write, world_runtime]() {
         require_write();
-        require_active_game( "services.weather.request_update" );
-        ccb::sim::WorldRuntime &rt = g->runtime();
+        ccb::sim::WorldRuntime &rt = require_active_game(
+                                         world_runtime ? world_runtime() : nullptr,
+                                         "services.weather.request_update" );
         ( *rt.weather() ).set_nextweather( calendar::now( rt ) );
     } );
     weather.set_function(
         "activate_lightning",
-        [require_write]( sol::this_state state ) {
+        [require_write, world_runtime]( sol::this_state state ) {
         require_write();
-        return activate_lightning( state );
+        return activate_lightning( state, world_runtime ? world_runtime() : nullptr );
     } );
     weather.set_function(
         "override_light",
-        [require_write](
+        [require_write, world_runtime](
             sol::this_state state, const int level,
             const script_time_duration & duration,
     const sol::optional<std::string> &key ) {
         require_write();
-        return override_light( state, level, duration, key );
+        return override_light(
+                   state, world_runtime ? world_runtime() : nullptr, level, duration, key );
     } );
     weather.set_function(
         "append_light_event",
-        [require_write](
+        [require_write, world_runtime](
             sol::this_state state, const int level,
             const script_time_duration & duration,
     const sol::optional<std::string> &key ) {
         require_write();
-        return append_light_event( state, level, duration, key );
+        return append_light_event(
+                   state, world_runtime ? world_runtime() : nullptr, level, duration, key );
     } );
 }
 
@@ -583,14 +607,28 @@ void install_weather_event_writes(
 void install_weather_api(
     sol::table &services,
     const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_write,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     sol::state_view lua( services.lua_state() );
     sol::table weather = lua.create_table();
-    install_weather_read_functions( weather, require_read );
-    install_weather_climate_writes( weather, require_write );
-    install_weather_event_writes( weather, require_write );
+    install_weather_read_functions( weather, require_read, world_runtime );
+    install_weather_climate_writes( weather, require_write, world_runtime );
+    install_weather_event_writes( weather, require_write, world_runtime );
     services["weather"] = std::move( weather );
+}
+
+// STEP3-LEGACY-WRAPPER
+void install_weather_api(
+    sol::table &services,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    install_weather_api(
+        services, require_read, require_write,
+    []() -> ccb::sim::WorldRuntime * {
+        return g != nullptr ? &g->runtime() : nullptr;
+    } );
 }
 
 } // namespace cata::lua_platform

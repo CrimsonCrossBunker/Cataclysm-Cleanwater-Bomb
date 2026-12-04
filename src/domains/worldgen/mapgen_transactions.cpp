@@ -52,6 +52,7 @@ struct tx_submap_snapshot {
 };
 
 bool prepare_terrain_snapshot(
+    const ccb::sim::WorldRuntime *const rt,
     const tripoint_abs_omt &omt_pos,
     const std::optional<oter_id> &expected_terrain,
     const std::optional<oter_id> &terrain_publication,
@@ -66,7 +67,11 @@ bool prepare_terrain_snapshot(
         error = "Platform terrain transaction received an invalid terrain";
         return false;
     }
-    const overmap_with_local_coords target = g->runtime().overmaps()->get_existing_om_global( omt_pos );
+    if( rt == nullptr || rt->overmaps() == nullptr ) {
+        error = "Platform terrain transaction overmap storage is unavailable";
+        return false;
+    }
+    const overmap_with_local_coords target = rt->overmaps()->get_existing_om_global( omt_pos );
     if( !target.om ) {
         error = "Platform terrain transaction target overmap is not loaded";
         return false;
@@ -86,12 +91,13 @@ bool prepare_terrain_snapshot(
 }
 
 bool capture_submap_snapshots(
+    const ccb::sim::WorldRuntime *const rt,
     const tripoint_abs_omt &omt_pos,
     const platform_mapgen_transaction_footprint &footprint,
     std::vector<tx_submap_snapshot> &snapshots,
     std::string &error )
 {
-    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
+    mapbuffer *const mb = rt != nullptr ? rt->submaps() : nullptr;
     if( mb == nullptr ) {
         error = "Platform mapgen transaction target submap storage is unavailable";
         return false;
@@ -125,6 +131,7 @@ bool capture_submap_snapshots(
 }
 
 bool rollback_transactional_update(
+    ccb::sim::WorldRuntime *const rt,
     const tripoint_abs_omt &omt_pos,
     std::optional<tx_terrain_snapshot> &terrain,
     std::vector<tx_submap_snapshot> &snapshots,
@@ -142,7 +149,6 @@ bool rollback_transactional_update(
             restored = false;
         }
     }
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
     mapbuffer *const mb = rt != nullptr ? rt->submaps() : nullptr;
     for( tx_submap_snapshot &snapshot : snapshots ) {
         submap *target = mb != nullptr ? mb->lookup_submap( snapshot.position ) : nullptr;
@@ -416,26 +422,30 @@ bool mapgen_function_json_base::platform_transaction_safe( std::string &error ) 
     return true;
 }
 
-bool platform_transaction_safe(
+namespace
+{
+
+bool platform_transaction_safe_in(
+    const ccb::sim::WorldRuntime *const rt,
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     platform_mapgen_transaction_footprint &footprint, std::string &error )
 {
-    footprint = {};
-    if( omt_pos.is_invalid() ) {
-        error = "Platform mapgen transaction requires a valid target OMT";
+    if( omt_pos.is_invalid() || update_mapgen_id.is_null() ) {
+        error = "Platform mapgen transaction received an invalid target";
+        footprint = {};
         return false;
     }
 
     const auto update_function = update_mapgens.find( update_mapgen_id );
-    if( update_function == update_mapgens.end() || update_function->second.funcs().empty() ) {
-        error = "Platform mapgen transaction has no known update operator";
+    if( update_function == update_mapgens.end() ||
+        update_function->second.funcs().size() != 1 ) {
+        error = "Platform mapgen transaction requires a single update operator";
+        footprint = {};
         return false;
     }
-    if( update_function->second.funcs().size() != 1 ) {
-        error = "Platform mapgen transaction rejects an ambiguous update operator set";
-        return false;
-    }
+
     if( !update_function->second.funcs().front()->platform_transaction_safe( error ) ) {
+        footprint = {};
         return false;
     }
 
@@ -446,7 +456,7 @@ bool platform_transaction_safe(
     footprint.min_z = -OVERMAP_DEPTH;
     footprint.max_z = OVERMAP_HEIGHT;
     footprint.complete_omt_z_stack = true;
-    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
+    mapbuffer *const mb = rt != nullptr ? rt->submaps() : nullptr;
     if( mb == nullptr ) {
         error = "Platform mapgen transaction target submap storage is unavailable";
         footprint = {};
@@ -470,7 +480,22 @@ bool platform_transaction_safe(
     return true;
 }
 
-ret_val<void> run_mapgen_update_func_transactional(
+} // namespace
+
+bool platform_transaction_safe(
+    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
+    platform_mapgen_transaction_footprint &footprint, std::string &error )
+{
+    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
+    return platform_transaction_safe_in(
+               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, footprint, error );
+}
+
+namespace
+{
+
+ret_val<void> run_mapgen_update_func_transactional_in(
+    ccb::sim::WorldRuntime *const rt,
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     const mapgen_arguments &args, mission *miss, const bool cancel_on_collision,
     const bool mirror_horizontal, const bool mirror_vertical, const int rotation,
@@ -513,7 +538,8 @@ ret_val<void> run_mapgen_update_func_transactional(
 
     platform_mapgen_transaction_footprint footprint;
     std::string safety_error;
-    if( !platform_transaction_safe( update_mapgen_id, omt_pos, footprint, safety_error ) ) {
+    if( !platform_transaction_safe_in(
+            rt, update_mapgen_id, omt_pos, footprint, safety_error ) ) {
         return reject( "unsafe_operator", safety_error );
     }
     if( report != nullptr ) {
@@ -527,14 +553,14 @@ ret_val<void> run_mapgen_update_func_transactional(
 
     std::optional<tx_terrain_snapshot> terrain;
     std::string terrain_error;
-    if( !prepare_terrain_snapshot( omt_pos, expected_terrain, terrain_publication,
+    if( !prepare_terrain_snapshot( rt, omt_pos, expected_terrain, terrain_publication,
                                    terrain, terrain_error ) ) {
         return reject( "terrain_mismatch", terrain_error );
     }
 
     std::vector<tx_submap_snapshot> snapshots;
     std::string snapshot_error;
-    if( !capture_submap_snapshots( omt_pos, footprint, snapshots, snapshot_error ) ) {
+    if( !capture_submap_snapshots( rt, omt_pos, footprint, snapshots, snapshot_error ) ) {
         return reject( "prepare_failed", snapshot_error );
     }
 
@@ -586,7 +612,7 @@ ret_val<void> run_mapgen_update_func_transactional(
     }
 
     const bool restored = rollback_transactional_update(
-                              omt_pos, terrain, snapshots, queued_points_preimage );
+                              rt, omt_pos, terrain, snapshots, queued_points_preimage );
     const std::string outcome_message = outcome.str();
     if( !restored ) {
         const std::string rollback_message = string_format(
@@ -597,4 +623,21 @@ ret_val<void> run_mapgen_update_func_transactional(
     }
     set_report( platform_mapgen_transaction_state::rolled_back, "apply_failed", outcome_message );
     return outcome;
+}
+
+} // namespace
+
+ret_val<void> run_mapgen_update_func_transactional(
+    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
+    const mapgen_arguments &args, mission *miss, const bool cancel_on_collision,
+    const bool mirror_horizontal, const bool mirror_vertical, const int rotation,
+    const std::optional<oter_id> &expected_terrain,
+    const std::optional<oter_id> &terrain_publication,
+    platform_mapgen_transaction_report *report )
+{
+    // WAVE2-CROSS-SHARD: mapgen_functions.h lacks WorldRuntime*
+    return run_mapgen_update_func_transactional_in(
+               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, args, miss,
+               cancel_on_collision, mirror_horizontal, mirror_vertical, rotation, expected_terrain,
+               terrain_publication, report );
 }

@@ -51,7 +51,6 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -66,21 +65,22 @@ bool contains_mission(
            missions.end();
 }
 
-bool live_mission_pointer( const mission *candidate )
+bool live_mission_pointer( const ccb::sim::WorldRuntime *world, const mission *candidate )
 {
-    if( candidate == nullptr ) {
+    if( candidate == nullptr || world == nullptr || world->missions() == nullptr ) {
         return false;
     }
-    const std::vector<mission *> live = ( *g->runtime().missions() ).get_all_active();
+    const std::vector<mission *> live = world->missions()->get_all_active();
     return contains_mission( live, candidate );
 }
 
 mission *first_live_mission(
+    const ccb::sim::WorldRuntime *world,
     const std::vector<mission *> &missions,
     const character_id &provider_id )
 {
     for( mission *entry : missions ) {
-        if( live_mission_pointer( entry ) &&
+        if( live_mission_pointer( world, entry ) &&
             entry->get_npc_id() == provider_id ) {
             return entry;
         }
@@ -100,7 +100,9 @@ bool rollback_new_assigned_mission( mission *entry, avatar &owner )
     }
     const int uid = entry->get_id();
     owner.remove_active_mission( *entry );
-    return ( *g->runtime().missions() ).find( uid, true ) == nullptr;
+    const ccb::sim::WorldRuntime *const world = owner.world();
+    return world != nullptr && world->missions() != nullptr &&
+           world->missions()->find( uid, true ) == nullptr;
 }
 
 std::string mission_service_status( const mission &entry )
@@ -154,8 +156,11 @@ sol::table npc_mission_collection(
     const character_id &provider_id,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
-    const std::optional<character_id> &assigned_owner )
+    const std::optional<character_id> &assigned_owner,
+    const ccb::sim::WorldRuntime *world )
 {
+    const ccb::sim::WorldRuntime *const resolved_world =
+        world != nullptr ? world : runtime_generation.world_runtime();
     const std::size_t capacity = std::min(
                                      source.size(), maximum_npc_mission_results );
     sol::table items = lua.create_table(
@@ -163,7 +168,7 @@ sol::table npc_mission_collection(
     std::size_t total = 0;
     std::size_t output = 0;
     for( mission *entry : source ) {
-        if( !live_mission_pointer( entry ) ||
+        if( !live_mission_pointer( resolved_world, entry ) ||
             entry->get_npc_id() != provider_id ||
             ( assigned_owner &&
               entry->get_assigned_player_id() != *assigned_owner ) ) {
@@ -192,6 +197,8 @@ sol::table npc_mission_provider_state(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation, const const_talker *speaker )
 {
+    const ccb::sim::WorldRuntime *const world =
+        provider.world() != nullptr ? provider.world() : runtime_generation.world_runtime();
     const mission *selected = speaker ? speaker->selected_mission() :
                               provider.chatbin.mission_selected;
     sol::table result = lua.create_table();
@@ -200,14 +207,14 @@ sol::table npc_mission_provider_state(
                               lua, provider.chatbin.missions,
                               provider.getID(),
                               runtime_generation,
-                              world_generation );
+                              world_generation, std::nullopt, world );
     const std::vector<mission *> owned = speaker ? speaker->assigned_missions() :
                                          std::vector<mission *> {};
     result["assigned"] = npc_mission_collection(
                              lua, speaker ? owned : provider.chatbin.missions_assigned,
                              provider.getID(),
                              runtime_generation,
-                             world_generation );
+                             world_generation, std::nullopt, world );
     const std::size_t selected_available_count = static_cast<std::size_t>(
             std::count( provider.chatbin.missions.begin(),
                         provider.chatbin.missions.end(),
@@ -216,7 +223,7 @@ sol::table npc_mission_provider_state(
             std::count( provider.chatbin.missions_assigned.begin(),
                         provider.chatbin.missions_assigned.end(),
                         selected ) );
-    if( !live_mission_pointer( selected ) ) {
+    if( !live_mission_pointer( world, selected ) ) {
         result["selected"] = sol::nil;
         result["selected_stale"] = selected != nullptr;
     } else if(
@@ -238,7 +245,8 @@ mission *resolve_mission_token(
     const mission_token &token,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
-    std::optional<game_handle_error> &error )
+    std::optional<game_handle_error> &error,
+    const ccb::sim::WorldRuntime *world )
 {
     if( !token.belongs_to( runtime_generation ) ) {
         error = game_handle_error{
@@ -254,7 +262,11 @@ mission *resolve_mission_token(
         };
         return nullptr;
     }
-    mission *entry = ( *g->runtime().missions() ).find( token.uid(), true );
+    const ccb::sim::WorldRuntime *const resolved_world =
+        world != nullptr ? world : runtime_generation.world_runtime();
+    mission *entry = ( resolved_world != nullptr && resolved_world->missions() != nullptr )
+                     ? resolved_world->missions()->find( token.uid(), true )
+                     : nullptr;
     if( entry == nullptr ) {
         error = game_handle_error{
             "missing_mission",
@@ -327,12 +339,15 @@ sol::table get_npc_mission_assigned_for_owner(
     // Native dialogue snapshots assigned missions only for the talker's
     // assigned player.  Return just that owner-filtered collection so callers
     // cannot confuse provider-wide selection with dialogue-owned state.
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() :
+        ( owner->world() != nullptr ? owner->world() : runtime_generation.world_runtime() );
     return make_game_value_result(
                state, sol::make_object(
                    state, npc_mission_collection(
                        state, provider->chatbin.missions_assigned,
                        provider->getID(), runtime_generation,
-                       world_generation, owner->getID() ) ) );
+                       world_generation, owner->getID(), world ) ) );
 }
 
 sol::table get_npc_mission_available_count(
@@ -390,8 +405,11 @@ sol::table get_npc_mission_selected_condition(
             "wrong_subtype", "A remote mission owner must be the current dialogue participant"
         } );
     }
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() :
+        ( owner->world() != nullptr ? owner->world() : runtime_generation.world_runtime() );
     const mission *selected = selected_service_mission( *provider, conversation );
-    if( !live_mission_pointer( selected ) ) {
+    if( !live_mission_pointer( world, selected ) ) {
         return make_game_value_result(
                    state, sol::make_object( state, false ) );
     }
@@ -427,9 +445,11 @@ sol::table get_npc_mission_selected_has_goal(
     if( provider == nullptr ) {
         return make_game_error_result( state, *error );
     }
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime();
     const mission *selected = selected_service_mission( *provider, service_conversation(
             *provider, runtime_generation, world_generation ) );
-    if( !live_mission_pointer( selected ) ) {
+    if( !live_mission_pointer( world, selected ) ) {
         return make_game_value_result(
                    state, sol::make_object( state, false ) );
     }
@@ -459,6 +479,8 @@ sol::table get_npc_mission_selected_has_generic_rewards(
     if( provider == nullptr ) {
         return make_game_error_result( state, *error );
     }
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime();
     const mission *selected = selected_service_mission( *provider, service_conversation(
             *provider, runtime_generation, world_generation ) );
     if( selected == nullptr ) {
@@ -468,7 +490,7 @@ sol::table get_npc_mission_selected_has_generic_rewards(
         return make_game_value_result(
                    state, sol::make_object( state, true ) );
     }
-    if( !live_mission_pointer( selected ) ) {
+    if( !live_mission_pointer( world, selected ) ) {
         return make_game_error_result( state, {
             "stale_mission",
             "The NPC selected mission no longer exists"
@@ -492,9 +514,11 @@ sol::table select_npc_mission(
     if( provider == nullptr ) {
         return make_game_error_result( state, *error );
     }
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime();
     mission *selected = resolve_mission_token(
                             token, runtime_generation,
-                            world_generation, error );
+                            world_generation, error, world );
     if( selected == nullptr ) {
         return make_game_error_result( state, *error );
     }

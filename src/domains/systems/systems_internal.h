@@ -210,6 +210,7 @@ namespace ccb::internal::bionics_split
 {
 int prompt_bio_remote_choice();
 const std::vector<bionic_id> &faulty_bionics_list();
+int bionic_manip_cos( const Character &char_self, float adjusted_skill, int bionic_difficulty );
 } // namespace ccb::internal::bionics_split
 
 namespace ccb::internal::magic_split

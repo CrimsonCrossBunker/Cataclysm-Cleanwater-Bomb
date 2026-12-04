@@ -82,6 +82,7 @@
 #include "type_id.h"
 #include "units.h"
 #include "worldfactory.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
 namespace
@@ -117,6 +118,7 @@ struct bridge_state {
     std::atomic<bool> active{ false };
     std::atomic<bool> suppress_popups{ true };
     std::atomic<bool> in_world{ false };
+    std::atomic<ccb::sim::WorldRuntime *> world_{ nullptr };
     std::atomic<bool> stop_requested{ false };
 
     std::string bind_host;
@@ -188,16 +190,24 @@ std::string json_rpc_error( const std::string &id_json, const int code, const st
     return "{\"jsonrpc\":\"2.0\",\"id\":" + id_json + ",\"error\":" + os.str() + "}\n";
 }
 
-bool is_world_ready( WORLD **world_out = nullptr )
+bool is_world_ready( WORLD **world_out = nullptr, ccb::sim::WorldRuntime **rt_out = nullptr )
 {
-    WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
+    ccb::sim::WorldRuntime *rt = state().world_.load( std::memory_order_acquire );
+    // STEP3-LEGACY-WRAPPER
+    if( rt == nullptr && g != nullptr ) {
+        rt = &g->runtime();
+    }
+    WORLD *cur = rt != nullptr ? rt->current_world() : nullptr;
     if( world_out != nullptr ) {
         *world_out = cur;
     }
+    if( rt_out != nullptr ) {
+        *rt_out = rt;
+    }
     return state().in_world.load( std::memory_order_acquire ) &&
-           g != nullptr &&
-           g->sim_world().uquit == QUIT_NO &&
-           g->runtime().worlds() != nullptr &&
+           rt != nullptr &&
+           rt->sim_world()->uquit == QUIT_NO &&
+           rt->worlds() != nullptr &&
            cur != nullptr;
 }
 
@@ -224,8 +234,8 @@ void write_point_obj( JsonOut &js, const std::string &name, const tripoint_abs_m
 void write_status_fields( JsonOut &js )
 {
     WORLD *cur = nullptr;
-    const bool ready = is_world_ready( &cur );
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+    ccb::sim::WorldRuntime *rt = nullptr;
+    const bool ready = is_world_ready( &cur, &rt );
     js.member( "ok", true );
     js.member( "pid", current_pid() );
     js.member( "version", getVersionString() );
@@ -568,26 +578,27 @@ void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int ra
         js.start_array();
         int mon_count = 0;
         const tripoint_bub_ms center = you.pos_bub();
-        for( const shared_ptr_fast<monster> &mon : ( *( you.world() != nullptr ? *you.world() :
-                g->runtime() ).creatures() ).get_monsters_list() ) {
-            if( !mon || mon->is_dead() ) {
-                continue;
+        if( you.world() != nullptr && you.world()->creatures() != nullptr ) {
+            for( const shared_ptr_fast<monster> &mon : you.world()->creatures()->get_monsters_list() ) {
+                if( !mon || mon->is_dead() ) {
+                    continue;
+                }
+                const tripoint_bub_ms mp = mon->pos_bub( here );
+                if( rl_dist( center, mp ) > radius ) {
+                    continue;
+                }
+                if( mon_count++ >= 64 ) {
+                    break;
+                }
+                js.start_object();
+                js.member( "id", mon->type->id.str() );
+                js.member( "name", mon->disp_name() );
+                write_point_obj( js, "pos_bub", mp );
+                js.member( "dist", rl_dist( center, mp ) );
+                js.member( "hp", mon->get_hp() );
+                js.member( "hp_max", mon->get_hp_max() );
+                js.end_object();
             }
-            const tripoint_bub_ms mp = mon->pos_bub( here );
-            if( rl_dist( center, mp ) > radius ) {
-                continue;
-            }
-            if( mon_count++ >= 64 ) {
-                break;
-            }
-            js.start_object();
-            js.member( "id", mon->type->id.str() );
-            js.member( "name", mon->disp_name() );
-            write_point_obj( js, "pos_bub", mp );
-            js.member( "dist", rl_dist( center, mp ) );
-            js.member( "hp", mon->get_hp() );
-            js.member( "hp_max", mon->get_hp_max() );
-            js.end_object();
         }
         js.end_array();
     }
@@ -597,22 +608,23 @@ void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int ra
         js.start_array();
         int npc_count = 0;
         const tripoint_bub_ms center = you.pos_bub();
-        overmapbuffer &omb = ( you.world() && you.world()->overmaps() ) ? *you.world()->overmaps() :
-                             *g->runtime().overmaps();
-        for( const shared_ptr_fast<npc> &guy : omb.get_npcs_near_player( radius ) ) {
-            if( !guy || guy->is_dead() ) {
-                continue;
+        if( you.world() != nullptr && you.world()->overmaps() != nullptr ) {
+            overmapbuffer &omb = *you.world()->overmaps();
+            for( const shared_ptr_fast<npc> &guy : omb.get_npcs_near_player( radius ) ) {
+                if( !guy || guy->is_dead() ) {
+                    continue;
+                }
+                if( npc_count++ >= 32 ) {
+                    break;
+                }
+                const tripoint_bub_ms np = guy->pos_bub( here );
+                js.start_object();
+                js.member( "name", guy->identity().name );
+                write_point_obj( js, "pos_bub", np );
+                js.member( "dist", rl_dist( center, np ) );
+                js.member( "hp_percentage", guy->hp_percentage() );
+                js.end_object();
             }
-            if( npc_count++ >= 32 ) {
-                break;
-            }
-            const tripoint_bub_ms np = guy->pos_bub( here );
-            js.start_object();
-            js.member( "name", guy->identity().name );
-            write_point_obj( js, "pos_bub", np );
-            js.member( "dist", rl_dist( center, np ) );
-            js.member( "hp_percentage", guy->hp_percentage() );
-            js.end_object();
         }
         js.end_array();
     }
@@ -621,7 +633,9 @@ void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int ra
 std::string handle_snapshot( const JsonObject &params )
 {
     WORLD *cur = nullptr;
-    if( !is_world_ready( &cur ) ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( &cur, &rt ) || rt->primary_avatar() == nullptr ||
+        rt->active_map_context() == nullptr ) {
         throw std::runtime_error( "snapshot requires an active in-world game session" );
     }
     const int radius = std::clamp( params.get_int( "radius", 8 ), 1, 30 );
@@ -653,9 +667,8 @@ std::string handle_snapshot( const JsonObject &params )
         }
     }
 
-    const avatar &you = g->runtime().u();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    const avatar &you = rt->u();
+    map &here = rt->current_map();
 
     std::ostringstream os;
     JsonOut js( os );
@@ -766,7 +779,8 @@ void handle_debug_give_item( const JsonObject &params, avatar &you, map &here, J
     js.member( "count", count );
 }
 
-void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, JsonOut &js )
+void handle_debug_spawn_npc( const JsonObject &params, ccb::sim::WorldRuntime &rt,
+                             avatar &you, map &here, JsonOut &js )
 {
     const std::string npc_id_str = params.get_string( "npc_id", "bandit" );
     const npc_template_id tid( npc_id_str );
@@ -779,21 +793,22 @@ void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, J
     const int radius = std::clamp( params.get_int( "radius", 4 ), 0, 10 );
     const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
     tripoint_bub_ms spawn_point;
-    bool found = g->find_nearby_spawn_point( target, 0, radius, spawn_point, false, false, false );
+    bool found = ccb::domains::game::find_nearby_spawn_point( rt, target, 0, radius, spawn_point,
+        false, false, false );
     if( !found ) {
-        found = g->find_nearby_spawn_point( you.pos_bub(), 1, std::max( radius, 6 ),
-                                            spawn_point, false, false, false );
+        found = ccb::domains::game::find_nearby_spawn_point( rt, you.pos_bub(), 1, std::max( radius, 6 ),
+            spawn_point, false, false, false );
     }
     if( !found ) {
         throw std::runtime_error( "Failed to find valid NPC spawn position" );
     }
     std::unordered_set<int> existing_ids;
-    for( const npc &existing : g->all_npcs() ) {
+    for( const npc &existing : rt.creatures()->all_npcs() ) {
         if( existing.getID().is_valid() ) {
             existing_ids.insert( existing.getID().get_value() );
         }
     }
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     for( const shared_ptr_fast<npc> &existing : omb.get_npcs_near_player( 6 ) ) {
         if( existing && existing->getID().is_valid() ) {
             existing_ids.insert( existing->getID().get_value() );
@@ -801,13 +816,12 @@ void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, J
     }
     std::string unique_id;
     std::vector<trait_id> traits;
-    if( !g->spawn_npc( spawn_point, tid, unique_id, traits, std::nullopt ) ) {
+    if( !ccb::domains::game::spawn_npc( rt, spawn_point, tid, unique_id, traits, std::nullopt ) ) {
         throw std::runtime_error( "Failed to spawn NPC: " + npc_id_str );
     }
-    npc *placed = ( *( you.world() != nullptr ? *you.world() :
-                       g->runtime() ).creatures() ).creature_at<npc>( spawn_point, true );
+    npc *placed = rt.creatures()->creature_at<npc>( spawn_point, true );
     if( placed == nullptr ) {
-        for( npc &cand : g->all_npcs() ) {
+        for( npc &cand : rt.creatures()->all_npcs() ) {
             if( cand.getID().is_valid() && !cand.is_dead() &&
                 existing_ids.count( cand.getID().get_value() ) == 0 ) {
                 placed = &cand;
@@ -836,16 +850,17 @@ void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, J
 
 std::string handle_debug_action( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) || rt->primary_avatar() == nullptr ||
+        rt->active_map_context() == nullptr ) {
         throw std::runtime_error( "debug_action requires an active in-world game session" );
     }
     const std::string action = params.get_string( "action", "" );
     if( action.empty() ) {
         throw std::runtime_error( "debug_action requires non-empty 'action'" );
     }
-    avatar &you = g->runtime().u();
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    avatar &you = rt->u();
+    map &here = rt->current_map();
 
     std::ostringstream os;
     JsonOut js( os );
@@ -866,9 +881,9 @@ std::string handle_debug_action( const JsonObject &params )
         const int dz = params.get_int( "dz", 0 );
         const int radius = std::clamp( params.get_int( "radius", 3 ), 0, 10 );
         const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
-        monster *placed = g->place_critter_at( mid, target );
+        monster *placed = ccb::domains::game::place_critter_at( *rt, mid, target );
         if( placed == nullptr && radius > 0 ) {
-            placed = g->place_critter_around( mid, target, radius );
+            placed = ccb::domains::game::place_critter_around( *rt, mid, target, radius );
         }
         if( placed == nullptr ) {
             throw std::runtime_error( "Failed to place monster at target coordinates" );
@@ -876,19 +891,18 @@ std::string handle_debug_action( const JsonObject &params )
         js.member( "monster_id", mon_id_str );
         write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
     } else if( action == "spawn_npc" ) {
-        handle_debug_spawn_npc( params, you, here, js );
+        handle_debug_spawn_npc( params, *rt, you, here, js );
     } else if( action == "clear_monsters" ) {
         const int radius = std::clamp( params.get_int( "radius", 20 ), 1, 120 );
         const tripoint_bub_ms center = you.pos_bub();
         std::vector<shared_ptr_fast<monster>> to_remove;
-        for( const shared_ptr_fast<monster> &mon : ( you.world() != nullptr ? *you.world() :
-                g->runtime() ).creatures()->get_monsters_list() ) {
+        for( const shared_ptr_fast<monster> &mon : rt->creatures()->get_monsters_list() ) {
             if( mon && !mon->is_dead() && rl_dist( center, mon->pos_bub( here ) ) <= radius ) {
                 to_remove.push_back( mon );
             }
         }
         for( const shared_ptr_fast<monster> &mon : to_remove ) {
-            g->remove_zombie( *mon );
+            rt->creatures()->remove( *mon );
         }
         js.member( "removed", static_cast<int>( to_remove.size() ) );
     } else if( action == "teleport_rel" ) {
@@ -917,9 +931,9 @@ std::string handle_debug_action( const JsonObject &params )
         you.set_stamina( you.get_stamina_max() );
         you.set_pain( 0 );
     } else if( action == "quicksave" ) {
-        g->quicksave();
+        ccb::domains::game::quicksave( *rt );
     } else if( action == "quit_game" ) {
-        g->sim_world().uquit = QUIT_NOSAVED;
+        rt->sim_world()->uquit = QUIT_NOSAVED;
     } else {
         throw std::runtime_error( "Unknown debug_action: " + action );
     }
@@ -1378,7 +1392,8 @@ std::string serialize_play_command_result( const std::string &action,
 
 std::string handle_play_command( const JsonObject &params )
 {
-    if( !is_world_ready() ) {
+    ccb::sim::WorldRuntime *rt = nullptr;
+    if( !is_world_ready( nullptr, &rt ) ) {
         throw std::runtime_error( "play_command requires an active in-world game session" );
     }
     const std::string action = params.get_string( "action", "" );
@@ -1413,7 +1428,7 @@ std::string handle_play_command( const JsonObject &params )
     populate_play_command_payload( action, params, base_pos, session, env, res, handled_directly );
 
     if( !handled_directly ) {
-        ccb::sim::WorldRuntime &runtime = g->runtime();
+        ccb::sim::WorldRuntime &runtime = *rt;
         ccb::sim::CommandDispatcher &dispatcher = runtime.commands();
         res = session.submit_play( env, runtime, dispatcher, resolve_dev_bridge_choice );
     }
@@ -2491,6 +2506,9 @@ input_event wait_for_headless_input( const int timeout_ms )
 void set_in_world( const bool active )
 {
     const bool prev = state().in_world.exchange( active, std::memory_order_acq_rel );
+    // STEP3-LEGACY-WRAPPER
+    state().world_.store( active && g != nullptr ? &g->runtime() : nullptr,
+                          std::memory_order_release );
     if( !active || !prev ) {
         ccb::session::shared_live_sim_session().reset();
     }

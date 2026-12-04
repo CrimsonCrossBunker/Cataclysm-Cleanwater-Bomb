@@ -11,6 +11,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_variant.h"
 #include "character.h"
 #include "debug.h"
@@ -30,7 +31,6 @@
 #include "safe_reference.h"
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_knockdown( "knockdown" );
@@ -107,13 +107,11 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
             if( e.get_int_dur_factor() > 0_turns ) {
                 // Set intensity if value is given
             } else if( intensity > 0 ) {
-                e.set_intensity( intensity, g != nullptr &&
-                                 this == &( world() != nullptr ? world() : &g->runtime() )->u(),
+                e.set_intensity( intensity, world() != nullptr && this == world()->primary_avatar(),
                                  world() );
                 // Else intensity uses the type'd step size if it already exists
             } else if( e.get_int_add_val() != 0 ) {
-                e.mod_intensity( e.get_int_add_val(), g != nullptr &&
-                                 this == &( world() != nullptr ? world() : &g->runtime() )->u(),
+                e.mod_intensity( e.get_int_add_val(), world() != nullptr && this == world()->primary_avatar(),
                                  world() );
             }
             // Bound new effect intensity by [1, max intensity]
@@ -401,9 +399,8 @@ int Creature::get_effect_int( const efftype_id &eff_id, const bodypart_id &bp ) 
 }
 void Creature::process_effects()
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
-                ? world()->current_map()
-                : g->runtime().current_map();
+    cata_assert( world() != nullptr && world()->active_map_context() != nullptr );
+    map &here = world()->current_map();
 
     // id's and body_part's of all effects to be removed. If we ever get player or
     // monster specific removals these will need to be moved down to that level and then
@@ -427,9 +424,8 @@ void Creature::process_effects()
             effect &e = _it.second;
             const int prev_int = e.get_intensity();
             // Run decay effects, marking effects for removal as necessary.
-            const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                    ( g != nullptr ? &g->runtime() : nullptr );
-            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == &rt->u(),
+            const ccb::sim::WorldRuntime *const rt = world();
+            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == rt->primary_avatar(),
                      *effects, rt );
 
             if( e.get_intensity() != prev_int && e.get_duration() > 0_turns ) {
@@ -440,9 +436,9 @@ void Creature::process_effects()
             if( effect_kill_roll( e, reduced ) ) {
                 add_msg_if_player( m_bad, e.get_death_message() );
                 if( const auto event = e.death_event(); event &&
-                    ( ( world() != nullptr && world()->controls() != nullptr ) ?
-                      world()->controls()->controlled( *this ) :
-                      ( g != nullptr && this == &g->runtime().u() ) ) ) {
+                    ( ( rt != nullptr && rt->controls() != nullptr ) ?
+                      rt->controls()->controlled( *this ) :
+                      ( rt != nullptr && this == rt->primary_avatar() ) ) ) {
                     send_effect_death_event( *event );
                 }
                 die( &here, e.get_source().resolve_creature() );
@@ -521,40 +517,40 @@ void monster::on_knockdown_dismount()
 void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart_id &bp,
                                         const int intensity, const bool is_new ) const
 {
+    const ccb::sim::WorldRuntime *const rt = world();
     if( is_new ) {
-        ( *( world() != nullptr ? *world() :
-             g->runtime() ).events() ).send<event_type::character_gains_effect>( getID(), bp.id(), eff_id,
-                     intensity );
-        if( g != nullptr &&
-            this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
+        if( rt != nullptr && rt->events() != nullptr ) {
+            rt->events()->send<event_type::character_gains_effect>( getID(), bp.id(), eff_id,
+                    intensity );
+        }
+        if( rt != nullptr && this == rt->primary_avatar() ) {
             eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity(), world() );
         }
-    } else {
-        ( *( world() != nullptr ? *world() :
-             g->runtime() ).events() ).send<event_type::character_effect_intensity_changed>(
-                 getID(), bp.id(), eff_id, intensity );
+    } else if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send<event_type::character_effect_intensity_changed>(
+            getID(), bp.id(), eff_id, intensity );
     }
 }
 
 void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypart_id &bp,
         const effect_type &type ) const
 {
-    if( g != nullptr &&
-        this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && this == rt->primary_avatar() ) {
         if( !type.get_remove_message().empty() ) {
             ccb::sim::messages::push( world(),  type.lose_game_message_type( get_effect( eff_id,
                                       bp.id() ).get_intensity() ),
                                       type.get_remove_message() );
         }
     }
-    ( *( world() != nullptr ? *world() :
-         g->runtime() ).events() ).send<event_type::character_loses_effect>( getID(), bp.id(), eff_id );
+    if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send<event_type::character_loses_effect>( getID(), bp.id(), eff_id );
+    }
 }
 
 bool Character::has_effect_removed_lua_hook() const
 {
-    return ccb::sim::scripting::domain_script_port(
-               ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    return ccb::sim::scripting::domain_script_port( world() )
            .has_native_hook( "on_character_effect_removed" );
 }
 
@@ -566,15 +562,13 @@ void Character::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
         { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
         { "character", this }
     };
-    ccb::sim::scripting::domain_script_port(
-        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    ccb::sim::scripting::domain_script_port( world() )
     .dispatch_native_hook( "on_character_effect_removed", payload );
 }
 
 bool monster::has_effect_removed_lua_hook() const
 {
-    return ccb::sim::scripting::domain_script_port(
-               ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    return ccb::sim::scripting::domain_script_port( world() )
            .has_native_hook( "on_mon_effect_removed" );
 }
 
@@ -586,8 +580,7 @@ void monster::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
         { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
         { "monster", static_cast<const Creature *>( this ) }
     };
-    ccb::sim::scripting::domain_script_port(
-        ( world() != nullptr ? world() : ( g != nullptr ? &g->runtime() : nullptr ) ) )
+    ccb::sim::scripting::domain_script_port( world() )
     .dispatch_native_hook( "on_mon_effect_removed", payload );
 }
 
@@ -603,8 +596,12 @@ bool monster::effect_kill_roll( const effect &e, const bool reduced ) const
 
 void Character::send_effect_death_event( const event_type event ) const
 {
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr || rt->events() == nullptr ) {
+        return;
+    }
     std::map<std::string, cata_variant> event_data;
     event_data.emplace( "character", cata_variant::make<cata_variant_type::character_id>( getID() ) );
     cata::event sent( event, calendar::now( world() ), std::move( event_data ) );
-    ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send( sent );
+    rt->events()->send( sent );
 }

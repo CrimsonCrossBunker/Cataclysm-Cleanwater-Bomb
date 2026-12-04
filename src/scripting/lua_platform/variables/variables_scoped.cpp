@@ -27,7 +27,6 @@
 #include "vehicle.h"
 
 #include "scripting/lua_platform/variables/variables_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
@@ -256,11 +255,18 @@ sol::table native_variable_tripoint_read( sol::state_view state, const diag_valu
 }
 
 sol::table get_global_variable(
-    sol::this_state lua, const std::string &key )
+    sol::this_state lua, const std::string &key,
+    const game_handle_runtime &runtime_generation )
 {
     sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->global_vars() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
     sol::table value = state.create_table();
-    const diag_value *stored = ( *g->runtime().global_vars() ).maybe_get_global_value( key );
+    const diag_value *stored = world->global_vars()->maybe_get_global_value( key );
     value["exists"] = stored != nullptr;
     if( stored != nullptr ) {
         value["value"] = native_variable_value_to_lua( state, *stored );
@@ -272,11 +278,18 @@ sol::table get_global_variable(
 }
 
 sol::table get_global_variable_string(
-    sol::this_state lua, const std::string &key )
+    sol::this_state lua, const std::string &key,
+    const game_handle_runtime &runtime_generation )
 {
     sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->global_vars() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
     sol::table value = state.create_table();
-    const diag_value *stored = ( *g->runtime().global_vars() ).maybe_get_global_value( key );
+    const diag_value *stored = world->global_vars()->maybe_get_global_value( key );
     value["exists"] = stored != nullptr;
     // Read the requested native type directly.  Snapshot limits for unrelated
     // arrays must not change the native string query or its type diagnostics.
@@ -288,18 +301,33 @@ sol::table get_global_variable_string(
 }
 
 sol::table get_global_variable_number(
-    sol::this_state lua, const std::string &key, const bool strict )
+    sol::this_state lua, const std::string &key,
+    const game_handle_runtime &runtime_generation, const bool strict )
 {
     sol::state_view state( lua );
-    const diag_value *stored = ( *g->runtime().global_vars() ).maybe_get_global_value( key );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->global_vars() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
+    const diag_value *stored = world->global_vars()->maybe_get_global_value( key );
     // Preserve the direct native numeric read and its type diagnostics.
     return native_variable_number_read( state, stored, strict );
 }
 
-sol::table get_global_variable_tripoint( sol::this_state lua, const std::string &key )
+sol::table get_global_variable_tripoint( sol::this_state lua, const std::string &key,
+        const game_handle_runtime &runtime_generation )
 {
-    return native_variable_tripoint_read( sol::state_view( lua ),
-                                          ( *g->runtime().global_vars() ).maybe_get_global_value( key ) );
+    sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->global_vars() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
+    return native_variable_tripoint_read( state,
+                                          world->global_vars()->maybe_get_global_value( key ) );
 }
 
 sol::table get_context_variable_string(
@@ -418,12 +446,18 @@ sol::table get_context_variable_tripoint(
 
 sol::table set_global_variable(
     sol::this_state lua, const std::string &key, const sol::object &requested,
-    const bool include_before )
+    const game_handle_runtime &runtime_generation, const bool include_before )
 {
     const diag_value replacement = native_variable_value_from_lua( requested, key );
     sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->global_vars() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
     sol::table value = state.create_table();
-    const diag_value *before = ( *g->runtime().global_vars() ).maybe_get_global_value( key );
+    const diag_value *before = world->global_vars()->maybe_get_global_value( key );
     value["existed"] = before != nullptr;
     if( include_before ) {
         if( before != nullptr ) {
@@ -432,18 +466,25 @@ sol::table set_global_variable(
             value["before"] = sol::nil;
         }
     }
-    ( *g->runtime().global_vars() ).set_global_value( key, replacement );
+    world->global_vars()->set_global_value( key, replacement );
     value["after"] = native_variable_value_to_lua( state, replacement );
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
 sol::table remove_global_variable(
-    sol::this_state lua, const std::string &key, const bool include_before )
+    sol::this_state lua, const std::string &key,
+    const game_handle_runtime &runtime_generation, const bool include_before )
 {
     sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->global_vars() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
     sol::table value = state.create_table();
-    const diag_value *before = ( *g->runtime().global_vars() ).maybe_get_global_value( key );
+    const diag_value *before = world->global_vars()->maybe_get_global_value( key );
     value["removed"] = before != nullptr;
     if( include_before ) {
         if( before != nullptr ) {
@@ -453,7 +494,7 @@ sol::table remove_global_variable(
         }
     }
     if( before != nullptr ) {
-        ( *g->runtime().global_vars() ).remove_global_value( key );
+        world->global_vars()->remove_global_value( key );
     }
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
@@ -525,7 +566,13 @@ sol::table resolve_variable(
             continue;
         }
         if( current_scope == "global" ) {
-            const diag_value *stored = ( *g->runtime().global_vars() ).maybe_get_global_value( current_key );
+            ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+            if( world == nullptr || world->global_vars() == nullptr ) {
+                return make_game_error_result( state, {
+                    "unavailable", "Global variables require an active world"
+                } );
+            }
+            const diag_value *stored = world->global_vars()->maybe_get_global_value( current_key );
             sol::table result = state.create_table();
             result["exists"] = stored != nullptr;
             if( stored != nullptr ) {
@@ -614,7 +661,8 @@ sol::table set_resolved_variable(
         throw std::invalid_argument( "services.variables.set_resolved received an unknown scope" );
     }
     if( scope == "global" ) {
-        return set_global_variable( lua, key, requested, include_before );
+        return set_global_variable(
+                   lua, key, requested, runtime_generation, include_before );
     }
     if( scope == "u" || scope == "npc" ) {
         sol::optional<game_handle> selected_actor = actor;
@@ -716,19 +764,26 @@ sol::table copy_variable(
             return make_game_error_result( state, *target.error );
         }
     }
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( ( !source_owner || !target_owner ) &&
+        ( world == nullptr || world->global_vars() == nullptr ) ) {
+        return make_game_error_result( state, {
+            "unavailable", "Global variables require an active world"
+        } );
+    }
     const diag_value *stored = source_owner ? resolved_variable_get( source, source_key ) :
-                               ( *g->runtime().global_vars() ).maybe_get_global_value( source_key );
+                               world->global_vars()->maybe_get_global_value( source_key );
     // Snapshot before writing: source and destination may name the same value.
     const diag_value copied = stored == nullptr ? diag_value() : *stored;
     const bool existed = ( target_owner ? resolved_variable_get( target, target_key ) :
-                           ( *g->runtime().global_vars() ).maybe_get_global_value( target_key ) ) != nullptr;
+                           world->global_vars()->maybe_get_global_value( target_key ) ) != nullptr;
     sol::table result = state.create_table();
     result["source_exists"] = stored != nullptr;
     result["destination_existed"] = existed;
     if( target_owner ) {
         resolved_variable_set( target, target_key, copied );
     } else {
-        ( *g->runtime().global_vars() ).set_global_value( target_key, copied );
+        world->global_vars()->set_global_value( target_key, copied );
     }
     return make_game_value_result( state, sol::make_object( state, std::move( result ) ) );
 }

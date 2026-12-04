@@ -1,5 +1,7 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -7,17 +9,14 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -57,16 +56,22 @@ void monster::reset_stats()
 
 void monster::reset_special( const std::string &special_name )
 {
+    const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
+                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
+                talker::create( rt->primary_avatar() ) : nullptr );
+    d.bind_world( world() );
     set_special( special_name, type->special_attacks.at( special_name )->cooldown.evaluate( d ) );
 }
 
 void monster::reset_special_rng( const std::string &special_name )
 {
+    const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                talker::create( world() != nullptr ? world()->u() : g->runtime().u() ) );
-    set_special( special_name, ccb::sim::random::range( world(),  0,
+                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
+                talker::create( rt->primary_avatar() ) : nullptr );
+    d.bind_world( world() );
+    set_special( special_name, ccb::sim::random::range( world(), 0,
                                     type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );
 }
 
@@ -141,7 +146,9 @@ void monster::process_turn()
             local_attack_data.cooldown--;
         }
     }
-    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     // Persist grabs as long as there's an adjacent target.
     if( has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
         bool remove = true;
@@ -169,7 +176,8 @@ void monster::process_turn()
                                "electric" );
             }
         } else {
-            weather_manager &weather = ( *( world() != nullptr ? *world() : g->runtime() ).weather() );
+            cata_assert( rt->weather() != nullptr );
+            weather_manager &weather = *rt->weather();
             for( const tripoint_bub_ms &zap : here.points_in_radius( pos_bub(), 1 ) ) {
                 const map_stack items = here.i_at( zap );
                 for( const item &item : items ) {
@@ -180,8 +188,7 @@ void monster::process_turn()
                     }
                 }
                 if( zap != pos_bub() ) {
-                    explosion_handler::emp_blast( ( world() != nullptr ? *world() : g->runtime() ),
-                                                  zap ); // Fries electronics due to the intensity of the field
+                    explosion_handler::emp_blast( *rt, zap ); // Fries electronics due to the intensity of the field
                 }
                 const ter_id &t = here.ter( zap );
                 if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
@@ -204,7 +211,8 @@ void monster::process_turn()
                 sounds::sound( pos_bub(), 20, sounds::sound_t::combat, _( "vrrrRRRUUMMMMMMMM!" ), false,
                                "explosion",
                                "default" );
-                Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+                cata_assert( rt->primary_character() != nullptr );
+                Character &player_character = rt->player();
                 if( player_character.sees( here, pos_bub( here ) ) ) {
                     ccb::sim::messages::push( player_character.world(),  m_bad, _( "Lightning strikes the %s!" ),
                                               name() );
@@ -229,8 +237,12 @@ static void release_dying_monster_grabs( monster &mon, map *here )
     if( !mon.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
         return;
     }
-    creature_tracker &creatures = ( *( mon.world() != nullptr ? *mon.world() :
-                                       g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = mon.world() != nullptr ? mon.world() :
+            ( here != nullptr ? here->world() : nullptr );
+    if( rt == nullptr || rt->creatures() == nullptr ) {
+        return;
+    }
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &player_pos : here->points_in_radius( mon.pos_bub( *here ), 1, 0 ) ) {
         Creature *you = creatures.creature_at( here->get_abs( player_pos ) );
         if( !you || !you->has_effect_with_flag( json_flag_GRAB ) ) {
@@ -305,8 +317,7 @@ static void populate_monster_corpse_drops( monster &mon, map *here, item_locatio
     if( corpse ) {
         ccb::domains::items::process( *( corpse ), *here, nullptr, corpse.pos_bub( *here ) );
         const map *bubble_map = ( here && here->world() ) ? &here->bubble_map() :
-                                ( mon.world() ? &mon.bubble_map() :
-                                  ( g ? g->runtime().primary_map() : nullptr ) );
+                                ( mon.world() ? &mon.bubble_map() : nullptr );
         if( bubble_map != nullptr && bubble_map->inbounds( mon.pos_abs() ) ) {
             corpse.make_active();
         }
@@ -321,9 +332,11 @@ static void notify_nearby_friends_of_monster_death( const monster &mon, const Cr
     if( !trigger ) {
         return;
     }
-    const int light = g->light_level( mon.posz() );
+    const ccb::sim::WorldRuntime *const rt = mon.world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    const int light = ccb::domains::game::light_level( *rt, mon.posz() );
     map &here = target_map( mon );
-    for( monster &critter : g->all_monsters() ) {
+    for( monster &critter : rt->creatures()->all_monsters() ) {
         if( critter.faction->attitude( mon.faction ) != MFA_FRIENDLY ) {
             continue;
         }
@@ -353,7 +366,11 @@ void monster::die( map *here, Creature *nkiller )
     if( has_effect( effect_ridden ) && mounted_player ) {
         ccb::domains::character::forced_dismount( *( mounted_player ) );
     }
-    g->set_critter_died();
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( here != nullptr ? here->world() : nullptr );
+    if( rt != nullptr ) {
+        ccb::domains::game::set_critter_died( *rt );
+    }
     dead = true;
     set_killer( nkiller );
     if( Creature *killer = get_killer(); killer != nullptr && !is_hallucination() ) {
@@ -362,11 +379,7 @@ void monster::die( map *here, Creature *nkiller )
     release_dying_monster_grabs( *this, here );
 
     if( !is_hallucination() && has_flag( mon_flag_QUEEN ) ) {
-        overmapbuffer *const omb = ( world() && world()->overmaps() )
-                                   ? world()->overmaps()
-                                   : ( ( here && here->world() && here->world()->overmaps() )
-                                       ? here->world()->overmaps()
-                                       : ( g ? g->runtime().overmaps() : nullptr ) );
+        overmapbuffer *const omb = rt != nullptr ? rt->overmaps() : nullptr;
         const tripoint_abs_sm abssub = coords::project_to<coords::sm>( pos_abs() );
         for( const tripoint_abs_sm &p : points_in_radius( abssub, HALF_MAPSIZE, 1 ) ) {
             if( omb == nullptr ) {
@@ -379,7 +392,9 @@ void monster::die( map *here, Creature *nkiller )
             }
         }
     }
-    ( world() != nullptr ? *world() : g->runtime() ).missions()->on_creature_death( *this );
+    if( rt != nullptr && rt->missions() != nullptr ) {
+        rt->missions()->on_creature_death( *this );
+    }
 
     if( is_hallucination() ) {
         mdeath::disappear( *this );
@@ -397,8 +412,6 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
 
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
     ccb::sim::scripting::domain_script_port( rt ).invoke_monster_death_handler(
         type->id.str(), type->mdeath_effect.lua_platform_mod,
         type->mdeath_effect.lua_platform_handler, *this, killer, ccb::sim::scripting::to_domain_point3( pos_abs() ) );
@@ -554,7 +567,10 @@ void Character::credit_monster_kill_event( monster &victim, const int kill_xp )
 {
     cata::event e = cata::event::make<event_type::character_kills_monster>(
                         getID(), victim.type->id, kill_xp );
-    ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this, &victim, e );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->events() != nullptr ) {
+        rt->events()->send_with_talker( this, &victim, e );
+    }
 }
 
 int Character::modify_overkill_damage( const int current_hp ) const

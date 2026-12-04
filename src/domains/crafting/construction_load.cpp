@@ -183,7 +183,8 @@ struct construction_special_reader : generic_typed_reader < construction_special
 
 static const auto &construction_preconditions()
 {
-    static const std::map<std::string, bool ( * )( const tripoint_bub_ms & )> checks = {
+    static const std::map<std::string, bool ( * )( const ccb::sim::WorldRuntime *, const tripoint_bub_ms & )>
+    checks = {
         { "", construct::check_nothing },
         { "check_channel", construct::check_channel },
         { "check_empty_lite", construct::check_empty_lite },

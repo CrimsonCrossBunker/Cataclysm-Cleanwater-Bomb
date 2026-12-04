@@ -28,6 +28,7 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -181,17 +182,14 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
     std::vector < tripoint_bub_ms > ret;
     ret.reserve( 4 );
     int dangerous_fields = 0;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &creatures = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                       g->runtime() ).creatures() );
+    map &here = char_self.active_map();
+    creature_tracker *const creatures = char_self.world() != nullptr ? char_self.world()->creatures() : nullptr;
     for( const tripoint_bub_ms &p : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
         if( p == char_self.pos_bub() ) {
             // Don't consider player position
             continue;
         }
-        if( creatures.creature_at( p ) != nullptr ) {
+        if( creatures != nullptr && creatures->creature_at( p ) != nullptr ) {
             continue;
         }
         if( here.impassable( p ) ) {
@@ -224,15 +222,13 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
 
 std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() const
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
 
     // TODO: Add known traps in a way that doesn't destroy performance
 
     return [this, &here]( const tripoint_bub_ms & p ) {
-        Creature *critter = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
-                                p, true );
+        Creature *critter = ( world() != nullptr && world()->creatures() != nullptr ) ?
+                            world()->creatures()->creature_at( p, true ) : nullptr;
         return critter && critter->blocks_player_automove_npc() && this->sees( here, *critter );
     };
 }
@@ -252,9 +248,7 @@ void Character::gravity_check()
         return; // host-authoritative: client avatar never self-falls
     }
 #endif
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     if( ccb::domains::maps::is_open_air( here,  pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
         ccb::domains::maps::try_fall( here,  pos_bub(), this ) ) {
         here.update_visibility_cache( pos_bub().z() );
@@ -280,9 +274,7 @@ void Character::gravity_check( map *here )
 
 void ccb::domains::character::stagger( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     std::vector < tripoint_bub_ms > valid_stumbles;
     valid_stumbles.reserve( 11 );
     for( const tripoint_bub_ms &dest : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
@@ -300,8 +292,7 @@ void ccb::domains::character::stagger( Character &char_self )
     if( ccb::domains::maps::valid_move( here,  char_self.pos_bub(), below, false, true ) ) {
         valid_stumbles.push_back( below );
     }
-    creature_tracker &creatures = ( *( char_self.world() != nullptr ? *char_self.world() :
-                                       g->runtime() ).creatures() );
+    creature_tracker *const creatures = char_self.world() != nullptr ? char_self.world()->creatures() : nullptr;
     while( !valid_stumbles.empty() ) {
         bool blocked = false;
         const tripoint_bub_ms dest = random_entry_removed( char_self.world(),  valid_stumbles );
@@ -313,11 +304,11 @@ void ccb::domains::character::stagger( Character &char_self )
             }
         }
         if( here.passable( dest ) && !blocked &&
-            ( creatures.creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
-            avatar &player_avatar = char_self.world() != nullptr ? char_self.world()->u() :
-                                    g->runtime().u();
-            if( &char_self == &player_avatar && player_avatar.get_grab_type() != object_type::NONE ) {
-                player_avatar.grab( object_type::NONE );
+            ( creatures == nullptr || creatures->creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
+            avatar *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+            if( player_avatar != nullptr && &char_self == player_avatar &&
+                player_avatar->get_grab_type() != object_type::NONE ) {
+                player_avatar->grab( object_type::NONE );
             }
             char_self.add_msg_player_or_npc( m_warning,
                                    _( "You stumble!" ),
@@ -353,9 +344,7 @@ void ccb::domains::character::set_destination( Character &char_self,  const std:
     char_self.mind().auto_move_route = route;
     char_self.mind().next_expected_position = std::nullopt;
     ccb::domains::character::set_destination_activity( char_self,  new_destination_activity );
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = char_self.active_map();
     char_self.mind().destination_point.emplace( here.get_abs( route.back() ) );
 }
 
@@ -394,8 +383,9 @@ void ccb::domains::character::abort_automove( Character &char_self )
     }
 
     ccb::domains::character::clear_destination( char_self );
-    if( g->overmap_data.overmap_only_auto_travel &&
-        &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
+    if( char_self.world() != nullptr &&
+        ccb::domains::game::overmap_only_auto_travel( *char_self.world() ) &&
+        char_self.world()->primary_avatar() == &char_self ) {
         ccb::sim::session::omap_force_quit();
     }
 }
@@ -562,8 +552,8 @@ impact_surface_profile compute_impact_surface_profile( const Character &guy, map
 {
     impact_surface_profile out;
     out.effective_force = force;
-    Creature *critter = ( *( guy.world() != nullptr ? *guy.world() :
-                             g->runtime() ).creatures() ).creature_at( p );
+    Creature *critter = ( guy.world() != nullptr && guy.world()->creatures() != nullptr ) ?
+                        guy.world()->creatures()->creature_at( p ) : nullptr;
     if( critter != &guy && critter != nullptr ) {
         out.target_name = critter->disp_name();
         // Slamming into creatures and NPCs
@@ -643,9 +633,7 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     // Being slammed against things rather than landing means we can't
     // control the impact as well
     const bool slam = p != pos_bub();
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     impact_surface_profile surface = compute_impact_surface_profile( *this, here, force, p, slam );
     float mod = surface.mod;
     int effective_force = surface.effective_force;
@@ -701,7 +689,7 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
         }
     }
 
-    const bool is_u = this == &( world() != nullptr ? world()->u() : g->runtime().u() );
+    const bool is_u = world() != nullptr && world()->primary_avatar() == this;
     if( total_dealt > 0 && is_u ) {
         // "You slam against the dirt" is fine
         ccb::sim::messages::push( here.world(),  m_bad,
@@ -736,16 +724,14 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
 
 void Character::knock_back_to( const tripoint_bub_ms &to )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     if( to == pos_bub() ) {
         return;
     }
 
-    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
+    creature_tracker *const creatures = world() != nullptr ? world()->creatures() : nullptr;
     // First, see if we hit a monster
-    if( monster *const critter = creatures.creature_at < monster > ( to ) ) {
+    if( monster *const critter = creatures != nullptr ? creatures->creature_at < monster > ( to ) : nullptr ) {
         deal_damage( critter, bodypart_id( "torso" ), damage_instance( damage_bash,
             static_cast < float >( critter->type->size ) ) );
         add_effect( effect_stunned, 1_turns );
@@ -766,7 +752,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
         return;
     }
 
-    if( npc *const np = creatures.creature_at < npc > ( to ) ) {
+    if( npc *const np = creatures != nullptr ? creatures->creature_at < npc > ( to ) : nullptr ) {
         deal_damage( np, bodypart_id( "torso" ),
                      damage_instance( damage_bash, static_cast < float >( np->get_size() ) ) );
         add_effect( effect_stunned, 1_turns );
@@ -780,8 +766,8 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
     // If we're still in the function at this point, we're actually moving a tile!
     if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, to ) &&
         here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, to ) ) {
-        if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
-            avatar_action::swim( here, world() != nullptr ? world()->u() : g->runtime().u(), to );
+        if( world() != nullptr && world()->primary_avatar() == this ) {
+            avatar_action::swim( here, *world()->primary_avatar(), to );
         }
         // TODO: NPCs can't swim!
     } else if( here.impassable( to ) ) { // Wait, it's a wall

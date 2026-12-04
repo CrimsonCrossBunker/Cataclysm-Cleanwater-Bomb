@@ -39,6 +39,7 @@
 #include "craft_command.h"
 #include "creature.h"
 #include "debug.h"
+#include "domains/game/world_ops.h"
 #include "effect.h" // for weed_msg
 #include "enum_bitset.h"
 #include "enums.h"
@@ -397,7 +398,8 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
             here.trap_set( pos, trap_id( "tr_dormant_corpse" ) );
         } else if( trap_here->loadid != trap_id( "tr_dormant_corpse" ) ) {
             // if there is a trap, but it isn't the right one, we need to revive the zombie manually.
-            return g->revive_corpse( pos, item_self, 3 );
+            return here.world() != nullptr &&
+                   ccb::domains::game::revive_corpse( *here.world(), pos, item_self, 3 );
         }
         return false;
     }
@@ -405,9 +407,11 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
     // handle human corpses rising as zombies
     if( item_self.runtime_state().corpse_ptr()->id == mtype_id::NULL_ID() &&
         !item_self.has_var( "zombie_form" ) &&
-        options_manager::get_option<bool>( ( carrier != nullptr &&
-                carrier->world() != nullptr ? carrier->world()->options() : ( g != nullptr ? g->runtime().options()
-                        : nullptr ) ),  "ZOMBIFY_INTO_ENABLED" ) &&
+        options_manager::get_option<bool>(
+            carrier != nullptr && carrier->world() != nullptr ?
+            carrier->world()->options() :
+            ( here.world() != nullptr ? here.world()->options() : nullptr ),
+            "ZOMBIFY_INTO_ENABLED" ) &&
         !mon_human->zombify_into.is_empty() ) {
         item_self.set_var( "zombie_form", mon_human->zombify_into.c_str() );
     }
@@ -416,7 +420,8 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
         return false;
     }
     if( ccb::sim::random::range( here.world(),  0, item_self.volume() / 250_ml ) > item_self.burnt &&
-        g->revive_corpse( pos, item_self ) ) {
+        here.world() != nullptr &&
+        ccb::domains::game::revive_corpse( *here.world(), pos, item_self ) ) {
         if( carrier == nullptr ) {
             if( item_self.runtime_state().corpse_ptr()->in_species( species_ROBOT ) ) {
                 add_msg_if_player_sees( pos, m_warning, _( "A nearby robot has repaired itself and stands up!" ) );
@@ -597,14 +602,13 @@ bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Chara
     bool precipitation = false;
     bool windtoostrong = false;
     bool in_veh = carrier != nullptr && carrier->body_state().in_vehicle;
-    w_point weatherPoint = *( *( here.world() != nullptr &&
-                                 here.world()->weather() != nullptr ? here.world()->weather() :
-                                 g->runtime().weather() ) ).weather_precise;
-    int windpower = ( *( here.world() != nullptr &&
-                         here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ) ).windspeed;
-    switch( ( *( here.world() != nullptr &&
-                 here.world()->weather() != nullptr ? here.world()->weather() :
-                 g->runtime().weather() ) ).weather_id->precip ) {
+    if( here.world() == nullptr || here.world()->weather() == nullptr ) {
+        return false;
+    }
+    const weather_manager &weather = *here.world()->weather();
+    w_point weatherPoint = *weather.weather_precise;
+    int windpower = weather.windspeed;
+    switch( weather.weather_id->precip ) {
         case precip_class::very_light:
             precipitation = ccb::sim::random::chance( here.world(),  100 );
             break;
@@ -622,10 +626,10 @@ bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Chara
         submerged = true;
     }
     if( ( !in_inv && here.has_flag( ter_furn_flag::TFLAG_LIQUID, pos ) && !here.veh_at( pos ) ) ||
-        ( precipitation && !g->is_sheltered( pos ) ) ) {
+        ( precipitation && !ccb::domains::game::is_sheltered( *here.world(), pos ) ) ) {
         extinguish = true;
     }
-    if( in_inv && windpower > 5 && !g->is_sheltered( pos ) &&
+    if( in_inv && windpower > 5 && !ccb::domains::game::is_sheltered( *here.world(), pos ) &&
         item_self.has_flag( flag_WIND_EXTINGUISH ) ) {
         windtoostrong = true;
         extinguish = true;

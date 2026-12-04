@@ -15,6 +15,7 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -45,6 +46,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "clzones.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
@@ -94,8 +96,9 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
 
     // Move passengers and pets
     bool complete = false;
-    creature_tracker &creatures = ( *( veh.world() != nullptr ? *veh.world() :
-                                       g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const wr = veh.world() != nullptr ? veh.world() : here.world();
+    cata_assert( wr != nullptr && wr->creatures() != nullptr );
+    creature_tracker &creatures = *wr->creatures();
     // loop until everyone has moved or for each passenger
     for( size_t i = 0; !complete && i < riders.size(); i++ ) {
         complete = true;
@@ -107,12 +110,16 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
             Creature *psg = r.psg;
             const tripoint_bub_ms part_pos = veh.bub_part_pos( here, prt );
             if( psg == nullptr ) {
-                const Character &player_character = here.world() != nullptr ? here.world()->player() :
-                                                    g->runtime().player();
-                debugmsg( "Empty passenger for part #%d at %d,%d,%d player at %d,%d,%d?",
-                          prt, part_pos.x(), part_pos.y(), part_pos.z(),
-                          player_character.posx( here ), player_character.posy( here ),
-                          player_character.posz() );
+                const Character *const player_character = wr->primary_character();
+                if( player_character != nullptr ) {
+                    debugmsg( "Empty passenger for part #%d at %d,%d,%d player at %d,%d,%d?",
+                              prt, part_pos.x(), part_pos.y(), part_pos.z(),
+                              player_character->posx( here ), player_character->posy( here ),
+                              player_character->posz() );
+                } else {
+                    debugmsg( "Empty passenger for part #%d at %d,%d,%d?",
+                              prt, part_pos.x(), part_pos.y(), part_pos.z() );
+                }
                 veh.part( prt ).remove_flag( vp_flag::passenger_flag );
                 r.moved = true;
                 continue;
@@ -135,7 +142,8 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
                 complete = false;
                 continue;
             }
-            if( psg == &( psg->world() != nullptr ? psg->world()->u() : g->runtime().u() ) ) {
+            const ccb::sim::WorldRuntime *const psg_wr = psg->world() != nullptr ? psg->world() : wr;
+            if( psg_wr != nullptr && psg_wr->primary_avatar() != nullptr && psg == &psg_wr->u() ) {
                 // If passenger is you, we need to update the map
                 need_update = true;
                 z_change = psgp.z() - part_pos.z();
@@ -179,9 +187,9 @@ bool teleport::teleport_creature( Creature &critter, int min_distance, int max_d
     int tries = 0;
     tripoint_bub_ms origin = critter.pos_bub();
     tripoint_bub_ms new_pos = origin;
-    map &here = ( critter.world() != nullptr &&
-                  critter.world()->active_map_context() != nullptr ) ? critter.world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = critter.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     do {
         int rangle = ccb::sim::random::range( here.world(),  0, 360 );
         int rdistance = ccb::sim::random::range( here.world(),  min_distance, max_distance );
@@ -240,9 +248,12 @@ bool resolve_solid_teleport_target( Creature &critter, Character *p, map &here, 
     }
     critter.apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
     if( c_is_u ) {
-        ( *( critter.world() != nullptr ? *critter.world() :
-             g->runtime() ).events() ).send<event_type::teleports_into_wall>( p->getID(),
-                     ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
+        const ccb::sim::WorldRuntime *const wr = critter.world() != nullptr ? critter.world() :
+            ( p != nullptr ? p->world() : here.world() );
+        if( wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::teleports_into_wall>( p->getID(),
+                    ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
+        }
         if( display_message ) {
             ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
                                       _( "You die after teleporting into a solid." ) );
@@ -256,18 +267,17 @@ bool resolve_force_safe_collision( Character *p, map &here, const map *dest,
                                    tripoint_abs_ms &abs_ms, tripoint_bub_ms &target,
                                    bool c_is_u, bool display_message )
 {
-    if( ( *( p != nullptr &&
-             p->world() != nullptr ? *p->world() : g->runtime() ).creatures() ).creature_at<Creature>
-        ( abs_ms ) == nullptr ) {
+    const ccb::sim::WorldRuntime *const wr =
+        ( p != nullptr && p->world() != nullptr ) ? p->world() : here.world();
+    cata_assert( wr != nullptr && wr->creatures() != nullptr );
+    if( wr->creatures()->creature_at<Creature>( abs_ms ) == nullptr ) {
         return true;
     }
     std::vector<tripoint_abs_ms> nearest_points = closest_points_first( abs_ms, 5 );
     nearest_points.erase( nearest_points.begin() );
     for( const tripoint_abs_ms &pt : nearest_points ) {
         if( ( !dest->inbounds( here.get_bub( pt ) ) || dest->passable_through( here.get_bub( pt ) ) ) &&
-            ( *( p != nullptr &&
-                 p->world() != nullptr ? *p->world() : g->runtime() ).creatures() ).creature_at<Creature>
-            ( pt ) == nullptr ) {
+            wr->creatures()->creature_at<Creature>( pt ) == nullptr ) {
             abs_ms = pt;
             target = here.get_bub( pt );
             return true;
@@ -289,15 +299,17 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                                   bool &collision, int &collision_angle )
 {
     int tfrag_attempts = 5;
-    while( Creature *const poor_soul = ( *( critter.world() != nullptr ? *critter.world() :
-                                            g->runtime() ).creatures() ).creature_at<Creature>( abs_ms ) ) {
+    ccb::sim::WorldRuntime *const wr = critter.world() != nullptr ? critter.world() :
+                                       ( p != nullptr && p->world() != nullptr ? p->world() : here.world() );
+    cata_assert( wr != nullptr && wr->creatures() != nullptr );
+    while( Creature *const poor_soul = wr->creatures()->creature_at<Creature>( abs_ms ) ) {
         // Fail if we run out of telefrag attempts
+        const ccb::sim::WorldRuntime *const vwr = critter.world() != nullptr ? critter.world() : wr;
         if( tfrag_attempts-- < 1 ) {
             if( p && display_message ) {
                 p->add_msg_player_or_npc( m_warning, _( "You flicker." ), _( "<npcname> flickers." ) );
-            } else if( display_message &&
-                       ( ( critter.world() != nullptr && critter.world()->player_view() != nullptr ) ?
-                         *critter.world()->player_view() : *g->runtime().player_view() ).sees( here, critter ) ) {
+            } else if( display_message && vwr->player_view() != nullptr &&
+                       vwr->player_view()->sees( here, critter ) ) {
                 ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  _( "%1$s flickers." ),
                                           critter.disp_name() );
             }
@@ -329,16 +341,19 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                                               poor_soul->disp_name() );
                 }
             } else {
-                if( display_message &&
-                    ( ( poor_soul->world() != nullptr && poor_soul->world()->player_view() != nullptr ) ?
-                      *poor_soul->world()->player_view() : *g->runtime().player_view() ).sees( here, *poor_soul ) ) {
+                const ccb::sim::WorldRuntime *const pwr =
+                    poor_soul->world() != nullptr ? poor_soul->world() : wr;
+                if( display_message && pwr->player_view() != nullptr &&
+                    pwr->player_view()->sees( here, *poor_soul ) ) {
                     ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_warning,
                              _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
                              critter.disp_name(), poor_soul->disp_name() );
                 }
                 collision = true;
                 collision_angle = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 360 );
-                g->fling_creature( poor_soul, units::from_degrees( collision_angle - 180 ), 40, false, true );
+                ccb::domains::game::fling_creature( *wr, poor_soul, units::from_degrees( collision_angle - 180 ),
+                                                    40,
+                                                    false, true );
                 explosion_handler::explosion( &critter, target, 10 );
                 for( const effect &grab : poor_soul->get_effects_with_flag( json_flag_GRAB ) ) {
                     poor_soul->remove_effect( grab.get_id() );
@@ -359,11 +374,11 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         return false;
     }
     Character *const p = critter.as_character();
-    const bool c_is_u = p != nullptr &&
-                        p == &( critter.world() != nullptr ? critter.world()->u() : g->runtime().u() );
-    map &here = ( critter.world() != nullptr &&
-                  critter.world()->active_map_context() != nullptr ) ? critter.world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = critter.world();
+    const bool c_is_u = p != nullptr && wr != nullptr && wr->primary_avatar() != nullptr &&
+                        p == &wr->u();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     tripoint_abs_ms abs_ms( here.get_abs( target ) );
     if( abs_ms.z() > OVERMAP_HEIGHT || abs_ms.z() < -OVERMAP_DEPTH ) {
         debugmsg( "%s cannot teleport to point %s: too high or too deep.", critter.get_name(),
@@ -391,7 +406,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
     if( !here.inbounds( target ) ) {
         if( c_is_u ) {
             original_omt = project_to<coords::omt>( critter.pos_abs() );
-            g->place_player_overmap( project_to<coords::omt>( abs_ms ), false );
+            ccb::domains::game::place_player_overmap( *wr, project_to<coords::omt>( abs_ms ), false );
             map_reloaded_for_avatar = true;
         } else {
             dest = &tm;
@@ -403,7 +418,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
 
     const auto restore_map_on_failure = [&]() {
         if( map_reloaded_for_avatar ) {
-            g->place_player_overmap( original_omt, false );
+            ccb::domains::game::place_player_overmap( *wr, original_omt, false );
         }
     };
 
@@ -429,15 +444,16 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
 
     critter.move_to( abs_ms );
     if( collision ) {
-        g->fling_creature( &critter, units::from_degrees( collision_angle - 180 ), 40, false, true );
+        ccb::domains::game::fling_creature( *wr, &critter, units::from_degrees( collision_angle - 180 ), 40,
+                                            false, true );
         apply_teleport_collision_damage( critter, here );
     }
     if( p && add_teleglow ) {
         p->add_effect( effect_teleglow, 30_minutes );
     }
     if( c_is_u ) {
-        g->place_player( p->pos_bub() );
-        g->update_map( *p );
+        ccb::domains::game::place_player( *wr, p->pos_bub() );
+        ccb::domains::game::update_map( *wr, *p );
     }
     for( const effect &grab : critter.get_effects_with_flag( json_flag_GRAB ) ) {
         critter.remove_effect( grab.get_id() );
@@ -448,7 +464,10 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
 
 bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool force )
 {
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = veh.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
+                 wr->primary_character() != nullptr );
+    map &here = wr->current_map();
     map *dest = &here;
     bool need_update = false;
     int z_change = 0;
@@ -457,8 +476,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
 
     ccb::domains::vehicles::topology::precalc_mounts( veh,  1, veh.skidding ? veh.turn_dir : facing.dir(), veh.pivot_anchor[0] );
 
-    Character &player_character = here.world() != nullptr ? here.world()->player() :
-                                  g->runtime().player();
+    Character &player_character = wr->player();
     tripoint_bub_ms src = veh.pos_bub( here );
     auto pos_abs_offset = dp - veh.pos_abs();
 
@@ -526,7 +544,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
         ccb::domains::maps::invalidate_max_populated_zlev( here,  dp.z() );
     }
     if( need_update ) {
-        g->update_map( player_character );
+        ccb::domains::game::update_map( *wr, player_character );
         // update_map invalidates bubble coordinates if it shifts the map.
         // We don't need to refetch dp because the z coordinate isn't affected by a shift.
         src = veh.pos_bub( here );
@@ -535,7 +553,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
 
     if( z_change || src.z() != dp.z() ) {
         if( z_change ) {
-            g->vertical_move( player_character, z_change, true );
+            ccb::domains::game::vertical_move( *wr, player_character, z_change, true );
             // vertical moves can flush the caches, so make sure we're still in the cache
             ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
         }
@@ -545,7 +563,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
 
     if( remote ) {
         // Has to be after update_map or coordinates won't be valid
-        g->setremoteveh( &veh );
+        ccb::domains::game::setremoteveh( *wr, &veh );
     }
     // Cables on vehicle need to translate to new postion to keep connection working
     ccb::domains::vehicles::topology::translate_cables( veh,  pos_abs_offset );

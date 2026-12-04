@@ -85,6 +85,7 @@
 #include "vertical_movement.h"
 #include "cata_scope_helpers.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
 
@@ -155,9 +156,11 @@ void handle_smash_start( Character &who, map &here, const JsonObject &request,
     if( !who.mind().activity && who.get_moves() > 0 && origin == who.pos_abs() &&
         continuation.can_smash_at( who, here ) ) {
         tripoint_bub_ms position = here.get_bub( target );
+        ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
         if( melee::has_revivable_corpse( here, position ) ||
-            g->warn_character_maybe_anger_local_faction( who, true, false,
-                    request.get_bool( "allow_faction_consequences", false ) ) ) {
+            ( world != nullptr &&
+              ccb::domains::game::warn_character_maybe_anger_local_faction( *world, who, true, false,
+                      request.get_bool( "allow_faction_consequences", false ) ) ) ) {
             state.changed_tiles.push_back( target );
             state.refresh_observers = true;
             const auto context = here.get_context_reference();
@@ -271,8 +274,9 @@ bool try_handle_world_interact_start(
     } else if( kind == "zone_edit" ) {
         zone_edit_batch batch;
         request.read( "zones", batch, true );
-        state.refresh_observers = zone_edit_session::apply( who,
-            *( ( who.world() != nullptr ? who.world() : &g->runtime() )->zones() ), batch );
+        ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+        state.refresh_observers = ( world != nullptr && world->zones() != nullptr ) ?
+                                  zone_edit_session::apply( who, *world->zones(), batch ) : false;
         if( !state.refresh_observers ) {
             who.add_msg_if_player( m_warning,
                                    _( "The zones could not be changed.  "
@@ -477,8 +481,10 @@ bool try_handle_character_action_start(
         if( !who.mind().activity && who.get_moves() > 0 ) {
             state.refresh_observers = true;
             who.progression().magic->clear_opens_spellbook_data();
-            ( who.world() != nullptr ? who.world() :
-              &g->runtime() )->events()->send<event_type::opens_spellbook>( who.getID() );
+            ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+            if( world != nullptr && world->events() != nullptr ) {
+                world->events()->send<event_type::opens_spellbook>( who.getID() );
+            }
             if( lifetime && !who.mind().activity ) {
                 who.progression().magic->evaluate_opens_spellbook_data( who );
                 state.spellbook_ready = true;

@@ -18,6 +18,11 @@
 
 class map;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class script_tripoint_coord;
@@ -77,11 +82,14 @@ void play_ambient_sound(
 void require_target_prompt(
     const std::string_view value, const std::string_view field,
     const std::string_view api_name );
-map &require_active_map( const std::string_view api_name );
+map &require_active_map(
+    ccb::sim::WorldRuntime *world,
+    const std::string_view api_name );
 tripoint_bub_ms require_loaded_position(
     map &here, const script_tripoint_coord &position,
     const std::string_view api_name );
 void emit_gameplay_sound(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position, const int volume,
     const std::string &category, const std::string &description,
     const sol::optional<bool> &ambient,

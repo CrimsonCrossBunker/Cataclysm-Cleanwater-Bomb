@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -144,6 +145,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
@@ -157,7 +159,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -188,7 +190,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
             for( item &map_it : here.i_at( pos ) ) {
                 if( cbm_filter( map_it ) ) {
                     opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
                 }
             }
         }
@@ -197,7 +199,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+                here.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::pack_cbm", _( "Choose CBM to pack" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -213,7 +215,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
         const std::string prompt_msg =
             _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
         const ccb::protocol::ChoiceAnswer *const mend_ans = ccb::sim::ChoiceSession::query_active(
-                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+                p->world(),
             ccb::protocol::ChoiceSpec::confirm( "iuse::pack_cbm_mend", prompt_msg ) );
         if( mend_ans && !mend_ans->cancelled && mend_ans->confirmed ) {
             ccb::domains::character::mend_item( *(p),  std::move( bionic ) );
@@ -269,8 +271,7 @@ std::optional<int> iuse::pack_item( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::lumber( Character *who, item *tool, const tripoint_bub_ms & )
 {
-    if( !who || !tool ||
-        !( who == &( who->world() != nullptr ? *who->world() : g->runtime() ).player() ) ||
+    if( !who || !tool || !( who->world() != nullptr && who == &who->world()->player() ) ||
         ccb::domains::character::cant_do_mounted( *( who ) ) ) {
         return std::nullopt;
     }
@@ -290,16 +291,16 @@ static std::optional<int> use_chopping_tool( Character *who, item *tool,
         return std::nullopt;
     }
     map &here = target_map( who );
+    ccb::sim::WorldRuntime *const world = here.world();
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority &&
-        !( who == &( who->world() != nullptr ? *who->world() : g->runtime() ).player() ) ) {
+    if( !authority && !( who == &world->player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
                         query_adjacent_tool_target( action, *who, here, *tool );
     if( !target || !valid_adjacent_tool_target( action, *who, here, *tool, *target ) ||
         ( !authority && action == adjacent_tool_action::tree &&
-          !g->warn_player_maybe_anger_local_faction( true ) ) ) {
+          !ccb::domains::game::warn_player_maybe_anger_local_faction( *world, true ) ) ) {
         return std::nullopt;
     }
     return start_chopping_work( *who, locate_cutting_tool( *who, *tool ), *target ) ?
@@ -327,7 +328,7 @@ std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms
     }
     map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( !authority && !( p == &here.world()->player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -365,7 +366,7 @@ std::optional<int> iuse::boltcutters( Character *p, item *it, const tripoint_bub
     }
     map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
-    if( !authority && !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( !authority && !( p == &here.world()->player() ) ) {
         return std::nullopt;
     }
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
@@ -416,7 +417,7 @@ std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_
         }
         if( !candidates.empty() ) {
             const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                    p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+                    p->world(),
                     ccb::protocol::ChoiceSpec::select_one(
                         "iuse::gun_repair", _( "Select the firearm to repair:" ), std::move( opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -489,7 +490,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
-                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+                p->world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::gunmod_attach_gun", _( "Select gun to modify" ), std::move( opts ) ) );
         if( pick_ans && !pick_ans->cancelled && pick_ans->selected_index &&
@@ -509,7 +510,7 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
     }
 
     const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
-            p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+            p->world(),
             ccb::protocol::ChoiceSpec::confirm(
                 "iuse::gunmod_attach_confirm", _( "Attach modification?" ) ) );
     if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
@@ -571,7 +572,7 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
             for( item &map_it : here.i_at( pos ) ) {
                 if( filter( map_it ) ) {
                     opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
-                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                    candidates.emplace_back( map_cursor( here, pos ), &map_it );
                 }
             }
         }
@@ -581,7 +582,7 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
             return std::nullopt;
         }
         const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-                p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
+                here.world(),
             ccb::protocol::ChoiceSpec::select_one(
                 "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
@@ -645,8 +646,8 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
         bool proceed = !p->is_armed();
         if( !proceed ) {
             const std::string prompt_msg = string_format( msg.c_str(), it->tname() );
-            const ccb::protocol::ChoiceAnswer *const w_ans = ccb::sim::ChoiceSession::query_active( (
-                    g ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *const w_ans = ccb::sim::ChoiceSession::query_active(
+                p->world(),
                 ccb::protocol::ChoiceSpec::confirm( "iuse::wield_before_use", prompt_msg ) );
             proceed = w_ans && !w_ans->cancelled && w_ans->confirmed;
         }
@@ -669,7 +670,7 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
 
 std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() &&
+    if( p != nullptr && p->world() != nullptr && p == &p->world()->player() &&
         cata_mp::is_client_mode() ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == it ) {
@@ -714,7 +715,7 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
     const recipe &rec = ccb::domains::items::get_making( *(it) );
     std::optional<std::vector<attention_plan>> chosen;
     if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *( it ) ) ) &&
-        p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+        p->world() != nullptr && p == &p->world()->player() ) {
         chosen = show_craft_planning_modal( rec, *p, ccb::domains::items::get_making_batch_size( *( it ) ),
                                             ccb::domains::items::get_current_step( *( it ) ),
                                             ccb::domains::items::get_step_plans( *( it ) ), it );
@@ -737,9 +738,8 @@ std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & 
         ccb::domains::items::set_crafter_id( *(it),  p->getID() );
         craft_apply_resume_replan( craft_loc );
     }
-    p->add_msg_player_or_npc(
-        pgettext( "in progress craft", "You start working on the %s." ),
-        pgettext( "in progress craft", "<npcname> starts working on the %s." ), craft_name );
+    p->add_msg_player_or_npc( pgettext( "in progress craft", "You start working on the %s." ),
+                              pgettext( "in progress craft", "<npcname> starts working on the %s." ), craft_name );
     p->assign_activity( craft_activity_actor( craft_loc, false ) );
 
     return 0;
@@ -779,8 +779,7 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
     const ccb::protocol::ChoiceAnswer *const wall_ans = ccb::sim::ChoiceSession::query_active(
-            p && p->world() ? p->world() : ( g ? &g->runtime() : nullptr ),
-            ccb::protocol::ChoiceSpec::target_coord(
+            here.world(), ccb::protocol::ChoiceSpec::target_coord(
                 "iuse::post_up", _( "Post to which wall?" ), std::move( wall_hints ) ) );
     if( !wall_ans || wall_ans->cancelled || !wall_ans->target_coord ) {
         return std::nullopt;

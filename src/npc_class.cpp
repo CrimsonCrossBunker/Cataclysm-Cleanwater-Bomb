@@ -209,8 +209,11 @@ static distribution load_distribution( const JsonObject &jo, std::string_view na
 
 bool shopkeeper_item_group::can_sell( npc const &guy, const Character *buyer ) const
 {
-    const Character &customer = buyer ? *buyer :
-                                ( guy.world() != nullptr ? guy.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = guy.world();
+    if( buyer == nullptr && ( wr == nullptr || wr->primary_avatar() == nullptr ) ) {
+        return false;
+    }
+    const Character &customer = buyer != nullptr ? *buyer : wr->u();
     const_dialogue temp( get_const_talker_for( customer ), get_const_talker_for( guy ) );
     faction *const fac = guy.get_faction();
 

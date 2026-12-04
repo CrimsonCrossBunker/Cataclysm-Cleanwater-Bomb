@@ -1,6 +1,5 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
-#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -141,11 +140,13 @@ game_handle make_creature_handle(
 
 sol::table snapshot_creature(
     sol::state_view lua, const Creature &creature,
-    const Creature *observer )
+    const Creature *observer, const ccb::sim::WorldRuntime *world )
 {
-    map &here = ( creature.world() != nullptr &&
-                  creature.world()->active_map_context() != nullptr ) ? creature.world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt =
+        creature.world() != nullptr ? creature.world() : world;
+    const map &here = rt != nullptr && rt->active_map_context() != nullptr ?
+                      rt->current_map() :
+                      creature.active_map();
     const tripoint_abs_ms position = creature.pos_abs();
     const std::string kind = creature_kind( creature );
     sol::table result = lua.create_table();
@@ -222,7 +223,9 @@ sol::table creature_snapshot_result(
     }
     return make_game_value_result(
                state, sol::make_object(
-                   state, snapshot_creature( state, *resolved.value ) ) );
+                   state, snapshot_creature(
+                       state, *resolved.value, nullptr,
+                       runtime_generation.world_runtime() ) ) );
 }
 
 sol::table creature_has_species(
@@ -340,9 +343,15 @@ sol::table creature_line_of_sight(
     if( !target ) {
         return make_game_error_result( state, *target.error );
     }
-    const map &here = ( observer.value->world() != nullptr &&
-                        observer.value->world()->active_map_context() != nullptr ) ? observer.value->world()->current_map()
-                      : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        observer.value->world() != nullptr ? observer.value->world() :
+        runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    const map &here = rt->current_map();
     const bool visible = here.sees(
                              observer.value->pos_bub(),
                              target.value->pos_bub(),
@@ -432,14 +441,19 @@ sol::table nearby_creatures(
     if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( player->world() != nullptr &&
-                  player->world()->active_map_context() != nullptr ) ? player->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        player->world() != nullptr ? player->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     const tripoint_abs_ms origin =
         options.origin.value_or( player->pos_abs() );
     std::vector<Creature *> creatures;
-    if( g != nullptr ) {
-        creatures = g->get_creatures_if(
+    if( rt->creatures() != nullptr ) {
+        creatures = rt->creatures()->get_creatures_if(
         [&]( const Creature & candidate ) {
             if( candidate.is_dead_state() ||
                 ( !options.include_avatar && candidate.script_actor_kind() == "avatar" ) ||
@@ -493,7 +507,7 @@ sol::table nearby_creatures(
         sol::table entry = state.create_table();
         entry["handle"] = make_creature_handle(
                               creature, runtime_generation, world_generation );
-        entry["snapshot"] = snapshot_creature( state, creature, player );
+        entry["snapshot"] = snapshot_creature( state, creature, player, rt );
         items[index + 1] = std::move( entry );
     }
 
@@ -530,11 +544,12 @@ sol::table creature_at(
             "services.creatures.at requires an absolute map-square coordinate" );
     }
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->creatures() == nullptr ) {
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
-    Creature *creature = ( *g->runtime().creatures() ).creature_at<Creature>(
+    Creature *creature = rt->creatures()->creature_at<Creature>(
                              tripoint_abs_ms( position.to_native() ), allow_hallucination );
     if( creature == nullptr || creature->is_dead_state() ) {
         return make_game_error_result(
@@ -559,9 +574,14 @@ sol::table monsters_seeing_position(
     }
     sol::state_view state( lua );
     sol::table result = state.create_table();
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr || rt->creatures() == nullptr ) {
+        return result;
+    }
+    map &here = rt->current_map();
     const tripoint_bub_ms origin = here.get_bub( tripoint_abs_ms( position.to_native() ) );
-    const std::vector<Creature *> monsters = g->get_creatures_if( [&]( const Creature & candidate ) {
+    const std::vector<Creature *> monsters =
+    rt->creatures()->get_creatures_if( [&]( const Creature & candidate ) {
         return creature_kind( candidate ) == "monster" && candidate.posz() == origin.z() &&
                candidate.sees( here, origin ) && rl_dist( origin, candidate.pos_bub( here ) ) <= radius;
     } );

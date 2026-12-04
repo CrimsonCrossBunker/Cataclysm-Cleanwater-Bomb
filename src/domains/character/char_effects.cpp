@@ -27,6 +27,7 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -367,8 +368,7 @@ static void dispatch_new_character_effect_lua_hooks( const Character &ch, const 
         { "body_part", ccb::sim::scripting::DomainCallbackId{ "body_part", body_part } },
         { "intensity", std::int64_t{ it.get_intensity() } }
     };
-    ccb::sim::WorldRuntime *const rt = ch.world() != nullptr ? ch.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = ch.world();
     if( it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
         ccb::sim::scripting::domain_script_port( rt ).has_native_hook( "on_character_effect_added" ) ) {
         ccb::sim::scripting::domain_script_port( rt ).dispatch_native_hook( "on_character_effect_added",
@@ -412,12 +412,11 @@ void Character::process_one_effect( effect &it, bool is_new )
 
 void Character::process_effects()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
 
     //Special Removals
-    if( has_effect( effect_darkness ) && g->is_in_sunlight( pos_bub() ) ) {
+    if( has_effect( effect_darkness ) && world() != nullptr &&
+        ccb::domains::game::is_in_sunlight( *world(), pos_bub() ) ) {
         remove_effect( effect_darkness );
     }
     if( has_trait( trait_M_IMMUNE ) && has_effect( effect_fungus ) ) {
@@ -467,8 +466,7 @@ void Character::process_effects()
         int intensity;
     };
     const bool has_lua_effect_hook =
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_character_effect" );
+        ccb::sim::scripting::domain_script_port( world() ).has_native_hook( "on_character_effect" );
     std::vector < lua_effect_tick > lua_effect_ticks;
     //Human only effects
     for( std::pair < const efftype_id, std::map < bodypart_id, effect>> &elem : *effects ) {
@@ -489,8 +487,7 @@ void Character::process_effects()
         }
     }
     for( const lua_effect_tick &tick : lua_effect_ticks ) {
-        ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook(
         "on_character_effect", {
             {
                 "character",

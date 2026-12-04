@@ -27,6 +27,17 @@ static int get_base_env_resist( const item &it )
 bool ccb::domains::items::armor_full_protection_info( const item &item_self,  std::vector<iteminfo> &info,
                                        const iteminfo_query *parts )
 {
+    return ccb::domains::items::armor_full_protection_info( item_self, info, parts,
+            g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+bool ccb::domains::items::armor_full_protection_info( const item &item_self,  std::vector<iteminfo> &info,
+                                       const iteminfo_query *parts,
+                                       const ccb::sim::WorldRuntime *world )
+{
+    if( world == nullptr || world->primary_avatar() == nullptr ) {
+        return false;
+    }
     bool divider_needed = false;
     const std::string space = "  ";
 
@@ -36,7 +47,7 @@ bool ccb::domains::items::armor_full_protection_info( const item &item_self,  st
             return ret;
         }
 
-        const Character &viewer = g->runtime().player();
+        const Character &viewer = world->player();
         body_part_set viewer_parts;
         viewer_parts.fill( viewer.get_all_body_parts() );
 
@@ -77,7 +88,7 @@ bool ccb::domains::items::armor_full_protection_info( const item &item_self,  st
         //right now all eligible gunmods (shoulder_strap, belt_clip) have the is_armor flag and use the torso
         info.emplace_back( "ARMOR", _( "Torso:" ) + space, "",
                            iteminfo::no_flags | iteminfo::lower_is_better, ccb::domains::items::get_avg_encumber( item_self,
-                                   g->runtime().u() ) );
+                                   world->u() ) );
 
         //~ Limb-specific coverage (for guns strapped to torso)
         info.emplace_back( "DESCRIPTION", _( "<bold>Torso coverage</bold>:" ) );

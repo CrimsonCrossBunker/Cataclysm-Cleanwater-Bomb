@@ -5,10 +5,12 @@
 #include <cstddef>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <unordered_set>
 
 #include "avatar.h"
 #include "cata_utility.h"
+#include "creature_tracker.h"
 #include "enums.h"
 #include "faction.h"
 #include "game.h"
@@ -42,10 +44,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -70,10 +72,12 @@ static void restore_vehicle_service_part( vehicle_part &part )
     part.set_base( std::move( restored_base ) );
 }
 
-void vehicle_part_repair_service_activity_actor::settle_failed_part_order( Character &,
+void vehicle_part_repair_service_activity_actor::settle_failed_part_order( Character &who,
         const std::string &status )
 {
-    if( npc *mechanic = g->find_npc( mechanic_id ) ) {
+    npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                    who.world()->creatures()->find_npc( mechanic_id ) : nullptr;
+    if( mechanic != nullptr ) {
         if( paid_cost > 0 ) {
             mechanic->op_of_u.owed += paid_cost;
         }
@@ -84,7 +88,8 @@ void vehicle_part_repair_service_activity_actor::settle_failed_part_order( Chara
 
 void vehicle_part_repair_service_activity_actor::finish( player_activity &act, Character &who )
 {
-    npc *mechanic = g->find_npc( mechanic_id );
+    npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                    who.world()->creatures()->find_npc( mechanic_id ) : nullptr;
     if( full_vehicle && mechanic != nullptr ) {
         talk_function::finish_vehicle_full_repair( *mechanic );
     } else if( full_vehicle ) {
@@ -96,11 +101,12 @@ void vehicle_part_repair_service_activity_actor::finish( player_activity &act, C
         vehicle *target = ovp ? &ovp->vehicle() : nullptr;
         const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                    nullptr;
-        avatar &u = who.world() != nullptr ? who.world()->u() : g->runtime().u();
+        avatar *u = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
         const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
+                                  u != nullptr &&
                                   marker != nullptr && marker->is_str() && marker->str() == "yes" &&
-                                  target->is_owned_by( u ) &&
-                                  !target->player_in_control( here, u ) &&
+                                  target->is_owned_by( *u ) &&
+                                  !target->player_in_control( here, *u ) &&
                                   talk_function::vehicle_service_state_snapshot( *target ) == vehicle_snapshot;
         const bool valid_part = valid_target && part_index >= 0 && part_index < target->part_count() &&
                                 vehicle_service_part_needs_repair( target->part( part_index ) );
@@ -132,7 +138,8 @@ void vehicle_part_repair_service_activity_actor::finish( player_activity &act, C
 
 void vehicle_part_repair_service_activity_actor::canceled( player_activity &, Character &who )
 {
-    npc *mechanic = g->find_npc( mechanic_id );
+    npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                    who.world()->creatures()->find_npc( mechanic_id ) : nullptr;
     if( full_vehicle && mechanic != nullptr ) {
         talk_function::cancel_vehicle_full_repair( *mechanic );
     } else if( full_vehicle ) {
@@ -212,7 +219,7 @@ bool vehicle_part_install_service_activity_actor::can_install_order( map &here,
     preview.engine_on = true;
     // Installing on a preview can remove fake parts from map caches.  Keep those
     // changes on a separate unloaded map, away from the customer's vehicle.
-    tinymap preview_map( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
+    tinymap preview_map( here.world() );
     for( const vehicle_part_install_service_entry &entry : entries ) {
         if( entry.reserved_part.is_null() || entry.reserved_part.typeId() != part_id->base_item ) {
             return false;
@@ -241,7 +248,8 @@ void vehicle_part_install_service_activity_actor::settle_failed_order( Character
         return;
     }
     settled = true;
-    npc *mechanic = g->find_npc( mechanic_id );
+    npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                    who.world()->creatures()->find_npc( mechanic_id ) : nullptr;
     for( vehicle_part_install_service_entry &entry : entries ) {
         if( mechanic != nullptr ) {
             if( entry.paid_cost > 0 ) {
@@ -251,8 +259,9 @@ void vehicle_part_install_service_activity_actor::settle_failed_order( Character
                 if( entry.supplied_by_mechanic ) {
                     entry.reserved_part.set_owner( *mechanic );
                     bool returned_to_shop = false;
-                    if( mechanic->is_shopkeeper() ) {
-                        zone_manager &zones = ( *( who.world() != nullptr ? *who.world() : g->runtime() ).zones() );
+                    if( mechanic->is_shopkeeper() && who.world() != nullptr &&
+                        who.world()->zones() != nullptr ) {
+                        zone_manager &zones = *who.world()->zones();
                         const std::unordered_set<tripoint_bub_ms> shop_tiles =
                             zones.get_point_set_loot( mechanic->pos_abs(), pickup_range,
                                                       mechanic->get_fac_id() );
@@ -290,11 +299,12 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
-    avatar &u = who.world() != nullptr ? who.world()->u() : g->runtime().u();
+    avatar *u = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
+                              u != nullptr &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&
-                              target->is_owned_by( u ) &&
-                              !target->player_in_control( here, u ) &&
+                              target->is_owned_by( *u ) &&
+                              !target->player_in_control( here, *u ) &&
                               talk_function::vehicle_service_state_snapshot( *target ) == vehicle_snapshot;
     if( !valid_target || !can_install_order( here, *target, part_id, entries ) ) {
         settle_failed_order( who, "invalidated" );
@@ -340,7 +350,8 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
         ccb::domains::vehicles::kinematics::set_flyable( *(target),  false );
     }
     ccb::domains::maps::add_vehicle_to_cache( here,  target );
-    if( npc *mechanic = g->find_npc( mechanic_id ) ) {
+    if( npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                        who.world()->creatures()->find_npc( mechanic_id ) : nullptr ) {
         mechanic->set_value( "vehicle_part_service_status", "complete" );
         mechanic->remove_effect( effect_currently_busy );
         who.add_msg_if_player( m_good,
@@ -477,10 +488,11 @@ void vehicle_part_remove_service_activity_actor::start( player_activity &act, Ch
     act.index = mechanic_id.get_value();
 }
 
-void vehicle_part_remove_service_activity_actor::settle_failed_order( Character &,
+void vehicle_part_remove_service_activity_actor::settle_failed_order( Character &who,
         const std::string &status )
 {
-    if( npc *mechanic = g->find_npc( mechanic_id ) ) {
+    if( npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                        who.world()->creatures()->find_npc( mechanic_id ) : nullptr ) {
         if( paid_cost > 0 ) {
             mechanic->op_of_u.owed += paid_cost;
         }
@@ -492,16 +504,18 @@ void vehicle_part_remove_service_activity_actor::settle_failed_order( Character 
 void vehicle_part_remove_service_activity_actor::finish( player_activity &act, Character &who )
 {
     map &here = target_map( who );
-    npc *mechanic = g->find_npc( mechanic_id );
+    npc *mechanic = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                    who.world()->creatures()->find_npc( mechanic_id ) : nullptr;
     const optional_vpart_position ovp = here.veh_at( vehicle_pos );
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
-    avatar &player_character = who.world() != nullptr ? who.world()->u() : g->runtime().u();
+    avatar *player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
+                              player_character != nullptr &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&
-                              target->is_owned_by( player_character ) &&
-                              !target->player_in_control( here, player_character ) &&
+                              target->is_owned_by( *player_character ) &&
+                              !target->player_in_control( here, *player_character ) &&
                               talk_function::vehicle_service_state_snapshot( *target ) == vehicle_snapshot;
     const bool valid_part = valid_target && part_index >= 0 && part_index < target->part_count() &&
                             !vehicle_service_removal_denial( *target, part_index );
@@ -509,9 +523,9 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     const tripoint_bub_ms output_bub = here.get_bub( output_pos );
     const bool valid_output = mechanic != nullptr && here.inbounds( output_bub ) &&
                               here.furn( output_bub ) == furn_f_counter &&
-                              ( *( who.world() != nullptr ? *who.world() : g->runtime() ).zones() ).has(
-                                  zone_type_VEHICLE_SERVICE_OUTPUT,
-                                  output_pos, mechanic_faction );
+                              who.world() != nullptr && who.world()->zones() != nullptr &&
+                              who.world()->zones()->has( zone_type_VEHICLE_SERVICE_OUTPUT,
+                                      output_pos, mechanic_faction );
     if( !valid_part || !valid_output ) {
         settle_failed_order( who, "invalidated" );
         who.add_msg_if_player( m_bad,
@@ -570,7 +584,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
         return;
     }
     for( item &output : outputs ) {
-        output.set_owner( player_character );
+        output.set_owner( *player_character );
     }
 
     const std::string part_name = part.name();
@@ -587,7 +601,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     if( removes_entire_vehicle ) {
         here.destroy_vehicle( target );
     } else {
-        ccb::domains::vehicles::topology::unlink_cables( *( target ),  here, part_mount, player_character,
+        ccb::domains::vehicles::topology::unlink_cables( *( target ), here, part_mount, *player_character,
                 false,
                 info.location == vpart_location_structure,
                 info.has_flag( VPFLAG_CABLE_PORTS ) || info.has_flag( VPFLAG_BATTERY ) );

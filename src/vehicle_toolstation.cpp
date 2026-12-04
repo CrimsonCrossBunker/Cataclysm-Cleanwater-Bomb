@@ -253,8 +253,11 @@ void add_vehicle_toolstation_menu( veh_menu &menu, map &here, vehicle &target,
                 {
                     return;
                 }
-                Character &who = ( current->world() != nullptr ? current->world()->player() :
-                                   ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+                ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : here.world();
+                if( wr == nullptr ) {
+                    return;
+                }
+                Character &who = wr->player();
                 const auto request = query_vehicle_toolstation( who, here, *current, position, part_id, attach );
                 if( request && !cata_mp::client_vehicle_control( *request ) )
                 {

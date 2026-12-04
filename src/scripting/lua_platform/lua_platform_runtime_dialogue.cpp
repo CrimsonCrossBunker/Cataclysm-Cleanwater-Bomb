@@ -220,8 +220,9 @@ void install_presentation_prompt_apis(
     sol::this_state state, const std::string & prompt, const sol::table & entries ) {
         require_presentation_callback( weak );
         require_presentation_text( prompt, "choice prompt" );
+        const std::shared_ptr<runtime> owner = weak.lock();
         const std::vector<ccb::sim::prompts::ScriptingPresentationChoice> choices =
-            presentation_choices_from_lua( entries );
+            presentation_choices_from_lua( entries, owner ? owner->world_runtime : nullptr );
         sol::state_view lua_state( state );
         const int selected = ccb::sim::prompts::presentation_choose_ui(
                                  "lua_platform::presentation.choose", prompt, choices );

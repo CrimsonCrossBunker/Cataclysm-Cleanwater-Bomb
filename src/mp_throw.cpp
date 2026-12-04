@@ -107,9 +107,11 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
         }
         const tripoint_bub_ms target = here.get_bub( *intent.target );
         who.mind().last_target_pos = *intent.target;
-        Creature *victim = ( here.world() != nullptr ? here.world() :
-                             &g->runtime() )->creatures()->creature_at( target, true );
-        who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+        ccb::sim::WorldRuntime *const world = here.world() != nullptr ? here.world() : who.world();
+        Creature *victim = ( world != nullptr && world->creatures() != nullptr ) ?
+                           world->creatures()->creature_at( target, true ) : nullptr;
+        who.mind().last_target = ( victim && world != nullptr && world->creatures() != nullptr ) ?
+                                 world->creatures()->shared_from( *victim ) : shared_ptr_fast<Creature>();
         const safe_reference<Creature> actor = who.get_safe_reference();
         mark_ranged_target( who, true );
         return actor && source && wielded && launch_sling( who, source, target ).has_value();
@@ -181,9 +183,11 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
     }
     const tripoint_bub_ms target = here.get_bub( *intent.target );
     who.mind().last_target_pos = *intent.target;
-    Creature *victim = ( here.world() != nullptr ? here.world() :
-                         &g->runtime() )->creatures()->creature_at( target, true );
-    who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+    ccb::sim::WorldRuntime *const world = here.world() != nullptr ? here.world() : who.world();
+    Creature *victim = ( world != nullptr && world->creatures() != nullptr ) ?
+                       world->creatures()->creature_at( target, true ) : nullptr;
+    who.mind().last_target = ( victim && world != nullptr && world->creatures() != nullptr ) ?
+                             world->creatures()->shared_from( *victim ) : shared_ptr_fast<Creature>();
     mark_ranged_target( who, true );
     if( !actor || !weapon || ( keep_wielded && !source ) ) {
         return false;

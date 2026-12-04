@@ -14,7 +14,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "messages.h"
 #include "rng.h"
 static const damage_type_id damage_bash( "bash" );
@@ -38,7 +38,10 @@ void ccb::domains::maps::resolve_off_map_grid_generation( map &map_self,  const 
         in_bubble.insert( cache->vehicle_list.begin(), cache->vehicle_list.end() );
     }
 
-    power_network_manager &pnm = g->power_networks();
+    if( map_self.world() == nullptr || map_self.world()->power_networks() == nullptr ) {
+        return;
+    }
+    power_network_manager &pnm = *map_self.world()->power_networks();
     const auto is_loaded = [&]( vehicle * veh ) {
         return regions ? regions->owner_at( veh->sm_pos ) != nullptr : in_bubble.count( veh ) != 0;
     };
@@ -158,14 +161,18 @@ void ccb::domains::maps::vehmove( map &map_self )
     ccb::domains::maps::move_vehicles( map_self,  nullptr );
     ccb::domains::maps::idle_vehicles( map_self,  nullptr, nullptr );
     std::unordered_set<vehicle *> resolved;
-    power_network_manager &power = g->power_networks();
-    power.begin_rebuild();
-    ccb::domains::maps::resolve_off_map_grid_generation( map_self,  nullptr, resolved );
-    power.finish_rebuild();
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    if( rt != nullptr && rt->power_networks() != nullptr ) {
+        power_network_manager &power = *rt->power_networks();
+        power.begin_rebuild();
+        ccb::domains::maps::resolve_off_map_grid_generation( map_self, nullptr, resolved );
+        power.finish_rebuild();
+    }
     resolved.clear();
-    ccb::domains::maps::resolve_appliance_grid_power( map_self,  resolved );
-    ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() ).cache_vzones( (
-                &map_self ) );
+    ccb::domains::maps::resolve_appliance_grid_power( map_self, resolved );
+    if( rt != nullptr && rt->zones() != nullptr ) {
+        rt->zones()->cache_vzones( &map_self );
+    }
 }
 
 
@@ -177,7 +184,7 @@ void ccb::domains::maps::vehmove( map &map_self,
     std::unordered_set<int64_t> advanced;
     for( map &view : views ) {
         const swap_map context( view );
-        ccb::domains::maps::move_vehicles( view,  &advanced );
+        ccb::domains::maps::move_vehicles( view, &advanced );
     }
     std::vector<safe_reference<vehicle>> dirty;
     for( map &view : views ) {
@@ -186,36 +193,42 @@ void ccb::domains::maps::vehmove( map &map_self,
         }
         view.dirty_vehicle_list.clear();
     }
+    ccb::sim::WorldRuntime *const rt = map_self.world();
     std::unordered_set<vehicle *> cleaned;
-    const auto &session = g->multiplayer_session();
-    for( const auto &candidate : dirty ) {
-        if( vehicle *const veh = candidate.get(); veh && cleaned.insert( veh ).second ) {
-            if( map *const owner = session.loaded_map_at( map_self, veh->sm_pos ) ) {
-                const swap_map context( *owner );
-                ccb::domains::vehicles::topology::part_removal_cleanup( *(veh),  *owner );
+    if( rt != nullptr && rt->multiplayer_session() != nullptr ) {
+        const auto &session = *rt->multiplayer_session();
+        for( const auto &candidate : dirty ) {
+            if( vehicle *const veh = candidate.get(); veh && cleaned.insert( veh ).second ) {
+                if( map *const owner = session.loaded_map_at( map_self, veh->sm_pos ) ) {
+                    const swap_map context( *owner );
+                    ccb::domains::vehicles::topology::part_removal_cleanup( *( veh ), *owner );
+                }
             }
         }
     }
     advanced.clear();
     for( map &view : views ) {
         const swap_map context( view );
-        ccb::domains::maps::idle_vehicles( view,  &advanced, &regions );
+        ccb::domains::maps::idle_vehicles( view, &advanced, &regions );
     }
     std::unordered_set<vehicle *> resolved;
-    power_network_manager &power = g->power_networks();
-    power.begin_rebuild();
-    for( map &view : views ) {
-        const swap_map context( view );
-        ccb::domains::maps::resolve_off_map_grid_generation( view,  &regions, resolved );
+    if( rt != nullptr && rt->power_networks() != nullptr ) {
+        power_network_manager &power = *rt->power_networks();
+        power.begin_rebuild();
+        for( map &view : views ) {
+            const swap_map context( view );
+            ccb::domains::maps::resolve_off_map_grid_generation( view, &regions, resolved );
+        }
+        power.finish_rebuild();
     }
-    power.finish_rebuild();
     resolved.clear();
     for( map &view : views ) {
         const swap_map context( view );
-        ccb::domains::maps::resolve_appliance_grid_power( view,  resolved );
+        ccb::domains::maps::resolve_appliance_grid_power( view, resolved );
     }
-    ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() ).cache_vzones( (
-                &map_self ) );
+    if( rt != nullptr && rt->zones() != nullptr ) {
+        rt->zones()->cache_vzones( &map_self );
+    }
 }
 
 
@@ -275,9 +288,8 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
                                              &step_log ) ) {
             break;
         }
-        if( !step_log.empty() ) {
-            ( *( map_self.world() != nullptr ? *map_self.world() :
-                 g->runtime() ).events() ).publish_mutation_log( step_log );
+        if( !step_log.empty() && map_self.world() != nullptr && map_self.world()->events() != nullptr ) {
+            map_self.world()->events()->publish_mutation_log( step_log );
         }
 #ifdef MP_ENABLED
         cata_mp::host_broadcast_vehicle_step( step_log );
@@ -437,8 +449,10 @@ bool ccb::domains::maps::vehproceed( map &map_self,  std::vector<safe_reference<
 // TODO: Make reality bubble independent.
 static bool sees_veh( const Creature &c, vehicle &veh, bool force_recalc )
 {
-    const map &here = ( c.world() != nullptr && c.world()->active_map_context() != nullptr ) ?
-                      c.world()->current_map() : g->runtime().current_map();
+    if( c.world() == nullptr || c.world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    const map &here = c.world()->current_map();
 
     const std::set<tripoint_abs_ms> &veh_points = veh.get_points( force_recalc );
     return std::any_of( veh_points.begin(), veh_points.end(), [&c,
@@ -597,15 +611,18 @@ void apply_vehicle_wheel_ground_effects( map &map_self, vehicle &veh )
     }
 }
 
-void finalize_vehicle_move( map &map_self, vehicle &veh, Character &player_character,
+void finalize_vehicle_move( map &map_self, vehicle &veh, Character *player_character,
                             bool vertical, bool can_move, bool seen )
 {
     ccb::domains::vehicles::kinematics::check_falling_or_floating( veh );
     // If the PC is in the currently moved vehicle, adjust the
     //  view offset.
-    if( player_character.body_state().controlling_vehicle &&
-        veh_pointer_or_null( map_self.veh_at( player_character.pos_bub() ) ) == &veh ) {
-        g->calc_driving_offset( &veh );
+    if( player_character != nullptr && player_character->body_state().controlling_vehicle &&
+        veh_pointer_or_null( map_self.veh_at( player_character->pos_bub() ) ) == &veh ) {
+        if( ccb::sim::WorldRuntime *const rt =
+                player_character->world() != nullptr ? player_character->world() : map_self.world() ) {
+            ccb::domains::game::calc_driving_offset( *rt, &veh );
+        }
         if( veh.skidding && can_move ) {
             // TODO: Make skid recovery in air hard
             ccb::domains::vehicles::kinematics::possibly_recover_from_skid( veh );
@@ -620,14 +637,17 @@ void finalize_vehicle_move( map &map_self, vehicle &veh, Character &player_chara
         // veh.do_towing_move() may cancel towing, so we need to recheck is_towing here
         if( veh.is_towing() &&
             ccb::domains::vehicles::kinematics::tow_cable_too_far( *veh.tow_data.get_towed() ) ) {
-            ccb::sim::messages::push( player_character.world(),  m_info, _( "A towing cable snaps off of %s." ),
-                     veh.tow_data.get_towed()->disp_name() );
+            ccb::sim::messages::push(
+                player_character != nullptr ? player_character->world() : map_self.world(),
+                m_info, _( "A towing cable snaps off of %s." ),
+                veh.tow_data.get_towed()->disp_name() );
             ccb::domains::vehicles::kinematics::invalidate_towing( *veh.tow_data.get_towed(), map_self, true );
         }
     }
     // Redraw scene, but only if the player is not engaged in an activity and
     // the vehicle was seen before or after the move.
-    if( !player_character.mind().activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
+    if( player_character != nullptr && !player_character->mind().activity &&
+        ( seen || sees_veh( *player_character, veh, true ) ) ) {
         ccb::sim::session::invalidate_main_ui();
         ccb::sim::prompts::redraw_invalidated_gameplay_ui();
         handle_key_blocking_activity();
@@ -723,9 +743,9 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
 
     churn_ground_and_decay_turn( map_self, veh, dp, vertical );
 
-    Character &player_character = map_self.world() != nullptr ? map_self.world()->player() :
-                                  g->runtime().player();
-    const bool seen = sees_veh( player_character, veh, false );
+    Character *const player_character = map_self.world() != nullptr ?
+                                        map_self.world()->primary_character() : nullptr;
+    const bool seen = player_character != nullptr && sees_veh( *player_character, veh, false );
 
     if( can_move || ( vertical && veh.is_falling ) ) {
         // Accept new direction

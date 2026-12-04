@@ -1,4 +1,7 @@
 #include "domains/movement/movement_system.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
+#include "domains/game/world_ops.h"
 #include "npc_internal.h"
 #include "player_control.h"
 #include "domains/character/char_movement_ops.h"
@@ -39,9 +42,9 @@ bool npc::update_path( const tripoint_bub_ms &p, const bool no_bashing, bool for
         }
     }
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     std::vector<tripoint_bub_ms> new_path = ccb::domains::maps::route( here, pos_bub(),
                                             pathfinding_target::point( p ),
                                             get_pathfinding_settings( no_bashing ),
@@ -73,22 +76,22 @@ bool npc::can_open_door( const tripoint_bub_ms &p, const bool inside ) const
     if( is_hallucination() || rules.has_flag( ally_rule::avoid_doors ) ) {
         return false;
     }
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     return here.open_door( *this, p, inside, true );
 }
 
 bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     // Allow moving into any bashable spots, but penalize them during pathing
     // Doors are not passable for hallucinations
     return( rl_dist( pos_bub(), p ) <= 1 && ccb::domains::maps::has_floor_or_water( here,  p ) &&
-            !g->is_dangerous_tile( p ) &&
+            !ccb::domains::game::is_dangerous_tile( *rt, p ) &&
             ( here.passable_through( p ) || ( can_open_door( p, !here.is_outside( pos_bub() ) ) &&
                     !is_hallucination() ) ||
               ( !no_bashing && ccb::domains::maps::bash_rating( here,  smash_ability(), p ) > 0 &&
@@ -99,12 +102,10 @@ bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
 static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &pos,
         const tripoint_bub_ms &p )
 {
-    const bool has_npc_try_move = ccb::sim::scripting::domain_script_port(
-                                      who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() :
-                                          nullptr ) ).has_native_hook( "on_npc_try_move" );
-    const bool has_character_try_move =
-        ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).has_native_hook( "on_character_try_move" );
+    const ccb::sim::WorldRuntime *const rt = who.world();
+    auto &script_port = ccb::sim::scripting::domain_script_port( rt );
+    const bool has_npc_try_move = script_port.has_native_hook( "on_npc_try_move" );
+    const bool has_character_try_move = script_port.has_native_hook( "on_character_try_move" );
     if( !has_npc_try_move && !has_character_try_move ) {
         return true;
     }
@@ -120,16 +121,11 @@ static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &
     };
     bool allowed = true;
     if( has_npc_try_move ) {
-        allowed = ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_npc_try_move", payload ) &&
-                  allowed;
+        allowed = script_port.dispatch_native_hook( "on_npc_try_move", payload ) && allowed;
     }
     if( has_character_try_move ) {
         payload.front().name = "character";
-        allowed = ccb::sim::scripting::domain_script_port( who.world() != nullptr ? who.world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook( "on_character_try_move",
-                payload ) &&
-                  allowed;
+        allowed = script_port.dispatch_native_hook( "on_character_try_move", payload ) && allowed;
     }
     return allowed;
 }
@@ -152,7 +148,7 @@ static bool handle_npc_move_collision( npc &who, const map &here, const tripoint
         return true;
     }
     const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
-        ( who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+        ( who.world() != nullptr ? who.world() : here.world() );
     if( rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( critter ) ) {
         if( who.sees( here, critter ) ) {
             who.say( who.chat_snippets().snip_let_me_pass.translated() );
@@ -195,9 +191,9 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         return;
     }
     tripoint_bub_ms p = pt;
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
+    map &here = rt->current_map();
     const tripoint_bub_ms pos = pos_bub( here );
     if( !dispatch_npc_try_move_hooks( *this, pos, p ) ) {
         return;
@@ -226,7 +222,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         move_pause();
     }
 
-    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
+    creature_tracker &creatures = *rt->creatures();
     const bool attacking = creatures.creature_at<monster>( p ) != nullptr;
     if( !move_effects( attacking ) ) {
         mod_moves( -get_speed() );
@@ -296,8 +292,11 @@ void npc::avoid_friendly_fire()
                ( rl_dist( r, tar ) - rl_dist( r, center ) );
     } );
 
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr );
     for( const tripoint_bub_ms &pt : candidates ) {
-        if( can_move_to( pt ) && g->is_empty( pt ) && !sees_dangerous_field( pt ) ) {
+        if( can_move_to( pt ) && ccb::domains::game::is_empty( *rt, pt ) &&
+            !sees_dangerous_field( pt ) ) {
             move_to( pt );
             return;
         }
@@ -332,9 +331,10 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
     tripoint_bub_ms best_pos = pos_bub();
     int best = -1;
     int chance = 2;
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                 rt->primary_character() != nullptr );
+    map &here = rt->current_map();
     for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 1 ) ) {
         if( nomove != nullptr && nomove->find( p ) != nomove->end() ) {
             continue;
@@ -344,7 +344,7 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
             continue;
         }
 
-        if( p == ( world() != nullptr ? world()->player() : g->runtime().player() ).pos_bub() ) {
+        if( p == rt->player().pos_bub() ) {
             continue;
         }
 
@@ -416,9 +416,9 @@ void npc::move_away_from( const std::vector<sphere> &spheres, bool no_bashing )
 
     std::vector<tripoint_bub_ms> escape_points;
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     std::copy_if( range.begin(), range.end(), std::back_inserter( escape_points ),
     [&here]( const tripoint_bub_ms & elem ) {
         return here.passable( elem ) && ccb::domains::maps::has_floor_or_water( here,  elem );

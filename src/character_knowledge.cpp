@@ -424,18 +424,18 @@ void ccb::domains::character::set_knows_creature_type( Character &char_self,  co
 
 bool ccb::domains::character::knows_trap( const Character &char_self,  const tripoint_bub_ms &pos )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     const tripoint_abs_ms p = here.get_abs( pos );
     return char_self.progression().known_traps.count( p ) > 0;
 }
 
 void ccb::domains::character::add_known_trap( Character &char_self,  const tripoint_bub_ms &pos, const trap &t )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
     const tripoint_abs_ms p = here.get_abs( pos );
     if( t.is_null() ) {
         char_self.progression().known_traps.erase( p );
@@ -534,9 +534,9 @@ int ccb::domains::character::book_fun_for( const Character & /*char_self*/, cons
 
 read_condition_result ccb::domains::character::check_read_condition( const Character &char_self,  const item &book )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
 
     read_condition_result result = read_condition_result::SUCCESS;
     if( !book.is_book() ) {
@@ -583,12 +583,11 @@ read_condition_result ccb::domains::character::check_read_condition( const Chara
 const Character *ccb::domains::character::get_book_reader( const Character &char_self,  const item &book,
         std::vector<std::string> &reasons )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ?
-                      char_self.world()->current_map() : g->runtime().current_map();
-    const bool player_reader = ( char_self.world() != nullptr &&
-                                 char_self.world()->controls() != nullptr ? char_self.world()->controls()->controlled(
-                                     char_self ) : char_self.has_native_player_control() );
+    const ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
+    const bool player_reader = ( wr->controls() != nullptr ? wr->controls()->controlled( char_self ) :
+                                 char_self.has_native_player_control() );
 
     const Character *reader = nullptr;
 

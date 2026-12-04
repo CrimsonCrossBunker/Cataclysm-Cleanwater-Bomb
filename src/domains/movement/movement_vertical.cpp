@@ -17,6 +17,7 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -149,8 +150,8 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
                 return false;
             }
         } else if( local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    who.world(),
                 ccb::protocol::ChoiceSpec::confirm(
                     "move::vertical_unwield",
                     string_format(
@@ -204,7 +205,7 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
             abs_origin.x(), abs_origin.y(), abs_origin.z()
         };
         const ccb::protocol::ChoiceAnswer *ans =
-            ccb::sim::ChoiceSession::query_active( ( who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),  std::move( spec ) );
+            ccb::sim::ChoiceSession::query_active( who.world(), std::move( spec ) );
         if( ans == nullptr || ans->cancelled || !ans->target_coord )
         {
             return std::nullopt;
@@ -221,8 +222,8 @@ bool handle_climb_up_prep( Character &who, map &here, const tripoint_bub_ms &pos
     if( here.dangerous_field_at( *pnt ) ) {
         bool danger_ok = choices ? choices->allow_danger : false;
         if( !choices && local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    who.world(),
                 ccb::protocol::ChoiceSpec::confirm(
                     "move::vertical_danger_climb",
                     _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
@@ -399,8 +400,7 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
                                                  _( "Select a direction to push grabbed object towards." ) );
             spec.prompt_key = "relative_dir";
             const ccb::protocol::ChoiceAnswer *ans =
-                ccb::sim::ChoiceSession::query_active( ( who.world() != nullptr ? who.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ) ),  std::move( spec ) );
+                ccb::sim::ChoiceSession::query_active( who.world(), std::move( spec ) );
             if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
                 dir = tripoint_rel_ms(
                           ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
@@ -530,8 +530,8 @@ bool resolve_and_validate_vertical_target( Character &who, map &here, creature_t
     if( !force && !climbing && here.dangerous_field_at( stairs ) ) {
         bool danger_ok = choices ? choices->allow_danger : false;
         if( !choices && local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    who.world() != nullptr ? who.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    who.world(),
                 ccb::protocol::ChoiceSpec::confirm(
                     "move::vertical_danger",
                     _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
@@ -602,8 +602,7 @@ bool preflight_vertical_push_choice( const Character &who, const bool force,
                                          "move::vertical_push_dir",
                                          _( "Select a direction to push grabbed object towards." ) );
     spec.prompt_key = "relative_dir";
-    ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = who.world();
     ccb::sim::ChoiceSession::query_active( rt, std::move( spec ) );
     ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session( rt );
     return session == nullptr || !session->has_pending_choice();
@@ -632,8 +631,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     if( !lifetime ) {
         return;
     }
-    const bool local_input = &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player()
-                             && !choices;
+    const bool local_input = !choices && who.world() != nullptr &&
+                             who.world()->primary_character() == &who;
     const tripoint_abs_ms origin = who.pos_abs();
     const auto mount = who.body_state().mounted_creature;
     const auto at_origin = [&]() {
@@ -644,11 +643,11 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
 
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &creatures = ( *( who.world() != nullptr &&
-                                       who.world()->creatures() != nullptr ? who.world()->creatures() : g->runtime().creatures() ) );
+    if( who.world() == nullptr || who.world()->creatures() == nullptr ) {
+        return;
+    }
+    map &here = who.active_map();
+    creature_tracker &creatures = *who.world()->creatures();
     const auto map_context = here.get_context_reference();
     tripoint_bub_ms pos = who.pos_bub( here );
     const optional_vpart_position vehicle_here = here.veh_at( pos );
@@ -737,17 +736,17 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
     const tripoint_abs_ms destination = here.get_abs( stairs );
-    const bool z_level_changed = &who == &( who.world() != nullptr ? *who.world() :
-                                            g->runtime() ).player()
-                                 ? ccb::internal::game_split::vertical_shift( destination.z() )
+    const bool z_level_changed = ( who.world() != nullptr &&
+                                   who.world()->primary_character() == &who )
+                                 ? ccb::domains::game::vertical_shift( *who.world(), destination.z() )
                                  : destination.z() != origin.z();
     who.setpos( destination, false );
     if( !lifetime ) {
         return;
     }
     detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
-    if( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() && !force ) {
-        ccb::internal::game_split::update_map( who, z_level_changed );
+    if( who.world() != nullptr && who.world()->primary_character() == &who && !force ) {
+        ccb::domains::game::update_map( *who.world(), who, z_level_changed );
     }
     finalize_vertical_landing( who, here, creatures, old_abs_pos, destination, movez, local_input,
                                rope_ladder, vehicle_stairs.has_value(), deck_vehicle_uid,

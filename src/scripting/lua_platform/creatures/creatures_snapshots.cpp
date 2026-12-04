@@ -1,6 +1,5 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -81,7 +80,9 @@ sol::table character_combat_state( sol::state_view lua, const Character &charact
     return combat;
 }
 
-sol::table character_movement_state( sol::state_view lua, const Character &character )
+sol::table character_movement_state(
+    sol::state_view lua, const Character &character,
+    const ccb::sim::WorldRuntime *world )
 {
     const move_mode_id movement_mode = character.current_movement_mode();
     sol::table movement = lua.create_table();
@@ -94,14 +95,18 @@ sol::table character_movement_state( sol::state_view lua, const Character &chara
     movement["mounted"] = character.is_mounted();
     movement["driving"] = character.is_driving();
     movement["in_vehicle"] = character.body_state().in_vehicle;
-    const map &here = ( character.world() != nullptr &&
-                        character.world()->active_map_context() != nullptr ) ? character.world()->current_map() :
-                      g->runtime().current_map();
-    const optional_vpart_position vehicle_position =
-        here.veh_at( character.pos_bub() );
-    movement["controlling_vehicle"] = vehicle_position &&
-                                      vehicle_position->vehicle().player_in_control(
-                                          here, character );
+    const ccb::sim::WorldRuntime *const rt =
+        character.world() != nullptr ? character.world() : world;
+    bool controlling_vehicle = false;
+    if( rt != nullptr && rt->active_map_context() != nullptr ) {
+        const map &here = rt->current_map();
+        const optional_vpart_position vehicle_position =
+            here.veh_at( character.pos_bub() );
+        controlling_vehicle = vehicle_position &&
+                              vehicle_position->vehicle().player_in_control(
+                                  here, character );
+    }
+    movement["controlling_vehicle"] = controlling_vehicle;
     return movement;
 }
 
@@ -109,10 +114,11 @@ sol::table character_movement_state( sol::state_view lua, const Character &chara
 
 static sol::table snapshot_character(
     sol::state_view lua, const Character &character,
-    const int requested_body_part_limit )
+    const int requested_body_part_limit,
+    const ccb::sim::WorldRuntime *world )
 {
     sol::table result = lua.create_table();
-    result["creature"] = snapshot_creature( lua, character );
+    result["creature"] = snapshot_creature( lua, character, nullptr, world );
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
     result["avatar"] = character.script_actor_kind() == "avatar";
@@ -140,7 +146,7 @@ static sol::table snapshot_character(
     carrying["volume_ml"] = units::to_milliliter( character.volume_carried() );
     result["carrying"] = std::move( carrying );
 
-    result["movement"] = character_movement_state( lua, character );
+    result["movement"] = character_movement_state( lua, character, world );
 
     sol::table activity = lua.create_table();
     activity["active"] = !character.mind().activity.is_null();
@@ -153,11 +159,11 @@ static sol::table snapshot_character(
 
     sol::table environment = lua.create_table();
     environment["outside"] = is_creature_outside( character );
-    overmapbuffer &omb = ( character.world() && character.world()->overmaps() )
-                         ? *character.world()->overmaps()
-                         : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt =
+        character.world() != nullptr ? character.world() : world;
+    overmapbuffer *const omb = rt != nullptr ? rt->overmaps() : nullptr;
     environment["safe_space"] =
-        omb.is_safe( character.pos_abs_omt() ) &&
+        omb != nullptr && omb->is_safe( character.pos_abs_omt() ) &&
         character.is_in_safe_space();
     const std::pair<int, int> climate_control = character.climate_control_strength();
     environment["climate_control_heat"] = climate_control.first;
@@ -205,7 +211,8 @@ sol::table character_snapshot_result(
                state, sol::make_object(
                    state, snapshot_character(
                        state, *character,
-                       body_part_limit( requested_body_part_limit ) ) ) );
+                       body_part_limit( requested_body_part_limit ),
+                       runtime_generation.world_runtime() ) ) );
 }
 
 sol::table character_by_id(
@@ -215,9 +222,10 @@ sol::table character_by_id(
 {
     sol::state_view state( lua );
     Character *match = nullptr;
-    if( g != nullptr ) {
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt != nullptr && rt->creatures() != nullptr ) {
         const std::vector<Character *> matches =
-        g->get_characters_if( [id]( const Character & candidate ) {
+        rt->creatures()->get_characters_if( [id]( const Character & candidate ) {
             return candidate.getID().get_value() == id &&
                    !candidate.is_dead_state();
         } );

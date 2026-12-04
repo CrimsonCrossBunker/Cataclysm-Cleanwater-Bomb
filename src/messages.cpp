@@ -61,6 +61,7 @@ struct game_message {
                   const time_point &when = calendar::turn_zero ) :
         message( std::move( msg ) ),
         timestamp_in_turns( when ),
+        // WAVE2-CROSS-SHARD
         timestamp_in_user_actions( g != nullptr ? g->get_user_action_counter() : 0 ),
         type( t ) {
     }
@@ -202,6 +203,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             // coalesce messages
             last_msg.count++;
             last_msg.timestamp_in_turns = now;
+            // WAVE2-CROSS-SHARD
             last_msg.timestamp_in_user_actions = g != nullptr ? g->get_user_action_counter() : 0;
             last_msg.type = m.type;
 
@@ -505,6 +507,7 @@ const messages_impl *peek_impl( const ccb::sim::WorldRuntime *const world )
 
 bool message_exceeds_ttl( const game_message &message )
 {
+    // WAVE2-CROSS-SHARD
     return g != nullptr && message_ttl > 0 &&
            message.timestamp_in_user_actions + message_ttl <= g->get_user_action_counter();
 }
@@ -714,6 +717,7 @@ void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
 
 void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg )
 {
+    // WAVE2-CROSS-SHARD
     add_msg_if_player_sees( g != nullptr ? &g->runtime() : nullptr, target, std::move( msg ) );
 }
 
@@ -747,6 +751,7 @@ void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
 void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_params &params,
                              std::string msg )
 {
+    // WAVE2-CROSS-SHARD
     add_msg_if_player_sees( g != nullptr ? &g->runtime() : nullptr, target, params,
                             std::move( msg ) );
 }

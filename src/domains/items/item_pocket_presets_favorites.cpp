@@ -502,7 +502,7 @@ void item_pocket::favorite_settings::set_collapse( bool flag )
 bool item_pocket::favorite_settings::is_disabled() const
 {
     return disabled.has_value() ? *disabled : options_manager::get_option<bool>( (
-                g != nullptr ? g->runtime().options() : nullptr ),  "AUTO_INSERT_POCKETS_DISABLED" );
+                g != nullptr ? g->runtime().options() : nullptr ),  "AUTO_INSERT_POCKETS_DISABLED" ); // WAVE2-ITEM-WORLD
 }
 
 void item_pocket::favorite_settings::set_disabled( bool flag )

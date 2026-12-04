@@ -58,6 +58,7 @@ static std::string find_region_filename( const tripoint &p )
     return string_format( "%d.%d.%d.mmr", p.x, p.y, p.z );
 }
 
+// STEP3-LEGACY-WRAPPER
 static bool world_compression_enabled()
 {
     WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;

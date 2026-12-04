@@ -32,9 +32,9 @@
 #include "effect.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
+#include "sim/world/world_runtime.h"
 #include "lua_platform_dialogue.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_character_tasks.h"
@@ -78,17 +78,22 @@ cata_path character_state_path()
     return PATH_INFO::player_base_save_path() + ".lua_platform.json";
 }
 
-std::optional<cata_path> world_state_path()
+namespace
 {
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
-    if( rt == nullptr ) {
-        for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
-            if( owner && owner->world_runtime != nullptr ) {
-                rt = owner->world_runtime;
-                break;
-            }
+ccb::sim::WorldRuntime *active_world_runtime()
+{
+    for( const std::shared_ptr<runtime> &owner : detail::active_runtime_values() ) {
+        if( owner && owner->world_runtime != nullptr ) {
+            return owner->world_runtime;
         }
     }
+    return nullptr;
+}
+} // namespace
+
+std::optional<cata_path> world_state_path()
+{
+    ccb::sim::WorldRuntime *rt = active_world_runtime();
     WORLD *cur_world = rt ? rt->current_world() : nullptr;
     if( cur_world == nullptr && rt != nullptr && rt->worlds() != nullptr ) {
         cur_world = rt->worlds()->current_world;
@@ -302,7 +307,8 @@ persistent_task load_persistent_task(
     const std::string &mod_name, const bool has_last_task_id,
     persistent_scope_record &record,
     std::set<std::uint64_t> &stored_task_ids,
-    std::string &context )
+    std::string &context,
+    const ccb::sim::WorldRuntime *world )
 {
     persistent_task task;
     const std::int64_t stored_id = task_json.get_int64( "id" );
@@ -342,7 +348,11 @@ persistent_task load_persistent_task(
     }
     task.payload = read_typed_values( task_json.get_object( "payload" ) );
     if( task.owner == "character" && !task.state_character_id ) {
-        task.state_character_id = task.actor_character_id.value_or( g->runtime().u().getID() );
+        if( task.actor_character_id ) {
+            task.state_character_id = *task.actor_character_id;
+        } else if( world != nullptr && world->primary_avatar() != nullptr ) {
+            task.state_character_id = world->u().getID();
+        }
     }
     task_json.allow_omitted_members();
     return task;
@@ -376,7 +386,9 @@ void load_scope_mod_record(
             context = record_context + ", task[" + std::to_string( task_index++ ) + "]";
             record.tasks.push_back( load_persistent_task(
                                         task_json, scope, member.name(), has_last_task_id,
-                                        record, stored_task_ids, context ) );
+                                        record, stored_task_ids, context,
+                                        ( owner && owner->world_runtime != nullptr )
+                                        ? owner->world_runtime : active_world_runtime() ) );
         }
     }
     context = record_context;

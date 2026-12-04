@@ -10,16 +10,27 @@ namespace cata::lua_platform::camps_service_detail
 namespace
 {
 
-overmapbuffer &camps_overmaps( const basecamp *camp = nullptr,
-                               const Character *who = nullptr )
+overmapbuffer *camps_overmaps_ptr( const basecamp *camp = nullptr,
+                                     const Character *who = nullptr,
+                                     const ccb::sim::WorldRuntime *world = nullptr )
 {
     if( camp != nullptr && camp->world() != nullptr && camp->world()->overmaps() != nullptr ) {
-        return *camp->world()->overmaps();
+        return camp->world()->overmaps();
     }
     if( who != nullptr && who->world() != nullptr && who->world()->overmaps() != nullptr ) {
-        return *who->world()->overmaps();
+        return who->world()->overmaps();
     }
-    return *g->runtime().overmaps();
+    return world != nullptr ? world->overmaps() : nullptr;
+}
+
+overmapbuffer &camps_overmaps( const basecamp *camp = nullptr,
+                               const Character *who = nullptr,
+                               const ccb::sim::WorldRuntime *world = nullptr )
+{
+    if( overmapbuffer *const omb = camps_overmaps_ptr( camp, who, world ) ) {
+        return *omb;
+    }
+    throw std::runtime_error( "services.camps requires an active overmap buffer" );
 }
 
 struct camp_query_options {
@@ -96,7 +107,13 @@ static sol::table list_camps( sol::this_state lua,
 {
     const tripoint_abs_omt native_center = require_omt( center, "services.camps.list" );
     const camp_query_options options = read_options( requested );
-    const std::vector<camp_reference> references = camps_overmaps().get_camps_near(
+    overmapbuffer *const omb = camps_overmaps_ptr( nullptr, nullptr, runtime.world_runtime() );
+    if( omb == nullptr ) {
+        sol::state_view state( lua );
+        return make_game_error_result(
+                   state, { "unavailable", "No overmap buffer is available" } );
+    }
+    const std::vector<camp_reference> references = omb->get_camps_near(
             project_to<coords::sm>( native_center ), options.radius_omt * 2 );
     sol::state_view state( lua );
     sol::table items = state.create_table();
@@ -123,14 +140,17 @@ static sol::table list_camps( sol::this_state lua,
     return make_game_value_result( state, sol::make_object( state, std::move( result ) ) );
 }
 
-static bool player_has_owned_camp()
+static bool player_has_owned_camp( const ccb::sim::WorldRuntime *world )
 {
-    Character &player = g->runtime().player();
+    if( world == nullptr || world->primary_character() == nullptr ) {
+        return false;
+    }
+    Character &player = world->player();
     const faction *player_faction = player.get_faction();
     if( player_faction == nullptr ) {
         return false;
     }
-    overmapbuffer &omb = camps_overmaps( nullptr, &player );
+    overmapbuffer &omb = camps_overmaps( nullptr, &player, world );
     for( const tripoint_abs_omt &camp_position : player.identity().camps ) {
         const std::optional<basecamp *> camp =
             omb.find_camp( camp_position.xy() );
@@ -276,13 +296,15 @@ static sol::table create_camp( sol::this_state lua,
     if( manager == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( g == nullptr ||
-        cata::lua_platform::game_factions( *g ).get( owner, false ) == nullptr ) {
+    const ccb::sim::WorldRuntime *const world =
+        manager->world() != nullptr ? manager->world() : runtime.world_runtime();
+    if( world == nullptr || world->factions() == nullptr ||
+        world->factions()->get( owner, false ) == nullptr ) {
         return make_game_error_result( state, {
             "owner_not_found", "The requested camp owner faction is not live"
         } );
     }
-    overmapbuffer &omb = camps_overmaps( nullptr, manager );
+    overmapbuffer &omb = camps_overmaps( nullptr, manager, world );
     std::string rejection;
     if( !validate_camp_create_terrain( omb, position, rejection ) ) {
         return make_game_error_result( state, {
@@ -463,8 +485,10 @@ static sol::table set_owner( sol::this_state lua, const game_handle &camp_handle
     if( resolve_manager( *camp, manager_handle, runtime, world_generation, error ) == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    if( g == nullptr ||
-        cata::lua_platform::game_factions( *g ).get( faction_id( owner.value() ), false ) == nullptr ) {
+    const ccb::sim::WorldRuntime *const world =
+        camp->world() != nullptr ? camp->world() : runtime.world_runtime();
+    if( world == nullptr || world->factions() == nullptr ||
+        world->factions()->get( faction_id( owner.value() ), false ) == nullptr ) {
         return make_game_error_result( state, {
             "owner_not_found", "The requested owner faction does not exist"
         } );
@@ -589,10 +613,13 @@ void register_camp_core_services(
         return list_camps( state, center, options, current_runtime_generation(),
                            current_world_generation() );
     } );
-    camps.set_function( "has_player_owned_camp", [require_read]( sol::this_state state ) {
+    camps.set_function( "has_player_owned_camp",
+    [current_runtime_generation, require_read]( sol::this_state state ) {
         require_read();
         sol::state_view lua( state );
-        return make_game_value_result( lua, sol::make_object( lua, player_has_owned_camp() ) );
+        return make_game_value_result( lua, sol::make_object(
+                                           lua, player_has_owned_camp(
+                                               current_runtime_generation().world_runtime() ) ) );
     } );
     camps.set_function( "get",
                         [current_runtime_generation, current_world_generation, require_read](

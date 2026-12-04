@@ -256,11 +256,6 @@ map *resolve_bubble_map( ccb::sim::WorldRuntime *rt )
         }
         return rt->primary_map();
     }
-    if( g != nullptr ) {
-        return g->runtime().active_map_context() != nullptr
-               ? &g->runtime().current_map().bubble_map()
-               : g->runtime().primary_map();
-    }
     return nullptr;
 }
 
@@ -303,7 +298,8 @@ std::string evaluate_world_location_event_key(
 } // namespace
 
 sol::table transform_world_radius(
-    sol::this_state lua, const script_tripoint_coord &position,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &position,
     const int radius, const script_game_id &requested_transform,
     const sol::optional<sol::table> &requested_options )
 {
@@ -316,6 +312,9 @@ sol::table transform_world_radius(
         throw std::invalid_argument(
             std::string( api_name ) +
             " radius must be within 0..60" );
+    }
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
     }
     const tripoint_abs_ms center = require_absolute_ms(
                                        position,
@@ -337,7 +336,7 @@ sol::table transform_world_radius(
     value["transform"] = requested_transform;
     if( options.delay > 0_turns ) {
         require_transform_radius_native_footprint( lower, api_name );
-        ccb::sim::WorldRuntime &rt = g->runtime();
+        ccb::sim::WorldRuntime &rt = *world;
         const time_point when = timed_event_due_time(
                                     calendar::now( rt ), options.delay, 1_seconds );
         ( *rt.timed_events() ).add(
@@ -348,7 +347,7 @@ sol::table transform_world_radius(
         value["when"] = script_time_point::from_native( when );
         value["key"] = options.key;
     } else {
-        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+        ccb::sim::WorldRuntime *rt = world;
         map &bubble = *resolve_bubble_map( rt );
         std::unique_ptr<map> distant;
         map *target = &bubble;
@@ -379,7 +378,8 @@ sol::table transform_world_radius(
 }
 
 sol::table schedule_world_location_revert(
-    sol::this_state lua, const script_tripoint_coord &position,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &position,
     const script_time_duration &requested_delay,
     const sol::object &requested_key )
 {
@@ -389,7 +389,10 @@ sol::table schedule_world_location_revert(
                                      position, api_name );
     const time_duration delay = requested_delay.to_native();
     world_location_event_key event_key = read_world_location_event_key( requested_key, api_name );
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+    ccb::sim::WorldRuntime *rt = world;
+    if( rt == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
     // Native fixes due time before generation and evaluates one key per submap.
     // Own each snapshot before calling a Lua provider; never retain providers.
     const time_point when = timed_event_due_time( calendar::now( rt ), delay, 1_seconds );
@@ -417,8 +420,8 @@ sol::table schedule_world_location_revert(
             // Native scheduling is incremental: a later provider failure
             // leaves the events queued by earlier successful providers.
             const std::size_t index = x * 2 + y;
-            ( *g->runtime().timed_events() ).add( timed_event_type::REVERT_SUBMAP, when, -1,
-                                    event_positions[index], 0, "", std::move( snapshot ), key );
+            ( *rt->timed_events() ).add( timed_event_type::REVERT_SUBMAP, when, -1,
+                                         event_positions[index], 0, "", std::move( snapshot ), key );
             keys[index + 1] = key;
         }
     }
@@ -442,7 +445,8 @@ sol::table schedule_world_location_revert(
 }
 
 sol::table schedule_world_location_copy(
-    sol::this_state lua, const script_tripoint_coord &source_position,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const script_tripoint_coord &source_position,
     const script_tripoint_coord &destination_position,
     const script_time_duration &requested_delay,
     const sol::object &requested_key )
@@ -456,7 +460,10 @@ sol::table schedule_world_location_copy(
             api_name );
     const time_duration delay = requested_delay.to_native();
     world_location_event_key event_key = read_world_location_event_key( requested_key, api_name );
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
+    ccb::sim::WorldRuntime *rt = world;
+    if( rt == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
     const time_point when = timed_event_due_time( calendar::now( rt ), delay, 1_seconds );
     const tripoint_abs_sm source_base = checked_omt_to_sm_base( source, api_name );
     const tripoint_abs_sm destination_base = checked_omt_to_sm_base( destination, api_name );
@@ -490,12 +497,12 @@ sol::table schedule_world_location_copy(
             translate_submap_linked_items( snapshot, offset );
             const std::string key = evaluate_world_location_event_key( event_key, api_name );
             const std::size_t index = x * 2 + y;
-            ( *g->runtime().timed_events() ).add( timed_event_type::REVERT_SUBMAP, when, -1,
-                                    event_positions[index], 0, "", std::move( snapshot ), key );
+            ( *rt->timed_events() ).add( timed_event_type::REVERT_SUBMAP, when, -1,
+                                         event_positions[index], 0, "", std::move( snapshot ), key );
             keys[index + 1] = key;
         }
     }
-    ( rt != nullptr ? rt->u() : g->runtime().u() ).translocators.copy_translocator(
+    rt->u().translocators.copy_translocator(
         source, destination );
     if( map *bubble = resolve_bubble_map( rt ) ) {
         bubble->invalidate_map_cache( destination.z() );
@@ -521,13 +528,17 @@ sol::table schedule_world_location_copy(
 }
 
 sol::table override_world_place_name(
-    sol::this_state lua, const std::string &name,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const std::string &name,
     const script_time_duration &requested_duration,
     const sol::optional<std::string> &requested_key )
 {
+    if( world == nullptr ) {
+        throw std::runtime_error( "services.world.override_place_name requires an active game" );
+    }
     const time_duration duration = requested_duration.to_native();
     const std::string key = requested_key.value_or( "" );
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime &rt = *world;
     const time_point when = timed_event_due_time( calendar::now( rt ), duration, 1_seconds );
     ( *rt.timed_events() ).add(
         timed_event_type::OVERRIDE_PLACE,
@@ -544,11 +555,15 @@ sol::table override_world_place_name(
 }
 
 sol::table reschedule_world_events(
-    sol::this_state lua, const std::string &key,
+    sol::this_state lua, ccb::sim::WorldRuntime *world,
+    const std::string &key,
     const script_time_duration &requested_delay )
 {
+    if( world == nullptr ) {
+        throw std::runtime_error( "services.world.reschedule_events requires an active game" );
+    }
     const time_duration delay = requested_delay.to_native();
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime &rt = *world;
     std::size_t matched = 0;
     for( const timed_event &event :
          ( *rt.timed_events() ).get_all() ) {

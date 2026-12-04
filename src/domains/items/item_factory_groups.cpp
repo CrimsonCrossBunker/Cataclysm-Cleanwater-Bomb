@@ -235,7 +235,8 @@ void itype::set_degradation_multiplier( float multiplier )
 {
     // TODO: remove condition once degradation is ready to be applied to all items
     if( count_by_charges() || category_force != item_category_veh_parts ||
-        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),  "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
+        !options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
+                                            "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
         multiplier = 0.0f;
     }
     if( ( multiplier * damage_max_ ) <= 0.5f ) {

@@ -281,8 +281,8 @@ bool ready_ranged_ammo( Character &who, item &gun, const item_location &ammo )
     who.mod_moves( -moves );
     ccb::domains::character::burn_energy_arms( who,
             -ccb::domains::items::get_min_str( gun ) * static_cast < int >( 0.006f *
-                    options_manager::get_option<int>( ( who.world() != nullptr ? who.world()->options() :
-                            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "PLAYER_MAX_STAMINA_BASE" ) ) );
+                    options_manager::get_option<int>( ( who.world() != nullptr ? who.world()->options() : nullptr ),
+                            "PLAYER_MAX_STAMINA_BASE" ) ) );
     return true;
 }
 
@@ -345,8 +345,9 @@ void cycle_action( item &weap, const itype_id &ammo, map *here, const tripoint_b
 
             // TODO: Refine critera to handle overlapping maps.
             if( here->is_reality_bubble() ) {
-                sfx::play_variant_sound( "fire_gun", "brass_eject", sfx::get_heard_volume( eject ),
-                                         sfx::get_heard_angle( eject ) );
+                sfx::play_variant_sound( "fire_gun", "brass_eject",
+                                         sfx::get_heard_volume( here->world(), eject ),
+                                         sfx::get_heard_angle( here->world(), eject ) );
             }
         }
     }
@@ -387,8 +388,8 @@ void make_gun_sound_effect( const Character &p, bool burst, item *weapon )
 // recipe (muzzle_flash) carries its own tiny screen shake.
 void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, item &gun )
 {
-    if( !options_manager::get_option<bool>( ( p.world() != nullptr ? p.world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ANIMATIONS" ) ) {
+    if( !options_manager::get_option<bool>( ( p.world() != nullptr ? p.world()->options() : nullptr ),
+                                            "ANIMATIONS" ) ) {
         return;
     }
     // No flash from bows, crossbows, atlatls, slings, etc. — only chemical-propellant
@@ -407,12 +408,9 @@ void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, i
     // Only draw it where the player can see the muzzle; otherwise it would reveal a
     // hidden shooter's position.
     const tripoint_bub_ms muzzle = p.pos_bub();
-    const map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
-                      ? p.world()->current_map()
-                      : g->runtime().current_map();
-    const viewer &player_view = ( p.world() != nullptr &&
-                                  p.world()->player_view() != nullptr ) ? *p.world()->player_view() : *g->runtime().player_view();
-    if( !player_view.sees( here, muzzle ) ) {
+    const map &here = p.active_map();
+    const viewer *const player_view = p.world() != nullptr ? p.world()->player_view() : nullptr;
+    if( player_view == nullptr || !player_view->sees( here, muzzle ) ) {
         return;
     }
 
@@ -583,12 +581,12 @@ dispersion_sources ccb::domains::character::get_weapon_dispersion( const Charact
     if( ccb::domains::items::gun_skill( obj ) == skill_archery ) {
         dispersion.add_range( dispersion_from_skill( avgSkill,
                 450 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
-                        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                        char_self.world()->options() : nullptr ),
                         "GUN_DISPERSION_DIVIDER" ) ) );
     } else {
         dispersion.add_range( dispersion_from_skill( avgSkill,
                 300 / options_manager::get_option<float>( ( char_self.world() != nullptr ?
-                        char_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
+                        char_self.world()->options() : nullptr ),
                         "GUN_DISPERSION_DIVIDER" ) ) );
     }
 

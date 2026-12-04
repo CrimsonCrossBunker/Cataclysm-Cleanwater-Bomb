@@ -248,7 +248,7 @@ bool _stacks_location_hint( item const &lhs, item const &rhs )
     if( this_loc == that_loc ) {
         return true;
     } else if( this_loc != tripoint_abs_ms::max && that_loc != tripoint_abs_ms::max ) {
-        const tripoint_abs_ms player_loc( g->runtime().player().pos_abs() );
+        const tripoint_abs_ms player_loc( g->runtime().player().pos_abs() ); // WAVE2-ITEM-WORLD
         const int this_dist = rl_dist( player_loc, this_loc );
         const int that_dist = rl_dist( player_loc, that_loc );
         static const auto get_bucket = []( const int dist ) {
@@ -280,7 +280,7 @@ bool _stacks_location_precise_closest_city( item const &lhs, item const &rhs )
     if( this_loc == that_loc ) {
         return true;
     } else if( this_loc != tripoint_abs_ms::invalid && that_loc != tripoint_abs_ms::invalid ) {
-        overmapbuffer &omb = *g->runtime().overmaps();
+        overmapbuffer &omb = *g->runtime().overmaps(); // WAVE2-ITEM-WORLD
         const tripoint_abs_omt this_omt = project_to<coords::omt>( this_loc );
         const tripoint_abs_sm this_sm = project_to<coords::sm>( this_omt );
         const city_reference this_city = omb.closest_city( this_sm );
@@ -349,7 +349,7 @@ bool _stacks_food_perishable( item const &lhs, item const &rhs, bool check_cat )
 
 bool _stacks_clothing_size( item const &lhs, item const &rhs )
 {
-    avatar &u = g->runtime().u();
+    avatar &u = g->runtime().u(); // WAVE2-ITEM-WORLD
     item::sizing const u_sizing = ccb::domains::items::get_sizing( lhs,  u );
     constexpr uint64_t mask = static_cast<uint64_t>( hot_flag_bit::FIT ) |
                               static_cast<uint64_t>( hot_flag_bit::VARSIZE );

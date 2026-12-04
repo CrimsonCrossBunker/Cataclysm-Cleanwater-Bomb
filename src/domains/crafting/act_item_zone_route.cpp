@@ -211,8 +211,10 @@ zone_route_cache &world_zone_route_cache( const ccb::sim::WorldRuntime *const wo
 bool route_to_destination( Character &you, player_activity &act,
                            const tripoint_bub_ms &dest, zone_activity_stage &stage )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     zone_route_cache &cache = world_zone_route_cache( here.world() );
     std::vector<tripoint_bub_ms> route;
 
@@ -271,8 +273,10 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
         return 0;
     }
 
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return 0;
+    }
+    map &here = you.world()->current_map();
     zone_route_cache &cache = world_zone_route_cache( here.world() );
     cache.ensure_valid( you, here );
 
@@ -295,8 +299,10 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
 std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
     const Character &who, const std::vector<tripoint_abs_ms> &dropoff_coords )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr || !who.world()->active_map_context() ) {
+        return std::nullopt;
+    }
+    map &here = who.world()->current_map();
     if( !grabbed_cart( who, here ) ) {
         return std::nullopt;
     }
@@ -449,8 +455,10 @@ int calc_target_zoom( int bbox_w, int bbox_h,
 std::vector<tripoint_bub_ms> route_adjacent( const Character &you, const tripoint_bub_ms &dest )
 {
     std::unordered_set<tripoint_bub_ms> passable_tiles;
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return {};
+    }
+    map &here = you.world()->current_map();
 
     for( const tripoint_bub_ms &tp : here.points_in_radius( dest, 1 ) ) {
         if( tp != you.pos_bub() && here.passable_through( tp ) ) {

@@ -142,7 +142,9 @@ void talk_effect_t::set_effect( talkfunction_ptr ptr )
         talk_effect_fun_t( [ptr]( dialogue & d ) {
             Character *u = mission_dialogue::resolve_dialogue_character( d, false );
             npc *p = mission_dialogue::resolve_dialogue_npc( d, true );
-            if( u == &( ( p != nullptr && p->world() != nullptr ) ? p->world()->u() : g->runtime().u() ) &&
+            ccb::sim::WorldRuntime *const rt =
+                ( p != nullptr && p->world() != nullptr ) ? p->world() : d.world();
+            if( rt != nullptr && rt->primary_avatar() != nullptr && u == &rt->u() &&
                 p != nullptr && d.has_beta ) {
                 ptr( *p );
             }

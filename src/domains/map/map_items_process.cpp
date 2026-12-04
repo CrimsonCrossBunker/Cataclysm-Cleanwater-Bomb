@@ -1,5 +1,4 @@
 #include "map_internal.h"
-#include "game.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -69,8 +68,7 @@ void ccb::domains::maps::make_active( map &map_self,  item_location &loc )
                                      map_self.abs_sub.y() + loc.pos_bub( map_self ).y() / SEEY, loc.pos_abs().z() );
         map_self.indices().submaps_with_active_items_dirty.insert( smloc );
 
-        ccb::sim::WorldRuntime *const rt = map_self.world() != nullptr ? map_self.world() :
-                                           ( g != nullptr ? &g->runtime() : nullptr );
+        ccb::sim::WorldRuntime *const rt = map_self.world();
         map *const primary = rt != nullptr ? rt->primary_map() : nullptr;
 
         if( primary != nullptr && ( &map_self ) != primary && primary->inbounds( smloc ) ) {
@@ -224,8 +222,10 @@ static void emit_advanced_mws_printouts( vehicle &cur_veh, vehicle_part &vp, map
         cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal, calendar::turn_zero ) );
     }
 
-    overmapbuffer &omb = ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
-                         *here.world()->overmaps() : *g->runtime().overmaps();
+    if( here.world() == nullptr || here.world()->overmaps() == nullptr ) {
+        return;
+    }
+    overmapbuffer &omb = *here.world()->overmaps();
     const std::pair<const char *, itype_id> location_printouts[] = {
         { "unvitrified_orchard", itype_HEW_printout_data_vitrified },
         { "LIXA_surface_1a", itype_HEW_printout_data_lixa },
@@ -294,13 +294,13 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
         const time_duration cycle_time = 60_minutes;
         const time_duration time_left = cycle_time - ccb::domains::items::age( n,
                                         calendar::now( cur_veh.world() ) );
-        const weather_manager &w = *( cur_veh.world() != nullptr ? *cur_veh.world() :
-                                      g->runtime() ).weather();
-        if( ( n.typeId() == itype_mws_weather_data_incomplete ) &&
-            ( ( current_weather( w, cur_veh.pos_abs() ).str() == "portal_storm" ) ||
-              ( current_weather( w, cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
-              ( current_weather( w, cur_veh.pos_abs() ).str() == "distant_portal_storm" ) ||
-              ( current_weather( w, cur_veh.pos_abs() ).str() == "close_portal_storm" ) ) ) {
+        ccb::sim::WorldRuntime *const world = cur_veh.world() != nullptr ? cur_veh.world() : here.world();
+        const weather_manager *const w = world != nullptr ? world->weather() : nullptr;
+        if( w != nullptr && ( n.typeId() == itype_mws_weather_data_incomplete ) &&
+            ( ( current_weather( *w, cur_veh.pos_abs() ).str() == "portal_storm" ) ||
+              ( current_weather( *w, cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
+              ( current_weather( *w, cur_veh.pos_abs() ).str() == "distant_portal_storm" ) ||
+              ( current_weather( *w, cur_veh.pos_abs() ).str() == "close_portal_storm" ) ) ) {
             n.set_flag( flag_MWS_PORTAL_STORM_DATA );
         }
         if( time_left <= 0_turns ) {

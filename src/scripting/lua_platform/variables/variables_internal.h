@@ -51,10 +51,14 @@ sol::table set_variable( sol::this_state lua, const game_handle &handle, const s
                          std::size_t world_generation, bool include_before );
 double context_variable_number( const sol::object &stored, bool strict );
 tripoint_abs_ms context_variable_tripoint( const sol::object &stored );
-sol::table get_global_variable( sol::this_state lua, const std::string &key );
-sol::table get_global_variable_string( sol::this_state lua, const std::string &key );
-sol::table get_global_variable_number( sol::this_state lua, const std::string &key, bool strict );
-sol::table get_global_variable_tripoint( sol::this_state lua, const std::string &key );
+sol::table get_global_variable( sol::this_state lua, const std::string &key,
+                                const game_handle_runtime &runtime_generation );
+sol::table get_global_variable_string( sol::this_state lua, const std::string &key,
+                                       const game_handle_runtime &runtime_generation );
+sol::table get_global_variable_number( sol::this_state lua, const std::string &key,
+                                       const game_handle_runtime &runtime_generation, bool strict );
+sol::table get_global_variable_tripoint( sol::this_state lua, const std::string &key,
+        const game_handle_runtime &runtime_generation );
 sol::table get_context_variable_string( sol::this_state lua,
                                         const sol::optional<sol::table> &context, const std::string &key );
 sol::table get_context_variable_number( sol::this_state lua,
@@ -62,8 +66,11 @@ sol::table get_context_variable_number( sol::this_state lua,
 sol::table get_context_variable_tripoint( sol::this_state lua,
         const sol::optional<sol::table> &context, const std::string &key );
 sol::table set_global_variable( sol::this_state lua, const std::string &key,
-                                const sol::object &requested, bool include_before );
+                                const sol::object &requested,
+                                const game_handle_runtime &runtime_generation,
+                                bool include_before );
 sol::table remove_global_variable( sol::this_state lua, const std::string &key,
+                                   const game_handle_runtime &runtime_generation,
                                    bool include_before );
 sol::table resolve_variable( sol::this_state lua, const sol::optional<sol::table> &context,
                              const sol::optional<game_handle> &actor, const std::string &scope,

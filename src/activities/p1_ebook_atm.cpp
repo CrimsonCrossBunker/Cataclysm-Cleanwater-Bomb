@@ -1,5 +1,6 @@
 #include "activity_actor.h"
 #include <algorithm>
+#include <stdexcept>
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
@@ -124,8 +125,10 @@ void ebooksave_activity_actor::do_turn( player_activity &act, Character &who )
             return;
         }
 
-        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                    who.world()->current_map() : g->runtime().current_map();
+        if( who.world() == nullptr ) {
+            throw std::logic_error( "Activity character has no bound WorldRuntime" );
+        }
+        map &here = who.world()->current_map();
         ccb::domains::items::consume_tool_uses( *( ereader ),  1, here, who.pos_bub(), &who );
     }
 
@@ -169,8 +172,7 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
         // We can end up here with books left if the player has speed>100
         completed_scanning_current_book( act, who );
     }
-    if( who.world() != nullptr ? &who == &who.world()->player() :
-        ( g != nullptr && &who == &g->runtime().player() ) ) {
+    if( who.world() != nullptr && &who == who.world()->primary_character() ) {
         ccb::sim::messages::push( who.world(),  m_info, _( "You scan %d %s into your device." ),
                                   handled_books,
                                   n_gettext( "book", "books", handled_books ) );
@@ -188,8 +190,7 @@ void ebooksave_activity_actor::finish( player_activity &act, Character &who )
 
 void ebooksave_activity_actor::canceled( player_activity &act, Character &who )
 {
-    if( who.world() != nullptr ? &who == &who.world()->player() :
-        ( g != nullptr && &who == &g->runtime().player() ) ) {
+    if( who.world() != nullptr && &who == who.world()->primary_character() ) {
         ccb::sim::messages::push( who.world(),  m_info, _( "You stop scanning the remaining books." ) );
     } else {
         if( who.world() != nullptr && who.world()->controls() != nullptr ?

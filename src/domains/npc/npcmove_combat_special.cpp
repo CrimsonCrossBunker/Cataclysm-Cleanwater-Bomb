@@ -2,7 +2,10 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -17,15 +20,15 @@ static const efftype_id effect_asthma( "asthma" );
 
 bool npc::find_corpse_to_pulp()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->primary_character() != nullptr );
+    map &here = rt->current_map();
 
     if( is_hallucination() ) {
         return false;
     }
 
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     if( is_player_ally() ) {
         if( !rules.has_flag( ally_rule::allow_pulp ) ||
             player_character.body_state().in_vehicle ) {
@@ -39,7 +42,7 @@ bool npc::find_corpse_to_pulp()
 
     // Pathing with overdraw can get expensive, limit it
     int path_counter = 4;
-    const auto check_tile = [this, &path_counter, &here]( const tripoint_bub_ms & p ) -> const item * {
+    const auto check_tile = [this, rt, &path_counter, &here]( const tripoint_bub_ms & p ) -> const item * {
         if( !ccb::domains::maps::sees_some_items( here,  p, *this ) || !sees( here, p ) )
         {
             return nullptr;
@@ -51,7 +54,7 @@ bool npc::find_corpse_to_pulp()
         {
             if( ccb::domains::items::can_revive( it ) ) {
                 const mtype &corpse = *ccb::domains::items::get_corpse_mon( it );
-                if( !g->can_pulp_corpse( *this, corpse ) ) {
+                if( !ccb::domains::game::can_pulp_corpse( *rt, *this, corpse ) ) {
                     continue;
                 }
 
@@ -385,10 +388,10 @@ bool npc::alt_attack()
         return true;
     }
 
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
+    map &here = rt->current_map();
+    creature_tracker &creatures = *rt->creatures();
     // We need to throw this live (grenade, etc) NOW! Pick another target?
     for( int dist = 2; dist <= conf; dist++ ) {
         for( const tripoint_bub_ms &pt : here.points_in_radius( pos_bub(), dist ) ) {
@@ -398,7 +401,7 @@ bool npc::alt_attack()
             if( newdist <= conf && newdist >= 2 && target_ptr &&
                 wont_hit_friend( pt, *used, true ) ) {
                 // Friendlyfire-safe!
-                ai_cache.target = g->shared_from( *target_ptr );
+                ai_cache.target = creatures.shared_from( *target_ptr );
                 if( !ccb::sim::random::chance( here.world(),  100 ) ) {
                     // Just to prevent infinite loops...
                     if( alt_attack() ) {
@@ -447,9 +450,9 @@ void npc::activate_item( item &it )
 
 void npc::heal_player( Character &patient )
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr );
+    const map &here = rt->current_map();
 
     // Avoid more than one first aid activity at a time.
     if( Character::has_activity( ACT_FIRSTAID ) ) {
@@ -465,8 +468,7 @@ void npc::heal_player( Character &patient )
         return;
     }
 
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
+    viewer &player_view = *rt->player_view();
     // Close enough to heal!
     bool u_see = player_view.sees( here, *this ) || player_view.sees( here, patient );
     if( u_see ) {

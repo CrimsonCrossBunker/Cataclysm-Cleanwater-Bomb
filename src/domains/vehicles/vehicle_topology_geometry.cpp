@@ -237,11 +237,12 @@ void vehicle::set_submap_moved( map *here, const tripoint_bub_sm &p )
     if( !tracking_on ) {
         return;
     }
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() :
-                         ( ( here != nullptr && here->world() != nullptr && here->world()->overmaps() != nullptr ) ?
-                           *here->world()->overmaps() : *g->runtime().overmaps() );
-    omb.move_vehicle( this, old_msp );
+    overmapbuffer *const omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
+                               world()->overmaps() :
+                               ( here != nullptr && here->world() != nullptr ? here->world()->overmaps() : nullptr );
+    if( omb != nullptr ) {
+        omb->move_vehicle( this, old_msp );
+    }
 }
 
 point_rel_ms ccb::domains::vehicles::kinematics::pivot_displacement( const vehicle &veh_self )

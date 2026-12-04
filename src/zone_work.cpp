@@ -3,8 +3,10 @@
 #include <memory>
 
 #include "activity_actor_definitions.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
+#include "clzones.h"
 #include "map.h"
 #include "mp_client_conn.h"
 #include "player_activity.h"
@@ -78,7 +80,9 @@ bool start_owned_zone_work( Character &who, const std::string &action )
         return false;
     }
     const auto query = zone_query_context::for_character( who, who.pos_abs() );
-    zone_manager &manager = ( *( who.world() != nullptr ? *who.world() : g->runtime() ).zones() );
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->zones() != nullptr );
+    zone_manager &manager = *wr->zones();
     const faction_id faction = who.get_faction_id();
     if( !manager.has_near( type, who.pos_abs(), MAX_VIEW_DISTANCE, faction, &query ) &&
         !( action == "unload" && manager.has_near( zone_type_id( "STRIP_CORPSES" ), who.pos_abs(),

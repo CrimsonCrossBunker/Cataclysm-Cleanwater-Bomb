@@ -3,6 +3,7 @@
 #include <spell_casting_choice.h>
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -79,10 +80,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -311,8 +312,8 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         options.push_back( { "wield", wield_label, wield_check } );
         options.push_back( { "drop", drop_label, true } );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( ( who.world() != nullptr ? who.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ),                 ccb::protocol::ChoiceSpec::select_one(
+            ccb::sim::ChoiceSession::consume_active( who.world(),
+                ccb::protocol::ChoiceSpec::select_one(
                     "activity::reload_overflow", prompt_text, std::move( options ) ) );
         reload_ret = ( ans && !ans->cancelled && ans->selected_id == "wield" && wield_check )
                      ? 1 : 2;
@@ -361,7 +362,7 @@ void reload_activity_actor::make_reload_sound( Character &who, item &reloadable 
 {
     if( reloadable.type->gun->reload_noise_volume > 0 ) {
         sfx::play_variant_sound( "reload", reloadable.typeId().str(),
-                                 sfx::get_heard_volume( who.pos_bub() ) );
+                                 sfx::get_heard_volume( who.world(), who.pos_bub() ) );
         sounds::ambient_sound( who.pos_bub(), reloadable.type->gun->reload_noise_volume,
                                sounds::sound_t::activity, reloadable.type->gun->reload_noise.translated() );
     }

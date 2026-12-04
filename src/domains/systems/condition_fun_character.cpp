@@ -36,8 +36,8 @@
 #include "faction.h"
 #include "field.h"
 #include "flag.h"
+#include "domains/game/world_ops.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "global_vars.h"
 #include "item_category.h"
@@ -251,7 +251,8 @@ conditional_t::func f_u_monsters_in_direction( const JsonObject &jo,
         //This string_to_enum function is defined in widget.h. Should it be moved?
         const int card_dir = static_cast<int>( io::string_to_enum<cardinal_direction>( dir.evaluate(
                 d ) ) );
-        int monster_count = g->runtime().u().get_mon_visible().unique_mons[card_dir].size();
+        const avatar *const u = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        int monster_count = u != nullptr ? u->get_mon_visible().unique_mons[card_dir].size() : 0;
         return monster_count > 0;
     };
 }
@@ -263,7 +264,8 @@ conditional_t::func f_u_safe_mode_trigger( const JsonObject &jo, std::string_vie
         //This string_to_enum function is defined in widget.h. Should it be moved?
         const int card_dir = static_cast<int>( io::string_to_enum<cardinal_direction>( dir.evaluate(
                 d ) ) );
-        return g->runtime().u().get_mon_visible().dangerous[card_dir];
+        const avatar *const u = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        return u != nullptr && u->get_mon_visible().dangerous[card_dir];
     };
 }
 
@@ -327,7 +329,9 @@ conditional_t::func current_dimension( const JsonObject &jo, std::string_view me
 {
     str_or_var dimension_prefix = get_str_or_var( jo.get_member( member ), member, true );
     return [dimension_prefix]( const_dialogue const & d ) {
-        return ( g->get_dimension_prefix() == dimension_id( dimension_prefix.evaluate( d ) ) );
+        return d.world() != nullptr &&
+               ccb::domains::game::get_dimension_prefix( *d.world() ) ==
+               dimension_id( dimension_prefix.evaluate( d ) );
     };
 }
 
@@ -381,15 +385,16 @@ conditional_t::func f_has_items_sum( const JsonObject &jo, std::string_view memb
         // Include cargo from vehicles owned by the actor's faction.  Vehicle
         // inventories are not part of crafting_inventory(), but mission
         // deliveries should accept items stored in the player's truck.
-        map &here = ( you != nullptr && you->world() != nullptr &&
-                      you->world()->active_map_context() != nullptr ) ? you->world()->current_map() :
-                    g->runtime().current_map();
-        std::set<vehicle *> vehicles_found;
-        for( const wrapped_vehicle &wv : here.get_vehicles() ) {
-            if( wv.v->owner == you->get_faction_id() ) {
-                for( const tripoint_abs_ms &veh_pt : wv.v->get_points() ) {
-                    if( optional_vpart_position vp = here.veh_at( veh_pt ) ) {
-                        vp->form_inventory( here, inventory_and_around, vehicles_found );
+        if( you != nullptr && you->world() != nullptr &&
+            you->world()->active_map_context() != nullptr ) {
+            map &here = you->world()->current_map();
+            std::set<vehicle *> vehicles_found;
+            for( const wrapped_vehicle &wv : here.get_vehicles() ) {
+                if( wv.v->owner == you->get_faction_id() ) {
+                    for( const tripoint_abs_ms &veh_pt : wv.v->get_points() ) {
+                        if( optional_vpart_position vp = here.veh_at( veh_pt ) ) {
+                            vp->form_inventory( here, inventory_and_around, vehicles_found );
+                        }
                     }
                 }
             }

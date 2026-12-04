@@ -172,7 +172,8 @@ class churn_activity_actor : public activity_actor
 class fertilize_plant_activity_actor : public activity_actor
 {
     public:
-        fertilize_plant_activity_actor( time_duration initial_moves, const tripoint_bub_ms &plant_position,
+        fertilize_plant_activity_actor( time_duration initial_moves, const map &here,
+                                        const tripoint_bub_ms &plant_position,
                                         itype_id fertilizer );
 
         const activity_id &get_type() const override {
@@ -286,7 +287,8 @@ class disable_activity_actor : public activity_actor
         /** Returns whether the given monster is a robot and can currently be disabled or reprogrammed */
         static bool can_disable_or_reprogram( const monster &monster );
 
-        static int get_disable_turns();
+        static int get_disable_turns( const Character &who );
+        static int get_disable_turns(); // WAVE2-CROSS-SHARD
 
     private:
         tripoint_bub_ms target;

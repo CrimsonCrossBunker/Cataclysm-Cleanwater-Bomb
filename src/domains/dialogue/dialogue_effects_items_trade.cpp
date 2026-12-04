@@ -1,3 +1,4 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "domains/items/item_crafting_ops.h"
@@ -5,7 +6,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
-#include "game.h"
 
 namespace
 {
@@ -13,11 +13,12 @@ map &target_map( const dialogue &d, bool is_npc )
 {
     talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
     const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
-    if( actor_creature != nullptr && actor_creature->world() != nullptr &&
-        actor_creature->world()->active_map_context() != nullptr ) {
-        return actor_creature->world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        ( actor_creature != nullptr && actor_creature->world() != nullptr )
+        ? actor_creature->world()
+        : d.world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    return rt->current_map();
 }
 } // namespace
 
@@ -145,8 +146,9 @@ talk_effect_fun_t::func f_u_buy_item( const JsonObject &jo, std::string_view mem
     use_item_group, suppress_message, flags]( dialogue & d ) {
         if( !d.actor( true )->buy_from( cost.evaluate( d ) ) ) {
             const map &here = target_map( d, false );
-            if( mission_dialogue::resolve_dialogue_character( d,
-                    false ) == &( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) {
+            ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
+            if( rt != nullptr && rt->primary_avatar() != nullptr &&
+                mission_dialogue::resolve_dialogue_character( d, false ) == &rt->u() ) {
                 notify_or_popup_dialogue( d.world(), "npctalk::buy_item", _( "You can't afford it!" ) );
             }
             run_eoc_vector( false_eocs, d );
@@ -348,8 +350,10 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
         } );
 
         Character *seller_ch = seller->get_character();
-        if( seller_ch != nullptr &&
-            seller_ch == &( seller_ch->world() != nullptr ? *seller_ch->world() : g->runtime() ).player() ) {
+        ccb::sim::WorldRuntime *const seller_rt =
+            ( seller_ch != nullptr && seller_ch->world() != nullptr ) ? seller_ch->world() : d.world();
+        if( seller_ch != nullptr && seller_rt != nullptr &&
+            seller_rt->primary_avatar() != nullptr && seller_ch == &seller_rt->player() ) {
             std::string warning = _( "Really continue?  You will hand over the following items:" );
             int num_warnings = 0;
             for( item *checked_item : items_to_transfer ) {
@@ -359,9 +363,9 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
                     break; // bulk donate has a variable number to transfer but bulk trade always takes everything
                 }
             }
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),
-                ccb::protocol::ChoiceSpec::confirm( "npctalk::bulk_trade_confirm", warning ) );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                        seller_rt,
+                        ccb::protocol::ChoiceSpec::confirm( "npctalk::bulk_trade_confirm", warning ) );
             if( !ans || ans->cancelled || !ans->confirmed ) {
                 return;
             }
@@ -613,13 +617,13 @@ talk_effect_fun_t::func f_pickup_items( const JsonObject &jo, std::string_view m
                     continue;
                 }
                 options.push_back( { std::to_string( candidates.size() ), it.tname(), true } );
-                candidates.emplace_back( map_cursor( target_pos_abs ), &it );
+                candidates.emplace_back( map_cursor( here, target_pos ), &it );
             }
             if( !candidates.empty() ) {
-                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                        g != nullptr ? &g->runtime() : nullptr ),
-                    ccb::protocol::ChoiceSpec::select_many(
-                        "dialogue::pickup_items", _( "Pick up items:" ), std::move( options ) ) );
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                            here.world() != nullptr ? here.world() : d.world(),
+                            ccb::protocol::ChoiceSpec::select_many(
+                                "dialogue::pickup_items", _( "Pick up items:" ), std::move( options ) ) );
                 if( ans && !ans->cancelled ) {
                     drop_locations picked;
                     for( const int idx : ans->selected_indices ) {

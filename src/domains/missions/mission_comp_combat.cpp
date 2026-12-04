@@ -12,6 +12,7 @@
 
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -189,19 +190,18 @@ npc_ptr talk_function::temp_npc( const string_id<npc_template> &type,
     return temp;
 }
 
-bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group,
-        const tripoint_abs_omt &om_tgt, bool try_engage )
+bool ccb::internal::mission_split::companion_om_combat_check(
+    ccb::sim::WorldRuntime *const world, const std::vector<npc_ptr> &group,
+    const tripoint_abs_omt &om_tgt, bool try_engage )
 {
-    overmapbuffer &omb = ( !group.empty() && group.front() != nullptr &&
-                           group.front()->world() != nullptr &&
-                           group.front()->world()->overmaps() != nullptr ) ?
-                         *group.front()->world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( world != nullptr && world->overmaps() != nullptr );
+    overmapbuffer &omb = *world->overmaps();
     if( omb.is_safe( om_tgt ) ) {
         //Should work but is_safe is always returning true regardless of what is there.
         //return true;
     }
 
-    tinymap target_bay( &g->runtime() );
+    tinymap target_bay( world );
     target_bay.load( om_tgt, false );
     std::vector< monster * > monsters_around;
     for( int x = 0; x < 2; x++ ) {
@@ -230,15 +230,13 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
     }
     avg_survival = avg_survival / group.size();
 
-    monster mon;
-
     std::vector< monster * > monsters_fighting;
     for( monster *mons : monsters_around ) {
         if( mons->get_hp() <= 0 ) {
             continue;
         }
         int d_modifier = avg_survival - mons->type->get_total_difficulty();
-        int roll = ccb::sim::random::range( mon.world(),  1, 20 ) + d_modifier;
+        int roll = ccb::sim::random::range( world, 1, 20 ) + d_modifier;
         if( roll > 10 ) {
             if( try_engage ) {
                 mons->death_drops = false;
@@ -251,8 +249,9 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
     }
 
     if( !monsters_fighting.empty() ) {
-        bool outcome = force_on_force( group, "Patrol", monsters_fighting, "attacking monsters",
-                                       ccb::sim::random::range( mon.world(),  -1, 2 ) );
+        bool outcome = ccb::internal::mission_split::force_on_force(
+                           world, group, "Patrol", monsters_fighting, "attacking monsters",
+                           ccb::sim::random::range( world, -1, 2 ) );
         for( monster *mons : monsters_fighting ) {
             mons->death_drops = true;
         }
@@ -261,10 +260,22 @@ bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group
     return true;
 }
 
-bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
-                                    const std::string &def_desc,
-                                    const std::vector< monster * > &monsters_fighting,
-                                    const std::string &att_desc, int advantage )
+bool talk_function::companion_om_combat_check( const std::vector<npc_ptr> &group,
+        const tripoint_abs_omt &om_tgt, bool try_engage )
+{
+    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
+    ccb::sim::WorldRuntime *const world = ( !group.empty() && group.front() != nullptr &&
+                                            group.front()->world() != nullptr ) ?
+                                          group.front()->world() : ( g != nullptr ? &g->runtime() : nullptr );
+    return ccb::internal::mission_split::companion_om_combat_check(
+               world, group, om_tgt, try_engage );
+}
+
+bool ccb::internal::mission_split::force_on_force( ccb::sim::WorldRuntime *const world,
+        const std::vector<npc_ptr> &defender,
+        const std::string &def_desc,
+        const std::vector< monster * > &monsters_fighting,
+        const std::string &att_desc, int advantage )
 {
     std::string adv;
     if( advantage < 0 ) {
@@ -272,8 +283,11 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
     } else if( advantage > 0 ) {
         adv = ", defender advantage";
     }
-    Character &player_character = g->runtime().player();
-    faction *yours = player_character.get_faction();
+    const ccb::sim::WorldRuntime *const rt = world != nullptr ? world :
+            ( !defender.empty() && defender.front() != nullptr ? defender.front()->world() : nullptr );
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    const Character &player_character = rt->player();
+    const faction *yours = player_character.get_faction();
     //Find out why your followers don't have your faction...
     ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::force_on_force",
@@ -298,10 +312,10 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             }
         }
 
-        defense = combat_score( remaining_def );
-        attack = combat_score( remaining_mon );
+        defense = talk_function::combat_score( remaining_def );
+        attack = talk_function::combat_score( remaining_mon );
         if( attack > defense * 3 ) {
-            attack_random( remaining_mon, remaining_def );
+            talk_function::attack_random( remaining_mon, remaining_def );
             if( defense == 0 || ( remaining_def.size() == 1 && remaining_def[0]->is_dead() ) ) {
                 //Here too...
                 ccb::sim::prompts::notify_gameplay_popup(
@@ -315,7 +329,7 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             }
             return false;
         } else if( attack * 3 < defense ) {
-            attack_random( remaining_def, remaining_mon );
+            talk_function::attack_random( remaining_def, remaining_mon );
             if( attack == 0 || ( remaining_mon.size() == 1 && remaining_mon[0]->get_hp() == 0 ) ) {
                 ccb::sim::prompts::notify_gameplay_popup(
                     "talk_function::force_on_force",
@@ -327,16 +341,29 @@ bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
             }
             return true;
         } else {
-            def_init = ccb::sim::random::range( player_character.world(),  1, 6 ) + advantage;
-            att_init = ccb::sim::random::range( player_character.world(),  1, 6 );
+            def_init = ccb::sim::random::range( rt, 1, 6 ) + advantage;
+            att_init = ccb::sim::random::range( rt, 1, 6 );
             if( def_init >= att_init ) {
-                attack_random( remaining_mon, remaining_def );
+                talk_function::attack_random( remaining_mon, remaining_def );
             }
             if( def_init <= att_init ) {
-                attack_random( remaining_def, remaining_mon );
+                talk_function::attack_random( remaining_def, remaining_mon );
             }
         }
     }
+}
+
+bool talk_function::force_on_force( const std::vector<npc_ptr> &defender,
+                                    const std::string &def_desc,
+                                    const std::vector< monster * > &monsters_fighting,
+                                    const std::string &att_desc, int advantage )
+{
+    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
+    ccb::sim::WorldRuntime *const world = ( !defender.empty() && defender.front() != nullptr &&
+                                            defender.front()->world() != nullptr ) ?
+                                          defender.front()->world() : ( g != nullptr ? &g->runtime() : nullptr );
+    return ccb::internal::mission_split::force_on_force(
+               world, defender, def_desc, monsters_fighting, att_desc, advantage );
 }
 
 void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
@@ -418,15 +445,16 @@ void talk_function::force_on_force( const std::vector<npc_ptr> &defender,
 }
 
 //Smash stuff, steal valuables, and change map marker
-std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
+std::set<item> ccb::internal::mission_split::loot_building( ccb::sim::WorldRuntime *const world,
+        const tripoint_abs_omt &site,
         const oter_str_id &looted_replacement )
 {
-    tinymap bay( &g->runtime() );
+    cata_assert( world != nullptr && world->creatures() != nullptr && world->overmaps() != nullptr );
+    tinymap bay( world );
     bay.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *bay.cast_to_map() );
-    creature_tracker &creatures = *( bay.world() != nullptr ? bay.world() :
-                                     &g->runtime() )->creatures();
+    creature_tracker &creatures = *world->creatures();
     std::set<item> return_items;
     for( const tripoint_omt_ms &p : bay.points_on_zlevel() ) {
         const ter_id &t = bay.ter( p );
@@ -507,9 +535,16 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
         }
     }
     bay.save();
-    overmapbuffer &omb = ( bay.world() != nullptr && bay.world()->overmaps() != nullptr ) ?
-                         *bay.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *world->overmaps();
     omb.ter_set( site, looted_replacement );
 
     return return_items;
+}
+
+std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
+        const oter_str_id &looted_replacement )
+{
+    // WAVE2-ROOT-HDR: mission_companion.h entry signature needs explicit WorldRuntime*
+    return ccb::internal::mission_split::loot_building(
+               g != nullptr ? &g->runtime() : nullptr, site, looted_replacement );
 }

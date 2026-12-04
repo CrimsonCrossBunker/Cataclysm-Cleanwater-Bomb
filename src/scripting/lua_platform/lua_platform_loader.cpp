@@ -435,6 +435,14 @@ void on_world_load_started()
 {
 }
 
+void on_world_ready( bool, ccb::sim::WorldRuntime *,
+                     const std::function<void()> &finish_native_load )
+{
+    if( finish_native_load ) {
+        finish_native_load();
+    }
+}
+
 void on_world_ready( bool, const std::function<void()> &finish_native_load )
 {
     if( finish_native_load ) {

@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
@@ -174,7 +175,10 @@ void npc::starting_weapon( const npc_class_id &type )
         }
 
         cata::event e = cata::event::make<event_type::character_wields_item>( getID(), weapon->typeId() );
-        ( world() != nullptr ? world() : &g->runtime() )->events()->send_with_talker( this, &weapon, e );
+        if( const ccb::sim::WorldRuntime *const rt = world();
+            rt != nullptr && rt->events() != nullptr ) {
+            rt->events()->send_with_talker( this, &weapon, e );
+        }
 
         weapon->set_owner( get_faction()->id );
     }
@@ -362,9 +366,9 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
 
 void npc::stow_item( item &it )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     bool stow_bionic_weapon = ccb::domains::character::is_using_bionic_weapon( *this )
                               && get_wielded_item().get_item() == &it;
@@ -373,8 +377,8 @@ void npc::stow_item( item &it )
         return;
     }
 
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
+    cata_assert( rt->player_view() != nullptr );
+    viewer &player_view = *rt->player_view();
     bool avatar_sees = player_view.sees( here, pos_bub( here ) );
     if( wear_item( it, false ) ) {
         // Wearing the item was successful, remove weapon and post message.
@@ -461,9 +465,9 @@ bool npc::wield( item &it )
             if( !Character::wield( extracted, retrieve_mv ) ) {
                 // can_wield passed above, so this should not happen.
                 // If it does, put the item into inventory or drop it.
-                map &here = ( world() != nullptr &&
-                              world()->active_map_context() != nullptr ) ? world()->current_map() :
-                            g->runtime().current_map();
+                const ccb::sim::WorldRuntime *const rt = world();
+                cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+                map &here = rt->current_map();
                 if( ccb::domains::character::can_stash( *this,  extracted ) ) {
                     i_add( extracted, true, nullptr, nullptr, true, false );
                 } else {
@@ -611,8 +615,9 @@ bool npc::invoke_item( item *used )
 
 bool npc::will_accept_from_player( const item &it ) const
 {
-    return will_accept_from_player( it, world() != nullptr ? world()->player() :
-                                    g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    return will_accept_from_player( it, rt->player() );
 }
 
 bool npc::will_accept_from_player( const item &it, const Character &donor ) const

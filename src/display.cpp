@@ -17,11 +17,13 @@
 #include "character.h"
 #include "creature.h"
 #include "debug.h"
+#include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 #include "effect.h"
 #include "faction.h"
 #include "game.h"
-#include "domains/game/sim_world.h"
 #include "game_constants.h"
+#include "init.h"
 #include "map.h"
 #include "mood_face.h"
 #include "move_mode.h"
@@ -145,11 +147,13 @@ void disp_bodygraph_cache::rebuild( const Character &u, const std::string &graph
 // Get remotely controlled vehicle, or vehicle character is inside of
 vehicle *display::vehicle_driven( const Character &u )
 {
-    vehicle *veh = g->remoteveh();
+    ccb::sim::WorldRuntime *const wr = u.world();
+    vehicle *veh = wr != nullptr ? ccb::domains::game::remoteveh( *wr ) : nullptr;
     if( veh == nullptr && u.body_state().in_vehicle ) {
-        const map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                          u.world()->current_map() : g->runtime().current_map();
-        veh = veh_pointer_or_null( here.veh_at( u.pos_bub() ) );
+        if( wr != nullptr && wr->active_map_context() != nullptr ) {
+            const map &here = wr->current_map();
+            veh = veh_pointer_or_null( here.veh_at( u.pos_bub() ) );
+        }
     }
     return veh;
 }
@@ -159,8 +163,10 @@ std::string display::get_temp( const Character &u )
     std::string temp;
     if( u.cache_has_item_with( json_flag_THERMOMETER ) ||
         u.has_flag( json_flag_THERMOMETER ) ) {
-        temp = print_temperature( ( *( u.world() != nullptr ? *u.world() :
-                                       g->runtime() ).weather() ).get_temperature( u.pos_bub() ) );
+        ccb::sim::WorldRuntime *const wr = u.world();
+        if( wr != nullptr && wr->weather() != nullptr ) {
+            temp = print_temperature( wr->weather()->get_temperature( u.pos_bub() ) );
+        }
     }
     if( temp.empty() ) {
         return "-";
@@ -200,7 +206,7 @@ std::string display::time_approx( const time_point &turn )
 std::string display::date_string( const time_point &now )
 {
     if( calendar::year_length() != 364_days ||
-        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        !options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                             "SHOW_MONTHS" ) ) {
         const std::string season = calendar::name_season( season_of_year( now ) );
         const int day_num = day_of_season<int>( now ) + 1;
@@ -292,11 +298,11 @@ std::string display::sundial_text_color( const Character &u, int width )
     const int sun_pos_idx = static_cast<int>( std::round( azm_sun / scale ) );
     const int moon_pos_idx = static_cast<int>( std::round( azm_moon / scale ) );
 
-    weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
-
-    // Sunlight that makes it through the weather is highlighted blue in proportion to sight_range
-    const float incident_sun_light = incident_sunlight( weather.weather_id,
-                                     calendar::now( u.world() ) );
+    ccb::sim::WorldRuntime *const wr = u.world();
+    const weather_manager *const weather_ptr = wr != nullptr ? wr->weather() : nullptr;
+    const float incident_sun_light = weather_ptr != nullptr ?
+                                     incident_sunlight( weather_ptr->weather_id,
+                                             calendar::now( wr ) ) : 0.0f;
     const int sun_highlight = u.sight_range( incident_sun_light ) * width / range_day;
     int sun_left_highlight_idx;
     int sun_right_highlight_idx;
@@ -313,8 +319,9 @@ std::string display::sundial_text_color( const Character &u, int width )
             sun_weather_highlight, width );
 
     // Same for moonlight; illumination after weather is highlighted yellow
-    const float incident_moon_light = incident_moonlight( weather.weather_id,
-                                      calendar::now( u.world() ) );
+    const float incident_moon_light = weather_ptr != nullptr ?
+                                      incident_moonlight( weather_ptr->weather_id,
+                                              calendar::now( wr ) ) : 0.0f;
     const int moon_highlight = u.sight_range( incident_moon_light ) * width / range_day;
     int moon_left_highlight_idx;
     int moon_right_highlight_idx;
@@ -341,10 +348,10 @@ std::string display::sundial_text_color( const Character &u, int width )
                 ch = "_";
                 clr = c_red;
             } else if( alt_sun >= -6_degrees && alt_sun <= 60_degrees ) {
-                ch = weather.weather_id->get_sun_symbol();
+                ch = weather_ptr != nullptr ? weather_ptr->weather_id->get_sun_symbol() : " ";
                 clr = c_yellow;
             } else if( alt_sun > 60_degrees ) {
-                ch = weather.weather_id->get_sun_symbol();
+                ch = weather_ptr != nullptr ? weather_ptr->weather_id->get_sun_symbol() : " ";
             }
         } else if( i == moon_pos_idx ) {
             ch = moon_phases[get_moon_phase( calendar::now( u.world() ) )];
@@ -356,8 +363,10 @@ std::string display::sundial_text_color( const Character &u, int width )
             clr = yellow_background( clr );
         } else if( ( i >= sun_left_idx && i <= sun_right_idx ) ||
                    ( i >= moon_left_idx && i <= moon_right_idx ) ) {
-            ch = weather.weather_id->get_symbol();
-            clr = weather.weather_id->color;
+            if( weather_ptr != nullptr ) {
+                ch = weather_ptr->weather_id->get_symbol();
+                clr = weather_ptr->weather_id->color;
+            }
         }
 
         if( clr != current_clr ) {
@@ -534,30 +543,33 @@ std::pair<std::string, nc_color> display::power_balance_text_color( const avatar
     return std::make_pair( s_pwr, c_pwr );
 }
 
-std::pair<std::string, nc_color> display::safe_mode_text_color( const bool classic_mode )
+std::pair<std::string, nc_color> display::safe_mode_text_color( const ccb::sim::WorldRuntime &rt,
+        const bool classic_mode )
 {
     // "classic" mode used by draw_limb2 and draw_health_classic are "SAFE" or (empty)
     // draw_stat_narrow and draw_stat_wide display "On" or "Off" value
+    const ccb::sim::SimWorld *const sw = rt.sim_world();
+    const options_manager *const opts = rt.options() != nullptr ? rt.options() :
+                                        DynamicDataLoader::get_instance().options();
+    const safe_mode_type safe_mode = sw != nullptr ? sw->safe_mode : SAFE_MODE_OFF;
+    const time_duration turnssincelastmon = sw != nullptr ? sw->turnssincelastmon : 0_turns;
     std::string s_text;
     if( classic_mode ) {
-        if( g->sim_world().safe_mode ||
-            options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                                               "AUTOSAFEMODE" ) ) {
+        if( safe_mode || options_manager::get_option<bool>( opts, "AUTOSAFEMODE" ) ) {
             s_text = _( "SAFE" );
         }
     } else {
-        s_text = g->sim_world().safe_mode ? _( "On" ) : _( "Off" );
+        s_text = safe_mode ? _( "On" ) : _( "Off" );
     }
 
     // By default, color is green if safe, red otherwise
-    nc_color s_color = g->sim_world().safe_mode ? c_green : c_red;
+    nc_color s_color = safe_mode ? c_green : c_red;
     // If auto-safe-mode is enabled, go to light red, yellow, and green as the turn limit approaches
-    if( g->sim_world().safe_mode == SAFE_MODE_OFF &&
-        options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
-                                           "AUTOSAFEMODE" ) ) {
-        time_duration s_return = time_duration::from_turns( options_manager::get_option<int>( (
-                g != nullptr ? g->runtime().options() : nullptr ),  "AUTOSAFEMODETURNS" ) );
-        int iPercent = g->sim_world().turnssincelastmon * 100 / s_return;
+    if( safe_mode == SAFE_MODE_OFF &&
+        options_manager::get_option<bool>( opts, "AUTOSAFEMODE" ) ) {
+        time_duration s_return = time_duration::from_turns(
+                                     options_manager::get_option<int>( opts, "AUTOSAFEMODETURNS" ) );
+        int iPercent = turnssincelastmon * 100 / s_return;
         if( iPercent >= 100 ) {
             s_color = c_green;
         } else if( iPercent >= 75 ) {
@@ -720,8 +732,8 @@ std::pair<std::string, nc_color> display::weight_text_color( const Character &u 
     const float bmi = u.get_bmi_fat();
     std::string weight_string;
     nc_color weight_color = c_light_gray;
-    if( options_manager::get_option<bool>( ( u.world() != nullptr ? u.world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "CRAZY" ) ) {
+    if( options_manager::get_option<bool>( u.world() != nullptr ? u.world()->options() :
+                                           DynamicDataLoader::get_instance().options(), "CRAZY" ) ) {
         if( bmi > character_weight_category::morbidly_obese + 10.0f ) {
             weight_string = translate_marker( "AW HELL NAH" );
             weight_color = c_red;
@@ -921,24 +933,28 @@ std::pair<std::string, nc_color> display::faction_text( const Character &u )
 {
     std::string display_name = _( "None" );
     nc_color display_color = c_white;
-    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
-                         *g->runtime().overmaps();
-    std::optional<basecamp *> bcp = omb.find_camp( u.pos_abs_omt().xy() );
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->overmaps() == nullptr ) {
+        return std::pair( display_name, display_color );
+    }
+    std::optional<basecamp *> bcp = wr->overmaps()->find_camp( u.pos_abs_omt().xy() );
     if( !bcp ) {
         return std::pair( display_name, display_color );
     }
     basecamp *actual_camp = *bcp;
     const faction_id &owner = actual_camp->get_owner();
-    if( owner->limited_area_claim && u.pos_abs_omt() != actual_camp->camp_omt_pos() ) {
+    faction *const owner_fac = wr->factions() != nullptr ? wr->factions()->get( owner ) : nullptr;
+    if( owner_fac == nullptr ||
+        ( owner_fac->limited_area_claim && u.pos_abs_omt() != actual_camp->camp_omt_pos() ) ) {
         return std::pair( display_name, display_color );
     }
-    display_name = owner->get_name();
+    display_name = owner_fac->get_name();
     // TODO: Make this magic number into a constant
-    if( owner->likes_u < -10 ) {
+    if( owner_fac->likes_u < -10 ) {
         display_color = c_red;
-    } else if( u.get_faction()->id == owner ) {
+    } else if( u.get_faction() != nullptr && u.get_faction()->id == owner ) {
         display_color = c_blue;
-    } else if( owner->likes_u > 10 ) {
+    } else if( owner_fac->likes_u > 10 ) {
         display_color = c_green;
     }
     return std::pair( display_name, display_color );
@@ -1035,12 +1051,15 @@ std::string display::vehicle_azimuth_text( const Character &u )
 
 std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Character &u )
 {
-    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                u.world()->current_map() : g->runtime().current_map();
-
     // Defaults in case no vehicle is found
     std::string vel_text;
     nc_color vel_color = c_light_gray;
+
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return std::make_pair( vel_text, vel_color );
+    }
+    map &here = wr->current_map();
 
     // Show target velocity and current velocity, with units.
     // For example:
@@ -1071,12 +1090,15 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
 
 std::pair<std::string, nc_color> display::vehicle_fuel_percent_text_color( const Character &u )
 {
-    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                u.world()->current_map() : g->runtime().current_map();
-
     // Defaults in case no vehicle is found
     std::string fuel_text;
     nc_color fuel_color = c_light_gray;
+
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return std::make_pair( fuel_text, fuel_color );
+    }
+    map &here = wr->current_map();
 
     vehicle *veh = display::vehicle_driven( u );
     if( veh ) {
@@ -1107,12 +1129,15 @@ std::pair<std::string, nc_color> display::vehicle_fuel_percent_text_color( const
 
 std::pair<std::string, nc_color> display::vehicle_battery_percent_text_color( const Character &u )
 {
-    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                u.world()->current_map() : g->runtime().current_map();
-
     // Defaults in case no vehicle is found
     std::string battery_text;
     nc_color battery_color = c_light_gray;
+
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return std::make_pair( battery_text, battery_color );
+    }
+    map &here = wr->current_map();
 
     const vehicle *veh = vehicle_driven( u );
     if( veh ) {
@@ -1298,8 +1323,11 @@ std::pair<std::string, nc_color> display::overmap_note_symbol_color( std::string
 std::string display::colorized_overmap_text( const avatar &u, const int width, const int height )
 {
     std::string overmap_text;
-    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                u.world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr || wr->overmaps() == nullptr ) {
+        return overmap_text;
+    }
+    map &here = wr->current_map();
 
     // Map is roughly centered around this point
     const tripoint_abs_omt &center_xyz = u.pos_abs_omt();
@@ -1316,7 +1344,8 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
     const int bottom = height + top - 1;
 
     oter_display_options opts( center_xyz,
-                               ccb::domains::character::overmap_modified_sight_range( u,  g->light_level( u.posz() ) ) );
+                               ccb::domains::character::overmap_modified_sight_range(
+                                   u, ccb::domains::game::light_level( *wr, u.posz() ) ) );
     opts.showhordes = true;
     if( !mission_xyz.is_invalid() ) {
         opts.mission_target = mission_xyz;
@@ -1329,8 +1358,7 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
     opts.hilite_mission = true;
 
     // Scan each row of overmap tiles
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() ) ? *here.world()->overmaps() :
-                         *g->runtime().overmaps();
+    overmapbuffer &omb = *wr->overmaps();
     for( int row = top; row <= bottom; row++ ) {
         // Scan across the width of the row
         for( int col = left; col <= right; col++ ) {
@@ -1367,7 +1395,7 @@ std::string display::current_position_text( const tripoint_abs_omt &loc,
     if( const timed_event *e = rt.timed_events()->get( timed_event_type::OVERRIDE_PLACE ) ) {
         return e->string_id;
     }
-    overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *omb = rt.overmaps();
     if( omb == nullptr ) {
         return {};
     }
@@ -1436,10 +1464,14 @@ point display::mission_arrow_offset( const avatar &you, int width, int height )
     }
 }
 
-static std::string get_compass_for_direction( const cardinal_direction dir, int max_width )
+static std::string get_compass_for_direction( const ccb::sim::WorldRuntime &rt,
+        const cardinal_direction dir, int max_width )
 {
     const int d = static_cast<int>( dir );
-    const monster_visible_info &mon_visible = g->runtime().u().get_mon_visible();
+    if( rt.primary_avatar() == nullptr ) {
+        return "";
+    }
+    const monster_visible_info &mon_visible = rt.u().get_mon_visible();
     std::vector<std::pair<std::string, nc_color>> syms;
     for( const safe_reference<Creature> &entry : mon_visible.unique_types[d] ) {
         if( !entry ) {
@@ -1472,17 +1504,23 @@ static std::string get_compass_for_direction( const cardinal_direction dir, int 
     return ret;
 }
 
-std::string display::colorized_compass_text( const cardinal_direction dir, int width )
+std::string display::colorized_compass_text( const ccb::sim::WorldRuntime &rt,
+        const cardinal_direction dir, int width )
 {
     if( dir == cardinal_direction::num_cardinal_directions ) {
         return "";
     }
-    return get_compass_for_direction( dir, width );
+    return get_compass_for_direction( rt, dir, width );
 }
 
-std::string display::colorized_compass_legend_text( int width, int max_height, int &height )
+std::string display::colorized_compass_legend_text( const ccb::sim::WorldRuntime &rt, int width,
+        int max_height, int &height )
 {
-    const monster_visible_info &mon_visible = g->runtime().u().get_mon_visible();
+    if( rt.primary_avatar() == nullptr ) {
+        height = 0;
+        return "";
+    }
+    const monster_visible_info &mon_visible = rt.u().get_mon_visible();
     std::vector<std::string> names;
     for( const auto &visible : mon_visible.unique_types ) {
         for( const safe_reference<Creature> &entry : visible ) {
@@ -1640,10 +1678,12 @@ std::string display::colorized_bodygraph_text( const Character &u, const std::st
 
 std::pair<std::string, nc_color> display::snow_depth_text_color( const Character &u )
 {
-    const map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                      u.world()->current_map() : g->runtime().current_map();
-    switch( ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() ).get_snow_cover( here,
-            u.pos_bub() ) ) {
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr || wr->weather() == nullptr ) {
+        return { std::string(), c_light_gray };
+    }
+    const map &here = wr->current_map();
+    switch( wr->weather()->get_snow_cover( here, u.pos_bub() ) ) {
         case snow_cover::light:
             return { _( "Light snow" ), c_light_cyan };
         case snow_cover::medium:
@@ -1661,7 +1701,11 @@ std::pair<std::string, nc_color> display::weather_text_color( const Character &u
     if( u.posz() < 0 ) {
         return std::make_pair( _( "Underground" ), c_light_gray );
     } else {
-        weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
+        ccb::sim::WorldRuntime *const wr = u.world();
+        if( wr == nullptr || wr->weather() == nullptr ) {
+            return std::make_pair( std::string(), c_light_gray );
+        }
+        weather_manager &weather = *wr->weather();
         std::string weather_text = weather.weather_id->name.translated();
         nc_color weather_color = weather.weather_id->color;
         return std::make_pair( weather_text, weather_color );
@@ -1670,17 +1714,39 @@ std::pair<std::string, nc_color> display::weather_text_color( const Character &u
 
 std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
 {
-    overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
-                         *g->runtime().overmaps();
-    const oter_id &cur_om_ter = omb.ter( u.pos_abs_omt() );
-    weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
+    ccb::sim::WorldRuntime *const wr = u.world();
+    if( wr == nullptr || wr->overmaps() == nullptr || wr->weather() == nullptr ) {
+        return std::make_pair( std::string(), c_light_gray );
+    }
+    const oter_id &cur_om_ter = wr->overmaps()->ter( u.pos_abs_omt() );
+    weather_manager &weather = *wr->weather();
     double windpower = get_local_windpower( weather.windspeed, cur_om_ter,
-                                            u.pos_abs(), weather.winddirection, g->is_sheltered( u.pos_bub() ) );
+                                            u.pos_abs(), weather.winddirection,
+                                            ccb::domains::game::is_sheltered( *wr, u.pos_bub() ) );
 
     // Wind descriptor followed by a directional arrow
     const std::string wind_text = get_wind_desc( windpower ) + " " + get_wind_arrow(
                                       weather.winddirection );
 
     return std::make_pair( wind_text, get_wind_color( windpower ) );
+}
+
+// STEP3-LEGACY-WRAPPER
+std::pair<std::string, nc_color> display::safe_mode_text_color( const bool classic_mode )
+{
+    return display::safe_mode_text_color( g->runtime(), classic_mode );
+}
+
+// STEP3-LEGACY-WRAPPER
+std::string display::colorized_compass_text( const cardinal_direction dir, const int width )
+{
+    return display::colorized_compass_text( g->runtime(), dir, width );
+}
+
+// STEP3-LEGACY-WRAPPER
+std::string display::colorized_compass_legend_text( const int width, const int max_height,
+        int &height )
+{
+    return display::colorized_compass_legend_text( g->runtime(), width, max_height, height );
 }
 

@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -153,7 +154,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 #include "domains/items/item_crafting_ops.h"
@@ -176,9 +177,13 @@ static void collect_camera_figures_and_env(
     std::vector<std::pair<std::string, std::string>> &description_figures_status,
     bool &need_store_weather, int &outside_tiles_num, int &total_tiles_num )
 {
+    if( here.world() == nullptr || here.world()->creatures() == nullptr ) {
+        throw std::logic_error( "collect_camera_figures_and_env requires WorldRuntime creatures" );
+    }
     const int dist = rl_dist( camera_pos, aim_point );
     const tripoint_range<tripoint_bub_ms> bounds = here.points_in_radius( aim_point, 2 );
-    creature_tracker &creatures = ( *g->runtime().creatures() );
+    creature_tracker &creatures = *here.world()->creatures();
+    Character &viewer = here.world()->player();
 
     for( const tripoint_bub_ms &current : bounds ) {
         if( !here.sees( camera_pos, current, dist + 3 ) ) {
@@ -202,7 +207,7 @@ static void collect_camera_figures_and_env(
         std::string pronoun_gender;
         Creature *creature;
         if( mon && mon->has_effect( effect_ridden ) ) {
-            guy = &( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+            guy = &here.world()->u();
             description_figures_appearance[mon->name()] = "\"" + mon->type->get_description() + "\"";
         }
         if( guy ) {
@@ -228,10 +233,12 @@ static void collect_camera_figures_and_env(
             monster_vec.push_back( mon );
         }
 
-        const std::string figure_effects = effects_description_for_creature( creature, pose, pronoun_gender );
+        const std::string figure_effects = effects_description_for_creature( here, creature, pose,
+                                           pronoun_gender );
         description_figures_appearance[figure_name] = figure_appearance;
 
-        object_names_collection obj_collection = enumerate_objects_around_point( current, 1, aim_point, 2,
+        object_names_collection obj_collection = enumerate_objects_around_point( here, viewer, current,
+                1, aim_point, 2,
                 camera_pos, min_visible_volume, true, ignored_points, vehicles_recorded );
         std::string figure_text = pose + obj_collection.figure_text;
         if( !figure_effects.empty() ) {
@@ -289,10 +296,11 @@ static void append_photo_background_and_meta(
                                               "There are %s in the background.", num_of( obj_coll.terrain ) ), obj_list );
     }
 
+    if( here.world() == nullptr || here.world()->overmaps() == nullptr ) {
+        throw std::logic_error( "append_photo_background_and_meta requires WorldRuntime overmaps" );
+    }
     tripoint_abs_omt omp( coords::project_to<coords::omt>( here.get_abs( aim_point ) ) );
-    overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
-                         ? *here.world()->overmaps()
-                         : *g->runtime().overmaps();
+    overmapbuffer &omb = *here.world()->overmaps();
     const oter_id &cur_ter = omb.ter( omp );
     om_vision_level vision = omb.seen( omp );
     std::string overmap_desc = string_format( _( "In the background you can see a %s." ),
@@ -323,9 +331,12 @@ static void append_photo_background_and_meta(
         } else {
             photo_text += _( "It is day. " );
         }
+        if( here.world()->weather() == nullptr ) {
+            throw std::logic_error( "append_photo_background_and_meta requires WorldRuntime weather" );
+        }
         photo_text += string_format( _( "The weather is %s." ),
-                                     colorize( ( *g->runtime().weather() ).weather_id->name,
-                                               ( *g->runtime().weather() ).weather_id->color ) );
+                                     colorize( here.world()->weather()->weather_id->name,
+                                               here.world()->weather()->weather_id->color ) );
     }
 
     for( const auto &figure : description_figures_appearance ) {
@@ -353,12 +364,17 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
     int outside_tiles_num = 0;
     int total_tiles_num = 0;
 
+    if( here.world() == nullptr ) {
+        throw std::logic_error( "photo_def_for_camera_point requires bound WorldRuntime" );
+    }
+    const Character &viewer = here.world()->player();
     collect_camera_figures_and_env( here, aim_point, camera_pos, min_visible_volume,
                                     monster_vec, character_vec, ignored_points, vehicles_recorded,
                                     description_figures_appearance, description_figures_status,
                                     need_store_weather, outside_tiles_num, total_tiles_num );
 
-    object_names_collection obj_coll = enumerate_objects_around_point( aim_point, 2, aim_point, 2,
+    object_names_collection obj_coll = enumerate_objects_around_point( here, viewer, aim_point, 2,
+                                       aim_point, 2,
                                        camera_pos, min_visible_volume, false, ignored_points, vehicles_recorded );
 
     const auto map_deincrement_or_erase = []( std::unordered_map<std::string, int> &obj_map,
@@ -373,11 +389,11 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
 
     std::string photo_text = _( "This is a photo of " );
     bool found_item_aim_point;
-    std::string furn_desc = colorized_feature_description_at( aim_point, found_item_aim_point, 0_ml );
-    const item item = get_top_item_at_point( aim_point, 0_ml );
-    const std::string trap_name = colorized_trap_name_at( aim_point );
-    std::string ter_name = colorized_ter_name_flags_at( aim_point, {}, {} );
-    const std::string field_desc = colorized_field_description_at( aim_point );
+    std::string furn_desc = colorized_feature_description_at( here, aim_point, found_item_aim_point, 0_ml );
+    const item item = get_top_item_at_point( here, aim_point, 0_ml );
+    const std::string trap_name = colorized_trap_name_at( here, viewer, aim_point );
+    std::string ter_name = colorized_ter_name_flags_at( here, aim_point, {}, {} );
+    const std::string field_desc = colorized_field_description_at( here, aim_point );
 
     const bool found_vehicle_aim_point = here.veh_at( aim_point ).has_value();
     const bool found_furniture_aim_point = !furn_desc.empty();
@@ -559,9 +575,8 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
         p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
         return std::nullopt;
     }
-    const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
     if( !aim_ans || aim_ans->cancelled || !aim_ans->target_coord ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -574,8 +589,10 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
     }
 
     map &here = target_map( p );
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
+    if( here.world()->creatures() == nullptr ) {
+        throw std::logic_error( "take_camera_photo requires WorldRuntime creatures" );
+    }
+    creature_tracker &creatures = *here.world()->creatures();
     tripoint_bub_ms aim_point = here.get_bub( tripoint_abs_ms(
                                     aim_ans->target_coord->x, aim_ans->target_coord->y, aim_ans->target_coord->z ) );
     bool incorrect_focus = false;
@@ -675,9 +692,8 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
         { "take_photo", _( "Take a photo" ), true },
         { "view_photos", view_label, has_photos },
     };
-    const ccb::protocol::ChoiceAnswer *const cam_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const cam_ans = ccb::sim::ChoiceSession::query_active(
+        p->world(),
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::camera", _( "What to do with camera?" ), std::move( cam_options ) ) );
     int choice = ( cam_ans && !cam_ans->cancelled && cam_ans->selected_index )

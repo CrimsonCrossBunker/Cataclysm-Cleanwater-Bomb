@@ -19,6 +19,7 @@
 #include "json_loader.h"
 #include "point.h"
 #include "type_id.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::savegame_split
 {
@@ -136,7 +137,8 @@ static bool validate_saved_item_escrow(
     const basecamp_platform_recipe_holder &destination_holder,
     const std::vector<basecamp_platform_recipe_escrow_item> &escrow,
     const std::string_view label,
-    std::string &error )
+    std::string &error,
+    ccb::sim::WorldRuntime *world )
 {
     if( escrow.empty() || escrow.size() > 256 ) {
         error = std::string( label ) + " escrow is empty or exceeds its bound";
@@ -163,6 +165,7 @@ static bool validate_saved_item_escrow(
         }
         try {
             const JsonValue parsed = json_loader::from_string( entry.serialized_item );
+            parsed.bind_world( world );
             if( !parsed.test_object() ) {
                 error = std::string( label ) +
                         " save contains a non-object Item value";
@@ -392,7 +395,8 @@ void read_basecamp_platform_task_work(
 }
 
 void validate_basecamp_platform_task_work_state(
-    const basecamp_platform_task &task, bool escrow_terminal, bool &valid )
+    const basecamp_platform_task &task, bool escrow_terminal, bool &valid,
+    ccb::sim::WorldRuntime *world )
 {
     if( valid && task.kind == basecamp_platform_resource_work_kind &&
         task.resource_work ) {
@@ -437,10 +441,11 @@ void validate_basecamp_platform_task_work_state(
                     valid = entry.stable_uid > 0 &&
                             entry.identity_generation > 0 && entry.charges > 0 &&
                             escrow_uids.insert( entry.stable_uid ).second &&
-                    [&entry, &restored, &escrow_error]() {
+                    [&entry, &restored, &escrow_error, world]() {
                         try {
                             const JsonValue parsed = json_loader::from_string(
                                                          entry.serialized_item );
+                            parsed.bind_world( world );
                             if( !parsed.test_object() ) {
                                 return false;
                             }
@@ -463,7 +468,7 @@ void validate_basecamp_platform_task_work_state(
                     valid = validate_saved_item_escrow(
                                 task.recipe_work->source_holders,
                                 task.recipe_work->destination_holder,
-                                task.recipe_escrow, "recipe_work", escrow_error );
+                                task.recipe_escrow, "recipe_work", escrow_error, world );
                 }
             }
         } else {
@@ -501,7 +506,7 @@ void validate_basecamp_platform_task_work_state(
                       validate_saved_item_escrow(
                           task.upgrade_work->source_holders,
                           task.upgrade_work->destination_holder,
-                          task.recipe_escrow, "upgrade_work", escrow_error ) );
+                          task.recipe_escrow, "upgrade_work", escrow_error, world ) );
         } else if( task.state == basecamp_platform_task_state::completed ||
                    task.state == basecamp_platform_task_state::cancelled ) {
             valid = valid && !has_escrow;

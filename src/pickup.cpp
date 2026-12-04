@@ -53,6 +53,7 @@
 #include "units.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -116,6 +117,7 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
         } );
         retvals.push_back( SPILL );
     }
+    // WAVE2-CROSS-SHARD
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
             u.world() != nullptr ? u.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
         ccb::protocol::ChoiceSpec::select_one(
@@ -134,7 +136,7 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
     return static_cast<pickup_answer>( choice );
 }
 
-bool Pickup::query_thief( const item &it )
+static bool query_thief_for_world( ccb::sim::WorldRuntime *const wr, const item &it )
 {
     const std::string stealing_prompt = string_format(
                                             _( "Picking up %s will be considered stealing from %s, continue?" ), it.display_name(),
@@ -145,14 +147,14 @@ bool Pickup::query_thief( const item &it )
         { "ALWAYS", _( "Always" ), true },
         { "NEVER", _( "Never" ), true }
     };
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
-        ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            wr, ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
     const std::string answer = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
                                ? ans->selected_id : std::string( "NO" );
     // Get faction info for item so we can set steal persist
     const faction_id owner = it.get_owner();
-    faction *owner_fac = g->sim_world().faction_manager_ptr->get( owner, false );
+    faction *owner_fac = ( wr != nullptr && wr->factions() != nullptr ) ?
+                         wr->factions()->get( owner, false ) : nullptr;
     if( answer == "YES" ) {
         if( owner_fac ) {
             owner_fac->steal_persist = std::nullopt;
@@ -178,6 +180,12 @@ bool Pickup::query_thief( const item &it )
         debugmsg( "Not a valid option [ %s ]", answer );
     }
     return false;
+}
+
+bool Pickup::query_thief( const item &it )
+{
+    // WAVE2-CROSS-SHARD
+    return query_thief_for_world( g != nullptr ? &g->runtime() : nullptr, it );
 }
 
 static bool is_bulk_load( const Pickup::pick_info &lhs, const Pickup::pick_info &rhs )
@@ -217,7 +225,12 @@ static bool check_pickup_ownership( Character &player_character, const item &new
     }
     if( thief_mode != "THIEF_STEAL" ) {
         // Default (THIEF_ASK) - check faction steal_persist
-        faction *owner_fac = g->sim_world().faction_manager_ptr->get( newit.get_owner(), false );
+        ccb::sim::WorldRuntime *const wr = player_character.world() != nullptr ?
+                                           player_character.world() :
+                                           // WAVE2-CROSS-SHARD
+                                           ( g != nullptr ? &g->runtime() : nullptr );
+        faction *owner_fac = ( wr != nullptr && wr->factions() != nullptr ) ?
+                             wr->factions()->get( newit.get_owner(), false ) : nullptr;
         if( owner_fac && owner_fac->steal_persist.has_value() ) {
             if( !*owner_fac->steal_persist ) {
                 return false; // NEVER
@@ -226,7 +239,7 @@ static bool check_pickup_ownership( Character &player_character, const item &new
         } else if( prompts == Pickup::interaction::unattended ) {
             stash_successful = false;
             return false;
-        } else if( !Pickup::query_thief( newit ) ) {
+        } else if( !query_thief_for_world( wr, newit ) ) {
             return false;
         }
     }
@@ -324,6 +337,7 @@ static bool finalize_picked_up_item( Character &player_character, map &here, ite
     const tripoint_abs_omt note_pos = player_character.pos_abs_omt();
     overmapbuffer &omb = ( player_character.world() && player_character.world()->overmaps() )
                          ? *player_character.world()->overmaps()
+                         // WAVE2-CROSS-SHARD
                          : *g->runtime().overmaps();
     if( omb.note( note_pos ) == newit.display_name() ) {
         omb.delete_note( note_pos );
@@ -340,6 +354,7 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     map &here = ( player_character.world() != nullptr &&
                   player_character.world()->active_map_context() != nullptr )
                 ? player_character.world()->current_map()
+                // WAVE2-CROSS-SHARD
                 : g->runtime().current_map();
     const character_action_guard lifetime( player_character );
     const auto context = here.get_context_reference();
@@ -468,6 +483,7 @@ bool Pickup::do_pickup( std::vector<item_location> &targets, std::vector<int> &q
                         bool autopickup,
                         bool &stash_successful, Pickup::pick_info &info )
 {
+    // STEP3-LEGACY-WRAPPER
     return do_pickup( g->runtime().player(), targets, quantities, autopickup,
                       stash_successful, info, interaction::interactive );
 }
@@ -543,16 +559,13 @@ bool Pickup::do_pickup( Character &player_character, std::vector<item_location> 
     return !problem;
 }
 
-// Auto pickup items at given location
-void Pickup::autopickup( const tripoint_bub_ms &p )
+static void autopickup_on_world( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    Character &player = g->runtime().player();
-    map &local = ( player.world() != nullptr && player.world()->active_map_context() != nullptr )
-                 ? player.world()->current_map()
-                 : g->runtime().current_map();
+    Character &player = wr.player();
+    map &local = wr.current_map();
 
     if( local.i_at( p ).empty() &&
-        !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+        !options_manager::get_option<bool>( wr.options(),
                                             "AUTO_PICKUP_ADJACENT" ) ) {
         return;
     }
@@ -564,7 +577,7 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
         here.push_back( it );
     }
     // Recursively pick up adjacent items if that option is on.
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( wr.options(),
                                            "AUTO_PICKUP_ADJACENT" ) && player.pos_bub() == p ) {
         //Autopickup adjacent
         std::array<direction, 8> adjacentDir = {
@@ -576,11 +589,11 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
 
             tripoint_rel_ms apos = tripoint_rel_ms( point_rel_ms( displace_XY( elem ) ), 0 );
 
-            autopickup( p + apos );
+            autopickup_on_world( wr, p + apos );
         }
     }
     // Bail out if this square cannot be auto-picked-up
-    if( g->check_zone( zone_type_NO_AUTO_PICKUP, tripoint_bub_ms( p ) ) ||
+    if( ccb::domains::game::check_zone( wr, zone_type_NO_AUTO_PICKUP, tripoint_bub_ms( p ) ) ||
         local.has_flag( ter_furn_flag::TFLAG_SEALED, p ) ) {
         return;
     }
@@ -609,6 +622,16 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
 
     // Auto pickup will need to auto resume since there can be several of them on the stack.
     player.mind().activity.auto_resume = true;
+}
+
+// Auto pickup items at given location
+void Pickup::autopickup( const tripoint_bub_ms &p )
+{
+    // WAVE2-CROSS-SHARD
+    if( g == nullptr ) {
+        return;
+    }
+    autopickup_on_world( g->runtime(), p );
 }
 
 int Pickup::cost_to_move_item( const Character &who, const item &it )
@@ -663,7 +686,10 @@ void Pickup::pick_info::deserialize( const JsonObject &jsobj )
 
 void Pickup::pick_info::set_src( const item_location &src_ )
 {
-    const map &here = g->runtime().current_map(); // TODO: Change src_pos to absolute?
+    const map &here = ( src_.world() != nullptr && src_.world()->active_map_context() != nullptr )
+                      ? src_.world()->current_map()
+                      // WAVE2-CROSS-SHARD
+                      : g->runtime().current_map(); // TODO: Change src_pos to absolute?
     // item_location of source may become invalid after the item is moved, so save the information separately.
     src_pos = src_.pos_bub( here );
     src_container = src_.parent_item();

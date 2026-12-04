@@ -41,7 +41,6 @@
 
 enum class veh_spawn_status : int;
 
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/vehicles/vehicles_internal.h"
 namespace cata::lua_platform::vehicles_detail
@@ -58,13 +57,18 @@ sol::table is_player_controlling_vehicle(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const map &here = ( entry->world() != nullptr &&
-                        entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                      g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ||
+        rt->primary_avatar() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    const map &here = rt->current_map();
     return make_game_value_result(
                state, sol::make_object(
-                   state, entry->player_in_control( here,
-                           ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ) ) ) );
+                   state, entry->player_in_control( here, rt->u() ) ) );
 }
 
 vehicle_spawn_options read_vehicle_spawn_options(
@@ -118,7 +122,14 @@ sol::table spawn_vehicle(
 {
     require_vehicle_prototype_id( prototype, "services.vehicles.spawn" );
     const vehicle_spawn_options options = read_vehicle_spawn_options( requested );
-    map &here = g->runtime().current_map();
+    sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position, "services.vehicles.spawn" );
     vehicle *created = here.add_vehicle(
@@ -127,7 +138,6 @@ sol::table spawn_vehicle(
                            options.fuel_percent,
                            static_cast<veh_spawn_status>( options.status ),
                            options.merge_wrecks, true );
-    sol::state_view state( lua );
     if( created == nullptr ) {
         return make_game_error_result(
                    state, { "blocked", "The vehicle could not be placed at the requested position" } );
@@ -139,7 +149,7 @@ sol::table spawn_vehicle(
     sol::table value = state.create_table();
     value["handle"] = make_vehicle_handle(
                           *created, runtime_generation, world_generation );
-    value["vehicle"] = snapshot_live_vehicle( state, here, *created );
+    value["vehicle"] = snapshot_live_vehicle( state, rt, here, *created );
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
 }
@@ -165,9 +175,14 @@ sol::table destroy_live_vehicle(
     value["position"] = script_tripoint_coord::from_native(
                             coords::origin::abs, coords::scale::map_square,
                             entry->pos_abs().raw() );
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     retire_vehicle_handle_identity( *entry );
     here.destroy_vehicle( entry );
     value["destroyed"] = true;
@@ -232,12 +247,16 @@ sol::table vehicle_has_part_flag(
                    state, entry->has_part( flag, enabled ) ) );
 }
 
-void mark_vehicle_for_service( vehicle &target, const double repair_multiplier,
+void mark_vehicle_for_service( ccb::sim::WorldRuntime *world,
+                               vehicle &target, const double repair_multiplier,
                                const double install_multiplier )
 {
-    for( wrapped_vehicle &wrapped : g->runtime().current_map().get_vehicles() ) {
-        if( wrapped.v != nullptr ) {
-            wrapped.v->remove_value( vehicle_service_target );
+    ccb::sim::WorldRuntime *const rt = target.world() != nullptr ? target.world() : world;
+    if( rt != nullptr && rt->active_map_context() != nullptr ) {
+        for( wrapped_vehicle &wrapped : rt->current_map().get_vehicles() ) {
+            if( wrapped.v != nullptr ) {
+                wrapped.v->remove_value( vehicle_service_target );
+            }
         }
     }
     target.set_value( vehicle_service_target, "yes" );
@@ -311,7 +330,8 @@ sol::table quote_full_repair(
     if( target == nullptr || mechanic == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    mark_vehicle_for_service( *target, repair_multiplier, 1.0 );
+    mark_vehicle_for_service(
+        runtime_generation.world_runtime(), *target, repair_multiplier, 1.0 );
     mechanic->set_value( vehicle_repair_multiplier, repair_multiplier );
     talk_function::quote_vehicle_full_repair( *mechanic );
     return make_game_value_result(
@@ -375,7 +395,8 @@ sol::table open_part_service(
     if( target == nullptr || mechanic == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    mark_vehicle_for_service( *target, repair_multiplier, install_multiplier );
+    mark_vehicle_for_service(
+        runtime_generation.world_runtime(), *target, repair_multiplier, install_multiplier );
     mechanic->set_value( vehicle_repair_multiplier, repair_multiplier );
     mechanic->set_value( vehicle_install_multiplier, install_multiplier );
     talk_function::select_vehicle_part_service( *mechanic );
@@ -391,7 +412,7 @@ sol::table list_loaded_vehicles(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation )
 {
-    tripoint_abs_ms center_abs = g->runtime().u().pos_abs();
+    std::optional<tripoint_abs_ms> requested_center;
     std::optional<int> radius;
     std::optional<int> z_min;
     std::optional<int> z_max;
@@ -408,7 +429,7 @@ sol::table list_loaded_vehicles(
                 throw std::invalid_argument(
                     "services.vehicles.loaded center must be an absolute map-square Tripoint" );
             }
-            center_abs = tripoint_abs_ms( coord.to_native() );
+            requested_center = tripoint_abs_ms( coord.to_native() );
         }
         if( const auto r = requested->get<sol::optional<int>>( "radius" ) ) {
             if( *r < 0 ) {
@@ -424,9 +445,18 @@ sol::table list_loaded_vehicles(
         }
     }
     sol::state_view state( lua );
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ||
+        ( !requested_center && rt->primary_avatar() == nullptr ) ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    const tripoint_abs_ms center_abs =
+        requested_center ? *requested_center : rt->u().pos_abs();
     sol::table items = state.create_table();
     std::size_t count = 0;
-    for( wrapped_vehicle &elem : g->runtime().current_map().get_vehicles() ) {
+    for( wrapped_vehicle &elem : rt->current_map().get_vehicles() ) {
         if( elem.v == nullptr ) {
             continue;
         }

@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 #include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
@@ -73,6 +74,7 @@
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
 #include "north_america.h"
+#include "npc.h"
 #include "npctrade.h"
 #include "omdata.h"
 #include "overmapbuffer.h"
@@ -317,7 +319,7 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
 void game::climb_down( const tripoint_bub_ms &examp )
 {
     map &here = runtime().current_map();
-    if( cata_mp::client_query_vertical_move( -1, here.get_abs( examp ) ) ) {
+    if( cata_mp::client_query_vertical_move( runtime(), -1, here.get_abs( examp ) ) ) {
         return;
     }
     if( const auto choice = query_climb_down( sim_world().u, here, examp ) ) {
@@ -717,15 +719,23 @@ namespace ccb::internal::game_split
 
 bool slip_down( Character &who, const bool climbing_up, const climbing_aid_id &aid )
 {
-    return g->slip_down( who, climbing_up ? game::climb_maneuver::up : game::climb_maneuver::down,
-                         aid );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        return ccb::domains::game::slip_down(
+                   *world, who, climbing_up ? game_climb_maneuver::up : game_climb_maneuver::down, aid );
+    }
+    return false;
 }
 
 std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &here, const int z_after,
         bool &rope_ladder, const bool peeking, const tripoint_bub_ms &pos,
         const vertical_move_choices *const choices )
 {
-    return g->find_or_make_stairs( who, here, z_after, rope_ladder, peeking, pos, choices );
+    ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : here.world();
+    if( world != nullptr ) {
+        return ccb::domains::game::find_or_make_stairs(
+                   *world, who, here, z_after, rope_ladder, peeking, pos, choices );
+    }
+    return std::nullopt;
 }
 
 void draw_sprint_trail_anim( const tripoint_bub_ms &oldpos, const char *const anim_id,
@@ -750,12 +760,16 @@ void draw_hit_mon( const tripoint_bub_ms &dest_loc, const monster &critter, cons
 
 void open_npc_menu( npc &np )
 {
-    g->npc_menu( np );
+    if( ccb::sim::WorldRuntime *const world = np.world() ) {
+        ccb::domains::game::npc_menu( *world, np );
+    }
 }
 
 void moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_loc )
 {
-    g->moving_vehicle_dismount( who, dest_loc );
+    if( ccb::sim::WorldRuntime *const world = who.world() ) {
+        ccb::domains::game::moving_vehicle_dismount( *world, who, dest_loc );
+    }
 }
 
 } // namespace ccb::internal::game_split

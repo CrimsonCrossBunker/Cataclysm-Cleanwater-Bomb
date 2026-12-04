@@ -64,7 +64,7 @@ class zone_activity_actor : public activity_actor
 
         std::unique_ptr<activity_actor> clone() const override = 0;
 
-        void update_vehicle_zone_cache();
+        void update_vehicle_zone_cache( map &here );
 
         // called when a run of DO passes stops making progress, before the stage
         // resets. base does nothing; overriders release what the stage held

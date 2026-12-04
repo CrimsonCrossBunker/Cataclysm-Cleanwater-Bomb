@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "rng.h"
 
@@ -156,9 +157,8 @@ void overmap::move_hordes()
                  squares_closer_to( mon->first, mon->second.destination ) ) {
                 // Just filter out cross-level candidates for now.
                 if( candidate.z() == mon->first.z() &&
-                    ( ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                      world()->overmaps()->passable( candidate ) :
-                      g->runtime().overmaps()->passable( candidate ) ) ) {
+                    world() != nullptr && world()->overmaps() != nullptr &&
+                    world()->overmaps()->passable( candidate ) ) {
                     viable_candidates.push_back( candidate );
                 }
             }
@@ -175,16 +175,18 @@ void overmap::move_hordes()
             }
             // squares_closer_to already orders candidates by how close to the main line they are.
             // For now just pick the first non-blocked square, later we could fuzz/stumble.
-            const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                              world()->current_map() : g->runtime().current_map();
-            if( here.inbounds( viable_candidates.front() ) ) {
+            const map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                                    &world()->current_map() : nullptr;
+            if( here != nullptr && here->inbounds( viable_candidates.front() ) ) {
                 monster *placed_monster = nullptr;
                 if( mon->second.monster_data ) {
-                    placed_monster = g->place_critter_around( make_shared_fast<monster>( *mon->second.monster_data ),
-                        here.get_bub( viable_candidates.front() ), 1 );
+                    placed_monster = ccb::domains::game::place_critter_around( *world(),
+                                     make_shared_fast<monster>( *mon->second.monster_data ),
+                                     here->get_bub( viable_candidates.front() ), 1 );
                 } else {
-                    placed_monster = g->place_critter_around( mon->second.type_id->id,
-                        here.get_bub( viable_candidates.front() ), 1 );
+                    placed_monster = ccb::domains::game::place_critter_around( *world(),
+                                     mon->second.type_id->id,
+                                     here->get_bub( viable_candidates.front() ), 1 );
                 }
                 if( placed_monster == nullptr ) {
                     // If the tile is occupied it can't enter, just don't move for now.
@@ -207,15 +209,14 @@ void overmap::move_hordes()
             migrating_hordes.insert( std::move( monster_node ) );
         }
     }
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    while( !migrating_hordes.empty() ) {
+    overmapbuffer *const omb = world() != nullptr ? world()->overmaps() : nullptr;
+    while( omb != nullptr && !migrating_hordes.empty() ) {
         auto monster_node = migrating_hordes.extract( migrating_hordes.begin() );
         point_abs_om dest_omp;
         tripoint_om_sm dest_sm;
         std::tie( dest_omp, dest_sm ) = project_remain<coords::om>( project_to<coords::sm>
             ( monster_node.key() ) );
-        overmap *dest_om = omb.get_existing( dest_omp );
+        overmap *dest_om = omb->get_existing( dest_omp );
         if( dest_om == nullptr ) {
             debugmsg( "A horde entity tried to wander into a non-existent overmap." );
             continue;
@@ -244,9 +245,9 @@ void overmap::move_nemesis()
             it = zg.erase( it );
             continue;
         }
-        const avatar &u = world() != nullptr ? world()->u() : g->runtime().u();
+        const avatar *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
         if( mg.nemesis_mission_id < 0 &&
-            !u.has_trait( trait_id( "HAS_NEMESIS" ) ) ) {
+            ( u == nullptr || !u->has_trait( trait_id( "HAS_NEMESIS" ) ) ) ) {
             ++it;
             continue;
         }
@@ -269,8 +270,9 @@ void overmap::move_nemesis()
         }
 
         //update the nemesis coordinates in abs_sm for movement across overmaps
-        if( ccb::sim::random::chance( u.world(),  movement_chance ) &&
-            ccb::sim::random::range( u.world(),  0, 200 ) < mg.avg_speed() ) {
+        if( ccb::sim::random::chance( u != nullptr ? u->world() : world(),  movement_chance ) &&
+            ccb::sim::random::range( u != nullptr ? u->world() : world(),  0,
+                                     200 ) < mg.avg_speed() ) {
             if( mg.abs_pos.x() > mg.nemesis_target.x() ) {
                 mg.abs_pos.x()--;
             }

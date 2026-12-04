@@ -12,6 +12,7 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
+#include "init.h"
 #include "item.h"
 #include "options.h"
 #include "recipe.h"
@@ -19,7 +20,6 @@
 #include "domains/items/item_thermal_ops.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const skill_id skill_archery( "archery" );
 static const skill_id skill_bashing( "bashing" );
 static const skill_id skill_computer( "computer" );
@@ -444,8 +444,8 @@ void SkillLevel::train( int amount, float catchup_modifier, float knowledge_modi
         knowledge_amount = 0;
     }
 
-    const double scaling = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
-        nullptr ),  "SKILL_TRAINING_SPEED" );
+    const double scaling = options_manager::get_option<float>(
+                               DynamicDataLoader::get_instance().options(), "SKILL_TRAINING_SPEED" );
     if( scaling > 0.0 ) {
         catchup_amount *= scaling;
         knowledge_amount *= scaling;
@@ -485,8 +485,8 @@ void SkillLevel::knowledge_train( int amount, int npc_knowledge )
     float level_mult = 2.0f / ( level_gap + 1.0f );
     amount *= level_mult;
 
-    const double scaling = options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() :
-        nullptr ),  "SKILL_TRAINING_SPEED" );
+    const double scaling = options_manager::get_option<float>(
+                               DynamicDataLoader::get_instance().options(), "SKILL_TRAINING_SPEED" );
     if( scaling > 0.0 ) {
         amount = std::ceil( amount * scaling );
     }
@@ -570,7 +570,7 @@ void SkillLevel::readBook( int minimumGain, int maximumGain, const time_point &n
 
 bool SkillLevel::can_train() const
 {
-    return options_manager::get_option<float>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    return options_manager::get_option<float>( DynamicDataLoader::get_instance().options(),
             "SKILL_TRAINING_SPEED" ) > 0.0;
 }
 

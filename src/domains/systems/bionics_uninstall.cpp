@@ -44,7 +44,6 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "creature.h"
 #include "damage.h"
@@ -195,9 +194,9 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
 void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  monster &installer, Character &patient, int difficulty,
         int success, float adjusted_skill )
 {
-    const map &here = ( char_self.world() != nullptr &&
-                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                      g->runtime().current_map();
+    const map *const here = ( char_self.world() != nullptr &&
+                              char_self.world()->active_map_context() != nullptr ) ?
+                            &char_self.world()->current_map() : nullptr;
 
     // "success" should be passed in as a negative integer representing how far off we
     // were for a successful removal.  We use this to determine consequences for failing.
@@ -211,10 +210,10 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
         adjusted_skill ) );
     const int fail_type = std::min( 5, failure_level );
 
-    bool u_see = char_self.sees( here, patient );
+    bool u_see = here != nullptr && char_self.sees( *here, patient );
 
     if( u_see ||
-        &patient == &( patient.world() != nullptr ? patient.world()->u() : g->runtime().u() ) ) {
+        ( patient.world() != nullptr && &patient == patient.world()->primary_avatar() ) ) {
         if( fail_type <= 0 ) {
             ccb::sim::messages::push( char_self.world(),  m_neutral,
                                       _( "The removal fails without incident." ) );
@@ -305,8 +304,9 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
         }
     }
 
-    Character &player_character = char_self.world() != nullptr ? char_self.world()->player() :
-                                  g->runtime().player();
+    const Character &player_character =
+        ( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr ) ?
+        static_cast<const Character &>( *char_self.world()->primary_avatar() ) : char_self;
 
     const auto notify_uninstall_popup = [&player_character]( const char *source,
     const std::string & msg ) {
@@ -484,10 +484,9 @@ void drop_uninstalled_cbm_item( const Character &char_self, const bionic_id &bio
     cbm.set_flag( flag_NO_STERILE );
     cbm.set_flag( flag_NO_PACKED );
     ccb::domains::items::set_fault( cbm, fault_bionic_salvaged, false, nullptr, true );
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
-    here.add_item( char_self.pos_bub(), cbm );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        char_self.world()->current_map().add_item( char_self.pos_bub(), cbm );
+    }
 }
 
 bool remove_dependent_bionics_on_uninstall( Character &char_self,
@@ -523,9 +522,9 @@ bool remove_dependent_bionics_on_uninstall( Character &char_self,
         }
         ccb::sim::messages::push( char_self.world(),  m_neutral, _( "%s removed with %s." ),
                  dependent_id->name.translated(), bio_id->name.translated() );
-        ( *( char_self.world() != nullptr &&
-             char_self.world()->events() != nullptr ? char_self.world()->events() :
-             g->runtime().events() ) ).send<event_type::removes_cbm>( char_self.getID(), dependent_id );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::removes_cbm>( char_self.getID(), dependent_id );
+        }
         if( !character_reference ) {
             return false;
         }
@@ -566,9 +565,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
     }
 
     if( success > 0 ) {
-        ( *( char_self.world() != nullptr &&
-             char_self.world()->events() != nullptr ? char_self.world()->events() :
-             g->runtime().events() ) ).send<event_type::removes_cbm>( char_self.getID(), bio_id );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::removes_cbm>( char_self.getID(), bio_id );
+        }
         if( !character_reference ) {
             return;
         }
@@ -608,9 +607,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         }
         drop_uninstalled_cbm_item( char_self, bio_id, bio_source_item );
     } else {
-        ( *( char_self.world() != nullptr &&
-             char_self.world()->events() != nullptr ? char_self.world()->events() :
-             g->runtime().events() ) ).send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
+        if( char_self.world() != nullptr && char_self.world()->events() != nullptr ) {
+            char_self.world()->events()->send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
+        }
         if( !character_reference ) {
             return;
         }
@@ -619,10 +618,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
                                      static_cast<float>( 10.0 ) );
         ccb::domains::character::bionics_uninstall_failure( char_self, difficulty, success, adjusted_skill );
     }
-    if( character_reference ) {
-        map &here = ( char_self.world() != nullptr &&
-                      char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                    g->runtime().current_map();
+    if( character_reference && char_self.world() != nullptr &&
+        char_self.world()->active_map_context() != nullptr ) {
+        map &here = char_self.world()->current_map();
         here.invalidate_map_cache( here.get_abs_sub().z() );
     }
 }
@@ -630,9 +628,10 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
 bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio, monster &installer, Character &patient,
                                   float adjusted_skill )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return false;
+    }
+    map &here = char_self.world()->current_map();
 
     if( installer.ammo[itype_anesthetic] <= 0 ) {
         add_msg_if_player_sees( installer, _( "The %s's anesthesia kit looks empty." ), installer.name() );
@@ -642,7 +641,8 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
     item bionic_to_uninstall = item( bio.info().itype(), calendar::turn_zero );
     const itype *itemtype = bionic_to_uninstall.type;
     int difficulty = itemtype->bionic->difficulty;
-    int chance_of_success = bionic_manip_cos( adjusted_skill, difficulty + 2 );
+    int chance_of_success = ccb::internal::bionics_split::bionic_manip_cos(
+                                char_self, adjusted_skill, difficulty + 2 );
     int success = chance_of_success - ccb::sim::random::range( char_self.world(),  1, 100 );
 
     const time_duration duration = difficulty * 20_minutes;
@@ -653,7 +653,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
 
     patient.add_msg_if_player( m_bad,
                                _( "You feel a tiny pricking sensation in your right arm, and lose all sensation before abruptly blacking out." ) );
-    if( &patient != &( patient.world() != nullptr ? patient.world()->u() : g->runtime().u() ) ) {
+    if( patient.world() == nullptr || &patient != patient.world()->primary_avatar() ) {
         add_msg_if_player_sees( installer, m_bad,
                                 _( "The %1$s gently inserts a syringe into %2$s's arm and starts injecting something while holding them down." ),
                                 installer.name(), patient.disp_name() );

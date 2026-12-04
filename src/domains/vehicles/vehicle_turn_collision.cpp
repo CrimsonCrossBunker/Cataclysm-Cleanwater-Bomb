@@ -157,8 +157,10 @@ Character *ccb::domains::vehicles::autopilot::get_follow_target( const vehicle &
     if( !veh_self.is_following ) {
         return nullptr;
     }
-    Character *who = veh_self.following_character ? g->critter_by_id<Character>( *veh_self.following_character ) :
-                     &( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
+    Character *who = ( veh_self.world() != nullptr && veh_self.world()->creatures() != nullptr &&
+                       veh_self.following_character ) ?
+                     veh_self.world()->creatures()->critter_by_id<Character>( *veh_self.following_character ) :
+                     ( veh_self.world() != nullptr ? veh_self.world()->primary_avatar() : nullptr );
     return who && !who->is_dead_state() ? who : nullptr;
 }
 
@@ -206,8 +208,10 @@ void ccb::domains::vehicles::autopilot::autopilot_patrol( vehicle &veh_self,  ma
                 veh_self.autodrive_local_target, false );
         return;
     }
-    zone_manager &mgr = ( *( veh_self.world() != nullptr &&
-                             veh_self.world()->zones() != nullptr ? veh_self.world()->zones() : g->runtime().zones() ) );
+    if( veh_self.world() == nullptr || veh_self.world()->zones() == nullptr ) {
+        return;
+    }
+    zone_manager &mgr = *veh_self.world()->zones();
     const auto &zone_src_set =
         mgr.get_near( zone_type_VEHICLE_PATROL, veh_self.pos_abs(), MAX_VIEW_DISTANCE, nullptr, veh_self.patrol_faction );
     if( zone_src_set.empty() ) {
@@ -348,9 +352,7 @@ bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  
     // Check the tileray in the direction we need to head towards.
     std::set<point_abs_ms> points_to_check = ccb::domains::vehicles::autopilot::immediate_path( veh_self,  &here, angle );
     bool stop = false;
-    creature_tracker &creatures = ( *( veh_self.world() != nullptr &&
-                                       veh_self.world()->creatures() != nullptr ? veh_self.world()->creatures() :
-                                       g->runtime().creatures() ) );
+    creature_tracker *const creatures = veh_self.world() != nullptr ? veh_self.world()->creatures() : nullptr;
     for( const point_abs_ms &pt_elem : points_to_check ) {
         point_bub_ms elem = here.get_bub( pt_elem );
         if( stop ) {
@@ -363,7 +365,7 @@ bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  
             break;
         }
         bool its_a_pet = false;
-        if( Creature *creature = creatures.creature_at( {elem, veh_self.sm_pos.z()} ) ) {
+        if( Creature *creature = creatures != nullptr ? creatures->creature_at( {elem, veh_self.sm_pos.z()} ) : nullptr ) {
             if( creature->is_swap_character_priority() ) {
                 if( creature == followed || ( creature->is_boarded_in_vehicle() && ovp && &ovp->vehicle() == &veh_self ) ) {
                     continue;

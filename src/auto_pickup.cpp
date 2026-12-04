@@ -24,6 +24,7 @@
 #include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "init.h"
 #include "item.h"
 #include "item_factory.h"
 #include "item_location.h"
@@ -67,15 +68,16 @@ auto_pickup::player_settings &get_auto_pickup()
  * @param pickup_item item to check.
  * @return `true` if given item's weight and volume is within auto pickup user configured limits.
  */
-static bool within_autopickup_limits( const item *pickup_item )
+static bool within_autopickup_limits( const item *pickup_item, const options_manager *const opts )
 {
     bool valid_item = !pickup_item->has_any_flag( cata::flat_set<flag_id> { flag_ZERO_WEIGHT, flag_NO_DROP } );
 
-    const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
-    const int weight_limit = opts != nullptr ?
-                             opts->get_option( "AUTO_PICKUP_WEIGHT_LIMIT" ).value_as<int>() : 0;
-    const int volume_limit = opts != nullptr ?
-                             opts->get_option( "AUTO_PICKUP_VOLUME_LIMIT" ).value_as<int>() : 0;
+    const options_manager *const effective_opts = opts != nullptr ? opts :
+            DynamicDataLoader::get_instance().options();
+    const int weight_limit = effective_opts != nullptr ?
+                             effective_opts->get_option( "AUTO_PICKUP_WEIGHT_LIMIT" ).value_as<int>() : 0;
+    const int volume_limit = effective_opts != nullptr ?
+                             effective_opts->get_option( "AUTO_PICKUP_VOLUME_LIMIT" ).value_as<int>() : 0;
 
     bool valid_volume = pickup_item->volume() <= volume_limit * 50_ml;
     bool valid_weight = pickup_item->weight() <= weight_limit * 50_gram;
@@ -99,10 +101,9 @@ static rule_state get_autopickup_rule( const item *pickup_item )
  * @param from container to drop items from.
  * @param where location on the map to drop items to.
  */
-static void empty_autopickup_target( item *what, tripoint_bub_ms where )
+static void empty_autopickup_target( map &here, item *what, tripoint_bub_ms where )
 {
     bool is_rigid = ccb::domains::items::all_pockets_rigid( *(what) );
-    map &here = g->runtime().current_map();
     for( item *entry : what->all_items_top() ) {
         const rule_state ap_rule = get_autopickup_rule( entry );
         // rigid containers want to keep as much items as possible so drop only blacklisted items
@@ -114,39 +115,8 @@ static void empty_autopickup_target( item *what, tripoint_bub_ms where )
     }
 }
 
-/**
- * Iterate through every item inside the container to find items that match auto pickup rules.
- * In most cases whitelisted items will be included and blacklisted one will be excluded however
- * there are special cases. Below is an overview of selection rules for container auto pickup.
- *
- * Containers and items will **never** be picked up when:
- *
- * - they are owned by player and `AUTO_PICKUP_OWNED` game option is disabled.
- * - they exceed volume or weight user auto pickup limitations.
- * - they are blacklisted in auto pickup rules.
- *
- * Containers will **always** be picked up when:
- *
- * - the container is sealed.
- * - there is any liquids stored in container pockets.
- * - all items inside the container are marked for pickup.
- *
- * Containers will **never** be picked up when:
- *
- * - only batteries were selected and the container is battery powered.
- * - the container is a non-whitelisted corpse.
- *
- * Items will **NOT** be picked up when:
- *
- * - the parent container is non-rigid and the item is not whitelisted.
- *
- * @param from item to search for items to auto pickup from.
- * @return sequence of items to auto pickup from given container.
- */
-static std::vector<item_location> get_autopickup_items( item_location &from )
+static std::vector<item_location> get_autopickup_items( map &here, item_location &from )
 {
-    map &here = g->runtime().current_map();
-
     item *container_item = from.get_item();
     // items sealed in containers should never be unsealed by auto pickup
     bool force_pick_container = ccb::domains::items::any_pockets_sealed( *(container_item) );
@@ -155,10 +125,9 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
     std::vector<item_location> result;
     // do not auto pickup owned containers or items
     const options_manager *const opts = here.world() != nullptr ? here.world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr );
+                                        DynamicDataLoader::get_instance().options();
     if( ( opts == nullptr || !opts->get_option( "AUTO_PICKUP_OWNED" ).value_as<bool>() ) &&
-        container_item->is_owned_by( here.world() != nullptr ? here.world()->player() :
-                                     g->runtime().player() ) ) {
+        here.world() != nullptr && container_item->is_owned_by( here.world()->player() ) ) {
         return result;
     }
     std::list<item *> contents = container_item->all_items_top();
@@ -173,7 +142,7 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
             pick_all_items = false;
             continue;
         }
-        if( !within_autopickup_limits( item_entry ) ) {
+        if( !within_autopickup_limits( item_entry, opts ) ) {
             pick_all_items = false;
             continue;
         }
@@ -183,7 +152,7 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
             if( !force_pick_container ) {
                 if( item_entry->is_container() ) {
                     // whitelisted containers should exclude contained blacklisted items
-                    empty_autopickup_target( item_entry, from.pos_bub( here ) );
+                    empty_autopickup_target( here, item_entry, from.pos_bub( here ) );
                 } else if( item_entry->made_of_from_type( phase_id::LIQUID ) ) {
                     // liquid items should never be picked up without container
                     force_pick_container = true;
@@ -196,7 +165,7 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
                    !ccb::domains::items::is_container_empty( *(item_entry) ) ) {
             // get pickup list from nested item container
             item_location location = item_location( from, item_entry );
-            std::vector<item_location> result_nested = get_autopickup_items( location );
+            std::vector<item_location> result_nested = get_autopickup_items( here, location );
 
             // container with content was NOT marked for pickup
             if( result_nested.size() != 1 || result_nested[0] != location ) {
@@ -232,7 +201,7 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
         bool batteries_from_tool = powered_container && all_batteries;
         // make sure container is allowed to be picked up
         // when picking up batteries from powered containers don't pick container
-        if( within_autopickup_limits( container_item ) && !batteries_from_tool ) {
+        if( within_autopickup_limits( container_item, opts ) && !batteries_from_tool ) {
             result.clear();
             result.push_back( from );
         } else if( force_pick_container ) {
@@ -243,21 +212,15 @@ static std::vector<item_location> get_autopickup_items( item_location &from )
     return result;
 }
 
-/**
- * Select which items on the map tile should be auto-picked up.
- * The return value represents locations of the selected items on the map.
- *
- * @param from stack of item entries on a map tile.
- * @param location where the stack of items is located on the map.
- * @return sequence of selected items on the map.
- */
-drop_locations auto_pickup::select_items(
-    const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
+static drop_locations select_items_on_map(
+    map &here, const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
 {
     bool picking_up_itype_id = true;
     itype_id picking_up_last_itype_id = itype_id::NULL_ID();
     drop_locations result;
-    const map_cursor map_location = map_cursor( location );
+    const map_cursor map_location = map_cursor( here, location );
+    const options_manager *const opts = here.world() != nullptr ? here.world()->options() :
+                                        DynamicDataLoader::get_instance().options();
 
     // iterate over all item stacks found in location
     for( const item_stack::iterator &stack : from ) {
@@ -272,9 +235,8 @@ drop_locations auto_pickup::select_items(
         }
 
         // do not auto pickup owned containers or items
-        const options_manager *const opts = g != nullptr ? g->runtime().options() : nullptr;
         if( ( opts == nullptr || !opts->get_option( "AUTO_PICKUP_OWNED" ).value_as<bool>() ) &&
-            item_entry->is_owned_by( g->runtime().player() ) ) {
+            here.world() != nullptr && item_entry->is_owned_by( here.world()->player() ) ) {
             continue;
         }
         // do not auto pickup spilt liquids
@@ -292,10 +254,10 @@ drop_locations auto_pickup::select_items(
         // before checking contents check if item is on pickup list
         if( pickup_state == rule_state::WHITELISTED ) {
             if( item_entry->is_container() ) {
-                empty_autopickup_target( item_entry, location );
+                empty_autopickup_target( here, item_entry, location );
             }
             // skip if the container is still above the limit after emptying it
-            if( !within_autopickup_limits( item_entry ) ) {
+            if( !within_autopickup_limits( item_entry, opts ) ) {
                 continue;
             }
             int it_count = 0; // TODO: factor in auto pickup max_quantity here
@@ -305,13 +267,20 @@ drop_locations auto_pickup::select_items(
         } else if( is_container || ccb::domains::items::ammo_capacity( *(item_entry),  ammo_battery ) ) {
             picking_up_itype_id = true; // Always check containers or tools with batteries
             item_location container_location = item_location( map_location, item_entry );
-            for( const item_location &add_item : get_autopickup_items( container_location ) ) {
+            for( const item_location &add_item : get_autopickup_items( here, container_location ) ) {
                 int it_count = 0; // TODO: factor in auto pickup max_quantity here
                 result.emplace_back( std::make_pair( add_item, it_count ) );
             }
         }
     }
     return result;
+}
+
+drop_locations auto_pickup::select_items(
+    const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
+{
+    // WAVE2-CROSS-SHARD
+    return select_items_on_map( g->runtime().current_map(), from, location );
 }
 
 void rule::test_pattern() const

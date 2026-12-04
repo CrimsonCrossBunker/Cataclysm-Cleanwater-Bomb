@@ -12,6 +12,7 @@
 
 #include "options.h"
 #include "game.h"
+#include "init.h"
 using namespace ccb::internal::item_sub_split;
 
 static const item_category_id item_category_container( "container" );
@@ -21,8 +22,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
                                       const iteminfo_query *parts, int batch,
                                       bool /* debug */ )
 {
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
-    if( options_manager::get_option<bool>( ( rt != nullptr ? rt->options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) &&
         parts->test( iteminfo_parts::BASE_MOD_SRC ) ) {
         info.emplace_back( "BASE", get_origin( item_self.type->src ) );
@@ -76,24 +76,27 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             info.emplace_back( "DESCRIPTION", snippet.value().translated() );
 
             // only ever do the effect for a snippet the first time you see it
-            avatar &player_character = rt->u();
-            if( !player_character.has_seen_snippet( item_self.snip_id ) ) {
-                // Lua-first snippets dispatch their named policy directly and
-                // never store an EOC.  Legacy snippets retain their old path.
-                const bool lua_first_snippet =
-                    cata::lua_platform::invoke_snippet_examine_handler(
-                        item_self.snip_id.str(), item_self.typeId().str(), player_character );
-                if( !lua_first_snippet ) {
-                    const std::optional<talk_effect_t> examine_effect =
-                        SNIPPET.get_EOC_by_id( item_self.snip_id );
-                    if( examine_effect.has_value() ) {
-                        dialogue d( talker::create( player_character ), nullptr );
-                        examine_effect.value().apply( d );
+            // WAVE2-CROSS-SHARD
+            if( ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr ) {
+                avatar &player_character = rt->u();
+                if( !player_character.has_seen_snippet( item_self.snip_id ) ) {
+                    // Lua-first snippets dispatch their named policy directly and
+                    // never store an EOC.  Legacy snippets retain their old path.
+                    const bool lua_first_snippet =
+                        cata::lua_platform::invoke_snippet_examine_handler(
+                            item_self.snip_id.str(), item_self.typeId().str(), player_character );
+                    if( !lua_first_snippet ) {
+                        const std::optional<talk_effect_t> examine_effect =
+                            SNIPPET.get_EOC_by_id( item_self.snip_id );
+                        if( examine_effect.has_value() ) {
+                            dialogue d( talker::create( player_character ), nullptr );
+                            examine_effect.value().apply( d );
+                        }
                     }
-                }
 
-                //note that you have seen the snippet
-                player_character.add_snippet( item_self.snip_id );
+                    //note that you have seen the snippet
+                    player_character.add_snippet( item_self.snip_id );
+                }
             }
         } else if( idescription != item_self.tags_state().item_vars.end() ) {
             info.emplace_back( "DESCRIPTION", idescription->second.str() );
@@ -131,7 +134,9 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
             for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
                 min_str += mod->type->gunmod->min_str_required_mod_if_prone;
             }
-            if( min_str != 0 && !rt->player().is_prone() ) {
+            // WAVE2-CROSS-SHARD
+            const ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
+            if( min_str != 0 && rt != nullptr && !rt->player().is_prone() ) {
                 req.push_back( string_format( "%s %d (%d %s)", _( "strength" ), ccb::domains::items::get_min_str( item_self ),
                                               ccb::domains::items::get_min_str( item_self ) + min_str, _( "if prone" ) ) );
             } else {
@@ -167,6 +172,7 @@ void ccb::domains::items::debug_info( const item &item_self,  std::vector<itemin
                        bool debug )
 {
     if( debug && parts->test( iteminfo_parts::BASE_DEBUG ) ) {
+        // WAVE2-CROSS-SHARD
         if( g != nullptr ) {
             const time_point now = calendar::now( g->runtime() );
             info.emplace_back( "BASE", string_format( "itype_id: %s",
@@ -303,6 +309,7 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  boo
 std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  const iteminfo_query *parts, int batch )
 {
     std::vector<iteminfo> info = {};
+    // WAVE2-CROSS-SHARD
     const bool debug = g != nullptr && debug_mode;
 
     if( parts == nullptr ) {
@@ -415,7 +422,7 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
             ccb::domains::items::final_info( item_self,  info, parts, batch, debug );
 
             if( parts->test( iteminfo_parts::DESCRIPTION_ASCII_ART ) &&
-                options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                                    "ENABLE_ASCII_ART" ) ) {
                 ccb::domains::items::ascii_art_info( item_self,  info, parts, batch, debug );
             }

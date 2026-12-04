@@ -786,7 +786,7 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
     if( pt_omt == data.current_omt ) {
         // driver must see the tile or have seen it before in order to plan a route over it
         if( !driver.sees( here, pt ) ) {
-            if( &driver != &( driver.world() != nullptr ? driver.world()->u() : g->runtime().u() ) ) {
+            if( driver.world() == nullptr || &driver != &driver.world()->u() ) {
                 return false;
             }
             if( !driver.is_map_memory_valid() ) {
@@ -805,8 +805,9 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
 
     // check for creatures
     // TODO: padding around monsters
-    Creature *critter = ( here.world() != nullptr ? here.world() :
-                          &g->runtime() )->creatures()->creature_at( pt, true );
+    Creature *critter = ( here.world() != nullptr && here.world()->creatures() != nullptr )
+                        ? here.world()->creatures()->creature_at( pt, true )
+                        : nullptr;
     if( critter && driver.sees( here, *critter ) ) {
         return false;
     }

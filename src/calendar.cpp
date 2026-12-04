@@ -12,17 +12,16 @@
 
 #include "debug.h"
 #include "display.h"
+#include "init.h"
 #include "line.h"
 #include "options.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
 #include "units.h"
 #include "units_utility.h"
-
-#include "sim/world/world_runtime.h"
-#include "game.h"
 /** How much light moon provides per lit-up quarter (Full-moon light is four times this value) */
 static constexpr float moonlight_per_quarter = 1.5f;
 
@@ -642,8 +641,8 @@ std::string to_string_time_of_day( const time_point &p )
     const int hour = hour_of_day<int>( p );
     const int minute = minute_of_hour<int>( p );
     const int second = to_seconds<int>( time_past_midnight( p ) ) % 60;
-    const std::string format_type = options_manager::get_option<std::string>( (
-            g != nullptr ? g->runtime().options() : nullptr ),  "24_HOUR" );
+    const std::string format_type = options_manager::get_option<std::string>(
+                                        DynamicDataLoader::get_instance().options(), "24_HOUR" );
 
     if( format_type == "military" ) {
         return string_format( "%02d%02d.%02d", hour, minute, second );
@@ -953,7 +952,7 @@ std::string to_string( const time_point &p, bool ignore_eternal_season )
 {
     const int year = calendar::years_since_cataclysm( p ) + 1;
     const std::string time = to_string_time_of_day( p );
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
         const std::pair<month, int> month_day = month_and_day( p );
 
@@ -1103,7 +1102,7 @@ std::string get_diary_time_str( const time_point &turn, time_accuracy acc )
         case time_accuracy::FULL:
             return to_string( turn );
         case time_accuracy::PARTIAL:
-            if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+            if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                                    "SHOW_MONTHS" ) ) {
                 // partial accuracy, able to see the sky
                 //~ Time of year:

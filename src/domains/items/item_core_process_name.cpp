@@ -546,15 +546,10 @@ skill_id ccb::domains::items::contextualize_skill( const item &item_self,  const
     return id;
 }
 
-bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos )
-{
-    return ccb::domains::items::on_drop( item_self,  pos, g->runtime().current_map() );
-}
-
 bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos, map &m, Character *dropper )
 {
-    Character &player_character = dropper ? *dropper : ( m.world() != nullptr ? m.world()->u() :
-        g->runtime().u() );
+    Character *const player_character =
+        dropper != nullptr ? dropper : ( m.world() != nullptr ? m.world()->primary_character() : nullptr );
 
     // dropping liquids, even currently frozen ones, on the ground makes them
     // dirty
@@ -563,5 +558,6 @@ bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos,
         item_self.set_flag( flag_DIRTY );
     }
 
-    return item_self.type->drop_action && item_self.type->drop_action.call( &player_character, item_self, &m, pos );
+    return item_self.type->drop_action &&
+           item_self.type->drop_action.call( player_character, item_self, &m, pos );
 }

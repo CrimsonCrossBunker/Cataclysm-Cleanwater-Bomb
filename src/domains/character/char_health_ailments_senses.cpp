@@ -142,9 +142,7 @@ bool Character::is_deaf() const
     if( !has_trait( trait_M_SKIN3 ) ) {
         return false;
     }
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = active_map();
     return here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() ) && in_sleep_state();
 }
 
@@ -276,8 +274,9 @@ void Character::wake_up()
 
     if( has_effect( effect_sleep ) ) {
         get_effect( effect_sleep ).set_duration( 0_turns );
-        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::character_wakes_up>
-        ( getID() );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::character_wakes_up>( getID() );
+        }
     }
     if( has_effect( effect_melatonin_sleep ) ) {
         get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
@@ -315,13 +314,12 @@ void Character::vomit()
     } else {
         add_msg_if_player( m_warning, _( "You retched, but your stomach is empty." ) );
     }
-    ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::throws_up>
-    ( getID() );
+    if( world() != nullptr && world()->events() != nullptr ) {
+        world()->events()->send<event_type::throws_up>( getID() );
+    }
 
     if( stomach_contents_before_vomit != 0_ml ) {
-        map &here = ( world() != nullptr &&
-                      world()->active_map_context() != nullptr ) ? world()->current_map() :
-                    g->runtime().current_map();
+        map &here = active_map();
         here.add_field( ccb::domains::character::adjacent_tile( *this ), fd_bile, 1 );
         add_msg_player_or_npc( m_bad, _( "You throw up heavily!" ), _( "<npcname> throws up heavily!" ) );
     }
@@ -383,9 +381,7 @@ int ccb::domains::character::vitamin_RDA( const Character &char_self,  const vit
 
 void ccb::domains::character::spores( Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     fungal_effects fe;
     //~spore-release sound
     sounds::sound( char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
@@ -401,9 +397,7 @@ void ccb::domains::character::blossoms( Character &char_self )
 {
     // Player blossoms are shorter-ranged, but you can fire much more frequently if you like.
     sounds::sound( char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( char_self.pos_bub(), 2 ) ) {
         here.add_field( tmp, fd_fungal_haze, ccb::sim::random::range( char_self.world(),  1, 2 ) );
     }
@@ -425,8 +419,8 @@ void ccb::domains::character::update_vitamins( Character &char_self,  const vita
     if( lvl >= 0 ) {
         char_self.remove_effect( exc );
     }
-    const bool alert = &char_self == &( char_self.world() != nullptr ? char_self.world()->u() :
-                                        g->runtime().u() );
+    const bool alert = char_self.world() != nullptr &&
+                       char_self.world()->primary_character() == &char_self;
     if( lvl > 0 ) {
         if( char_self.has_effect( def ) ) {
             char_self.get_effect( def ).set_intensity( lvl, alert, char_self.world() );
@@ -447,9 +441,7 @@ void ccb::domains::character::rooted_message( const Character &char_self )
 {
     if( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) ||
         char_self.has_trait( trait_CHLOROMORPH ) ) {
-        const map &here = ( char_self.world() != nullptr &&
-                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                          g->runtime().current_map();
+        const map &here = char_self.active_map();
         if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) &&
             ccb::domains::character::is_barefoot( char_self ) ) {
             ccb::sim::messages::push( char_self.world(),  m_info, _( "You sink your roots into the soil." ) );
@@ -465,9 +457,7 @@ void ccb::domains::character::rooted( Character &char_self )
 {
     if( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) ||
         char_self.has_trait( trait_CHLOROMORPH ) ) {
-        const map &here = ( char_self.world() != nullptr &&
-                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                          g->runtime().current_map();
+        const map &here = char_self.active_map();
         if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) &&
             ccb::domains::character::is_barefoot( char_self ) ) {
             int time_to_full = 43200; // 12 hours
@@ -499,8 +489,9 @@ bool ccb::domains::character::can_hear( const Character &char_self,  const tripo
     }
     const int dist = rl_dist( source, char_self.pos_bub() );
     const float volume_multiplier = char_self.hearing_ability();
-    return ( volume - ( *( char_self.world() != nullptr ? *char_self.world() :
-                           g->runtime() ).weather() ).weather_id->sound_attn ) * volume_multiplier >= dist;
+    const int sound_attn = ( char_self.world() != nullptr && char_self.world()->weather() != nullptr ) ?
+                           char_self.world()->weather()->weather_id->sound_attn : 0;
+    return ( volume - sound_attn ) * volume_multiplier >= dist;
 }
 
 float Character::hearing_ability() const

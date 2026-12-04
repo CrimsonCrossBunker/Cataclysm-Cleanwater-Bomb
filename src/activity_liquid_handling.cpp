@@ -5,6 +5,7 @@
 
 #include "activity_actor.h"
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "finite_water.h"
@@ -30,10 +31,9 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -108,7 +108,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     if( context && liquid.charges > 0 ) {
         item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( position ), std::move( liquid ), true );
         if( !placed.is_null() ) {
-            remainder = item_location( map_cursor( position ), &placed );
+            remainder = item_location( map_cursor( here, position ), &placed );
         }
     }
     if( lifetime && context && who.mind().activity.identity_generation() == generation &&
@@ -129,13 +129,14 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
     if( pending.empty() ) {
         return false;
     }
-    if( !( who.world() != nullptr && who.world()->controls() != nullptr ?
-           who.world()->controls()->controlled( who ) : who.has_native_player_control() ) ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( !( wr != nullptr && wr->controls() != nullptr ?
+           wr->controls()->controlled( who ) : who.has_native_player_control() ) ) {
         item_location source = pending.back();
         pending.pop_back();
         liquid_handler::handle_npc_liquid( source, who );
     } else if( !cata_mp::is_client_mode() &&
-               &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+               wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
         const character_action_guard lifetime( who );
         const auto context = target_map( who ).get_context_reference();
         const auto generation = who.mind().activity.identity_generation();

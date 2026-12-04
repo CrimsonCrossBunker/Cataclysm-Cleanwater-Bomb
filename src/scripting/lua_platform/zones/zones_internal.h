@@ -16,6 +16,11 @@
 class zone_data;
 class zone_type;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class game_handle_runtime;
@@ -221,9 +226,11 @@ sol::table create_zone(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation );
 bool duplicate_zone_exists(
+    const ccb::sim::WorldRuntime *world,
     const script_zone_token &identity,
     const zone_data *excluded );
 void recache_zone_state(
+    const ccb::sim::WorldRuntime *world,
     const bool vehicle );
 sol::table rename_zone(
     sol::this_state lua,
@@ -256,6 +263,7 @@ sol::table remove_zone(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation );
 std::vector<zone_match> matching_zones(
+    const ccb::sim::WorldRuntime *world,
     const zone_list_options &options,
     const std::optional<tripoint_abs_ms> &position );
 sol::table list_zone_matches(

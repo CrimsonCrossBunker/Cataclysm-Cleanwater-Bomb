@@ -28,15 +28,17 @@
 #include "coordinates.h"
 #include "damage.h"
 #include "debug.h"
+#include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "fault.h"
 #include "fire.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
-#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_components.h"
@@ -1088,9 +1090,10 @@ bool ccb::domains::items::mod_damage( item &item_self,  int qty, const Character
 
         if( qty > 0 && !destroy &&
             ( ccb::domains::items::get_category_shallow( item_self ).get_id() != item_category_veh_parts ||
-              options_manager::get_option<bool>( ( holder != nullptr &&
-                      holder->world() != nullptr ? holder->world()->options() : ( g != nullptr ? g->runtime().options() :
-                              nullptr ) ),  "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) ) { // apply automatic degradation
+              options_manager::get_option<bool>(
+                  holder != nullptr && holder->world() != nullptr ? holder->world()->options() :
+                  DynamicDataLoader::get_instance().options(),
+                  "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) ) { // apply automatic degradation
             item_self.set_degradation( item_self.runtime_state().degradation_ + get_degrade_amount( item_self,
                     item_self.runtime_state().damage_, dmg_before ) );
         }
@@ -1228,8 +1231,8 @@ std::string ccb::domains::items::damage_indicator( const item &item_self )
 
 std::string ccb::domains::items::durability_indicator( const item &item_self,  bool include_intact )
 {
-    const std::string item_health_option = options_manager::get_option<std::string>( (
-            g != nullptr ? g->runtime().options() : nullptr ),  "ITEM_HEALTH" );
+    const std::string item_health_option = options_manager::get_option<std::string>(
+            DynamicDataLoader::get_instance().options(), "ITEM_HEALTH" );
     const bool show_bars_only = item_health_option == "bars";
     const bool show_description_only = item_health_option == "descriptions";
     const bool show_both = item_health_option == "both";
@@ -1543,7 +1546,9 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
         return false;
     }
 
-    units::temperature temp = g->runtime().weather()->get_temperature( pos );
+    ccb::sim::WorldRuntime *const wr = here.world();
+    weather_manager *const wmgr = wr != nullptr ? wr->weather() : nullptr;
+    units::temperature temp = wmgr != nullptr ? wmgr->get_temperature( pos ) : temperatures::normal;
 
     switch( flag ) {
         case temperature_flag::NORMAL:
@@ -1559,7 +1564,9 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
             temp = std::max( temp, temperatures::normal );
             break;
         case temperature_flag::ROOT_CELLAR:
-            temp = units::from_celsius( g->runtime().weather()->get_cur_weather_gen().base_temperature );
+            if( wmgr != nullptr ) {
+                temp = units::from_celsius( wmgr->get_cur_weather_gen().base_temperature );
+            }
             break;
         default:
             debugmsg( "Temperature flag enum not valid.  Using current temperature." );
@@ -1580,15 +1587,16 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     int64_t max_air_exposure_hours = decays_in_air ? ccb::domains::items::get_property_int64_t( item_self,  "max_air_exposure_hours" ) :
                                      0;
 
-    if( now - time > 1_hours ) {
+    if( now - time > 1_hours && wmgr != nullptr && wr != nullptr ) {
         // This code is for items that were left out of reality bubble for long time
 
-        const weather_generator &wgen = g->runtime().weather()->get_cur_weather_gen();
-        const unsigned int seed = g->get_seed();
+        const weather_generator &wgen = wmgr->get_cur_weather_gen();
+        const unsigned int seed = ccb::domains::game::get_seed( *wr );
 
         units::temperature_delta temp_mod;
         // Toilets and vending machines will try to get the heat radiation and convection during mapgen and segfault.
-        if( !g->sim_world().new_game && !g->sim_world().swapping_dimensions ) {
+        if( wr->sim_world() != nullptr && !wr->sim_world()->new_game &&
+            !wr->sim_world()->swapping_dimensions ) {
             temp_mod = get_heat_radiation( pos );
             temp_mod += get_convection_temperature( pos );
             temp_mod += ccb::domains::maps::get_temperature_mod( here,  pos );
@@ -1612,8 +1620,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
             if( pos.z() >= 0 && flag != temperature_flag::ROOT_CELLAR ) {
                 env_temperature = wgen.get_weather_temperature( here.get_abs( pos ), time, seed );
             } else {
-                env_temperature = units::from_celsius(
-                                      g->runtime().weather()->get_cur_weather_gen().base_temperature );
+                env_temperature = units::from_celsius( wgen.base_temperature );
             }
             env_temperature += temp_mod;
 
@@ -1631,8 +1638,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
                     env_temperature = std::max( env_temperature, temperatures::normal );
                     break;
                 case temperature_flag::ROOT_CELLAR:
-                    env_temperature =  units::from_celsius(
-                                           g->runtime().weather()->get_cur_weather_gen().base_temperature );
+                    env_temperature = units::from_celsius( wgen.base_temperature );
                     break;
                 default:
                     debugmsg( "Temperature flag enum not valid.  Using normal temperature." );

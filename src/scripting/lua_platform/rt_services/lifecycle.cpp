@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "cata_path.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "lua_platform_dialogue.h"
 #include "lua_platform_hordes.h"
 #include "lua_platform_overmap.h"
@@ -250,7 +250,8 @@ const std::vector<std::shared_ptr<runtime>> &protected_test_baseline_runtimes() 
 }
 } // namespace detail
 
-void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
+void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
+                          ccb::sim::WorldRuntime *const world )
 {
     cata::lua_platform::dialogue::retire_all_sessions();
     cata::lua_platform::reset_map_tile_tokens();
@@ -260,25 +261,25 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
     cata::lua_platform::dialogue::clear_response_callbacks(
         cata::lua_platform::dialogue::response_callback_origin::platform );
     active_runtimes = values;
-    ccb::sim::WorldRuntime *fallback_rt = g != nullptr ? &g->runtime() : nullptr;
     for( const std::shared_ptr<runtime> &owner : active_runtimes ) {
         if( !owner ) {
             continue;
         }
-        if( owner->world_runtime == nullptr && fallback_rt != nullptr ) {
-            owner->world_runtime = fallback_rt;
+        if( owner->world_runtime == nullptr && world != nullptr ) {
+            owner->world_runtime = world;
         }
         owner->game_handle_owner->set_world_runtime( owner->world_runtime );
     }
     if( active_runtimes.empty() ) {
-        unmount_lua_script_hook_registry( fallback_rt );
+        unmount_lua_script_hook_registry( world );
     } else {
         mount_lua_script_hook_registry( active_runtimes.front()->world_runtime );
     }
 }
 
 void hot_swap_active_runtimes(
-    const std::vector<std::shared_ptr<runtime>> &values )
+    const std::vector<std::shared_ptr<runtime>> &values,
+    ccb::sim::WorldRuntime *const world )
 {
     cata::lua_platform::dialogue::retire_all_sessions();
     cata::lua_platform::reset_map_tile_tokens();
@@ -313,8 +314,8 @@ void hot_swap_active_runtimes(
         }
         const auto found = previous.find( owner->mod_id );
         if( found == previous.end() || !found->second ) {
-            if( owner->world_runtime == nullptr && g != nullptr ) {
-                owner->world_runtime = &g->runtime();
+            if( owner->world_runtime == nullptr && world != nullptr ) {
+                owner->world_runtime = world;
             }
             owner->game_handle_owner->set_world_runtime( owner->world_runtime );
             continue;
@@ -326,7 +327,7 @@ void hot_swap_active_runtimes(
         owner->next_task_id = old.next_task_id;
         owner->random_engine = old.random_engine;
         owner->world_is_ready = previously_ready.count( owner->mod_id ) != 0;
-        owner->world_runtime = old.world_runtime ? old.world_runtime : ( g ? &g->runtime() : nullptr );
+        owner->world_runtime = old.world_runtime ? old.world_runtime : world;
         owner->game_handle_owner->set_world_runtime( owner->world_runtime );
         owner->tileset_registry_generation = old.tileset_registry_generation;
         old.tileset_registry_generation.reset();
@@ -386,6 +387,19 @@ void clear_active_runtimes()
         cata::lua_platform::dialogue::retire_sessions_for_world(
             previous_world_generation );
     }
+}
+
+// STEP3-LEGACY-WRAPPER
+void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
+{
+    set_active_runtimes( values, g != nullptr ? &g->runtime() : nullptr );
+}
+
+// STEP3-LEGACY-WRAPPER
+void hot_swap_active_runtimes(
+    const std::vector<std::shared_ptr<runtime>> &values )
+{
+    hot_swap_active_runtimes( values, g != nullptr ? &g->runtime() : nullptr );
 }
 
 } // namespace cata::lua_platform

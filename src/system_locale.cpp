@@ -19,9 +19,8 @@
 #endif
 
 #include "cata_utility.h"
-#include "game.h"
+#include "init.h"
 #include "options.h"
-#include "sim/world/world_runtime.h"
 #include "system_locale.h"
 
 #ifndef _WIN32
@@ -33,7 +32,7 @@ namespace
 std::optional<std::string> matchGameLanguage( std::string_view lang, const options_manager *opts )
 {
     const options_manager *const resolved_opts = opts != nullptr ? opts :
-        ( g != nullptr ? g->runtime().options() : nullptr );
+        DynamicDataLoader::get_instance().options();
     if( resolved_opts == nullptr ) {
         return std::nullopt;
     }

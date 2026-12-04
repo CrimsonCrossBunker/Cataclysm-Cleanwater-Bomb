@@ -13,7 +13,7 @@
 #include "recipe.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "game.h"
+#include "cata_assert.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
@@ -281,14 +281,16 @@ namespace
 
 void populate_salt_pipe_path_map(
     PathMap &path_map, const tripoint_abs_omt &omt_pos,
-    const point_rel_omt &dir, const point_rel_omt &connection_dir )
+    const point_rel_omt &dir, const point_rel_omt &connection_dir,
+    const ccb::sim::WorldRuntime *const world )
 {
     const oter_type_str_id &allowed_start_location = oter_type_forest_water;
     const std::unordered_set<oter_type_str_id> allowed_locations = {
         oter_type_forest, oter_type_forest_thick, oter_type_forest_trail,
         oter_type_field, oter_type_road
     };
-    overmapbuffer &omb = *g->runtime().overmaps();
+    cata_assert( world != nullptr && world->overmaps() != nullptr );
+    overmapbuffer &omb = *world->overmaps();
     for( int i = -max_salt_water_pipe_distance; i <= max_salt_water_pipe_distance; i++ ) {
         for( int k = -max_salt_water_pipe_distance; k <= max_salt_water_pipe_distance; k++ ) {
             tripoint_abs_omt tile = tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + i,
@@ -423,7 +425,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
     }
 
     PathMap path_map;
-    populate_salt_pipe_path_map( path_map, omt_pos, dir, connection_dir );
+    populate_salt_pipe_path_map( path_map, omt_pos, dir, connection_dir, world() );
 
     if( path_map[max_salt_water_pipe_distance][max_salt_water_pipe_distance] == salt_pipe_illegal ) {
         auto e = expansions.find( dir );

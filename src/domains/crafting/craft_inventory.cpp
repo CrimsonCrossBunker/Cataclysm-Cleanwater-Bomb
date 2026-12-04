@@ -134,9 +134,6 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
     all.insert( all.end(), res.begin(), res.end() );
     all.insert( all.end(), bps.begin(), bps.end() );
 
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
     for( const item &prod : all ) {
         if( !prod.made_of( phase_id::LIQUID ) ) {
             continue;
@@ -155,7 +152,9 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
         }
 
         // also check if we're currently in a vehicle that has the necessary storage
-        if( charges_to_store > 0 ) {
+        if( charges_to_store > 0 && char_self.world() != nullptr &&
+            char_self.world()->active_map_context() != nullptr ) {
+            map &here = char_self.world()->current_map();
             if( optional_vpart_position vp = here.veh_at( char_self.pos_bub( here ) ) ) {
                 const itype_id &ftype = prod.typeId();
                 int fuel_cap = vp->vehicle().fuel_capacity( here, ftype );
@@ -172,8 +171,8 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
             const std::string msg = string_format(
                                         _( "You don't have anything in which to store %s and may have to pour it out as soon as it is prepared!  Proceed?" ),
                                         prod.tname() );
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                char_self.world(),
                 ccb::protocol::ChoiceSpec::confirm( "crafting::check_eligible_containers", msg ) );
             if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
@@ -227,9 +226,10 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
 
     char_self.inventory_state().worn.get_eligible_containers_for_crafting( conts );
 
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return conts;
+    }
+    map &here = char_self.world()->current_map();
     // get all potential containers within pickup_range tiles including vehicles
     for( const tripoint_bub_ms &loc : closest_points_first( char_self.pos_bub(),
             pickup_range ) ) {
@@ -299,9 +299,9 @@ const temp_crafting_inventory &Character::crafting_inventory( const tripoint_bub
         int radius,
         bool clear_path ) const
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
-    return Character::crafting_inventory( &here, src_pos, radius, clear_path );
+    map *here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                &world()->current_map() : nullptr;
+    return Character::crafting_inventory( here, src_pos, radius, clear_path );
 }
 
 const temp_crafting_inventory &Character::crafting_inventory( map *here,
@@ -311,7 +311,7 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
 {
     tripoint_bub_ms inv_pos = src_pos;
     if( src_pos == tripoint_bub_ms::zero ) {
-        inv_pos = pos_bub( *here );
+        inv_pos = here != nullptr ? pos_bub( *here ) : pos_bub();
     }
     const uint64_t reservation_generation = get_craft_reservations().generation();
     const time_point now = calendar::now( world() != nullptr ? world() : ( here != nullptr ?
@@ -326,7 +326,7 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         return *inventory_.crafting_cache.crafting_inventory;
     }
     inventory_.crafting_cache.crafting_inventory->clear();
-    if( radius >= 0 ) {
+    if( here != nullptr && radius >= 0 ) {
         inventory_.crafting_cache.crafting_inventory->form_from_map( here, inv_pos, radius, this, clear_path );
     }
 
@@ -402,11 +402,11 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
     }
 
     // Map items in range (shared reachability/accessibility/vehicle logic)
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
-    ccb::domains::maps::for_each_reachable_item( here,  char_self.pos_bub(), radius, ( &char_self ),
-            collect );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        map &here = char_self.world()->current_map();
+        ccb::domains::maps::for_each_reachable_item( here,  char_self.pos_bub(), radius, ( &char_self ),
+                collect );
+    }
 
     return result;
 }

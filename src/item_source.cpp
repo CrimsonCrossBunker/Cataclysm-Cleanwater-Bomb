@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "cata_assert.h"
 #include "character.h"
 #include "flag.h"
 #include "game.h"
@@ -55,7 +56,7 @@ item_location resolve_item_source( Character &who, map &here, const item_source 
             root = item_location( who, items.front() );
         }
     } else if( intent.kind == "map" ) {
-        for( map_cursor &cursor : map_selector( who.pos_bub(), range ) ) {
+        for( map_cursor &cursor : map_selector( here, who.pos_bub( here ), range ) ) {
             if( cursor.pos_abs() == intent.position ) {
                 const auto items = cursor.items_with( root_matches );
                 if( items.size() == 1 && !cursor.find_parent( *items.front() ) ) {
@@ -121,7 +122,7 @@ item_location resolve_furniture_item( map &here, const tripoint_abs_ms &position
     }
     for( item &entry : here.i_at( tile ) ) {
         if( entry.uid().get_value() == uid ) {
-            return item_location( map_cursor( position ), &entry );
+            return item_location( map_cursor( here, position ), &entry );
         }
     }
     return {};
@@ -157,7 +158,7 @@ item_location locate_item_with_parents( item_location location )
         return in( *cursor );
     }
     if( location.where() == item_location::type::map ) {
-        return in( map_cursor( location.pos_abs() ) );
+        return in( map_cursor( location.world(), location.pos_abs() ) );
     }
     return location;
 }
@@ -174,9 +175,9 @@ item_source capture_item_source( const Character &who, item_location source )
     }
     std::reverse( intent.path.begin(), intent.path.end() );
     if( source ) {
-        const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-                          ? who.world()->current_map()
-                          : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : source.world();
+        cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+        const map &here = wr->current_map();
         intent.kind = source.held_by( who ) ? "carried" :
                       source.where() == item_location::type::map ? "map" :
                       source.where() == item_location::type::vehicle ? "vehicle" : "invalid";

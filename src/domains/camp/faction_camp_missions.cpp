@@ -1,4 +1,5 @@
 #include "domains/camp/camp_internal.h"
+#include "domains/missions/mission_internal.h"
 
 #include <algorithm>
 #include <functional>
@@ -20,7 +21,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
-#include "game.h"
 #include "global_vars.h"
 #include "item_components.h"
 #include "itype.h"
@@ -42,6 +42,7 @@
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -66,13 +67,16 @@ using namespace ccb::internal::camp_split;
 
 void basecamp::choose_new_leader()
 {
-    avatar &u = ( world() != nullptr ? world()->u() : g->runtime().u() );
-    Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->primary_character() != nullptr &&
+                 rt->global_vars() != nullptr && rt->overmaps() != nullptr );
+    avatar &u = rt->u();
+    Character &player_character = rt->player();
     time_point last_succession_time = time_point::from_turn(
                                           u.get_value( var_timer_time_of_last_succession ).dbl() );
     time_duration succession_cooldown = time_duration::from_turns(
-                                            ( *( world() != nullptr ? *world() : g->runtime() ).global_vars() ).get_global_value(
-                                                    var_time_between_succession ).dbl() );
+                                            rt->global_vars()->get_global_value(
+                                                var_time_between_succession ).dbl() );
     time_point next_succession_chance = last_succession_time + succession_cooldown;
     int current_time_int = to_seconds<int>( calendar::now( world() ) - calendar::turn_zero );
     if( next_succession_chance >= calendar::now( world() ) ) {
@@ -115,19 +119,17 @@ void basecamp::choose_new_leader()
     std::vector<std::pair<shared_ptr_fast<npc>, int>> followers;
     // You is still a nullptr! We never want to actually call the first value, this will crash.
     shared_ptr_fast<npc> you;
-    followers.emplace_back( you, ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),
-                            0, 5 ) +
-                            ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
+    followers.emplace_back( you, ccb::sim::random::range( rt, 0, 5 ) +
+                            ccb::sim::random::range( rt, 0,
                                     u.get_skill_level( skill_speech ) * 2 ) );
     int charnum = 0;
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
-    for( const character_id &elem : g->get_follower_list() ) {
+    overmapbuffer &omb = *rt->overmaps();
+    for( const character_id &elem : ccb::domains::game::get_follower_list( *rt ) ) {
         shared_ptr_fast<npc> follower = omb.find_npc( elem );
         if( follower ) {
             // Yes this is a very barren representation of who gets elected in a democracy. Too bad!
-            int popularity = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
-                             5 ) + ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0,
+            int popularity = ccb::sim::random::range( rt, 0, 5 ) +
+                             ccb::sim::random::range( rt, 0,
                                      follower->get_skill_level( skill_speech ) * 2 );
             followers.emplace_back( follower, popularity );
             charnum++;
@@ -140,7 +142,7 @@ void basecamp::choose_new_leader()
                 _( "You will allow fate to choose the next leader.  Whether it's by dice, drawing straws, or picking names out of a hat, it will be purely random.\n\nIs this acceptable?" ) ) ) {
             return;
         }
-        int selected = ccb::sim::random::range( ( you != nullptr ? you->world() : nullptr ),  0, charnum );
+        int selected = ccb::sim::random::range( rt, 0, charnum );
         // Vector starts at 0, we inserted 'you' first, 0 will always be 'you' pre-sort (that's why we don't sort unless democracy is called)
         if( selected == 0 ) {
             ccb::sim::prompts::notify_gameplay_popup(
@@ -208,7 +210,8 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
             _( "You don't have enough food stored to feed your companion." ) );
         return nullptr;
     }
-    npc_ptr comp = talk_function::individual_mission( omt_pos, base_camps::id, desc, miss_id,
+    npc_ptr comp = ccb::internal::mission_split::individual_mission(
+        world(), omt_pos, base_camps::id, desc, miss_id,
         false, equipment, required_skills, false, preselected_choice );
     if( comp != nullptr ) {
         comp->companion_mission_time_ret = calendar::now( world() ) + total_time;
@@ -286,7 +289,8 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
         //  We should allocate the full set of tools to each companion sent off on a mission,
         //  but currently recipes only provides a function to check for the full set of requirement,
         //  with no access to the tool subset, so no tools are actually assigned.
-        npc_ptr comp = talk_function::individual_mission( omt_pos, base_camps::id, desc, miss_id,
+        npc_ptr comp = ccb::internal::mission_split::individual_mission(
+            world(), omt_pos, base_camps::id, desc, miss_id,
             false, {}, required_skills, !result.empty() );
 
         if( comp == nullptr ) {
@@ -402,22 +406,21 @@ void basecamp::remove_camp( bool remove_from_overmap )
     if( !platform_retire_tasks_for_camp() ) {
         return;
     }
+    ccb::sim::WorldRuntime *const rt = world();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).retire_camp_handle_identity( *this );
+    ccb::sim::scripting::domain_script_port( rt ).retire_camp_handle_identity( *this );
 #endif
-    std::set<tripoint_abs_omt> &known_camps =
-        ( world() != nullptr ? world()->player() : g->runtime().player() ).identity().camps;
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->active_map_context() != nullptr );
+    std::set<tripoint_abs_omt> &known_camps = rt->player().identity().camps;
     known_camps.erase( omt_pos );
 
     if( remove_from_overmap ) {
-        overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                             *world()->overmaps() : *g->runtime().overmaps();
+        cata_assert( rt->overmaps() != nullptr );
+        overmapbuffer &omb = *rt->overmaps();
         omb.remove_camp( omt_pos.xy() );
     }
 
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    map &here = rt->current_map();
     tripoint_bub_ms pos_bub;
     // bb_pos may be {0,0,0} if you haven't examined the bulletin board on camp ever
     if( bb_pos != tripoint_abs_ms::zero ) {
@@ -435,8 +438,9 @@ void basecamp::remove_camp( bool remove_from_overmap )
 void basecamp::abandon_camp()
 {
     validate_assignees();
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     for( npc_ptr &guy : omb.get_companion_mission_npcs( 10 ) ) {
         npc_companion_mission c_mission = guy->get_companion_mission();
         if( c_mission.role_id != base_camps::id ) {
@@ -455,12 +459,13 @@ void basecamp::abandon_camp()
 
 void basecamp::scan_pseudo_items()
 {
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     for( auto &expansion : expansions ) {
         expansion.second.available_pseudo_items.clear();
         tripoint_abs_omt tile = omt_pos + expansion.first;
-        tinymap expansion_map( world() ? world() : &g->runtime() );
+        tinymap expansion_map( rt );
         expansion_map.load( tile, false );
 
         const tripoint_omt_ms mapmin{ 0, 0, omt_pos.z() };
@@ -516,8 +521,9 @@ void basecamp::start_menial_labor()
         return;
     }
     const std::optional<int> comp_id = ccb::sim::prompts::companion_choose_by_skills();
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->overmaps() != nullptr );
+    overmapbuffer &omb = *rt->overmaps();
     shared_ptr_fast<npc> comp = comp_id ? omb.find_npc( character_id( *comp_id ) ) : nullptr;
     if( comp == nullptr ) {
         return;
@@ -541,6 +547,7 @@ void basecamp::start_crafting( const mission_id &miss_id )
     }
     int num_to_make = 1;
     npc dummy;
+    dummy.bind_world( world() );
     for( const recipe_id &some_known_recipe : recipe_deck_all() ) {
         dummy.learn_recipe( &*some_known_recipe, true );
     }
@@ -659,7 +666,9 @@ int basecamp::recipe_batch_max( const recipe &making ) const
 {
     int max_batch = 0;
     const int max_checks = 9;
-    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &who = rt->player();
     for( size_t batch_size = 1000; batch_size > 0; batch_size /= 10 ) {
         for( int iter = 0; iter < max_checks; iter++ ) {
             const time_duration &work_days = base_camps::to_workdays( making.batch_duration(
@@ -695,7 +704,9 @@ int basecamp::camp_morale( int change ) const
 
 static void apply_camp_ownership( map &here, const tripoint_bub_ms &camp_pos, int radius )
 {
-    Character &who = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
+    const ccb::sim::WorldRuntime *const rt = here.world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &who = rt->player();
     for( const tripoint_bub_ms &p : here.points_in_rectangle( camp_pos + point(
                 -radius, -radius ),
             camp_pos + point( radius, radius ) ) ) {

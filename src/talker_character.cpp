@@ -20,6 +20,7 @@
 #include "addiction.h"
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character_attire.h"
 #include "character_id.h"
@@ -32,14 +33,15 @@
 #include "faction.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 
 namespace
 {
 map &target_map( const Character &who )
 {
-    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
-           ? who.world()->current_map()
-           : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -1541,8 +1543,9 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
     if( !is_valid() ) {
         return false;
     }
-    const bool local_avatar = me_chr == &( me_chr->world() != nullptr ? me_chr->world()->u() :
-                                           g->runtime().u() );
+    ccb::sim::WorldRuntime *const wr = me_chr->world();
+    const bool local_avatar = wr != nullptr && wr->primary_avatar() != nullptr &&
+                              me_chr == &wr->u();
     npc *seller_guy = seller.get_npc();
     if( !seller_guy ) {
         if( local_avatar ) {
@@ -1564,7 +1567,8 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
     }
 
     for( int i = 0; i < count; i++ ) {
-        monster *const mon_ptr = g->place_critter_around( mtype, me_chr->pos_bub(), 3 );
+        monster *const mon_ptr = wr != nullptr ?
+                                 ccb::domains::game::place_critter_around( *wr, mtype, me_chr->pos_bub(), 3 ) : nullptr;
         if( !mon_ptr ) {
             add_msg_debug( debugmode::DF_TALKER,
                            "Cannot place u_buy_monster, no valid placement locations." );

@@ -3,11 +3,18 @@
 #define CATA_SRC_DOMAINS_MISSIONS_MISSION_INTERNAL_H
 
 #include <array>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "mission_companion.h"
 #include "translation.h"
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class npc;
 
@@ -35,6 +42,31 @@ const std::array < miss_data, Camp_Harvest + 1 > &get_miss_info();
 
 // Shared internal helper implemented in src/domains/missions/mission_helpers.cpp
 int scavenging_combat_skill( npc &p, int bonus, bool guns );
+
+// Explicit-WorldRuntime internal entrypoints backing legacy mission_companion.h wrappers
+npc_ptr individual_mission( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omt_pos,
+                            const std::string &role_id, const std::string &desc,
+                            const mission_id &miss_id, bool group = false,
+                            const std::vector<item *> &equipment = {},
+                            const std::map<skill_id, int> &required_skills = {},
+                            bool silent_failure = false,
+                            const npc_ptr &preselected_choice = nullptr );
+int caravan_dist( const ccb::sim::WorldRuntime *world, const std::string &dest );
+npc_ptr companion_choose_return( const ccb::sim::WorldRuntime *world,
+                                 const tripoint_abs_omt &omt_pos,
+                                 const std::string &role_id,
+                                 const mission_id &miss_id,
+                                 const time_point &deadline,
+                                 bool by_mission = true,
+                                 bool ignore_parameters = false );
+bool companion_om_combat_check( ccb::sim::WorldRuntime *world, const std::vector<npc_ptr> &group,
+                                const tripoint_abs_omt &om_tgt, bool try_engage );
+bool force_on_force( ccb::sim::WorldRuntime *world, const std::vector<npc_ptr> &defender,
+                     const std::string &def_desc,
+                     const std::vector<monster *> &monsters_fighting,
+                     const std::string &att_desc, int advantage );
+std::set<item> loot_building( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &site,
+                              const oter_str_id &looted_replacement );
 
 } // namespace ccb::internal::mission_split
 

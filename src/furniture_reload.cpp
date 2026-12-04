@@ -107,7 +107,7 @@ std::vector<item_location> loaded_ammo( map &here, const tripoint_bub_ms &tile )
     std::vector<item_location> stacks;
     for( item &entry : here.i_at( tile ) ) {
         if( entry.charges > 0 && accepts( furniture, entry ) ) {
-            stacks.emplace_back( map_cursor( here.get_abs( tile ) ), &entry );
+            stacks.emplace_back( map_cursor( here, here.get_abs( tile ) ), &entry );
         }
     }
     return stacks;

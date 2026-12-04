@@ -51,7 +51,6 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 
@@ -95,8 +94,11 @@ game_handle_error stale_mission_participants_error()
 std::optional<game_handle_error> validate_selected_mission_membership(
     const npc_mission_action_ctx &ctx, const std::string &action, mission *&selected )
 {
+    const ccb::sim::WorldRuntime *const world =
+        ctx.provider.world() != nullptr ? ctx.provider.world() :
+        ( ctx.owner.world() != nullptr ? ctx.owner.world() : ctx.runtime_generation.world_runtime() );
     selected = selected_service_mission( ctx.provider, ctx.conversation );
-    if( !live_mission_pointer( selected ) ) {
+    if( !live_mission_pointer( world, selected ) ) {
         return game_handle_error{
             selected == nullptr ? "no_selected_mission" : "stale_mission",
             selected == nullptr ?
@@ -367,9 +369,17 @@ std::optional<game_handle_error> execute_clear_mission_action(
             "The selected mission is not in the assigned collection"
         };
     }
+    const ccb::sim::WorldRuntime *const world =
+        ctx.provider.world() != nullptr ? ctx.provider.world() :
+        ( ctx.owner.world() != nullptr ? ctx.owner.world() : ctx.runtime_generation.world_runtime() );
     mission *follow_up = nullptr;
     if( selected->has_follow_up() ) {
-        follow_up = ( *g->runtime().missions() ).reserve_new(
+        if( world == nullptr || world->missions() == nullptr ) {
+            return game_handle_error{
+                "rejected", "The engine has no active mission store for follow-up creation"
+            };
+        }
+        follow_up = world->missions()->reserve_new(
                         selected->get_follow_up(), ctx.provider.getID() );
         if( follow_up == nullptr ) {
             return game_handle_error{
@@ -391,7 +401,8 @@ std::optional<game_handle_error> execute_clear_mission_action(
         }
     } catch( const std::exception & ) {
         const bool rolled_back = follow_up == nullptr ||
-                                 ( *g->runtime().missions() ).remove_unassigned( follow_up->get_id() );
+                                 ( world != nullptr && world->missions() != nullptr &&
+                                   world->missions()->remove_unassigned( follow_up->get_id() ) );
         return game_handle_error{
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The selected mission clear could not be staged" :
@@ -402,17 +413,18 @@ std::optional<game_handle_error> execute_clear_mission_action(
     ctx.provider.chatbin.missions.swap( available_after );
     if( ctx.speaker ) {
         const auto mine = ctx.speaker->assigned_missions();
-        ctx.speaker->select_mission( mine.empty() ? first_live_mission( ctx.provider.chatbin.missions,
-                                     ctx.provider.getID() ) : mine.front() );
+        ctx.speaker->select_mission( mine.empty() ? first_live_mission(
+                                         world, ctx.provider.chatbin.missions,
+                                         ctx.provider.getID() ) : mine.front() );
         if( ctx.provider.chatbin.mission_selected == selected ) {
             ctx.provider.chatbin.mission_selected = nullptr;
         }
     } else if( ctx.provider.chatbin.missions_assigned.empty() ) {
         ctx.provider.chatbin.mission_selected = first_live_mission(
-                ctx.provider.chatbin.missions, ctx.provider.getID() );
+                world, ctx.provider.chatbin.missions, ctx.provider.getID() );
     } else {
         ctx.provider.chatbin.mission_selected = first_live_mission(
-                ctx.provider.chatbin.missions_assigned, ctx.provider.getID() );
+                world, ctx.provider.chatbin.missions_assigned, ctx.provider.getID() );
     }
     return std::nullopt;
 }
@@ -442,10 +454,13 @@ sol::table offer_npc_mission(
                             state, *provider,
                             runtime_generation,
                             world_generation );
-    mission *created = ( *g->runtime().missions() ).reserve_new(
-                           mission_type_id(
-                               requested_mission.value() ),
-                           provider->getID() );
+    const ccb::sim::WorldRuntime *const world =
+        provider->world() != nullptr ? provider->world() : runtime_generation.world_runtime();
+    mission *created = ( world != nullptr && world->missions() != nullptr )
+                       ? world->missions()->reserve_new(
+                           mission_type_id( requested_mission.value() ),
+                           provider->getID() )
+                       : nullptr;
     if( created == nullptr ) {
         return make_game_error_result( state, {
             "rejected",
@@ -457,7 +472,8 @@ sol::table offer_npc_mission(
     try {
         available_after.push_back( created );
     } catch( const std::exception & ) {
-        const bool rolled_back = ( *g->runtime().missions() ).remove_unassigned( created->get_id() );
+        const bool rolled_back = world != nullptr && world->missions() != nullptr &&
+                                 world->missions()->remove_unassigned( created->get_id() );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The NPC mission offer could not be staged" :
@@ -606,7 +622,9 @@ sol::table open_selected_npc_mission_reward_trade(
         }
         return make_game_value_result( state, sol::make_object( state, true ) );
     }
-    if( owner != &( owner->world() != nullptr ? owner->world()->u() : g->runtime().u() ) ) {
+    const ccb::sim::WorldRuntime *const world =
+        owner->world() != nullptr ? owner->world() : runtime_generation.world_runtime();
+    if( world == nullptr || world->primary_avatar() == nullptr || owner != &world->u() ) {
         return make_game_error_result( state, {
             "unsupported_participants",
             "The native mission reward trade requires the active avatar"

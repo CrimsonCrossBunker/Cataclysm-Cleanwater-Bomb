@@ -17,7 +17,6 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const itype_id itype_rock( "rock" );
@@ -61,26 +60,28 @@ void ccb::domains::maps::rotate( map &map_self,  int turns )
         debugmsg( "map::rotate called with map not aligned with overmap boundary.  Results will be incorrect at best." );
     }
 
-    overmapbuffer &omb = ( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) ?
-                         *map_self.world()->overmaps() : *g->runtime().overmaps();
-    const std::vector<shared_ptr_fast<npc>> npcs = omb.get_npcs_near_omt( abs_omt, 0 );
-    for( const shared_ptr_fast<npc> &i : npcs ) {
-        npc &np = *i;
-        const tripoint_abs_ms sq( np.pos_abs() );
+    if( map_self.world() != nullptr && map_self.world()->overmaps() != nullptr ) {
+        const std::vector<shared_ptr_fast<npc>> npcs = map_self.world()->overmaps()->get_npcs_near_omt(
+                abs_omt, 0 );
+        for( const shared_ptr_fast<npc> &i : npcs ) {
+            npc &np = *i;
+            const tripoint_abs_ms sq( np.pos_abs() );
 
-        if( sq.z() != abs_sub.z() && !map_self.supports_zlevels() ) {
-            continue;
+            if( sq.z() != abs_sub.z() && !map_self.supports_zlevels() ) {
+                continue;
+            }
+
+            const point_bub_ms old( map_self.get_bub( np.pos_abs().xy() ) );
+            const point_bub_ms new_pos( old.rotate( turns, {SEEX * 2, SEEY * 2} ) );
+            np.spawn_at_precise( map_self.get_abs( tripoint_bub_ms( new_pos, sq.z() ) ) );
         }
-
-        const point_bub_ms old( map_self.get_bub( np.pos_abs().xy() ) );
-        const point_bub_ms new_pos( old.rotate( turns, {SEEX * 2, SEEY * 2} ) );
-        np.spawn_at_precise( map_self.get_abs( tripoint_bub_ms( new_pos, sq.z() ) ) );
     }
 
     ccb::domains::maps::clear_vehicle_level_caches( map_self );
 
-    zone_manager &mgr = ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() );
-    mgr.rotate_zones( map_self, turns );
+    if( map_self.world() != nullptr && map_self.world()->zones() != nullptr ) {
+        map_self.world()->zones()->rotate_zones( map_self, turns );
+    }
 
     const int bottom_level = map_self.supports_zlevels() ? -OVERMAP_DEPTH : abs_sub.z();
     const int top_level = map_self.supports_zlevels() ? OVERMAP_HEIGHT : abs_sub.z();

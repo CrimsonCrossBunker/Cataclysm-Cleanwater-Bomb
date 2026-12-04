@@ -99,6 +99,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
@@ -107,10 +108,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -358,8 +356,7 @@ static bool build_grapple_plan( Character &attacker, Creature &target,
                                 static_cast<int>( attacker.get_size() );
     if( !technique.lua_platform_grapple_handler.empty() ) {
         const std::optional<ccb::sim::scripting::GrapplePlan> scripted =
-            ccb::sim::scripting::domain_script_port( ( attacker.world() != nullptr ? attacker.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_technique_grapple_handler(
+            ccb::sim::scripting::domain_script_port( attacker.world() ).invoke_technique_grapple_handler(
                 technique.id.str(), technique.lua_platform_mod, technique.lua_platform_grapple_handler,
                 attacker, target, technique.grapple_power, technique.grapple_stamina );
         if( !scripted ) {
@@ -419,9 +416,8 @@ static bool check_grapple_space_and_restraints( Character &attacker, Creature &t
             return false;
         }
         if( here.impassable( retreat ) || !ccb::domains::maps::has_floor_or_support( here, retreat ) ||
-            ( *( attacker.world() != nullptr &&
-                 attacker.world()->creatures() != nullptr ? attacker.world()->creatures() :
-                 g->runtime().creatures() ) ).creature_at( retreat, true ) ||
+            ( attacker.world() != nullptr && attacker.world()->creatures() != nullptr &&
+              attacker.world()->creatures()->creature_at( retreat, true ) ) ||
             !ccb::domains::maps::valid_move( here, attacker.pos_bub(), retreat, false, true ) ||
             here.veh_at( retreat ) || here.veh_at( attacker.pos_bub() ) ||
             here.veh_at( target.pos_bub() ) ||
@@ -455,8 +451,9 @@ static void execute_grapple_action( Character &attacker, Creature &target,
     attacker.mod_moves( -plan.move_cost );
     attacker.add_effect( technique.grapple_cooldown_effect(), technique.grapple_cooldown );
     target.on_attacked( attacker );
-    if( technique.grapple_action == "hold" ) {
-        for( Creature &other : g->all_creatures() ) {
+    if( technique.grapple_action == "hold" &&
+        attacker.world() != nullptr && attacker.world()->creatures() != nullptr ) {
+        for( Creature &other : attacker.world()->creatures()->all_creatures() ) {
             if( other.has_effect( effect_martial_grapple ) &&
                 other.get_effect( effect_martial_grapple ).get_source().get_character_id() == attacker.getID() ) {
                 other.remove_effect( effect_martial_grapple );
@@ -494,8 +491,8 @@ static void execute_grapple_action( Character &attacker, Creature &target,
     }
     attacker.practice( skill_unarmed, 3 );
     if( technique.grapple_action == "drag" &&
-        &attacker == &( attacker.world() != nullptr ? *attacker.world() : g->runtime() ).player() ) {
-        g->update_map( attacker );
+        attacker.world() != nullptr && attacker.world()->primary_character() == &attacker ) {
+        ccb::domains::game::update_map( *attacker.world(), attacker );
         cata_event_dispatch::avatar_moves( previous_absolute, attacker, here );
     }
 }
@@ -530,10 +527,8 @@ static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_positio
     const map &here, const Character &actor, const tripoint_bub_ms &position,
     const matec_id &technique, const std::string_view phase )
 {
-    creature_tracker &creatures = ( *( actor.world() != nullptr &&
-                                       actor.world()->creatures() != nullptr ? actor.world()->creatures() :
-                                       g->runtime().creatures() ) );
-    if( !technique.is_valid() || !technique->targets_position() ||
+    creature_tracker *const creatures = actor.world() != nullptr ? actor.world()->creatures() : nullptr;
+    if( creatures == nullptr || !technique.is_valid() || !technique->targets_position() ||
         !technique->can_activate() || !technique->activation_allowed( actor, "start" ) ||
         !technique->is_valid_character( actor ) ||
         ccb::domains::character::technique_cooldown_remaining( actor,  technique ) > 0_turns ||
@@ -541,7 +536,7 @@ static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_positio
         actor.in_sleep_state() || actor.has_effect( effect_incorporeal ) ||
         !here.inbounds( position ) || position.z() != actor.pos_bub().z() ||
         rl_dist( actor.pos_bub(), position ) != 1 || !actor.sees( here, position ) ||
-        creatures.creature_at( position, true ) || here.veh_at( position ) ) {
+        creatures->creature_at( position, true ) || here.veh_at( position ) ) {
         return std::nullopt;
     }
     const std::vector<matec_id> granted = ccb::domains::character::active_techniques( actor );
@@ -549,12 +544,11 @@ static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_positio
         !actor.progression().martial_arts_data->choose_attack_vector( actor, technique ) ) {
         return std::nullopt;
     }
-    const auto plan = ccb::sim::scripting::domain_script_port( ( here.world() != nullptr ? here.world()
-        : ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_technique_position_handler(
+    const auto plan = ccb::sim::scripting::domain_script_port( here.world() ).invoke_technique_position_handler(
                           technique.str(), technique->lua_platform_mod,
                           technique->lua_platform_apply_handler, actor, ccb::sim::scripting::to_domain_point3( position ), phase );
     if( !plan || !plan->allowed || plan->stamina_cost > actor.get_stamina() ||
-        creatures.creature_at( position, true ) || here.veh_at( position ) ||
+        creatures->creature_at( position, true ) || here.veh_at( position ) ||
         rl_dist( actor.pos_bub(), position ) != 1 || actor.pos_bub().z() != position.z() ) {
         return std::nullopt;
     }
@@ -615,9 +609,8 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
     std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), target.pos_bub() );
     path.pop_back();
     for( const tripoint_bub_ms &point : path ) {
-        if( ( *( char_self.world() != nullptr &&
-                 char_self.world()->creatures() != nullptr ? char_self.world()->creatures() :
-                 g->runtime().creatures() ) ).creature_at( point, true ) ||
+        if( ( char_self.world() != nullptr && char_self.world()->creatures() != nullptr &&
+              char_self.world()->creatures()->creature_at( point, true ) ) ||
             ( here.impassable( point ) && !( weapon && weapon->has_flag( flag_SPEAR ) &&
                                              here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, point ) ) ) ) {
             return false;

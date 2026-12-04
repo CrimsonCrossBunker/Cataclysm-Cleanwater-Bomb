@@ -76,7 +76,6 @@
 #include "units.h"
 #include "vitamin.h"
 #include "vpart_position.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 struct species_type;
@@ -395,9 +394,8 @@ void load_spell_effect_and_conditions( spell_type &sp, const JsonObject &jo, std
         sp.effect_name = "lua";
         sp.effect = [owner = std::string( src ), handler = callbacks.get_string( "impact" )](
         const spell & cast_spell, Creature & caster, const tripoint_bub_ms & target ) {
-            ccb::sim::scripting::domain_script_port( ( caster.world() != nullptr ? caster.world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_spell_impact_handler(
-                    owner, handler, cast_spell, caster, ccb::sim::scripting::to_domain_point3( target ) );
+            ccb::sim::scripting::domain_script_port( caster.world() ).invoke_spell_impact_handler(
+                owner, handler, cast_spell, caster, ccb::sim::scripting::to_domain_point3( target ) );
         };
     }
 #endif
@@ -446,8 +444,7 @@ void load_spell_effect_and_conditions( spell_type &sp, const JsonObject &jo, std
         if( callbacks.has_string( phase ) ) {
             condition = [owner = std::string( src ), spell_name = sp.id.str(), phase,
                          handler = callbacks.get_string( phase )]( const const_dialogue & d ) {
-                return ccb::sim::scripting::domain_script_port( ( d.world() != nullptr ? d.world() :
-                    ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_spell_condition_handler(
+                return ccb::sim::scripting::domain_script_port( d.world() ).invoke_spell_condition_handler(
                            owner, spell_name, phase, handler, d ).value_or( false );
             };
             present = true;
@@ -555,9 +552,8 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
                 [owner = std::string( src ), spell_name = id.str(), stat_name,
                  handler = stat_handlers.get_string( stat_name ), fallback]( const const_dialogue & d )
                 {
-                    return ccb::sim::scripting::domain_script_port( ( d.world() != nullptr ? d.world() :
-                        ( g != nullptr ? &g->runtime() : nullptr ) ) ).invoke_spell_stat_handler(
-                            owner, spell_name, stat_name, handler, d ).value_or( fallback );
+                    return ccb::sim::scripting::domain_script_port( d.world() ).invoke_spell_stat_handler(
+                               owner, spell_name, stat_name, handler, d ).value_or( fallback );
                 }
             };
         }

@@ -41,7 +41,6 @@ extern "C" {
 #include "dialogue.h"
 #include "mission_dialogue.h"
 #include "dialogue_helpers.h"
-#include "game.h"
 #include "item_category.h"
 #include "itype.h"
 #include "lua_platform_bindings_coords.h"
@@ -251,7 +250,8 @@ std::string presentation_asset_path( const runtime &owner, const std::string &fi
 }
 
 std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices_from_lua(
-    const sol::table &entries )
+    const sol::table &entries,
+    const ccb::sim::WorldRuntime *const world )
 {
     const std::size_t count = detail::checked_dense_array(
                                   entries, "presentation choices", 0,
@@ -281,10 +281,10 @@ std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices
                 position.native_scale() != coords::scale::map_square ) {
                 throw std::invalid_argument( "choice position must use abs_ms coordinates" );
             }
-            if( g == nullptr ) {
+            if( world == nullptr ) {
                 throw std::runtime_error( "choice position requires an active map" );
             }
-            const map &here = g->runtime().current_map();
+            const map &here = world->current_map();
             const tripoint_bub_ms local = here.get_bub(
                                               tripoint_abs_ms( position.to_native() ) );
             if( !here.inbounds( local ) ) {

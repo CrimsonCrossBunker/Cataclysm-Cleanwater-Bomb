@@ -26,13 +26,13 @@
 #include "event_bus.h"
 #include "field.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "lua_platform_values.h"
 #include "map.h"
 #include "mod_id_compat.h"
 #include "options.h"
 #include "path_info.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "type_id.h"
 // Supplies enum_traits<cardinal_direction> for string_to_enum_optional.
 #include "widget.h" // IWYU pragma: keep
@@ -60,9 +60,12 @@ void require_option_id( std::string_view id )
     }
 }
 
-sol::table option_snapshot( sol::state_view state, const std::string &id )
+sol::table option_snapshot( sol::state_view state, const std::string &id,
+                          options_manager *opts )
 {
-    options_manager *opts = g != nullptr ? g->runtime().options() : nullptr;
+    if( opts == nullptr ) {
+        throw std::runtime_error( "services.gameplay.options requires an active game" );
+    }
     options_manager::cOpt &entry = opts->get_option( id );
     sol::table value = state.create_table();
     value["id"] = id;
@@ -97,7 +100,7 @@ map &resolve_environment_map( const std::weak_ptr<runtime> &weak )
         owner->world_runtime->active_map_context() != nullptr ) {
         return owner->world_runtime->current_map();
     }
-    return g->runtime().current_map();
+    throw std::runtime_error( "services.gameplay.environment requires an active map context" );
 }
 
 void install_gameplay_strings( sol::state &lua, sol::table &gameplay )
@@ -150,8 +153,7 @@ void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
     const std::weak_ptr<runtime> weak = ctx.weak;
     const auto resolve_current_world = [weak]() -> const WORLD * {
         const std::shared_ptr<runtime> owner = weak.lock();
-        ccb::sim::WorldRuntime *rt = ( owner && owner->world_runtime != nullptr ) ?
-                                     owner->world_runtime : ( g ? &g->runtime() : nullptr );
+        ccb::sim::WorldRuntime *rt = owner ? owner->world_runtime : nullptr;
         if( rt == nullptr ) {
             return nullptr;
         }
@@ -215,45 +217,55 @@ void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
 void install_gameplay_options( sol::state &lua, sol::table &gameplay,
                                const service_install_context &ctx )
 {
+    const std::weak_ptr<runtime> weak = ctx.weak;
     const auto &require_read = ctx.require_read;
+    const auto runtime_options = [weak]() -> options_manager * {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return ( owner && owner->world_runtime != nullptr ) ?
+               owner->world_runtime->options() : nullptr;
+    };
     sol::table gameplay_options = lua.create_table();
     gameplay_options.set_function(
-    "has", [require_read]( const std::string & id ) {
+    "has", [require_read, runtime_options]( const std::string & id ) {
         require_read();
         require_option_id( id );
-        return options_manager::has_option( g != nullptr ? g->runtime().options() : nullptr, id );
+        return options_manager::has_option( runtime_options(), id );
     } );
     gameplay_options.set_function(
-    "get_string", [require_read]( const std::string & id ) {
+    "get_string", [require_read, runtime_options]( const std::string & id ) {
         require_read();
         return options_manager::get_option<std::string>(
-                   ( g != nullptr ? g->runtime().options() : nullptr ), id );
+                   runtime_options(), id );
     } );
     gameplay_options.set_function(
-    "get_number", [require_read]( const std::string & id ) {
+    "get_number", [require_read, runtime_options]( const std::string & id ) {
         require_read();
         return options_manager::get_option<float>(
-                   ( g != nullptr ? g->runtime().options() : nullptr ), id, true );
+                   runtime_options(), id, true );
     } );
     gameplay_options.set_function(
-    "get", [require_read]( sol::this_state lua_state, const std::string & id ) {
+    "get", [require_read, runtime_options]( sol::this_state lua_state, const std::string & id ) {
         require_read();
         require_option_id( id );
         sol::state_view state( lua_state );
-        if( !options_manager::has_option( g != nullptr ? g->runtime().options() : nullptr, id ) ) {
+        options_manager *opts = runtime_options();
+        if( !options_manager::has_option( opts, id ) ) {
             return sol::make_object( state, sol::lua_nil );
         }
         return sol::make_object(
-                   state, option_snapshot( state, id ) );
+                   state, option_snapshot( state, id, opts ) );
     } );
     gameplay_options.set_function(
-    "value", [require_read]( sol::this_state lua_state, const std::string & id ) {
+    "value", [require_read, runtime_options]( sol::this_state lua_state, const std::string & id ) {
         require_read();
         require_option_id( id );
         sol::state_view state( lua_state );
-        options_manager *opts = g != nullptr ? g->runtime().options() : nullptr;
+        options_manager *opts = runtime_options();
         if( !options_manager::has_option( opts, id ) ) {
             return sol::make_object( state, sol::lua_nil );
+        }
+        if( opts == nullptr ) {
+            throw std::runtime_error( "services.gameplay.options requires an active game" );
         }
         return sol::make_object(
                    state, opts->get_option( id ).getValue() );
@@ -264,22 +276,27 @@ void install_gameplay_options( sol::state &lua, sol::table &gameplay,
 void install_environment_dimensions( sol::table &environment,
                                      const service_install_context &ctx )
 {
+    const std::weak_ptr<runtime> weak = ctx.weak;
     const auto &require_read = ctx.require_read;
     const auto &require_write = ctx.require_write;
-    environment.set_function( "dimension", [require_read]() {
+    environment.set_function( "dimension", [weak, require_read]() {
         require_read();
-        if( g == nullptr ) {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        ccb::sim::WorldRuntime *rt = owner ? owner->world_runtime : nullptr;
+        if( rt == nullptr || rt->sim_ops() == nullptr ) {
             throw std::runtime_error(
                 "services.gameplay.environment.dimension requires an active game" );
         }
-        return g->get_dimension_prefix().str();
+        return rt->sim_ops()->dimension_prefix_str();
     } );
     environment.set_function(
         "clear_saved_dimension",
-        [require_write]( sol::this_state lua_state,
+        [weak, require_write]( sol::this_state lua_state,
     const std::string & dimension ) {
         require_write();
-        if( g == nullptr ) {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        ccb::sim::WorldRuntime *rt = owner ? owner->world_runtime : nullptr;
+        if( rt == nullptr || rt->sim_ops() == nullptr ) {
             throw std::runtime_error(
                 "services.gameplay.environment.clear_saved_dimension requires an active game" );
         }
@@ -292,7 +309,7 @@ void install_environment_dimensions( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.clear_saved_dimension requires a safe 1..128 byte dimension id" );
         }
-        if( dimension == g->get_dimension_prefix().str() ) {
+        if( dimension == rt->sim_ops()->dimension_prefix_str() ) {
             throw std::invalid_argument(
                 "services.gameplay.environment.clear_saved_dimension cannot clear the active dimension" );
         }
@@ -433,53 +450,61 @@ void install_environment_tile_mutations( sol::table &environment,
         const tripoint_abs_ms absolute( position.to_native() );
         return here.furn( here.get_bub( absolute ) ).id().str();
     } );
-    environment.set_function( "set_furniture", [require_write](
+    environment.set_function( "set_furniture", [weak, require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
                                   const std::string & furniture_id,
                                   const sol::optional<double> &requested_radius,
                                   const sol::optional<bool> &requested_square,
     const sol::optional<bool> &requested_avoid_creatures ) {
         require_write();
+        const std::shared_ptr<runtime> owner = weak.lock();
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.set_furniture" );
-        return set_platform_furniture( absolute, furniture_id,
+        return set_platform_furniture( owner ? owner->world_runtime : nullptr,
+                                       absolute, furniture_id,
                                        requested_radius.value_or( 1.0 ),
                                        requested_square.value_or( false ),
                                        requested_avoid_creatures.value_or( false ) );
     } );
-    environment.set_function( "set_terrain", [require_write](
+    environment.set_function( "set_terrain", [weak, require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
                                   const std::string & terrain_id,
                                   const sol::optional<double> &requested_radius,
                                   const sol::optional<bool> &requested_square,
     const sol::optional<bool> &requested_avoid_creatures ) {
         require_write();
+        const std::shared_ptr<runtime> owner = weak.lock();
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.set_terrain" );
-        return set_platform_terrain( absolute, terrain_id,
+        return set_platform_terrain( owner ? owner->world_runtime : nullptr,
+                                     absolute, terrain_id,
                                      requested_radius.value_or( 1.0 ),
                                      requested_square.value_or( false ),
                                      requested_avoid_creatures.value_or( false ) );
     } );
-    environment.set_function( "set_trap_area", [require_write](
+    environment.set_function( "set_trap_area", [weak, require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
                                   const std::string & trap_id,
                                   const sol::optional<double> &requested_radius,
     const sol::optional<bool> &requested_square ) {
         require_write();
+        const std::shared_ptr<runtime> owner = weak.lock();
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.set_trap_area" );
-        return set_platform_trap_area( absolute, trap_id,
+        return set_platform_trap_area( owner ? owner->world_runtime : nullptr,
+                                       absolute, trap_id,
                                        requested_radius.value_or( 1.0 ),
                                        requested_square.value_or( false ) );
     } );
-    environment.set_function( "add_field_area", [require_write](
+    environment.set_function( "add_field_area", [weak, require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
     const std::string & field_id, const sol::optional<sol::table> &options ) {
         require_write();
+        const std::shared_ptr<runtime> owner = weak.lock();
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.add_field_area" );
-        return add_platform_field_area( absolute, field_id, options );
+        return add_platform_field_area( owner ? owner->world_runtime : nullptr,
+                                        absolute, field_id, options );
     } );
 }
 
@@ -559,9 +584,12 @@ void install_environment_tile_queries( sol::table &environment,
                 "services.gameplay.environment.safe_mode_dangerous requires a valid cardinal direction" );
         }
         const std::shared_ptr<runtime> owner = weak.lock();
-        return ( ( owner &&
-                   owner->world_runtime != nullptr ) ? owner->world_runtime->u() :
-                 g->runtime().u() ).get_mon_visible().dangerous[
+        if( !owner || owner->world_runtime == nullptr ||
+            owner->world_runtime->primary_avatar() == nullptr ) {
+            throw std::runtime_error(
+                "services.gameplay.environment.safe_mode_dangerous requires an active game" );
+        }
+        return owner->world_runtime->u().get_mon_visible().dangerous[
                    static_cast<int>( *dir )];
     } );
 }
@@ -569,11 +597,12 @@ void install_environment_tile_queries( sol::table &environment,
 void install_native_events( sol::state &lua, sol::table &services,
                             const service_install_context &ctx )
 {
+    const std::weak_ptr<runtime> weak = ctx.weak;
     const auto &require_write = ctx.require_write;
     sol::table native_events = lua.create_table();
     native_events.set_function(
         "emit",
-        [require_write]( const std::string & type_name,
+        [weak, require_write]( const std::string & type_name,
     const sol::optional<sol::table> &requested_args ) {
         require_write();
         if( type_name.empty() || type_name.size() > 128 ) {
@@ -633,7 +662,12 @@ void install_native_events( sol::state &lua, sol::table &services,
         if( cata::event::get_fields( *type ).size() != args.size() ) {
             return false;
         }
-        ccb::sim::WorldRuntime &rt = g->runtime();
+        const std::shared_ptr<runtime> owner = weak.lock();
+        if( !owner || owner->world_runtime == nullptr ||
+            owner->world_runtime->events() == nullptr ) {
+            throw std::runtime_error( "services.native_events.emit requires an active game" );
+        }
+        ccb::sim::WorldRuntime &rt = *owner->world_runtime;
         cata::event event = cata::event::make_dyn( *type, args, calendar::now( rt ) );
         if( event.type() == event_type::num_event_types ) {
             return false;

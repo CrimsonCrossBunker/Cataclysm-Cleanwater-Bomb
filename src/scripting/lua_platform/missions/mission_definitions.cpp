@@ -35,7 +35,6 @@ extern "C" {
 #include "type_id.h"
 
 #include "scripting/lua_platform/missions/missions_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::missions_detail
@@ -416,7 +415,14 @@ std::optional<game_handle_error> mission_token_error(
             "MissionToken belongs to a different world generation"
         };
     }
-    mission *entry = ( *g->runtime().missions() ).find( token.uid(), true );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->missions() == nullptr ) {
+        return game_handle_error{
+            "unavailable",
+            "Mission store is unavailable without an active world"
+        };
+    }
+    mission *entry = world->missions()->find( token.uid(), true );
     if( entry == nullptr ) {
         return game_handle_error{
             "missing_mission",

@@ -360,17 +360,17 @@ std::string npc::describe_stairs_blocker() const
 namespace
 {
 
-bool confirm_stairs_blocker( Character &who, const tripoint_bub_ms &stairs_pos, bool peeking,
+bool confirm_stairs_blocker( const ccb::sim::WorldRuntime &wr, Character &who,
+                             const tripoint_bub_ms &stairs_pos, bool peeking,
                              bool local_input, const vertical_move_choices *choices )
 {
-    creature_tracker &creatures = *( who.world() != nullptr ? who.world() :
-                                     &g->runtime() )->creatures();
+    creature_tracker &creatures = *( who.world() != nullptr ? who.world() : &wr )->creatures();
     Creature *blocking_creature = creatures.creature_at( stairs_pos );
     if( !blocking_creature ) {
         return true;
     }
     const ccb::sim::WorldRuntime *const rt = blocking_creature->world() != nullptr ?
-        blocking_creature->world() : &g->runtime();
+        blocking_creature->world() : &wr;
     if( blocking_creature != &who && rt->controls() != nullptr &&
         rt->controls()->controlled( *blocking_creature ) ) {
         who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
@@ -543,7 +543,8 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         if( choices && choices->landing && mp.get_abs( *stairs ) != *choices->landing ) {
             return std::nullopt;
         }
-        if( is_actor && !confirm_stairs_blocker( who, *stairs, peeking, local_input, choices ) ) {
+        if( is_actor && !confirm_stairs_blocker( runtime(), who, *stairs, peeking, local_input,
+                choices ) ) {
             return std::nullopt;
         }
         if( !lifetime || who.pos_abs() != origin ) {

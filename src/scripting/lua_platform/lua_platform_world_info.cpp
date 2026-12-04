@@ -16,7 +16,6 @@
 #include <vector>
 
 #include "avatar.h"
-#include "game.h"
 #include "lua_platform_runtime.h"
 #include "lightmap.h"
 #include "messages.h"
@@ -198,16 +197,17 @@ bool random_chance(
                static_cast<double>( denominator ) );
 }
 
-std::string option_string( const std::string &name )
+std::string option_string( const std::string &name,
+                           const ccb::sim::WorldRuntime *world )
 {
+    options_manager *const opts = world != nullptr ? world->options() : nullptr;
     if( name.empty() || name.size() > 128 ||
         name.find( '\0' ) != std::string::npos ||
-        !options_manager::has_option( ( g != nullptr ? g->runtime().options() : nullptr ),  name ) ) {
+        !options_manager::has_option( opts, name ) ) {
         throw std::invalid_argument(
             "services.options.get requires an existing option name within 128 bytes" );
     }
-    return options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() :
-            nullptr ),  name );
+    return options_manager::get_option<std::string>( opts, name );
 }
 
 double random_real( const double minimum, const double maximum,
@@ -238,22 +238,21 @@ void validate_mod_id_text(
     }
 }
 
-WORLD *resolve_current_world()
+WORLD *resolve_current_world( const ccb::sim::WorldRuntime *world )
 {
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
-    if( rt == nullptr ) {
+    if( world == nullptr ) {
         return nullptr;
     }
-    if( rt->current_world() != nullptr ) {
-        return rt->current_world();
+    if( world->current_world() != nullptr ) {
+        return world->current_world();
     }
-    return rt->worlds() != nullptr ? rt->worlds()->current_world : nullptr;
+    return world->worlds() != nullptr ? world->worlds()->current_world : nullptr;
 }
 
-bool mod_is_active( const std::string &id )
+bool mod_is_active( const std::string &id, const ccb::sim::WorldRuntime *world )
 {
     validate_mod_id_text( id, "services.mods.is_active" );
-    const WORLD *cur_world = resolve_current_world();
+    const WORLD *cur_world = resolve_current_world( world );
     if( cur_world == nullptr ) {
         return false;
     }
@@ -264,10 +263,10 @@ bool mod_is_active( const std::string &id )
            active.end();
 }
 
-sol::table active_mods( sol::this_state lua )
+sol::table active_mods( sol::this_state lua, const ccb::sim::WorldRuntime *world )
 {
     sol::state_view state( lua );
-    const WORLD *cur_world = resolve_current_world();
+    const WORLD *cur_world = resolve_current_world( world );
     const std::vector<mod_id> empty;
     const std::vector<mod_id> &active =
         cur_world != nullptr ? cur_world->active_mod_order : empty;
@@ -283,23 +282,29 @@ sol::table active_mods( sol::this_state lua )
     return result;
 }
 
-std::string safe_mode_name( const safe_mode_type mode )
+// Matches enum safe_mode_type in domains/game/game_types.h (0=OFF, 1=ON, 2=STOP).
+constexpr int safe_mode_off = 0;
+constexpr int safe_mode_on = 1;
+constexpr int safe_mode_stop = 2;
+
+std::string safe_mode_name( const int mode )
 {
     switch( mode ) {
-        case SAFE_MODE_OFF:
+        case safe_mode_off:
             return "off";
-        case SAFE_MODE_ON:
+        case safe_mode_on:
             return "on";
-        case SAFE_MODE_STOP:
+        case safe_mode_stop:
             return "triggered";
     }
     return "unknown";
 }
 
-sol::table safety_snapshot( sol::this_state lua )
+sol::table safety_snapshot( sol::this_state lua, const ccb::sim::WorldRuntime *world )
 {
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    const ::game *const host = world != nullptr ? world->legacy_host_game() : nullptr; // WAVE2-SIM-OPS
+    if( world == nullptr || world->primary_avatar() == nullptr || host == nullptr ) {
         throw std::runtime_error(
             "services.safety.snapshot requires an active game" );
     }
@@ -308,7 +313,7 @@ sol::table safety_snapshot( sol::this_state lua )
         "southwest", "west", "northwest", "local"
     };
     const monster_visible_info &visible =
-        g->runtime().u().get_mon_visible();
+        world->u().get_mon_visible();
     sol::table directions = state.create_table( 9, 0 );
     for( std::size_t index = 0;
          index < direction_names.size(); ++index ) {
@@ -326,8 +331,9 @@ sol::table safety_snapshot( sol::this_state lua )
         directions[index + 1] = std::move( direction );
     }
     sol::table result = state.create_table();
-    result["mode"] = safe_mode_name( static_cast<safe_mode_type>( cata::lua_platform::game_safe_mode_value( *g ) ) );
-    result["triggered"] = static_cast<safe_mode_type>( cata::lua_platform::game_safe_mode_value( *g ) ) == SAFE_MODE_STOP;
+    const int safe_mode = cata::lua_platform::game_safe_mode_value( *host ); // WAVE2-SIM-OPS
+    result["mode"] = safe_mode_name( safe_mode );
+    result["triggered"] = safe_mode == safe_mode_stop;
     result["dangerous_in_proximity"] =
         visible.has_dangerous_creature_in_proximity;
     result["newly_seen"] = visible.new_seen_mon.size();
@@ -342,28 +348,28 @@ void install_world_info_api(
     std::function<void()> require_read,
     std::function<void()> require_actions,
     std::function<bool()> has_active_callback,
-    std::function<ccb::sim::WorldRuntime *()> resolve_world )
+    std::function<ccb::sim::WorldRuntime *()> world_runtime )
 {
     sol::state_view state( services.lua_state() );
 
     sol::table messages = state.create_table();
     messages.set_function(
         "recent",
-        [require_read, resolve_world](
+        [require_read, world_runtime](
             sol::this_state lua,
     const sol::optional<std::int64_t> &limit ) {
         require_read();
-        return recent_messages( lua, resolve_world ? resolve_world() : nullptr, limit );
+        return recent_messages( lua, world_runtime ? world_runtime() : nullptr, limit );
     } );
     messages.set_function(
         "add",
-        [require_actions, has_active_callback, resolve_world](
+        [require_actions, has_active_callback, world_runtime](
             const std::string & message,
     const sol::optional<std::string> &type ) {
         require_actions();
         require_active_callback(
             has_active_callback, "services.messages.add" );
-        add_script_message( resolve_world ? resolve_world() : nullptr, message, type );
+        add_script_message( world_runtime ? world_runtime() : nullptr, message, type );
     } );
     services["messages"] = std::move( messages );
 
@@ -379,66 +385,66 @@ void install_world_info_api(
     sol::table random = state.create_table();
     random.set_function(
         "int",
-        [require_read, has_active_callback, resolve_world](
+        [require_read, has_active_callback, world_runtime](
             const std::int64_t minimum,
     const std::int64_t maximum ) {
         require_read();
         require_active_callback(
             has_active_callback, "services.random.int" );
-        return random_integer( minimum, maximum, resolve_world ? resolve_world() : nullptr );
+        return random_integer( minimum, maximum, world_runtime ? world_runtime() : nullptr );
     } );
     random.set_function(
         "chance",
-        [require_read, has_active_callback, resolve_world](
+        [require_read, has_active_callback, world_runtime](
             const std::int64_t numerator,
     const std::int64_t denominator ) {
         require_read();
         require_active_callback(
             has_active_callback, "services.random.chance" );
-        return random_chance( numerator, denominator, resolve_world ? resolve_world() : nullptr );
+        return random_chance( numerator, denominator, world_runtime ? world_runtime() : nullptr );
     } );
     random.set_function(
         "real",
-        [require_read, has_active_callback, resolve_world](
+        [require_read, has_active_callback, world_runtime](
             const double minimum,
     const double maximum ) {
         require_read();
         require_active_callback(
             has_active_callback, "services.random.real" );
-        return random_real( minimum, maximum, resolve_world ? resolve_world() : nullptr );
+        return random_real( minimum, maximum, world_runtime ? world_runtime() : nullptr );
     } );
     services["random"] = std::move( random );
 
     sol::table options = state.create_table();
     options.set_function(
         "get",
-    [require_read]( const std::string & name ) {
+    [require_read, world_runtime]( const std::string & name ) {
         require_read();
-        return option_string( name );
+        return option_string( name, world_runtime ? world_runtime() : nullptr );
     } );
     services["options"] = std::move( options );
 
     sol::table mods = state.create_table();
     mods.set_function(
         "is_active",
-    [require_read]( const std::string & id ) {
+    [require_read, world_runtime]( const std::string & id ) {
         require_read();
-        return mod_is_active( id );
+        return mod_is_active( id, world_runtime ? world_runtime() : nullptr );
     } );
     mods.set_function(
         "active",
-    [require_read]( sol::this_state lua ) {
+    [require_read, world_runtime]( sol::this_state lua ) {
         require_read();
-        return active_mods( lua );
+        return active_mods( lua, world_runtime ? world_runtime() : nullptr );
     } );
     services["mods"] = std::move( mods );
 
     sol::table safety = state.create_table();
     safety.set_function(
         "snapshot",
-    [require_read]( sol::this_state lua ) {
+    [require_read, world_runtime]( sol::this_state lua ) {
         require_read();
-        return safety_snapshot( lua );
+        return safety_snapshot( lua, world_runtime ? world_runtime() : nullptr );
     } );
     services["safety"] = std::move( safety );
 }

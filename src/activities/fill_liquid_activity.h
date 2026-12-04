@@ -15,6 +15,7 @@ class Character;
 class JsonOut;
 class JsonValue;
 class item;
+class map;
 class player_activity;
 class vehicle;
 class vpart_reference;
@@ -38,11 +39,13 @@ class fill_liquid_activity_actor : public activity_actor
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 
         void set_source( const vehicle &veh, int part_num, const item &liquid );
-        void set_source( const tripoint_bub_ms &pos, const item &liquid );
+        void set_source( map &here, const tripoint_bub_ms &pos, const item &liquid );
+        void set_source( const tripoint_bub_ms &pos, const item &liquid ); // WAVE2-CROSS-SHARD
 
         void set_target( const vpart_reference &vp );
         void set_target( const item_location &container_item );
-        void set_target( const tripoint_bub_ms &pos );
+        void set_target( const map &here, const tripoint_bub_ms &pos );
+        void set_target( const tripoint_bub_ms &pos ); // WAVE2-CROSS-SHARD
 
         static std::unique_ptr<fill_liquid_activity_actor> from_legacy_activity(
             const player_activity &act );

@@ -1672,8 +1672,9 @@ void mremove_trap( map *m, const tripoint_bub_ms &p, trap_id type )
 void mtrap_set( map *m, const tripoint_bub_ms &p, trap_id type, bool avoid_creatures )
 {
     if( avoid_creatures ) {
-        Creature *c = ( m->world() != nullptr ? m->world() : &g->runtime() )->creatures()->creature_at(
-                          m->get_abs( p ), true );
+        ccb::sim::WorldRuntime *const wr = m->world();
+        Creature *c = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                      wr->creatures()->creature_at( m->get_abs( p ), true ) : nullptr;
         if( c ) {
             return;
         }
@@ -1684,9 +1685,10 @@ void mtrap_set( map *m, const tripoint_bub_ms &p, trap_id type, bool avoid_creat
 void mtrap_set( tinymap *m, const point_omt_ms &p, trap_id type, bool avoid_creatures )
 {
     if( avoid_creatures ) {
-        Creature *c = ( m->world() != nullptr ? m->world() : &g->runtime() )->creatures()->creature_at(
-                          m->get_abs( tripoint_omt_ms( p,
-                              m->get_abs_sub().z() ) ), true );
+        ccb::sim::WorldRuntime *const wr = m->world();
+        Creature *c = ( wr != nullptr && wr->creatures() != nullptr ) ?
+                      wr->creatures()->creature_at(
+                          m->get_abs( tripoint_omt_ms( p, m->get_abs_sub().z() ) ), true ) : nullptr;
         if( c ) {
             return;
         }

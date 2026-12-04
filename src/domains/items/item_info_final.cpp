@@ -15,7 +15,7 @@ static time_point cache_valid_turn;
 static uint64_t cache_valid_reservation_generation = 0;
 
 static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &crafting_inv,
-                              const time_point &now )
+                              const time_point &now, const Character *crafter )
 {
     const uint64_t reservation_generation = get_craft_reservations().generation();
     if( cache_valid_turn != now ||
@@ -28,7 +28,7 @@ static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &cr
         return can_craft_recipe_cache.at( r );
     }
     can_craft_recipe_cache[r] = r->deduped_requirements().can_make_with_inventory(
-                                    &g->runtime().player(), crafting_inv,
+                                    crafter, crafting_inv,
                                     r->get_component_filter(), 1, craft_flags::stop_on_failure );
     return can_craft_recipe_cache.at( r );
 }
@@ -263,12 +263,12 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
             info.emplace_back( "DESCRIPTION", _( "You know of nothing you could craft with it." ) );
         } else {
             std::vector<std::string> crafts;
-            scoped_provider_quality_cache qualities( ( player_character.world() != nullptr ?
-                    player_character.world()->player() : g->runtime().player() ).crafting_inventory() );
+            scoped_provider_quality_cache qualities( player_character.crafting_inventory() );
             crafts.reserve( item_recipes.size() );
             for( const recipe *r : item_recipes ) {
                 const bool can_make = can_craft_recipe( r, crafting_inv,
-                                                        calendar::now( player_character.world() ) );
+                                                        calendar::now( player_character.world() ),
+                                                        &player_character );
                 // Endarken recipes that can't be crafted with the survivor's inventory
                 const std::string name = r->result_name( /* decorated = */ true );
                 crafts.emplace_back( can_make ? name : string_format( "<dark>%s</dark>", name ) );
@@ -348,13 +348,21 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
 } // namespace
 
 void ccb::domains::items::final_info( const item &item_self, std::vector<iteminfo> &info,
-                                      const iteminfo_query *parts, int batch, bool /* debug */ )
+                                      const iteminfo_query *parts, int batch, bool debug )
 {
-    if( item_self.is_null() ) {
+    ccb::domains::items::final_info( item_self, info, parts, batch, debug,
+                                     g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+}
+
+void ccb::domains::items::final_info( const item &item_self, std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts, int batch, bool /* debug */,
+                                      const ccb::sim::WorldRuntime *world )
+{
+    if( item_self.is_null() || world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
 
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = world->u();
 
     if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
         && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {

@@ -29,11 +29,12 @@ diag_value const &read_var_value( const var_info &info, const_dialogue const &d 
 
 diag_value const *maybe_read_var_value( const var_info &info, const_dialogue const &d )
 {
-    global_variables &globvars = ( *( d.world() != nullptr ? *d.world() :
-                                      g->runtime() ).global_vars() );
+    const ccb::sim::WorldRuntime *const wr = d.world();
     switch( info.type ) {
-        case var_type::global:
-            return globvars.maybe_get_global_value( info.name );
+        case var_type::global: {
+            global_variables *const globvars = wr != nullptr ? wr->global_vars() : nullptr;
+            return globvars != nullptr ? globvars->maybe_get_global_value( info.name ) : nullptr;
+        }
         case var_type::context:
             return d.maybe_get_value( info.name );
         case var_type::u: {

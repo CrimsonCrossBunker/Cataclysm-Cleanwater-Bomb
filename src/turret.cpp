@@ -8,6 +8,7 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -49,9 +50,9 @@ namespace
 
 map &turret_runtime_map( const vehicle *veh )
 {
-    return ( veh != nullptr && veh->world() != nullptr &&
-             veh->world()->active_map_context() != nullptr ) ?
-           veh->world()->current_map() : g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const wr = veh != nullptr ? veh->world() : nullptr;
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 
 } // namespace
@@ -566,32 +567,52 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
 
 void ccb::domains::vehicles::interaction::turrets_aim_and_fire_single( vehicle &veh_self )
 {
-    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_single" );
 }
 
 bool ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( vehicle &veh_self,  bool show_msg )
 {
-    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return false;
+    }
+    avatar &who = wr->u();
     return use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(),
                                 "aim_manual", show_msg );
 }
 
 void ccb::domains::vehicles::interaction::turrets_override_automatic_aim( vehicle &veh_self )
 {
-    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_auto" );
 }
 
 void ccb::domains::vehicles::interaction::turrets_set_targeting( vehicle &veh_self )
 {
-    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "targeting" );
 }
 
 void ccb::domains::vehicles::interaction::turrets_set_mode( vehicle &veh_self )
 {
-    avatar &who = ( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world();
+    if( wr == nullptr || wr->primary_avatar() == nullptr ) {
+        return;
+    }
+    avatar &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "mode" );
 }
 
@@ -663,10 +684,11 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
         area += area == 1 ? 1 : 2;
     }
 
-    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
-    const bool u_see = player_character.sees( here, pos );
-    const bool u_hear = !player_character.is_deaf();
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    Character *const player_character =
+        ( wr != nullptr && wr->primary_character() != nullptr ) ? &wr->player() : nullptr;
+    const bool u_see = player_character != nullptr && player_character->sees( here, pos );
+    const bool u_hear = player_character != nullptr && !player_character->is_deaf();
     // The current target of the turret.
     auto &target = pt.target;
     const bool automatic_target = target.first == target.second;
@@ -686,18 +708,18 @@ int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_sel
                 cpu.get_name() = string_format( pgettext( "vehicle turret", "The %s" ), pt.name() );
                 // check if the player can see or hear then print chooses a message accordingly
                 if( u_see && u_hear ) {
-                    ccb::sim::messages::push( player_character.world(),  m_warning,
+                    ccb::sim::messages::push( wr,  m_warning,
                                               n_gettext( "%s points in your direction and emits an IFF warning beep.",
                                                          "%s points in your direction and emits %d annoyed sounding beeps.",
                                                          boo_hoo ),
                                               cpu.get_name(), boo_hoo );
                 } else if( !u_see && u_hear ) {
-                    ccb::sim::messages::push( player_character.world(),  m_warning,
+                    ccb::sim::messages::push( wr,  m_warning,
                                               n_gettext( "You hear a warning beep.",
                                                          "You hear %d annoyed sounding beeps.",
                                                          boo_hoo ), boo_hoo );
                 } else if( u_see && !u_hear ) {
-                    ccb::sim::messages::push( player_character.world(),  m_warning, _( "%s points in your direction." ),
+                    ccb::sim::messages::push( wr,  m_warning, _( "%s points in your direction." ),
                                               cpu.get_name() );
                 }
             }

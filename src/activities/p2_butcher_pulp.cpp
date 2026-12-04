@@ -2,6 +2,7 @@
 #include "activity_actor_definitions.h"
 
 #include <cata_scope_helpers.h>
+#include <stdexcept>
 
 #include "activity_liquid_handling.h"
 #include "bodypart.h"
@@ -30,6 +31,7 @@
 #include "translations.h"
 #include "harvest.h"
 #include "domains/character/char_bionics_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -41,10 +43,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -84,13 +86,13 @@ void pulp_activity_actor::start( player_activity &act, Character &you )
                     continue;
                 }
                 if( ccb::domains::items::can_revive( corpse ) ) {
-                    item_location corpse_loc( map_cursor( here.get_bub( pos_abs ) ), &corpse );
+                    item_location corpse_loc( map_cursor( here, here.get_bub( pos_abs ) ), &corpse );
                     corpses.push_back( corpse_loc );
                 }
             }
         }
     }
-    pd = g->calculate_character_ability_to_pulp( you );
+    pd = ccb::domains::game::calculate_character_ability_to_pulp( *you.world(), you );
 }
 
 void pulp_activity_actor::do_turn( player_activity &act, Character &you )
@@ -149,14 +151,18 @@ bool pulp_activity_actor::can_pulp( item &corpse, Character &you )
         return false;
     }
 
-    if( !g->can_pulp_acid_corpse( you, *corpse_mtype ) ) {
+    if( you.world() == nullptr ) {
+        return false;
+    }
+
+    if( !ccb::domains::game::can_pulp_acid_corpse( *you.world(), you, *corpse_mtype ) ) {
         acid_corpse = true;
         return false;
     }
 
-    pd = g->calculate_pulpability( you, *corpse_mtype, pd );
+    pd = ccb::domains::game::calculate_pulpability( *you.world(), you, *corpse_mtype, pd );
 
-    if( !g->can_pulp_corpse( pd ) ) {
+    if( !ccb::domains::game::can_pulp_corpse( *you.world(), pd ) ) {
         way_too_long_to_pulp = true;
         return false;
     }
@@ -529,7 +535,7 @@ bool butchery_activity_actor::initiate_butchery( player_activity &act, Character
     }
     if( this_bd.allow_theft && !this_bd.corpse->is_owned_by( you, true ) &&
         this_bd.corpse->get_owner() ) {
-        g->on_witness_theft( *this_bd.corpse, you );
+        ccb::domains::game::on_witness_theft( *you.world(), *this_bd.corpse, you );
         if( !unchanged() || !accessible_butchery_corpse( you, this_bd.corpse ) ||
             ( this_bd.corpse_type && ccb::domains::items::get_mtype( *(this_bd.corpse) )->id != *this_bd.corpse_type ) ) {
             return false;

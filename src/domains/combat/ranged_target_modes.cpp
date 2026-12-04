@@ -109,10 +109,7 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    return who.active_map();
 }
 } // namespace
 
@@ -128,14 +125,13 @@ target_handler::trajectory query_target_trajectory(
 {
     std::vector<ccb::protocol::ChoiceOption> hints;
     hints.push_back( { "range", std::to_string( std::max( 1, range ) ), true } );
-    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active( (
-            you.world() != nullptr ? you.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
+        you.world(),
         ccb::protocol::ChoiceSpec::target_coord( choice_id, _( "Select target" ),
             std::move( hints ) ) );
     if( !ans ) {
         if( out_cancelled != nullptr &&
-            ccb::sim::active_choice_session( ( you.world() != nullptr ? you.world() :
-                                               ( g != nullptr ? &g->runtime() : nullptr ) ) ) == nullptr ) {
+            ccb::sim::active_choice_session( you.world() ) == nullptr ) {
             *out_cancelled = true;
         }
         return {};
@@ -360,9 +356,8 @@ bool gunmode_checks_weapon( Character &you, const map &m, std::vector < std::str
         const units::energy energy_drain = ccb::domains::items::get_gun_energy_drain( *(gmode) );
         bool is_mech_weapon = false;
         if( you.is_mounted() ) {
-            monster *mons = ( you.world() != nullptr ? you.world()->player() :
-                              g->runtime().player() ).body_state().mounted_creature.get();
-            if( !mons->type->mech_weapon.is_empty() ) {
+            monster *mons = you.body_state().mounted_creature.get();
+            if( mons != nullptr && !mons->type->mech_weapon.is_empty() ) {
                 is_mech_weapon = true;
             }
         }

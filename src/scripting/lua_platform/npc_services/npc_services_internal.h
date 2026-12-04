@@ -21,6 +21,11 @@ struct npc_opinion;
 class character_id;
 struct dialogue;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class game_handle;
@@ -87,8 +92,9 @@ sol::table provide_grooming(
 bool contains_mission(
     const std::vector<mission *> &missions,
     const mission *candidate );
-bool live_mission_pointer( const mission *candidate );
+bool live_mission_pointer( const ccb::sim::WorldRuntime *world, const mission *candidate );
 mission *first_live_mission(
+    const ccb::sim::WorldRuntime *world,
     const std::vector<mission *> &missions,
     const character_id &provider_id );
 bool rollback_new_assigned_mission( mission *entry, avatar &owner );
@@ -102,7 +108,8 @@ sol::table npc_mission_collection(
     const character_id &provider_id,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
-    const std::optional<character_id> &assigned_owner = std::nullopt );
+    const std::optional<character_id> &assigned_owner = std::nullopt,
+    const ccb::sim::WorldRuntime *world = nullptr );
 sol::table npc_mission_provider_state(
     sol::state_view lua, const npc &provider,
     const game_handle_runtime &runtime_generation,
@@ -111,7 +118,8 @@ mission *resolve_mission_token(
     const mission_token &token,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation,
-    std::optional<game_handle_error> &error );
+    std::optional<game_handle_error> &error,
+    const ccb::sim::WorldRuntime *world = nullptr );
 sol::table get_npc_mission_provider_state(
     sol::this_state lua, const game_handle &provider_handle,
     const game_handle_runtime &runtime_generation,

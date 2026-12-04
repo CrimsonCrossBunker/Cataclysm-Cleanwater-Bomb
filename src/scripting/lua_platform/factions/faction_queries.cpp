@@ -24,10 +24,10 @@
 #include <vector>
 
 #include "faction.h"
-#include "game.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
+#include "sim/world/world_runtime.h"
 
 #include "scripting/lua_platform/factions/factions_internal.h"
 
@@ -89,16 +89,17 @@ std::string steal_policy( const faction &entry )
 }
 
 std::vector<const faction *> matching_factions(
+    const ccb::sim::WorldRuntime *world,
     const std::string &requested_query )
 {
     std::vector<const faction *> result;
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return result;
     }
     const std::string query =
         lowercase_ascii( requested_query );
     for( const auto &pair :
-         cata::lua_platform::game_factions( *g ).all() ) {
+         world->factions()->all() ) {
         const faction &entry = pair.second;
         if( query.empty() ||
             lowercase_ascii(
@@ -229,13 +230,15 @@ detail_options read_detail_options(
     return result;
 }
 
-faction *resolve_faction( const script_game_id &id )
+faction *resolve_faction(
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id )
 {
     require_faction_id( id );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return nullptr;
     }
-    return cata::lua_platform::game_factions( *g ).get(
+    return world->factions()->get(
                faction_id( id.value() ), false );
 }
 
@@ -296,19 +299,20 @@ sol::table snapshot_faction(
 
 sol::table list_factions(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const sol::optional<sol::table> &requested )
 {
     const faction_options options =
         read_faction_options( requested );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
     const std::vector<const faction *> entries =
-        matching_factions( options.query );
+        matching_factions( world, options.query );
     const std::size_t first =
         std::min<std::size_t>(
             options.offset, entries.size() );
@@ -338,16 +342,18 @@ sol::table list_factions(
 }
 
 sol::table get_faction(
-    sol::this_state lua, const script_game_id &id )
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id )
 {
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -362,20 +368,22 @@ sol::table get_faction(
 }
 
 sol::table faction_members(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::optional<sol::table> &requested )
 {
     const detail_options options =
         read_detail_options(
             requested, "services.factions.members" );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -427,20 +435,22 @@ using relationship_bits =
         npc_factions::relationship::rel_types )>;
 
 sol::table faction_relationships(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::optional<sol::table> &requested )
 {
     const detail_options options =
         read_detail_options(
             requested, "services.factions.relationships" );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -483,18 +493,20 @@ sol::table faction_relationships(
 }
 
 sol::table faction_relationship(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const script_game_id &target )
 {
     require_faction_id( target );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {
@@ -517,20 +529,22 @@ sol::table faction_relationship(
 }
 
 sol::table faction_food(
-    sol::this_state lua, const script_game_id &id,
+    sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
+    const script_game_id &id,
     const sol::optional<sol::table> &requested )
 {
     const detail_options options =
         read_detail_options(
             requested, "services.factions.food" );
     sol::state_view state( lua );
-    if( g == nullptr ) {
+    if( world == nullptr || world->factions() == nullptr ) {
         return make_game_error_result(
         state, {
             "unavailable", "No active game is available"
         } );
     }
-    faction *entry = resolve_faction( id );
+    faction *entry = resolve_faction( world, id );
     if( entry == nullptr ) {
         return make_game_error_result(
         state, {

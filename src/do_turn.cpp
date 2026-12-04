@@ -53,6 +53,7 @@
 #include "field.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 #include "game_constants.h"
 #include "gamemode.h"
 #include "help.h"
@@ -145,9 +146,9 @@ namespace turn_handler
 namespace
 {
 
-void handle_world_end_after_death( const avatar &u )
+void handle_world_end_after_death( ccb::sim::WorldRuntime &wr, const avatar &u )
 {
-    std::vector<std::string> characters = g->list_active_saves();
+    std::vector<std::string> characters = ccb::domains::game::list_active_saves( wr );
     // remove current player from the active characters list, as they are dead
     std::vector<std::string>::iterator curchar = std::find( characters.begin(),
             characters.end(), u.get_save_id() );
@@ -155,8 +156,7 @@ void handle_world_end_after_death( const avatar &u )
         characters.erase( curchar );
     }
 
-    const options_manager *const opts = u.world() != nullptr ? u.world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    const options_manager *const opts = u.world() != nullptr ? u.world()->options() : wr.options();
     if( characters.empty() ) {
         bool queryDelete = false;
         bool queryReset = false;
@@ -208,9 +208,9 @@ void handle_world_end_after_death( const avatar &u )
             options_manager::get_option<std::string>( opts, "WORLD_END" ) == "delete" ||
             queryReset ||
             options_manager::get_option<std::string>( opts, "WORLD_END" ) == "reset" ) {
-            ccb::sim::WorldRuntime *rt = u.world() ? u.world() : ( g ? &g->runtime() : nullptr );
-            worldfactory *wf = rt ? rt->worlds() : nullptr;
-            WORLD *cur = rt ? rt->current_world() : nullptr;
+            ccb::sim::WorldRuntime *rt = u.world() != nullptr ? u.world() : &wr;
+            worldfactory *wf = rt->worlds();
+            WORLD *cur = rt->current_world();
             if( wf != nullptr && cur != nullptr ) {
                 const bool delete_folder = queryDelete ||
                                            options_manager::get_option<std::string>( opts, "WORLD_END" ) == "delete";
@@ -230,71 +230,72 @@ void handle_world_end_after_death( const avatar &u )
     }
 }
 
-} // namespace
-
-bool cleanup_at_end()
+bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr )
 {
     // The game instance survives returning to the main menu.
-    g->wait_popup_reset();
-    g->first_redraw_since_waiting_started = true;
+    ccb::domains::game::wait_popup_reset( wr );
+    ccb::domains::game::set_first_redraw_since_waiting_started( wr, true );
 
-    avatar &u = g->runtime().u();
-    const std::string &client_exit_reason = g->multiplayer_session().client_turn.exit_reason;
-    if( cata_mp::is_client_mode() && !client_exit_reason.empty() ) {
+    avatar &u = wr.u();
+    cata_mp::world_session &session = *wr.multiplayer_session();
+    const std::string &client_exit_reason = session.client_turn.exit_reason;
+    if( cata_mp::is_client_mode( session ) && !client_exit_reason.empty() ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "turn_handler::cleanup_at_end", client_exit_reason );
     }
-    if( g->sim_world().uquit == QUIT_DIED || g->sim_world().uquit == QUIT_SUICIDE ) {
+    ccb::sim::SimWorld &sw = *wr.sim_world();
+    if( sw.uquit == QUIT_DIED || sw.uquit == QUIT_SUICIDE ) {
         // Put (non-hallucinations) into the overmap so they are not lost.
-        for( monster &critter : g->all_monsters() ) {
-            g->despawn_monster( critter );
+        for( monster &critter : wr.creatures()->all_monsters() ) {
+            ccb::domains::game::despawn_monster( wr, critter );
         }
         // if player has "hunted" trait, remove their nemesis monster on death
         if( u.has_trait( trait_HAS_NEMESIS ) ) {
             overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
-                                 *g->runtime().overmaps();
+                                 *wr.overmaps();
             omb.remove_nemesis( u.getID() );
         }
         // Reset NPC factions and disposition
-        g->reset_npc_dispositions();
+        ccb::domains::game::reset_npc_dispositions( wr );
         // Save the factions', missions and set the NPC's overmap coordinates
         // Npcs are saved in the overmap.
-        g->save_factions_missions_npcs(); //missions need to be saved as they are global for all saves.
+        ccb::domains::game::save_factions_missions_npcs(
+            wr ); //missions need to be saved as they are global for all saves.
 
         // and the overmap, and the local map.
-        g->save_maps(); //Omap also contains the npcs who need to be saved.
+        ccb::domains::game::save_maps( wr ); //Omap also contains the npcs who need to be saved.
 
         //save achievements entry
-        g->save_achievements();
+        ccb::domains::game::save_achievements( wr );
 
         // Notify connected clients before the death screen takes focus so they
         // see "partner died" instead of a raw socket-drop spam.
-        if( cata_mp::is_hosting() ) {
-            cata_mp::notify_client_host_died();
+        if( cata_mp::is_hosting( session ) ) {
+            cata_mp::notify_client_host_died( session );
         }
-        g->death_screen();
+        ccb::domains::game::death_screen( wr );
         // See game::save(): freeze the wall-clock delta under replay so playtime
         // (and anything derived from the game_over event) is reproducible.
         std::chrono::seconds time_since_load =
             replay_mode == replay_mode_t::replay
             ? std::chrono::seconds( 0 )
             : std::chrono::duration_cast<std::chrono::seconds>(
-                std::chrono::steady_clock::now() - g->sim_world().time_of_last_load );
-        std::chrono::seconds total_time_played = g->sim_world().time_played_at_last_load + time_since_load;
-        g->runtime().events()->send<event_type::game_over>( total_time_played );
+                std::chrono::steady_clock::now() - sw.time_of_last_load );
+        std::chrono::seconds total_time_played = sw.time_played_at_last_load + time_since_load;
+        wr.events()->send<event_type::game_over>( total_time_played );
         // Struck the save_player_data here to forestall Weirdness
-        g->move_save_to_graveyard();
-        g->write_memorial_file( g->stats().value_of( event_statistic_last_words )
-                                .get<cata_variant_type::string>() );
-        g->runtime().memorial()->clear();
-        handle_world_end_after_death( u );
-        if( g->sim_world().gamemode ) {
-            g->sim_world().gamemode = std::make_unique<special_game>(); // null gamemode or something..
+        ccb::domains::game::move_save_to_graveyard( wr );
+        ccb::domains::game::write_memorial_file(
+            wr, wr.stats()->value_of( event_statistic_last_words ).get<cata_variant_type::string>() );
+        wr.memorial()->clear();
+        handle_world_end_after_death( wr, u );
+        if( sw.gamemode ) {
+            sw.gamemode = std::make_unique<special_game>(); // null gamemode or something..
         }
     }
 
     //Reset any offset due to driving
-    g->set_driving_view_offset( point_rel_ms::zero );
+    ccb::domains::game::set_driving_view_offset( wr, point_rel_ms::zero );
 
     //clear all sound channels
     sfx::fade_audio_channel( sfx::channel::any, 300 );
@@ -303,14 +304,14 @@ bool cleanup_at_end()
     sfx::fade_audio_group( sfx::group::context_themes, 300 );
     sfx::fade_audio_group( sfx::group::low_stamina, 300 );
 
-    g->runtime().zones()->clear();
+    wr.zones()->clear();
 
     // Stop/join producers and invalidate session state before releasing maps.
-    cata_mp::mp_on_world_exit();
-    if( mapbuffer *mb = g ? g->runtime().submaps() : nullptr ) {
+    cata_mp::mp_on_world_exit( wr );
+    if( mapbuffer *mb = wr.submaps() ) {
         mb->clear();
     }
-    if( overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr ) {
+    if( overmapbuffer *omb = wr.overmaps() ) {
         omb->clear();
     }
 
@@ -319,6 +320,8 @@ bool cleanup_at_end()
 #endif
     return true;
 }
+
+} // namespace
 
 } // namespace turn_handler
 
@@ -345,7 +348,7 @@ void handle_key_blocking_activity( int timeout )
 
 namespace
 {
-void update_avatar_memory( avatar &u )
+void update_avatar_memory( avatar &u, const ccb::sim::WorldRuntime &wr )
 {
     // Memory belongs to the local observer even when the host owns simulation.
     const bool view_blocked = u.has_effect( effect_sleep ) ||
@@ -353,7 +356,7 @@ void update_avatar_memory( avatar &u )
                                 static_cast<bool>( u.mind().activity.get_progress_message( u ) ) );
     if( !view_blocked ) {
         map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
-                    u.world()->current_map() : g->runtime().current_map();
+                    u.world()->current_map() : wr.current_map();
         ccb::domains::maps::update_map_memory( here,  u );
     }
 }
@@ -380,11 +383,11 @@ void process_npc_sounds( game &owner, avatar &host )
     }
 }
 
-void update_character_environment( Character &u )
+void update_character_environment( Character &u, const ccb::sim::WorldRuntime &wr )
 {
     ccb::domains::character::update_bodytemp( u );
     {
-        weather_manager &weather = *( u.world() != nullptr ? u.world() : &g->runtime() )->weather();
+        weather_manager &weather = *( u.world() != nullptr ? u.world() : &wr )->weather();
         ccb::domains::character::update_body_wetness( u,  *weather.weather_precise );
         ccb::domains::character::apply_wetness_morale( u,  weather.temperature );
     }
@@ -411,19 +414,17 @@ void update_avatar_power_display( avatar &u )
     u.power_prev_turn = u.get_power_level();
 }
 
-void process_avatar_activity( avatar &u, const bool poll_interrupt = true )
+void process_avatar_activity( avatar &u, ccb::sim::WorldRuntime &wr,
+                              const bool poll_interrupt = true )
 {
     // Poll between actor calls, never inside one: cancellation may destroy
     // the currently running actor.  Some zone stages do not consume moves,
     // so waiting until the whole move budget is spent can starve input.
     static std::chrono::steady_clock::time_point last_poll = std::chrono::steady_clock::now();
-    ccb::sim::WorldRuntime *const rt = u.world() != nullptr ? u.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    ccb::sim::ChoiceSession *const choices = rt != nullptr ? &rt->activity_choices() : nullptr;
+    ccb::sim::WorldRuntime *const rt = u.world() != nullptr ? u.world() : &wr;
+    ccb::sim::ChoiceSession *const choices = &rt->activity_choices();
     std::optional<ccb::sim::ScopedChoiceSession> bind_choices;
-    if( rt != nullptr ) {
-        bind_choices.emplace( *rt, choices );
-    }
+    bind_choices.emplace( *rt, choices );
     while( u.get_moves() > 0 && u.mind().activity ) {
         if( choices != nullptr && choices->has_pending_choice() ) {
             break;
@@ -511,7 +512,7 @@ static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monste
         critter.try_reproduce();
     }
     creature_tracker &creatures = *( critter.world() != nullptr ? critter.world() :
-                                     &g->runtime() )->creatures();
+                                     &g_inst.runtime() )->creatures();
     while( critter.get_moves() > 0 && !critter.is_dead() &&
            creatures.is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
         critter.made_footstep = false;
@@ -552,7 +553,7 @@ static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monste
         }
     }
 
-    if( cata_mp::is_hosting() ) {
+    if( cata_mp::is_hosting( g_inst.multiplayer_session() ) ) {
         const int mon_ms = static_cast<int>(
                                std::chrono::duration_cast<std::chrono::milliseconds>(
                                    std::chrono::steady_clock::now() - mon_t0 ).count() );
@@ -644,7 +645,7 @@ static void process_single_npc_turn( game &g_inst, map &m, npc &guy, bool region
                 // Updates last_updated as well, so release/unload cannot
                 // replay this interval through NPC catch-up. AI schedules
                 // must not wake or redirect a player-controlled character.
-                update_character_environment( guy );
+                update_character_environment( guy, g_inst.runtime() );
                 finish_character_turn( guy );
             }
         } else {
@@ -656,7 +657,7 @@ static void process_single_npc_turn( game &g_inst, map &m, npc &guy, bool region
         cata_mp::finish_remote_character_turn( guy );
     }
 
-    if( cata_mp::is_hosting() ) {
+    if( cata_mp::is_hosting( g_inst.multiplayer_session() ) ) {
         const int npc_ms = static_cast<int>(
                                std::chrono::duration_cast<std::chrono::milliseconds>(
                                    std::chrono::steady_clock::now() - npc_t0 ).count() );
@@ -701,7 +702,7 @@ static void monmove( game &g_inst, avatar &u )
                                      has_monster_do_turn, mon_slow_log );
     }
 
-    if( cata_mp::is_hosting() && !mon_slow_log.empty() ) {
+    if( cata_mp::is_hosting( session ) && !mon_slow_log.empty() ) {
         cata_mp::mp_log( "[cdda-mp] monmove slow monsters (count=" +
                          std::to_string( mon_count ) + "):" + mon_slow_log );
     }
@@ -804,11 +805,12 @@ void game::handle_progress_ui()
         // MP: when our local activity is ACT_HELP_PARTNER, mirror the partner's
         // reported progress.  Our own moves_total uses a long fallback that
         // doesn't track the actual craft/build/etc the partner is doing.
-        if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
+        if( ( cata_mp::is_client_mode( multiplayer_session() ) ||
+              cata_mp::is_hosting( multiplayer_session() ) ) &&
             sim_world().u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
             wait_message = string_format( _( "%s: %d%%" ),
                                           sim_world().u.mind().activity.get_verb().translated(),
-                                          cata_mp::partner_activity_pct() );
+                                          cata_mp::partner_activity_pct( runtime() ) );
         }
         if( sim_world().u.mind().activity.is_interruptible() && sim_world().u.mind().activity.interruptable_with_kb ) {
             wait_message += string_format( _( "\n%s to interrupt" ), press_x( ACTION_PAUSE ) );
@@ -822,8 +824,9 @@ void game::handle_progress_ui()
         }
         // In lockstep MP, cap to 1_turns so the progress bar updates every grant
         // cycle.  In FF mode turns race at CPU speed — don't cap here, handled below.
-        if( cata_mp::is_client_mode() || cata_mp::is_hosting() ) {
-            if( !cata_mp::should_fast_forward() ) {
+        if( cata_mp::is_client_mode( multiplayer_session() ) ||
+            cata_mp::is_hosting( multiplayer_session() ) ) {
+            if( !cata_mp::should_fast_forward( runtime() ) ) {
                 wait_refresh_rate = 1_turns;
             }
         }
@@ -834,7 +837,7 @@ void game::handle_progress_ui()
         // per second while the progress popup still updates smoothly.
         static std::chrono::steady_clock::time_point s_last_ff_redraw =
             std::chrono::steady_clock::time_point {};
-        const bool ff_active = cata_mp::should_fast_forward();
+        const bool ff_active = cata_mp::should_fast_forward( runtime() );
         const bool ff_redraw_due = [&] {
             if( !ff_active )
         {
@@ -883,21 +886,21 @@ bool game::do_turn()
     }
 
     if( is_game_over() ) {
-        return turn_handler::cleanup_at_end();
+        return turn_handler::cleanup_at_end_for_runtime( runtime() );
     }
 
     ccb::sim::session::drain_renderer_recovery();
 
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         // The host advances the world. View updates and input polling cannot
         // tick terrain, monsters, missions or world Lua hooks a second time.
-        cata_mp::process_session_turn();
+        cata_mp::process_session_turn( runtime() );
         if( is_game_over() ) {
-            return turn_handler::cleanup_at_end();
+            return turn_handler::cleanup_at_end_for_runtime( runtime() );
         }
-        cata_mp::client_finish_ready_firearm_activity();
-        cata_mp::client_update_inventory_activity_view();
-        const bool advance_view = cata_mp::client_begin_simulation_turn();
+        cata_mp::client_finish_ready_firearm_activity( runtime() );
+        cata_mp::client_update_inventory_activity_view( runtime() );
+        const bool advance_view = cata_mp::client_begin_simulation_turn( multiplayer_session() );
         map &here = runtime().current_map();
         if( advance_view ) {
             if( sim_world().new_game ) {
@@ -913,17 +916,18 @@ bool game::do_turn()
             const bool sleeping = sim_world().u.has_effect( effect_sleep );
             const int moves = sim_world().u.get_moves();
             const activity_id activity = sim_world().u.mind().activity.id();
-            cata_mp::set_client_turn_activity( sim_world().u.mind().activity ? activity.str() : "" );
-            process_avatar_activity( sim_world().u );
+            cata_mp::set_client_turn_activity( multiplayer_session(),
+                                               sim_world().u.mind().activity ? activity.str() : "" );
+            process_avatar_activity( sim_world().u, runtime() );
             if( moves > 0 && ( sleeping || sim_world().u.has_effect( effect_sleep ) ) ) {
                 sim_world().u.set_moves( 0 );
             }
             if( moves > 0 && sim_world().u.get_moves() <= 0 ) {
-                cata_mp::client_dispatch_wait_for_activity( activity, true );
+                cata_mp::client_dispatch_wait_for_activity( runtime(), activity, true );
             }
         }
         if( do_avatar_action_loop() ) {
-            return turn_handler::cleanup_at_end();
+            return turn_handler::cleanup_at_end_for_runtime( runtime() );
         }
         if( sim_world().u.get_moves() <= 0 ) {
             ccb::sim::session::pump_input_events();
@@ -931,7 +935,7 @@ bool game::do_turn()
             std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
         }
         if( advance_view ) {
-            update_avatar_memory( sim_world().u );
+            update_avatar_memory( sim_world().u, runtime() );
             here.invalidate_visibility_cache();
             // Body, effects, item processing and recurring scripts belong to
             // the server. A new view clock only advances presentation/input.
@@ -949,12 +953,12 @@ bool game::do_turn()
     // false branch is stable for the lifetime of a solo session, so it is
     // cheap for the CPU to predict and no MP queue, cleanup, logging or UI
     // synchronization function is entered.
-    if( cata_mp::is_session_active() ) {
-        cata_mp::process_session_turn();
+    if( cata_mp::is_session_active( multiplayer_session() ) ) {
+        cata_mp::process_session_turn( runtime() );
     }
 
     if( do_avatar_action_loop() ) {
-        return turn_handler::cleanup_at_end();
+        return turn_handler::cleanup_at_end_for_runtime( runtime() );
     }
     simulate_turn_suffix();
     save_pending_dimension_checkpoint();
@@ -977,7 +981,7 @@ bool game::step_headless_turn( bool process_avatar_activities )
     }
 
     if( process_avatar_activities && sim_world().u.mind().activity ) {
-        process_avatar_activity( sim_world().u, /*poll_interrupt=*/false );
+        process_avatar_activity( sim_world().u, runtime(), /*poll_interrupt=*/false );
         if( is_game_over() ) {
             return true;
         }
@@ -1000,7 +1004,7 @@ void game::simulate_turn_prefix()
     } else {
         sim_world().gamemode->per_turn();
         // Only the authority advances the calendar; clients observe host time.
-        if( cata_mp::should_advance_calendar() ) {
+        if( cata_mp::should_advance_calendar( multiplayer_session() ) ) {
             calendar::advance( runtime(), 1_turns );
         }
     }
@@ -1044,7 +1048,7 @@ void game::simulate_turn_prefix()
 
     // If you're inside a wall or something and haven't been telefragged, let's get you out.
     // In client MP mode the server is authoritative for position.
-    if( !cata_mp::is_client_mode() &&
+    if( !cata_mp::is_client_mode( multiplayer_session() ) &&
         ( m.impassable( sim_world().u.pos_bub() ) && !ccb::domains::maps::impassable_field_at( m,  sim_world().u.pos_bub() ) ) &&
         !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, sim_world().u.pos_bub() ) ) {
         ccb::domains::character::stagger( sim_world().u );
@@ -1061,7 +1065,7 @@ void game::simulate_turn_prefix()
 
     // Move hordes every turn, move_hordes has its own rate limiting
     omb.move_hordes();
-    if( !cata_mp::is_client_mode() &&
+    if( !cata_mp::is_client_mode( multiplayer_session() ) &&
         calendar::once_every( runtime(), time_duration::from_minutes( 2.5 ) ) ) {
         omb.move_nemesis();
     }
@@ -1072,7 +1076,7 @@ void game::simulate_turn_prefix()
 
     // Use the normal character and map save cycle for eviction. Check cache
     // pressure at most once per game minute.
-    if( !cata_mp::is_client_mode() &&
+    if( !cata_mp::is_client_mode( multiplayer_session() ) &&
         options_manager::get_option<bool>( runtime().options(),  "AUTOSAVE" ) &&
         !sim_world().u.is_dead_state() ) {
         if( calendar::once_every( runtime(),
@@ -1102,7 +1106,7 @@ void game::simulate_turn_prefix()
     perhaps_add_random_npc( /* ignore_spawn_timers_and_rates = */ false );
 
     // In server mode the avatar is a simulation host, not a controllable player.
-    if( cata_mp::is_server_mode() ) {
+    if( cata_mp::is_server_mode( multiplayer_session() ) ) {
         sim_world().u.set_moves( 0 );
         sim_world().u.set_hunger( 0 );
         sim_world().u.set_thirst( 0 );
@@ -1113,7 +1117,7 @@ void game::simulate_turn_prefix()
 
     // Clients use their host-clocked character phase in do_turn().
     if( !sim_world().suppress_prefix_avatar_activity ) {
-        process_avatar_activity( sim_world().u );
+        process_avatar_activity( sim_world().u, runtime() );
     }
 
     // Process NPC sound events before they move or they hear themselves talking
@@ -1126,6 +1130,20 @@ void game::simulate_turn_prefix()
 
     if( sim_world().u.is_deaf() ) {
         sfx::do_hearing_loss( -1, &runtime() );
+    }
+}
+
+static void end_client_activity_turn( ccb::sim::WorldRuntime &rt, const std::string &ended_id,
+                                      const bool zero_moves )
+{
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    cata_mp::set_client_turn_activity( session, std::string() );
+    cata_mp::client_send_activity_end( session, ended_id );
+    if( !cata_mp::is_client_waiting_for_ack( session ) ) {
+        if( zero_moves ) {
+            rt.u().set_moves( 0 );
+        }
+        cata_mp::client_dispatch_wait_for_activity( rt, activity_id(), /*force_idle=*/true );
     }
 }
 
@@ -1174,8 +1192,8 @@ bool game::do_avatar_action_loop()
                     if( ccb::sim::prompts::handle_player_turn_action() ) {
                         ++sim_world().moves_since_last_save;
                         ccb::domains::character::action_taken( sim_world().u );
-                        if( cata_mp::is_hosting() ) {
-                            cata_mp::host_broadcast_post_action();
+                        if( cata_mp::is_hosting( multiplayer_session() ) ) {
+                            cata_mp::host_broadcast_post_action( runtime() );
                         }
                     } else if( had_pending_choice && runtime().activity_choices().has_pending_choice() ) {
                         // Headless or non-interactive loop did not answer the pending choice:
@@ -1186,8 +1204,8 @@ bool game::do_avatar_action_loop()
 
                 // Pump MP events after each host action so the remote player's
                 // queued actions are processed immediately.
-                if( cata_mp::is_hosting() ) {
-                    cata_mp::process_mp_events();
+                if( cata_mp::is_hosting( multiplayer_session() ) ) {
+                    cata_mp::process_mp_events( runtime() );
                     ccb::sim::session::ensure_mp_hud();
                 }
 
@@ -1202,41 +1220,39 @@ bool game::do_avatar_action_loop()
                 // avatar processes moves for activities started by handle_action()
                 const activity_id iter_pre_act = sim_world().u.mind().activity ? sim_world().u.mind().activity.id()
                                                  : activity_id::NULL_ID();
-                process_avatar_activity( sim_world().u );
+                process_avatar_activity( sim_world().u, runtime() );
                 // Client: if a multi-turn activity just ended mid-input-loop,
                 // emit the end signal immediately and burn remaining moves to ack.
-                const std::string &mid_iter_act = cata_mp::get_client_turn_activity();
+                cata_mp::world_session &session = multiplayer_session();
+                const std::string &mid_iter_act = cata_mp::get_client_turn_activity( session );
                 const bool mid_iter_orphan =
                     !mid_iter_act.empty() && !sim_world().u.mind().activity;
-                if( cata_mp::is_client_mode() && ( iter_pre_act || mid_iter_orphan ) && !sim_world().u.mind().activity ) {
+                if( cata_mp::is_client_mode( session ) && ( iter_pre_act || mid_iter_orphan ) &&
+                    !sim_world().u.mind().activity ) {
                     const std::string ended_id = iter_pre_act ? iter_pre_act.str() : mid_iter_act;
-                    cata_mp::set_client_turn_activity( std::string() );
-                    cata_mp::client_send_activity_end( ended_id );
-                    if( !cata_mp::is_client_waiting_for_ack() ) {
-                        sim_world().u.set_moves( 0 );
-                        cata_mp::client_dispatch_wait_for_activity(
-                            activity_id(), /*force_idle=*/true );
-                    }
+                    end_client_activity_turn( runtime(), ended_id, true );
                 }
             }
             // Client: detect activity end post-loop.
-            const std::string &post_loop_act = cata_mp::get_client_turn_activity();
+            cata_mp::world_session &session = multiplayer_session();
+            const std::string &post_loop_act = cata_mp::get_client_turn_activity( session );
             const bool post_orphan = !post_loop_act.empty() && !sim_world().u.mind().activity;
             const bool activity_just_ended = ( pre_act_had_activity || post_orphan ) && !sim_world().u.mind().activity;
             const bool moves_consumed = pre_act_moves > 0 && sim_world().u.get_moves() <= 0;
-            if( cata_mp::is_client_mode() && activity_just_ended ) {
+            if( cata_mp::is_client_mode( session ) && activity_just_ended ) {
                 const std::string ended_id = pre_act_had_activity ? sim_world().u.mind().activity ?
                                              activity_id::NULL_ID().str() : "" : post_loop_act;
-                cata_mp::set_client_turn_activity( std::string() );
+                cata_mp::set_client_turn_activity( session, std::string() );
                 if( !ended_id.empty() ) {
-                    cata_mp::client_send_activity_end( ended_id );
+                    cata_mp::client_send_activity_end( session, ended_id );
                 }
             }
-            if( cata_mp::is_client_mode() &&
+            if( cata_mp::is_client_mode( session ) &&
                 ( moves_consumed || activity_just_ended ) &&
-                !cata_mp::is_client_waiting_for_ack() ) {
+                !cata_mp::is_client_waiting_for_ack( session ) ) {
                 cata_mp::client_dispatch_wait_for_activity(
-                    sim_world().u.mind().activity ? sim_world().u.mind().activity.id() : activity_id::NULL_ID(), /*force_idle=*/true );
+                    runtime(), sim_world().u.mind().activity ? sim_world().u.mind().activity.id() :
+                    activity_id::NULL_ID(), /*force_idle=*/true );
             }
             // Reset displayed sound markers now that the turn is over.
             sounds::reset_markers();
@@ -1251,15 +1267,11 @@ bool game::do_avatar_action_loop()
                                  std::chrono::steady_clock::now() );
             if( ( now - start ).count() > 100 ) {
                 // Client: detect activity cancellation during passive wait.
-                const bool had_act_pre = cata_mp::is_client_mode() && sim_world().u.mind().activity;
+                cata_mp::world_session &session = multiplayer_session();
+                const bool had_act_pre = cata_mp::is_client_mode( session ) && sim_world().u.mind().activity;
                 handle_key_blocking_activity( 0 );
-                if( cata_mp::is_client_mode() && had_act_pre && !sim_world().u.mind().activity ) {
-                    cata_mp::set_client_turn_activity( std::string() );
-                    cata_mp::client_send_activity_end( "" );
-                    if( !cata_mp::is_client_waiting_for_ack() ) {
-                        cata_mp::client_dispatch_wait_for_activity(
-                            activity_id(), /*force_idle=*/true );
-                    }
+                if( cata_mp::is_client_mode( session ) && had_act_pre && !sim_world().u.mind().activity ) {
+                    end_client_activity_turn( runtime(), "", false );
                 }
                 start = now;
             }
@@ -1284,8 +1296,8 @@ bool game::do_avatar_action_loop()
 void game::simulate_turn_suffix()
 {
     CATA_PROFILE_SCOPE();
-    if( cata_mp::is_hosting() ) {
-        cata_mp::refresh_resident_regions();
+    if( cata_mp::is_hosting( multiplayer_session() ) ) {
+        cata_mp::refresh_resident_regions( runtime() );
     }
     map &m = runtime().current_map();
 
@@ -1362,8 +1374,8 @@ void game::simulate_turn_suffix()
 
     // Host waiting and sleep still advance every monster turn. Fast-forward
     // changes presentation cadence, never simulation or acknowledgements.
-    if( cata_mp::is_hosting() ) {
-        cata_mp::wait_for_client_action();
+    if( cata_mp::is_hosting( session ) ) {
+        cata_mp::wait_for_client_action( runtime() );
     }
     monmove( *this, sim_world().u );
 
@@ -1385,7 +1397,7 @@ void game::simulate_turn_suffix()
     // Replenish moves through the current local character assignment.
     local_player_controller().process_turn();
 
-    update_avatar_memory( sim_world().u );
+    update_avatar_memory( sim_world().u, runtime() );
 
     // Per-turn world-state updates previously ran inside present_turn().
     // Moving them here keeps simulation advancing every tick regardless of
@@ -1396,7 +1408,7 @@ void game::simulate_turn_suffix()
 
     m.invalidate_visibility_cache();
 
-    update_character_environment( sim_world().u );
+    update_character_environment( sim_world().u, runtime() );
     if( calendar::once_every( runtime(), 1_minutes ) ) {
         for( npc &guy : all_npcs() ) {
             if( guy.has_native_player_control() ) {
@@ -1460,8 +1472,9 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
         const bool input_owns_redraw = options_manager::get_option<bool>( runtime().options(),
             "ANIMATIONS" ) &&
                                        !u.has_destination() && !u.has_destination_activity() &&
-                                       !uistate.open_menu && !cata_mp::is_hosting() &&
-                                       !cata_mp::is_client_mode();
+                                       !uistate.open_menu &&
+                                       !cata_mp::is_hosting( *runtime().multiplayer_session() ) &&
+                                       !cata_mp::is_client_mode( *runtime().multiplayer_session() );
         if( input_owns_redraw && !queue_screenshot ) {
             ccb::sim::session::invalidate_main_ui();
         } else {
@@ -1486,3 +1499,12 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
         last_memorized_pos = mem_pos;
     }
 }
+
+namespace turn_handler
+{
+// STEP3-LEGACY-WRAPPER
+bool cleanup_at_end()
+{
+    return g != nullptr ? cleanup_at_end_for_runtime( g->runtime() ) : true;
+}
+} // namespace turn_handler

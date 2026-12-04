@@ -227,10 +227,11 @@ void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
 
 void iexamine::iso_recycler( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
-                ? you.world()->current_map()
-                : g->runtime().current_map();
-    map_cursor cur = map_cursor( examp );
+    if( you.world() == nullptr || you.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = you.world()->current_map();
+    map_cursor cur = map_cursor( here, examp );
     std::vector<item_location> recyclables;
     units::mass ammo_mass = 0_gram;
     int basic_count = 0;

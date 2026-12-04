@@ -57,6 +57,7 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -344,15 +345,22 @@ static bool is_provocative( sounds::sound_t category )
     cata_fatal( "Invalid sound_t category" );
 }
 
+void sounds::ambient_sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
+                            const int vol, const sound_t category, const std::string &description )
+{
+    sound( world, p, vol, category, description, true );
+}
+
+// WAVE2-CROSS-SHARD
 void sounds::ambient_sound( const tripoint_bub_ms &p, int vol, sound_t category,
                             const std::string &description )
 {
-    sound( p, vol, category, description, true );
+    sound( g != nullptr ? &g->runtime() : nullptr, p, vol, category, description, true );
 }
 
-void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
-                    const std::string &description,
-                    bool ambient, const std::string &id, const std::string &variant )
+void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
+                    const int vol, const sound_t category, const std::string &description,
+                    const bool ambient, const std::string &id, const std::string &variant )
 {
     if( vol < 0 ) {
         // Bail out if no volume.
@@ -363,7 +371,10 @@ void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
     if( description.empty() ) {
         debugmsg( "Sound at %d:%d has no description!", p.x(), p.y() );
     }
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    if( world == nullptr || world->active_map_context() == nullptr ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const season_type seas = season_of_year( calendar::now( rt ) );
     const std::string seas_str = season_str( seas );
     const tripoint_abs_ms absolute = rt.current_map().get_abs( p );
@@ -376,21 +387,49 @@ void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
                                                  false, id, variant, seas_str } );
 }
 
+// WAVE2-CROSS-SHARD
+void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
+                    const std::string &description,
+                    bool ambient, const std::string &id, const std::string &variant )
+{
+    sounds::sound( g != nullptr ? &g->runtime() : nullptr, p, vol, category, description, ambient,
+                   id, variant );
+}
+
+void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
+                    const int vol, const sound_t category, const translation &description,
+                    const bool ambient, const std::string &id, const std::string &variant )
+{
+    sounds::sound( world, p, vol, category, description.translated(), ambient, id, variant );
+}
+
+// WAVE2-CROSS-SHARD
 void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
                     const translation &description,
                     bool ambient, const std::string &id, const std::string &variant )
 {
-    sounds::sound( p, vol, category, description.translated(), ambient, id, variant );
+    sounds::sound( g != nullptr ? &g->runtime() : nullptr, p, vol, category,
+                   description.translated(), ambient, id, variant );
 }
 
-void sounds::add_footstep( const tripoint_bub_ms &p, int volume, int, monster *,
-                           const std::string &footstep )
+void sounds::add_footstep( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
+                           const int volume, int, monster *, const std::string &footstep )
 {
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    if( world == nullptr || world->active_map_context() == nullptr ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const season_type seas = season_of_year( calendar::now( rt ) );
     const std::string seas_str = season_str( seas );
     sounds_since_last_turn.emplace_back( rt.current_map().get_abs( p ), sound_event { volume,
                                          sound_t::movement, footstep, false, true, "", "", seas_str} );
+}
+
+// WAVE2-CROSS-SHARD
+void sounds::add_footstep( const tripoint_bub_ms &p, int volume, int distance, monster *source,
+                           const std::string &footstep )
+{
+    add_footstep( g != nullptr ? &g->runtime() : nullptr, p, volume, distance, source, footstep );
 }
 
 template <typename C>
@@ -479,11 +518,12 @@ static std::vector<centroid> cluster_sounds(
     return sound_clusters;
 }
 
-static int get_signal_for_hordes( const centroid &centr )
+static int get_signal_for_hordes( const centroid &centr, const ccb::sim::WorldRuntime &rt )
 {
     //Volume in tiles. Signal for hordes in submaps
     //modify vol using weather vol.Weather can reduce monster hearing
-    const int vol = centr.volume - ( *g->runtime().weather() ).weather_id->sound_attn;
+    const int sound_attn = rt.weather() != nullptr ? rt.weather()->weather_id->sound_attn : 0;
+    const int vol = centr.volume - sound_attn;
     const int min_vol_cap = 60; //Hordes can't hear volume lower than this
     const int underground_div = 2; //Coefficient for volume reduction underground
     const int hordes_sig_div = SEEX; //Divider coefficient for hordes
@@ -505,31 +545,35 @@ static int get_signal_for_hordes( const centroid &centr )
     return 0;
 }
 
-static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &source, map &primary,
+static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &source,
+                           const ccb::sim::WorldRuntime &rt, map &primary,
                            const std::vector<std::reference_wrapper<map>> &views,
                            const map_simulation_regions *regions )
 {
-    const int vol = cluster.volume - ( *( primary.world() != nullptr &&
-                                          primary.world()->weather() != nullptr ? primary.world()->weather() :
-                                          g->runtime().weather() ) ).weather_id->sound_attn;
-    if( const int signal = get_signal_for_hordes( cluster ); signal > 0 ) {
-        overmapbuffer &omb = ( primary.world() && primary.world()->overmaps() ) ?
-                             *primary.world()->overmaps() : *g->runtime().overmaps();
-        omb.signal_hordes( project_to<coords::sm>( source ), signal );
+    const ccb::sim::WorldRuntime *const world = primary.world() != nullptr ? primary.world() : &rt;
+    const int sound_attn = ( world->weather() != nullptr ) ? world->weather()->weather_id->sound_attn :
+                           0;
+    const int vol = cluster.volume - sound_attn;
+    if( const int signal = get_signal_for_hordes( cluster, *world ); signal > 0 &&
+        world->overmaps() != nullptr ) {
+        world->overmaps()->signal_hordes( project_to<coords::sm>( source ), signal );
     }
     const tripoint_bub_ms primary_source = primary.get_bub( source );
-    const auto &session = g->multiplayer_session();
-    for( monster &critter : g->all_monsters() ) {
-        const int dist = sound_distance( primary_source, critter.pos_bub( primary ) );
-        if( vol * 2 <= dist ) {
-            continue;
+    const auto *const session = world->multiplayer_session();
+    if( world->creatures() != nullptr ) {
+        for( monster &critter : world->creatures()->all_monsters() ) {
+            const int dist = sound_distance( primary_source, critter.pos_bub( primary ) );
+            if( vol * 2 <= dist ) {
+                continue;
+            }
+            map &terrain = ( regions && session != nullptr ) ?
+                           session->map_for( primary, critter.pos_abs_sm() ) : primary;
+            std::optional<swap_map> context;
+            if( &terrain != &primary ) {
+                context.emplace( terrain );
+            }
+            critter.hear_sound( terrain.get_bub( source ), vol, dist, cluster.provocative );
         }
-        map &terrain = regions ? session.map_for( primary, critter.pos_abs_sm() ) : primary;
-        std::optional<swap_map> context;
-        if( &terrain != &primary ) {
-            context.emplace( terrain );
-        }
-        critter.hear_sound( terrain.get_bub( source ), vol, dist, cluster.provocative );
     }
     for( const auto &entry : views ) {
         map &terrain = entry.get();
@@ -549,24 +593,26 @@ static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &sourc
                 }
                 const trap &tr = terrain.tr_at( tp );
                 if( tr.loadid == trapType->loadid && tr.triggered_by_sound( vol, dist ) ) {
-                    tr.trigger( tp );
+                    tr.trigger( terrain, tp );
                 }
             }
         }
     }
 }
 
-void sounds::process_sounds()
+void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
 {
-    if( recent_sounds.empty() ) {
+    if( recent_sounds.empty() || rt.active_map_context() == nullptr ) {
         return;
     }
-    map &primary = g->runtime().current_map();
-    const auto &session = g->multiplayer_session();
-    const auto views = session.active_maps( primary );
+    map &primary = rt.current_map();
+    const auto *const session = rt.multiplayer_session();
+    const std::vector<std::reference_wrapper<map>> views =
+        session != nullptr ? session->active_maps( primary ) :
+        std::vector<std::reference_wrapper<map>>{ std::ref( primary ) };
     std::optional<map_simulation_regions> regions;
-    if( session.has_regions() ) {
-        regions.emplace( session.simulation_regions( primary ) );
+    if( session != nullptr && session->has_regions() ) {
+        regions.emplace( session->simulation_regions( primary ) );
     }
     for( const auto &entry : views ) {
         const map &terrain = entry.get();
@@ -575,19 +621,30 @@ void sounds::process_sounds()
             local.reserve( recent_sounds.size() );
         }
         for( const auto &[position, sound] : recent_sounds ) {
-            if( !regions || &session.map_for( primary, project_to<coords::sm>( position ) ) == &terrain ) {
+            if( !regions || ( session != nullptr &&
+                              &session->map_for( primary, project_to<coords::sm>( position ) ) == &terrain ) ) {
                 local.emplace_back( terrain.get_bub( position ), sound );
             }
         }
         // Clustering is local to one coordinate frame. A distant event cannot
         // pull a cluster centroid away from its own region.
-        for( const centroid &cluster : cluster_sounds( std::move( local ), false, terrain.world() ) ) {
+        const ccb::sim::WorldRuntime *const cluster_world =
+            terrain.world() != nullptr ? terrain.world() : &rt;
+        for( const centroid &cluster : cluster_sounds( std::move( local ), false, cluster_world ) ) {
             const tripoint_bub_ms pos( cluster.x, cluster.y, cluster.z );
-            deliver_sound( cluster, terrain.get_abs( pos ), primary, views,
+            deliver_sound( cluster, terrain.get_abs( pos ), rt, primary, views,
                            regions ? &*regions : nullptr );
         }
     }
     recent_sounds.clear();
+}
+
+// WAVE2-CROSS-SHARD
+void sounds::process_sounds()
+{
+    if( g != nullptr ) {
+        process_sounds( g->runtime() );
+    }
 }
 
 // skip some sounds to avoid message spam
@@ -685,6 +742,8 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
         music::activate_music_id( music::music_id::sound );
     }
 
+    ccb::sim::WorldRuntime *const wr = ( you != nullptr && you->world() != nullptr ) ?
+                                       you->world() : here.world();
     // don't print our own noise or things without descriptions
     if( !sound.ambient && ( pos != you->pos_bub() ) && !here.pl_sees( pos, distance_to_sound ) ) {
         if( uistate.distraction_noise &&
@@ -693,7 +752,10 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
                                            you->body_state().controlling_vehicle ) ) {
             const std::string query = string_format( _( "Heard %s!" ),
                                       trim_trailing_punctuations( description ) );
-            g->cancel_activity_or_ignore_query( distraction_type::noise, query );
+            if( wr != nullptr ) {
+                ccb::domains::game::cancel_activity_or_ignore_query( *wr, distraction_type::noise,
+                        query );
+            }
         }
     }
 
@@ -746,15 +808,12 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
     const std::string &sfx_id = sound.id;
     const std::string &sfx_variant = sound.variant;
     const std::string &sfx_season = sound.season;
-    const ccb::sim::WorldRuntime *const rt = ( you != nullptr && you->world() != nullptr ) ?
-            you->world() :
-            ( here.world() != nullptr ? here.world() : &g->runtime() );
-    const Character &player_character = rt->player();
-    const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( calendar::now( rt ) );
-    if( !sfx_id.empty() ) {
+    if( wr != nullptr && !sfx_id.empty() ) {
+        const Character &player_character = wr->player();
+        const bool indoors = !is_creature_outside( player_character );
+        const bool night = is_night( calendar::now( wr ) );
         sfx::play_variant_sound( sfx_id, sfx_variant, sfx_season, indoors, night,
-                                 sfx::get_heard_volume( pos ) );
+                                 sfx::get_heard_volume( wr, pos ) );
     }
 }
 
@@ -815,22 +874,22 @@ void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms 
 
 void sounds::process_sound_markers( Character *you )
 {
-    const bool client_view = g != nullptr &&
-                             you == &( you->world() != nullptr ? you->world() : &g->runtime() )->u() &&
-                             cata_mp::is_client_mode();
+    const ccb::sim::WorldRuntime *const wr = you != nullptr ? you->world() : nullptr;
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return;
+    }
+    const bool client_view = you == &wr->u() && cata_mp::is_client_mode();
     if( client_view && you->in_sleep_state() ) {
         // The host resolves sleep and alarm sounds. Local audio must not wake
         // the replica or expire its alarm before the next authoritative state.
         sounds_since_last_turn.clear();
         return;
     }
-    const map &here = ( you->world() != nullptr &&
-                        you->world()->active_map_context() != nullptr ) ? you->world()->current_map() :
-                      g->runtime().current_map();
+    const map &here = wr->current_map();
 
     bool is_deaf = you->is_deaf();
     const float volume_multiplier = you->hearing_ability();
-    const int weather_vol = ( *g->runtime().weather() ).weather_id->sound_attn;
+    const int weather_vol = wr->weather() != nullptr ? wr->weather()->weather_id->sound_attn : 0;
     // NOLINTNEXTLINE(modernize-loop-convert)
     for( std::size_t i = 0; i < sounds_since_last_turn.size(); i++ ) {
         // copy values instead of making references here to fix use-after-free error
@@ -905,8 +964,7 @@ void sounds::process_sound_markers( Character *you )
                                       client_view, slept_through );
         place_sound_marker( you, here, pos, sound, heard_volume, distance_to_sound );
     }
-    if( g != nullptr &&
-        you == &( you->world() != nullptr ? you->world() : &g->runtime() )->u() ) {
+    if( you == &wr->u() ) {
         sounds_since_last_turn.clear();
     }
 }
@@ -937,9 +995,13 @@ std::vector<tripoint_bub_ms> sounds::get_footstep_markers()
     return footsteps;
 }
 
-std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds()
+std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds(
+            const ccb::sim::WorldRuntime &rt )
 {
-    const map &here = g->runtime().current_map();
+    if( rt.active_map_context() == nullptr ) {
+        return {};
+    }
+    const map &here = rt.current_map();
     std::vector<std::pair<tripoint_bub_ms, monster_sound_event>> local;
     local.reserve( recent_sounds.size() );
     std::vector<tripoint_bub_ms> sound_locations;
@@ -949,7 +1011,7 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::ge
         sound_locations.push_back( pos );
         local.emplace_back( pos, sound.second );
     }
-    const auto sound_clusters = cluster_sounds( std::move( local ), true );
+    const auto sound_clusters = cluster_sounds( std::move( local ), true, &rt );
     std::vector<tripoint_bub_ms> cluster_centroids;
     cluster_centroids.reserve( sound_clusters.size() );
     for( const centroid &sound : sound_clusters ) {
@@ -957,6 +1019,15 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::ge
                                         static_cast<int>( sound.z ) );
     }
     return { sound_locations, cluster_centroids };
+}
+
+// STEP3-LEGACY-WRAPPER
+std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds()
+{
+    if( g == nullptr ) {
+        return {};
+    }
+    return get_monster_sounds( g->runtime() );
 }
 
 std::string sounds::sound_at( const tripoint_bub_ms &location )
@@ -1084,14 +1155,14 @@ int compute_vehicle_engine_gear( vehicle &veh, const int current_speed, const bo
 
 } // namespace
 
-void sfx::do_vehicle_engine_sfx()
+void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
 {
-    ccb::sim::WorldRuntime &rt = g->runtime();
-    map &here = rt.current_map();
-
-    if( test_mode ) {
+    if( test_mode || world == nullptr || world->active_map_context() == nullptr ) {
         return;
     }
+
+    const ccb::sim::WorldRuntime &rt = *world;
+    map &here = rt.current_map();
 
     static const channel ch = channel::interior_engine_sound;
     const Character &player_character = rt.player();
@@ -1131,7 +1202,7 @@ void sfx::do_vehicle_engine_sfx()
     if( !is_channel_playing( ch ) ) {
         play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
                                     seas_str, indoors, night,
-                                    sfx::get_heard_volume( player_character.pos_bub() ), ch, 1000 );
+                                    sfx::get_heard_volume( &rt, player_character.pos_bub() ), ch, 1000 );
         add_msg_debug( debugmode::DF_SOUND, "START %s %s", id_and_variant.first, id_and_variant.second );
     } else {
         add_msg_debug( debugmode::DF_SOUND, "PLAYING" );
@@ -1157,11 +1228,11 @@ void sfx::do_vehicle_engine_sfx()
     if( !veh->is_autodriving ) {
         if( current_gear > previous_gear ) {
             play_variant_sound( "vehicle", "gear_shift", seas_str, indoors, night,
-                                get_heard_volume( player_character.pos_bub() ), 0_degrees, 0.8, 0.8 );
+                                get_heard_volume( &rt, player_character.pos_bub() ), 0_degrees, 0.8, 0.8 );
             add_msg_debug( debugmode::DF_SOUND, "GEAR UP" );
         } else if( current_gear < previous_gear ) {
             play_variant_sound( "vehicle", "gear_shift", seas_str, indoors, night,
-                                get_heard_volume( player_character.pos_bub() ), 0_degrees, 1.2, 1.2 );
+                                get_heard_volume( &rt, player_character.pos_bub() ), 0_degrees, 1.2, 1.2 );
             add_msg_debug( debugmode::DF_SOUND, "GEAR DOWN" );
         }
     }
@@ -1180,20 +1251,26 @@ void sfx::do_vehicle_engine_sfx()
         add_msg_debug( debugmode::DF_SOUND, "STOP speed %d =/= %d", current_speed, previous_speed );
         play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
                                     seas_str, indoors, night,
-                                    sfx::get_heard_volume( player_character.pos_bub() ), ch, 1000, pitch );
+                                    sfx::get_heard_volume( &rt, player_character.pos_bub() ), ch, 1000, pitch );
         add_msg_debug( debugmode::DF_SOUND, "PITCH %f", pitch );
     }
     previous_speed = current_speed;
     previous_gear = current_gear;
 }
 
-void sfx::do_vehicle_exterior_engine_sfx()
+// WAVE2-CROSS-SHARD
+void sfx::do_vehicle_engine_sfx()
 {
-    ccb::sim::WorldRuntime &rt = g->runtime();
-    map &here = rt.current_map();
-    if( test_mode ) {
+    do_vehicle_engine_sfx( g != nullptr ? &g->runtime() : nullptr );
+}
+
+void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const world )
+{
+    if( test_mode || world == nullptr || world->active_map_context() == nullptr ) {
         return;
     }
+    const ccb::sim::WorldRuntime &rt = *world;
+    map &here = rt.current_map();
 
     static const channel ch = channel::exterior_engine_sound;
     const Character &player_character = rt.player();
@@ -1263,7 +1340,7 @@ void sfx::do_vehicle_exterior_engine_sfx()
     if( is_channel_playing( ch ) ) {
         if( engine_external_id_and_variant == id_and_variant ) {
             sound_backend::set_reserved_position( ch,
-                                                  to_degrees( get_heard_angle( veh->pos_bub( here ) ) ), 0 );
+                                                  to_degrees( get_heard_angle( &rt, veh->pos_bub( here ) ) ), 0 );
             set_channel_volume( ch, vol );
             add_msg_debug( debugmode::DF_SOUND, "PLAYING exterior_engine_sound, vol: ex:%d true:%d", vol,
                            sound_backend::get_reserved_volume( ch ) );
@@ -1274,7 +1351,7 @@ void sfx::do_vehicle_exterior_engine_sfx()
             play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
                                         seas_str, indoors, night, 128, ch, 0 );
             sound_backend::set_reserved_position( ch,
-                                                  to_degrees( get_heard_angle( veh->pos_bub( here ) ) ), 0 );
+                                                  to_degrees( get_heard_angle( &rt, veh->pos_bub( here ) ) ), 0 );
             set_channel_volume( ch, vol );
             add_msg_debug( debugmode::DF_SOUND, "START exterior_engine_sound %s %s vol: %d",
                            id_and_variant.first,
@@ -1287,7 +1364,7 @@ void sfx::do_vehicle_exterior_engine_sfx()
         add_msg_debug( debugmode::DF_SOUND, "Vol: %d %d", vol,
                        sound_backend::get_reserved_volume( ch ) );
         sound_backend::set_reserved_position( ch,
-                                              to_degrees( get_heard_angle( veh->pos_bub( here ) ) ), 0 );
+                                              to_degrees( get_heard_angle( &rt, veh->pos_bub( here ) ) ), 0 );
         add_msg_debug( debugmode::DF_SOUND, "Vol: %d %d", vol,
                        sound_backend::get_reserved_volume( ch ) );
         set_channel_volume( ch, vol );
@@ -1295,6 +1372,12 @@ void sfx::do_vehicle_exterior_engine_sfx()
                        id_and_variant.first,
                        id_and_variant.second, vol, sound_backend::get_reserved_volume( ch ) );
     }
+}
+
+// WAVE2-CROSS-SHARD
+void sfx::do_vehicle_exterior_engine_sfx()
+{
+    do_vehicle_exterior_engine_sfx( g != nullptr ? &g->runtime() : nullptr );
 }
 
 namespace
@@ -1398,13 +1481,13 @@ void play_outdoor_weather_ambient( const weather_sound_category category,
 
 } // namespace
 
-void sfx::do_ambient()
+void sfx::do_ambient( const ccb::sim::WorldRuntime *const world )
 {
-    if( test_mode ) {
+    if( test_mode || world == nullptr || world->active_map_context() == nullptr ) {
         return;
     }
 
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = *world;
     const Character &player_character = rt.player();
     if( player_character.in_sleep_state() && !audio_muted ) {
         fade_audio_channel( channel::any, 300 );
@@ -1415,9 +1498,13 @@ void sfx::do_ambient()
     }
     audio_muted = false;
     const bool is_deaf = player_character.is_deaf();
-    const int heard_volume = get_heard_volume( player_character.pos_bub() );
+    const map &here = rt.current_map();
+    const tripoint_bub_ms player_pos = player_character.pos_bub( here );
+    const int heard_volume = get_heard_volume( &rt, player_pos );
     const bool is_underground = player_character.posz() < 0;
-    const bool is_sheltered = g->is_sheltered( player_character.pos_bub() );
+    const optional_vpart_position vp = here.veh_at( player_pos );
+    const bool is_sheltered = !here.is_outside( player_pos ) || player_pos.z() < 0 ||
+                              ( vp && vp->is_inside() );
     const time_point now = calendar::now( rt );
     const bool night = is_night( now );
     const weather_type_id &cur_weather = ( *rt.weather() ).weather_id;
@@ -1493,13 +1580,20 @@ void sfx::do_ambient()
     previous_is_night = night;
 }
 
+// WAVE2-CROSS-SHARD
+void sfx::do_ambient()
+{
+    do_ambient( g != nullptr ? &g->runtime() : nullptr );
+}
+
 // firing is the item that is fired. It may be the wielded gun, but it can also be an attached
 // gunmod. p is the character that is firing, this may be a pseudo-character (used by monattack/
 // vehicle turrets) or an NPC.
-void sfx::generate_gun_sound( const Character &source_arg, const item &firing, int rpm,
+void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
+                              const Character &source_arg, const item &firing, int rpm,
                               int shot_index, std::chrono::steady_clock::time_point burst_start )
 {
-    if( test_mode ) {
+    if( test_mode || world == nullptr ) {
         return;
     }
 
@@ -1511,7 +1605,7 @@ void sfx::generate_gun_sound( const Character &source_arg, const item &firing, i
         }
     }
     const tripoint_bub_ms source = source_arg.pos_bub();
-    int heard_volume = get_heard_volume( source );
+    int heard_volume = get_heard_volume( world, source );
     if( heard_volume <= 30 ) {
         heard_volume = 30;
     }
@@ -1521,7 +1615,7 @@ void sfx::generate_gun_sound( const Character &source_arg, const item &firing, i
     units::angle angle = 0_degrees;
     int distance = 0;
     std::string selected_sound;
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = *world;
     const Character &player_character = rt.player();
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
@@ -1540,7 +1634,7 @@ void sfx::generate_gun_sound( const Character &source_arg, const item &firing, i
             selected_sound = "_suppressed";
         }
     } else {
-        angle = get_heard_angle( source );
+        angle = get_heard_angle( world, source );
         distance = sound_distance( player_character.pos_bub(), source );
         if( distance <= 17 ) {
             selected_sound = "";
@@ -1571,16 +1665,25 @@ void sfx::generate_gun_sound( const Character &source_arg, const item &firing, i
     }
 }
 
-void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
-                                const tripoint_bub_ms &target, bool hit, bool targ_mon,
-                                std::string_view material )
+// WAVE2-CROSS-SHARD
+void sfx::generate_gun_sound( const Character &source_arg, const item &firing, int rpm,
+                              int shot_index, std::chrono::steady_clock::time_point burst_start )
 {
-    if( test_mode ) {
+    const ccb::sim::WorldRuntime *const world = source_arg.world() != nullptr ?
+            source_arg.world() : ( g != nullptr ? &g->runtime() : nullptr );
+    generate_gun_sound( world, source_arg, firing, rpm, shot_index, burst_start );
+}
+
+void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const item &weapon,
+                                const tripoint_bub_ms &source, const tripoint_bub_ms &target,
+                                const bool hit, const bool targ_mon, std::string_view material )
+{
+    if( test_mode || world == nullptr ) {
         return;
     }
     process_queued_sounds();
-    const int heard_volume = get_heard_volume( source );
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const int heard_volume = get_heard_volume( world, source );
+    const ccb::sim::WorldRuntime &rt = *world;
     const npc *np = ( *rt.creatures() ).creature_at<npc>( source );
     const bool from_npc = np != nullptr;
     const int weapon_volume = weapon.is_null() ? 0 : weapon.volume() / 250_ml;
@@ -1609,7 +1712,7 @@ void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &sourc
     sequence.target_monster = targ_mon;
     sequence.swing = { "melee_swing", weapon_variant, season, indoors, night,
                        from_npc ? std::max( heard_volume - 30, 0 ) : heard_volume,
-                       from_npc ? get_heard_angle( source ) : 0_degrees
+                       from_npc ? get_heard_angle( world, source ) : 0_degrees
                      };
     if( !has_exact_variant_sound( sequence.swing.id, weapon_variant, season, indoors, night ) ) {
         sequence.swing.variant = skill_variant;
@@ -1620,20 +1723,29 @@ void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &sourc
         sequence.hit->variant = has_exact_variant_sound( sequence.hit->id, weapon_variant,
                                 season, indoors, night ) ? weapon_variant : skill_variant;
         sequence.hit->volume = from_npc ? std::max( heard_volume - 20, 0 ) : heard_volume;
-        sequence.hit->angle = get_heard_angle( target );
+        sequence.hit->angle = get_heard_angle( world, target );
     }
     queue_melee_sound( std::move( sequence ) );
 }
 
+// WAVE2-CROSS-SHARD
+void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
+                                const tripoint_bub_ms &target, bool hit, bool targ_mon,
+                                std::string_view material )
+{
+    generate_melee_sound( g != nullptr ? &g->runtime() : nullptr, weapon, source, target, hit,
+                          targ_mon, material );
+}
+
 void sfx::do_projectile_hit( const Creature &target )
 {
-    if( test_mode ) {
+    if( test_mode || target.world() == nullptr ) {
         return;
     }
 
-    const int heard_volume = sfx::get_heard_volume( target.pos_bub() );
-    const units::angle angle = get_heard_angle( target.pos_bub() );
-    const ccb::sim::WorldRuntime &rt = target.world() != nullptr ? *target.world() : g->runtime();
+    const ccb::sim::WorldRuntime &rt = *target.world();
+    const int heard_volume = sfx::get_heard_volume( &rt, target.pos_bub() );
+    const units::angle angle = get_heard_angle( &rt, target.pos_bub() );
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -1673,18 +1785,18 @@ void sfx::do_projectile_hit( const Creature &target )
 
 void sfx::do_player_death_hurt( const Character &target, bool death )
 {
-    if( test_mode ) {
+    if( test_mode || target.world() == nullptr ) {
         return;
     }
 
-    const ccb::sim::WorldRuntime &rt = target.world() != nullptr ? *target.world() : g->runtime();
+    const ccb::sim::WorldRuntime &rt = *target.world();
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
     const Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
     const bool night = is_night( now );
-    int heard_volume = get_heard_volume( target.pos_bub() );
+    int heard_volume = get_heard_volume( &rt, target.pos_bub() );
     const bool male = target.identity().male;
     if( !male && !death ) {
         play_variant_sound( "deal_damage", "hurt_f", seas_str, indoors, night, heard_volume );
@@ -1697,13 +1809,13 @@ void sfx::do_player_death_hurt( const Character &target, bool death )
     }
 }
 
-void sfx::do_danger_music()
+void sfx::do_danger_music( const ccb::sim::WorldRuntime *const world )
 {
-    if( test_mode ) {
+    if( test_mode || world == nullptr ) {
         return;
     }
 
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -1762,13 +1874,19 @@ void sfx::do_danger_music()
     prev_hostiles = hostiles;
 }
 
-void sfx::do_low_stamina_sfx()
+// WAVE2-CROSS-SHARD
+void sfx::do_danger_music()
 {
-    if( test_mode ) {
+    do_danger_music( g != nullptr ? &g->runtime() : nullptr );
+}
+
+void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime *const world )
+{
+    if( test_mode || world == nullptr ) {
         return;
     }
 
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -1826,13 +1944,25 @@ void sfx::do_low_stamina_sfx()
     }
 }
 
+// WAVE2-CROSS-SHARD
+void sfx::do_low_stamina_sfx()
+{
+    do_low_stamina_sfx( g != nullptr ? &g->runtime() : nullptr );
+}
+
+// STEP3-LEGACY-WRAPPER
+void sfx::do_hearing_loss( const int turns )
+{
+    do_hearing_loss( turns, g != nullptr ? &g->runtime() : nullptr );
+}
+
 void sfx::do_hearing_loss( int turns, const ccb::sim::WorldRuntime *const world )
 {
-    if( test_mode ) {
+    if( test_mode || world == nullptr ) {
         return;
     }
 
-    const ccb::sim::WorldRuntime &rt = world != nullptr ? *world : g->runtime();
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -1860,16 +1990,20 @@ void sfx::do_hearing_loss( int turns, const ccb::sim::WorldRuntime *const world 
     }
 }
 
+// STEP3-LEGACY-WRAPPER
+void sfx::remove_hearing_loss()
+{
+    remove_hearing_loss( g != nullptr ? &g->runtime() : nullptr );
+}
+
 void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime *const world )
 {
     if( test_mode ) {
         return;
     }
-    const ccb::sim::WorldRuntime *const rt = world != nullptr ? world : ( g != nullptr ? &g->runtime() :
-                                             nullptr );
     stop_sound_effect_fade( channel::deafness_tone, 300 );
-    set_sfx_volume_multiplier( rt, 1.0f );
-    do_ambient();
+    set_sfx_volume_multiplier( world, 1.0f );
+    do_ambient( world );
 }
 
 namespace
@@ -1977,26 +2111,23 @@ std::string_view classify_footstep_terrain_variant( const ter_str_id &terrain )
 
 void sfx::do_footstep( const Character &ch )
 {
-    const ccb::sim::WorldRuntime *const rt = ch.world() != nullptr ? ch.world() :
-            ( g != nullptr ? &g->runtime() : nullptr );
-    const map &here = ( rt != nullptr && rt->active_map_context() != nullptr ) ? rt->current_map() :
-                      g->runtime().current_map();
-
-    if( test_mode ) {
+    const ccb::sim::WorldRuntime *const rt = ch.world();
+    if( test_mode || rt == nullptr || rt->active_map_context() == nullptr ) {
         return;
     }
+    const map &here = rt->current_map();
 
     end_sfx_timestamp = std::chrono::high_resolution_clock::now();
     sfx_time = end_sfx_timestamp - start_sfx_timestamp;
     if( std::chrono::duration_cast<std::chrono::milliseconds> ( sfx_time ).count() > 400 ) {
-        int heard_volume = sfx::get_heard_volume( ch.pos_bub() );
+        int heard_volume = sfx::get_heard_volume( rt, ch.pos_bub() );
 
         if( heard_volume <= 0 ) {
             return;
         }
 
-        units::angle heard_angle = ( g == nullptr || rt == nullptr || &ch != &rt->u() ) ?
-                                   sfx::get_heard_angle( ch.pos_bub() ) : 0_degrees;
+        units::angle heard_angle = &ch != &rt->u() ?
+                                   sfx::get_heard_angle( rt, ch.pos_bub() ) : 0_degrees;
         const auto terrain = here.ter( ch.pos_bub() ).id();
 
         const auto play_plmove_sound_variant = [&]( std::string_view variant,
@@ -2044,23 +2175,23 @@ void sfx::do_footstep( const Character &ch )
     }
 }
 
-void sfx::do_obstacle( std::string_view obst )
+void sfx::do_obstacle( const ccb::sim::WorldRuntime *const world, std::string_view obst )
 {
-    if( test_mode ) {
+    if( test_mode || world == nullptr ) {
         return;
     }
 
     end_sfx_timestamp = std::chrono::high_resolution_clock::now();
     sfx_time = end_sfx_timestamp - start_sfx_timestamp;
     if( std::chrono::duration_cast<std::chrono::milliseconds> ( sfx_time ).count() > 400 ) {
-        const ccb::sim::WorldRuntime &rt = g->runtime();
+        const ccb::sim::WorldRuntime &rt = *world;
         const Character &player_character = rt.player();
         const time_point now = calendar::now( rt );
         const season_type seas = season_of_year( now );
         const std::string seas_str = season_str( seas );
         const bool indoors = !is_creature_outside( player_character );
         const bool night = is_night( now );
-        int heard_volume = sfx::get_heard_volume( player_character.pos_bub() );
+        int heard_volume = sfx::get_heard_volume( &rt, player_character.pos_bub() );
         if( sfx::has_variant_sound( "plmove", obst, seas_str, indoors, night ) ) {
             play_variant_sound( "plmove", obst, seas_str, indoors, night,
                                 heard_volume, 0_degrees, 0.8, 1.2 );
@@ -2078,18 +2209,25 @@ void sfx::do_obstacle( std::string_view obst )
     }
 }
 
-void sfx::play_activity_sound( std::string_view id, std::string_view variant, int volume )
+// WAVE2-CROSS-SHARD
+void sfx::do_obstacle( std::string_view obst )
 {
-    play_activity_sound( id, variant, "", volume );
+    do_obstacle( g != nullptr ? &g->runtime() : nullptr, obst );
 }
 
-void sfx::play_activity_sound( std::string_view id, std::string_view variant,
-                               std::string_view season, int volume )
+void sfx::play_activity_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                               std::string_view variant, const int volume )
 {
-    if( test_mode ) {
+    play_activity_sound( world, id, variant, "", volume );
+}
+
+void sfx::play_activity_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                               std::string_view variant, std::string_view season, const int volume )
+{
+    if( test_mode || world == nullptr ) {
         return;
     }
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = *world;
     Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
     const time_point now = calendar::now( rt );
@@ -2103,6 +2241,19 @@ void sfx::play_activity_sound( std::string_view id, std::string_view variant,
     }
 }
 
+// WAVE2-CROSS-SHARD
+void sfx::play_activity_sound( std::string_view id, std::string_view variant, int volume )
+{
+    play_activity_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, "", volume );
+}
+
+// WAVE2-CROSS-SHARD
+void sfx::play_activity_sound( std::string_view id, std::string_view variant,
+                               std::string_view season, int volume )
+{
+    play_activity_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, season, volume );
+}
+
 void sfx::end_activity_sounds()
 {
     if( test_mode ) {
@@ -2112,9 +2263,13 @@ void sfx::end_activity_sounds()
     fade_audio_channel( channel::player_activities, 2000 );
 }
 
-void sfx::play_variant_sound( std::string_view id, std::string_view variant, int volume )
+void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                              std::string_view variant, const int volume )
 {
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    if( world == nullptr ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -2123,10 +2278,20 @@ void sfx::play_variant_sound( std::string_view id, std::string_view variant, int
     play_variant_sound( id, variant, seas_str, indoors, night, volume );
 }
 
-void sfx::play_variant_sound( std::string_view id, std::string_view variant, int volume,
+// WAVE2-CROSS-SHARD
+void sfx::play_variant_sound( std::string_view id, std::string_view variant, int volume )
+{
+    play_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, volume );
+}
+
+void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                              std::string_view variant, const int volume,
                               units::angle angle, double pitch_min, double pitch_max )
 {
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    if( world == nullptr ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -2136,10 +2301,22 @@ void sfx::play_variant_sound( std::string_view id, std::string_view variant, int
                         volume, angle, pitch_min, pitch_max );
 }
 
-void sfx::play_ambient_variant_sound( std::string_view id, std::string_view variant, int volume,
+// WAVE2-CROSS-SHARD
+void sfx::play_variant_sound( std::string_view id, std::string_view variant, int volume,
+                              units::angle angle, double pitch_min, double pitch_max )
+{
+    play_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, volume, angle,
+                        pitch_min, pitch_max );
+}
+
+void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                                      std::string_view variant, const int volume,
                                       channel channel, int fade_in_duration, double pitch, int loops )
 {
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    if( world == nullptr ) {
+        return;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -2149,9 +2326,21 @@ void sfx::play_ambient_variant_sound( std::string_view id, std::string_view vari
                                 volume, channel, fade_in_duration, pitch, loops );
 }
 
-bool sfx::has_variant_sound( std::string_view id, std::string_view variant )
+// WAVE2-CROSS-SHARD
+void sfx::play_ambient_variant_sound( std::string_view id, std::string_view variant, int volume,
+                                      channel channel, int fade_in_duration, double pitch, int loops )
 {
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    play_ambient_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, volume,
+                                channel, fade_in_duration, pitch, loops );
+}
+
+bool sfx::has_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                             std::string_view variant )
+{
+    if( world == nullptr ) {
+        return false;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
@@ -2160,15 +2349,31 @@ bool sfx::has_variant_sound( std::string_view id, std::string_view variant )
     return has_variant_sound( id, variant, seas_str, indoors, night );
 }
 
-bool sfx::has_exact_variant_sound( std::string_view id, std::string_view variant )
+// WAVE2-CROSS-SHARD
+bool sfx::has_variant_sound( std::string_view id, std::string_view variant )
 {
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    return has_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant );
+}
+
+bool sfx::has_exact_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
+                                   std::string_view variant )
+{
+    if( world == nullptr ) {
+        return false;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
     const bool night = is_night( now );
     return has_exact_variant_sound( id, variant, seas_str, indoors, night );
+}
+
+// STEP3-LEGACY-WRAPPER
+bool sfx::has_exact_variant_sound( std::string_view id, std::string_view variant )
+{
+    return has_exact_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant );
 }
 
 #else // if defined(SDL_SOUND)
@@ -2207,25 +2412,46 @@ void sfx::register_sound_effect( const sound_effect_key &, int,
 void sfx::register_sound_effect_preload( const sound_effect_key & ) { }
 void sfx::erase_sound_effect( const sound_effect_key & ) { }
 void sfx::erase_sound_effect_preload( const sound_effect_key & ) { }
+void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view, int,
+                              units::angle, double, double ) { }
 void sfx::play_variant_sound( std::string_view, std::string_view, int, units::angle, double,
                               double ) { }
+void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
+                              int ) { }
 void sfx::play_variant_sound( std::string_view, std::string_view, int ) { }
+void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *, std::string_view,
+                                      std::string_view, int, channel, int, double, int ) { }
 void sfx::play_ambient_variant_sound( std::string_view, std::string_view, int, channel, int,
                                       double, int ) { }
+void sfx::play_activity_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
+                               int ) { }
+void sfx::play_activity_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
+                               std::string_view, int ) { }
 void sfx::play_activity_sound( std::string_view, std::string_view, int ) { }
 void sfx::end_activity_sounds() { }
+void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *, const Character &, const item &, int,
+                              int, std::chrono::steady_clock::time_point ) { }
 void sfx::generate_gun_sound( const Character &, const item &, int, int,
                               std::chrono::steady_clock::time_point ) { }
+void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *, const item &,
+                                const tripoint_bub_ms &, const tripoint_bub_ms &,
+                                bool, bool, std::string_view ) { }
 void sfx::generate_melee_sound( const item &, const tripoint_bub_ms &, const tripoint_bub_ms &,
                                 bool, bool,
                                 std::string_view ) { }
+void sfx::do_hearing_loss( int ) { }
 void sfx::do_hearing_loss( int, const ccb::sim::WorldRuntime * ) { }
+void sfx::remove_hearing_loss() { }
 void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_projectile_hit( const Creature & ) { }
 void sfx::do_footstep( const Character & ) { }
+void sfx::do_danger_music( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_danger_music() { }
+void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_vehicle_engine_sfx() { }
+void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_vehicle_exterior_engine_sfx() { }
+void sfx::do_ambient( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_ambient() { }
 void sfx::fade_audio_group( group, int ) { }
 void sfx::fade_audio_channel( channel, int ) { }
@@ -2237,7 +2463,16 @@ int sfx::set_channel_volume( channel, int )
 {
     return 0;
 }
+bool sfx::has_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view )
+{
+    return false;
+}
 bool sfx::has_variant_sound( std::string_view, std::string_view )
+{
+    return false;
+}
+bool sfx::has_exact_variant_sound( const ccb::sim::WorldRuntime *, std::string_view,
+                                   std::string_view )
 {
     return false;
 }
@@ -2248,7 +2483,9 @@ bool sfx::has_exact_variant_sound( std::string_view, std::string_view )
 void sfx::stop_sound_effect_fade( channel, int ) { }
 void sfx::stop_sound_effect_timed( channel, int ) { }
 void sfx::do_player_death_hurt( const Character &, bool ) { }
+void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_low_stamina_sfx() { }
+void sfx::do_obstacle( const ccb::sim::WorldRuntime *, std::string_view ) { }
 void sfx::do_obstacle( std::string_view ) { }
 void sfx::play_variant_sound( std::string_view, std::string_view, std::string_view,
                               const std::optional<bool> &, const std::optional<bool> &, int ) { }
@@ -2259,6 +2496,7 @@ void sfx::play_variant_sound( std::string_view, std::string_view, std::string_vi
 /** Functions from sfx that do not use the SDL_mixer API at all. They can be used in builds
   * without sound support. */
 /*@{*/
+// STEP3-LEGACY-WRAPPER
 int sfx::get_heard_volume( const tripoint_bub_ms &source )
 {
     return get_heard_volume( g != nullptr ? &g->runtime() : nullptr, source );
@@ -2267,7 +2505,10 @@ int sfx::get_heard_volume( const tripoint_bub_ms &source )
 int sfx::get_heard_volume( const ccb::sim::WorldRuntime *const world,
                            const tripoint_bub_ms &source )
 {
-    const ccb::sim::WorldRuntime &rt = world != nullptr ? *world : g->runtime();
+    if( world == nullptr ) {
+        return 0;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     int distance = sound_distance( rt.player().pos_bub(), source );
     // fract = -100 / 24
     const float fract = -4.166666f;
@@ -2279,6 +2520,7 @@ int sfx::get_heard_volume( const ccb::sim::WorldRuntime *const world,
     return heard_volume;
 }
 
+// STEP3-LEGACY-WRAPPER
 units::angle sfx::get_heard_angle( const tripoint_bub_ms &source )
 {
     return get_heard_angle( g != nullptr ? &g->runtime() : nullptr, source );
@@ -2287,7 +2529,10 @@ units::angle sfx::get_heard_angle( const tripoint_bub_ms &source )
 units::angle sfx::get_heard_angle( const ccb::sim::WorldRuntime *const world,
                                    const tripoint_bub_ms &source )
 {
-    const ccb::sim::WorldRuntime &rt = world != nullptr ? *world : g->runtime();
+    if( world == nullptr ) {
+        return 0_degrees;
+    }
+    const ccb::sim::WorldRuntime &rt = *world;
     units::angle angle = coord_to_angle( rt.player().pos_bub(), source ) + 90_degrees;
     //add_msg(m_warning, "angle: %i", angle);
     return angle;

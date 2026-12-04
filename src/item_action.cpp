@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "clone_ptr.h"
 #include "coordinates.h"
@@ -35,6 +36,7 @@
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -139,9 +141,9 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
                 continue;
             }
 
-            map &you_map = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
-                           ? you.world()->current_map()
-                           : g->runtime().current_map();
+            ccb::sim::WorldRuntime *const wr = you.world();
+            cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+            map &you_map = wr->current_map();
             const use_function *func = actual_item->get_use( use );
             if( !( func && func->get_actor_ptr() &&
                    func->get_actor_ptr()->can_use( you, *actual_item, &you_map, you.pos_bub() ).success() ) ) {

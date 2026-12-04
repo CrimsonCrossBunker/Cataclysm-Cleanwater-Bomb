@@ -207,7 +207,9 @@ void ccb::domains::maps::decay_fields_and_scent( map &map_self,  const time_dura
     // TODO: Make this happen on all z-levels
 
     // Decay scent separately, so that later we can use field count to skip empty submaps
-    ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).scent() ).decay();
+    if( map_self.world() != nullptr && map_self.world()->scent() != nullptr ) {
+        map_self.world()->scent()->decay();
+    }
 
     // Coordinate code copied from lightmap calculations
     // TODO: Z

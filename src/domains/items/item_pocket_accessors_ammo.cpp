@@ -337,8 +337,10 @@ void item_pocket::casings_handle( const std::function<bool( item & )> &func )
 
 void item_pocket::handle_liquid_or_spill( Character &guy, const item *avoid )
 {
-    if( &guy != &( guy.world() != nullptr ? *guy.world() : g->runtime() ).player() ) {
-        spill_contents( guy.pos_bub() );
+    if( guy.world() == nullptr || &guy != guy.world()->primary_character() ) {
+        if( guy.world() != nullptr ) {
+            spill_contents( &guy.world()->current_map(), guy.pos_bub() );
+        }
         return;
     }
 

@@ -6,6 +6,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -132,6 +133,7 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
@@ -144,7 +146,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -194,7 +196,7 @@ void iexamine::finite_water_source( Character &you, const tripoint_bub_ms &examp
     map_stack items = here.i_at( examp );
     for( item &it : items ) {
         if( it.made_of( phase_id::LIQUID ) && ( source_id.is_null() || it.typeId() == source_id ) ) {
-            item_location loc( map_cursor( examp ), &it );
+            item_location loc( map_cursor( here, examp ), &it );
             liquid_handler::handle_liquid( loc );
             break;
         }
@@ -238,7 +240,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     };
     const auto submit = [&]() {
         if( still_there() &&
-            ( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+            ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
               !cata_mp::client_furniture_reload( choice ) ) ) {
             furniture_reload::execute( you, here, choice );
         }
@@ -286,7 +288,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
             return;
         }
     }
-    const item_location pseudo( map_cursor( choice.target.position ), &tool );
+    const item_location pseudo( map_cursor( here, choice.target.position ), &tool );
     item::reload_option selected;
     ccb::sim::prompts::inv_select_ammo_into( you, pseudo, true, false, selected );
     if( !selected || !still_there() ) {
@@ -348,7 +350,9 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
 
     if( choice == 0 ) {
         // Peek
-        g->peek( examp );
+        if( you.world() != nullptr ) {
+            ccb::domains::game::peek( *you.world(), examp );
+        }
         you.add_msg_if_player( _( "You carefully peek through the curtains." ) );
     } else if( choice == 1 ) {
         submit_terrain_examine( you, here, teardown );

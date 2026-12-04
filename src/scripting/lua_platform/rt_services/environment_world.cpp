@@ -14,7 +14,6 @@
 #include "calendar.h"
 #include "coordinates.h"
 #include "field_type.h"
-#include "game.h"
 #include "line.h"
 #include "lua_platform_values.h"
 #include "map.h"
@@ -63,12 +62,13 @@ std::optional<tripoint_range<tripoint_bub_ms>> clipped_area_range(
 
 } // namespace
 
-int set_platform_furniture( const tripoint_abs_ms &absolute,
+int set_platform_furniture( ccb::sim::WorldRuntime *world,
+                            const tripoint_abs_ms &absolute,
                             const std::string &furniture_id,
                             const double requested_radius, const bool square,
                             const bool avoid_creatures )
 {
-    if( g == nullptr ) {
+    if( world == nullptr || world->active_map_context() == nullptr ) {
         throw std::runtime_error(
             "services.gameplay.environment.set_furniture requires an active game" );
     }
@@ -98,7 +98,7 @@ int set_platform_furniture( const tripoint_abs_ms &absolute,
     }
     const int radius = static_cast<int>( truncated_radius );
 
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     if( !here.inbounds_z( absolute.z() ) ) {
         return 0;
     }
@@ -134,12 +134,13 @@ int set_platform_furniture( const tripoint_abs_ms &absolute,
     return accepted_tiles;
 }
 
-int set_platform_terrain( const tripoint_abs_ms &absolute,
+int set_platform_terrain( ccb::sim::WorldRuntime *world,
+                          const tripoint_abs_ms &absolute,
                           const std::string &terrain_id,
                           const double requested_radius, const bool square,
                           const bool avoid_creatures )
 {
-    if( g == nullptr ) {
+    if( world == nullptr || world->active_map_context() == nullptr ) {
         throw std::runtime_error(
             "services.gameplay.environment.set_terrain requires an active game" );
     }
@@ -169,7 +170,7 @@ int set_platform_terrain( const tripoint_abs_ms &absolute,
     }
     const int radius = static_cast<int>( truncated_radius );
 
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     if( !here.inbounds_z( absolute.z() ) ) {
         return 0;
     }
@@ -205,15 +206,16 @@ int set_platform_terrain( const tripoint_abs_ms &absolute,
     return changed_tiles;
 }
 
-int set_platform_trap_area( const tripoint_abs_ms &absolute,
+int set_platform_trap_area( ccb::sim::WorldRuntime *world,
+                            const tripoint_abs_ms &absolute,
                             const std::string &trap_text,
                             const double requested_radius, const bool square )
 {
     constexpr std::string_view api_name = "services.gameplay.environment.set_trap_area";
-    if( g == nullptr ) {
+    if( world == nullptr || world->active_map_context() == nullptr ) {
         throw std::runtime_error( std::string( api_name ) + " requires an active game" );
     }
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     const tripoint_abs_ms bubble_origin = here.get_abs( tripoint_bub_ms::zero );
     // Wide coordinate calculations must retain all 64 bits before native conversion.
     // NOLINTNEXTLINE(cata-combine-locals-into-point)
@@ -297,12 +299,13 @@ int set_platform_trap_area( const tripoint_abs_ms &absolute,
     return attempted_squares;
 }
 
-int add_platform_field_area( const tripoint_abs_ms &absolute,
+int add_platform_field_area( ccb::sim::WorldRuntime *world,
+                             const tripoint_abs_ms &absolute,
                              const std::string &field_id,
                              const sol::optional<sol::table> &requested_options )
 {
     constexpr std::string_view api_name = "services.gameplay.environment.add_field_area";
-    if( g == nullptr ) {
+    if( world == nullptr || world->active_map_context() == nullptr ) {
         throw std::runtime_error( std::string( api_name ) + " requires an active game" );
     }
     if( field_id.empty() || field_id.size() > 256 || field_id.find( '\0' ) != std::string::npos ) {
@@ -390,7 +393,7 @@ int add_platform_field_area( const tripoint_abs_ms &absolute,
     if( !source_field.is_valid() ) {
         return 0;
     }
-    map &here = g->runtime().current_map();
+    map &here = world->current_map();
     if( !here.inbounds_z( absolute.z() ) ) {
         return 0;
     }

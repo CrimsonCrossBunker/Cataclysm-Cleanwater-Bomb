@@ -19,15 +19,19 @@
 #include "body_part_set.h"
 #include "bodypart.h"
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "city.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
+#include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "game.h"
-#include "domains/game/sim_world.h"
+#include "init.h"
 #include "current_map.h"
 #include "item.h"
 #include "item_contents.h"
@@ -103,9 +107,11 @@ static const trait_id trait_FEATHERS( "FEATHERS" );
 
 bool is_creature_outside( const Creature &target )
 {
-    const map &here = ( target.world() != nullptr &&
-                        target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
-                      g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = target.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return false;
+    }
+    const map &here = wr->current_map();
     const tripoint_bub_ms pos = target.pos_bub( here );
 
     return here.is_outside( tripoint_bub_ms( pos.xy(), here.get_abs_sub().z() ) ) &&
@@ -130,8 +136,9 @@ weather_type_id get_bad_weather( const weather_manager &weather )
  */
 static void apply_glare( const weather_type_id &w, Character &player_character )
 {
+    ccb::sim::WorldRuntime *const wr = player_character.world();
     //General prerequisites for glare
-    if( g->is_sheltered( player_character.pos_bub() ) ||
+    if( ( wr != nullptr && ccb::domains::game::is_sheltered( *wr, player_character.pos_bub() ) ) ||
         player_character.in_sleep_state() ||
         player_character.worn_with_flag( json_flag_SUN_GLASSES ) ||
         player_character.has_flag( json_flag_GLARE_RESIST ) ||
@@ -167,6 +174,7 @@ static void apply_glare( const weather_type_id &w, Character &player_character )
     }
 }
 
+// STEP3-LEGACY-WRAPPER
 void glare( const weather_type_id &w )
 {
     apply_glare( w, g->runtime().player() );
@@ -237,6 +245,31 @@ weather_type_id current_weather( const weather_manager &weather, const tripoint_
     return current_weather( weather, location, calendar::now( weather.world() ) );
 }
 
+static int local_windpower_on_map( const map *here, int windpower, const oter_id &omter,
+                                   const tripoint_abs_ms &location, const int &winddirection,
+                                   bool sheltered )
+{
+    if( sheltered ) {
+        return 0;
+    }
+    if( ( omter->get_type_id() == oter_type_forest ) ||
+        ( omter->get_type_id() == oter_type_forest_water ) ) {
+        windpower = windpower / 2;
+    }
+    if( location.z() > 0 ) {
+        windpower = windpower + ( location.z() * std::min( 5, windpower ) );
+    }
+    if( here != nullptr ) {
+        rl_vec2d windvec = convert_wind_to_coord( winddirection );
+        const tripoint_bub_ms triblocker( here->get_bub( location ) +
+                                          point( windvec.x, windvec.y ) );
+        if( here->has_flag( ter_furn_flag::TFLAG_BLOCK_WIND, triblocker ) ) {
+            windpower = windpower / 10;
+        }
+    }
+    return windpower;
+}
+
 weather_type_id current_weather( const weather_manager &weather, const tripoint_abs_ms &location,
                                  const time_point &t )
 {
@@ -244,7 +277,9 @@ weather_type_id current_weather( const weather_manager &weather, const tripoint_
     if( weather.weather_override != WEATHER_NULL ) {
         return weather.weather_override;
     }
-    return wgen.get_weather_conditions( location, t, g->get_seed() );
+    ccb::sim::WorldRuntime *const wr = weather.world();
+    const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
+    return wgen.get_weather_conditions( location, t, seed );
 }
 
 ////// Funnels.
@@ -254,10 +289,18 @@ weather_sum sum_conditions( const weather_manager &weather, const time_point &st
     time_duration tick_size = 0_turns;
     weather_sum data;
 
+    ccb::sim::WorldRuntime *const wr = weather.world();
+    const options_manager *const opts = wr != nullptr ? wr->options() :
+                                        DynamicDataLoader::get_instance().options();
+    const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
+    const map *const here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
+                            &wr->current_map() : nullptr;
+    const oter_id omter = ( wr != nullptr && wr->overmaps() != nullptr ) ?
+                          wr->overmaps()->ter( project_to<coords::omt>( location ) ) :
+                          oter_id();
+
     const weather_generator &generator = weather.get_cur_weather_gen();
-    const std::string eternal = options_manager::get_option<std::string>( (
-            weather.world() != nullptr ? weather.world()->options() : ( g != nullptr ? g->runtime().options() :
-                nullptr ) ),  "ETERNAL_WEATHER" );
+    const std::string eternal = options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
                                    weather_type_id( eternal );
     for( time_point t = start; t < end; t += tick_size ) {
@@ -274,15 +317,13 @@ weather_sum sum_conditions( const weather_manager &weather, const time_point &st
         weather_type_id wtype = forced;
         std::optional<double> climate_rate;
         if( wtype == WEATHER_NULL ) {
-            const w_point sample = generator.sample_weather( location, t, g->get_seed() );
+            const w_point sample = generator.sample_weather( location, t, seed );
             wtype = generator.get_weather_conditions( sample );
             climate_rate = regional_precipitation_rate( wtype, sample );
         }
         proc_weather_sum( wtype, data, t, tick_size, climate_rate );
-        data.wind_amount += get_local_windpower( weather.windspeed,
-            g->runtime().overmaps()->ter( project_to<coords::omt>( location ) ),
-            location,
-            weather.winddirection, false ) * to_turns<int>( tick_size );
+        data.wind_amount += local_windpower_on_map( here, weather.windspeed, omter, location,
+                            weather.winddirection, false ) * to_turns<int>( tick_size );
     }
     return data;
 }
@@ -393,11 +434,10 @@ double trap::funnel_turns_per_charge( double rain_depth_mm_per_hour ) const
 /**
  * Main routine for filling funnels from weather effects.
  */
-static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
+static void fill_funnels( map &here, double rain_depth_mm_per_hour, const trap &tr,
                           const map_simulation_regions *regions )
 {
     const double turns_per_charge = tr.funnel_turns_per_charge( rain_depth_mm_per_hour );
-    map &here = g->runtime().current_map();
     // Give each funnel on the map a chance to collect the rain.
     const std::vector<tripoint_bub_ms> &funnel_locs = ccb::domains::maps::trap_locations( here,  tr.loadid );
     for( const tripoint_bub_ms &loc : funnel_locs ) {
@@ -431,10 +471,11 @@ static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
  * Fill funnels and makeshift funnels from weather effects.
  * @see fill_funnels
  */
-static void fill_water_collectors( double mmPerHour, const map_simulation_regions *regions )
+static void fill_water_collectors( map &here, double mmPerHour,
+                                   const map_simulation_regions *regions )
 {
     for( const trap * const &e : trap::get_funnels() ) {
-        fill_funnels( mmPerHour, *e, regions );
+        fill_funnels( here, mmPerHour, *e, regions );
     }
 }
 
@@ -485,6 +526,7 @@ void wet_character( Character &target, int amount )
     ccb::domains::character::drench( target,  amount, drenched_parts, false );
 }
 
+// STEP3-LEGACY-WRAPPER
 void weather_sound( const translation &sound_message, std::string_view sound_effect )
 {
     Character &player_character = g->runtime().player();
@@ -495,7 +537,7 @@ void weather_sound( const translation &sound_message, std::string_view sound_eff
         if( here.get_abs_sub().z() >= 0 ) {
             ccb::sim::messages::push( player_character.world(),  sound_message );
             if( !sound_effect.empty() ) {
-                sfx::play_variant_sound( "environment", sound_effect, 80,
+                sfx::play_variant_sound( player_character.world(), "environment", sound_effect, 80,
                                          random_direction( player_character.world() ) );
             }
         } else if( ccb::sim::random::chance( player_character.world(),
@@ -504,7 +546,7 @@ void weather_sound( const translation &sound_message, std::string_view sound_eff
             ccb::sim::messages::push( player_character.world(),  sound_message );
             if( !sound_effect.empty() ) {
                 sfx::play_variant_sound(
-                    "environment", sound_effect,
+                    player_character.world(), "environment", sound_effect,
                     ( 80 * player_character.hearing_ability() ),
                     random_direction( player_character.world() ) );
             }
@@ -529,13 +571,13 @@ static void apply_rain_to_map( map &terrain, const weather_type_id &w,
     if( !w->rains || w->precip == precip_class::none ) {
         return;
     }
-    const weather_manager *const weather = ( terrain.world() != nullptr ? *terrain.world() :
-        g->runtime() ).weather();
+    ccb::sim::WorldRuntime *const wr = terrain.world();
+    const weather_manager *const weather = wr != nullptr ? wr->weather() : nullptr;
     const double rain_depth = ( weather != nullptr &&
                                 weather->climate_precipitation_mm_per_hour.has_value() ) ?
                               *weather->climate_precipitation_mm_per_hour :
                               precip_mm_per_hour( w->precip );
-    fill_water_collectors( rain_depth, regions );
+    fill_water_collectors( terrain, rain_depth, regions );
     const time_duration decay_time = w->precip == precip_class::very_light ? 5_turns :
                                      w->precip == precip_class::light ? 15_turns :
                                      w->precip == precip_class::heavy ? 45_turns : 60_turns;
@@ -558,8 +600,7 @@ static void apply_weather_to_player( map &terrain, const weather_type_id &w, Cha
 
 void Character::apply_weather_turn( map &here, const weather_type_id &w )
 {
-    const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-        ( here.world() != nullptr ? here.world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+    const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
     if( rt != nullptr && rt->controls() != nullptr ?
         rt->controls()->controlled( *this ) : has_native_player_control() ) {
         apply_weather_to_player( here, w, *this );
@@ -568,33 +609,40 @@ void Character::apply_weather_turn( map &here, const weather_type_id &w )
 
 void handle_weather_effects( weather_manager &weather, const weather_type_id &w )
 {
-    ccb::sim::WorldRuntime &rt = weather.world() != nullptr ? *weather.world() : g->runtime();
-    map &here = rt.current_map();
-    const auto &session = g->multiplayer_session();
-    if( session.has_regions() ) {
-        const map_simulation_regions regions = session.simulation_regions( here );
-        session.visit_resident_maps( here, [&]( map & terrain ) {
+    ccb::sim::WorldRuntime *const wr = weather.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
+    const auto &session = wr->multiplayer_session();
+    if( session != nullptr && session->has_regions() ) {
+        const map_simulation_regions regions = session->simulation_regions( here );
+        session->visit_resident_maps( here, [&]( map & terrain ) {
             if( terrain.get_abs_sub().z() >= 0 ) {
                 const swap_map context( terrain );
                 apply_rain_to_map( terrain, w, &regions );
             }
         } );
-        for( Creature &actor : g->all_creatures() ) {
-            map *const terrain = session.loaded_map_at( here, actor.pos_abs_sm() );
-            if( !terrain || actor.posz() < 0 || actor.is_underwater() ) {
-                continue;
+        if( wr->creatures() != nullptr ) {
+            for( Creature &actor : wr->creatures()->all_creatures() ) {
+                map *const terrain = session->loaded_map_at( here, actor.pos_abs_sm() );
+                if( !terrain || actor.posz() < 0 || actor.is_underwater() ) {
+                    continue;
+                }
+                const swap_map context( *terrain );
+                actor.apply_weather_turn( *terrain, w );
+                ccb::domains::maps::maybe_apply_field_effect( *( terrain ),  w->passive_effect, actor );
             }
-            const swap_map context( *terrain );
-            actor.apply_weather_turn( *terrain, w );
-            ccb::domains::maps::maybe_apply_field_effect( *(terrain),  w->passive_effect, actor );
         }
         weather.lightning_active = false;
         return;
     }
     apply_rain_to_map( here, w, nullptr );
-    apply_weather_to_player( here, w, rt.player() );
-    for( Creature &c : g->all_creatures() ) {
-        ccb::domains::maps::maybe_apply_field_effect( here,  w->passive_effect, c );
+    if( wr->primary_character() != nullptr ) {
+        apply_weather_to_player( here, w, wr->player() );
+    }
+    if( wr->creatures() != nullptr ) {
+        for( Creature &c : wr->creatures()->all_creatures() ) {
+            ccb::domains::maps::maybe_apply_field_effect( here,  w->passive_effect, c );
+        }
     }
 
     weather.lightning_active = false;
@@ -655,9 +703,10 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
 {
     std::string weather_report;
     // Local conditions
-    ccb::sim::WorldRuntime &rt = weather.world() != nullptr ? *weather.world() : g->runtime();
-    const city_reference cref =
-        rt.overmaps()->closest_city( tripoint_abs_sm( abs_sm_pos, 0 ) );
+    ccb::sim::WorldRuntime *const wr = weather.world();
+    const city_reference cref = ( wr != nullptr && wr->overmaps() != nullptr ) ?
+                                wr->overmaps()->closest_city( tripoint_abs_sm( abs_sm_pos, 0 ) ) :
+                                city_reference();
     const std::string city_name = cref ? cref.city->name : std::string( _( "middle of nowhere" ) );
     // Current time
     weather_report += string_format(
@@ -691,11 +740,12 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
     const time_point last_hour = calendar::now( weather.world() ) - ( calendar::now(
                                      weather.world() ) - calendar::turn_zero ) %
                                  1_hours;
+    const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
     for( int d = 0; d < 6; d++ ) {
         weather_type_id forecast = WEATHER_NULL;
         const weather_generator wgen = weather.get_cur_weather_gen();
         for( time_point i = last_hour + d * 12_hours; i < last_hour + ( d + 1 ) * 12_hours; i += 1_hours ) {
-            w_point w = wgen.sample_weather( abs_ms_pos, i, g->get_seed() );
+            w_point w = wgen.sample_weather( abs_ms_pos, i, seed );
             *weather.weather_precise = w;
             forecast = std::max( forecast, wgen.get_weather_conditions( w ) );
             high = std::max( high, w.temperature );
@@ -736,12 +786,11 @@ std::string print_temperature( units::temperature temperature, int decimals )
         return string_format( "%.*f", decimals, value );
     };
 
-    if( options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() : nullptr ),
-            "USE_CELSIUS" ) == "celsius" ) {
+    const options_manager *const opts = DynamicDataLoader::get_instance().options();
+    if( options_manager::get_option<std::string>( opts, "USE_CELSIUS" ) == "celsius" ) {
         return string_format( pgettext( "temperature in Celsius", "%sC" ),
                               text( units::to_celsius( temperature ) ) );
-    } else if( options_manager::get_option<std::string>( ( g != nullptr ? g->runtime().options() :
-            nullptr ),  "USE_CELSIUS" ) == "kelvin" ) {
+    } else if( options_manager::get_option<std::string>( opts, "USE_CELSIUS" ) == "kelvin" ) {
         return string_format( pgettext( "temperature in Kelvin", "%sK" ),
                               text( units::to_kelvin( temperature ) ) );
     } else {
@@ -918,33 +967,15 @@ int get_local_humidity( double humidity, const weather_type_id &weather, bool sh
     return tmphumidity;
 }
 
+// WAVE2-CROSS-SHARD
 int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs_ms &location,
                          const int &winddirection, bool sheltered )
 {
-    /**
-    *  A player is sheltered if he is underground, in a car, or indoors.
-    **/
-    if( sheltered ) {
-        return 0;
-    }
-    rl_vec2d windvec = convert_wind_to_coord( winddirection );
-    const tripoint_bub_ms triblocker( g->runtime().current_map().get_bub( location ) +
-                                      point( windvec.x, windvec.y ) );
-    // Over map terrain may modify the effect of wind.
-    if( ( omter->get_type_id() == oter_type_forest ) ||
-        ( omter->get_type_id() == oter_type_forest_water ) ) {
-        windpower = windpower / 2;
-    }
-    if( location.z() > 0 ) {
-        windpower = windpower + ( location.z() * std::min( 5, windpower ) );
-    }
-    // An adjacent wall will block wind
-    if( is_wind_blocker( triblocker ) ) {
-        windpower = windpower / 10;
-    }
-    return windpower;
+    return local_windpower_on_map( &g->runtime().current_map(), windpower, omter, location,
+                                   winddirection, sheltered );
 }
 
+// WAVE2-CROSS-SHARD
 bool is_wind_blocker( const tripoint_bub_ms &location )
 {
     return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_BLOCK_WIND, location );
@@ -1008,13 +1039,14 @@ rl_vec2d convert_wind_to_coord( const int angle )
 }
 
 static units::temperature highest_temp_on_day( time_point &base_date, const tripoint_abs_omt &pos,
-        const weather_generator &weather_gen )
+        const weather_generator &weather_gen, const ccb::sim::WorldRuntime *world )
 {
     units::temperature highest_temp = 0_C;
     // we search a 24 hour period around the base_date, the base_date is exactly in the center
     const time_duration search_radius = 12_hours;
     // how long between each check. The performance on this shouldn't be a problem, but if we want more/less granularity this is a simple lever.
     const time_duration check_interval = 15_minutes;
+    const unsigned int seed = world != nullptr ? ccb::domains::game::get_seed( *world ) : 0U;
 
     // Iterate through the search window, checking temp each check_interval. Highest found value in the entire range is what ends up being returned.
     time_point check_date = base_date - search_radius;
@@ -1022,7 +1054,7 @@ static units::temperature highest_temp_on_day( time_point &base_date, const trip
         // A planting forecast needs only temperature. Generating wind also advances
         // gameplay RNG and changes the global wind direction during menu queries.
         const units::temperature checked_temp = weather_gen.get_weather_temperature(
-                project_to<coords::ms>( pos ), check_date, g->get_seed() );
+                project_to<coords::ms>( pos ), check_date, seed );
         highest_temp = std::max( highest_temp, checked_temp );
         check_date = check_date + check_interval;
     }
@@ -1030,10 +1062,9 @@ static units::temperature highest_temp_on_day( time_point &base_date, const trip
     return highest_temp;
 }
 
-static bool has_sunlight_access( const tripoint_bub_ms &pos )
+static bool has_sunlight_access( const map &here, const tripoint_bub_ms &pos )
 {
     tripoint_bub_ms checked_pnt = pos;
-    const map &here = g->runtime().current_map();
     while( checked_pnt.z() < OVERMAP_HEIGHT ) {
         const tripoint_bub_ms pnt_above = {checked_pnt.xy(), checked_pnt.z() + 1 };
         const bool should_check_above = pnt_above.z() < OVERMAP_HEIGHT;
@@ -1051,11 +1082,13 @@ static bool has_sunlight_access( const tripoint_bub_ms &pos )
 
 bool can_creature_see_sky( const Creature &target )
 {
-    const map &here = ( target.world() != nullptr &&
-                        target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
-                      g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = target.world();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return false;
+    }
+    const map &here = wr->current_map();
     const tripoint_bub_ms pos = target.pos_bub( here );
-    if( has_sunlight_access( pos ) ) {
+    if( has_sunlight_access( here, pos ) ) {
         return true;
     }
 
@@ -1080,9 +1113,11 @@ ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoi
                                     const itype_id &it )
 {
     std::map<time_point, units::temperature> planting_times;
-    const map &here = ( weather.world() != nullptr ? *weather.world() : g->runtime() ).current_map();
+    ccb::sim::WorldRuntime *const wr = weather.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    const map &here = wr->current_map();
 
-    if( !has_sunlight_access( pos ) &&
+    if( !has_sunlight_access( here, pos ) &&
         !here.has_flag( ter_furn_flag::TFLAG_INDOOR_GROWTH, pos ) ) {
         return ret_val<void>::make_failure( _( "Plants need sunlight to grow!  You can't plant there." ) );
     }
@@ -1100,12 +1135,12 @@ ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoi
     const weather_generator weather_gen = weather.get_cur_weather_gen();
     // initialize the first...
     time_point check_date = calendar::now( weather.world() );
-    planting_times[check_date] = highest_temp_on_day( check_date, checked_omt, weather_gen );
+    planting_times[check_date] = highest_temp_on_day( check_date, checked_omt, weather_gen, wr );
     for( const auto &pair : growth_stages ) {
         // TODO: Replace epoch checks with data from a farmer's almanac
         check_date = check_date + pair.second;
         // The [] operator in std::map inserts an entry if it doesn't already exist.
-        planting_times[check_date] = highest_temp_on_day( check_date, checked_omt, weather_gen );
+        planting_times[check_date] = highest_temp_on_day( check_date, checked_omt, weather_gen, wr );
     }
     for( const std::pair<const time_point, units::temperature> &pair : planting_times ) {
         // This absolutely needs to be a time point.
@@ -1135,7 +1170,9 @@ weather_manager::weather_manager()
 
 const weather_generator &weather_manager::get_cur_weather_gen() const
 {
-    const overmap &om = g->get_cur_om();
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr );
+    const overmap &om = ccb::domains::game::get_cur_om( *wr );
     return om.get_settings().get_settings_weather();
 }
 
@@ -1145,11 +1182,11 @@ void weather_manager::on_game_start()
     last_weather_turn.reset();
     indoor_reference_time.reset();
     regional_climate::set_calendar_location( std::nullopt );
-    if( options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
-            ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) != "normal" ) {
+    const options_manager *const opts = world() != nullptr ? world()->options() :
+                                        DynamicDataLoader::get_instance().options();
+    if( options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" ) != "normal" ) {
         weather_override = static_cast<weather_type_id>
-                           ( options_manager::get_option<std::string>( ( world() != nullptr ? world()->options() :
-                                   ( g != nullptr ? g->runtime().options() : nullptr ) ),  "ETERNAL_WEATHER" ) );
+                           ( options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" ) );
         set_nextweather( calendar::now( world() ) );
     } else {
         weather_override = WEATHER_NULL;
@@ -1159,46 +1196,53 @@ void weather_manager::on_game_start()
 
 void weather_manager::update_solar_location()
 {
+    ccb::sim::WorldRuntime *const wr = world();
     if( north_america::active() ) {
-        const auto solar_location = north_america::location( g->runtime().player().pos_abs().xy() );
-        calendar::set_location( solar_location.latitude, solar_location.longitude );
-    } else if( g && g->sim_world().north_america_world ) {
-        calendar::set_location( options_manager::get_option<float>( ( world() != nullptr ?
-                world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LATITUDE" ),
-                                options_manager::get_option<float>( ( world() != nullptr ? world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr ) ),  "LONGITUDE" ) );
+        if( wr != nullptr && wr->primary_character() != nullptr ) {
+            const auto solar_location = north_america::location( wr->player().pos_abs().xy() );
+            calendar::set_location( solar_location.latitude, solar_location.longitude );
+        }
+    } else if( wr != nullptr && wr->sim_world() != nullptr && wr->sim_world()->north_america_world ) {
+        const options_manager *const opts = wr->options() != nullptr ? wr->options() :
+                                            DynamicDataLoader::get_instance().options();
+        calendar::set_location( options_manager::get_option<float>( opts, "LATITUDE" ),
+                                options_manager::get_option<float>( opts, "LONGITUDE" ) );
     }
 }
 
 void weather_manager::update_weather()
 {
     CATA_PROFILE_SCOPE();
-    Character &player_character = g->runtime().player();
-    if( last_weather_turn && ( calendar::now( world() ) < *last_weather_turn ||
-                               calendar::now( world() ) - *last_weather_turn > 1_hours ) ) {
-        if( calendar::now( world() ) < *last_weather_turn ) {
+    ccb::sim::WorldRuntime *const wr = world();
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr &&
+                 wr->active_map_context() != nullptr );
+    Character &player_character = wr->player();
+    if( last_weather_turn && ( calendar::now( wr ) < *last_weather_turn ||
+                               calendar::now( wr ) - *last_weather_turn > 1_hours ) ) {
+        if( calendar::now( wr ) < *last_weather_turn ) {
             snow_depth_map.clear();
         }
         clear_plant_climate_cache();
         clear_temp_cache();
         indoor_reference_time.reset();
-        nextweather = calendar::now( world() );
+        nextweather = calendar::now( wr );
     }
-    last_weather_turn = calendar::now( world() );
+    last_weather_turn = calendar::now( wr );
     update_solar_location();
     weather_changed = false;
-    if( weather_id == WEATHER_NULL || calendar::now( world() ) >= nextweather ) {
+    if( weather_id == WEATHER_NULL || calendar::now( wr ) >= nextweather ) {
         w_point &w = *weather_precise;
         const weather_generator &weather_gen = get_cur_weather_gen();
         regional_climate::set_calendar_location( weather_gen.climate_location(
                     player_character.pos_abs() ) );
-        w = weather_gen.sample_weather( player_character.pos_abs(), calendar::now( world() ),
-                                        g->get_seed(), true, nullptr, world() );
+        w = weather_gen.sample_weather( player_character.pos_abs(), calendar::now( wr ),
+                                        ccb::domains::game::get_seed( *wr ), true, nullptr, wr );
         weather_type_id old_weather = weather_id;
         climate_precipitation_mm_per_hour.reset();
-        std::string eternal_weather_option = options_manager::get_option<std::string>( (
-                world() != nullptr ? world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ) ),
-            "ETERNAL_WEATHER" );
+        const options_manager *const opts = wr->options() != nullptr ? wr->options() :
+                                            DynamicDataLoader::get_instance().options();
+        std::string eternal_weather_option = options_manager::get_option<std::string>( opts,
+                                             "ETERNAL_WEATHER" );
         if( eternal_weather_option != "normal" ) {
             weather_id = static_cast<weather_type_id>( eternal_weather_option );
         } else if( weather_override == WEATHER_NULL ) {
@@ -1212,32 +1256,33 @@ void weather_manager::update_weather()
         }
         weather_changed = weather_id != old_weather;
 
-        sfx::do_ambient();
+        sfx::do_ambient( wr );
         temperature = w.temperature;
         winddirection = wind_direction_override ? *wind_direction_override : w.winddirection;
         windspeed = windspeed_override ? *windspeed_override : w.windpower;
         lightning_active = false;
-        nextweather = calendar::now( world() ) + ccb::sim::random::range( player_character.world(),
+        nextweather = calendar::now( wr ) + ccb::sim::random::range( player_character.world(),
                       weather_id->duration_min, weather_id->duration_max );
         if( w.climate_precipitation_mm_per_hour && eternal_weather_option == "normal" &&
             weather_override == WEATHER_NULL ) {
             // Climate events start and end on hourly boundaries.
-            const time_duration into_hour = ( time_past_midnight( calendar::now( world() ) ) % 1_hours +
+            const time_duration into_hour = ( time_past_midnight( calendar::now( wr ) ) % 1_hours +
                                               1_hours ) % 1_hours;
             const time_duration until_hour = 1_hours - into_hour;
-            nextweather = std::min( nextweather, calendar::now( world() ) + until_hour );
+            nextweather = std::min( nextweather, calendar::now( wr ) + until_hour );
         }
-        map &here = g->runtime().current_map();
+        map &here = wr->current_map();
         if( uistate.distraction_weather_change &&
             weather_changed && weather_id->dangerous &&
             here.get_abs_sub().z() >= 0 && here.is_outside( player_character.pos_bub() )
             && !player_character.has_activity( ACT_WAIT_WEATHER ) ) {
-            g->cancel_activity_or_ignore_query( distraction_type::weather_change,
-                                                string_format( _( "The weather changed to %s!" ), weather_id->name ) );
+            ccb::domains::game::cancel_activity_or_ignore_query( *wr, distraction_type::weather_change,
+                    string_format( _( "The weather changed to %s!" ), weather_id->name ) );
         }
 
-        if( weather_id->sight_penalty != old_weather->sight_penalty ) {
-            g->multiplayer_session().visit_resident_maps( here, []( map & terrain ) {
+        if( weather_id->sight_penalty != old_weather->sight_penalty &&
+            wr->multiplayer_session() != nullptr ) {
+            wr->multiplayer_session()->visit_resident_maps( here, []( map & terrain ) {
                 for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
                     terrain.set_transparency_cache_dirty( z );
                     terrain.set_seen_cache_dirty( z );
@@ -1279,19 +1324,21 @@ constexpr double legacy_snow_ratio = 12.0;
 void catch_up_snow( omt_snow_state &pack, const tripoint_abs_omt &cell,
                     const weather_manager &weather, time_point now )
 {
+    ccb::sim::WorldRuntime *const wr = weather.world();
     const weather_generator &generator = weather.get_cur_weather_gen();
     const auto position = project_to<coords::ms>( cell + point( snow_cell_width / 2,
         snow_cell_width / 2 ) );
     const auto climate = generator.climate_at( position );
-    const std::string eternal = options_manager::get_option<std::string>( (
-            weather.world() != nullptr ? weather.world()->options() : ( g != nullptr ? g->runtime().options() :
-                nullptr ) ),  "ETERNAL_WEATHER" );
+    const options_manager *const opts = wr != nullptr ? wr->options() :
+                                        DynamicDataLoader::get_instance().options();
+    const std::string eternal = options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
                                    weather_type_id( eternal );
+    const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
     time_point start = std::max( pack.last_update, now - snow_history );
     while( start < now ) {
         const time_duration step = std::min( now - start, now - start > 7_days ? 3_hours : 1_hours );
-        const w_point sample = generator.sample_weather( position, start + step / 2, g->get_seed(),
+        const w_point sample = generator.sample_weather( position, start + step / 2, seed,
             false, &climate );
         const weather_type_id type = forced != WEATHER_NULL ? forced :
                                      generator.get_weather_conditions( sample );
@@ -1379,7 +1426,11 @@ void weather_manager::update_snow_depth()
         }
     }
 
-    const tripoint_abs_omt cell = snow_climate_cell( g->runtime().player().pos_abs_omt() );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr == nullptr || wr->primary_character() == nullptr ) {
+        return;
+    }
+    const tripoint_abs_omt cell = snow_climate_cell( wr->player().pos_abs_omt() );
     auto existing = snow_depth_map.find( cell );
     if( existing == snow_depth_map.end() ) {
         get_snow_depth_mm( cell );
@@ -1404,7 +1455,7 @@ void weather_manager::update_snow_depth()
 
 double weather_manager::get_snow_depth_mm( const tripoint_abs_omt &location ) const
 {
-    if( location.z() < 0 || !g || weather_id == WEATHER_NULL ) {
+    if( location.z() < 0 || world() == nullptr || weather_id == WEATHER_NULL ) {
         return 0;
     }
     const tripoint_abs_omt cell = snow_climate_cell( location );
@@ -1504,29 +1555,33 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         return cached->second;
     }
 
-    units::temperature temp = location.z() < 0 ?
-                              get_area_temperature( project_to<coords::omt>( g->runtime().current_map().get_abs( location ) ) ) :
+    ccb::sim::WorldRuntime *const wr = world();
+    const bool has_map = wr != nullptr && wr->active_map_context() != nullptr;
+    units::temperature temp = ( location.z() < 0 && has_map ) ?
+                              get_area_temperature( project_to<coords::omt>( wr->current_map().get_abs( location ) ) ) :
                               temperature;
 
-    if( !g->sim_world().new_game && !g->sim_world().swapping_dimensions ) {
-        const map &here = g->runtime().current_map();
-        const tripoint_bub_ms player = ( here.world() != nullptr ? here.world()->player() :
-                                         g->runtime().player() ).pos_bub();
+    if( has_map && wr->sim_world() != nullptr && !wr->sim_world()->new_game &&
+        !wr->sim_world()->swapping_dimensions ) {
+        const map &here = wr->current_map();
+        const tripoint_bub_ms player = wr->primary_character() != nullptr ?
+                                       wr->player().pos_bub() : location;
+        const unsigned int seed = ccb::domains::game::get_seed( *wr );
         if( location.z() >= 0 && here.inbounds( location ) &&
             std::abs( location.z() - player.z() ) <= 1 &&
             square_dist( location.xy().raw(), player.xy().raw() ) <= 18 &&
             ( !here.is_outside( location ) || ccb::domains::maps::is_roofed( here,  location ) ) ) {
-            if( !indoor_reference_time || calendar::now( world() ) < *indoor_reference_time ||
-                calendar::now( world() ) - *indoor_reference_time >= 30_minutes ) {
+            if( !indoor_reference_time || calendar::now( wr ) < *indoor_reference_time ||
+                calendar::now( wr ) - *indoor_reference_time >= 30_minutes ) {
                 const auto &generator = get_cur_weather_gen();
                 const tripoint_abs_ms origin = here.get_abs( player );
                 double mean_c = 0;
                 for( int hours = 2; hours < 24; hours += 4 ) {
                     mean_c += units::to_celsius( generator.get_weather_temperature(
-                                                     origin, calendar::now( world() ) - hours * 1_hours, g->get_seed() ) ) / 6;
+                                                     origin, calendar::now( wr ) - hours * 1_hours, seed ) ) / 6;
                 }
                 indoor_reference_temperature = units::from_celsius( mean_c );
-                indoor_reference_time = calendar::now( world() );
+                indoor_reference_time = calendar::now( wr );
             }
             const double retention = room_heat_retention( here, location, windspeed );
             temp = units::from_celsius( units::to_celsius( temp ) * ( 1 - retention ) +
@@ -1559,8 +1614,10 @@ units::temperature weather_manager::get_area_temperature( const tripoint_abs_omt
     }
     auto entry = ground_temperature_cache.find( location );
     if( entry == ground_temperature_cache.end() ) {
+        ccb::sim::WorldRuntime *const wr = world();
+        const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0U;
         entry = ground_temperature_cache.emplace( location, generator.get_ground_temperature(
-                    project_to<coords::ms>( location ), calendar::now( world() ), g->get_seed() ) ).first;
+                    project_to<coords::ms>( location ), calendar::now( wr ), seed ) ).first;
     }
     return entry->second;
 }

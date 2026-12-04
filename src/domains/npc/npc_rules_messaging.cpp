@@ -6,6 +6,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "player_control.h"
 #include "messages.h"
 #include "rng.h"
@@ -26,7 +28,9 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
     }
 
     std::string formatted_line = line;
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     parse_tags( formatted_line, player_character, *this );
     if( ccb::domains::character::is_mute( *this ) ) {
         return;
@@ -65,16 +69,16 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 
 int npc::indoor_voice() const
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->primary_character() != nullptr );
+    const map &here = rt->current_map();
 
     const int max_volume = ccb::domains::character::get_shout_volume( *this );
     const int min_volume = 1;
     // Actual hearing distance is incredibly dependent on ambient noise and our noise propagation model is... rather binary
     // But we'll assume people normally want to project their voice about 6 meters away.
     int wanted_volume = 6;
-    Character &player = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player = rt->player();
     const int distance_to_player = rl_dist( pos_abs(), player.pos_abs() );
     if( is_following() || is_ally( player ) ) {
         wanted_volume = distance_to_player;
@@ -136,15 +140,13 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
                                  const std::string &npc_msg ) const
 {
     const auto owner = cata_mp::queue_player_feedback( *this, params, player_msg );
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
-    if( player_view.sees( here, *this ) ) {
-        ccb::sim::messages::observer( world(), params, replace_with_npc_name( npc_msg ), owner );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr &&
+        rt->player_view()->sees( rt->current_map(), *this ) ) {
+        ccb::sim::messages::observer( rt, params, replace_with_npc_name( npc_msg ), owner );
     }
-    if( g && !g->multiplayer_session().remote_players.empty() && !npc_msg.empty() ) {
+    if( rt != nullptr && rt->multiplayer_session() != nullptr &&
+        !rt->multiplayer_session()->remote_players.empty() && !npc_msg.empty() ) {
         ccb::sim::MessageSpec spec;
         spec.subject = ccb::protocol::entity_ref::from_character( getID().get_value() );
         const tripoint_abs_ms abs_pos = pos_abs();
@@ -273,12 +275,12 @@ const pathfinding_settings &npc::get_pathfinding_settings( bool no_bashing ) con
 std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
 {
     return [this]( const tripoint_bub_ms & p ) {
-        if( ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at( p ) ) {
+        const ccb::sim::WorldRuntime *const rt = world();
+        cata_assert( rt != nullptr && rt->creatures() != nullptr && rt->active_map_context() != nullptr );
+        if( rt->creatures()->creature_at( p ) ) {
             return true;
         }
-        map &here = ( world() != nullptr &&
-                      world()->active_map_context() != nullptr ) ? world()->current_map() :
-                    g->runtime().current_map();
+        map &here = rt->current_map();
         if( rules.has_flag( ally_rule::avoid_doors ) && here.open_door( *this, p, true, true ) ) {
             return true;
         }
@@ -290,7 +292,8 @@ std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
             return true;
         }
         if( rules.has_flag( ally_rule::hold_the_line ) ) {
-            const avatar &u = world() != nullptr ? world()->u() : g->runtime().u();
+            cata_assert( rt->primary_avatar() != nullptr );
+            const avatar &u = rt->u();
             if( rl_dist( p, u.pos_bub() ) == 1 &&
                 ( here.close_door( p, true, true ) ||
                   ( here.move_cost( p ) > 2  &&

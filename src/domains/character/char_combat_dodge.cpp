@@ -27,6 +27,7 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
@@ -280,8 +281,8 @@ void Character::on_try_dodge()
     if( ccb::domains::character::get_free_dodges_left( *this ) > 0 ) {
         ccb::domains::character::mod_free_dodges_left( *this,  -1 );
     } else {
-        const int base_burn_rate = options_manager::get_option<int>( world() != nullptr ? world()->options()
-            : ( g != nullptr ? g->runtime().options() : nullptr ),  player_base_stamina_burn_rate );
+        const int base_burn_rate = options_manager::get_option<int>( world() != nullptr ? world()->options() :
+                                   nullptr, player_base_stamina_burn_rate );
         const float dodge_skill_modifier = ( 20.0f - get_skill_level( skill_dodge ) ) / 20.0f;
         ccb::domains::character::burn_energy_legs( *this,  - std::floor( static_cast<float>( base_burn_rate ) * 6.0f *
                                         dodge_skill_modifier ) );
@@ -334,8 +335,7 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
             }
         }
     }
-    ccb::sim::scripting::domain_script_port( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ).dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook(
     "on_creature_dodged", {
         { "creature", static_cast<const Character *>( this ) },
         { "source", static_cast<const Creature *>( source ) },
@@ -350,9 +350,7 @@ float Character::get_melee() const
 
 bool Character::uncanny_dodge()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
 
     const units::energy trigger_cost = bio_uncanny_dodge->power_trigger;
 
@@ -598,8 +596,10 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
             add_msg_player_or_npc( m_bad, _( "You lose your balance while being hit!" ),
                                    _( "<npcname> loses their balance while being hit!" ) );
             if( in_skater_vehicle ) {
-                g->fling_creature( this, rng_float( ( source != nullptr ? source->world() : nullptr ),  0_degrees,
-                                                    360_degrees ), 10 );
+                if( ccb::sim::WorldRuntime *const wr = world() ) {
+                    ccb::domains::game::fling_creature( *wr, this, rng_float( source != nullptr ? source->world() : wr,
+                                                        0_degrees, 360_degrees ), 10 );
+                }
             }
             // This kind of downing is not subject to immunity.
             add_effect( effect_downed, 2_turns, false, 0, true );

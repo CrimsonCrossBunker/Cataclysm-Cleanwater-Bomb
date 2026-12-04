@@ -24,6 +24,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -168,7 +169,7 @@ std::optional<int> iuse::ma_manual( Character *p, item *it, const tripoint_bub_m
     }
 
     p->progression().martial_arts_data->learn_style( style_to_learn,
-            p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player(),
+            p != nullptr && p->world() != nullptr && p == &p->world()->player(),
             p->world() );
 
     return 1;
@@ -184,8 +185,7 @@ std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bu
     for( const recipe_id &rid : saved ) {
         options.push_back( { rid.str(), rid->result_name( /* decorated = */ true ), true } );
     }
-    ccb::sim::ChoiceSession::query_active( ( p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    ccb::sim::ChoiceSession::query_active( p != nullptr ? p->world() : nullptr,
                                            ccb::protocol::ChoiceSpec::select_one(
                                                    "iuse::view_recipes", _( "Recipe list:" ), std::move( options ) ) );
     return std::nullopt;
@@ -207,7 +207,7 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    if( !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( !( p != nullptr && p->world() != nullptr && p == &p->world()->player() ) ) {
         return std::nullopt;
     }
 
@@ -250,18 +250,18 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         for( const item_location &cand : p->all_items_loc() ) {
             maybe_add( cand );
         }
-        map &here = ( p->world() != nullptr && p->world()->active_map_context() != nullptr )
-                    ? p->world()->current_map()
-                    : g->runtime().current_map();
+        if( p->world() == nullptr || p->world()->active_map_context() == nullptr ) {
+            throw std::logic_error( "iuse::ebooksave requires bound WorldRuntime map context" );
+        }
+        map &here = p->world()->current_map();
         for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
             for( item &map_it : here.i_at( pos ) ) {
-                maybe_add( item_location( map_cursor( here.get_abs( pos ) ), &map_it ) );
+                maybe_add( item_location( map_cursor( here, pos ), &map_it ) );
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    p != nullptr &&
-                    p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                p->world(),
                 ccb::protocol::ChoiceSpec::select_many(
                     "iuse::ebooksave", _( "Select books to scan:" ), std::move( book_opts ) ) );
             if( ans && !ans->cancelled ) {
@@ -369,9 +369,8 @@ std::optional<int> iuse::binder_add_recipe( Character *p, item *binder, const tr
             binder_opts[i].enabled
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const copy_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const copy_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::binder_add_recipe", _( "Choose recipe to copy" ), std::move( copy_options ) ) );
     int selected_idx = ( copy_ans && !copy_ans->cancelled && copy_ans->selected_index )
@@ -428,9 +427,8 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
             true
         } );
     }
-    const ccb::protocol::ChoiceAnswer *const manage_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const manage_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::binder_manage_recipe", _( "Manage recipes" ), std::move( manage_options ) ) );
     const int selected_idx = ( manage_ans && !manage_ans->cancelled && manage_ans->selected_index )
@@ -442,9 +440,8 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
     const recipe_id &rec = recipes[selected_idx];
     const std::string remove_prompt = string_format( _( "Remove the recipe for %1$s?" ),
         rec->result_name() );
-    const ccb::protocol::ChoiceAnswer *const rm_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const rm_ans = ccb::sim::ChoiceSession::query_active(
+        p != nullptr ? p->world() : nullptr,
         ccb::protocol::ChoiceSpec::confirm( "iuse::binder_remove_recipe", remove_prompt ) );
     if( !rm_ans || rm_ans->cancelled || !rm_ans->confirmed ) {
         return std::nullopt;

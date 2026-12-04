@@ -41,18 +41,17 @@ using namespace cata_mp;
 
 namespace
 {
-static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
+static bool confirm_dialogue_option_risk( ccb::sim::WorldRuntime &rt,
+        const dialogue_view_option &option )
 {
     if( option.confirm_hostile ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::dialogue_confirm_hostile", _( "You may be attacked!  Proceed?" ) ) );
         return ans != nullptr && ans->confirmed && !ans->cancelled;
     }
     if( option.confirm_helpless ) {
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
             ccb::protocol::ChoiceSpec::confirm(
                 "mp::dialogue_confirm_helpless", _( "You'll be helpless!  Proceed?" ) ) );
         return ans != nullptr && ans->confirmed && !ans->cancelled;
@@ -60,13 +59,13 @@ static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
     return true;
 }
 
-static void query_client_dialogue_prompt(
-    const dialogue_view_prompt &prompt )
+static void query_client_dialogue_prompt( ccb::sim::WorldRuntime &rt,
+        const dialogue_view_prompt &prompt )
 {
     if( prompt.options.empty() ) {
-        inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
+        inventory_activity_client_state &view = rt.multiplayer_session()->client_inventory_activity;
         view.cancel_requested = true;
-        send_inventory_activity( "cancel" );
+        send_inventory_activity( rt, "cancel" );
         return;
     }
 
@@ -78,24 +77,23 @@ static void query_client_dialogue_prompt(
         } );
     }
     const std::string title = !prompt.speaker_name.empty() ? prompt.speaker_name : prompt.remote_name;
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            g != nullptr ? &g->runtime() : nullptr ),
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
         ccb::protocol::ChoiceSpec::select_one(
             "mp::dialogue_choice", title, std::move( ui_options ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
         *ans->selected_index < 0 ||
         static_cast<std::size_t>( *ans->selected_index ) >= prompt.options.size() ) {
         inventory_activity_client_state &view =
-            g->multiplayer_session().client_inventory_activity;
+            rt.multiplayer_session()->client_inventory_activity;
         view.cancel_requested = true;
-        send_inventory_activity( "cancel" );
+        send_inventory_activity( rt, "cancel" );
         return;
     }
     const std::size_t idx = static_cast<std::size_t>( *ans->selected_index );
-    if( !confirm_dialogue_option_risk( prompt.options[idx] ) ) {
+    if( !confirm_dialogue_option_risk( rt, prompt.options[idx] ) ) {
         return;
     }
-    client_choose_dialogue_response( prompt.session_id, prompt.response_revision, idx );
+    client_choose_dialogue_response( rt, prompt.session_id, prompt.response_revision, idx );
 }
 } // namespace
 
@@ -105,51 +103,68 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-void client_step_inventory_activity()
+void client_step_inventory_activity( ccb::sim::WorldRuntime &rt )
 {
-    const inventory_activity_client_state &view =
-        g->multiplayer_session().client_inventory_activity;
-    if( !is_client_mode() || !view.active ) {
-        g->runtime().u().mind().activity.set_to_null();
+    world_session &session = *rt.multiplayer_session();
+    const inventory_activity_client_state &view = session.client_inventory_activity;
+    if( !is_client_mode( session ) || !view.active ) {
+        rt.u().mind().activity.set_to_null();
         return;
     }
     if( ccb::internal::mp_split::inventory_activity_needs_input( view ) ) {
-        client_update_inventory_activity_view();
+        client_update_inventory_activity_view( rt );
     } else if( !view.activity.empty() ) {
-        send_inventory_activity( "step" );
+        send_inventory_activity( rt, "step" );
     }
-    if( g->multiplayer_session().client_inventory_activity.pending_request != 0 ) {
-        g->runtime().u().set_moves( 0 );
+    if( session.client_inventory_activity.pending_request != 0 ) {
+        rt.u().set_moves( 0 );
     }
 }
 
+// WAVE2-CROSS-SHARD
+void client_step_inventory_activity()
+{
+    if( g != nullptr ) {
+        client_step_inventory_activity( g->runtime() );
+    }
+}
+
+void client_cancel_inventory_activity( ccb::sim::WorldRuntime &rt )
+{
+    rt.multiplayer_session()->client_inventory_activity.cancel_requested = true;
+}
+
+// WAVE2-CROSS-SHARD
 void client_cancel_inventory_activity()
 {
-    g->multiplayer_session().client_inventory_activity.cancel_requested = true;
+    if( g != nullptr ) {
+        client_cancel_inventory_activity( g->runtime() );
+    }
 }
 
-void client_update_inventory_activity_view()
+void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt )
 {
-    inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
-    if( !is_client_mode() ) {
+    world_session &session = *rt.multiplayer_session();
+    inventory_activity_client_state &view = session.client_inventory_activity;
+    if( !is_client_mode( session ) ) {
         return;
     }
-    flush_client_craft_notices( view );
+    flush_client_craft_notices( rt, view );
     if( !view.active || view.pending_request != 0 ) {
         return;
     }
     if( view.finished ) {
-        handle_finished_client_inventory_activity( view );
+        handle_finished_client_inventory_activity( rt, view );
     } else if( view.cancel_requested ) {
-        send_inventory_activity( "cancel" );
-    } else if( view.dialogue_prompt && !is_client_waiting_for_ack() &&
-               g->runtime().u().get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( mp_session().world() ) );
+        send_inventory_activity( rt, "cancel" );
+    } else if( view.dialogue_prompt && !is_client_waiting_for_ack( session ) &&
+               rt.u().get_moves() > 0 ) {
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         const auto prompt = view.dialogue_prompt;
         const auto send_choice = [&]( const auto & write_choice ) {
             if( view.active && !view.cancel_requested && view.pending_request == 0 &&
                 view.dialogue_prompt == prompt ) {
-                send_inventory_activity( "choose", [&]( JsonOut & out ) {
+                send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                     out.member( "dialogue_session", static_cast<int64_t>( prompt->session_id ) );
                     out.member( "response_revision", static_cast<int64_t>( prompt->response_revision ) );
                     write_choice( out );
@@ -157,7 +172,7 @@ void client_update_inventory_activity_view()
             }
         };
         if( prompt->trade ) {
-            if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
+            if( const auto choice = choose_npc_trade( &rt, *prompt->trade ) ) {
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_trade", *choice );
                 } );
@@ -184,8 +199,7 @@ void client_update_inventory_activity_view()
             } );
         } else if( const auto &offer = prompt->item_offer ) {
             if( !offer->replacement_question.empty() ) {
-                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                        g != nullptr ? &g->runtime() : nullptr ),
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                     ccb::protocol::ChoiceSpec::confirm(
                         "mp::npc_item_offer_replace", offer->replacement_question ) );
                 const bool replace = ans != nullptr && ans->confirmed && !ans->cancelled;
@@ -197,7 +211,7 @@ void client_update_inventory_activity_view()
                     out.end_object();
                 } );
             } else {
-                avatar &who = g->runtime().u();
+                avatar &who = rt.u();
                 std::vector<item_location> candidates = who.all_items_loc();
                 std::vector<ccb::protocol::ChoiceOption> opts;
                 opts.reserve( candidates.size() );
@@ -206,8 +220,7 @@ void client_update_inventory_activity_view()
                 }
                 item_location item;
                 if( !opts.empty() ) {
-                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                            g != nullptr ? &g->runtime() : nullptr ),
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                         ccb::protocol::ChoiceSpec::select_one(
                             "mp::npc_item_offer_item", _( "Offer what?" ), std::move( opts ) ) );
                     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
@@ -230,37 +243,35 @@ void client_update_inventory_activity_view()
                 } );
             }
         } else {
-            query_client_dialogue_prompt( *prompt );
+            query_client_dialogue_prompt( rt, *prompt );
         }
-    } else if( handle_client_pre_construction_prompts( view ) ) {
+    } else if( handle_client_pre_construction_prompts( rt, view ) ) {
         return;
-    } else if( !view.construction_decision.empty() && !is_client_waiting_for_ack() ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( mp_session().world() ) );
+    } else if( !view.construction_decision.empty() && !is_client_waiting_for_ack( session ) ) {
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         std::string text;
         bool answer = false;
         if( view.construction_text ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                 ccb::protocol::ChoiceSpec::text_input(
                     "mp::construction_text", view.construction_prompt ) );
             if( ans != nullptr && !ans->cancelled ) {
                 text = ans->text_value;
             }
         } else {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-                    g != nullptr ? &g->runtime() : nullptr ),
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                 ccb::protocol::ChoiceSpec::confirm(
                     "mp::construction_confirm", view.construction_prompt ) );
             answer = ans != nullptr && ans->confirmed && !ans->cancelled;
         }
         if( !answer && ( view.construction_decision == "deconstruct" ||
                          view.construction_decision == "exhume" ) &&
-            !g->runtime().u().mind().backlog.empty() &&
-            g->runtime().u().mind().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION ) {
+            !rt.u().mind().backlog.empty() &&
+            rt.u().mind().backlog.front().id() == ACT_MULTIPLE_CONSTRUCTION ) {
             // These choices cancel native work; do not immediately ask again.
-            g->runtime().u().mind().backlog.front().auto_resume = false;
+            rt.u().mind().backlog.front().auto_resume = false;
         }
-        send_inventory_activity( "choose", [&]( JsonOut & out ) {
+        send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
             out.member( "decision", view.construction_decision );
             if( view.construction_text ) {
                 out.member( "text", text );
@@ -269,7 +280,15 @@ void client_update_inventory_activity_view()
             }
         } );
     } else {
-        handle_client_post_construction_prompts( view );
+        handle_client_post_construction_prompts( rt, view );
+    }
+}
+
+// STEP3-LEGACY-WRAPPER
+void client_update_inventory_activity_view()
+{
+    if( g != nullptr ) {
+        client_update_inventory_activity_view( g->runtime() );
     }
 }
 } // namespace cata_mp

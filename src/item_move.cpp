@@ -9,6 +9,7 @@
 #include "activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
 #include "avatar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "contents_change_handler.h"
@@ -43,10 +44,9 @@ namespace
 {
 map &target_map( const Character &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    return wr->current_map();
 }
 } // namespace
 
@@ -245,8 +245,9 @@ void item_move_selection::deserialize( const JsonObject &data )
 bool submit_client_item_move( Character &who, const drop_locations &items,
                               const tripoint_bub_ms &target, item_move_destination mode, bool dropping )
 {
-    if( !cata_mp::is_client_mode() ||
-        &who != &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( !cata_mp::is_client_mode() || wr == nullptr || wr->primary_avatar() == nullptr ||
+        &who != &wr->u() ) {
         return false;
     }
     map &here = target_map( who );

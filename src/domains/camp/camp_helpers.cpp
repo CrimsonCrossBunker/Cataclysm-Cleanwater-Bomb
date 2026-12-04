@@ -10,13 +10,12 @@
 #include "debug.h"
 #include "faction.h"
 #include "flexbuffer_json.h"
-#include "game.h"
-#include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
 #include "npc.h"
 #include "recipe.h"
 #include "recipe_groups.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "stomach.h"
@@ -177,11 +176,12 @@ bool apply_platform_resource_availability(
 
 faction *platform_task_owner( basecamp &camp, std::string &error )
 {
-    if( g == nullptr || camp.get_owner().is_null() ) {
+    if( camp.world() == nullptr || camp.world()->factions() == nullptr ||
+        camp.get_owner().is_null() ) {
         error = "resource_work owner faction is not available";
         return nullptr;
     }
-    faction *owner = g->sim_world().faction_manager_ptr->get( camp.get_owner(), false );
+    faction *owner = camp.world()->factions()->get( camp.get_owner(), false );
     if( owner == nullptr ) {
         error = "resource_work owner faction is not available";
         return nullptr;

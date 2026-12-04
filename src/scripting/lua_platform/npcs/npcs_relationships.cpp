@@ -1,4 +1,5 @@
 #include "sim/world/world_runtime.h"
+#include "faction.h"
 #include "messages.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 
@@ -84,10 +85,6 @@ sol::table join_npc_to_player(
 {
     require_write();
     sol::state_view state( lua );
-    if( g == nullptr ) {
-        return make_game_error_result(
-                   state, { "unavailable", "No active game is available" } );
-    }
     std::optional<game_handle_error> error;
     npc *entry = nullptr;
     avatar *owner = nullptr;
@@ -95,6 +92,13 @@ sol::table join_npc_to_player(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {
         return make_game_error_result( state, *error );
+    }
+    const ccb::sim::WorldRuntime *const world =
+        owner->world() != nullptr ? owner->world() :
+        ( entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime() );
+    if( world == nullptr ) {
+        return make_game_error_result(
+                   state, { "unavailable", "No active game is available" } );
     }
     const npc_snapshot_data before_snapshot = capture_npc_snapshot(
             *entry, runtime_generation, world_generation );
@@ -141,10 +145,6 @@ sol::table leave_npc_player(
 {
     require_write();
     sol::state_view state( lua );
-    if( g == nullptr ) {
-        return make_game_error_result(
-                   state, { "unavailable", "No active game is available" } );
-    }
     std::optional<game_handle_error> error;
     npc *entry = nullptr;
     avatar *owner = nullptr;
@@ -152,6 +152,13 @@ sol::table leave_npc_player(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {
         return make_game_error_result( state, *error );
+    }
+    const ccb::sim::WorldRuntime *const world =
+        owner->world() != nullptr ? owner->world() :
+        ( entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime() );
+    if( world == nullptr || world->factions() == nullptr ) {
+        return make_game_error_result(
+                   state, { "unavailable", "No active game is available" } );
     }
     const npc_snapshot_data before_snapshot = capture_npc_snapshot(
             *entry, runtime_generation, world_generation );
@@ -169,7 +176,7 @@ sol::table leave_npc_player(
         "solo_" + entry->identity().name +
         std::to_string( entry->getID().get_value() ) );
     entry->job.clear_all_priorities();
-    faction *created = cata::lua_platform::game_factions( *g ).add_new_faction(
+    faction *created = world->factions()->add_new_faction(
                            entry->identity().name, solo_faction,
                            faction_no_faction );
     entry->set_fac(
@@ -258,12 +265,11 @@ sol::table request_npc_talk(
     }
     const bool changed = entry->get_attitude() != NPCATT_TALK;
     if( changed ) {
-        const map &here = ( entry->world() != nullptr &&
-                            entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                          g->runtime().current_map();
-        if( entry->sees( here, ( here.world() != nullptr ? here.world()->player() :
-                                 g->runtime().player() ) ) ) {
-            ccb::sim::messages::push( here.world(),  _( "%s wants to talk to you." ), entry->get_name() );
+        const ccb::sim::WorldRuntime *const world =
+            entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+        const map &here = world->current_map();
+        if( entry->sees( here, world->player() ) ) {
+            ccb::sim::messages::push( world,  _( "%s wants to talk to you." ), entry->get_name() );
         }
         entry->set_attitude( NPCATT_TALK );
     }

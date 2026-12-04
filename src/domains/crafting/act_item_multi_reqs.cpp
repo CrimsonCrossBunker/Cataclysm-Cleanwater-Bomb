@@ -136,7 +136,10 @@ bool are_requirements_nearby(
     const tripoint_bub_ms &src_loc )
 {
     const auto query = active_zone_query( you );
-    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
+    if( you.world() == nullptr || you.world()->zones() == nullptr ) {
+        return false;
+    }
+    zone_manager &mgr = *you.world()->zones();
     temp_crafting_inventory temp_inv;
     units::volume volume_allowed;
     units::mass weight_allowed;
@@ -171,8 +174,10 @@ bool are_requirements_nearby(
         }
         temp_inv.add_item_ref( *elem );
     }
-    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                you.world()->current_map() : g->runtime().current_map();
+    if( you.world() == nullptr || !you.world()->active_map_context() ) {
+        return false;
+    }
+    map &here = you.world()->current_map();
     for( const tripoint_bub_ms &elem : loot_spots ) {
         // if we are searching for things to fetch, we can skip certain things.
         // if, however they are already near the work spot, then the crafting / inventory functions will have their own method to use or discount them.
@@ -302,6 +307,15 @@ bool activity_reason_picks_up_tools( do_activity_reason reason )
 
 bool activity_must_be_in_zone( activity_id act_id, const tripoint_bub_ms &src_loc )
 {
+    return ccb::internal::crafting_split::activity_must_be_in_zone(
+               g->runtime().current_map(), act_id, src_loc ); // STEP3-LEGACY-WRAPPER
+}
+} // namespace multi_activity_actor
+
+namespace ccb::internal::crafting_split
+{
+bool activity_must_be_in_zone( map &here, activity_id act_id, const tripoint_bub_ms &src_loc )
+{
     return
         act_id == ACT_FETCH_REQUIRED ||
         act_id == ACT_MULTIPLE_FARM ||
@@ -315,8 +329,12 @@ bool activity_must_be_in_zone( activity_id act_id, const tripoint_bub_ms &src_lo
         act_id == ACT_MULTIPLE_DIS ||
         act_id == ACT_MULTIPLE_STUDY ||
         ( act_id == ACT_MULTIPLE_CONSTRUCTION &&
-          !ccb::domains::maps::partial_con_at( g->runtime().current_map(),  src_loc ) );
+          !ccb::domains::maps::partial_con_at( here,  src_loc ) );
 }
+} // namespace ccb::internal::crafting_split
+
+namespace multi_activity_actor
+{
 
 requirement_check_result requirement_fail( Character &you, const do_activity_reason &reason,
         const activity_id &act_id, const zone_data *zone )
@@ -457,8 +475,7 @@ std::optional<requirement_id> vehicle_work_requirements( Character &you,
     if( reason == do_activity_reason::NEEDS_VEH_DECONST ||
         reason == do_activity_reason::NEEDS_VEH_REPAIR ) {
 
-        const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                          you.world()->current_map() : g->runtime().current_map();
+        const map &here = you.world()->current_map();
         const vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
         // we already checked this in can_do_activity() but check again just incase.
         if( !veh ) {
@@ -592,8 +609,7 @@ void add_basecamp_storage_to_loot_zone_list(
     if( npc *const guy = ( you.world() != nullptr && you.world()->controls() != nullptr ?
                            you.world()->controls()->controlled( you ) : you.has_native_player_control() ) ?
                          nullptr : dynamic_cast<npc *>( &you ) ) {
-        const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
-                          you.world()->current_map() : g->runtime().current_map();
+        const map &here = you.world()->current_map();
         if( guy->assigned_camp &&
             mgr.has_near( zone_type_CAMP_STORAGE, here.get_abs( src_loc ), MAX_VIEW_DISTANCE,
                           ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {

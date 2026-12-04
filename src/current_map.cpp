@@ -4,6 +4,7 @@
 #include "current_map.h"
 #include "domains/game/sim_world.h"
 #include "game.h"
+#include "map.h"
 #include "sim/world/world_runtime.h"
 
 current_map::current_map( map &initial ) : current( &initial ), base( &initial )
@@ -34,6 +35,7 @@ map &ccb::sim::WorldRuntime::current_map() const
     return services_.active_map->get();
 }
 
+// STEP3-LEGACY-WRAPPER
 current_map &swap_map::active_context()
 {
     if( !g ) {
@@ -42,7 +44,7 @@ current_map &swap_map::active_context()
     return g->sim_world().current_map;
 }
 
-swap_map::swap_map( map &new_map ) : swap_map( active_context(), new_map )
+swap_map::swap_map( map &new_map ) : swap_map( *new_map.world()->active_map_context(), new_map )
 {
 }
 

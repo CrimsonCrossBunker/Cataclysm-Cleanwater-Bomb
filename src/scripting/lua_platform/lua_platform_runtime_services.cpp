@@ -162,7 +162,7 @@ struct use_context_data {
     std::string expand_text( std::string text ) const {
         return expand_use_context_text(
                    std::move( text ), require_item(), require_character(),
-                   used_item_location );
+                   used_item_location, handle_runtime.world_runtime() );
     }
 
     sol::optional<std::string> player_name() const {
@@ -717,14 +717,14 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
         const std::shared_ptr<runtime> owner = weak.lock();
         return calendar::now( owner ? owner->world_runtime : nullptr );
     };
-    const auto resolve_world = [weak]() -> ccb::sim::WorldRuntime * {
+    const auto world_runtime = [weak]() -> ccb::sim::WorldRuntime * {
         const std::shared_ptr<runtime> owner = weak.lock();
         return owner ? owner->world_runtime : nullptr;
     };
     cata::lua_platform::install_value_type_api(
         lua, services, make_require_values_guard( weak ), current_time );
     cata::lua_platform::install_registry_api( lua, services, rd, rd );
-    cata::lua_platform::install_time_api( services, rd, wr, resolve_world );
+    cata::lua_platform::install_time_api( services, rd, wr, world_runtime );
     cata::lua_platform::install_game_handle_api( lua, services, rt, wg, rd );
     cata::lua_platform::install_creature_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_effect_api( services, rt, wg, rd, wr );
@@ -748,20 +748,22 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
     cata::lua_platform::install_map_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_item_api( services, rt, wg, rd, wr, current_time );
     cata::lua_platform::install_zone_api( lua, services, rt, wg, rd, wr );
-    cata::lua_platform::install_achievement_api( services, rd, wr, current_time );
-    cata::lua_platform::install_statistics_api( services, rd );
+    cata::lua_platform::install_achievement_api(
+        services, rd, wr, current_time, world_runtime );
+    cata::lua_platform::install_statistics_api( services, rd, world_runtime );
     cata::lua_platform::install_faction_api( services, rt, wg, rd, wr );
     cata::lua_platform::install_camp_api( services, rt, wg, rd, wr );
-    cata::lua_platform::install_weather_api( services, rd, wr );
+    cata::lua_platform::install_weather_api( services, rd, wr, world_runtime );
     cata::lua_platform::install_crafting_api( services, rt, wg, rd, wr );
     rt_services_detail::install_services_world_extras( services, ctx );
     cata::lua_platform::install_overmap_api( services, rt, wg, rd, wr, ctx.random_index );
     cata::lua_platform::install_snapshot_api( services, rt, wg, rd, current_time );
     cata::lua_platform::install_world_info_api(
-        services, rd, wr, ctx.has_callback, resolve_world );
+        services, rd, wr, ctx.has_callback, world_runtime );
     rt_services_detail::install_services_text_random( lua, services, ctx );
     rt_services_detail::install_services_gameplay_events( lua, services, ctx );
-    cata::lua_platform::install_game_interaction_api( services, wr, ctx.has_callback );
+    cata::lua_platform::install_game_interaction_api(
+        services, wr, ctx.has_callback, world_runtime );
     rt_services_detail::install_services_sound_extras( services, ctx );
     cata::lua_platform::install_game_world_service_api(
         services, rt, wg, rd, wr, wr, ctx.has_callback,

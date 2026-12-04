@@ -169,12 +169,13 @@ int get_turn_from_angle( const units::angle &angle, const tripoint_abs_ms &vehpo
     return 0;
 }
 
-bool is_sm_tile_over_water( const tripoint_abs_ms &real_global_pos )
+bool is_sm_tile_over_water( const ccb::sim::WorldRuntime *world,
+                             const tripoint_abs_ms &real_global_pos )
 {
     tripoint_abs_sm smp;
     point_sm_ms_ib p;
     std::tie( smp, p ) = project_remain < coords::sm > ( real_global_pos );
-    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
+    mapbuffer *const mb = world != nullptr ? world->submaps() : nullptr;
     const submap *sm = mb != nullptr ? mb->lookup_submap( smp ) : nullptr;
     if( sm == nullptr ) {
         debugmsg( "is_sm_tile_over_water(): couldn't find submap %s", smp.to_string() );
@@ -190,12 +191,13 @@ bool is_sm_tile_over_water( const tripoint_abs_ms &real_global_pos )
              sm->get_furn( p ).obj().has_flag( ter_furn_flag::TFLAG_CURRENT ) );
 }
 
-bool is_sm_tile_outside( const tripoint_abs_ms &real_global_pos )
+bool is_sm_tile_outside( const ccb::sim::WorldRuntime *world,
+                         const tripoint_abs_ms &real_global_pos )
 {
     tripoint_abs_sm smp;
     point_sm_ms_ib p;
     std::tie( smp, p ) = project_remain < coords::sm > ( real_global_pos );
-    mapbuffer *const mb = g != nullptr ? g->runtime().submaps() : nullptr;
+    mapbuffer *const mb = world != nullptr ? world->submaps() : nullptr;
     const submap *sm = mb != nullptr ? mb->lookup_submap( smp ) : nullptr;
     if( sm == nullptr ) {
         debugmsg( "is_sm_tile_outside(): couldn't find submap %s", smp.to_string() );
@@ -376,7 +378,7 @@ int available_vehicle_jack_quality( Character &who, map &here, vehicle &target )
     const tripoint_bub_ms origin = who.pos_bub( here );
     const int mech = who.is_mounted() ? who.body_state().mounted_creature->mech_str_addition() + 10 : 0;
     return std::max( { who.max_quality( qual_JACK ), mech,
-                       map_selector( origin, pickup_range ).max_quality( qual_JACK ),
+                       map_selector( here, origin, pickup_range ).max_quality( qual_JACK ),
                        vehicle_selector( here, origin, 2, true, target ).max_quality( qual_JACK ) } );
 }
 
@@ -660,9 +662,9 @@ std::optional<std::string> vehicle_service_installation_position_denial( map &he
     if( other && &other->vehicle() != &veh ) {
         return _( "Another vehicle blocks the installation position." );
     }
-    if( vpart.has_flag( VPFLAG_OBSTACLE ) && ( *( here.world() != nullptr &&
-            here.world()->creatures() != nullptr ? here.world()->creatures() :
-            g->runtime().creatures() ) ).creature_at( position ) ) {
+    if( vpart.has_flag( VPFLAG_OBSTACLE ) && here.world() != nullptr &&
+        here.world()->creatures() != nullptr &&
+        here.world()->creatures()->creature_at( position ) ) {
         return _( "A creature blocks the installation position." );
     }
     return std::nullopt;

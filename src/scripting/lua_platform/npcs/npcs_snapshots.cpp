@@ -10,12 +10,12 @@ namespace cata::lua_platform::npcs_detail
 namespace
 {
 
-bool live_mission_pointer( const mission *candidate )
+bool live_mission_pointer( const ccb::sim::WorldRuntime *world, const mission *candidate )
 {
-    if( candidate == nullptr ) {
+    if( candidate == nullptr || world == nullptr || world->missions() == nullptr ) {
         return false;
     }
-    const std::vector<mission *> live = ( *g->runtime().missions() ).get_all_active();
+    const std::vector<mission *> live = world->missions()->get_all_active();
     return std::find( live.begin(), live.end(), candidate ) != live.end();
 }
 
@@ -267,8 +267,10 @@ npc_snapshot_data capture_npc_snapshot(
     snapshot.dead = entry.is_dead();
     snapshot.hallucination = entry.is_hallucination();
     snapshot.enemy = entry.is_enemy();
-    snapshot.friendly = entry.is_friendly( ( entry.world() != nullptr ? entry.world()->u() :
-        g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const world =
+        entry.world() != nullptr ? entry.world() : runtime_generation.world_runtime();
+    snapshot.friendly = ( world != nullptr && world->primary_avatar() != nullptr )
+                        ? entry.is_friendly( world->u() ) : false;
     snapshot.following = entry.is_following();
     snapshot.player_ally = entry.is_player_ally();
     snapshot.leader = entry.is_leader();
@@ -284,7 +286,7 @@ npc_snapshot_data capture_npc_snapshot(
     snapshot.available_missions = entry.chatbin.missions.size();
     snapshot.assigned_missions = entry.chatbin.missions_assigned.size();
     const mission *selected_mission = entry.chatbin.mission_selected;
-    const bool selected_live = live_mission_pointer( selected_mission );
+    const bool selected_live = live_mission_pointer( world, selected_mission );
     snapshot.selected_mission_stale = selected_mission != nullptr && !selected_live;
     if( selected_live ) {
         snapshot.selected_mission = selected_mission_snapshot_data {

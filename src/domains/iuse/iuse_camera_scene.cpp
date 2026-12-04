@@ -202,11 +202,12 @@ static const std::vector<ter_str_id> camera_ter_whitelist_types = {
     ter_t_pit_spiked_covered, ter_t_pit_glass, ter_t_pit_glass, ter_t_utility_light
 };
 
-std::string colorized_trap_name_at( const tripoint_bub_ms &point )
+std::string colorized_trap_name_at( map &here, const Character &viewer,
+                                    const tripoint_bub_ms &point )
 {
-    const trap &trap = g->runtime().current_map().tr_at( point );
+    const trap &trap = here.tr_at( point );
     std::string name;
-    if( trap.can_see( point, g->runtime().player() ) ) {
+    if( trap.can_see( point, viewer ) ) {
         name = colorize( trap.name(), trap.color ) + _( " on " );
     }
     return name;
@@ -220,10 +221,10 @@ static const std::unordered_map<description_affix, std::string> description_affi
     { description_affix::DESCRIPTION_AFFIX_ILLUMINATED_BY, translate_marker( " in %s" ) },
 };
 
-std::string colorized_field_description_at( const tripoint_bub_ms &point )
+std::string colorized_field_description_at( map &here, const tripoint_bub_ms &point )
 {
     std::string field_text;
-    const field &field = g->runtime().current_map().field_at( point );
+    const field &field = here.field_at( point );
     const field_entry *entry = field.find_field( field.displayed_field_type() );
     if( entry ) {
         field_text = string_format( _( description_affixes.at( field.displayed_description_affix() ) ),
@@ -251,10 +252,10 @@ std::string colorized_item_description( const item &item )
     return ccb::domains::items::info( item,  dummy, &query, 1 );
 }
 
-item get_top_item_at_point( const tripoint_bub_ms &point,
+item get_top_item_at_point( map &here, const tripoint_bub_ms &point,
                             const units::volume &min_visible_volume )
 {
-    map_stack items = g->runtime().current_map().i_at( point );
+    map_stack items = here.i_at( point );
     // iterate from topmost item down to ground
     for( const item &it : items ) {
         if( it.volume() > min_visible_volume ) {
@@ -265,10 +266,9 @@ item get_top_item_at_point( const tripoint_bub_ms &point,
     return item();
 }
 
-std::string colorized_ter_name_flags_at( const tripoint_bub_ms &point,
+std::string colorized_ter_name_flags_at( map &here, const tripoint_bub_ms &point,
         const std::vector<std::string> &flags, const std::vector<ter_str_id> &ter_whitelist )
 {
-    map &here = g->runtime().current_map();
     const ter_id &ter = here.ter( point );
     std::string name = colorize( ter->name(), ter->color( calendar::now( here.world() ) ) );
     const std::string &graffiti_message = ccb::domains::maps::graffiti_at( here,  point );
@@ -300,12 +300,11 @@ std::string colorized_ter_name_flags_at( const tripoint_bub_ms &point,
     return std::string();
 }
 
-std::string colorized_feature_description_at( const tripoint_bub_ms &center_point,
+std::string colorized_feature_description_at( map &here, const tripoint_bub_ms &center_point,
         bool &item_found,
         const units::volume &min_visible_volume )
 {
     item_found = false;
-    map &here = g->runtime().current_map();
     const furn_id &furn = here.furn( center_point );
     if( furn != furn_str_id::NULL_ID() && furn.is_valid() ) {
         std::string furn_str = colorize( furn->name(), c_yellow );
@@ -315,7 +314,7 @@ std::string colorized_feature_description_at( const tripoint_bub_ms &center_poin
         }
         if( !furn->has_flag( ter_furn_flag::TFLAG_CONTAINER ) &&
             !furn->has_flag( ter_furn_flag::TFLAG_SEALED ) ) {
-            const item item = get_top_item_at_point( center_point, min_visible_volume );
+            const item item = get_top_item_at_point( here, center_point, min_visible_volume );
             if( !item.is_null() ) {
                 furn_str += string_format( _( " with %s on it" ), colorized_item_name( item ) );
                 item_found = true;
@@ -348,7 +347,7 @@ std::string format_object_pair_no_article( const std::pair<std::string, int> &pa
     return format_object_pair( pair, "" );
 }
 
-std::string effects_description_for_creature( Creature *const creature, std::string &pose,
+std::string effects_description_for_creature( map &here, Creature *const creature, std::string &pose,
         const std::string &pronoun_gender )
 {
     struct ef_con { // effect constraint
@@ -423,11 +422,17 @@ std::string effects_description_for_creature( Creature *const creature, std::str
         }
         if( creature->has_effect( effect_riding ) ) {
             pose = _( "rides" );
-            monster *const mon = ( *( creature->world() != nullptr &&
-                                      creature->world()->creatures() != nullptr ? creature->world()->creatures() :
-                                      g->runtime().creatures() ) ).creature_at<monster>( creature->pos_bub(), false );
-            figure_effects += pronoun_gender + string_format( _( " is riding %s.  " ),
-                colorize( mon->name(), c_light_blue ) );
+            const ccb::sim::WorldRuntime *const world =
+                ( creature->world() != nullptr && creature->world()->creatures() != nullptr )
+                ? creature->world()
+                : here.world();
+            monster *const mon = world != nullptr && world->creatures() != nullptr
+                                 ? world->creatures()->creature_at<monster>( creature->pos_bub(), false )
+                                 : nullptr;
+            if( mon != nullptr ) {
+                figure_effects += pronoun_gender + string_format( _( " is riding %s.  " ),
+                    colorize( mon->name(), c_light_blue ) );
+            }
         }
         if( creature->has_effect( effect_glowy_led ) ) {
             figure_effects += _( "A bionic LED is <color_yellow>glowing</color> softly.  " );
@@ -439,13 +444,13 @@ std::string effects_description_for_creature( Creature *const creature, std::str
     return figure_effects;
 }
 
-object_names_collection enumerate_objects_around_point( const tripoint_bub_ms &point,
+object_names_collection enumerate_objects_around_point( map &here, const Character &viewer,
+        const tripoint_bub_ms &point,
         const int radius, const tripoint_bub_ms &bounds_center_point, const int bounds_radius,
         const tripoint_bub_ms &camera_pos, const units::volume &min_visible_volume, bool create_figure_desc,
         std::unordered_set<tripoint_bub_ms> &ignored_points,
         std::unordered_set<const vehicle *> &vehicles_recorded )
 {
-    map &here = g->runtime().current_map();
     const tripoint_range<tripoint_bub_ms> bounds =
         here.points_in_radius( bounds_center_point, bounds_radius );
     const tripoint_range<tripoint_bub_ms> points_in_radius = here.points_in_radius( point, radius );
@@ -470,19 +475,19 @@ object_names_collection enumerate_objects_around_point( const tripoint_bub_ms &p
         units::volume volume_to_search = point_around_figure == bounds_center_point ? 0_ml :
                                          min_visible_volume;
 
-        std::string furn_desc = colorized_feature_description_at( point_around_figure, item_found,
+        std::string furn_desc = colorized_feature_description_at( here, point_around_figure, item_found,
             volume_to_search );
 
-        const item item = get_top_item_at_point( point_around_figure, volume_to_search );
+        const item item = get_top_item_at_point( here, point_around_figure, volume_to_search );
 
         const optional_vpart_position veh_part_pos = here.veh_at( point_around_figure );
-        std::string unusual_ter_desc = colorized_ter_name_flags_at( point_around_figure,
+        std::string unusual_ter_desc = colorized_ter_name_flags_at( here, point_around_figure,
             camera_ter_whitelist_flags,
             camera_ter_whitelist_types );
-        std::string ter_desc = colorized_ter_name_flags_at( point_around_figure );
+        std::string ter_desc = colorized_ter_name_flags_at( here, point_around_figure );
 
-        const std::string trap_name = colorized_trap_name_at( point_around_figure );
-        const std::string field_desc = colorized_field_description_at( point_around_figure );
+        const std::string trap_name = colorized_trap_name_at( here, viewer, point_around_figure );
+        const std::string field_desc = colorized_field_description_at( here, point_around_figure );
 
         auto augment_description = [&]( std::string & desc ) {
             desc = str_cat( trap_name, desc, field_desc );

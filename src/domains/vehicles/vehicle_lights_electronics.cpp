@@ -136,8 +136,7 @@ vehicle *vehicle::find_vehicle( const map &here, const tripoint_abs_ms &where )
     point_sm_ms_ib veh_in_sm;
     tripoint_abs_sm veh_sm;
     std::tie( veh_sm, veh_in_sm ) = project_remain < coords::sm > ( where );
-    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() :
-                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() : nullptr;
     const submap *sm = mb != nullptr ? mb->lookup_submap( veh_sm ) : nullptr;
     if( sm == nullptr ) {
         return nullptr;
@@ -180,8 +179,7 @@ vehicle *vehicle::find_vehicle_using_parts( const map &here,  const tripoint_abs
     }
     // Nope. Load up its submap...
     const tripoint_abs_sm veh_sm = project_to < coords::sm > ( where );
-    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() :
-                          ( g != nullptr ? g->runtime().submaps() : nullptr );
+    mapbuffer *const mb = here.world() != nullptr ? here.world()->submaps() : nullptr;
     const submap *sm = mb != nullptr ? mb->lookup_submap( veh_sm ) : nullptr;
     if( sm == nullptr ) {
         return nullptr;
@@ -322,7 +320,7 @@ bool vehicle::is_battery_available( map &here ) const
 void ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( vehicle &veh_self )
 {
     const auto get_force_smart_controller_off_when_engine_stop = [&veh_self] {
-        std::string force_stop_option = options_manager::get_option<std::string>( veh_self.world() != nullptr ? veh_self.world()->options() : ( g != nullptr ? g->runtime().options() : nullptr ),  "FORCE_SMART_CONTROLLER_OFF_ON_ENGINE_STOP" );
+        std::string force_stop_option = options_manager::get_option<std::string>( veh_self.world() != nullptr ? veh_self.world()->options() : nullptr, "FORCE_SMART_CONTROLLER_OFF_ON_ENGINE_STOP" );
         if( force_stop_option == "enabled" )
         {
             return true;

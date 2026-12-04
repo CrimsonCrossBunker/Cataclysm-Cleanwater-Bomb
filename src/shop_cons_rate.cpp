@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "avatar.h"
+#include "cata_assert.h"
 #include "condition.h"
 #include "creature.h"
 #include "debug.h"
@@ -39,7 +40,9 @@ bool icg_entry::operator==( icg_entry const &rhs ) const
 
 bool icg_entry::matches( item const &it, npc const &beta ) const
 {
-    return matches( it, beta, beta.world() != nullptr ? beta.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = beta.world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    return matches( it, beta, wr->u() );
 }
 
 bool icg_entry::matches( item const &it, npc const &beta,
@@ -322,7 +325,9 @@ icg_entry const *shopkeeper_blacklist::matches(
 
 icg_entry const *shopkeeper_whitelist::matches( item const &it, npc const &beta ) const
 {
-    return matches( it, beta, beta.world() != nullptr ? beta.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const wr = beta.world();
+    cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
+    return matches( it, beta, wr->u() );
 }
 
 icg_entry const *shopkeeper_whitelist::matches(

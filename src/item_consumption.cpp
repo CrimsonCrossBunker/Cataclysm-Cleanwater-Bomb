@@ -262,8 +262,9 @@ bool owned_consumption_allowed( Character &who, item_location source,
 
 void start_item_consumption( Character &who, const item_location &source, bool reprompt )
 {
-    if( cata_mp::is_client_mode() &&
-        &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( cata_mp::is_client_mode() && wr != nullptr && wr->primary_avatar() != nullptr &&
+        &who == &wr->u() ) {
         if( !source || cata_mp::is_client_waiting_for_ack() || who.get_moves() <= 0 ) {
             return;
         }

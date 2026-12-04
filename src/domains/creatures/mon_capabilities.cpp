@@ -1,17 +1,15 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
 #include "domains/map/map_destruction_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -619,8 +617,9 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
         } else {
             return false;
         }
-        if( rl_dist( p, pos_bub() ) <= radius &&
-            ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at( p ) ) {
+        const ccb::sim::WorldRuntime *const rt = world();
+        if( rl_dist( p, pos_bub() ) <= radius && rt != nullptr && rt->creatures() != nullptr &&
+            rt->creatures()->creature_at( p ) ) {
             return true;
         }
         return false;

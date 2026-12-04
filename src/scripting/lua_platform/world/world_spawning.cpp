@@ -10,6 +10,7 @@ namespace cata::lua_platform::world_detail
 
 sol::table transform_line(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &first_position,
     const script_tripoint_coord &second_position,
     const script_game_id &requested_transform )
@@ -19,7 +20,10 @@ sol::table transform_line(
     require_id_kind(
         requested_transform, "terrain_furniture_transform",
         std::string( api_name ) );
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms first = require_loaded_position(
                                       here, first_position,
                                       std::string( api_name ) );
@@ -72,6 +76,7 @@ sol::table transform_line(
 
 sol::table emit_field_at(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &requested_emission,
     const sol::optional<double> &requested_chance )
@@ -93,7 +98,10 @@ sol::table emit_field_at(
             std::string( api_name ) +
             " chance must be finite and within 0..1000" );
     }
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
             here, position, std::string( api_name ) );
@@ -142,7 +150,11 @@ sol::table spawn_item(
             std::string( api_name ) +
             " quantity is outside its limit" );
     }
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    ccb::sim::WorldRuntime &rt = *world;
     map &here = rt.current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
@@ -357,7 +369,11 @@ sol::table spawn_world_item_group(
     const std::vector<flag_id> flags =
         read_world_spawn_flags(
             requested_flags, api_name );
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    ccb::sim::WorldRuntime &rt = *world;
     item_group::ItemList generated = item_group::items_from(
                                          item_group_id( group.value() ),
                                          calendar::now( rt ) );
@@ -403,7 +419,11 @@ sol::table spawn_world_item_in_container(
     const std::vector<flag_id> flags =
         read_world_spawn_flags(
             requested_flags, api_name );
-    ccb::sim::WorldRuntime &rt = g->runtime();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
     item contents(
         itype_id( contents_id.value() ),
@@ -440,7 +460,14 @@ sol::table remove_item(
         return make_game_error_result(
                    state, *resolved.error );
     }
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable",
+            "No active world runtime is available"
+        } );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
             here, position, std::string( api_name ) );

@@ -95,21 +95,22 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
     std::vector<int> capacities;
     std::vector<int> priorities;
 
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
-    const tripoint_bub_ms char_pos = who.pos_bub();
-    // Look for containers in adjacent tiles or in the character's inventory
-    for( const tripoint_bub_ms &pos : closest_points_first( char_pos, 1 ) ) {
-        for( item &it : here.i_at( pos ) ) {
-            if( ccb::domains::items::is_watertight_container( it ) ) {
-                container_locs.emplace_back( map_cursor( pos ), &it );
-            }
-        }
-        const std::optional<vpart_reference> ovp = here.veh_at( pos ).cargo();
-        if( ovp ) {
-            for( item &it : ovp->items() ) {
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        map &here = who.world()->current_map();
+        const tripoint_bub_ms char_pos = who.pos_bub();
+        // Look for containers in adjacent tiles or in the character's inventory
+        for( const tripoint_bub_ms &pos : closest_points_first( char_pos, 1 ) ) {
+            for( item &it : here.i_at( pos ) ) {
                 if( ccb::domains::items::is_watertight_container( it ) ) {
-                    container_locs.emplace_back( vehicle_cursor( ovp->vehicle(), ovp->part_index() ), &it );
+                    container_locs.emplace_back( map_cursor( here, pos ), &it );
+                }
+            }
+            const std::optional<vpart_reference> ovp = here.veh_at( pos ).cargo();
+            if( ovp ) {
+                for( item &it : ovp->items() ) {
+                    if( ccb::domains::items::is_watertight_container( it ) ) {
+                        container_locs.emplace_back( vehicle_cursor( ovp->vehicle(), ovp->part_index() ), &it );
+                    }
                 }
             }
         }
@@ -171,14 +172,18 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
         }
         if( best_idx < 0 ) {
             // No suitable container, spill on the ground
-            if( source ) {
-                ccb::domains::maps::transfer_item_or_charges( here,  char_pos, *source, item( liquid ), who, 1, true );
-                if( lifetime ) {
-                    who.invalidate_weight_carried_cache();
+            if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+                map &here = who.world()->current_map();
+                const tripoint_bub_ms char_pos = who.pos_bub();
+                if( source ) {
+                    ccb::domains::maps::transfer_item_or_charges( here,  char_pos, *source, item( liquid ), who, 1, true );
+                    if( lifetime ) {
+                        who.invalidate_weight_carried_cache();
+                    }
+                    return;
                 }
-                return;
+                here.add_item_or_charges( char_pos, liquid, true, &who );
             }
-            here.add_item_or_charges( char_pos, liquid, true, &who );
             liquid.charges = 0;
             break;
         }
@@ -213,7 +218,7 @@ void handle_npc_liquid( item_location liquid, Character &who )
 
 void handle_all_or_npc_liquid( Character &p, item &newit, int radius, const item *avoid )
 {
-    if( &p == &( p.world() != nullptr ? p.world()->u() : g->runtime().u() ) ) {
+    if( p.world() != nullptr && &p == &p.world()->u() ) {
         liquid_handler::handle_all_liquid( newit, radius, avoid, p.world() );
     } else {
         liquid_handler::handle_npc_liquid( newit, p );
@@ -351,7 +356,8 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
                                const tripoint_bub_ms *const source_pos,
                                const vehicle *const source_veh,
                                const monster *const source_mon,
-                               liquid_dest_opt &target, bool allow_consume = true )
+                               liquid_dest_opt &target, bool allow_consume = true,
+                               const ccb::sim::WorldRuntime *const wr = nullptr )
 {
     if( !liquid.made_of_from_type( phase_id::LIQUID ) ) {
         dbg( D_ERROR ) << "game:handle_liquid: Tried to handle_liquid a non-liquid!";
@@ -360,7 +366,17 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
         return false;
     }
 
-    Character &player_character = g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt =
+        wr != nullptr ? wr :
+        ( source_veh != nullptr ? source_veh->world() :
+          ( source_mon != nullptr ? source_mon->world() : nullptr ) );
+    // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const world_rt = rt != nullptr ? rt :
+            ( g != nullptr ? &g->runtime() : nullptr );
+    if( world_rt == nullptr || world_rt->active_map_context() == nullptr ) {
+        return false;
+    }
+    Character &player_character = const_cast<ccb::sim::WorldRuntime *>( world_rt )->player();
     if( test_mode ) {
         switch( test_mode_spilling_action ) {
             case test_mode_spilling_action_t::spill_all:
@@ -373,9 +389,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     }
 
     ccb::sim::prompts::PromptMenuConfig cfg;
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
+    map &here = const_cast<ccb::sim::WorldRuntime *>( world_rt )->current_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     cfg.text = build_liquid_prompt_text( here, liquid_name, source, source_pos, source_veh,
                                          source_mon );
@@ -478,7 +492,10 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
 static bool get_liquid_target( item_location &liquid, const item *const source, const int radius,
                                liquid_dest_opt &target )
 {
-    const map &here = g->runtime().current_map();
+    const map &here = ( liquid.world() != nullptr && liquid.world()->active_map_context() != nullptr ) ?
+                      liquid.world()->current_map() :
+                      // WAVE2-CROSS-SHARD
+                      g->runtime().current_map();
 
     const tripoint_bub_ms *source_pos = nullptr;
     const vehicle *source_veh = nullptr;
@@ -502,7 +519,8 @@ static bool get_liquid_target( item_location &liquid, const item *const source, 
             return false;
     }
 
-    return get_liquid_target( *liquid, source, radius, source_pos, source_veh, source_mon, target );
+    return get_liquid_target( *liquid, source, radius, source_pos, source_veh, source_mon, target, true,
+                              liquid.world() );
 }
 
 static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_opt &target,
@@ -523,8 +541,10 @@ static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_o
         const std::string title = string_format( _( "Select target tank for <color_%s>%.1fL %s</color>" ),
             get_all_colors().get_name( liquid.color() ),
             round_up( to_liter( liquid.charges * stack ), 1 ), liquid.tname() );
-        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                    who.world()->current_map() : g->runtime().current_map();
+        if( who.world() == nullptr || who.world()->active_map_context() == nullptr ) {
+            return false;
+        }
+        map &here = who.world()->current_map();
         if( const std::optional<int> idx = ccb::sim::prompts::select_vehicle_part_index(
                 here, *target.veh, accepts, title ) ) {
             tank = vpart_reference( *target.veh, static_cast<size_t>( *idx ) );
@@ -560,17 +580,17 @@ static bool check_liquid( item &liquid )
     return true;
 }
 
-bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
+static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item_location &liquid,
+        liquid_dest_opt &target )
 {
-    map &here = g->runtime().current_map();
+    map &here = wr.current_map();
 
     if( !check_liquid( *liquid ) ) {
         // "canceled by the user" because we *can* not handle it.
         return false;
     }
 
-    Character &player_character = here.world() != nullptr ? here.world()->player() :
-                                  g->runtime().player();
+    Character &player_character = wr.player();
     const auto create_actor = [&]() -> std::optional<fill_liquid_activity_actor> {
         fill_liquid_activity_actor actor;
         if( liquid.where() == item_location::type::vehicle )
@@ -603,18 +623,30 @@ bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
     }
 }
 
-// todo: Remove in favor of the item_location version.
-bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_pos,
-                              const vehicle *const source_veh, const int part_num,
-                              const monster *const /*source_mon*/, liquid_dest_opt &target, bool silent )
+bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
+{
+    ccb::sim::WorldRuntime *const wr =
+        const_cast<ccb::sim::WorldRuntime *>( liquid.world() );
+    if( wr != nullptr ) {
+        return perform_liquid_transfer_for_world( *wr, liquid, target );
+    }
+    // WAVE2-CROSS-SHARD
+    if( g == nullptr ) {
+        return false;
+    }
+    return perform_liquid_transfer_for_world( g->runtime(), liquid, target );
+}
+
+static bool perform_liquid_transfer_for_world( ccb::sim::WorldRuntime &wr, item &liquid,
+        const tripoint_bub_ms *const source_pos, const vehicle *const source_veh,
+        const int part_num, liquid_dest_opt &target, bool silent )
 {
     if( !check_liquid( liquid ) ) {
         // "canceled by the user" because we *can* not handle it.
         return false;
     }
 
-    Character &player_character = ( source_veh != nullptr && source_veh->world() != nullptr ) ?
-                                  source_veh->world()->player() : g->runtime().player();
+    Character &player_character = wr.player();
     const auto create_actor = [&]() -> std::optional<fill_liquid_activity_actor> {
         fill_liquid_activity_actor actor;
         if( source_veh != nullptr )
@@ -652,6 +684,25 @@ bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_
         default:
             return false;
     }
+}
+
+// todo: Remove in favor of the item_location version.
+bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_pos,
+                              const vehicle *const source_veh, const int part_num,
+                              const monster *const source_mon, liquid_dest_opt &target, bool silent )
+{
+    const ccb::sim::WorldRuntime *const rt =
+        source_veh != nullptr ? source_veh->world() :
+        ( source_mon != nullptr ? source_mon->world() : nullptr );
+    ccb::sim::WorldRuntime *const wr =
+        rt != nullptr ? const_cast<ccb::sim::WorldRuntime *>( rt ) :
+        // WAVE2-CROSS-SHARD
+        ( g != nullptr ? &g->runtime() : nullptr );
+    if( wr == nullptr ) {
+        return false;
+    }
+    return perform_liquid_transfer_for_world( *wr, liquid, source_pos, source_veh, part_num, target,
+            silent );
 }
 
 bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *const world )
@@ -700,7 +751,7 @@ bool handle_liquid( item &liquid, liquid_dest_opt &liquid_target, const item *co
 bool handle_liquid( item_location &liquid, const item *const source, const int radius )
 {
     bool success = false;
-    if( !can_handle_liquid( *liquid ) ) {
+    if( !can_handle_liquid( *liquid, liquid.world() ) ) {
         return false;
     }
     struct liquid_dest_opt liquid_target;
@@ -739,13 +790,12 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
         return target;
     }
 
+    // WAVE2-CROSS-SHARD
     Character &player_character = g->runtime().player();
 
     ccb::sim::prompts::PromptMenuConfig cfg;
 
-    map &here = ( player_character.world() != nullptr &&
-                  player_character.world()->active_map_context() != nullptr ) ?
-                player_character.world()->current_map() : g->runtime().current_map();
+    map &here = player_character.world()->current_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     //~ %s: liquid name
     cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );

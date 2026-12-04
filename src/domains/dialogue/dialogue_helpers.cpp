@@ -1,8 +1,10 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
@@ -279,8 +281,11 @@ talk_topic load_inline_topic( const JsonObject &jo, std::string_view src )
     return talk_topic( id );
 }
 
-Character *get_character_from_id( const std::string &id_str, game *g )
+Character *get_character_from_id( const std::string &id_str, ccb::sim::WorldRuntime *const world )
 {
+    if( world == nullptr ) {
+        return nullptr;
+    }
     // Return the character with character_id, return nullptr if counldn't find the character with character_id
     Character *temp_guy = nullptr;
 
@@ -292,21 +297,25 @@ Character *get_character_from_id( const std::string &id_str, game *g )
     }
 
     // Check Avatar
-    avatar &player_character = ( g != nullptr ? g->runtime().u() : ::g->runtime().u() );
-    if( char_id == player_character.getID() ) {
-        return &player_character;
+    if( world->primary_avatar() != nullptr ) {
+        avatar &player_character = world->u();
+        if( char_id == player_character.getID() ) {
+            return &player_character;
+        }
     }
 
     // Check visible NPC
-    for( npc *guy : g->get_npcs_if( [char_id]( const npc & guy ) {
-    return guy.getID() == char_id;
-    } ) ) {
-        temp_guy = guy;
+    if( world->creatures() != nullptr ) {
+        for( npc *guy : world->creatures()->get_npcs_if( [char_id]( const npc & guy ) {
+            return guy.getID() == char_id;
+        } ) ) {
+            temp_guy = guy;
+        }
     }
 
     // Check NPC in the OverMapBuffer
-    if( temp_guy == nullptr ) {
-        temp_guy = g->find_npc( char_id );
+    if( temp_guy == nullptr && world->overmaps() != nullptr ) {
+        temp_guy = world->overmaps()->find_npc( char_id ).get();
     }
     return temp_guy;
 }
@@ -321,9 +330,14 @@ void run_item_eocs( const dialogue &d, bool is_npc,
     Character *guy = d.actor( is_npc )->get_character();
     const Creature *actor_creature = d.has_actor( is_npc ) ? d.actor( is_npc )->get_creature() :
                                      nullptr;
-    guy = guy ? guy : &( ( actor_creature != nullptr && actor_creature->world() != nullptr )
-                         ? actor_creature->world()->player()
-                         : g->runtime().player() );
+    if( guy == nullptr ) {
+        ccb::sim::WorldRuntime *const rt =
+            ( actor_creature != nullptr && actor_creature->world() != nullptr )
+            ? actor_creature->world()
+            : d.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+        guy = &rt->player();
+    }
     std::vector < item_location > true_items;
     for( const item_location &loc : items ) {
         // Check if item matches any search_data.
@@ -395,20 +409,24 @@ void expand_dialogue_variable_tags( std::string &text, const dialogue &d )
 {
     const Creature *actor_creature = d.has_alpha ? d.actor( false )->get_creature() :
                                      ( d.has_beta ? d.actor( true )->get_creature() : nullptr );
-    std::unique_ptr<talker> default_talker = talker::create(
-            ( actor_creature != nullptr && actor_creature->world() != nullptr )
-            ? actor_creature->world()->player()
-            : g->runtime().player() );
+    ccb::sim::WorldRuntime *const rt =
+        ( actor_creature != nullptr && actor_creature->world() != nullptr )
+        ? actor_creature->world()
+        : d.world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+    std::unique_ptr<talker> default_talker = talker::create( rt->player() );
     talker &alpha = d.has_alpha ? *d.actor( false ) : *default_talker;
     talker &beta = d.has_beta ? *d.actor( true ) : *default_talker;
     parse_tags( text, alpha, beta, d );
 }
 
-void popup_dialogue_message( const ccb::sim::WorldRuntime *const world, const std::string &message,
+void popup_dialogue_message( ccb::sim::WorldRuntime *const world, const std::string &message,
                              const PopupFlags flags )
 {
     notify_or_popup_dialogue( world, "npctalk::dialogue_message", message, flags );
-    g->cancel_activity_or_ignore_query( distraction_type::eoc, "" );
+    if( world != nullptr ) {
+        ccb::domains::game::cancel_activity_or_ignore_query( *world, distraction_type::eoc, "" );
+    }
 }
 
 void translate_submap_linked_items( submap &sm, const tripoint_rel_ms &offset )
@@ -461,17 +479,27 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
         } else if( str == "avatar" ) {
             const Creature *actor_creature = d.has_alpha ? d.actor( false )->get_creature() :
                                              ( d.has_beta ? d.actor( true )->get_creature() : nullptr );
-            return talker::create(
-                       ( actor_creature != nullptr && actor_creature->world() != nullptr )
-                       ? actor_creature->world()->u()
-                       : g->runtime().u() );
+            ccb::sim::WorldRuntime *const rt =
+                ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                ? actor_creature->world()
+                : d.world();
+            cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
+            return talker::create( rt->u() );
         } else {
-            crit = get_character_from_id( str, g.get() );
+            const Creature *actor_creature = d.has_alpha ? d.actor( false )->get_creature() :
+                                             ( d.has_beta ? d.actor( true )->get_creature() : nullptr );
+            ccb::sim::WorldRuntime *const rt =
+                ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                ? actor_creature->world()
+                : d.world();
+            crit = get_character_from_id( str, rt );
         }
 
     } else if( loc ) {
-        crit = ( d.world() != nullptr ? d.world() : &g->runtime() )->creatures()->creature_at(
-                   read_var_value( *loc, d ).tripoint() );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        if( rt != nullptr && rt->creatures() != nullptr ) {
+            crit = rt->creatures()->creature_at( read_var_value( *loc, d ).tripoint() );
+        }
     }
 
     if( crit != nullptr ) {

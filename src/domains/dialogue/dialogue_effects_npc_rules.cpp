@@ -1,9 +1,10 @@
+#include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
-#include "game.h"
 #include "mission.h"
 #include "messages.h"
 #include "rng.h"
@@ -83,9 +84,10 @@ talk_effect_fun_t::func f_npc_rules_menu()
                 true
             } );
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                g != nullptr ? &g->runtime() : nullptr ),             ccb::protocol::ChoiceSpec::select_one(
-                "dialogue::follower_rules", _( "Toggle follower rule:" ), std::move( options ) ) );
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    guy->world() != nullptr ? guy->world() : d.world(),
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "dialogue::follower_rules", _( "Toggle follower rule:" ), std::move( options ) ) );
         if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
             static_cast<std::size_t>( *ans->selected_index ) < rule_keys.size() ) {
             d.actor( true )->toggle_ai_rule( "ally_rule", rule_keys[*ans->selected_index] );
@@ -164,9 +166,9 @@ talk_effect_fun_t::func f_npc_goal( const JsonObject &jo, std::string_view membe
         if( guy ) {
             tripoint_abs_omt destination = mission_util::get_om_terrain_pos( dest_params, d );
             guy->goal = destination;
-            overmapbuffer *const omb = ( guy->world() && guy->world()->overmaps() )
-                                       ? guy->world()->overmaps()
-                                       : ( g ? g->runtime().overmaps() : nullptr );
+            ccb::sim::WorldRuntime *const rt =
+                guy->world() != nullptr ? guy->world() : d.world();
+            overmapbuffer *const omb = rt != nullptr ? rt->overmaps() : nullptr;
             if( omb != nullptr ) {
                 guy->mind().omt_path = omb->get_travel_path(
                                            guy->pos_abs_omt(), guy->goal,
@@ -261,9 +263,11 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
         if( global ) {
             const Creature *actor_creature = d.has_actor( is_npc ) ? d.actor( is_npc )->get_creature() :
                                              ( d.has_actor( false ) ? d.actor( false )->get_creature() : nullptr );
-            target = &( ( actor_creature != nullptr && actor_creature->world() != nullptr )
-                        ? actor_creature->world()->player()
-                        : g->runtime().player() );
+            ccb::sim::WorldRuntime *const rt =
+                ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                ? actor_creature->world()
+                : d.world();
+            target = ( rt != nullptr && rt->primary_avatar() != nullptr ) ? &rt->player() : nullptr;
         } else {
             target = d.actor( is_npc )->get_character();
         }
@@ -331,10 +335,12 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
             bool display = false;
             talker *sound_actor = d.has_actor( !is_npc ) ? d.actor( !is_npc ) : nullptr;
             const Creature *actor_creature = sound_actor ? sound_actor->get_creature() : nullptr;
-            map &here = ( actor_creature != nullptr && actor_creature->world() != nullptr &&
-                          actor_creature->world()->active_map_context() != nullptr )
-                        ? actor_creature->world()->current_map()
-                        : g->runtime().current_map();
+            ccb::sim::WorldRuntime *const sound_rt =
+                ( actor_creature != nullptr && actor_creature->world() != nullptr )
+                ? actor_creature->world()
+                : d.world();
+            cata_assert( sound_rt != nullptr && sound_rt->active_map_context() != nullptr );
+            map &here = sound_rt->current_map();
             if( !target->has_effect( effect_sleep ) && !target->is_deaf() ) {
                 if( !outdoor_only || here.get_abs_sub().z() >= 0 ||
                     ccb::sim::random::chance( d.world(),  std::max( roll_remainder( d.world(),
@@ -347,15 +353,17 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
                 return;
             }
         }
-        if( popup_msg &&
-            target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
-            popup_dialogue_message( target->world(), translated_message, popup_flag );
+        ccb::sim::WorldRuntime *const target_rt =
+            target->world() != nullptr ? target->world() : d.world();
+        const bool is_player = target_rt != nullptr && target_rt->primary_avatar() != nullptr &&
+                               target == &target_rt->player();
+        if( popup_msg && is_player ) {
+            popup_dialogue_message( target_rt, translated_message, popup_flag );
         }
-        if( popup_w_interrupt_query_msg &&
-            target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
+        if( popup_w_interrupt_query_msg && is_player ) {
             if( interrupt_type.evaluate( d ) == "portal_storm_popup" ) {
-                g->portal_storm_query( distraction_type::portal_storm_popup,
-                                       translated_message );
+                ccb::domains::game::portal_storm_query( *target_rt, distraction_type::portal_storm_popup,
+                                                         translated_message );
             } else if( interrupt_type.evaluate( d ) == "default" ) {
                 debugmsg( "Interrupt query called in json without proper interrupt type." );
             }
@@ -436,15 +444,18 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
     std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
     return [true_eocs, false_eocs]( dialogue const & d ) {
         Character *alpha = d.actor( false )->get_character();
-        if( alpha == nullptr ||
-            alpha != &( alpha->world() != nullptr ? *alpha->world() :
-                        g->runtime() ).player() ) { //only take control if the avatar is alpha
+        ccb::sim::WorldRuntime *const alpha_rt =
+            ( alpha != nullptr && alpha->world() != nullptr ) ? alpha->world() : d.world();
+        if( alpha == nullptr || alpha_rt == nullptr || alpha_rt->primary_avatar() == nullptr ||
+            alpha != &alpha_rt->player() ) { //only take control if the avatar is alpha
             run_eoc_vector( false_eocs, d );
             return;
         } else if( d.actor( true )->get_npc() != nullptr ) {
             npc *target_npc = d.actor( true )->get_npc();
-            ( target_npc->world() != nullptr ? target_npc->world()->u() : g->runtime().u() ).control_npc(
-                *target_npc );
+            ccb::sim::WorldRuntime *const npc_rt =
+                target_npc->world() != nullptr ? target_npc->world() : alpha_rt;
+            cata_assert( npc_rt != nullptr && npc_rt->primary_avatar() != nullptr );
+            npc_rt->u().control_npc( *target_npc );
         }
         run_eoc_vector( true_eocs, d );
     };
@@ -452,8 +463,11 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
 
 talk_effect_fun_t::func f_take_control_menu()
 {
-    return []( dialogue const &/* d */ ) {
-        g->runtime().u().control_npc_menu();
+    return []( dialogue const & d ) {
+        ccb::sim::WorldRuntime *const rt = d.world();
+        if( rt != nullptr && rt->primary_avatar() != nullptr ) {
+            rt->u().control_npc_menu();
+        }
     };
 }
 
@@ -483,8 +497,9 @@ talk_effect_fun_t::func f_give_achievment( const JsonObject &jo, std::string_vie
     return [achieve]( dialogue const & d ) {
         const achievement_id achievement_to_give( achieve.evaluate( d ) );
         // make sure the achievement is being tracked and that it is currently pending
-        achievements_tracker &achievements = *( d.world() != nullptr ? d.world() :
-                                                &g->runtime() )->achievements();
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr && rt->achievements() != nullptr );
+        achievements_tracker &achievements = *rt->achievements();
         std::vector < const achievement * > all_achievements = achievements.valid_achievements();
         if( std::find_if( all_achievements.begin(),
         all_achievements.end(), [&achievement_to_give]( const achievement * ach ) {
@@ -570,8 +585,10 @@ talk_effect_fun_t::func f_offer_mission( const JsonObject &jo, std::string_view 
         npc *p = d.actor( d.has_beta )->get_npc();
 
         if( p ) {
+            ccb::sim::WorldRuntime *const rt = p->world() != nullptr ? p->world() : d.world();
+            cata_assert( rt != nullptr && rt->missions() != nullptr );
             for( const std::string &mission_name : mission_names ) {
-                p->add_new_mission( ( p->world() != nullptr ? p->world() : &g->runtime() )->missions()->reserve_new(
+                p->add_new_mission( rt->missions()->reserve_new(
                                         mission_type_id( mission_name ), p->getID() ) );
             }
         }
@@ -637,15 +654,15 @@ talk_effect_fun_t::func f_wants_to_talk( bool is_npc )
     return [is_npc]( dialogue const & d ) {
         npc *p = d.actor( is_npc )->get_npc();
         if( p ) {
-            const map &here = ( p->world() != nullptr && p->world()->active_map_context() != nullptr )
-                              ? p->world()->current_map()
-                              : g->runtime().current_map();
+            ccb::sim::WorldRuntime *const rt = p->world() != nullptr ? p->world() : d.world();
+            cata_assert( rt != nullptr && rt->active_map_context() != nullptr &&
+                         rt->primary_avatar() != nullptr );
+            const map &here = rt->current_map();
             if( p->get_attitude() == NPCATT_TALK ) {
                 return;
             }
-            if( p->sees( here, ( here.world() != nullptr ? here.world()->player() :
-                                 g->runtime().player() ) ) ) {
-                ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  _( "%s wants to talk to you." ),
+            if( p->sees( here, rt->player() ) ) {
+                ccb::sim::messages::push( rt, _( "%s wants to talk to you." ),
                                           p->get_name() );
             }
             p->set_attitude( NPCATT_TALK );

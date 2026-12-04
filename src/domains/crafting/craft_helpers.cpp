@@ -41,6 +41,7 @@
 #include "craft_reservation_search.h"
 #include "crafting_enums.h"
 #include "creature.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "disassembly.h"
 #include "dialogue.h"
@@ -165,15 +166,14 @@ item_location set_item_inventory( Character &p, item &newit )
  * Helper for @ref set_item_map_or_vehicle
  * This is needed to still get a valid item_location if overflow occurs
  */
-item_location set_item_map( const tripoint_bub_ms &loc, item &newit )
+item_location set_item_map( map &here, const tripoint_bub_ms &loc, item &newit )
 {
-    map &here = g->runtime().current_map();
     // Includes loc
     for( const tripoint_bub_ms &tile : closest_points_first( loc, 2 ) ) {
         // Pass false to disallow overflow, null_item_reference indicates failure.
         item *it_on_map = &here.add_item_or_charges( tile, newit, false );
         if( it_on_map != &null_item_reference() ) {
-            return item_location( map_cursor( tile ), it_on_map );
+            return item_location( map_cursor( here, tile ), it_on_map );
         }
     }
     debugmsg( "Could not place %s on map near (%d, %d, %d)", newit.tname(), loc.x(), loc.y(), loc.z() );
@@ -185,11 +185,10 @@ item_location set_item_map( const tripoint_bub_ms &loc, item &newit )
  * if any copies cannot fit after exhausting the target tile and its overflow
  * neighborhood, matching the bounded-failure contract of per-item set_item_map.
  */
-void set_item_map_copies( const tripoint_bub_ms &loc, item &exemplar, int copies )
+void set_item_map_copies( map &here, const tripoint_bub_ms &loc, item &exemplar, int copies )
 {
     int remaining = copies;
-    item &first_added = g->runtime().current_map().add_item_or_charges( loc, exemplar, remaining,
-        true );
+    item &first_added = here.add_item_or_charges( loc, exemplar, remaining, true );
     const bool total_failure = &first_added == &null_item_reference();
     if( total_failure ) {
         debugmsg( "Could not place %d %s on map near (%d, %d, %d)", copies, exemplar.tname(),
@@ -208,8 +207,10 @@ void set_item_map_copies( const tripoint_bub_ms &loc, item &exemplar, int copies
 item_location set_item_map_or_vehicle( const Character &p, const tripoint_bub_ms &loc,
                                        item &newit )
 {
-    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr ) ?
-                p.world()->current_map() : g->runtime().current_map();
+    if( p.world() == nullptr || p.world()->active_map_context() == nullptr ) {
+        return item_location();
+    }
+    map &here = p.world()->current_map();
     if( const std::optional<vpart_reference> vp = here.veh_at( loc ).cargo() ) {
         vehicle &veh = vp->vehicle();
         if( const std::optional<vehicle_stack::iterator> it = veh.add_item( here, vp->part(), newit ) ) {
@@ -230,7 +231,7 @@ item_location set_item_map_or_vehicle( const Character &p, const tripoint_bub_ms
                       "Not enough space on the %1$s. <npcname> drops the %2$s on the ground." ),
             vp->part().name(), newit.tname() );
 
-        return set_item_map( loc, newit );
+        return set_item_map( here, loc, newit );
 
     } else {
         if( here.has_furn( loc ) ) {
@@ -246,7 +247,7 @@ item_location set_item_map_or_vehicle( const Character &p, const tripoint_bub_ms
                 pgettext( "item", "<npcname> puts the %s on the ground." ),
                 newit.tname() );
         }
-        return set_item_map( loc, newit );
+        return set_item_map( here, loc, newit );
     }
 }
 
@@ -259,8 +260,10 @@ std::optional<tripoint_bub_ms> craft_placement_target(
 
     // Check if we are standing next to a workbench. If so, just use that.
     float best_bench_multi = 0.0f;
-    map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) ?
-                ch.world()->current_map() : g->runtime().current_map();
+    if( ch.world() == nullptr || ch.world()->active_map_context() == nullptr ) {
+        return target;
+    }
+    map &here = ch.world()->current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( ch.pos_bub(), 1 ) ) {
         if( here.dangerous_field_at( adj ) ||
             get_craft_reservations().craft_site_reserved( here.get_abs( adj ) ) ) {
@@ -317,32 +320,37 @@ bool step_wants_env_poll( const item &craft, const recipe_step &step, int idx )
            !ccb::domains::items::get_reservations( craft ).empty() || ccb::domains::items::get_reserved_tile( craft ).has_value();
 }
 
-Character *resolve_crafter( const character_id &cid )
+Character *resolve_crafter( ccb::sim::WorldRuntime *rt, const character_id &cid )
 {
-    if( !cid.is_valid() ) {
+    if( !cid.is_valid() || rt == nullptr ) {
         return nullptr;
     }
-    avatar &u = g->runtime().u();
+    avatar &u = rt->u();
     if( u.getID() == cid ) {
         return &u;
     }
-    return g->find_npc( cid );
+    return rt->creatures() != nullptr ? rt->creatures()->find_npc( cid ) : nullptr;
 }
 
-step_source_context resolve_step_source( const item &craft, const item_location &loc )
+step_source_context resolve_step_source( ccb::sim::WorldRuntime *rt, const item &craft,
+        const item_location &loc )
 {
-    const Character *carrier = ( loc.where_recursive() == item_location::type::character ) ?
-                               loc.carrier() : nullptr;
-    const map &m = ( carrier != nullptr && carrier->world() != nullptr &&
-                     carrier->world()->active_map_context() != nullptr ) ?
-                   carrier->world()->current_map() : g->runtime().current_map();
+    Character *carrier = ( loc.where_recursive() == item_location::type::character ) ?
+                         loc.carrier() : nullptr;
+    if( rt == nullptr ) {
+        rt = carrier != nullptr ? carrier->world() : loc.world();
+    }
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return step_source_context{};
+    }
+    const map &m = rt->current_map();
     step_source_context src;
     src.origin = m.get_bub( loc.pos_abs() );
     src.radius = pickup_range;
     if( loc.where_recursive() == item_location::type::character ) {
-        src.present_char = loc.carrier();
+        src.present_char = carrier;
     } else {
-        Character *crafter = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
+        Character *crafter = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
         if( crafter != nullptr && rl_dist( crafter->pos_bub( m ), src.origin ) <= src.radius ) {
             src.present_char = crafter;
         }
@@ -352,12 +360,13 @@ step_source_context resolve_step_source( const item &craft, const item_location 
 
 // The character whose charges back a passive debit: the holder of a held craft,
 // otherwise the recorded crafter.
-Character *resolve_consume_crafter( const item &craft, const item_location &loc )
+Character *resolve_consume_crafter( ccb::sim::WorldRuntime *rt, const item &craft,
+                                    const item_location &loc )
 {
     if( loc.where_recursive() == item_location::type::character ) {
         return loc.carrier();
     }
-    return resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
+    return resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
 }
 
 // Ordered so `> ok` means the caller must pause.
@@ -550,12 +559,19 @@ bool activity_targets_loc( const Character &c, const item_location &loc )
            && c.mind().activity.targets.back() == loc;
 }
 
-std::optional < tripoint_bub_ms > craft_loc_for_complete( const item_location &loc )
+std::optional < tripoint_bub_ms > craft_loc_for_complete( ccb::sim::WorldRuntime *rt,
+        const item_location &loc )
 {
     if( loc.where_recursive() == item_location::type::character ) {
         return std::nullopt;
     }
-    return g->runtime().current_map().get_bub( loc.pos_abs() );
+    if( rt == nullptr ) {
+        rt = loc.world();
+    }
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return std::nullopt;
+    }
+    return rt->current_map().get_bub( loc.pos_abs() );
 }
 
 // 5% bucket count (0..20) a step should reach at progress fraction `f`.  Bucket
@@ -650,7 +666,7 @@ item_location place_disassembly_result( Character &who, map &here, item_location
         for( disassembly_extra &content : contents ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( content.value ) );
             if( !stored.is_null() ) {
-                spilled.emplace_back( map_cursor( position ), &stored );
+                spilled.emplace_back( map_cursor( here, position ), &stored );
             }
         }
         // The original bucket is debited before any native spill/drop callback.
@@ -687,16 +703,17 @@ item_location place_disassembly_result( Character &who, map &here, item_location
 void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_location > &liquids )
 {
     const character_action_guard lifetime( who );
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr || who.world()->active_map_context() == nullptr ) {
+        return;
+    }
+    map &here = who.world()->current_map();
     const auto context = here.get_context_reference();
     const auto generation = who.mind().activity.identity_generation();
     while( lifetime && context && who.mind().activity.identity_generation() == generation &&
            !liquids.empty() ) {
-        if( ( who.world() != nullptr && who.world()->controls() != nullptr ?
+        if( ( who.world()->controls() != nullptr ?
               who.world()->controls()->controlled( who ) : who.has_native_player_control() ) &&
-            ( !( who.world() != nullptr ? &who == &who.world()->player() :
-                 ( g != nullptr && &who == &g->runtime().player() ) ) || cata_mp::is_client_mode() ) ) {
+            ( &who != &who.world()->player() || cata_mp::is_client_mode() ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
         if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {

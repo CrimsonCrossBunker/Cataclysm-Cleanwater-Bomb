@@ -37,10 +37,12 @@
 #include "vehicle.h"
 #include "visitable.h"
 #include "vpart_position.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -75,7 +77,8 @@ std::string basecamp::craft_description( const recipe_id &itm )
     for( auto &elem : component_print_buffer ) {
         str_append( comp, elem, "\n" );
     }
-    Character &who = ( world() != nullptr ? world()->player() : g->runtime().player() );
+    cata_assert( world() != nullptr );
+    Character &who = world()->player();
     const crafting_cost_context camp_ctx = crafting_cost_context::for_recipe( who, making );
     comp = string_format( _( "Skill used: %s\nDifficulty: %d\n%s\nTime: %s\nCalories per craft: %s\n" ),
                           making.skill_used.obj().name(), making.difficulty, comp,
@@ -120,13 +123,16 @@ int basecamp::recruit_evaluation( int &sbase, int &sexpansions, int &sfaction, i
     }
     //More machine than man
     //Bionics count > 10, respect > 75
-    if( ccb::domains::character::get_bionics( world() != nullptr ? world()->player() :
-            g->runtime().player() ).size() > 10 && camp_discipline() > 75 ) {
-        sbonus += 10;
-    }
-    //Survival of the fittest
-    if( g->get_kill_tracker().npc_kill_count() > 10 ) {
-        sbonus += 10;
+    if( world() != nullptr && world()->primary_character() != nullptr ) {
+        Character &player_character = world()->player();
+        if( ccb::domains::character::get_bionics( player_character ).size() > 10 &&
+            camp_discipline() > 75 ) {
+            sbonus += 10;
+        }
+        //Survival of the fittest
+        if( ccb::domains::character::get_kill_statistics( player_character ).npc_kill_count() > 10 ) {
+            sbonus += 10;
+        }
     }
     return sbase + sexpansions + sfaction + sbonus;
 }
@@ -222,8 +228,9 @@ nutrients basecamp::camp_food_supply( nutrients change )
     nutrients left = fac()->consume_food_supply( -change );
     if( left.calories >= 0 ) {
         //Whoops, we don't have enough food. Empty the larder! No crumb shall go un-eaten!
-        faction *yours = ( world() != nullptr ? world()->player() : g->runtime().player() ).get_faction();
-        if( fac()->id == yours->id ) {
+        faction *yours = ( world() != nullptr && world()->primary_character() != nullptr ) ?
+                         world()->player().get_faction() : nullptr;
+        if( yours != nullptr && fac()->id == yours->id ) {
             // scaling penalty with faction based on how overrun the larder is
             yours->likes_u -= left.kcal() / 1250;
             yours->respects_u -= left.kcal() / 625;
@@ -257,7 +264,7 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         return;
     }
     if( !is_player_meal &&
-        options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+        options_manager::get_option<bool>( world() != nullptr ? world()->options() : nullptr,
                                            "NO_NPC_FOOD" ) ) {
         return;
     }
@@ -272,8 +279,8 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         }
         item food_item = make_fake_food( food );
         // Handle allergies and other stuff
-        bool query_player = g != nullptr &&
-                            &worker == &( worker.world() != nullptr ? worker.world() : &g->runtime() )->u();
+        bool query_player = worker.world() != nullptr &&
+                            &worker == worker.world()->primary_avatar();
         const ret_val<edible_rating> rating = ccb::domains::character::will_eat( worker,  food_item,
                                               query_player );
         switch( rating.value() ) {
@@ -488,9 +495,9 @@ bool basecamp::distribute_food( bool player_command )
                                   _( "Do you also wish to distribute comestibles without any calorie value (i.e. multivitamins, mutagens)?" ) );
     }
 
-    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
-                world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
+    cata_assert( world() != nullptr && world()->zones() != nullptr );
+    map &here = world()->current_map();
+    zone_manager &mgr = *world()->zones();
     const time_point now = calendar::now( world() );
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();

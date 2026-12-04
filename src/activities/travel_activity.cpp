@@ -1,5 +1,6 @@
 #include "activities/travel_activity.h"
 
+#include <stdexcept>
 #include <vector>
 
 #include "calendar.h"
@@ -60,8 +61,10 @@ void travel_activity_actor::do_turn( player_activity &act, Character &who )
             bounds.p_max -= margin;
             waypoint = clamp( cur_omt_mid, bounds );
         }
-        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                    who.world()->current_map() : g->runtime().current_map();
+        if( who.world() == nullptr ) {
+            throw std::logic_error( "Activity character has no bound WorldRuntime" );
+        }
+        map &here = who.world()->current_map();
         tripoint_bub_ms centre_sub = here.get_bub( waypoint );
         const std::vector<tripoint_bub_ms> route_to =
             ccb::domains::maps::route( here,  who, pathfinding_target::radius( centre_sub, waypoint_radius ) );

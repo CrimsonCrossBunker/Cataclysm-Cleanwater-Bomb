@@ -6,9 +6,11 @@
 #include <unordered_map>
 
 #include "climate_seasons.h"
+#include "domains/game/world_ops.h"
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "iexamine.h"
+#include "init.h"
 #include "item.h"
 #include "itype.h"
 #include "map.h"
@@ -113,13 +115,16 @@ crop_day sample_day( const tripoint_abs_ms &pos, time_point date, const weather_
         cached.days.clear();
     }
     const auto location = project_to<coords::ms>( cell ) + point( 384, 384 );
-    const std::string eternal = options_manager::get_option<std::string>( (
-            g != nullptr ? g->runtime().options() : nullptr ),  "ETERNAL_WEATHER" );
+    const ccb::sim::WorldRuntime *const wr = weather.world();
+    const options_manager *const opts = ( wr != nullptr && wr->options() != nullptr ) ?
+                                        wr->options() : DynamicDataLoader::get_instance().options();
+    const std::string eternal = options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
                                    weather_type_id( eternal );
+    const unsigned int seed = wr != nullptr ? ccb::domains::game::get_seed( *wr ) : 0;
     crop_day result{ 100, -100, 0 };
     for( int hour = 3; hour < 24; hour += 6 ) {
-        const w_point sample = generator.sample_weather( location, start + hour * 1_hours, g->get_seed(),
+        const w_point sample = generator.sample_weather( location, start + hour * 1_hours, seed,
                                false, &cached.normals );
         const double c = units::to_celsius( weather.forced_temperature.value_or( sample.temperature ) );
         result.low = std::min( result.low, c );
@@ -180,11 +185,12 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const auto position = here.get_abs( p );
     const double rate = growth_speed * furniture.plant->growth_multiplier;
     double temperature_offset = 0;
-    const map &active = ( here.world() != nullptr && here.world()->active_map_context() != nullptr ) ?
-                        here.world()->current_map() : g->runtime().current_map();
-    weather_manager &weather = ( *( here.world() != nullptr &&
-                                    here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ) );
-    if( &here == &active ) {
+    const ccb::sim::WorldRuntime *const wr = here.world();
+    if( wr == nullptr || wr->weather() == nullptr ) {
+        return 0_turns;
+    }
+    weather_manager &weather = *wr->weather();
+    if( wr->active_map_context() != nullptr && &here == &wr->current_map() ) {
         const units::temperature ambient = weather.forced_temperature.value_or( weather.temperature );
         // Historical weather has no heater state; use the current local temperature offset.
         temperature_offset = units::to_celsius( weather.get_temperature( p ) ) -
@@ -241,6 +247,7 @@ int fruit_model_day( time_point when )
     return static_cast<int>( ( ( time_past_new_year( when ) + year ) % year ) / year * model_days );
 }
 
+// WAVE2-CROSS-SHARD
 bool has_local_fruit_climate( const tripoint_abs_ms &pos )
 {
     const auto &generator = ( *g->runtime().weather() ).get_cur_weather_gen();
@@ -251,6 +258,7 @@ bool has_local_fruit_climate( const tripoint_abs_ms &pos )
     return cell_at( cell, generator ).normals.has_value();
 }
 
+// WAVE2-CROSS-SHARD
 std::optional<int> local_fruit_ripe_day( const fruit_climate_profile &fruit,
         const tripoint_abs_ms &pos )
 {

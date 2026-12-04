@@ -1835,6 +1835,7 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
  */
 void vehicles::finalize_prototypes()
 {
+    // STEP3-LEGACY-WRAPPER
     map &here = g->runtime().current_map(); // TODO: Determine if this is good enough.
     vehicle_prototype_factory.finalize();
     for( const vehicle_prototype &const_proto : vehicles::get_all_prototypes() ) {

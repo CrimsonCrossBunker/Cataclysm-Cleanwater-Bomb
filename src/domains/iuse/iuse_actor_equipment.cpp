@@ -125,6 +125,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_asthma( "asthma" );
 static const efftype_id effect_playing_instrument( "playing_instrument" );
@@ -141,7 +142,7 @@ static const map *resolve_bubble_map( const map *here, const Character *p )
     if( p != nullptr && p->world() != nullptr ) {
         return &p->bubble_map();
     }
-    return g ? g->runtime().primary_map() : nullptr;
+    return nullptr;
 }
 
 void fireweapon_off_actor::load( const JsonObject &obj, const std::string & )
@@ -376,7 +377,9 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
         return std::nullopt;
     }
 
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() &&
+    const ccb::sim::WorldRuntime *const world = p->world() != nullptr ? p->world() : here->world();
+    const bool is_player = world != nullptr && p == &world->player();
+    if( is_player &&
         music::is_active_music_id( music::music_id::instrument ) ) {
         music::deactivate_music_id( music::music_id::instrument );
         // Because musical instrument creates musical sound too
@@ -434,7 +437,7 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     }
 
     // We can play the music now
-    if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+    if( is_player ) {
         music::activate_music_id( music::music_id::instrument );
     }
 
@@ -446,19 +449,17 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
     std::string desc = "music";
     /** @EFFECT_PER increases morale bonus when playing an instrument */
     const int morale_effect = fun + fun_bonus * p->get_per();
-    if( morale_effect >= 0 && calendar::once_every( p->world(), description_frequency ) ) {
-        if( !player_descriptions.empty() &&
-            p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
-            desc = random_entry( ( p != nullptr ? p->world() : nullptr ),  player_descriptions ).translated();
-        } else if( !npc_descriptions.empty() &&
-                   !( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) ) {
+    if( morale_effect >= 0 && calendar::once_every( world, description_frequency ) ) {
+        if( !player_descriptions.empty() && is_player ) {
+            desc = random_entry( world, player_descriptions ).translated();
+        } else if( !npc_descriptions.empty() && !is_player ) {
             //~ %1$s: npc name, %2$s: npc action description
             desc = string_format( pgettext( "play music", "%1$s %2$s" ), p->disp_name( false ),
-                                  random_entry( ( p != nullptr ? p->world() : nullptr ),  npc_descriptions ) );
+                                  random_entry( world, npc_descriptions ) );
         }
-    } else if( morale_effect < 0 && calendar::once_every( p->world(), 1_minutes ) ) {
+    } else if( morale_effect < 0 && calendar::once_every( world, 1_minutes ) ) {
         // No musical skills = possible morale penalty
-        if( p == &( p->world() != nullptr ? *p->world() : g->runtime() ).player() ) {
+        if( is_player ) {
             desc = _( "You produce an annoying sound." );
         } else {
             desc = string_format( _( "%s produces an annoying sound." ), p->disp_name( false ) );
@@ -627,6 +628,9 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         return string_format( _( "Draw %s" ), elem->display_name() );
     } );
 
+    ccb::sim::WorldRuntime *const world = you->world() != nullptr
+                                          ? you->world()
+                                          : ( here != nullptr ? here->world() : nullptr );
     item *internal_item = nullptr;
     if( opts.size() > 1 ) {
         const std::string title = string_format( _( "Use %s" ), it.tname() );
@@ -635,9 +639,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         for( std::size_t i = 0; i < opts.size(); ++i ) {
             choice_opts.push_back( { std::to_string( i ), opts[i], true } );
         }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                you != nullptr &&
-                you->world() != nullptr ? you->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( world,
             ccb::protocol::ChoiceSpec::select_one( "iuse_actor::holster", title, std::move( choice_opts ) ) );
         int ret = ( ans && !ans->cancelled && ans->selected_index ) ? *ans->selected_index : -1;
         if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
@@ -681,7 +683,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
         }
 
     } else {
-        if( !( you == &( you->world() != nullptr ? *you->world() : g->runtime() ).player() ) ) {
+        if( world == nullptr || you != &world->player() ) {
             return std::nullopt;
         }
 
@@ -696,9 +698,7 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
             }
         }
         if( !candidates.empty() ) {
-            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( (
-                    you != nullptr &&
-                    you->world() != nullptr ? you->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active( world,
                 ccb::protocol::ChoiceSpec::select_one(
                     "iuse_actor::holster_insert", prompt, std::move( insert_opts ) ) );
             if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&

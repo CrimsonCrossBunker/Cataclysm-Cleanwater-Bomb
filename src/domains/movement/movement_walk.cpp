@@ -187,8 +187,7 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
                                   const tripoint_bub_ms &dest_loc, const bool via_ramp,
                                   const std::function<bool()> &still_at_origin )
 {
-    ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = who.world();
     const bool has_player = ccb::sim::scripting::domain_script_port( rt )
                             .has_native_hook( "on_player_try_move" );
     const bool has_char = ccb::sim::scripting::domain_script_port( rt )
@@ -239,8 +238,7 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
     if( choices && harmful_stuff.size() == 1 && harmful_stuff.front() == "ledge" ) {
         return false;
     }
-    if( choices || g == nullptr ||
-        &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
+    if( choices || who.world() == nullptr || who.world()->primary_avatar() != &who ) {
         return choices && choices->allow_danger && choices->confirms( dest_loc_abs ) &&
                !( who.is_mounted() && ccb::domains::maps::is_open_air( here,  dest_loc ) );
     }
@@ -249,9 +247,8 @@ bool check_walk_dangers( Character &who, map &here, const tripoint_bub_ms &dest_
         out_handled_without_move = true;
         return true;
     }
-    const std::string policy = options_manager::get_option<std::string>( (
-            who.world() != nullptr ? who.world()->options() : ( g != nullptr ? g->runtime().options() :
-                nullptr ) ),  "DANGEROUS_TERRAIN_WARNING_PROMPT" );
+    const std::string policy = options_manager::get_option<std::string>( who.world()->options(),
+                               "DANGEROUS_TERRAIN_WARNING_PROMPT" );
     if( policy == "ALWAYS" &&
         !ccb::internal::game_split::prompt_dangerous_tile( who, dest_loc, &harmful_stuff ) ) {
         out_handled_without_move = true;
@@ -307,23 +304,22 @@ void report_slow_walk( Character &who, map &here, const tripoint_bub_ms &pos,
                       : _( "Moving off of this %s is slow!" );
     if( auto displayed_part = vp.part_displayed() ) {
         who.add_msg_if_player( m_warning, msg, displayed_part->part().name() );
-        if( g != nullptr &&
-            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
+        if( who.world() != nullptr && who.world()->primary_avatar() == &who ) {
             sfx::do_obstacle( displayed_part->part().info().id.str() );
         }
     } else {
         who.add_msg_if_player( m_warning, msg, here.name( tile ) );
-        if( g != nullptr &&
-            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
+        if( who.world() != nullptr && who.world()->primary_avatar() == &who ) {
             sfx::do_obstacle( here.has_furn( tile ) ? here.furn( tile ).id().str()
                               : here.ter( tile ).id().str() );
         }
     }
 }
 
-void draw_sprint_trail( const tripoint_bub_ms &pos, const tripoint_bub_ms &oldpos )
+void draw_sprint_trail( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &pos,
+                        const tripoint_bub_ms &oldpos )
 {
-    if( !options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( !options_manager::get_option<bool>( ( world != nullptr ? world->options() : nullptr ),
                                             "ANIMATIONS" ) ) {
         return;
     }
@@ -437,10 +433,8 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
         if( !lifetime ) {
             return;
         }
-        if( g != nullptr &&
-            &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
-            who.is_running() ) {
-            draw_sprint_trail( pos, oldpos );
+        if( who.world() != nullptr && who.world()->primary_avatar() == &who && who.is_running() ) {
+            draw_sprint_trail( who.world(), pos, oldpos );
         }
         detail::record_move_mutation( log, who, old_abs_pos, who.pos_abs() );
     }
@@ -505,8 +499,7 @@ bool check_walk_destination_passable( Character &who, map &here, const tripoint_
             diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
             diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
             who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
-        } else if( g != nullptr &&
-                   &who == &( who.world() != nullptr ? who.world() : &g->runtime() )->u() &&
+        } else if( who.world() != nullptr && who.world()->primary_avatar() == &who &&
                    vp_there &&
                    ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(), vp_there->part_index() ) ) {
             if( doors::can_unlock_door( here, who, dest_loc ) ) {
@@ -612,11 +605,8 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
                                    const walk_move_choices *const choices,
                                    ccb::sim::WorldMutationLog *const log ) const
 {
-    map &here = ( who.world() != nullptr &&
-                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                g->runtime().current_map();
-    creature_tracker &creatures = ( *( who.world() != nullptr &&
-                                       who.world()->creatures() != nullptr ? who.world()->creatures() : g->runtime().creatures() ) );
+    map &here = who.active_map();
+    creature_tracker *const creatures = who.world() != nullptr ? who.world()->creatures() : nullptr;
     const character_action_guard lifetime( who );
     if( !lifetime || !here.inbounds( dest_loc ) ) {
         return false;
@@ -625,7 +615,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
     }
-    if( const Character *occupant = creatures.creature_at<Character>( dest_loc ) ) {
+    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>( dest_loc ) : nullptr ) {
         if( occupant != &who ) {
             return false;
         }
@@ -635,8 +625,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         return lifetime && who.pos_abs() == original_position;
     };
     const auto permitted_vehicle = [&]( vehicle & target ) {
-        if( choices || g == nullptr ||
-            &who != &( who.world() != nullptr ? who.world() : &g->runtime() )->u() ) {
+        if( choices || who.world() == nullptr || who.world()->primary_avatar() != &who ) {
             if( target.has_owner() && !target.is_owned_by( who ) &&
                 ( !choices || !choices->permits_theft( target ) ) ) {
                 return false;
@@ -685,7 +674,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     if( !still_at_origin() ) {
         return false;
     }
-    if( const Character *occupant = creatures.creature_at<Character>( dest_loc ) ) {
+    if( const Character *occupant = creatures != nullptr ? creatures->creature_at<Character>( dest_loc ) : nullptr ) {
         if( occupant != &who ) {
             return false;
         }

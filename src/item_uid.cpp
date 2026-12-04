@@ -8,6 +8,7 @@
 
 int64_t generate_next_item_uid()
 {
+    // WAVE2-CROSS-SHARD
     if( !g ) {
         return 0;
     }

@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_armor_ops.h"
@@ -16,10 +17,11 @@ static constexpr int NPC_HUNGER_COMPLAIN = 160; // The level at which we refuse 
 
 bool npc::consume_food_from_camp( consume_filter filter )
 {
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->overmaps() != nullptr );
+    Character &player_character = rt->player();
     std::optional<basecamp *> potential_bc;
-    overmapbuffer &omb = ( world() && world()->overmaps() ) ? *world()->overmaps() :
-                         *g->runtime().overmaps();
+    overmapbuffer &omb = *rt->overmaps();
     for( const tripoint_abs_omt &camp_pos : player_character.identity().camps ) {
         if( rl_dist( camp_pos.xy(), pos_abs_omt().xy() ) < 3 ) {
             potential_bc = omb.find_camp( camp_pos.xy() );
@@ -265,7 +267,9 @@ bool npc::complain_about( const std::string &issue, const time_duration &dur,
 
     // Don't wake player up with non-serious complaints
     // Stop complaining while asleep
-    const Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    const Character &player_character = rt->player();
     const bool do_complain = force || ( rules.has_flag( ally_rule::allow_complain ) &&
                                         !player_character.in_sleep_state() && !in_sleep_state() );
 
@@ -279,9 +283,10 @@ bool npc::complain_about( const std::string &issue, const time_duration &dur,
 
 bool npc::complain()
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr &&
+                 rt->primary_character() != nullptr );
+    const map &here = rt->current_map();
 
     static const std::string infected_string = "infected";
     static const std::string sleepiness_string = "sleepiness";
@@ -295,12 +300,11 @@ bool npc::complain()
     if( !is_player_ally() ) {
         return false;
     }
-    viewer &player_view = ( world() != nullptr && world()->player_view() != nullptr ) ?
-                          *world()->player_view() : *g->runtime().player_view();
+    viewer &player_view = *rt->player_view();
     if( !player_view.sees( here, *this ) ) {
         return false;
     }
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
 
     // When infected, complain every (4-intensity) hours
     // At intensity 3, ignore player wanting us to shut up

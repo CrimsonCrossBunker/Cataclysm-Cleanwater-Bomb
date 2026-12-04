@@ -19,8 +19,13 @@ void register_creatures_query_functions(
         "avatar",
         [current_runtime_generation, current_world_generation, require_read]() {
         require_read();
+        const game_handle_runtime runtime = current_runtime_generation();
+        ccb::sim::WorldRuntime *const rt = runtime.world_runtime();
+        if( rt == nullptr || rt->primary_avatar() == nullptr ) {
+            throw std::runtime_error( "services.creatures.avatar requires an active world" );
+        }
         return make_creature_handle(
-                   g->runtime().u(), current_runtime_generation(), current_world_generation() );
+                   rt->u(), runtime, current_world_generation() );
     } );
     creatures.set_function(
         "snapshot",
@@ -73,21 +78,27 @@ void register_creatures_query_functions(
     const game_handle & target ) {
         require_read();
         sol::state_view state( lua_state );
+        const game_handle_runtime runtime = current_runtime_generation();
+        const std::size_t world_gen = current_world_generation();
         const native_handle_result<Creature> resolved_observer =
-            observer.resolve_creature(
-                current_runtime_generation(), current_world_generation() );
+            observer.resolve_creature( runtime, world_gen );
         if( !resolved_observer ) {
             return make_game_error_result( state, *resolved_observer.error );
         }
         const native_handle_result<Creature> resolved_target =
-            target.resolve_creature(
-                current_runtime_generation(), current_world_generation() );
+            target.resolve_creature( runtime, world_gen );
         if( !resolved_target ) {
             return make_game_error_result( state, *resolved_target.error );
         }
-        const map &here = ( resolved_observer.value->world() != nullptr &&
-                            resolved_observer.value->world()->active_map_context() != nullptr ) ?
-                          resolved_observer.value->world()->current_map() : g->runtime().current_map();
+        ccb::sim::WorldRuntime *const rt =
+            resolved_observer.value->world() != nullptr ? resolved_observer.value->world() :
+            runtime.world_runtime();
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            return make_game_error_result( state, {
+                "unavailable", "No active game map is available"
+            } );
+        }
+        const map &here = rt->current_map();
         return make_game_value_result(
                    state, sol::make_object(
                        state, resolved_observer.value->sees(
@@ -99,18 +110,23 @@ void register_creatures_query_functions(
     sol::this_state lua_state, const game_handle & target ) {
         require_read();
         sol::state_view state( lua_state );
+        const game_handle_runtime runtime = current_runtime_generation();
         const native_handle_result<Creature> resolved_target =
-            target.resolve_creature(
-                current_runtime_generation(), current_world_generation() );
+            target.resolve_creature( runtime, current_world_generation() );
         if( !resolved_target ) {
             return make_game_error_result( state, *resolved_target.error );
         }
-        const map &here = ( resolved_target.value->world() != nullptr &&
-                            resolved_target.value->world()->active_map_context() != nullptr ) ?
-                          resolved_target.value->world()->current_map() : g->runtime().current_map();
-        const viewer &player_view = ( resolved_target.value->world() != nullptr &&
-                                      resolved_target.value->world()->player_view() != nullptr ) ?
-                                    *resolved_target.value->world()->player_view() : *g->runtime().player_view();
+        ccb::sim::WorldRuntime *const rt =
+            resolved_target.value->world() != nullptr ? resolved_target.value->world() :
+            runtime.world_runtime();
+        if( rt == nullptr || rt->active_map_context() == nullptr ||
+            rt->player_view() == nullptr ) {
+            return make_game_error_result( state, {
+                "unavailable", "No active game world view is available"
+            } );
+        }
+        const map &here = rt->current_map();
+        const viewer &player_view = *rt->player_view();
         return make_game_value_result(
                    state, sol::make_object(
                        state, player_view.sees(
@@ -323,34 +339,34 @@ void register_monsters_control_and_count_functions(
     } );
     monsters.set_function(
         "count_nearby",
-        [require_read](
+        [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
             const sol::object & ids, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
-                   lua_state, origin,
+                   lua_state, current_runtime_generation().world_runtime(), origin,
                    read_optional_table( ids, "services.monsters.count_nearby ids" ), options,
                    nearby_monster_filter_kind::type );
     } );
     monsters.set_function(
         "count_species_nearby",
-        [require_read](
+        [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
             const sol::object & species, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
-                   lua_state, origin,
+                   lua_state, current_runtime_generation().world_runtime(), origin,
                    read_optional_table( species, "services.monsters.count_species_nearby species" ),
                    options, nearby_monster_filter_kind::species );
     } );
     monsters.set_function(
         "count_groups_nearby",
-        [require_read](
+        [current_runtime_generation, require_read](
             sol::this_state lua_state, const script_tripoint_coord & origin,
             const sol::object & groups, const sol::optional<sol::table> &options ) {
         require_read();
         return count_nearby_monsters(
-                   lua_state, origin,
+                   lua_state, current_runtime_generation().world_runtime(), origin,
                    read_optional_table( groups, "services.monsters.count_groups_nearby groups" ),
                    options, nearby_monster_filter_kind::group );
     } );

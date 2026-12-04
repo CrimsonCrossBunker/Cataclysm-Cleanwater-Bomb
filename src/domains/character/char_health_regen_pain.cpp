@@ -33,6 +33,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "disease.h"
+#include "domains/character/char_movement_ops.h"
 #include "effect.h"
 #include "effect_source.h"
 #include "enums.h"
@@ -220,9 +221,7 @@ void Character::update_health()
 
 float ccb::domains::character::rest_quality( const Character &char_self )
 {
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     const tripoint_bub_ms your_pos = char_self.pos_bub();
     float rest = 0.0f;
     const float ur_act_level = ccb::domains::character::instantaneous_activity_level( char_self );
@@ -238,7 +237,7 @@ float ccb::domains::character::rest_quality( const Character &char_self )
     if( char_self.has_effect( effect_sleep ) ) {
         // Beds should normally have a maximum of 2C warmth, rest == 1.0 on a pristine bed. Less comfortable beds provide less rest quality.
         // Cannot be lower than 0, even though some beds(like *the bare ground*) have negative floor_bedding_warmth. Maybe this should change?
-        rest += ( std::max( units::to_kelvin_delta( Character::floor_bedding_warmth( your_pos ) ),
+        rest += ( std::max( units::to_kelvin_delta( ccb::domains::character::floor_bedding_warmth( here, your_pos ) ),
                             0.0f ) / 2.0f ) ;
         return std::max( rest, 0.0f );
     }
@@ -249,9 +248,9 @@ float ccb::domains::character::rest_quality( const Character &char_self )
         if( here.has_flag_ter_or_furn( "CAN_SIT", your_pos.xy() ) || has_vehicle_seat ) {
             // If not performing any real exercise (not even moving around), chairs allow you to rest a little bit.
             rest += 0.2f;
-        } else if( Character::floor_bedding_warmth( your_pos ) > 0_C_delta ) {
+        } else if( ccb::domains::character::floor_bedding_warmth( here, your_pos ) > 0_C_delta ) {
             // Any comfortable bed can substitute for a chair, but only if you don't have one.
-            rest += 0.2f * ( units::to_celsius_delta( Character::floor_bedding_warmth( your_pos ) ) / 2.0f );
+            rest += 0.2f * ( units::to_celsius_delta( ccb::domains::character::floor_bedding_warmth( here, your_pos ) ) / 2.0f );
         }
         if( ur_act_level <= NO_EXERCISE ) {
             rest += 0.2f;
@@ -292,8 +291,7 @@ float ccb::domains::character::healing_rate( const Character &char_self,  float 
     const bool controlled = char_self.world() != nullptr && char_self.world()->controls() != nullptr ?
                             char_self.world()->controls()->controlled( char_self ) :
                             char_self.has_native_player_control();
-    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() : nullptr;
     float const base_heal_rate = controlled ?
                                  options_manager::get_option<float>( opts, "PLAYER_HEALING_RATE" ) :
                                  options_manager::get_option<float>( opts, "NPC_HEALING_RATE" );
@@ -454,8 +452,9 @@ void Character::heal( const bodypart_id &healed, int dam )
         mod_part_hp_cur( healed, effective_heal );
         add_msg_debug( debugmode::DF_CHAR_HEALTH, "Final healing of %s = %d", body_part_name( healed ),
                        dam );
-        ( *( world() != nullptr ? *world() :
-             g->runtime() ).events() ).send<event_type::character_heals_damage>( getID(), effective_heal );
+        if( world() != nullptr && world()->events() != nullptr ) {
+            world()->events()->send<event_type::character_heals_damage>( getID(), effective_heal );
+        }
     }
 }
 
@@ -502,8 +501,7 @@ stat_mod ccb::domains::character::get_pain_penalty( const Character &char_self )
         return ret;
     }
 
-    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() :
-                                        ( g != nullptr ? g->runtime().options() : nullptr );
+    const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() : nullptr;
     float penalty_str = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_STR" );
     float penalty_dex = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_DEX" );
     float penalty_int = pain * options_manager::get_option<float>( opts, "PAIN_PENALTY_MOD_INT" );

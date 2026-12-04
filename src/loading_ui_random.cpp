@@ -2,13 +2,11 @@
 
 #include <chrono>
 
+#include "init.h"
 #include "options.h"
 #include "path_info.h"
 #include "text_snippets.h"
 #include "translation.h"
-
-#include "sim/world/world_runtime.h"
-#include "game.h"
 loading_ui::random_choices::random_choices() :
     random_choices( static_cast<unsigned int>(
                         std::chrono::steady_clock::now().time_since_epoch().count() ) )
@@ -35,7 +33,7 @@ cata_path loading_ui::random_choices::image( const std::vector<cata_path> &image
 std::string loading_ui::random_choices::title( holiday current_holiday )
 {
     const bool alternate = std::uniform_int_distribution<int>( 0, 99 )( engine ) <
-                           options_manager::get_option<int>( ( g != nullptr ? g->runtime().options() : nullptr ),
+                           options_manager::get_option<int>( DynamicDataLoader::get_instance().options(),
     "ALT_TITLE" );
     return PATH_INFO::title( current_holiday, alternate );
 }

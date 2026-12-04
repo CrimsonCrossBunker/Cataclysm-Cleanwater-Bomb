@@ -10,13 +10,13 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
+#include "init.h"
 #include "lua_platform_content.h"
 #include "options.h"
 #include "rng.h"
 #include "text_snippets.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 generic_factory<city> &get_city_factory()
 {
     static generic_factory<city> city_factory( "city" );
@@ -95,7 +95,7 @@ void city::load( const JsonObject &jo, std::string_view )
 
 void city::check() const
 {
-    if( options_manager::get_option<bool>( ( g != nullptr ? g->runtime().options() : nullptr ),
+    if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SELECT_STARTING_CITY" ) && city::get_all().empty() ) {
         debugmsg( "Overmap cities need to be defined when `SELECT_STARTING_CITY` option is set to `true`!" );
     }

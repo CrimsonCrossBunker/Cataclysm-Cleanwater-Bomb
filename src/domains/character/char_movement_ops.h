@@ -113,6 +113,8 @@ void set_destination_activity( Character &char_self, const player_activity &new_
 void clear_destination_activity( Character &char_self );
 std::map < bodypart_id, int > bonus_item_warmth( const Character &char_self );
 bool can_use_floor_warmth( const Character &char_self );
+units::temperature_delta floor_bedding_warmth( map &here, const tripoint_bub_ms &pos );
+units::temperature_delta floor_item_warmth( map &here, const tripoint_bub_ms &pos );
 units::temperature_delta floor_warmth( const Character &char_self, const tripoint_bub_ms &pos );
 units::temperature_delta bodytemp_modifier_traits( const Character &char_self, bool overheated );
 void shift_destination( Character &char_self, const point_rel_ms &shift );

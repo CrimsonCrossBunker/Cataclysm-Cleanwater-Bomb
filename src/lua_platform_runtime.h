@@ -41,6 +41,11 @@ struct weakpoint_attack;
     #include "lua_platform_sol.h"
 #endif
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -165,6 +170,12 @@ class content_transaction
 std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
                                        std::size_t generation,
                                        sol::state &lua,
+                                       const std::filesystem::path &mod_root,
+                                       ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER
+std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
+                                       std::size_t generation,
+                                       sol::state &lua,
                                        const std::filesystem::path &mod_root = {} );
 void install_runtime_api( const std::shared_ptr<runtime> &value,
                           sol::state &lua, sol::table &ccb );
@@ -200,7 +211,14 @@ bool runtime_has_dialogue_topic(
 
 } // namespace detail
 
+void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
+                          ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER
 void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values );
+void hot_swap_active_runtimes(
+    const std::vector<std::shared_ptr<runtime>> &values,
+    ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER
 void hot_swap_active_runtimes(
     const std::vector<std::shared_ptr<runtime>> &values );
 void clear_active_runtimes();
@@ -223,6 +241,9 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
                                        const tripoint_bub_ms &position );
 
 void runtime_world_load_started();
+void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
+                          const std::function<void()> &finish_native_load = {} );
+// STEP3-LEGACY-WRAPPER
 void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void runtime_before_save();
 bool runtime_save( std::string &error );

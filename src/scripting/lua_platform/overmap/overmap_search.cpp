@@ -28,7 +28,6 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -47,10 +46,12 @@ struct mapgen_arguments;
 namespace cata::lua_platform::overmap_detail
 {
 overmap_search_scan scan_existing_overmap(
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &origin,
     const overmap_search_options &options )
 {
     overmap_search_scan result;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     for( int dz = -options.radius_z;
          dz <= options.radius_z; ++dz ) {
         const int z = origin.z() + dz;
@@ -88,7 +89,6 @@ overmap_search_scan scan_existing_overmap(
                 const tripoint_abs_omt position(
                     static_cast<int>( raw_x ),
                     static_cast<int>( raw_y ), z );
-                overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
                 const overmap_with_local_coords located =
                     omb != nullptr ? omb->get_existing_om_global( position )
                     : overmap_with_local_coords{};
@@ -104,7 +104,7 @@ overmap_search_scan scan_existing_overmap(
                     located.om->is_explored(
                         located.local );
                 if( matches_filters(
-                        terrain, position, vision,
+                        world, terrain, position, vision,
                         explored, options ) ) {
                     result.matches.push_back( position );
                 }
@@ -177,6 +177,7 @@ om_vision_level require_vision_level(
 
 sol::table snapshot_overmap_tile(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *world,
     const tripoint_abs_omt &position )
 {
     sol::table result = lua.create_table();
@@ -185,7 +186,7 @@ sol::table snapshot_overmap_tile(
             coords::origin::abs,
             coords::scale::overmap_terrain,
             position.raw() );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const overmap_with_local_coords located =
         omb != nullptr ? omb->get_existing_om_global( position )
         : overmap_with_local_coords{};
@@ -276,7 +277,8 @@ sol::table overmap_tile_snapshot_from_token(
         return make_game_error_result( state, *error );
     }
     sol::table value = snapshot_overmap_tile(
-                           state, token.native_position() );
+                           state, runtime_generation.world_runtime(),
+                           token.native_position() );
     track_overmap_tile_revision( token.native_position() );
     value["epoch"] = current_overmap_mutation_epoch();
     value["revision"] = overmap_tile_revision(
@@ -357,6 +359,7 @@ sol::table overmap_limits( sol::this_state lua )
 
 sol::table overmap_search(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested )
 {
@@ -371,7 +374,7 @@ sol::table overmap_search(
             maximum_search_radius );
     overmap_search_scan scan =
         scan_existing_overmap(
-            native_origin, options );
+            world, native_origin, options );
     const std::size_t offset =
         std::min(
             options.offset, scan.matches.size() );
@@ -387,7 +390,7 @@ sol::table overmap_search(
          index < returned; ++index ) {
         items[index + 1] =
             snapshot_overmap_tile(
-                state,
+                state, world,
                 scan.matches[offset + index] );
     }
     sol::table result = state.create_table();
@@ -416,6 +419,7 @@ sol::table overmap_search(
 
 sol::table overmap_closest(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested )
 {
@@ -471,7 +475,7 @@ sol::table overmap_closest(
             params.om_special =
                 overmap_special_id( *options.special );
         }
-        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
         const tripoint_abs_omt found = omb != nullptr
                                        ? omb->find_closest(
                                            native_origin, params )
@@ -481,7 +485,7 @@ sol::table overmap_closest(
         }
     } else {
         scan = scan_existing_overmap(
-                   native_origin, options );
+                   world, native_origin, options );
     }
     sol::state_view state( lua );
     if( !native_match && scan.matches.empty() ) {
@@ -495,7 +499,7 @@ sol::table overmap_closest(
         native_match ? *native_match : scan.matches.front();
     sol::table value =
         snapshot_overmap_tile(
-            state, matched );
+            state, world, matched );
     value["minimum_radius"] = options.minimum_radius;
     value["radius"] = options.radius;
     value["maximum_radius"] = maximum_closest_radius;
@@ -507,6 +511,7 @@ sol::table overmap_closest(
 }
 
 std::optional<script_tripoint_coord> overmap_find_target(
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::object &requested_selector,
     const sol::optional<sol::table> &requested_options,
@@ -537,7 +542,7 @@ std::optional<script_tripoint_coord> overmap_find_target(
         params.existing_only = true;
         params.om_special = options.special;
 
-        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
         if( omb == nullptr ) {
             return std::nullopt;
         }
@@ -599,6 +604,7 @@ std::optional<script_tripoint_coord> overmap_find_target(
 
 sol::table overmap_closest_city(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<bool> &requested_known )
 {
@@ -613,7 +619,7 @@ sol::table overmap_closest_city(
     const tripoint_abs_ms location( origin.to_native() );
     const tripoint_abs_sm location_sm = project_to<coords::sm>( location );
     const bool known = requested_known.value_or( true );
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     const city_reference reference = omb == nullptr
                                      ? city_reference::invalid
                                      : ( known
@@ -651,6 +657,7 @@ sol::table overmap_closest_city(
 
 sol::table overmap_random(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &origin,
     const sol::optional<sol::table> &requested,
     const std::function<std::size_t( std::size_t )> &random_index )
@@ -707,14 +714,14 @@ sol::table overmap_random(
             params.om_special =
                 overmap_special_id( *options.special );
         }
-        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
         if( omb != nullptr ) {
             native_matches = omb->find_all(
                                  native_origin, params );
         }
     } else {
         scan = scan_existing_overmap(
-                   native_origin, options );
+                   world, native_origin, options );
     }
     sol::state_view state( lua );
     const std::size_t match_count = native_compatible ?
@@ -738,7 +745,7 @@ sol::table overmap_random(
                                      scan.matches[selected];
     sol::table value =
         snapshot_overmap_tile(
-            state, matched );
+            state, world, matched );
     value["minimum_radius"] = options.minimum_radius;
     value["radius"] = options.radius;
     value["maximum_radius"] = maximum_closest_radius;

@@ -186,15 +186,17 @@ static sol::table spawn_npc(
         requested_template, "npc_template", api_name );
     const npc_spawn_options options =
         read_npc_spawn_options( requested_options );
-    map &here = require_active_map( api_name );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms target = require_loaded_position(
                                        here, requested_position, api_name );
-    tripoint_bub_ms spawn_point;
-    const bool found = g->find_nearby_spawn_point(
-                           target, options.min_radius,
-                           options.max_radius, spawn_point,
-                           options.outdoor_only,
-                           options.indoor_only,
+    ccb::protocol::world_coord spawn_wc;
+    const bool found = world->sim_ops() != nullptr &&
+                       world->sim_ops()->find_nearby_spawn_point(
+                           ccb::protocol::world_coord{ target.x(), target.y(), target.z() },
+                           std::string_view{},
+                           options.min_radius, options.max_radius, spawn_wc,
+                           options.outdoor_only, options.indoor_only,
                            options.open_air_allowed );
     sol::state_view state( lua );
     if( !found ) {
@@ -203,8 +205,13 @@ static sol::table spawn_npc(
             "No valid NPC spawn position was available"
         } );
     }
+    const tripoint_bub_ms spawn_point( spawn_wc.x, spawn_wc.y, spawn_wc.z );
     std::string unique_id = options.unique_id;
-    std::vector<trait_id> traits = options.traits;
+    std::vector<std::string> traits;
+    traits.reserve( options.traits.size() );
+    for( const trait_id &entry : options.traits ) {
+        traits.push_back( entry.str() );
+    }
     std::optional<time_duration> lifespan = options.lifespan;
     if( options.maximum_lifespan ) {
         lifespan = time_duration::from_turns( ccb::sim::random::range( here.world(),
@@ -214,16 +221,17 @@ static sol::table spawn_npc(
             lifespan.reset();
         }
     }
-    if( !g->spawn_npc(
-            spawn_point,
-            npc_template_id( requested_template.value() ),
-            unique_id, traits, lifespan ) ) {
+    const std::optional<std::int64_t> lifespan_turns =
+        lifespan ? std::optional<std::int64_t>( to_turns<std::int64_t>( *lifespan ) ) : std::nullopt;
+    if( !world->sim_ops()->spawn_npc(
+            spawn_wc, requested_template.value(),
+            unique_id, traits, lifespan_turns ) ) {
         return make_game_error_result( state, {
             "spawn_rejected",
             "Native NPC spawning rejected the request"
         } );
     }
-    npc *spawned = ( *g->runtime().creatures() ).creature_at<npc>(
+    npc *spawned = ( *world->creatures() ).creature_at<npc>(
                        spawn_point, true );
     if( spawned == nullptr ) {
         return make_game_error_result( state, {
@@ -240,10 +248,10 @@ static sol::table spawn_npc(
     value["unique_id"] = spawned->get_unique_id();
     value["position"] = absolute_position( *spawned );
     value["hallucination"] = spawned->is_hallucination();
-    const Creature *tracked = ( *g->runtime().creatures() ).creature_at( spawn_point );
+    const Creature *tracked = ( *world->creatures() ).creature_at( spawn_point );
     value["tracked"] = tracked != nullptr;
     value["visible"] = tracked &&
-                       ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).sees( here, *tracked );
+                       ( here.world() != nullptr ? here.world()->u() : world->u() ).sees( here, *tracked );
     return make_game_value_result(
                state, sol::make_object(
                    state, std::move( value ) ) );
@@ -311,16 +319,23 @@ static sol::table spawn_hallucination(
 {
     constexpr std::string_view api_name =
         "services.spawns.hallucination";
-    map &here = require_active_map( api_name );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms position = require_loaded_position(
                                          here, requested_position, api_name );
     const hallucination_options options =
         read_hallucination_options( requested_options );
-    const bool spawned = options.monster_type ?
-                         g->spawn_hallucination(
-                             position, *options.monster_type,
-                             options.lifespan ) :
-                         g->spawn_hallucination( position );
+    const ccb::protocol::world_coord pos_wc{
+        position.x(), position.y(), position.z() };
+    const std::optional<std::int64_t> lifespan_turns = options.lifespan
+            ? std::optional<std::int64_t>( to_turns<std::int64_t>( *options.lifespan ) )
+            : std::nullopt;
+    const bool spawned = world->sim_ops() != nullptr &&
+                         ( options.monster_type ?
+                           world->sim_ops()->spawn_hallucination(
+                               pos_wc, options.monster_type->str(), lifespan_turns ) :
+                           world->sim_ops()->spawn_hallucination(
+                               pos_wc, std::string_view{}, std::nullopt ) );
 
     sol::state_view state( lua );
     sol::table value = state.create_table();
@@ -331,7 +346,7 @@ static sol::table spawn_hallucination(
                             here.get_abs( position ).raw() );
     if( spawned ) {
         Creature *creature =
-            ( *g->runtime().creatures() ).creature_at<Creature>(
+            ( *world->creatures() ).creature_at<Creature>(
                 position, true );
         if( creature != nullptr ) {
             value["handle"] = make_creature_handle(

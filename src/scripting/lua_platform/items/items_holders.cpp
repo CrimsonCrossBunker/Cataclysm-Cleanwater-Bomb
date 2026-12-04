@@ -1,6 +1,5 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/items/items_internal.h"
-#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -335,7 +334,11 @@ std::optional<game_handle_error> resolve_item_holder(
                                          world_generation ) ) {
             return error;
         }
-        map &here = g->runtime().current_map();
+        ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            return game_handle_error{ "unavailable", "No active game map is available" };
+        }
+        map &here = rt->current_map();
         const tripoint_abs_ms absolute = descriptor.tile->native_position();
         const tripoint_bub_ms local = here.get_bub( absolute );
         if( target != nullptr ) {
@@ -343,7 +346,7 @@ std::optional<game_handle_error> resolve_item_holder(
             for( item &candidate : stack ) {
                 if( &candidate == target ) {
                     result.location.emplace(
-                        map_cursor( absolute ), target );
+                        map_cursor( here, absolute ), target );
                     return std::nullopt;
                 }
             }

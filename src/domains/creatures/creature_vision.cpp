@@ -13,6 +13,8 @@
 
 #include "avatar.h"
 #include "calendar.h"
+#include "creature_tracker.h"
+#include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
 #include "character_id.h"
@@ -43,17 +45,14 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -261,7 +260,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
             has_effect( effect_monster_locked_on ) ) &&
             ( ( critter.world() != nullptr && critter.world()->controls() != nullptr ) ?
               critter.world()->controls()->controlled( critter ) :
-              ( g != nullptr && &critter == &g->runtime().u() ) ) ) ) {
+              ( critter.world() != nullptr && &critter == critter.world()->primary_avatar() ) ) ) ) {
         return true;
     }
     if( has_flag( mon_flag_ALL_SEEING ) ) {
@@ -286,7 +285,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     if( critter.is_hallucination() &&
         ( ( world() != nullptr && world()->controls() != nullptr ) ?
           !world()->controls()->controlled( *this ) :
-          ( g == nullptr || this != &g->runtime().u() ) ) ) {
+          ( world() == nullptr || this != world()->primary_avatar() ) ) ) {
         return false;
     }
     if( ( has_flag( json_flag_TRUE_SEEING ) || has_flag( mon_flag_TRUESIGHT ) ) &&
@@ -299,7 +298,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         ccb::domains::maps::has_field_at( here, critter_pos, field_fd_last_known ) &&
         ( ( critter.world() != nullptr && critter.world()->controls() != nullptr ) ?
           critter.world()->controls()->controlled( critter ) :
-          ( g != nullptr && &critter == &g->runtime().u() ) ) ) {
+          ( critter.world() != nullptr && &critter == critter.world()->primary_avatar() ) ) ) {
         return true;
     }
     if( ( critter.has_effect_with_flag( json_flag_INVISIBLE ) ||
@@ -325,10 +324,9 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     if( target_range <= 1 ) {
         return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) && visible( ch );
     }
-    if( !sees( here, critter_pos,
-               g != nullptr &&
-               &critter == &( critter.world() != nullptr ? critter.world() :
-                              ( here.world() != nullptr ? here.world() : &g->runtime() ) )->u() ) ) {
+    const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
+            here.world();
+    if( !sees( here, critter_pos, rt != nullptr && &critter == rt->primary_avatar() ) ) {
         return false;
     }
     if( has_effect( effect_telepathic_ignorance ) &&
@@ -374,10 +372,10 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
         }
         if( is_avatar ) {
             // Special case monster -> player visibility, forcing it to be symmetric with player vision.
+            const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
+            cata_assert( rt != nullptr && rt->primary_character() != nullptr );
             const float player_visibility_factor =
-                ccb::domains::character::visibility(
-                    world() != nullptr ? world()->player() :
-                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ) / 100.0f;
+                ccb::domains::character::visibility( rt->player() ) / 100.0f;
             int adj_range = std::floor( range * player_visibility_factor );
             return adj_range >= wanted_range &&
                    here.get_cache_ref( pos.z() ).seen_cache[pos.x()][pos.y()] > LIGHT_TRANSPARENCY_SOLID;
@@ -392,9 +390,11 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
 Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area )
 {
     map &here = target_map( *this );
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->creatures() != nullptr );
 
     Creature *target = nullptr;
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     tripoint_bub_ms player_pos = player_character.pos_bub();
     constexpr int hostile_adj = 2; // Priority bonus for hostile targets
     const int iff_dist = ( range + area ) * 3 / 2 + 6; // iff check triggers at this distance
@@ -427,7 +427,7 @@ Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area 
         self_area_iff = true;
     }
 
-    std::vector<Creature *> targets = g->get_creatures_if( [&]( const Creature & critter ) {
+    std::vector<Creature *> targets = rt->creatures()->get_creatures_if( [&]( const Creature & critter ) {
         return critter.is_turret_hostile_target( player_character );
     } );
     for( Creature * &m : targets ) {
@@ -612,12 +612,17 @@ Creature *Creature::get_summoner() const
     if( !summoner ) {
         return nullptr;
     }
-    Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
-    if( summoner.value() == player_character.getID() ) {
-        return &player_character;
-    } else {
-        return g->find_npc( summoner.value() );
+    const ccb::sim::WorldRuntime *const rt = world();
+    if( rt == nullptr ) {
+        return nullptr;
     }
+    Character *const player_character = rt->primary_character();
+    if( player_character != nullptr && summoner.value() == player_character->getID() ) {
+        return player_character;
+    } else if( rt->creatures() != nullptr ) {
+        return rt->creatures()->find_npc( summoner.value() );
+    }
+    return nullptr;
 }
 
 void Creature::set_summoner( Creature *const summoner )

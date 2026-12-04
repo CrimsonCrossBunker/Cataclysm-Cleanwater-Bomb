@@ -36,6 +36,7 @@ bool vehicle_point_is_loaded( map &here, const tripoint_abs_ms &point )
 }
 
 std::optional<game_handle_error> validate_vehicle_relocation_source(
+    ccb::sim::WorldRuntime *world,
     map &here,
     vehicle &entry,
     const tripoint_abs_ms &source_abs,
@@ -77,7 +78,8 @@ std::optional<game_handle_error> validate_vehicle_relocation_source(
             "services.relocation.move does not support a Vehicle with boarded passengers or riders"
         };
     }
-    if( g->remoteveh() == &entry ) {
+    if( world != nullptr && world->sim_ops() != nullptr &&
+        world->sim_ops()->remoteveh() == &entry ) {
         return game_handle_error{
             "unsupported_state",
             "services.relocation.move does not support a remotely controlled Vehicle"
@@ -89,7 +91,7 @@ std::optional<game_handle_error> validate_vehicle_relocation_source(
             "services.relocation.move does not support a Vehicle with towing or a tow attachment"
         };
     }
-    avatar &you = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    avatar &you = ( here.world() != nullptr ? here.world()->u() : world->u() );
     if( you.get_grab_type() == object_type::VEHICLE ) {
         const optional_vpart_position grabbed_vehicle = here.veh_at(
                 you.pos_bub() + you.body_state().grab_point );
@@ -200,15 +202,22 @@ sol::table relocate_vehicle_move(
     }
 
     vehicle &entry = *resolved.value;
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr ) {
+        return make_game_error_result( state, {
+            "map_unavailable",
+            "The active map is not available"
+        } );
+    }
     map &here = ( entry.world() != nullptr &&
                   entry.world()->active_map_context() != nullptr ) ? entry.world()->current_map() :
-                g->runtime().current_map();
+                world->current_map();
     const tripoint_abs_ms source_abs = entry.pos_abs();
     const tripoint_abs_ms target_abs = target_token.native_position();
 
     tripoint_bub_ms source_local;
     if( const std::optional<game_handle_error> source_error =
-            validate_vehicle_relocation_source( here, entry, source_abs, source_local ) ) {
+            validate_vehicle_relocation_source( world, here, entry, source_abs, source_local ) ) {
         return make_game_error_result( state, *source_error );
     }
 
@@ -245,7 +254,8 @@ sol::table relocate_item(
 {
     const std::string_view api_name = teleport ?
                                       "services.relocation.teleport_item" : "services.relocation.item_at";
-    map &here = require_active_map( api_name );
+    ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    map &here = require_active_map( world, api_name );
     const tripoint_abs_ms destination = require_absolute_ms(
                                             requested_position,
                                             api_name );
@@ -258,7 +268,7 @@ sol::table relocate_item(
                    state, *resolved.error );
     }
     std::optional<item_location> source =
-        locate_relocation_item( handle, *resolved.value );
+        locate_relocation_item( world, handle, *resolved.value );
     if( !source ) {
         return make_game_error_result( state, {
             "wrong_location",
@@ -329,7 +339,7 @@ sol::table relocate_item(
 
     bool placed = false;
     {
-        tinymap target_bay( here.world() ? here.world() : ( g ? &g->runtime() : nullptr ) );
+        tinymap target_bay( here.world() ? here.world() : world );
         const tripoint_abs_omt target_omt = project_to<coords::omt>( destination );
         require_native_omt_map_load_range(
             target_omt, target_bay.cast_to_map()->getmapsize(), api_name );

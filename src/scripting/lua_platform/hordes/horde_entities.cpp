@@ -26,9 +26,9 @@ extern "C" {
 #include <vector>
 
 #include "coordinates.h"
-#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
+#include "sim/world/world_runtime.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
@@ -85,9 +85,10 @@ std::optional<entity_match> resolve_entity_token(
     const point_abs_om overmap_position =
         project_remain<coords::om>(
             token.native_position() ).quotient;
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
     overmap *existing =
-        g != nullptr && g->runtime().overmaps() != nullptr
-        ? g->runtime().overmaps()->get_existing(
+        world != nullptr && world->overmaps() != nullptr
+        ? world->overmaps()->get_existing(
             overmap_position )
         : nullptr;
     if( existing != nullptr ) {
@@ -158,7 +159,8 @@ mongroup *resolve_legacy_token(
         };
         return nullptr;
     }
-    if( overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr ) {
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr ) {
         for( mongroup *group :
              omb->groups_at(
                  token.native_position() ) ) {
@@ -208,6 +210,7 @@ sol::table list_entities(
     }
     const entity_scan scan =
         scan_entities(
+            runtime_generation.world_runtime(),
             native_center, options,
             std::string( api_name ) );
     const std::size_t offset =
@@ -276,6 +279,7 @@ sol::table list_legacy_groups(
     }
     const legacy_scan scan =
         scan_legacy_groups(
+            runtime_generation.world_runtime(),
             native_center, options,
             std::string( api_name ) );
     const std::size_t offset =
@@ -404,7 +408,8 @@ sol::table spawn_entity(
     const point_abs_om overmap_position =
         project_remain<coords::om>(
             native_position ).quotient;
-    overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
     overmap *existing = omb != nullptr
                         ? omb->get_existing(
                             overmap_position )
@@ -594,6 +599,7 @@ sol::table alert_entity(
 
 sol::table broadcast_signal(
     sol::this_state lua,
+    const ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &center,
     const sol::object &requested_power )
 {
@@ -635,7 +641,7 @@ sol::table broadcast_signal(
             " center and signal_power exceed safe absolute-coordinate bounds" );
     }
 
-    if( overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr ) {
+    if( overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr ) {
         omb->signal_hordes(
             submap_center, signal_power );
     }

@@ -86,9 +86,11 @@ class user_turn
 {
     private:
         std::chrono::time_point<std::chrono::steady_clock> user_turn_start;
+        const ccb::sim::WorldRuntime *world_ = nullptr;
     public:
-        user_turn() {
-            user_turn_start = std::chrono::steady_clock::now();
+        user_turn(); // STEP3-LEGACY-WRAPPER
+        explicit user_turn( const ccb::sim::WorldRuntime *world )
+            : user_turn_start( std::chrono::steady_clock::now() ), world_( world ) {
         }
 
         bool has_timeout_elapsed() {
@@ -97,7 +99,7 @@ class user_turn
 
         int moves_elapsed() {
             const float turn_duration = options_manager::get_option<float>(
-                                            ( g != nullptr ? g->runtime().options() : nullptr ), "TURN_DURATION" );
+                                            world_ != nullptr ? world_->options() : nullptr, "TURN_DURATION" );
             // Magic number 0.005 chosen due to option menu's 2 digit precision and
             // the option menu UI rounding <= 0.005 down to "0.00" in the display.
             // This conditional will catch values (e.g. 0.003) that the options menu
@@ -117,7 +119,7 @@ class user_turn
             std::chrono::milliseconds elapsed_ms =
                 std::chrono::duration_cast<std::chrono::milliseconds>( now - user_turn_start );
             return elapsed_ms.count() > options_manager::get_option<int>(
-                       ( g != nullptr ? g->runtime().options() : nullptr ), "ANIMATION_DELAY" );
+                       world_ != nullptr ? world_->options() : nullptr, "ANIMATION_DELAY" );
         }
 
         std::chrono::steady_clock::time_point last_blink_transition = std::chrono::steady_clock::now();
@@ -126,7 +128,7 @@ class user_turn
             std::chrono::milliseconds elapsed_ms =
                 std::chrono::duration_cast<std::chrono::milliseconds>( now - last_blink_transition );
             if( elapsed_ms.count() > options_manager::get_option<int>(
-                    ( g != nullptr ? g->runtime().options() : nullptr ), "BLINK_SPEED" ) ) {
+                    world_ != nullptr ? world_->options() : nullptr, "BLINK_SPEED" ) ) {
                 last_blink_transition = now;
                 return true;
             }

@@ -8,7 +8,7 @@ struct item_activation_choices;
 struct lumber_selection;
 
 int chopping_work_moves( Character &who, const item &tool );
-void chopping_work_sound( const player_activity &activity );
+void chopping_work_sound( const Character &who, const player_activity &activity );
 bool start_chopping_work( Character &who, const item_location &tool,
                           const tripoint_abs_ms &position, bool automatic = false );
 

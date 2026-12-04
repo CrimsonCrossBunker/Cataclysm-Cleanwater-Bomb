@@ -14,6 +14,7 @@
 #include "character_action_guard.h"
 #include "city.h"
 #include "coordinates.h"
+#include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
@@ -43,8 +44,9 @@
 
 static tripoint_abs_omt reveal_destination( const std::string &type, const Character &who )
 {
-    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                         *who.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const wr = who.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     const tripoint_abs_omt your_pos = who.pos_abs_omt();
     const tripoint_abs_omt center_pos =
         omb.find_random( your_pos, type, ccb::sim::random::range( who.world(),  40, 80 ), false );
@@ -59,15 +61,18 @@ static tripoint_abs_omt reveal_destination( const std::string &type, const Chara
 
 static void reveal_route( mission *miss, const tripoint_abs_omt &destination, const Character &who )
 {
-    const npc *p = g->find_npc( miss->get_npc_id() );
+    const ccb::sim::WorldRuntime *const wr =
+        who.world() != nullptr ? who.world() : ( miss != nullptr ? miss->world() : nullptr );
+    const npc *p = wr != nullptr && wr->creatures() != nullptr && miss != nullptr ?
+                   wr->creatures()->find_npc( miss->get_npc_id() ) : nullptr;
     if( p == nullptr ) {
         debugmsg( "couldn't find an NPC!" );
         return;
     }
 
     const tripoint_abs_omt source = who.pos_abs_omt();
-    overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                         *who.world()->overmaps() : *g->runtime().overmaps();
+    cata_assert( wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
 
     const tripoint_abs_omt source_road = omb.find_closest( source, "road", 3, false );
     const tripoint_abs_omt dest_road = omb.find_closest( destination, "road", 3, false );
@@ -79,7 +84,10 @@ static void reveal_route( mission *miss, const tripoint_abs_omt &destination, co
 
 static void reveal_target( mission *miss, const std::string &omter_id, const Character &who )
 {
-    const npc *p = g->find_npc( miss->get_npc_id() );
+    const ccb::sim::WorldRuntime *const wr =
+        who.world() != nullptr ? who.world() : ( miss != nullptr ? miss->world() : nullptr );
+    const npc *p = wr != nullptr && wr->creatures() != nullptr && miss != nullptr ?
+                   wr->creatures()->find_npc( miss->get_npc_id() ) : nullptr;
     if( p == nullptr ) {
         debugmsg( "couldn't find an NPC!" );
         return;
@@ -87,8 +95,8 @@ static void reveal_target( mission *miss, const std::string &omter_id, const Cha
 
     const tripoint_abs_omt destination = reveal_destination( omter_id, who );
     if( !destination.is_invalid() ) {
-        overmapbuffer &omb = ( who.world() != nullptr && who.world()->overmaps() != nullptr ) ?
-                             *who.world()->overmaps() : *g->runtime().overmaps();
+        cata_assert( wr->overmaps() != nullptr );
+        overmapbuffer &omb = *wr->overmaps();
         const oter_id oter = omb.ter( destination );
         who.add_msg_if_player( _( "%s has marked the only %s known to them on your map." ), p->get_name(),
                                oter->get_name( om_vision_level::full ) );
@@ -120,6 +128,7 @@ tripoint_abs_omt mission_util::reveal_om_ter( tripoint_abs_omt origin, const std
         int reveal_rad,
         bool must_see, int target_z )
 {
+    // WAVE2-CROSS-SHARD
     overmapbuffer &omb = *g->runtime().overmaps();
     // Missions are normally on z-level 0, but allow an optional argument.
     origin.z() = target_z;
@@ -150,15 +159,16 @@ static tripoint_abs_omt random_house_in_city( const city_reference &cref, overma
 
 tripoint_abs_omt mission_util::random_house_in_closest_city()
 {
+    // WAVE2-CROSS-SHARD
     return random_house_in_closest_city( g->runtime().player() );
 }
 
 tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &player_character )
 {
     const tripoint_abs_sm center = player_character.pos_abs_sm();
-    overmapbuffer &omb = ( player_character.world() != nullptr &&
-                           player_character.world()->overmaps() != nullptr ) ?
-                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const wr = player_character.world();
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     const city_reference cref = omb.closest_city( center );
     if( !cref ) {
         debugmsg( "could not find closest city" );
@@ -189,7 +199,12 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     find_params.cant_see = params.cant_see;
     find_params.existing_only = true;
 
-    overmapbuffer &omb = *g->runtime().overmaps();
+    const ccb::sim::WorldRuntime *const wr = d.world() != nullptr ? d.world() :
+        ( params.mission_pointer != nullptr && params.mission_pointer->world() != nullptr ?
+          params.mission_pointer->world() :
+          ( params.guy != nullptr ? params.guy->world() : nullptr ) );
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
     if( params.overmap_special.has_value() ) {
         const overmap_special_id special_id = static_cast<overmap_special_id>(
                 ( *params.overmap_special ).evaluate( d ) );
@@ -281,7 +296,10 @@ static tripoint_abs_omt get_mission_om_origin( const mission_target_params &para
         if( params.guy ) {
             guy = params.guy;
         } else if( params.mission_pointer ) {
-            guy = g->find_npc( params.mission_pointer->get_npc_id() );
+            const ccb::sim::WorldRuntime *const wr =
+                params.mission_pointer->world() != nullptr ? params.mission_pointer->world() : d.world();
+            guy = wr != nullptr && wr->creatures() != nullptr ?
+                  wr->creatures()->find_npc( params.mission_pointer->get_npc_id() ) : nullptr;
         }
         if( guy ) {
             origin_pos = guy->pos_abs_omt();
@@ -310,7 +328,13 @@ std::optional<tripoint_abs_omt> mission_util::assign_mission_target(
 
         // If we specified a reveal radius, then go ahead and reveal around our found position.
         if( params.reveal_radius ) {
-            g->runtime().overmaps()->reveal( *target_pos, ( *params.reveal_radius ).evaluate( d ) );
+            const ccb::sim::WorldRuntime *const wr = d.world() != nullptr ? d.world() :
+                ( params.mission_pointer != nullptr && params.mission_pointer->world() != nullptr ?
+                  params.mission_pointer->world() :
+                  ( params.guy != nullptr ? params.guy->world() : nullptr ) );
+            if( wr != nullptr && wr->overmaps() != nullptr ) {
+                wr->overmaps()->reveal( *target_pos, ( *params.reveal_radius ).evaluate( d ) );
+            }
         }
 
         // Set the mission target to our found position.
@@ -342,7 +366,13 @@ tripoint_abs_omt mission_util::get_om_terrain_pos( const mission_target_params &
 
     // If we specified a reveal radius, then go ahead and reveal around our found position.
     if( params.reveal_radius ) {
-        g->runtime().overmaps()->reveal( target_pos, ( *params.reveal_radius ).evaluate( d ) );
+        const ccb::sim::WorldRuntime *const wr = d.world() != nullptr ? d.world() :
+            ( params.mission_pointer != nullptr && params.mission_pointer->world() != nullptr ?
+              params.mission_pointer->world() :
+              ( params.guy != nullptr ? params.guy->world() : nullptr ) );
+        if( wr != nullptr && wr->overmaps() != nullptr ) {
+            wr->overmaps()->reveal( target_pos, ( *params.reveal_radius ).evaluate( d ) );
+        }
     }
 
     return target_pos;
@@ -357,7 +387,14 @@ tripoint_abs_omt mission_util::target_om_ter(
     tripoint_abs_omt origin, const std::string &omter, int reveal_rad, mission *miss, bool must_see,
     int target_z )
 {
-    const tripoint_abs_omt place = reveal_om_ter( origin, omter, reveal_rad, must_see, target_z );
+    const ccb::sim::WorldRuntime *const wr = miss != nullptr ? miss->world() : nullptr;
+    cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+    overmapbuffer &omb = *wr->overmaps();
+    origin.z() = target_z;
+    const tripoint_abs_omt place = omb.find_closest( origin, omter, 0, must_see );
+    if( !place.is_invalid() && reveal_rad >= 0 ) {
+        omb.reveal( place, reveal_rad );
+    }
     miss->set_target( place );
     return place;
 }
@@ -365,14 +402,14 @@ tripoint_abs_omt mission_util::target_om_ter(
 tripoint_abs_omt mission_util::target_om_ter_random( const std::string &omter, int reveal_rad,
         mission *miss, bool must_see, int range, tripoint_abs_omt loc )
 {
-    Character &player_character = g->runtime().player();
+    const ccb::sim::WorldRuntime *const wr = miss != nullptr ? miss->world() : nullptr;
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr && wr->overmaps() != nullptr );
+    Character &player_character = wr->player();
     if( loc.is_invalid() ) {
         loc = player_character.pos_abs_omt();
     }
 
-    overmapbuffer &omb = ( player_character.world() != nullptr &&
-                           player_character.world()->overmaps() != nullptr ) ?
-                         *player_character.world()->overmaps() : *g->runtime().overmaps();
+    overmapbuffer &omb = *wr->overmaps();
     auto places = omb.find_all( loc, omter, range, must_see );
     if( places.empty() ) {
         return player_character.pos_abs_omt();
@@ -493,8 +530,16 @@ bool mission_util::set_update_mapgen( const JsonObject &jo,
         const std::string om_terrain = jo.get_string( "om_terrain" );
         auto mission_func = [update_map = std::move( update_map ), om_terrain]( mission * miss,
         Character & who ) {
-            tripoint_abs_omt update_pos3 = mission_util::reveal_om_ter( miss->has_target() ? miss->get_target()
-                : who.pos_abs_omt(), om_terrain, 1, false );
+            const ccb::sim::WorldRuntime *const wr =
+                who.world() != nullptr ? who.world() : ( miss != nullptr ? miss->world() : nullptr );
+            cata_assert( wr != nullptr && wr->overmaps() != nullptr );
+            overmapbuffer &omb = *wr->overmaps();
+            tripoint_abs_omt origin = miss->has_target() ? miss->get_target() : who.pos_abs_omt();
+            origin.z() = 0;
+            const tripoint_abs_omt update_pos3 = omb.find_closest( origin, om_terrain, 0, false );
+            if( !update_pos3.is_invalid() ) {
+                omb.reveal( update_pos3, 1 );
+            }
             update_map( update_pos3, miss );
         };
         funcs.emplace_back( std::move( mission_func ) );
@@ -630,7 +675,10 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
         const character_id assigned_owner = miss->get_assigned_player_id();
         const bool was_active = miss->in_progress();
         const character_action_guard owner( who );
-        npc *beta_npc = g->find_npc( miss->get_npc_id() );
+        const ccb::sim::WorldRuntime *const wr =
+            ( miss != nullptr && miss->world() != nullptr ) ? miss->world() : who.world();
+        npc *beta_npc = wr != nullptr && wr->creatures() != nullptr ?
+                        wr->creatures()->find_npc( miss->get_npc_id() ) : nullptr;
         std::optional<character_action_guard> giver;
         if( beta_npc ) {
             // A giver's death is itself a native mission-failure trigger.
@@ -639,8 +687,8 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
             giver.emplace( *beta_npc, beta_npc->is_dead() );
         }
         const auto live = [&]() {
-            ccb::sim::WorldRuntime *const rt = miss->world() != nullptr ? miss->world() :
-                                               ( who.world() != nullptr ? who.world() : &g->runtime() );
+            const ccb::sim::WorldRuntime *const rt =
+                ( miss != nullptr && miss->world() != nullptr ) ? miss->world() : who.world();
             auto *const missions = rt != nullptr ? rt->missions() : nullptr;
             return owner && ( !giver || *giver ) && ( missions != nullptr &&
                     missions->find( mission_id, true ) == miss ) &&

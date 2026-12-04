@@ -4,6 +4,7 @@
 #include <mp_firearm.h>
 #include <algorithm>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
@@ -59,6 +60,7 @@
 #include "vpart_range.h"
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -140,8 +142,10 @@ void insert_item_activity_actor::remember_owned_locations( const Character &who 
 
 bool insert_item_activity_actor::prepare_owned_turn( Character &who )
 {
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
+    }
+    map &here = who.world()->current_map();
     holster = resolve_item_source( who, here, owned_selection.destination );
     items.clear();
     for( const auto &selected : owned_selection.items ) {
@@ -206,13 +210,13 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
         }
         ret = holster.parents_can_contain_recursive( &it );
         if( !ret.success() ) {
-            if( carrier != nullptr && ( carrier->world() != nullptr ? carrier == &carrier->world()->player() :
-                                        ( g != nullptr && carrier == &g->runtime().player() ) ) ) {
+            if( carrier != nullptr && carrier->world() != nullptr &&
+                carrier == carrier->world()->primary_character() ) {
                 const std::string prompt_msg = string_format(
                                                    _( "The parent container does not have enough space to fit more items.  Would you like to first wield %s to fit more?" ),
                                                    holster->tname() );
                 const std::optional<ccb::protocol::ChoiceAnswer> ans =
-                    ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
+                    ccb::sim::ChoiceSession::consume_active( carrier->world(),
                         ccb::protocol::ChoiceSpec::confirm(
                             "activity::wield_to_fit", prompt_msg ) );
                 if( ans && ans->confirmed && !ans->cancelled &&
@@ -296,15 +300,14 @@ static ret_val<void> try_insert( item_location &holster, drop_location &holstere
     if( !max_parent_charges.success() ) {
         return ret_val<void>::make_failure( max_parent_charges.str() );
     } else if( carrier != nullptr &&
-               ( carrier->world() != nullptr ? carrier == &carrier->world()->player() :
-                 ( g != nullptr && carrier == &g->runtime().player() ) ) &&
+               carrier->world() != nullptr && carrier == carrier->world()->primary_character() &&
                max_parent_charges.value() < holstered_item.second ) {
         // if you cannot fit all items because parent container is too small
         const std::string prompt_msg = string_format(
                                            _( "The parent container does not have enough space to fit more than %i %s.  Would you like to first wield %s to fit more?" ),
                                            max_parent_charges.value(), it.tname( max_parent_charges.value() ), holster->tname() );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( ( g != nullptr ? &g->runtime() : nullptr ),
+            ccb::sim::ChoiceSession::consume_active( carrier->world(),
                 ccb::protocol::ChoiceSpec::confirm(
                     "activity::wield_to_fit_charges", prompt_msg ) );
         if( ans && ans->confirmed && !ans->cancelled &&
@@ -406,8 +409,7 @@ void insert_item_activity_actor::finish( player_activity &act, Character &who )
     }
 
     drop_locations items_remain;
-    if( ( who.world() != nullptr ? &who == &who.world()->player() :
-          ( g != nullptr && &who == &g->runtime().player() ) ) &&
+    if( who.world() != nullptr && &who == who.world()->primary_character() &&
         !server_owned && reopen_menu && !success ) {
         items_remain.insert( items_remain.end(), items.begin(), items.end() );
     }
@@ -422,8 +424,8 @@ void insert_item_activity_actor::finish( player_activity &act, Character &who )
         holster.make_active();
         handler.handle_by( who );
         act.set_to_null();
-        if( !items_remain.empty() ) {
-            g->insert_item( items_remain );
+        if( !items_remain.empty() && who.world() != nullptr ) {
+            ccb::domains::game::insert_item( *who.world(), items_remain );
         }
         return;
     }

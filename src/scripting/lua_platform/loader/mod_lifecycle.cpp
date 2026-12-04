@@ -48,7 +48,6 @@ extern "C" {
 #include "fault.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "gates.h"
 #include "generic_factory.h"
 #include "harvest.h"
@@ -471,7 +470,9 @@ void shutdown()
     flush_bytecode_cache();
     flush_static_fb_cache();
     discard_prepared_mods();
-    unmount_lua_script_hook_registry( g != nullptr ? &g->runtime() : nullptr );
+    const auto active = detail::active_runtime_values();
+    unmount_lua_script_hook_registry(
+        !active.empty() && active.front() ? active.front()->world_runtime : nullptr );
     clear_active_runtimes();
     stash_baseline_states_if_active( s );
     s.active_states.clear();
@@ -513,7 +514,9 @@ void restore_baseline_session_for_tests()
         }
     }
     if( detail::active_runtime_values() != baseline ) {
-        set_active_runtimes( baseline );
+        set_active_runtimes(
+            baseline, !baseline.empty() && baseline.front()
+            ? baseline.front()->world_runtime : nullptr );
     }
 }
 
@@ -616,7 +619,14 @@ bool reload_active_mods( std::string &error )
             replacement.push_back( state.platform );
         }
     }
-    hot_swap_active_runtimes( replacement );
+    ccb::sim::WorldRuntime *reload_world = nullptr;
+    for( const loader_detail::runtime_state &state : s.active_states ) {
+        if( state.platform && state.platform->world_runtime != nullptr ) {
+            reload_world = state.platform->world_runtime;
+            break;
+        }
+    }
+    hot_swap_active_runtimes( replacement, reload_world );
     s.active_states = std::move( s.prepared_states );
     ++s.generation_counter;
     s.prepared_states.clear();
@@ -649,10 +659,7 @@ std::string console_string( const char *text, const std::size_t size )
         }
     }
     result += '"';
-    if( size > 1024 ) {
-        result += " [truncated]";
-    }
-    return result;
+    return size > 1024 ? result + " [truncated]" : result;
 }
 
 std::string console_value( lua_State *lua, const int index, const bool expand_table )
@@ -684,9 +691,7 @@ std::string console_value( lua_State *lua, const int index, const bool expand_ta
             return "<table: insufficient stack space>";
         }
         const int top = lua_gettop( lua );
-        const on_out_of_scope restore_stack( [lua, top]() {
-            lua_settop( lua, top );
-        } );
+        const on_out_of_scope restore_stack( [lua, top]() { lua_settop( lua, top ); } );
         const int table = lua_absindex( lua, index );
         int count = 0;
         std::string result = "{";
@@ -762,37 +767,19 @@ bool execute_console( const std::string &mod_id, const std::string &source,
     }
 }
 
-void on_world_load_started()
+void on_world_load_started() { runtime_world_load_started(); }
+void on_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
+                     const std::function<void()> &finish_native_load )
 {
-    runtime_world_load_started();
+    runtime_world_ready( new_game, world, finish_native_load );
 }
-
-void on_world_ready( bool new_game, const std::function<void()> &finish_native_load )
+void on_world_ready( bool new_game, const std::function<void()> &finish_native_load ) // STEP3-LEGACY-WRAPPER
 {
     runtime_world_ready( new_game, finish_native_load );
 }
-
-void before_save()
-{
-    runtime_before_save();
-}
-
-bool save_persistent_state( std::string &error )
-{
-    return runtime_save( error );
-}
-
-void after_save( bool success, std::string_view error )
-{
-    runtime_after_save( success, error );
-}
-
-void on_turn()
-{
-    runtime_process_tasks();
-}
-
-
+void before_save() { runtime_before_save(); }
+bool save_persistent_state( std::string &error ) { return runtime_save( error ); }
+void after_save( bool success, std::string_view error ) { runtime_after_save( success, error ); }
+void on_turn() { runtime_process_tasks(); }
 } // namespace cata::lua_platform
-
 #endif // CATA_ENABLE_LUA_PLATFORM

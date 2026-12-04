@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "calendar.h"
+#include "cata_assert.h"
 #include "character.h"
 #include "character_attire.h"
 #include "coordinates.h"
@@ -284,9 +285,9 @@ void temp_crafting_inventory::form_from_map( const tripoint_bub_ms &origin, int 
         const Character *pl,
         bool clear_path )
 {
-    map &here = ( pl != nullptr && pl->world() != nullptr &&
-                  pl->world()->active_map_context() != nullptr ) ? pl->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = pl != nullptr ? pl->world() : nullptr;
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
+    map &here = wr->current_map();
     temp_crafting_inventory::form_from_map( &here, origin, range, pl, clear_path );
 }
 
@@ -316,10 +317,11 @@ bool tile_has_sufficient_sunlight( const map &m, const tripoint_bub_ms &p )
     if( !m.is_outside( p ) || p.z() < 0 ) {
         return false;
     }
-    const weather_type_id wtype = current_weather( *( m.world() != nullptr &&
-                                  m.world()->weather() != nullptr ? m.world()->weather() : g->runtime().weather() ), m.get_abs( p ),
-                                  calendar::now( m.world() ) );
-    return incident_sun_irradiance( wtype, calendar::now( m.world() ) ) > irradiance::high;
+    ccb::sim::WorldRuntime *const wr = m.world();
+    cata_assert( wr != nullptr && wr->weather() != nullptr );
+    const weather_type_id wtype = current_weather(
+                                      *wr->weather(), m.get_abs( p ), calendar::now( wr ) );
+    return incident_sun_irradiance( wtype, calendar::now( wr ) ) > irradiance::high;
 }
 
 void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms> pts,
@@ -393,7 +395,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
                         const int count = i.count_by_charges() ? i.charges : 1;
                         update_liq_container_count( i.typeId(), count );
                     }
-                    add_item_loc( item_location( map_cursor( p ), &i ) );
+                    add_item_loc( item_location( map_cursor( m, p ), &i ) );
                 }
             }
         }
@@ -427,7 +429,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
             map_stack liq_contained = m.i_at( p );
             for( item &i : liq_contained ) {
                 if( i.made_of( phase_id::LIQUID ) ) {
-                    add_item_loc( item_location( map_cursor( p ),  &i ) );
+                    add_item_loc( item_location( map_cursor( m, p ), &i ) );
                 }
             }
         }

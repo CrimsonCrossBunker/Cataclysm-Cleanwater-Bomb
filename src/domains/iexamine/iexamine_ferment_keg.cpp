@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -147,12 +148,12 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 
 void submit_vessel_command( Character &who, map &here, const fermentation_vessel::command &command )
 {
-    if( !( &who == &( who.world() != nullptr ? *who.world() : g->runtime() ).player() ) ||
+    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
         !cata_mp::client_fermentation_command( command ) ) {
         fermentation_vessel::execute( who, here, command );
     }
@@ -262,7 +263,7 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
     item_location input;
     std::vector<item_location> liquids;
     for( item &it : here.i_at( pos ) ) {
-        item_location location( map_cursor( observed.target.position ), &it );
+        item_location location( map_cursor( here, observed.target.position ), &it );
         if( !input && fermentation_vessel::accepts( vessel, it ) ) {
             input = location;
         }
@@ -441,9 +442,14 @@ void iexamine::compost_full( Character &who, const tripoint_bub_ms &pos )
     examine_fermentation_vessel( who, pos, true, true );
 }
 
+bool iexamine::has_keg( const map &here, const tripoint_bub_ms &pos )
+{
+    return ::keg::capacity( here, pos ) > 0_ml;
+}
+
 bool iexamine::has_keg( const tripoint_bub_ms &pos )
 {
-    return ::keg::capacity( g->runtime().current_map(), pos ) > 0_ml;
+    return has_keg( g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
 }
 
 void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
@@ -460,7 +466,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
     };
     const auto submit = [&]() {
         if( still_there() &&
-            ( !( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() ) ||
+            ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
               !cata_mp::client_keg_command( choice ) ) ) {
             ::keg::execute( you, here, choice, false );
         }
@@ -470,10 +476,10 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
     for( item &entry : here.i_at( examp ) ) {
         if( entry.made_of_from_type( phase_id::LIQUID ) ) {
             if( entry.charges > 0 ) {
-                batches.emplace_back( map_cursor( choice.target.position ), &entry );
+                batches.emplace_back( map_cursor( here, choice.target.position ), &entry );
             }
         } else if( !stray ) {
-            stray = item_location( map_cursor( choice.target.position ), &entry );
+            stray = item_location( map_cursor( here, choice.target.position ), &entry );
         }
     }
     item_location batch;
@@ -546,7 +552,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             if( !batch ) {
                 break;
             }
-            if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+            if( you.world() != nullptr && &you == &you.world()->player() &&
                 cata_mp::is_client_mode() ) {
                 const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
                 if( !ccb::domains::character::will_eat( you, *batch, true ).success() ) {
@@ -572,9 +578,8 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
     }
 }
 
-bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent )
+bool iexamine::pour_into_keg( map &here, const tripoint_bub_ms &pos, item &liquid, bool silent )
 {
-    map &here = g->runtime().current_map();
     const std::string liquid_name = silent ? std::string() : liquid.tname();
     if( !::keg::pour( here, pos, liquid ) ) {
         return false;
@@ -584,4 +589,9 @@ bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool sil
                                   here.name( pos ) );
     }
     return true;
+}
+
+bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent )
+{
+    return pour_into_keg( g->runtime().current_map(), pos, liquid, silent ); // WAVE2-CROSS-SHARD
 }

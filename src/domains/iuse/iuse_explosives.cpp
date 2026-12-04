@@ -23,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -143,6 +144,7 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -159,7 +161,7 @@ map &target_map( const Character *who )
     if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
         return who->world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iuse character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -178,15 +180,21 @@ using namespace ccb::internal::iuse_split;
 
 std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
     map &here = target_map( p );
-    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::sim::WorldRuntime *const world = here.world();
+    if( world->creatures() == nullptr || world->player_view() == nullptr ) {
+        throw std::logic_error( "iuse::extinguisher requires WorldRuntime creatures and player_view" );
+    }
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+        here.world(),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::extinguisher", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
@@ -196,7 +204,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "You aim your %s and activate it, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -206,21 +214,18 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     here.add_field( dest, fd_extinguisher, 3, 10_turns );
 
     // Also spray monsters in that tile.
-    if( monster *const mon_ptr = ( *( p->world() != nullptr &&
-                                      p->world()->creatures() != nullptr ? p->world()->creatures() :
-                                      g->runtime().creatures() ) ).creature_at<monster>( dest, true ) ) {
+    if( monster *const mon_ptr = world->creatures()->creature_at<monster>( dest, true ) ) {
         monster &critter = *mon_ptr;
         critter.mod_moves( -to_moves<int>( 2_seconds ) );
         bool blind = false;
-        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  2 ) &&
+        if( ccb::sim::random::chance( world, 2 ) &&
             critter.has_flag( mon_flag_SEES ) ) {
             blind = true;
-            critter.add_effect( effect_blind, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
-                                1_minutes, 2_minutes ) );
+            critter.add_effect( effect_blind, ccb::sim::random::range( world, 1_minutes, 2_minutes ) );
         }
         viewer &player_view = ( critter.world() != nullptr &&
                                 critter.world()->player_view() != nullptr ) ? *critter.world()->player_view() :
-                              *g->runtime().player_view();
+                              *world->player_view();
         if( player_view.sees( here, critter ) ) {
             p->add_msg_if_player( _( "The %s is sprayed!" ), critter.name() );
             if( blind ) {
@@ -232,7 +237,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
                 p->add_msg_if_player( _( "The %s is frozen!" ), critter.name() );
             }
             critter.apply_damage( p, bodypart_id( "torso" ),
-                                  ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  20, 60 ) );
+                                  ccb::sim::random::range( world, 20, 60 ) );
             critter.set_speed_base( critter.get_speed_base() / 2 );
         }
     }
@@ -243,9 +248,9 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
         dest.x() += ( dest.x() - p_pos.x() );
         dest.y() += ( dest.y() - p_pos.y() );
 
-        ccb::domains::maps::mod_field_intensity( here,  dest, fd_fire,
-                std::min( 0 - ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0,
-                          1 ) + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  0, 1 ), 0 ) );
+        ccb::domains::maps::mod_field_intensity( here, dest, fd_fire,
+                std::min( 0 - ccb::sim::random::range( world, 0,
+                          1 ) + ccb::sim::random::range( world, 0, 1 ), 0 ) );
     }
 
     return 1;
@@ -253,15 +258,21 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
     map &here = target_map( p );
-    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::sim::WorldRuntime *const world = here.world();
+    if( world->creatures() == nullptr || world->player_view() == nullptr ) {
+        throw std::logic_error( "iuse::mace requires WorldRuntime creatures and player_view" );
+    }
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+        here.world(),
         ccb::protocol::ChoiceSpec::target_coord( "iuse::mace", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
@@ -271,7 +282,7 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "You try to use your %s, but nothing happens." ), it->tname() );
         return std::nullopt;
     }
@@ -279,17 +290,14 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     here.add_field( dest, fd_tear_gas, 2, 3_turns );
 
     // Also spray monsters in that tile.
-    if( monster *const mon_ptr = ( *( p->world() != nullptr &&
-                                      p->world()->creatures() != nullptr ? p->world()->creatures() :
-                                      g->runtime().creatures() ) ).creature_at<monster>( dest, true ) ) {
+    if( monster *const mon_ptr = world->creatures()->creature_at<monster>( dest, true ) ) {
         monster &critter = *mon_ptr;
         critter.mod_moves( -to_moves<int>( 2_seconds ) );
         bool blind = false;
-        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  2 ) &&
+        if( ccb::sim::random::chance( world, 2 ) &&
             critter.has_flag( mon_flag_SEES ) ) {
             blind = true;
-            critter.add_effect( effect_blind, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
-                                1_minutes, 2_minutes ) );
+            critter.add_effect( effect_blind, ccb::sim::random::range( world, 1_minutes, 2_minutes ) );
         }
         // even if it's not blinded getting maced hurts a lot and stuns it
         if( !critter.has_flag( mon_flag_NO_BREATHE ) ) {
@@ -298,7 +306,7 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
         }
         viewer &player_view = ( critter.world() != nullptr &&
                                 critter.world()->player_view() != nullptr ) ? *critter.world()->player_view() :
-                              *g->runtime().player_view();
+                              *world->player_view();
         if( player_view.sees( here, critter ) ) {
             p->add_msg_if_player( _( "The %s is sprayed!" ), critter.name() );
             if( blind ) {
@@ -331,7 +339,14 @@ std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::can_goo requires WorldRuntime creatures" );
+    }
 
     it->convert( itype_canister_empty );
     int tries = 0;
@@ -340,31 +355,29 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
     goop.z() = p_pos.z();
 
     do {
-        goop.x() = p_pos.x() + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 );
-        goop.y() = p_pos.y() + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 );
+        goop.x() = p_pos.x() + ccb::sim::random::range( world, -2, 2 );
+        goop.y() = p_pos.y() + ccb::sim::random::range( world, -2, 2 );
         tries++;
     } while( here.impassable( goop ) && tries < 10 );
     if( tries == 10 ) {
         return std::nullopt;
     }
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
+    creature_tracker &creatures = *world->creatures();
     if( monster *const mon_ptr = creatures.creature_at<monster>( goop ) ) {
         monster &critter = *mon_ptr;
         add_msg_if_player_sees( goop, _( "Black goo emerges from the canister and envelopes the %s!" ),
                                 critter.name() );
         critter.poly( mon_blob );
 
-        critter.set_speed_base( critter.get_speed_base() - ccb::sim::random::range( (
-                                    p != nullptr ? p->world() : nullptr ),  5, 25 ) );
+        critter.set_speed_base( critter.get_speed_base() - ccb::sim::random::range( world, 5, 25 ) );
         critter.set_hp( critter.get_speed() );
     } else {
         add_msg_if_player_sees( goop, _( "Living black goo emerges from the canister!" ) );
-        if( monster *const goo = g->place_critter_at( mon_blob, goop ) ) {
+        if( monster *const goo = ccb::domains::game::place_critter_at( *world, mon_blob, goop ) ) {
             goo->friendly = -1;
         }
     }
-    if( ccb::sim::random::ratio( ( p != nullptr ? p->world() : nullptr ),  3.0, 4.0 ) ) {
+    if( ccb::sim::random::ratio( world, 3.0, 4.0 ) ) {
         tries = 0;
         bool found = false;
         do {
@@ -384,19 +397,58 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
     return 1;
 }
 
+namespace
+{
+void apply_granade_stats( Character &who, const ccb::sim::WorldRuntime *const world,
+                          const bool buff, const bool adjust_hp )
+{
+    /** @EFFECT_STR_MAX,@EFFECT_DEX_MAX,@EFFECT_INT_MAX,@EFFECT_PER_MAX scale granade stat shift. */
+    const auto shift_stat = [world, buff]( const int cur ) {
+        const int delta = ccb::sim::random::range( world, 0, cur / 2 );
+        return buff ? std::max( cur, std::min( 15, cur + delta ) ) : cur - delta;
+    };
+    who.set_str_base( shift_stat( who.get_str_base() ) );
+    who.set_dex_base( shift_stat( who.get_dex_base() ) );
+    who.set_int_base( shift_stat( who.get_int_base() ) );
+    who.set_per_base( shift_stat( who.get_per_base() ) );
+    if( !adjust_hp ) {
+        return;
+    }
+    ccb::domains::character::recalc_hp( who );
+    for( const bodypart_id &bp : who.get_all_body_parts( get_body_part_flags::only_main ) ) {
+        const int hp_cur = who.get_part_hp_cur( bp );
+        if( buff ) {
+            who.set_part_hp_cur( bp, hp_cur * rng_float( world, 1, 1.2 ) );
+            const int hp_max = who.get_part_hp_max( bp );
+            if( who.get_part_hp_cur( bp ) > hp_max ) {
+                who.set_part_hp_cur( bp, hp_max );
+            }
+        } else if( hp_cur > 0 ) {
+            who.set_part_hp_cur( bp, ccb::sim::random::range( world, 1, hp_cur ) );
+        }
+    }
+}
+} // namespace
+
 std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub_ms &pos )
 {
     if( pos.x() == -999 || pos.y() == -999 ) {
         return std::nullopt;
     }
 
-    map &here = target_map( p );
-    creature_tracker &creatures = ( *( p->world() != nullptr &&
-                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
+    ccb::sim::WorldRuntime *const rt = ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+    if( rt == nullptr || rt->active_map_context() == nullptr || rt->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::granade_act requires bound WorldRuntime context" );
+    }
+    const ccb::sim::WorldRuntime *const world = rt;
+    map &here = rt->current_map();
+    creature_tracker &creatures = *rt->creatures();
 
     int explosion_radius = 3;
-    int effect_roll = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  1, 4 );
-    avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    int effect_roll = ccb::sim::random::range( world, 1, 4 );
+    avatar &player_character = rt->u();
     switch( effect_roll ) {
         case 1:
             sounds::sound( pos, 100, sounds::sound_t::electronic_speech, _( "BUGFIXES!" ),
@@ -417,60 +469,12 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
             for( const tripoint_bub_ms &dest : here.points_in_radius( pos, explosion_radius ) ) {
                 if( monster *const mon_ptr = creatures.creature_at<monster>( dest ) ) {
                     monster &critter = *mon_ptr;
-                    critter.set_speed_base(
-                        critter.get_speed_base() * rng_float( player_character.world(),  1.1, 2.0 ) );
-                    critter.set_hp( critter.get_hp() * rng_float( player_character.world(),  1.1, 2.0 ) );
+                    critter.set_speed_base( critter.get_speed_base() * rng_float( world, 1.1, 2.0 ) );
+                    critter.set_hp( critter.get_hp() * rng_float( world, 1.1, 2.0 ) );
                 } else if( npc *const person = creatures.creature_at<npc>( dest ) ) {
-                    int modified_stat = 0;
-                    /** @EFFECT_STR_MAX increases possible granade str buff for NPCs */
-                    modified_stat = person->get_str_base() + ccb::sim::random::range( player_character.world(),  0,
-                                    person->get_str_base() / 2 );
-                    person->set_str_base( std::max( person->get_str_base(), std::min( 15, modified_stat ) ) );
-                    /** @EFFECT_DEX_MAX increases possible granade dex buff for NPCs */
-                    modified_stat = person->get_dex_base() + ccb::sim::random::range( player_character.world(),  0,
-                                    person->get_dex_base() / 2 );
-                    person->set_dex_base( std::max( person->get_dex_base(), std::min( 15, modified_stat ) ) );
-                    /** @EFFECT_INT_MAX increases possible granade int buff for NPCs */
-                    modified_stat = person->get_int_base() + ccb::sim::random::range( player_character.world(),  0,
-                                    person->get_int_base() / 2 );
-                    person->set_int_base( std::max( person->get_int_base(), std::min( 15, modified_stat ) ) );
-                    /** @EFFECT_PER_MAX increases possible granade per buff for NPCs */
-                    modified_stat = person->get_per_base() + ccb::sim::random::range( player_character.world(),  0,
-                                    person->get_per_base() / 2 );
-                    person->set_per_base( std::max( person->get_per_base(), std::min( 15, modified_stat ) ) );
+                    apply_granade_stats( *person, world, true, false );
                 } else if( player_character.pos_bub() == dest ) {
-                    int modified_stat = 0;
-                    /** @EFFECT_STR_MAX increases possible granade str buff */
-                    modified_stat = player_character.get_str_base() + ccb::sim::random::range( player_character.world(),
-                                    0, player_character.get_str_base() / 2 );
-                    player_character.set_str_base( std::max( player_character.get_str_base(),
-                            std::min( 15, modified_stat ) ) );
-                    /** @EFFECT_DEX_MAX increases possible granade dex buff */
-                    modified_stat = player_character.get_dex_base() + ccb::sim::random::range( player_character.world(),
-                                    0, player_character.get_dex_base() / 2 );
-                    player_character.set_dex_base( std::max( player_character.get_dex_base(),
-                            std::min( 15, modified_stat ) ) );
-                    /** @EFFECT_INT_MAX increases possible granade int buff */
-                    modified_stat = player_character.get_int_base() + ccb::sim::random::range( player_character.world(),
-                                    0, player_character.get_int_base() / 2 );
-                    player_character.set_int_base( std::max( player_character.get_int_base(),
-                            std::min( 15, modified_stat ) ) );
-                    /** @EFFECT_PER_MAX increases possible granade per buff */
-                    modified_stat = player_character.get_per_base() + ccb::sim::random::range( player_character.world(),
-                                    0, player_character.get_per_base() / 2 );
-                    player_character.set_per_base( std::max( player_character.get_per_base(),
-                            std::min( 15, modified_stat ) ) );
-                    ccb::domains::character::recalc_hp( player_character );
-                    for( const bodypart_id &bp : player_character.get_all_body_parts(
-                             get_body_part_flags::only_main ) ) {
-                        player_character.set_part_hp_cur( bp,
-                                                          player_character.get_part_hp_cur( bp ) * rng_float( player_character.world(),  1,
-                                                                  1.2 ) );
-                        const int hp_max = player_character.get_part_hp_max( bp );
-                        if( player_character.get_part_hp_cur( bp ) > hp_max ) {
-                            player_character.set_part_hp_cur( bp, hp_max );
-                        }
-                    }
+                    apply_granade_stats( player_character, world, true, true );
                 }
             }
             break;
@@ -482,44 +486,12 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
             for( const tripoint_bub_ms &dest : here.points_in_radius( pos, explosion_radius ) ) {
                 if( monster *const mon_ptr = creatures.creature_at<monster>( dest ) ) {
                     monster &critter = *mon_ptr;
-                    critter.set_speed_base(
-                        ccb::sim::random::range( player_character.world(),  0, critter.get_speed_base() ) );
-                    critter.set_hp( ccb::sim::random::range( player_character.world(),  1, critter.get_hp() ) );
+                    critter.set_speed_base( ccb::sim::random::range( world, 0, critter.get_speed_base() ) );
+                    critter.set_hp( ccb::sim::random::range( world, 1, critter.get_hp() ) );
                 } else if( npc *const person = creatures.creature_at<npc>( dest ) ) {
-                    /** @EFFECT_STR_MAX increases possible granade str debuff for NPCs (NEGATIVE) */
-                    person->set_str_base( person->get_str_base() - ccb::sim::random::range( player_character.world(),
-                                          0, person->get_str_base() / 2 ) );
-                    /** @EFFECT_DEX_MAX increases possible granade dex debuff for NPCs (NEGATIVE) */
-                    person->set_dex_base( person->get_dex_base() - ccb::sim::random::range( player_character.world(),
-                                          0, person->get_dex_base() / 2 ) );
-                    /** @EFFECT_INT_MAX increases possible granade int debuff for NPCs (NEGATIVE) */
-                    person->set_int_base( person->get_int_base() - ccb::sim::random::range( player_character.world(),
-                                          0, person->get_int_base() / 2 ) );
-                    /** @EFFECT_PER_MAX increases possible granade per debuff for NPCs (NEGATIVE) */
-                    person->set_per_base( person->get_per_base() - ccb::sim::random::range( player_character.world(),
-                                          0, person->get_per_base() / 2 ) );
+                    apply_granade_stats( *person, world, false, false );
                 } else if( player_character.pos_bub() == dest ) {
-                    /** @EFFECT_STR_MAX increases possible granade str debuff (NEGATIVE) */
-                    player_character.set_str_base( player_character.get_str_base()
-                                                   - ccb::sim::random::range( player_character.world(),  0, player_character.get_str_base() / 2 ) );
-                    /** @EFFECT_DEX_MAX increases possible granade dex debuff (NEGATIVE) */
-                    player_character.set_dex_base( player_character.get_dex_base()
-                                                   - ccb::sim::random::range( player_character.world(),  0, player_character.get_dex_base() / 2 ) );
-                    /** @EFFECT_INT_MAX increases possible granade int debuff (NEGATIVE) */
-                    player_character.set_int_base( player_character.get_int_base()
-                                                   - ccb::sim::random::range( player_character.world(),  0, player_character.get_int_base() / 2 ) );
-                    /** @EFFECT_PER_MAX increases possible granade per debuff (NEGATIVE) */
-                    player_character.set_per_base( player_character.get_per_base()
-                                                   - ccb::sim::random::range( player_character.world(),  0, player_character.get_per_base() / 2 ) );
-                    ccb::domains::character::recalc_hp( player_character );
-                    for( const bodypart_id &bp : player_character.get_all_body_parts(
-                             get_body_part_flags::only_main ) ) {
-                        const int hp_cur = player_character.get_part_hp_cur( bp );
-                        if( hp_cur > 0 ) {
-                            player_character.set_part_hp_cur( bp, ccb::sim::random::range( player_character.world(),  1,
-                                                              hp_cur ) );
-                        }
-                    }
+                    apply_granade_stats( player_character, world, false, true );
                 }
             }
             break;
@@ -550,7 +522,8 @@ std::optional<int> iuse::acidbomb_act( Character *p, item *it, const tripoint_bu
 {
     if( !p ) {
         it->charges = -1;
-        map &here = target_map( p );
+        // Ground-tick items have no WorldRuntime* back-pointer yet.
+        map &here = g->runtime().current_map(); // WAVE2-ITEM-WORLD
         for( const tripoint_bub_ms &tmp : here.points_in_radius( pos, 1 ) ) {
             here.add_field( tmp, fd_acid, 3 );
         }
@@ -565,15 +538,21 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_b
         return std::nullopt;
     }
 
-    map &here = target_map( p );
-    int num_flames = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  3, 5 );
+    ccb::sim::WorldRuntime *const rt = ( p != nullptr && p->world() != nullptr )
+        ? p->world()
+        : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-ITEM-WORLD
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        throw std::logic_error( "iuse::grenade_inc_act requires bound WorldRuntime context" );
+    }
+    const ccb::sim::WorldRuntime *const world = rt;
+    map &here = rt->current_map();
+    int num_flames = ccb::sim::random::range( world, 3, 5 );
     for( int current_flame = 0; current_flame < num_flames; current_flame++ ) {
-        tripoint_bub_ms dest( pos + point( ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
-                                           -5, 5 ), ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -5, 5 ) ) );
+        tripoint_bub_ms dest( pos + point( ccb::sim::random::range( world, -5, 5 ),
+                                           ccb::sim::random::range( world, -5, 5 ) ) );
         std::vector<tripoint_bub_ms> flames = line_to( pos, dest, 0, 0 );
         for( tripoint_bub_ms &flame : flames ) {
-            here.add_field( flame, fd_fire, ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
-                            0, 2 ) );
+            here.add_field( flame, fd_fire, ccb::sim::random::range( world, 0, 2 ) );
         }
     }
     explosion_handler::explosion( p, pos, 8, 0.8, true );
@@ -581,9 +560,9 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_b
         here.add_field( dest, fd_incendiary, 3 );
     }
 
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    avatar &player = rt->u();
     if( ccb::domains::character::has_unfulfilled_pyromania( player ) ) {
-        ccb::domains::character::fulfill_pyromania_sees( player,  here, pos, _( "Fire…  Good…" ), false );
+        ccb::domains::character::fulfill_pyromania_sees( player, here, pos, _( "Fire…  Good…" ), false );
     }
     return 0;
 }
@@ -616,7 +595,11 @@ std::optional<int> iuse::firecracker_pack_act( Character *p, item *it, const tri
 
 std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    ccb::sim::WorldRuntime *const world = p->world();
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( _( "You try to set the timer of the %s, but the screen remains blank." ),
                               it->tname() );
         return std::nullopt;
@@ -624,29 +607,33 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
 
     int time = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const ccb::protocol::ChoiceAnswer *const timer_ans = ccb::sim::ChoiceSession::query_active( (
-            p != nullptr &&
-            p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *const timer_ans = ccb::sim::ChoiceSession::query_active(
+        world,
         ccb::protocol::ChoiceSpec::integer_input( "iuse::mininuke_timer", prompt_msg ) );
     if( !timer_ans || timer_ans->cancelled || !timer_ans->int_value || *timer_ans->int_value <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
+    if( world == nullptr || world->events() == nullptr ) {
+        throw std::logic_error( "iuse::mininuke requires bound WorldRuntime events" );
+    }
     time = *timer_ans->int_value;
     p->add_msg_if_player( _( "You set the timer to %s." ),
                           to_string( time_duration::from_turns( time ) ) );
-    ( *( p->world() != nullptr &&
-         p->world()->events() != nullptr ? p->world()->events() :
-         g->runtime().events() ) ).send<event_type::activates_mininuke>( p->getID() );
+    world->events()->send<event_type::activates_mininuke>( p->getID() );
     it->convert( itype_mininuke_act, p );
-    it->countdown_point = calendar::now( p->world() ) + time_duration::from_seconds( time );
+    it->countdown_point = calendar::now( world ) + time_duration::from_seconds( time );
     it->active = true;
     return 1;
 }
 
 std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     map &here = target_map( p );
+    const ccb::sim::WorldRuntime *const world = here.world();
     const tripoint_bub_ms pos = p->pos_bub( here );
 
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
@@ -655,8 +642,8 @@ std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms &
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    tripoint_bub_ms t( pos.x() + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2,
-                       2 ), pos.y() + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  -2, 2 ),
+    tripoint_bub_ms t( pos.x() + ccb::sim::random::range( world, -2, 2 ),
+                       pos.y() + ccb::sim::random::range( world, -2, 2 ),
                        pos.z() );
     here.trap_set( t, tr_portal );
     return 1;
@@ -664,37 +651,42 @@ std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &pos )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
         return std::nullopt;
     }
+    map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
+    if( world->creatures() == nullptr ) {
+        throw std::logic_error( "iuse::tazer requires WorldRuntime creatures" );
+    }
 
     tripoint_bub_ms pnt = pos;
-    if( pos == p->pos_bub() ) {
-        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    if( pos == p->pos_bub( here ) ) {
+        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::target_coord( "iuse::tazer_target", _( "Shock where?" ) ) );
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
-        pnt = target_map( p ).get_bub( tripoint_abs_ms(
+        pnt = here.get_bub( tripoint_abs_ms(
             pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     }
 
-    if( pnt == p->pos_bub() ) {
+    if( pnt == p->pos_bub( here ) ) {
         p->add_msg_if_player( m_info, _( "Umm.  No." ) );
         return std::nullopt;
     }
 
-    Creature *target = ( *( p->world() != nullptr &&
-                            p->world()->creatures() != nullptr ? p->world()->creatures() :
-                            g->runtime().creatures() ) ).creature_at( pnt, true );
+    Creature *target = world->creatures()->creature_at( pnt, true );
     if( target == nullptr ) {
         p->add_msg_if_player( _( "There's nothing to zap there!" ) );
         return std::nullopt;
     }
 
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "You try to activate your %s, but nothing happens." ),
                               it->tname() );
         return std::nullopt;
@@ -704,9 +696,8 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
         target->attitude_perceived_by( *p ) != Creature::Attitude::HOSTILE ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
             target->disp_name() );
-        const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active( (
-                p != nullptr &&
-                p->world() != nullptr ? p->world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+        const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active(
+            world,
             ccb::protocol::ChoiceSpec::confirm( "iuse::tazer_friendly", prompt_msg ) );
         if( !shock_ans || shock_ans->cancelled || !shock_ans->confirmed ) {
             return std::nullopt;
@@ -729,7 +720,6 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
                                   target->disp_name() );
     } else {
         // Stun duration scales harshly inversely with big creatures
-        const ccb::sim::WorldRuntime *const world = p != nullptr ? p->world() : nullptr;
         if( target->get_size() == creature_size::tiny ) {
             target->mod_moves( -to_moves<int>( 1_seconds ) * rng_float( world, 1.5, 2.5 ) );
         } else if( target->get_size() == creature_size::small ) {
@@ -754,6 +744,11 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
 
 std::optional<int> iuse::vortex( Character *p, item *it, const tripoint_bub_ms & )
 {
+    if( p == nullptr ) {
+        return std::nullopt;
+    }
+    map &here = target_map( p );
+    ccb::sim::WorldRuntime *const world = here.world();
     std::vector<point_rel_ms> spawn;
     spawn.reserve( 28 );
     for( int i = -3; i <= 3; i++ ) {
@@ -764,9 +759,9 @@ std::optional<int> iuse::vortex( Character *p, item *it, const tripoint_bub_ms &
     }
 
     while( !spawn.empty() ) {
-        const tripoint_rel_ms offset( random_entry_removed( ( p != nullptr ? p->world() : nullptr ),
-                                      spawn ), 0 );
-        monster *const mon = g->place_critter_at( mon_vortex, p->pos_bub() + offset );
+        const tripoint_rel_ms offset( random_entry_removed( world, spawn ), 0 );
+        monster *const mon = ccb::domains::game::place_critter_at(
+            *world, mon_vortex, p->pos_bub( here ) + offset );
         if( !mon ) {
             continue;
         }
@@ -785,10 +780,11 @@ std::optional<int> iuse::vortex( Character *p, item *it, const tripoint_bub_ms &
 std::optional<int> iuse::call_of_tindalos( Character *p, item *, const tripoint_bub_ms & )
 {
     map &here = target_map( p );
+    const ccb::sim::WorldRuntime *const world = here.world();
     for( const tripoint_bub_ms &dest : here.points_in_radius( p->pos_bub(), 12 ) ) {
         if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
             here.add_field( dest, fd_tindalos_rift, 3 );
-            ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_info,
+            ccb::sim::messages::push( world, m_info,
                                       _( "You hear a low-pitched echoing howl." ) );
         }
     }

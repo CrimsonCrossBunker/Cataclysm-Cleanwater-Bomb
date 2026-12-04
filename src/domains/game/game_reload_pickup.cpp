@@ -301,7 +301,7 @@ void game::reload( item_location &loc, bool prompt, bool empty )
         if( !avatar_action::check_stealing( sim_world().u, *loc.get_item() ) ) {
             return;
         }
-        if( !cata_mp::is_client_mode() ) {
+        if( !cata_mp::is_client_mode( multiplayer_session() ) ) {
             loc = loc.obtain( sim_world().u );
         }
         if( !loc ) {
@@ -317,9 +317,9 @@ void game::reload( item_location &loc, bool prompt, bool empty )
 
     item::reload_option opt = favorite_ammo_or_select( sim_world().u, loc, empty, prompt );
 
-    if( cata_mp::is_client_mode() ) {
+    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
         if( opt && ( !ccb::domains::items::is_frozen_liquid( *(opt.ammo) ) || query_crush_frozen_liquid( sim_world().u, opt.ammo ) ) ) {
-            cata_mp::client_start_reload( selected, opt.target, opt.ammo, opt.qty(),
+            cata_mp::client_start_reload( runtime(), selected, opt.target, opt.ammo, opt.qty(),
                                           opt.pocket_index, external, true );
         }
         return;

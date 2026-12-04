@@ -46,6 +46,7 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/game/world_ops.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -161,7 +162,9 @@ static const zone_type_id zone_type_VEHICLE_PATROL( "VEHICLE_PATROL" );
 
 void handbrake( map &here )
 {
-    brake_vehicle( ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ), here );
+    if( here.world() != nullptr ) {
+        brake_vehicle( here.world()->player(), here );
+    }
 }
 
 namespace
@@ -169,8 +172,11 @@ namespace
 void run_electronics_menu( map &here, vehicle &target, const std::string &submenu,
                            const item_location *remote_source = nullptr )
 {
-    Character &who = ( target.world() != nullptr ? target.world()->player() :
-                       ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = target.world() != nullptr ? target.world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &who = wr->player();
     const character_action_guard lifetime( who );
     const int64_t id = target.uid().get_value();
     while( lifetime ) {
@@ -203,8 +209,11 @@ void submit_electronic_switch( map &here, int64_t vehicle_id,
     if( !target ) {
         return;
     }
-    Character &who = ( target->world() != nullptr ? target->world()->player() :
-                       ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = target->world() != nullptr ? target->world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &who = wr->player();
     const auto position = vehicle_electronics_position( who, here, *target, remote_source );
     if( !position ) {
         return;
@@ -227,11 +236,13 @@ void ccb::domains::vehicles::interaction::control_doors( vehicle &veh_self,  map
 
 void ccb::domains::vehicles::interaction::build_electronics_menu( vehicle &veh_self,  map &here, veh_menu &menu )
 {
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
     const int64_t id = veh_self.uid().get_value();
     for( const vehicle_electronics_option &option :
-         vehicle_electronics_options( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                        ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                                      here, veh_self ) ) {
+         vehicle_electronics_options( wr->player(), here, veh_self ) ) {
         menu.add( option.label )
             .enable( option.enabled )
             .hotkey( option.hotkey )
@@ -256,7 +267,11 @@ void ccb::domains::vehicles::interaction::build_electronics_menu( vehicle &veh_s
             menu.add( _( "Play arcade machine" ) )
                 .hotkey( "ARCADE" )
                 .enable( !!arc_itm )
-                .on_submit( [&here, arc_itm] { iuse::portable_game( &( here.world() != nullptr ? here.world()->u() : g->runtime().u() ), arc_itm, tripoint_bub_ms::zero ); } );
+                .on_submit( [&here, arc_itm] {
+                    if( here.world() != nullptr ) {
+                        iuse::portable_game( &here.world()->u(), arc_itm, tripoint_bub_ms::zero );
+                    }
+                } );
             break;
         }
     }
@@ -269,8 +284,11 @@ void ccb::domains::vehicles::interaction::control_reactors( vehicle &veh_self,  
 
 void ccb::domains::vehicles::interaction::control_engines( vehicle &veh_self,  map &here )
 {
-    Character &who = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                       ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &who = wr->player();
     const auto selection = query_vehicle_engines( who, here, veh_self, who.pos_abs() );
     if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
         execute_vehicle_control( who, here, *selection );
@@ -279,8 +297,11 @@ void ccb::domains::vehicles::interaction::control_engines( vehicle &veh_self,  m
 
 void ccb::domains::vehicles::collision::smash_security_system( vehicle &veh_self,  map &here )
 {
-    Character &who = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                       ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &who = wr->player();
     const auto selection = query_vehicle_control( who, here, veh_self, who.pos_abs(), "smash_alarm" );
     if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
         execute_vehicle_control( who, here, *selection );
@@ -289,8 +310,11 @@ void ccb::domains::vehicles::collision::smash_security_system( vehicle &veh_self
 
 void ccb::domains::vehicles::autopilot::toggle_autopilot( vehicle &veh_self,  map &here )
 {
-    Character &who = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                       ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &who = wr->player();
     const auto selection = query_vehicle_autopilot( who, here, veh_self, who.pos_abs() );
     if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
         execute_vehicle_control( who, here, *selection );
@@ -299,8 +323,10 @@ void ccb::domains::vehicles::autopilot::toggle_autopilot( vehicle &veh_self,  ma
 
 void vehicle::toggle_tracking()
 {
-    overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                         *world()->overmaps() : *g->runtime().overmaps();
+    if( world() == nullptr || world()->overmaps() == nullptr ) {
+        return;
+    }
+    overmapbuffer &omb = *world()->overmaps();
     if( tracking_on ) {
         omb.remove_vehicle( this );
         tracking_on = false;
@@ -352,9 +378,12 @@ double ccb::domains::vehicles::fuel::engine_cold_factor( const vehicle &veh_self
         return 0.0;
     }
 
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( wr == nullptr || wr->weather() == nullptr ) {
+        return 0.0;
+    }
     const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-    double eff_temp = units::to_fahrenheit( ( *( veh_self.world() != nullptr ? *veh_self.world() :
-        g->runtime() ).weather() ).get_temperature( pos ) );
+    double eff_temp = units::to_fahrenheit( wr->weather()->get_temperature( pos ) );
     if( !vp.has_fault_flag( "BAD_COLD_START" ) ) {
         eff_temp = std::min( eff_temp, 20.0 );
     }
@@ -404,9 +433,8 @@ bool ccb::domains::vehicles::fuel::auto_select_fuel( vehicle &veh_self,  map &he
 
 bool vehicle::start_engine( map &here, vehicle_part &vp )
 {
-    return start_engine( here, vp,
-                         ( world() != nullptr ? world()->player() :
-                           ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ) );
+    ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() : here.world();
+    return wr != nullptr && start_engine( here, vp, wr->player() );
 }
 
 bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_character )
@@ -671,8 +699,10 @@ void ccb::domains::vehicles::interaction::honk_horn( const vehicle &veh_self,  m
 
 void ccb::domains::vehicles::interaction::reload_seeds( vehicle &/*veh_self*/,  map *here, const tripoint_bub_ms &pos )
 {
-    Character &player_character = ( here != nullptr && here->world() != nullptr ?
-                                    here->world()->player() : g->runtime().player() );
+    if( here == nullptr || here->world() == nullptr ) {
+        return;
+    }
+    Character &player_character = here->world()->player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed );
 
@@ -732,8 +762,11 @@ void ccb::domains::vehicles::interaction::beeper_sound( const vehicle &veh_self,
 
 void ccb::domains::vehicles::interaction::play_music( const vehicle &veh_self,  map &here )
 {
-    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                    ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &player_character = wr->player();
     for( const vpart_reference &vp : veh_self.get_enabled_parts( "STEREO" ) ) {
         // TODO: Make play_music map aware.
         iuse::play_music( &player_character, vp.pos_bub( here ), 15, 30 );
@@ -906,10 +939,11 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         const tripoint_bub_ms position = here.get_bub( tool.position );
         const vpart_info &info = veh_self.part( index ).info();
         // Retain the native mechanical yield draws, including empty tiles.
+        const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
         int plant_count = std::max( 1, static_cast<int>( ccb::sim::random::range( here.world(),  1,
                                     info.bonus ) *
-                                    options_manager::get_option<float>( veh_self.world() != nullptr ? veh_self.world()->options() :
-                                            ( g != nullptr ? g->runtime().options() : nullptr ),  "CROP_HARVEST_MULTIPLIER" ) ) );
+                                    options_manager::get_option<float>( wr != nullptr ? wr->options() :
+                                            nullptr, "CROP_HARVEST_MULTIPLIER" ) ) );
         int seed_count = ccb::sim::random::range( here.world(),  1, 3 );
         const units::volume max_pickup_volume = info.size / 20;
         item *original = iexamine::get_seed_at( here, position );
@@ -945,16 +979,17 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
                  calendar::now( veh_self.world() != nullptr ? veh_self.world() : here.world() ) ) ) {
             item &stored = ccb::domains::maps::add_item_unprocessed( here,  position, std::move( value ) );
             if( !stored.is_null() ) {
-                products.emplace_back( map_cursor( tool.position ), &stored );
+                products.emplace_back( map_cursor( here, tool.position ), &stored );
             }
         }
         // The old crop and its complete yield are settled before any hook.
         // An unattended vehicle has no character to receive these effects.
         if( Character *who = operation.actor() ) {
-            ( *( veh_self.world() != nullptr ? *veh_self.world() :
-                 g->runtime() ).events() ).send<event_type::character_harvests_plant>(
-                     who->getID(), tool.position.raw(), seed_snapshot.typeId(), furniture,
-                     plant_count, seed_count );
+            if( wr != nullptr && wr->events() != nullptr ) {
+                wr->events()->send<event_type::character_harvests_plant>(
+                    who->getID(), tool.position.raw(), seed_snapshot.typeId(), furniture,
+                    plant_count, seed_count );
+            }
             if( !operation.valid() ) {
                 return;
             }
@@ -1071,7 +1106,7 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             return;
         }
         const item_location planted_seed = stored.is_null() ? item_location() :
-                                           item_location( map_cursor( tool.position ), &stored );
+                                           item_location( map_cursor( here, tool.position ), &stored );
         index = tool.resolve( veh_self, here, "PLANTER" );
         if( index < 0 ) {
             continue;
@@ -1095,9 +1130,11 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             continue;
         }
         const itype_id seed_type = planted_seed->typeId();
-        ( *( veh_self.world() != nullptr ? *veh_self.world() :
-             g->runtime() ).events() ).send<event_type::character_plants_seed>(
-                 who->getID(), tool.position.raw(), seed_type, furn_f_plant_seed );
+        if( const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+            wr != nullptr && wr->events() != nullptr ) {
+            wr->events()->send<event_type::character_plants_seed>(
+                who->getID(), tool.position.raw(), seed_type, furn_f_plant_seed );
+        }
         if( !operation.valid() ) {
             return;
         }
@@ -1343,9 +1380,8 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
     part_open_or_close( part_index, opening );
     veh_self.insides_dirty = true;
     const tripoint_abs_ms part_location = veh_self.abs_part_pos( part_index );
-    const int dist = rl_dist( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ).pos_abs(),
-                              part_location );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
+    const int dist = wr != nullptr ? rl_dist( wr->player().pos_abs(), part_location ) : 20;
     if( dist < 20 ) {
         sfx::play_variant_sound( opening ? "vehicle_open" : "vehicle_close",
                                  veh_self.parts[ part_index ].info().id.str(), 100 - dist * 3 );
@@ -1389,55 +1425,56 @@ void ccb::domains::vehicles::interaction::lock_or_unlock( vehicle &veh_self,  co
 
 void ccb::domains::vehicles::interaction::use_autoclave( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                             ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                           here, veh_self, p );
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
 }
 
 void ccb::domains::vehicles::interaction::use_washing_machine( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                             ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                           here, veh_self, p );
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
 }
 
 void ccb::domains::vehicles::interaction::use_dishwasher( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                             ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                           here, veh_self, p );
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
 }
 
 void ccb::domains::vehicles::interaction::use_mws( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                             ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                           here, veh_self, p );
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
 }
 
 void ccb::domains::vehicles::interaction::use_auto_cooker( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                             ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                           here, veh_self, p );
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
 }
 
 void ccb::domains::vehicles::interaction::use_nl_boiler( vehicle &veh_self,  map &here, int p )
 {
-    use_vehicle_appliance( ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                             ( here.world() != nullptr ? here.world()->player() : g->runtime().player() ) ),
-                           here, veh_self, p );
+    if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+        use_vehicle_appliance( wr->player(), here, veh_self, p );
+    }
 }
 
-void ccb::domains::vehicles::interaction::use_monster_capture( vehicle &veh_self,  int part, map */*here*/, const tripoint_bub_ms &pos )
+void ccb::domains::vehicles::interaction::use_monster_capture( vehicle &veh_self,  int part, map *here, const tripoint_bub_ms &pos )
 {
-    if( veh_self.parts[part].is_broken() || veh_self.parts[part].removed ) {
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                       ( here != nullptr ? here->world() : nullptr );
+    if( wr == nullptr || veh_self.parts[part].is_broken() || veh_self.parts[part].removed ) {
         return;
     }
     item base = item( veh_self.parts[part].get_base() );
     // TODO: Use map aware invoke when available
-    base.type->invoke( &( veh_self.world() != nullptr ? veh_self.world()->u() : g->runtime().u() ),
-                       base, pos );
+    base.type->invoke( &wr->u(), base, pos );
     if( base.has_var( "contained_name" ) ) {
         veh_self.parts[part].set_flag( vp_flag::animal_flag );
     } else {
@@ -1506,7 +1543,10 @@ static void pickup_furniture_for_carry( map &here, vehicle_part &part )
     const tripoint_bub_ms tile_bub( selected_tile->x, selected_tile->y, selected_tile->z );
     const furn_str_id picked_up_furn = here.furn( tile_bub )->id;
 
-    const Character &you = ( here.world() != nullptr ? here.world()->player() : g->runtime().player() );
+    if( here.world() == nullptr ) {
+        return;
+    }
+    const Character &you = here.world()->player();
     // FURNITURE_LIFT_ASSIST gives 5 bonus strength for the lift check
     const int part_lifting_bonus = part.info().has_flag( "FURNITURE_LIFT_ASSIST" ) ? 5 : 0;
     const int lifting_str_available = ccb::domains::character::get_lift_str( you ) + ccb::domains::character::get_lift_assist( you ) + part_lifting_bonus;
@@ -1571,8 +1611,11 @@ void ccb::domains::vehicles::interaction::use_harness( vehicle &veh_self,  int p
         debugmsg( "use_harness called on invalid part" );
         return;
     }
-    Character &who = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                       ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) );
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here->world();
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &who = wr->player();
     if( auto choice = query_vehicle_harness( who, *here, veh_self, here->get_abs( pos ),
         veh_self.parts[part].get_base().uid().get_value() ) ) {
         if( !cata_mp::client_vehicle_control( *choice ) ) {
@@ -1610,9 +1653,11 @@ void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_sel
             .enable( !has_this_name_racked )
             .hotkey_auto()
             .skip_locked_check()
-        .on_submit( [&veh_self, rackable] {
-            bikerack_racking_activity_actor rack( veh_self, *rackable.veh, rackable.racks );
-            ( veh_self.world() != nullptr ? veh_self.world()->player() : g->runtime().player() ).assign_activity( rack );
+        .on_submit( [&veh_self, &here, rackable] {
+            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+                bikerack_racking_activity_actor rack( veh_self, *rackable.veh, rackable.racks );
+                wr->player().assign_activity( rack );
+            }
         } );
 
         has_rack_actions = true;
@@ -1623,9 +1668,11 @@ void ccb::domains::vehicles::interaction::build_bike_rack_menu( vehicle &veh_sel
         menu.add( string_format( _( "Remove the %s from the rack" ), unrackable.name ) )
             .hotkey_auto()
             .skip_locked_check()
-        .on_submit( [&veh_self, unrackable] {
-            bikerack_unracking_activity_actor unrack( veh_self, unrackable.parts, unrackable.racks );
-            ( veh_self.world() != nullptr ? veh_self.world()->player() : g->runtime().player() ).assign_activity( unrack );
+        .on_submit( [&veh_self, &here, unrackable] {
+            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world() ) {
+                bikerack_unracking_activity_actor unrack( veh_self, unrackable.parts, unrackable.racks );
+                wr->player().assign_activity( unrack );
+            }
         } );
 
         has_rack_actions = true;
@@ -2018,10 +2065,12 @@ int ccb::domains::vehicles::interaction::prepare_tool( const vehicle &veh_self, 
 bool vehicle::use_vehicle_tool( vehicle &veh, map *here, const tripoint_bub_ms &vp_pos,
                                 const itype_id &tool_type, bool no_invoke )
 {
-    return invoke_vehicle_tool(
-               ( veh.world() != nullptr ? veh.world()->player() :
-                 ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) ),
-               veh, *here, vp_pos, tool_type, {}, no_invoke );
+    ccb::sim::WorldRuntime *const wr = veh.world() != nullptr ? veh.world() :
+                                       ( here != nullptr ? here->world() : nullptr );
+    if( wr == nullptr || here == nullptr ) {
+        return false;
+    }
+    return invoke_vehicle_tool( wr->player(), veh, *here, vp_pos, tool_type, {}, no_invoke );
 }
 
 bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
@@ -2104,10 +2153,15 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
             .skip_theft_check()
             .skip_locked_check()
             .hotkey( "EXAMINE_VEHICLE" )
-        .on_submit( [&veh_self, vp] {
+        .on_submit( [&veh_self, here, vp] {
+            ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                               ( here != nullptr ? here->world() : nullptr );
+            if( wr == nullptr ) {
+                return;
+            }
             const vpart_position non_fake( veh_self, veh_self.get_non_fake_part( vp.part_index() ) );
             const point_rel_ms start_pos = non_fake.mount_pos().rotate( 2 );
-            g->exam_vehicle( veh_self, start_pos, non_fake.mount_pos3().z() );
+            ccb::domains::game::exam_vehicle( *wr, veh_self, start_pos, non_fake.mount_pos3().z() );
         } );
 
         menu.add( veh_self.tracking_on ? _( "Forget vehicle position" ) : _( "Remember vehicle position" ) )
@@ -2223,15 +2277,26 @@ void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu
                 .hotkey( "PULL_HANDBRAKE" )
                 .on_submit( [here] { handbrake( *here ); } );
 
+            ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                               ( here != nullptr ? here->world() : nullptr );
             menu.add( veh_self.turning_arc ? _( "Cancel turning assistance" ) :
                       _( "Choose turning control point" ) )
                 .skip_theft_check()
-                .on_submit( [] { g->vehicle_turning_assist(); } );
+            .on_submit( [wr] {
+                if( wr != nullptr ) {
+                    ccb::domains::game::vehicle_turning_assist( *wr );
+                }
+            } );
 
-            menu.add( g->vehicle_guidance ? _( "Hide driving guidance" ) :
+            menu.add( ( wr != nullptr && ccb::domains::game::is_vehicle_guidance( *wr ) )
+                      ? _( "Hide driving guidance" ) :
                       _( "Show driving guidance" ) )
                 .skip_theft_check()
-                .on_submit( [] { g->vehicle_guidance = !g->vehicle_guidance; } );
+            .on_submit( [wr] {
+                if( wr != nullptr ) {
+                    ccb::domains::game::toggle_vehicle_guidance( *wr );
+                }
+            } );
         }
 
         const bool has_engine_or_fuel_controls = ( veh_self.engines.size() > 1 ) ||
@@ -2427,7 +2492,12 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
             .hotkey( "GET_ITEMS" )
             .skip_locked_check()
             .skip_theft_check()
-            .on_submit( [vppos] { g->pickup( vppos ); } );
+        .on_submit( [&veh_self, here, vppos] {
+            if( ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                                   ( here != nullptr ? here->world() : nullptr ) ) {
+                ccb::domains::game::pickup( *wr, vppos );
+            }
+        } );
     }
 
     const std::optional<vpart_reference> vp_curtain = vp.avail_part_with_feature( "CURTAIN" );
@@ -2435,9 +2505,13 @@ void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *h
         menu.add( _( "Peek through the closed curtains" ) )
             .hotkey( "CURTAIN_PEEK" )
             .skip_locked_check()
-        .on_submit( [here, vppos] {
-            ccb::sim::messages::push( ( here != nullptr ? here->world() : nullptr ),  _( "You carefully peek through the curtains." ) );
-            g->peek( vppos );
+        .on_submit( [&veh_self, here, vppos] {
+            ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                               ( here != nullptr ? here->world() : nullptr );
+            ccb::sim::messages::push( wr, _( "You carefully peek through the curtains." ) );
+            if( wr != nullptr ) {
+                ccb::domains::game::peek( *wr, vppos );
+            }
         } );
     }
 
@@ -2560,13 +2634,17 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         } );
     };
 
-    const bool remote = g->remoteveh() == (&veh_self);
+    ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+                                       ( here != nullptr ? here->world() : nullptr );
+    const bool remote = wr != nullptr && ccb::domains::game::remoteveh( *wr ) == &veh_self;
     const bool has_electronic_controls = remote
                                          ? veh_self.has_parts( {"CTRL_ELECTRONIC", "REMOTE_CONTROL"} ).any()
                                          : has_part_here( "CTRL_ELECTRONIC" );
     const bool controls_here = has_part_here( "CONTROLS" );
-    Character &player_character = ( veh_self.world() != nullptr ? veh_self.world()->player() :
-                                    ( here != nullptr && here->world() != nullptr ? here->world()->player() : g->runtime().player() ) );
+    if( wr == nullptr ) {
+        return;
+    }
+    Character &player_character = wr->player();
     const bool player_is_driving = veh_self.player_in_control( *here, player_character );
     const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
                                &here->veh_at( player_character.pos_abs() )->vehicle() == (&veh_self) :

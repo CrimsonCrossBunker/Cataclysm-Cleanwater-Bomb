@@ -61,7 +61,8 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 static const int g_map_sync_cap = 64;
 
-static std::string build_overmap_sync_z( remote_player_session &recipient,  int z,
+static std::string build_overmap_sync_z( const ccb::sim::WorldRuntime &rt,
+        remote_player_session &recipient, int z,
         const tripoint_abs_omt &center )
 {
     const int R = recipient.replication.om_sync_radius;
@@ -97,7 +98,7 @@ static std::string build_overmap_sync_z( remote_player_session &recipient,  int 
         }
     };
     int real_omts = 0;
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     for( int yy = 0; yy < h; ++yy ) {
         for( int xx = 0; xx < w; ++xx ) {
             const tripoint_abs_omt p( o.x + xx, o.y + yy, z );
@@ -183,23 +184,24 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void mp_drain_pending_omsync()
+void mp_drain_pending_omsync( ccb::sim::WorldRuntime &rt )
 {
-    if( mp_session().replication.client.pending_omsync.empty() ) {
+    cata_mp::world_session &session = *rt.multiplayer_session();
+    if( session.replication.client.pending_omsync.empty() ) {
         return;
     }
     // Only apply while actually a client. If the session ended (e.g. dropped to
     // solo mid-apply), discard — don't write host overmap cells into a solo world.
-    if( !is_client_mode() ) {
-        mp_session().replication.client.pending_omsync.clear();
+    if( !is_client_mode( session ) ) {
+        session.replication.client.pending_omsync.clear();
         return;
     }
     const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
     constexpr size_t BUDGET = 1200;   // cells per do_turn
-    pending_omsync_t &p = mp_session().replication.client.pending_omsync.front();
+    pending_omsync_t &p = session.replication.client.pending_omsync.front();
     const size_t end = std::min( p.cursor + BUDGET, p.cells.size() );
     int applied = 0;
-    overmapbuffer &omb = *g->runtime().overmaps();
+    overmapbuffer &omb = *rt.overmaps();
     for( ; p.cursor < end; ++p.cursor ) {
         if( p.ok[p.cursor] ) {
             omb.ter_set(
@@ -221,21 +223,23 @@ void mp_drain_pending_omsync()
                 std::to_string( remaining ) );
     }
     if( done ) {
-        mp_session().replication.client.pending_omsync.erase(
-            mp_session().replication.client.pending_omsync.begin() );
+        session.replication.client.pending_omsync.erase(
+            session.replication.client.pending_omsync.begin() );
         ccb::sim::session::invalidate_main_ui();   // one repaint once the region is complete
         mp_log( "[cdda-mp] OMSYNC apply DONE (chunked) z=" + std::to_string( done_z ) );
     }
 }
 
-std::string build_overmap_sync( remote_player_session &recipient )
+std::string build_overmap_sync( const ccb::sim::WorldRuntime &rt,
+                                remote_player_session &recipient )
 {
-    if( !is_hosting() || !recipient.connected ) {
+    if( !is_hosting( *rt.multiplayer_session() ) || !recipient.connected ) {
         return std::string();
     }
-    const npc *const remote = mp_remote_actor( recipient );
-    const bool regional = remote && !remote_actor_map( recipient, *remote ).is_reality_bubble();
-    const tripoint_abs_omt center = regional ? remote->pos_abs_omt() : g->runtime().u().pos_abs_omt();
+    const npc *const remote = mp_remote_actor( rt, recipient );
+    const bool regional = remote &&
+                          !remote_actor_map( rt, recipient, *remote ).is_reality_bubble();
+    const tripoint_abs_omt center = regional ? remote->pos_abs_omt() : rt.u().pos_abs_omt();
     const int host_z = center.z();
     int client_z = host_z;
     if( remote ) {
@@ -254,7 +258,7 @@ std::string build_overmap_sync( remote_player_session &recipient )
 
     // Build the host's floor first; if nothing's generated there yet, don't latch
     // — retry next turn (mirrors the v1 real_omts==0 retry).
-    std::string host_msg = build_overmap_sync_z( recipient, host_z, center );
+    std::string host_msg = build_overmap_sync_z( rt, recipient, host_z, center );
     if( host_msg.empty() ) {
         recipient.replication.om_sync_done = false;
         return std::string();
@@ -265,7 +269,7 @@ std::string build_overmap_sync( remote_player_session &recipient )
 
     std::string out = std::move( host_msg );
     if( client_z != host_z ) {
-        const std::string cmsg = build_overmap_sync_z( recipient, client_z, center );
+        const std::string cmsg = build_overmap_sync_z( rt, recipient, client_z, center );
         if( !cmsg.empty() ) {
             out += '\n';
             out += cmsg;
@@ -274,10 +278,11 @@ std::string build_overmap_sync( remote_player_session &recipient )
     return out;
 }
 
-std::string build_map_sync_z( remote_player_session &recipient, int az, bool complete )
+std::string build_map_sync_z( const ccb::sim::WorldRuntime &rt,
+                              remote_player_session &recipient, int az, bool complete )
 {
     const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
-    map &m = recipient_map( recipient );
+    map &m = recipient_map( const_cast<ccb::sim::WorldRuntime &>( rt ), recipient );
     const tripoint_abs_sm origin = m.get_abs_sub();
 
     std::vector<std::string> palette;
@@ -377,26 +382,27 @@ std::string build_map_sync_z( remote_player_session &recipient, int az, bool com
     return msg;
 }
 
-std::string build_map_sync( remote_player_session &recipient, bool complete )
+std::string build_map_sync( const ccb::sim::WorldRuntime &rt,
+                            remote_player_session &recipient, bool complete )
 {
-    if( !is_hosting() || !recipient.connected ) {
+    if( !is_hosting( *rt.multiplayer_session() ) || !recipient.connected ) {
         return std::string();
     }
-    map &terrain = recipient_map( recipient );
+    map &terrain = recipient_map( const_cast<ccb::sim::WorldRuntime &>( rt ), recipient );
     const tripoint_abs_sm origin = terrain.get_abs_sub();
 
     // Which floors to sync this turn: the host's, plus the client's if its proxy
     // is on a different one.
     const int host_z = terrain.is_reality_bubble() ?
-                       ( terrain.world() != nullptr ? terrain.world()->u() : g->runtime().u() ).posz() :
+                       ( terrain.world() != nullptr ? terrain.world()->u() : rt.u() ).posz() :
                        origin.z();
     int client_z = host_z;
-    const npc *remote = mp_remote_actor( recipient );
+    const npc *remote = mp_remote_actor( rt, recipient );
     if( remote ) {
         client_z = remote->posz();
     }
     const bool two_floors = client_z != host_z;
-    const auto *peek = active_peek( recipient );
+    const auto *peek = active_peek( rt, recipient );
 
     // Forget submaps that have scrolled out of the synced region — a different
     // x/y bubble, or a z-level we're no longer syncing — so a return visit
@@ -412,9 +418,9 @@ std::string build_map_sync( remote_player_session &recipient, bool complete )
     }
 
     const bool regional = !terrain.is_reality_bubble();
-    std::string out = build_map_sync_z( recipient, host_z, complete || regional );
+    std::string out = build_map_sync_z( rt, recipient, host_z, complete || regional );
     if( two_floors ) {
-        const std::string client_msg = build_map_sync_z( recipient, client_z, complete || regional );
+        const std::string client_msg = build_map_sync_z( rt, recipient, client_z, complete || regional );
         if( !client_msg.empty() ) {
             if( !out.empty() ) {
                 out += '\n';
@@ -425,10 +431,10 @@ std::string build_map_sync( remote_player_session &recipient, bool complete )
     return out;
 }
 
-void apply_pending_terrain()
+void apply_pending_terrain( ccb::sim::WorldRuntime &rt )
 {
-    map &terrain = g->runtime().current_map();
-    auto &pending = mp_session().replication.client.pending_terrain;
+    map &terrain = rt.current_map();
+    auto &pending = rt.multiplayer_session()->replication.client.pending_terrain;
     for( auto it = pending.begin(); it != pending.end(); ) {
         const tripoint_abs_sm &position = it->first;
         if( !terrain.has_loaded_submap( position ) ) {
@@ -450,10 +456,11 @@ void apply_pending_terrain()
     }
 }
 
-void apply_overmap_sync_msg( const std::string &msg )
+void apply_overmap_sync_msg( ccb::sim::WorldRuntime &rt, const std::string &msg )
 {
     try {
         JsonValue jv = json_loader::from_string( msg );
+        jv.bind_world( &rt );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         const int z = jo.get_int( "z" );
@@ -476,7 +483,7 @@ void apply_overmap_sync_msg( const std::string &msg )
         // exact OMT position (the seed-synced overmap places cities identically).
         if( jo.has_array( "cities" ) ) {
             int renamed = 0;
-            overmapbuffer &omb = *g->runtime().overmaps();
+            overmapbuffer &omb = *rt.overmaps();
             for( const JsonValue &cv : jo.get_array( "cities" ) ) {
                 JsonObject co = cv.get_object();
                 co.allow_omitted_members();
@@ -541,9 +548,9 @@ void apply_overmap_sync_msg( const std::string &msg )
         // near far-map are correct the instant the floor's terrain arrives.
         int prio_applied = 0;
         if( queued > 0 ) {
-            overmapbuffer &omb = *g->runtime().overmaps();
+            overmapbuffer &omb = *rt.overmaps();
             constexpr int PRIO_R = 16;   // omts around the avatar to apply now
-            const tripoint_abs_omt ao = g->runtime().u().pos_abs_omt();
+            const tripoint_abs_omt ao = rt.u().pos_abs_omt();
             const int x0 = std::max( o.x, ao.x() - PRIO_R );
             const int x1 = std::min( o.x + w - 1, ao.x() + PRIO_R );
             const int y0 = std::max( o.y, ao.y() - PRIO_R );
@@ -565,11 +572,12 @@ void apply_overmap_sync_msg( const std::string &msg )
         if( queued > 0 ) {
             // A fresh sync of a floor supersedes any still-pending region for
             // the same z; drop it, then enqueue this one.
-            for( auto it = mp_session().replication.client.pending_omsync.begin();
-                 it != mp_session().replication.client.pending_omsync.end(); ) {
-                it = ( it->z == z ) ? mp_session().replication.client.pending_omsync.erase( it ) : std::next( it );
+            cata_mp::world_session &session = *rt.multiplayer_session();
+            for( auto it = session.replication.client.pending_omsync.begin();
+                 it != session.replication.client.pending_omsync.end(); ) {
+                it = ( it->z == z ) ? session.replication.client.pending_omsync.erase( it ) : std::next( it );
             }
-            mp_session().replication.client.pending_omsync.push_back( std::move( p ) );
+            session.replication.client.pending_omsync.push_back( std::move( p ) );
         }
         mp_log( "[cdda-mp] OMSYNC recv: queued=" + std::to_string( queued ) + "/" +
                 std::to_string( total ) + " prio=" + std::to_string( prio_applied ) +
@@ -580,15 +588,16 @@ void apply_overmap_sync_msg( const std::string &msg )
     }
 }
 
-void apply_map_sync_msg( const std::string &msg )
+void apply_map_sync_msg( ccb::sim::WorldRuntime &rt, const std::string &msg )
 {
     const std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
     try {
         JsonValue jv = json_loader::from_string( msg );
+        jv.bind_world( &rt );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         const int z = jo.get_int( "z" );
-        if( !g->runtime().current_map().inbounds_z( z ) ) {
+        if( !rt.current_map().inbounds_z( z ) ) {
             return;
         }
         std::vector<ter_str_id> terrain_palette;
@@ -612,7 +621,7 @@ void apply_map_sync_msg( const std::string &msg )
             }
             return cursor == out.size();
         };
-        auto &pending = mp_session().replication.client.pending_terrain;
+        auto &pending = rt.multiplayer_session()->replication.client.pending_terrain;
         constexpr size_t pending_limit = MAPSIZE * MAPSIZE * OVERMAP_LAYERS;
         for( JsonValue value : jo.get_array( "subs" ) ) {
             if( pending.size() >= pending_limit ) {
@@ -627,7 +636,7 @@ void apply_map_sync_msg( const std::string &msg )
                 pending.insert_or_assign( position, std::move( chunk ) );
             }
         }
-        apply_pending_terrain();
+        apply_pending_terrain( rt );
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
                                  std::chrono::steady_clock::now() - t0 ).count();
         mp_log( "[ccb-mp] MAPSYNC recv: pending=" + std::to_string( pending.size() ) +

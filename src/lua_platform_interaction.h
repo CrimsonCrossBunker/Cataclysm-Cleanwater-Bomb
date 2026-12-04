@@ -6,11 +6,23 @@
 
 #include "lua_platform_sol.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
 // Install callback-scoped sound playback and interactive targeting services.
 // Both namespaces require an active Platform mutation callback.
+void install_game_interaction_api(
+    sol::table &services,
+    const std::function<void()> &require_actions,
+    const std::function<bool()> &has_active_callback,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime );
+
+// STEP3-LEGACY-WRAPPER
 void install_game_interaction_api(
     sol::table &services,
     const std::function<void()> &require_actions,

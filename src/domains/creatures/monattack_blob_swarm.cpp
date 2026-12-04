@@ -1,18 +1,18 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -172,21 +172,23 @@ bool mattack::formblob( monster *z )
 
     bool didit = false;
     std::vector<tripoint_bub_ms> pts = closest_points_first( z->pos_bub(), 1, 1 );
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &dest : pts ) {
         Creature *critter = creatures.creature_at( dest );
         if( critter == nullptr ) {
             if( z->get_speed_base() > mon_blob_small->speed + 35 &&
-                ccb::sim::random::range( ( z != nullptr ? z->world() : nullptr ),  0,
+                ccb::sim::random::range( rt, 0,
                                          250 ) < z->get_speed_base() ) {
                 // If we're big enough, spawn a baby blob.
                 shared_ptr_fast<monster> mon = make_shared_fast<monster>( mon_blob_small );
+                mon->bind_world( rt );
                 mon->ammo = mon->type->starting_ammo;
                 if( mon->will_move_to( dest ) && mon->know_danger_at( dest ) ) {
                     didit = true;
                     z->set_speed_base( z->get_speed_base() - mon_blob_small->speed );
-                    if( monster *const blob = g->place_critter_around( mon, dest, 0 ) ) {
+                    if( monster *const blob = ccb::domains::game::place_critter_around( *rt, mon, dest, 0 ) ) {
                         blob->make_ally( *z );
                     }
                     break;
@@ -292,11 +294,12 @@ bool mattack::callblobs( monster *z )
     // if we want to deal with NPCS and friendly monsters as well.
     // The strategy is to send about 1/3 of the available blobs after the player,
     // and keep the rest near the brain blob for protection.
-    const tripoint_abs_ms enemy = ( z->world() != nullptr ? z->world()->player() :
-                                    g->runtime().player() ).pos_abs();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr && rt->creatures() != nullptr );
+    const tripoint_abs_ms enemy = rt->player().pos_abs();
     const std::vector<tripoint_abs_ms> nearby_points = closest_points_first( z->pos_abs(), 3 );
     std::list<monster *> allies;
-    for( monster &candidate : g->all_monsters() ) {
+    for( monster &candidate : rt->creatures()->all_monsters() ) {
         if( candidate.type->in_species( species_SLIME ) && candidate.type->id != mon_blob_brain ) {
             // Just give the allies consistent assignments.
             // Don't worry about trying to make the orders optimal.
@@ -329,7 +332,9 @@ bool mattack::jackson( monster *z )
     // Jackson draws nearby zombies into the dance.
     const std::vector<tripoint_abs_ms> nearby_points = closest_points_first( z->pos_abs(), 3 );
     std::list<monster *> allies;
-    for( monster &candidate : g->all_monsters() ) {
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    for( monster &candidate : rt->creatures()->all_monsters() ) {
         if( candidate.type->in_species( species_ZOMBIE ) && candidate.type->id != mon_zombie_jackson ) {
             // Just give the allies consistent assignments.
             // Don't worry about trying to make the orders optimal.
@@ -367,8 +372,9 @@ bool mattack::dance( monster *z )
 {
     const map &here = target_map( z );
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     if( player_view.sees( here, *z ) ) {
         switch( ccb::sim::random::range( here.world(),  1, 10 ) ) {
             case 1:
@@ -423,8 +429,9 @@ bool mattack::dogthing( monster *z )
         return false;
     }
 
-    const viewer &player_view = ( z->world() != nullptr &&
-                                  z->world()->player_view() != nullptr ) ? *z->world()->player_view() : *g->runtime().player_view();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->player_view() != nullptr );
+    const viewer &player_view = *rt->player_view();
     if( !ccb::sim::random::chance( here.world(),  3 ) || !player_view.sees( here, *z ) ) {
         return false;
     }
@@ -468,7 +475,9 @@ bool mattack::ratking( monster *z )
         // TODO: handle friendly monsters
         return false;
     }
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     // Disable z-level ratting or it can get silly
     if( rl_dist( z->pos_bub(), player_character.pos_bub() ) > 50 ||
         z->posz() != player_character.posz() ) {
@@ -505,7 +514,9 @@ bool mattack::slimespring( monster *z )
 {
     const map &here = target_map( z );
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    const ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     if( rl_dist( z->pos_abs(), player_character.pos_abs() ) > 30 ) {
         return false;
     }

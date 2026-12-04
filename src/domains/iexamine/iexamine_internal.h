@@ -41,7 +41,7 @@ Character &player_on_couch( Character &you, const tripoint_bub_ms &autodoc_loc,
                             tripoint_bub_ms &couch_pos );
 Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
                              Character &null_patient );
-item &cyborg_on_couch( const tripoint_bub_ms &couch_pos, item &null_cyborg );
+item &cyborg_on_couch( map &here, const tripoint_bub_ms &couch_pos, item &null_cyborg );
 Character &best_installer( Character &you, Character &null_player, int difficulty );
 
 } // namespace ccb::internal::iexamine_split

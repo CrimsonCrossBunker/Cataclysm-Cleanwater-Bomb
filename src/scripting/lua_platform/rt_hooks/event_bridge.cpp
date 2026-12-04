@@ -8,7 +8,6 @@
 #include "monster_uid.h"
 #include "vehicle_uid.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 
 namespace cata::lua_platform::detail
 {
@@ -124,13 +123,18 @@ sol::object platform_callback_talker_to_lua(
     return sol::make_object( lua, std::move( snapshot ) );
 }
 
-Character *platform_event_character( const character_id &id )
+Character *platform_event_character( const ccb::sim::WorldRuntime *world,
+                                     const character_id &id )
 {
-    avatar &player = g->runtime().u();
-    if( player.getID() == id ) {
-        return &player;
+    if( world == nullptr ) {
+        return nullptr;
     }
-    return g == nullptr ? nullptr : g->find_npc( id );
+    if( avatar *player = world->primary_avatar() ) {
+        if( player->getID() == id ) {
+            return player;
+        }
+    }
+    return world->creatures() != nullptr ? world->creatures()->find_npc( id ) : nullptr;
 }
 
 bool platform_event_contract_exists( const std::string_view name )
@@ -143,7 +147,9 @@ bool platform_event_contract_exists( const std::string_view name )
     return false;
 }
 
-std::map<std::string, Character *> platform_event_characters( const cata::event &event )
+std::map<std::string, Character *> platform_event_characters(
+    const ccb::sim::WorldRuntime *world,
+    const cata::event &event )
 {
     std::map<std::string, Character *> result;
     for( const auto &[name, value] : event.data() ) {
@@ -151,7 +157,7 @@ std::map<std::string, Character *> platform_event_characters( const cata::event 
             continue;
         }
         const character_id id = value.get<cata_variant_type::character_id>();
-        if( Character *character = platform_event_character( id ) ) {
+        if( Character *character = platform_event_character( world, id ) ) {
             result.emplace( name, character );
         }
     }

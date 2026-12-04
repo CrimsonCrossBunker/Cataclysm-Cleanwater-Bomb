@@ -4,6 +4,7 @@
 #include <monster_uid.h>
 #include <mounted_charge.h>
 #include <array>
+#include <stdexcept>
 
 #include "avatar.h"
 #include "avatar_action.h"
@@ -103,7 +104,11 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     npc &guy = dynamic_cast<npc &>( who );
-    const shared_ptr_fast<npc> npc_lifetime = g->shared_from( guy );
+    if( guy.world() == nullptr || guy.world()->creatures() == nullptr ) {
+        act.set_to_null();
+        return;
+    }
+    const shared_ptr_fast<npc> npc_lifetime = guy.world()->creatures()->shared_from( guy );
     if( !npc_lifetime ) {
         act.set_to_null();
         return;
@@ -112,8 +117,7 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
     const std::uint64_t activity_identity = act.identity_generation();
     shared_ptr_fast<monster> strong_monster;
     if( target_monster_uid > 0 ) {
-        strong_monster = ( *( guy.world() != nullptr ? *guy.world() :
-                              g->runtime() ).creatures() ).find_by_uid( target_monster_uid );
+        strong_monster = guy.world()->creatures()->find_by_uid( target_monster_uid );
     } else {
         strong_monster = guy.chosen_mount.lock();
         if( strong_monster ) {
@@ -131,10 +135,10 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
     if( rl_dist( guy.pos_bub(), mon->pos_bub() ) <= 1 ) {
         if( mon->has_effect( effect_controlled ) ) {
             mon->remove_effect( effect_controlled );
-            if( g->find_npc( npc_id ) != &guy ||
+            if( guy.world() == nullptr || guy.world()->creatures() == nullptr ||
+                guy.world()->creatures()->find_npc( npc_id ) != &guy ||
                 act.identity_generation() != activity_identity ||
-                ( *( guy.world() != nullptr ? *guy.world() : g->runtime() ).creatures() ).find_by_uid(
-                    selected_uid ) != strong_monster ) {
+                guy.world()->creatures()->find_by_uid( selected_uid ) != strong_monster ) {
                 return;
             }
         }
@@ -158,9 +162,9 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
         } else {
             who.mind().activity = player_activity();
             mon->add_effect( effect_controlled, 40_turns );
-            if( g->find_npc( npc_id ) != &guy || who.mind().activity ||
-                ( *( guy.world() != nullptr ? *guy.world() : g->runtime() ).creatures() ).find_by_uid(
-                    selected_uid ) != strong_monster ) {
+            if( guy.world() == nullptr || guy.world()->creatures() == nullptr ||
+                guy.world()->creatures()->find_npc( npc_id ) != &guy || who.mind().activity ||
+                guy.world()->creatures()->find_by_uid( selected_uid ) != strong_monster ) {
                 return;
             }
             ccb::domains::character::set_destination( who,  route,
@@ -204,8 +208,7 @@ bool mounted_charge_activity_actor::valid_state( Character &who, const item *&we
         charge_item_type.is_null() ) {
         return false;
     }
-    if( ( who.world() != nullptr ? &who != &who.world()->u() :
-          ( g == nullptr || &who != &g->runtime().u() ) ) ||
+    if( ( who.world() == nullptr || &who != who.world()->primary_avatar() ) ||
         !who.is_mounted() || !who.body_state().mounted_creature ||
         who.body_state().mounted_creature->uid().get_value() != mount_uid ) {
         return false;
@@ -272,8 +275,8 @@ static std::optional<tripoint_bub_ms> mounted_charge_knockback_tile( map &here,
         const tripoint_bub_ms landing = next + offset;
         if( here.inbounds( landing ) && !here.impassable( landing ) &&
             !ccb::domains::maps::impassable_field_at( here,  landing ) &&
-            ( *( here.world() != nullptr ? *here.world() : g->runtime() ).creatures() ).creature_at( landing,
-                    true ) == nullptr ) {
+            here.world() != nullptr && here.world()->creatures() != nullptr &&
+            here.world()->creatures()->creature_at( landing, true ) == nullptr ) {
             return landing;
         }
     }
@@ -299,13 +302,11 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         return;
     }
 
-    if( who.world() != nullptr ? &who != &who.world()->u() :
-        ( g == nullptr || &who != &g->runtime().u() ) ) {
+    if( who.world() == nullptr || &who != who.world()->primary_avatar() ) {
         stop( act );
         return;
     }
-    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
-                who.world()->current_map() : g->runtime().current_map();
+    map &here = who.world()->current_map();
     const tripoint_bub_ms current = who.pos_bub( here );
     const tripoint_abs_ms next_abs = path[completed_steps];
     const tripoint_bub_ms next = here.get_bub( next_abs );
@@ -324,8 +325,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
 
     const time_duration cooldown = cooldown_started ? 0_turns :
                                    tec_mounted_charge->activation_cooldown( who );
-    Creature *const target = ( *( who.world() != nullptr ? *who.world() :
-                                  g->runtime() ).creatures() ).creature_at( next, true );
+    Creature *const target = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                             who.world()->creatures()->creature_at( next, true ) : nullptr;
     if( target != nullptr ) {
         if( !ccb::domains::character::try_break_relax_gas( who, _( "Your mount surges forward!" ),
                 _( "You are too pacified to charge." ) ) ) {
@@ -379,8 +380,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         } else {
             struck_monster->setpos( here, *landing );
         }
-        if( ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at(
-                next ) != nullptr ) {
+        if( who.world() != nullptr && who.world()->creatures() != nullptr &&
+            who.world()->creatures()->creature_at( next ) != nullptr ) {
             stop( act );
             return;
         }

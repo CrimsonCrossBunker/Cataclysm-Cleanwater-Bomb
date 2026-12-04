@@ -19,6 +19,7 @@
 
 namespace cata_mp
 {
+struct world_session;
 
 struct mp_event {
     enum class type {
@@ -167,6 +168,7 @@ class event_queue
 
 // Current-world owner-thread adapter. Producers retain their session's queue.
 event_queue &get_mp_queue();
+event_queue &get_mp_queue( world_session &session );
 
 } // namespace cata_mp
 

@@ -25,7 +25,7 @@ extern "C" {
 #include "avatar.h"
 #include "cached_options.h"
 #include "coordinates.h"
-#include "game.h"
+#include "game.h" // STEP3-LEGACY-WRAPPER
 #include "lua_platform_bindings_coords.h"
 #include "map.h"
 #include "point.h"
@@ -64,50 +64,58 @@ std::optional<tripoint_rel_ms> opt_rel(
 }
 
 sol::object choose_adjacent_position(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const bool allow_vertical )
 {
     require_target_prompt(
         message, "message", "services.targeting.choose_adjacent" );
     map &here = require_active_map(
-                    "services.targeting.choose_adjacent" );
+                    world, "services.targeting.choose_adjacent" );
     return absolute_selection(
                sol::state_view( lua ), here,
                opt_bub( ccb::sim::prompts::choose_adjacent_tile( message, allow_vertical ) ) );
 }
 
 sol::object choose_direction_offset(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const bool allow_vertical )
 {
     require_target_prompt(
         message, "message", "services.targeting.choose_direction" );
-    require_active_map( "services.targeting.choose_direction" );
+    require_active_map( world, "services.targeting.choose_direction" );
     return relative_selection(
                sol::state_view( lua ),
                opt_rel( ccb::sim::prompts::choose_direction_delta(
                             message, allow_vertical, false ) ) );
 }
 
-sol::object look_around_position( sol::this_state lua )
+sol::object look_around_position(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
     map &here = require_active_map(
-                    "services.targeting.look_around" );
+                    world, "services.targeting.look_around" );
     return absolute_selection(
                sol::state_view( lua ), here,
                opt_bub( ccb::sim::prompts::look_around_simple() ) );
 }
 
 sol::object choose_map_square(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const sol::optional<script_tripoint_coord> &requested_center,
     const bool allow_vertical )
 {
     require_target_prompt(
         message, "message", "services.targeting.choose_map_square" );
     map &here = require_active_map(
-                    "services.targeting.choose_map_square" );
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+                    world, "services.targeting.choose_map_square" );
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
     tripoint_bub_ms center =
         player.pos_bub( here ) + player.mind().view_offset;
     if( requested_center ) {
@@ -122,14 +130,16 @@ sol::object choose_map_square(
 }
 
 sol::object choose_visible_map_square(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const int range )
 {
     require_target_prompt(
         message, "message",
         "services.targeting.choose_visible_map_square" );
     map &here = require_active_map(
-                    "services.targeting.choose_visible_map_square" );
+                    world, "services.targeting.choose_visible_map_square" );
     if( range < 0 || range > maximum_targeting_range ) {
         throw std::invalid_argument(
             "services.targeting.choose_visible_map_square range must be within 0..1000" );
@@ -171,7 +181,9 @@ tripoint_abs_omt require_overmap_center(
 }
 
 sol::object choose_overmap_point(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const sol::optional<script_tripoint_coord> &requested_center,
     const sol::optional<int> &requested_distance )
 {
@@ -179,12 +191,12 @@ sol::object choose_overmap_point(
         "services.targeting.choose_overmap_point";
     require_target_prompt(
         message, "message", api_name );
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const tripoint_abs_omt center = requested_center ?
                                     require_overmap_center(
                                         *requested_center,
                                         std::string( api_name ) ) :
-                                    ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_abs_omt();
+                                    ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_abs_omt();
     const int distance = requested_distance.value_or(
                              std::numeric_limits<int>::max() );
     if( distance < 0 ||
@@ -212,15 +224,17 @@ sol::object choose_overmap_point(
 }
 
 sol::object choose_area(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const sol::optional<script_tripoint_coord> &requested_start,
     const bool allow_vertical )
 {
     require_target_prompt(
         message, "message", "services.targeting.choose_area" );
     map &here = require_active_map(
-                    "services.targeting.choose_area" );
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+                    world, "services.targeting.choose_area" );
+    avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
     tripoint_bub_ms center =
         player.pos_bub( here ) + player.mind().view_offset;
     if( requested_start ) {
@@ -255,7 +269,9 @@ sol::object choose_area(
 }
 
 sol::object choose_adjacent_for_action(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const std::string &failure_message,
     const std::string &action_name,
     const bool allow_vertical,
@@ -274,7 +290,7 @@ sol::object choose_adjacent_for_action(
             "an unknown action id" );
     }
     map &here = require_active_map(
-                    "services.targeting.choose_adjacent_for_action" );
+                    world, "services.targeting.choose_adjacent_for_action" );
     return absolute_selection(
                sol::state_view( lua ), here,
                opt_bub( ccb::sim::prompts::choose_adjacent_highlight_action(
@@ -283,7 +299,9 @@ sol::object choose_adjacent_for_action(
 }
 
 sol::object choose_adjacent_where(
-    sol::this_state lua, const std::string &message,
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
+    const std::string &message,
     const std::string &failure_message,
     const sol::table &requested_candidates,
     const bool allow_vertical,
@@ -296,9 +314,9 @@ sol::object choose_adjacent_where(
         failure_message, "failure_message",
         "services.targeting.choose_adjacent_where" );
     map &here = require_active_map(
-                    "services.targeting.choose_adjacent_where" );
+                    world, "services.targeting.choose_adjacent_where" );
     const tripoint_bub_ms center =
-        ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub( here );
+        ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_bub( here );
     const std::vector<tripoint_bub_ms> candidates =
         read_adjacent_candidates(
             here, requested_candidates, center,
@@ -317,6 +335,7 @@ sol::object choose_adjacent_where(
 
 sol::object choose_adjacent_where_at(
     sol::this_state lua,
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &requested_center,
     const std::string &message,
     const std::string &failure_message,
@@ -330,7 +349,7 @@ sol::object choose_adjacent_where_at(
         message, "message", api_name );
     require_target_prompt(
         failure_message, "failure_message", api_name );
-    map &here = require_active_map( api_name );
+    map &here = require_active_map( world, api_name );
     const tripoint_bub_ms center =
         require_loaded_position(
             here, requested_center,
@@ -498,7 +517,8 @@ void register_interaction_service(
 void register_sound_service(
     sol::state_view state, sol::table &services,
     const std::function<void()> &require_actions,
-    const std::function<bool()> &has_active_callback )
+    const std::function<bool()> &has_active_callback,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     sol::table sound = state.create_table();
     sound.set_function(
@@ -521,7 +541,7 @@ void register_sound_service(
     } );
     sound.set_function(
         "emit",
-        [require_actions, has_active_callback](
+        [require_actions, has_active_callback, world_runtime](
             const script_tripoint_coord & position,
             const int volume, const std::string & category,
             const std::string & description,
@@ -530,7 +550,9 @@ void register_sound_service(
     const sol::optional<std::string> &variant ) {
         require_actions();
         require_active_callback( has_active_callback, "services.sound.emit" );
-        emit_gameplay_sound( position, volume, category, description, ambient, id, variant );
+        emit_gameplay_sound(
+            world_runtime ? world_runtime() : nullptr,
+            position, volume, category, description, ambient, id, variant );
     } );
     sound.set_function(
         "channels",
@@ -550,72 +572,78 @@ void register_sound_service(
 void register_targeting_position_services(
     sol::table &targeting,
     const std::function<void()> &require_actions,
-    const std::function<bool()> &has_active_callback )
+    const std::function<bool()> &has_active_callback,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
-    const auto authorize = [require_actions, has_active_callback]( const std::string_view api_name ) {
+    const auto authorize = [require_actions, has_active_callback, world_runtime](
+    const std::string_view api_name ) -> ccb::sim::WorldRuntime * {
         require_actions();
         require_active_callback( has_active_callback, api_name );
+        return world_runtime ? world_runtime() : nullptr;
     };
     targeting.set_function(
         "choose_adjacent",
         [authorize]( sol::this_state lua, const std::string & message,
     const sol::optional<bool> &allow_vertical ) {
-        authorize( "services.targeting.choose_adjacent" );
-        return choose_adjacent_position( lua, message, allow_vertical.value_or( false ) );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_adjacent" );
+        return choose_adjacent_position( lua, world, message, allow_vertical.value_or( false ) );
     } );
     targeting.set_function(
         "choose_direction",
         [authorize]( sol::this_state lua, const std::string & message,
     const sol::optional<bool> &allow_vertical ) {
-        authorize( "services.targeting.choose_direction" );
-        return choose_direction_offset( lua, message, allow_vertical.value_or( false ) );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_direction" );
+        return choose_direction_offset( lua, world, message, allow_vertical.value_or( false ) );
     } );
     targeting.set_function(
         "look_around",
     [authorize]( sol::this_state lua ) {
-        authorize( "services.targeting.look_around" );
-        return look_around_position( lua );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.look_around" );
+        return look_around_position( lua, world );
     } );
     targeting.set_function(
         "choose_map_square",
         [authorize]( sol::this_state lua, const std::string & message,
                      const sol::optional<script_tripoint_coord> &center,
     const sol::optional<bool> &allow_vertical ) {
-        authorize( "services.targeting.choose_map_square" );
-        return choose_map_square( lua, message, center, allow_vertical.value_or( false ) );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_map_square" );
+        return choose_map_square( lua, world, message, center, allow_vertical.value_or( false ) );
     } );
     targeting.set_function(
         "choose_visible_map_square",
         [authorize]( sol::this_state lua, const std::string & message, const int range ) {
-        authorize( "services.targeting.choose_visible_map_square" );
-        return choose_visible_map_square( lua, message, range );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_visible_map_square" );
+        return choose_visible_map_square( lua, world, message, range );
     } );
     targeting.set_function(
         "choose_overmap_point",
         [authorize]( sol::this_state lua, const std::string & message,
                      const sol::optional<script_tripoint_coord> &center,
     const sol::optional<int> &distance ) {
-        authorize( "services.targeting.choose_overmap_point" );
-        return choose_overmap_point( lua, message, center, distance );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_overmap_point" );
+        return choose_overmap_point( lua, world, message, center, distance );
     } );
     targeting.set_function(
         "choose_area",
         [authorize]( sol::this_state lua, const std::string & message,
                      const sol::optional<script_tripoint_coord> &start,
     const sol::optional<bool> &allow_vertical ) {
-        authorize( "services.targeting.choose_area" );
-        return choose_area( lua, message, start, allow_vertical.value_or( false ) );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_area" );
+        return choose_area( lua, world, message, start, allow_vertical.value_or( false ) );
     } );
 }
 
 void register_targeting_adjacent_services(
     sol::table &targeting,
     const std::function<void()> &require_actions,
-    const std::function<bool()> &has_active_callback )
+    const std::function<bool()> &has_active_callback,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
-    const auto authorize = [require_actions, has_active_callback]( const std::string_view api_name ) {
+    const auto authorize = [require_actions, has_active_callback, world_runtime](
+    const std::string_view api_name ) -> ccb::sim::WorldRuntime * {
         require_actions();
         require_active_callback( has_active_callback, api_name );
+        return world_runtime ? world_runtime() : nullptr;
     };
     targeting.set_function(
         "choose_adjacent_for_action",
@@ -623,9 +651,9 @@ void register_targeting_adjacent_services(
                      const std::string & failure_message, const std::string & action,
                      const sol::optional<bool> &allow_vertical,
     const sol::optional<bool> &allow_autoselect ) {
-        authorize( "services.targeting.choose_adjacent_for_action" );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_adjacent_for_action" );
         return choose_adjacent_for_action(
-                   lua, message, failure_message, action,
+                   lua, world, message, failure_message, action,
                    allow_vertical.value_or( false ), allow_autoselect.value_or( true ) );
     } );
     targeting.set_function(
@@ -634,9 +662,9 @@ void register_targeting_adjacent_services(
                      const std::string & failure_message, const sol::table & candidates,
                      const sol::optional<bool> &allow_vertical,
     const sol::optional<bool> &allow_autoselect ) {
-        authorize( "services.targeting.choose_adjacent_where" );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_adjacent_where" );
         return choose_adjacent_where(
-                   lua, message, failure_message, candidates,
+                   lua, world, message, failure_message, candidates,
                    allow_vertical.value_or( false ), allow_autoselect.value_or( true ) );
     } );
     targeting.set_function(
@@ -646,9 +674,9 @@ void register_targeting_adjacent_services(
                      const sol::optional<sol::table> &candidates,
                      const sol::optional<bool> &allow_vertical,
     const sol::optional<bool> &allow_autoselect ) {
-        authorize( "services.targeting.choose_adjacent_where_at" );
+        ccb::sim::WorldRuntime *world = authorize( "services.targeting.choose_adjacent_where_at" );
         return choose_adjacent_where_at(
-                   lua, center, message, failure_message, candidates,
+                   lua, world, center, message, failure_message, candidates,
                    allow_vertical.value_or( false ), allow_autoselect.value_or( true ) );
     } );
 }
@@ -658,15 +686,32 @@ void register_targeting_adjacent_services(
 void install_game_interaction_api(
     sol::table &services,
     const std::function<void()> &require_actions,
-    const std::function<bool()> &has_active_callback )
+    const std::function<bool()> &has_active_callback,
+    const std::function<ccb::sim::WorldRuntime *()> &world_runtime )
 {
     sol::state_view state( services.lua_state() );
     register_interaction_service( state, services, require_actions, has_active_callback );
-    register_sound_service( state, services, require_actions, has_active_callback );
+    register_sound_service(
+        state, services, require_actions, has_active_callback, world_runtime );
     sol::table targeting = state.create_table();
-    register_targeting_position_services( targeting, require_actions, has_active_callback );
-    register_targeting_adjacent_services( targeting, require_actions, has_active_callback );
+    register_targeting_position_services(
+        targeting, require_actions, has_active_callback, world_runtime );
+    register_targeting_adjacent_services(
+        targeting, require_actions, has_active_callback, world_runtime );
     services["targeting"] = std::move( targeting );
+}
+
+// STEP3-LEGACY-WRAPPER
+void install_game_interaction_api(
+    sol::table &services,
+    const std::function<void()> &require_actions,
+    const std::function<bool()> &has_active_callback )
+{
+    install_game_interaction_api(
+        services, require_actions, has_active_callback,
+    []() -> ccb::sim::WorldRuntime * {
+        return g != nullptr ? &g->runtime() : nullptr;
+    } );
 }
 
 } // namespace cata::lua_platform

@@ -112,9 +112,7 @@ int ccb::domains::character::count_softwares( Character &char_self,  const itype
 bool Character::has_software( const itype_id &software_id, int min_charges,
                               const itype_id &device_id ) const
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
 
     for( const item_location &it_loc : const_cast<Character *>( this )->all_items_loc() ) {
         if( !ccb::domains::items::is_estorage( *(it_loc) ) ) {
@@ -193,9 +191,7 @@ item_location ccb::domains::character::transfer_item_to_inventory( Character &ch
         source->count() != prepared.count() ) {
         return item_location();
     }
-    map &here = ( owner.world() != nullptr &&
-                  owner.world()->active_map_context() != nullptr ) ? owner.world()->current_map() :
-                g->runtime().current_map();
+    map &here = owner.active_map();
     if( resolve_item_source( owner, here, capture_item_source( owner, source ) ) != source ) {
         return item_location();
     }
@@ -207,9 +203,7 @@ bool ccb::domains::character::transfer_furniture_item_to_inventory( Character &c
     if( !source || source.where() != item_location::type::map || source.has_parent() ) {
         return false;
     }
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     const tripoint_abs_ms position = source.pos_abs();
     const tripoint_abs_ms origin = char_self.pos_abs();
     if( origin.z() != position.z() || !here.inbounds( position ) ||
@@ -397,10 +391,8 @@ item_location Character::i_add( item it, bool /* should_stack */, const item *av
     if( added == item_location::nowhere ) {
         if( !allow_wield || !wield( it ) ) {
             if( allow_drop ) {
-                map &here = ( world() != nullptr &&
-                              world()->active_map_context() != nullptr ) ? world()->current_map() :
-                            g->runtime().current_map();
-                return item_location( map_cursor( pos_abs() ), &here.add_item_or_charges( pos_bub(),
+                map &here = active_map();
+                return item_location( map_cursor( here, pos_abs() ), &here.add_item_or_charges( pos_bub(),
                         it ) );
             } else {
                 return added;
@@ -434,11 +426,9 @@ item_location Character::i_add( item it, int &copies_remaining,
             added = added ? added : item_location( *this, &inventory_.weapon );
         }
         if( allow_drop && copies_remaining > 0 ) {
-            map &here = ( world() != nullptr &&
-                          world()->active_map_context() != nullptr ) ? world()->current_map() :
-                        g->runtime().current_map();
+            map &here = active_map();
             item map_added = here.add_item_or_charges( pos_bub(), it, copies_remaining );
-            added = added ? added : item_location( map_cursor( pos_abs() ), &map_added );
+            added = added ? added : item_location( map_cursor( here, pos_abs() ), &map_added );
         }
     }
     return added;
@@ -464,10 +454,8 @@ ret_val<item_location> ccb::domains::character::i_add_or_fill( Character &char_s
         if( new_charge >= 1 ) {
             if( !allow_wield || !char_self.wield( it ) ) {
                 if( allow_drop ) {
-                    map &here = ( char_self.world() != nullptr &&
-                                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                                g->runtime().current_map();
-                    loc = item_location( map_cursor( char_self.pos_abs() ),
+                    map &here = char_self.active_map();
+                    loc = item_location( map_cursor( here, char_self.pos_abs() ),
                                          &here.add_item_or_charges( char_self.pos_bub(), it ) );
                 }
             } else {
@@ -530,9 +518,7 @@ bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
     bool drop = it.made_of( phase_id::LIQUID );
     bool add = it.is_gun() || !ccb::domains::items::is_irremovable( it );
     inventory_.inv->assign_empty_invlet( it, *this );
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    map &here = active_map();
     for( int i = 0; i < qty; ++i ) {
         drop |= !ccb::domains::character::can_pickWeight( *this,  it, false ) || !can_pickVolume( it );
         if( drop ) {
@@ -556,9 +542,7 @@ bool Character::i_add_or_drop( item &it, int qty, const item *avoid,
 bool ccb::domains::character::i_drop_at( Character &char_self,  item &it, int qty )
 {
     bool retval = true;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
-                g->runtime().current_map();
+    map &here = char_self.active_map();
     for( int i = 0; i < qty; ++i ) {
         retval &= !here.add_item_or_charges( char_self.pos_bub(), it ).is_null();
     }

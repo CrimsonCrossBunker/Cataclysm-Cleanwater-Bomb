@@ -154,6 +154,7 @@ tripoint_abs_omt require_absolute_omt(
 }
 
 script_tripoint_coord world_to_absolute(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position )
 {
     if( position.native_origin() !=
@@ -163,7 +164,10 @@ script_tripoint_coord world_to_absolute(
     }
 
     constexpr std::string_view api_name = "services.world.to_absolute";
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_abs_ms map_origin = here.get_abs( tripoint_bub_ms( 0, 0, 0 ) );
     if( position.native_scale() == coords::scale::map_square ) {
         const tripoint_bub_ms local( position.to_native() );
@@ -199,6 +203,7 @@ script_tripoint_coord world_to_absolute(
 }
 
 script_tripoint_coord world_to_bubble(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position )
 {
     if( position.native_origin() != coords::origin::abs ) {
@@ -207,7 +212,10 @@ script_tripoint_coord world_to_bubble(
     }
 
     constexpr std::string_view api_name = "services.world.to_bubble";
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_abs_ms map_origin = here.get_abs( tripoint_bub_ms( 0, 0, 0 ) );
     if( position.native_scale() == coords::scale::map_square ) {
         const tripoint_abs_ms absolute( position.to_native() );
@@ -243,6 +251,7 @@ script_tripoint_coord world_to_bubble(
 }
 
 bool world_has_line_of_sight(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &first,
     const script_tripoint_coord &second,
     const sol::optional<int> &requested_range,
@@ -257,7 +266,10 @@ bool world_has_line_of_sight(
             std::string( api_name ) + " range must be within 0.." +
             std::to_string( MAX_VIEW_DISTANCE ) );
     }
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms first_local =
         require_loaded_position( here, first, std::string( api_name ) );
     const tripoint_bub_ms second_local =
@@ -268,6 +280,7 @@ bool world_has_line_of_sight(
 }
 
 bool world_tile_has_flag(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const std::string &layer, const std::string &flag )
 {
@@ -287,7 +300,10 @@ bool world_tile_has_flag(
             std::string( api_name ) +
             " flag must contain 1 to 256 non-control bytes" );
     }
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position,
                                       std::string( api_name ) );
@@ -297,11 +313,15 @@ bool world_tile_has_flag(
 }
 
 int world_light_level(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position )
 {
     constexpr std::string_view api_name =
         "services.world.light_level";
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position,
                                       std::string( api_name ) );
@@ -309,6 +329,7 @@ int world_light_level(
 }
 
 int world_field_strength(
+    ccb::sim::WorldRuntime *world,
     const script_tripoint_coord &position,
     const script_game_id &requested_field )
 {
@@ -320,7 +341,10 @@ int world_field_strength(
             std::string( api_name ) +
             " requires a valid GameId<field>" );
     }
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( std::string( api_name ) + " requires an active game" );
+    }
+    map &here = world->current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position,
                                       std::string( api_name ) );
@@ -329,11 +353,16 @@ int world_field_strength(
     return entry == nullptr ? 0 : entry->get_field_intensity();
 }
 
-sol::table world_bounds( sol::this_state lua )
+sol::table world_bounds(
+    sol::this_state lua,
+    ccb::sim::WorldRuntime *world )
 {
-    map &here = g->runtime().current_map();
+    if( world == nullptr ) {
+        throw std::runtime_error( "services.world.bounds requires an active game" );
+    }
+    map &here = world->current_map();
     const int size = here.getmapsize() * SEEX;
-    const int z = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).pos_bub().z();
+    const int z = ( here.world() != nullptr ? here.world()->u() : world->u() ).pos_bub().z();
     const tripoint_abs_ms minimum =
         here.get_abs( tripoint_bub_ms( 0, 0, z ) );
     const tripoint_abs_ms maximum =

@@ -14,9 +14,11 @@
 #include "messages.h"
 #include "player_activity.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 
 namespace
 {
@@ -96,7 +98,10 @@ bool execute_safe_interaction( Character &who, map &here, const safe_interaction
     // Apply the corresponding faction cost on the authority for remote actors.
     if( execution == activity_execution::authoritative &&
         !here.has_flag( "FREE_TO_EXAMINE", tile ) ) {
-        g->warn_character_maybe_anger_local_faction( who, false, true, true );
+        ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : who.world();
+        if( wr != nullptr ) {
+            ccb::domains::game::warn_character_maybe_anger_local_faction( *wr, who, false, true, true );
+        }
     }
     if( choice.action == safe_action::open ) {
         if( !here.furn_set( tile, furn_f_safe_o ) ) {

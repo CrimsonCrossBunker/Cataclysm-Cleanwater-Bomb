@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include "activity_actor_definitions.h"
@@ -57,6 +58,7 @@
 #include "weather_type.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/world/world_runtime.h"
@@ -65,10 +67,10 @@ namespace
 {
 map &target_map( const Creature &who )
 {
-    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
-        return who.world()->current_map();
+    if( who.world() == nullptr ) {
+        throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
-    return g->runtime().current_map();
+    return who.world()->current_map();
 }
 } // namespace
 
@@ -88,15 +90,17 @@ void disable_activity_actor::start( player_activity &act, Character &who )
 {
     act.moves_total = moves_total;
     act.moves_left = moves_total;
-    monster &critter = *( who.world() != nullptr ? *who.world() :
-                          g->runtime() ).creatures()->creature_at<monster>( target );
-    critter.add_effect( effect_worked_on, 1_turns );
+    monster *critter = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                       who.world()->creatures()->creature_at<monster>( target ) : nullptr;
+    if( critter != nullptr ) {
+        critter->add_effect( effect_worked_on, 1_turns );
+    }
 }
 
 void disable_activity_actor::do_turn( player_activity &, Character &who )
 {
-    monster *const mon_ptr = ( who.world() != nullptr ? *who.world() :
-                               g->runtime() ).creatures()->creature_at<monster>( target );
+    monster *const mon_ptr = ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+                             who.world()->creatures()->creature_at<monster>( target ) : nullptr;
     if( !mon_ptr ) {
         who.add_msg_if_player( _( "The robot has moved somewhere else." ) );
         who.cancel_activity();
@@ -119,8 +123,16 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
     map &here = target_map( who );
 
     // Should never be null as we just checked in do_turn
-    monster &critter = *( *( who.world() != nullptr ? *who.world() :
-                             g->runtime() ).creatures() ).creature_at<monster>( target );
+    if( who.world()->creatures() == nullptr ) {
+        act.set_to_null();
+        return;
+    }
+    monster *critter_ptr = who.world()->creatures()->creature_at<monster>( target );
+    if( critter_ptr == nullptr ) {
+        act.set_to_null();
+        return;
+    }
+    monster &critter = *critter_ptr;
 
     if( reprogram ) {
         if( critter.has_effect( effect_docile ) ) {
@@ -146,7 +158,9 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
                 }
             }
         }
-        g->remove_zombie( critter );
+        if( who.world() != nullptr && who.world()->creatures() != nullptr ) {
+            who.world()->creatures()->remove( critter );
+        }
     }
 
     act.set_to_null();
@@ -154,9 +168,9 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
 
 bool disable_activity_actor::can_disable_or_reprogram( const monster &monster )
 {
-    avatar &u = monster.world() != nullptr ? monster.world()->u() : g->runtime().u();
-    if( u.get_knowledge_level( skill_electronics ) + u.get_knowledge_level(
-            skill_mechanics ) <= 0 ) {
+    avatar *u = monster.world() != nullptr ? monster.world()->primary_avatar() : nullptr;
+    if( u == nullptr ||
+        u->get_knowledge_level( skill_electronics ) + u->get_knowledge_level( skill_mechanics ) <= 0 ) {
         return false;
     }
 
@@ -164,16 +178,21 @@ bool disable_activity_actor::can_disable_or_reprogram( const monster &monster )
              !monster.has_flag( mon_flag_RIDEABLE_MECH ) &&
              !( monster.has_flag( mon_flag_PAY_BOT ) && monster.has_effect( effect_paid ) ) ) &&
            ( !monster.type->revert_to_itype.is_empty() ) &&
-           ( u.has_identified( itype_robofac_yrax_trifacet_deactivation_manual ) ||
+           ( u->has_identified( itype_robofac_yrax_trifacet_deactivation_manual ) ||
              monster.type->id != mon_yrax_trifacet );
 }
 
-int disable_activity_actor::get_disable_turns()
+int disable_activity_actor::get_disable_turns( const Character &who )
 {
-    const float elec_skill = g->runtime().u().get_skill_level( skill_electronics );
-    const float mech_skill = g->runtime().u().get_skill_level( skill_mechanics );
+    const float elec_skill = who.get_skill_level( skill_electronics );
+    const float mech_skill = who.get_skill_level( skill_mechanics );
     const float time_scale = std::max( elec_skill + mech_skill, 1.0f );
     return 2000 / time_scale;
+}
+
+int disable_activity_actor::get_disable_turns() // WAVE2-CROSS-SHARD
+{
+    return get_disable_turns( g->runtime().u() ); // WAVE2-CROSS-SHARD
 }
 
 void disable_activity_actor::serialize( JsonOut &jsout ) const
@@ -211,9 +230,10 @@ void robot_control_activity_actor::do_turn( player_activity &act, Character &who
         act.set_to_null();
         return;
     }
-    const shared_ptr_fast<monster> z = ( *( who.world() != nullptr ? *who.world() :
-                                            g->runtime() ).creatures() ).from_temporary_id(
-                                           *controlled_monster_temp_id );
+    const shared_ptr_fast<monster> z =
+        ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+        who.world()->creatures()->from_temporary_id( *controlled_monster_temp_id ) :
+        shared_ptr_fast<monster>();
 
     if( !z || !iuse::robotcontrol_can_target( who, *z ) ) {
         who.add_msg_if_player( _( "Target lost.  IFF override failed." ) );
@@ -233,9 +253,10 @@ void robot_control_activity_actor::finish( player_activity &act, Character &who 
         return;
     }
 
-    shared_ptr_fast<monster> z = ( *( who.world() != nullptr ? *who.world() :
-                                      g->runtime() ).creatures() ).from_temporary_id(
-                                     *controlled_monster_temp_id );
+    shared_ptr_fast<monster> z =
+        ( who.world() != nullptr && who.world()->creatures() != nullptr ) ?
+        who.world()->creatures()->from_temporary_id( *controlled_monster_temp_id ) :
+        shared_ptr_fast<monster>();
     controlled_monster_temp_id.reset();
 
     if( !z || !iuse::robotcontrol_can_target( who, *z ) ) {
@@ -323,7 +344,8 @@ bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
     }
     const int64_t source_vehicle = from->vehicle().uid().get_value();
     const auto destination = position + dp;
-    if( !g->can_move_furniture( who, destination, dp ) ) {
+    if( who.world() == nullptr ||
+        !ccb::domains::game::can_move_furniture( *who.world(), who, destination, dp ) ) {
         who.add_msg_if_player( m_warning, _( "Can't drag to there." ) );
         return true;
     }
@@ -453,8 +475,8 @@ void move_furniture_activity_actor::start( player_activity &act, Character &who 
             moves = std::max<int>( 3000, source.furniture->move_str_req * 10 +
                                    std::pow( source.furniture->move_str_req, 2.0 ) * 10 );
         }
-    } else {
-        moves = g->grabbed_furn_move_time( who, dp );
+    } else if( who.world() != nullptr ) {
+        moves = ccb::domains::game::grabbed_furn_move_time( *who.world(), who, dp );
     }
     act.moves_left = moves;
     act.moves_total = moves;
@@ -476,7 +498,8 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
     const activity_execution execution = act.execution();
     const auto held_destination = source.position + dp;
     const bool stay = source.loaded_furniture ? move_loaded_furniture( who, dp ) :
-                      g->grabbed_furn_move( who, dp );
+                      ( who.world() != nullptr &&
+                        ccb::domains::game::grabbed_furn_move( *who.world(), who, dp ) );
     if( !lifetime || act.actor.get() != this ) {
         return;
     }
@@ -485,8 +508,9 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
     // activity. Never erase that successor or access this actor after clearing.
     act.set_to_null();
     who.mind().activity.set_execution( execution );
-    if( !stay ) {
-        g->walk_move( who, who.pos_bub() + step, ramp, true, decisions ? &*decisions : nullptr );
+    if( !stay && who.world() != nullptr ) {
+        ccb::domains::game::walk_move( *who.world(), who, who.pos_bub() + step, ramp, true,
+                                       decisions ? &*decisions : nullptr );
         if( lifetime && ccb::domains::character::grab_generation( who ) == held_generation &&
             who.get_grab_type() != object_type::NONE ) {
             const auto offset = held_destination - who.pos_abs();

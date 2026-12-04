@@ -5,6 +5,7 @@
 #include <tool_activity_target.h>
 #include <type_id.h>
 #include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <climits>
 #include <cmath>
@@ -137,6 +138,7 @@
 #include "domains/map/map_items_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
 #include "character.h"
 #include "player_control.h"
 
@@ -147,7 +149,7 @@ map &target_map( const Character &who )
     if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
         return who.world()->current_map();
     }
-    return g->runtime().current_map();
+    throw std::logic_error( "iexamine character has no bound WorldRuntime map context" );
 }
 } // namespace
 
@@ -264,9 +266,10 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
     }
     const itype_id &seed_id = std::get<0>( seed_entries[seed_index] );
 
-    ret_val<void>can_plant = warm_enough_to_plant( *( here.world() != nullptr &&
-        here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ), examp,
-        seed_id );
+    ret_val<void> can_plant = ret_val<void>::make_success();
+    if( here.world() != nullptr && here.world()->weather() != nullptr ) {
+        can_plant = warm_enough_to_plant( *here.world()->weather(), examp, seed_id );
+    }
     if( !can_plant.success() ) {
         you.add_msg_if_player( m_info, can_plant.c_str() );
         return;
@@ -338,7 +341,7 @@ bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &pos
 void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
-    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+    if( you.world() != nullptr && &you == &you.world()->player() &&
         cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::clear ) );
@@ -371,7 +374,7 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
-    if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
+    if( you.world() != nullptr && &you == &you.world()->player() &&
         cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::harvest ) );
@@ -415,10 +418,10 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         here.furn_set( examp, furn_str_id::NULL_ID() );
         you.mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
         you.add_msg_if_player( _( "The %s crumbles into spores!" ), name );
-        ( *( you.world() != nullptr &&
-             you.world()->events() != nullptr ? you.world()->events() :
-             g->runtime().events() ) ).send<event_type::character_harvests_plant>(
-                 you.getID(), plot.raw(), seed_type, furniture, 0, 0 );
+        if( you.world() != nullptr && you.world()->events() != nullptr ) {
+            you.world()->events()->send<event_type::character_harvests_plant>(
+                you.getID(), plot.raw(), seed_type, furniture, 0, 0 );
+        }
         if( !lifetime || !context ) {
             return;
         }
@@ -434,7 +437,9 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
                                    _( "We have altered this unit's configuration to extract and provide local nutriment.  The Mycus provides." ) );
         } else if( you.has_trait( trait_M_DEFENDER ) || ( ( you.has_trait( trait_M_SPORES ) ||
                    you.has_trait( trait_M_FERTILE ) ) && ccb::sim::random::chance( you.world(),  2 ) ) ) {
-            g->place_critter_at( mon_fungal_blossom, examp );
+            if( you.world() != nullptr ) {
+                ccb::domains::game::place_critter_at( *you.world(), mon_fungal_blossom, examp );
+            }
             if( lifetime && context ) {
                 you.add_msg_if_player( m_info,
                                        _( "The seed blooms forth!  We have brought true beauty to this world." ) );
@@ -458,9 +463,9 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     ///\EFFECT_SURVIVAL increases number of plants harvested from a seed
     int plant_count = ccb::sim::random::range( you.world(),  skill_level / 2, skill_level );
     const auto &fp = here.furn( examp )->plant;
-    plant_count *= fp->harvest_multiplier * ::options_manager::get_option<float>( (
-            you.world() != nullptr ? you.world()->options() : ( g != nullptr ? g->runtime().options() :
-                nullptr ) ),  "CROP_HARVEST_MULTIPLIER" );
+    plant_count *= fp->harvest_multiplier * ::options_manager::get_option<float>(
+                       you.world() != nullptr ? you.world()->options() : nullptr,
+                       "CROP_HARVEST_MULTIPLIER" );
     plant_count = std::max( plant_count, 1 );
     const int seed_count = std::max( 1, ccb::sim::random::range( you.world(),  plant_count / 4,
                                      plant_count / 2 ) );
@@ -483,7 +488,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
                        std::move( value ) );
         if( !stored.is_null() ) {
-            products.emplace_back( map_cursor( origin ), &stored );
+            products.emplace_back( map_cursor( here, origin ), &stored );
             if( from_activity ) {
                 activity_helpers::reserve_activity_item( you, products.back() );
             }
@@ -497,10 +502,10 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     }
     const auto generation = you.mind().activity.identity_generation();
     you.add_msg_if_player( m_neutral, _( "You harvest the plant." ) );
-    ( *( you.world() != nullptr &&
-         you.world()->events() != nullptr ? you.world()->events() :
-         g->runtime().events() ) ).send<event_type::character_harvests_plant>(
-             you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
+    if( you.world() != nullptr && you.world()->events() != nullptr ) {
+        you.world()->events()->send<event_type::character_harvests_plant>(
+            you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
+    }
     if( !lifetime || !context ) {
         return;
     }
@@ -557,7 +562,8 @@ void iexamine::fertilize_plant( Character &you, const tripoint_bub_ms &tile,
                                 const itype_id &fertilizer )
 {
     const character_action_guard lifetime( you );
-    const auto context = target_map( you ).get_context_reference();
+    map &here = target_map( you );
+    const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
     ret_val<void> can_fert = can_fertilize( you, tile, fertilizer );
     if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
@@ -568,7 +574,7 @@ void iexamine::fertilize_plant( Character &you, const tripoint_bub_ms &tile,
         return;
     }
 
-    you.assign_activity( fertilize_plant_activity_actor( 10_seconds, tile, fertilizer ) );
+    you.assign_activity( fertilize_plant_activity_actor( 10_seconds, here, tile, fertilizer ) );
 }
 
 itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,

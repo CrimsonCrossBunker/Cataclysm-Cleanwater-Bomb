@@ -98,8 +98,10 @@ void monster::populate_render_view( creature_render_view &view,
     } else if( has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
         view.body.clear();
         view.ridden_body.clear();
-        view.character = capture_character_render_view(
-                             world() != nullptr ? world()->u() : g->runtime().u(), facing );
+        ccb::sim::WorldRuntime *const wr = world();
+        if( wr != nullptr && wr->primary_avatar() != nullptr ) {
+            view.character = capture_character_render_view( wr->u(), facing );
+        }
         // Retain the legacy copy-avatar branch's false result after drawing.
     }
     view.monster_overlays = capture_monster_overlay_view( *this );
@@ -108,10 +110,12 @@ void monster::populate_render_view( creature_render_view &view,
 std::optional<creature_render_view> capture_creature_render_view( const map &here,
         Character &you, const Creature *critter, const tripoint_bub_ms &p, bool invisible )
 {
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : you.world();
     if( critter && critter->is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
-        critter = you.pos_bub() == p ? &you : ( here.world() != nullptr ? here.world() :
-                                                ( you.world() != nullptr ? you.world() : &g->runtime() ) )->creatures()->creature_at<npc>( p );
+        critter = you.pos_bub() == p ? &you :
+                  ( wr != nullptr && wr->creatures() != nullptr ?
+                    wr->creatures()->creature_at<npc>( p ) : nullptr );
     }
     creature_render_view view;
     if( !critter ) {
@@ -123,7 +127,8 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
         const_dialogue d( get_const_talker_for( you ), get_const_talker_for( *critter ) );
         const enchant_cache::special_vision vision = you.enchantment_cache->get_vision( d );
         if( vision.is_empty() || ( !visible_branch &&
-                                   &you == &( you.world() != nullptr ? you.world()->u() : g->runtime().u() ) &&
+                                   wr != nullptr && wr->primary_avatar() != nullptr &&
+                                   &you == &wr->u() &&
                                    ( you.cant_see( p ) || vision.ignores_aiming_cone ) ) ) {
             return std::nullopt;
         }

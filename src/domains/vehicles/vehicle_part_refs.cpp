@@ -353,7 +353,7 @@ std::vector<std::string> optional_vpart_position::extended_description() const
 
     vehicle &v = value().vehicle();
     if( options_manager::get_option<bool>( v.world() != nullptr ? v.world()->options() :
-                                           ( g != nullptr ? g->runtime().options() : nullptr ),  "SHOW_OVERMAP_MOD_SOURCE" ) &&
+                                           nullptr, "SHOW_OVERMAP_MOD_SOURCE" ) &&
         v.type.is_valid() &&
         !v.type->src.empty() ) {
         ret.emplace_back( get_origin( v.type->src ) );

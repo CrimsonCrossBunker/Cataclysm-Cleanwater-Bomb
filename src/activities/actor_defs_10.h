@@ -5,6 +5,11 @@
 #include "activities/actor_defs_common.h"
 
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class zone_sort_activity_actor : public zone_activity_actor
 {
     public:
@@ -30,7 +35,7 @@ class zone_sort_activity_actor : public zone_activity_actor
         void serialize( JsonOut &jsout ) const override;
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 
-        void update_other_activity_items();
+        void update_other_activity_items( const ccb::sim::WorldRuntime *world );
 
         void on_no_progress( Character &you ) override;
 

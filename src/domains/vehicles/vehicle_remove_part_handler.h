@@ -11,6 +11,11 @@ class item;
 class map;
 class vehicle;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 // For reference what each function is supposed to do, see their implementation in
 // @ref DefaultRemovePartHandler. Add compatible code for it into @ref MapgenRemovePartHandler,
 // if needed.
@@ -31,7 +36,15 @@ class RemovePartHandler
 
 class DefaultRemovePartHandler : public RemovePartHandler
 {
+    private:
+        ccb::sim::WorldRuntime *world_ = nullptr;
+        map *here_ = nullptr;
+
     public:
+        explicit DefaultRemovePartHandler( ccb::sim::WorldRuntime *world = nullptr,
+                                           map *here = nullptr )
+            : world_( world ), here_( here ) { }
+        explicit DefaultRemovePartHandler( map &here );
         ~DefaultRemovePartHandler() override = default;
 
         void unboard( map *here, const tripoint_bub_ms &loc ) override;

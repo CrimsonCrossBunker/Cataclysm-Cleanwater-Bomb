@@ -666,13 +666,15 @@ VisitResponse map_cursor::visit_items(
     const std::function<VisitResponse( item *, item * )> &func ) const
 {
     ccb::sim::WorldRuntime *const wr = world();
-    map &here = ( wr != nullptr && wr->active_map_context() != nullptr ) ? wr->current_map() :
-                g->runtime().current_map();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return VisitResponse::NEXT;
+    }
+    map &here = wr->current_map();
     if( here.inbounds( pos_bub() ) ) {
         return visit_items_internal( &here, pos_bub(), func );
     } else {
         // Tinymap is sufficient. Only looking at single location, so no Z level need.
-        tinymap here_tiny( wr != nullptr ? wr : &g->runtime() );
+        tinymap here_tiny( wr );
         // pos returns the pos_bub location of the target relative to the reality bubble
         // even though the location isn't actually inside of it. Thus, we're loading a map
         // around that location to do our work.
@@ -955,8 +957,10 @@ std::list<item> map_cursor::remove_items_with( const
     }
 
     ccb::sim::WorldRuntime *const wr = world();
-    map &here = ( wr != nullptr && wr->active_map_context() != nullptr ) ? wr->current_map() :
-                g->runtime().current_map();
+    if( wr == nullptr || wr->active_map_context() == nullptr ) {
+        return res;
+    }
+    map &here = wr->current_map();
     if( !here.inbounds( pos_bub() ) ) {
         debugmsg( "cannot remove items from map: cursor out-of-bounds" );
         return res;
@@ -1028,9 +1032,11 @@ std::list<item> vehicle_cursor::remove_items_with( const
     for( auto iter = items.begin(); iter != items.end(); ) {
         if( filter( *iter ) ) {
             if( iter->is_emissive() ) {
-                map &here = ( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) ?
-                            veh.world()->current_map() : g->runtime().current_map();
-                ccb::domains::maps::set_lightmap_cache_dirty( here,  veh.bub_part_pos( here, veh.part( part ) ).z() );
+                if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
+                    map &here = veh.world()->current_map();
+                    ccb::domains::maps::set_lightmap_cache_dirty( here, veh.bub_part_pos( here,
+                            veh.part( part ) ).z() );
+                }
             }
             res.push_back( *iter );
             iter = items.erase( iter );
@@ -1113,21 +1119,25 @@ static tool_stock_entry build_multimag_entry( const item &e )
 }
 
 template <typename T>
-static void scan_tool_charges( const T &self, const itype_id &id,
+static void scan_tool_charges( const T &self, const ccb::sim::WorldRuntime *const wr,
+                               const itype_id &id,
                                const std::function<bool( const item & )> &filter,
                                bool in_tools, std::vector<tool_stock_entry> &entries,
                                int &raw_ups_charges )
 {
-    map &here = g->runtime().current_map();
+    const map *const here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
+                            &wr->current_map() : nullptr;
     self.visit_items( [&]( const item * e, item * ) {
         if( ( id == e->typeId() || ( in_tools && id == e->ammo_current() ) ||
               ( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) ) &&
             filter( *e ) && !e->is_broken() ) {
             if( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) {
-                raw_ups_charges = sum_no_wrap( raw_ups_charges,
-                                               ccb::domains::items::ammo_remaining_linked( *(e),  here, nullptr ) );
+                const int ups = here != nullptr ?
+                                ccb::domains::items::ammo_remaining_linked( *( e ), *here, nullptr ) :
+                                e->ammo_remaining( nullptr );
+                raw_ups_charges = sum_no_wrap( raw_ups_charges, ups );
             } else if( id != itype_UPS ) {
-                if( ccb::domains::items::uses_firing_requirements( *(e) ) ) {
+                if( ccb::domains::items::uses_firing_requirements( *( e ) ) ) {
                     entries.push_back( build_multimag_entry( *e ) );
                 } else {
                     tool_stock_entry entry;
@@ -1135,7 +1145,9 @@ static void scan_tool_charges( const T &self, const itype_id &id,
                     if( e->count_by_charges() ) {
                         entry.local_charges = e->charges;
                     } else {
-                        entry.local_charges = ccb::domains::items::ammo_remaining_linked( *(e),  here, nullptr );
+                        entry.local_charges = here != nullptr ?
+                                              ccb::domains::items::ammo_remaining_linked( *( e ), *here, nullptr ) :
+                                              e->ammo_remaining( nullptr );
                         entry.uses_ups = e->has_flag( json_flag_USE_UPS );
                         entry.uses_bionic = e->has_flag( json_flag_USES_BIONIC_POWER );
                     }
@@ -1148,7 +1160,7 @@ static void scan_tool_charges( const T &self, const itype_id &id,
 }
 
 template <typename M>
-static int apply_external_pools_legacy( const M &main,
+static int apply_external_pools_legacy( const M &main, const ccb::sim::WorldRuntime *const wr,
                                         const std::vector<tool_stock_entry> &entries, int limit,
                                         const std::function<void( int )> &visitor )
 {
@@ -1161,14 +1173,14 @@ static int apply_external_pools_legacy( const M &main,
         any_bionic = any_bionic || e.uses_bionic;
     }
     // bio_ups: USE_UPS tools also drain active bio_ups bionic energy.
-    if( any_ups && qty < limit &&
-        ccb::domains::character::has_active_bionic( g->runtime().player(), bio_ups ) ) {
+    if( wr != nullptr && any_ups && qty < limit &&
+        ccb::domains::character::has_active_bionic( wr->player(), bio_ups ) ) {
         qty = sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
-                g->runtime().player().get_power_level() ) ) );
+                wr->player().get_power_level() ) ) );
     }
-    if( any_bionic ) {
+    if( wr != nullptr && any_bionic ) {
         qty = sum_no_wrap( qty, static_cast<int>( units::to_kilojoule(
-                g->runtime().player().get_power_level() ) ) );
+                wr->player().get_power_level() ) ) );
     }
     if( qty < limit && any_ups ) {
         const int used_ups = main.charges_of( itype_UPS, limit - qty );
@@ -1181,7 +1193,7 @@ static int apply_external_pools_legacy( const M &main,
 }
 
 template <typename M>
-static int apply_external_pools_multimag( const M &main,
+static int apply_external_pools_multimag( const M &main, const ccb::sim::WorldRuntime *const wr,
         const std::vector<tool_stock_entry> &entries, int limit )
 {
     bool any_ups = false;
@@ -1193,30 +1205,32 @@ static int apply_external_pools_multimag( const M &main,
     // UPS goes through main so ground UPS in crafting_inventory is seen.
     // Character::charges_of(itype_UPS) strips bio_ups; add it back here.
     int external = 0;
-    if( any_bionic ) {
+    if( wr != nullptr && any_bionic ) {
         external = sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
-                g->runtime().player().get_power_level() ) ) );
+                wr->player().get_power_level() ) ) );
     }
     if( any_ups ) {
-        if( ccb::domains::character::has_active_bionic( g->runtime().player(), bio_ups ) ) {
+        if( wr != nullptr && ccb::domains::character::has_active_bionic( wr->player(), bio_ups ) ) {
             external = sum_no_wrap( external, static_cast<int>( units::to_kilojoule(
-                    g->runtime().player().get_power_level() ) ) );
+                    wr->player().get_power_level() ) ) );
         }
         external = sum_no_wrap( external, main.charges_of( itype_UPS, INT_MAX ) );
     }
 
     int total = 0;
     int external_remaining = external;
-    map &here = g->runtime().current_map();
+    map *const here = ( wr != nullptr && wr->active_map_context() != nullptr ) ?
+                      &wr->current_map() : nullptr;
     for( const tool_stock_entry &e : entries ) {
         if( e.src == nullptr ) {
             continue;
         }
         // Cable to a linked vehicle battery is per-tool, not shared, so it
         // adds to this tool's budget without affecting the shared external.
-        const int cable_pool = ccb::domains::items::available_cable_charges( *(e.src),  here );
+        const int cable_pool = here != nullptr ?
+                               ccb::domains::items::available_cable_charges( *( e.src ), *here ) : 0;
         const int budget = sum_no_wrap( external_remaining, cable_pool );
-        const int uses = ccb::domains::items::feasible_tool_uses( *(e.src),  budget );
+        const int uses = ccb::domains::items::feasible_tool_uses( *( e.src ),  budget );
         // Battery consumed for K uses is sum max(0, K * per_use - local) over
         // battery pockets. Drain cable first (matches firing-loop order), then
         // bill the remainder to the shared external pool.
@@ -1239,7 +1253,7 @@ static int apply_external_pools_multimag( const M &main,
 }
 
 template <typename M>
-static int apply_external_pools( const M &main,
+static int apply_external_pools( const M &main, const ccb::sim::WorldRuntime *const wr,
                                  const std::vector<tool_stock_entry> &entries, int limit,
                                  const std::function<void( int )> &visitor, int raw_ups_charges )
 {
@@ -1259,23 +1273,24 @@ static int apply_external_pools( const M &main,
     }
     int total = 0;
     if( !legacy.empty() ) {
-        total = sum_no_wrap( total, apply_external_pools_legacy( main, legacy, limit, visitor ) );
+        total = sum_no_wrap( total, apply_external_pools_legacy( main, wr, legacy, limit, visitor ) );
     }
     if( !multi.empty() && total < limit ) {
-        total = sum_no_wrap( total, apply_external_pools_multimag( main, multi, limit - total ) );
+        total = sum_no_wrap( total, apply_external_pools_multimag( main, wr, multi, limit - total ) );
     }
     return std::min( total, limit );
 }
 
 template <typename T, typename M>
-static int charges_of_internal( const T &self, const M &main, const itype_id &id, int limit,
+static int charges_of_internal( const T &self, const M &main, const ccb::sim::WorldRuntime *const wr,
+                                const itype_id &id, int limit,
                                 const std::function<bool( const item & )> &filter,
                                 const std::function<void( int )> &visitor, bool in_tools )
 {
     std::vector<tool_stock_entry> entries;
     int raw_ups_charges = 0;
-    scan_tool_charges( self, id, filter, in_tools, entries, raw_ups_charges );
-    return apply_external_pools( main, entries, limit, visitor, raw_ups_charges );
+    scan_tool_charges( self, wr, id, filter, in_tools, entries, raw_ups_charges );
+    return apply_external_pools( main, wr, entries, limit, visitor, raw_ups_charges );
 }
 
 template <typename T>
@@ -1321,7 +1336,9 @@ int read_only_visitable::charges_of( const itype_id &what, int limit,
                                      const std::function<bool( const item & )> &filter,
                                      const std::function<void( int )> &visitor, bool in_tools ) const
 {
-    return charges_of_internal( *this, *this, what, limit, filter, visitor, in_tools );
+    // WAVE2-CROSS-SHARD
+    return charges_of_internal( *this, *this, g != nullptr ? &g->runtime() : nullptr, what, limit,
+                                filter, visitor, in_tools );
 }
 
 namespace
@@ -1347,7 +1364,9 @@ int temp_crafting_inventory::charges_of( const itype_id &what, int limit,
     // Ammo-type queries can match tools of other types; keep their full traversal.
     if( !in_tools ) {
         if( const std::vector<item *> *matches = cached_items( what, true ) ) {
-            return charges_of_internal( crafting_index_view{ *matches }, *this, what,
+            // WAVE2-CROSS-SHARD
+            return charges_of_internal( crafting_index_view{ *matches }, *this,
+                                        g != nullptr ? &g->runtime() : nullptr, what,
                                         limit, filter, visitor, false );
         }
     }
@@ -1372,10 +1391,12 @@ int inventory::charges_of( const itype_id &what, int limit,
     // dedup the shared UPS / bionic pool across tools (legacy and multimag).
     std::vector<tool_stock_entry> entries;
     int raw_ups_charges = 0;
+    // WAVE2-CROSS-SHARD
+    const ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
     for( const item *it : iter->second ) {
-        scan_tool_charges( *it, what, filter, in_tools, entries, raw_ups_charges );
+        scan_tool_charges( *it, wr, what, filter, in_tools, entries, raw_ups_charges );
     }
-    return apply_external_pools( *this, entries, limit, visitor, raw_ups_charges );
+    return apply_external_pools( *this, wr, entries, limit, visitor, raw_ups_charges );
 }
 
 /** @relates visitable */
@@ -1391,7 +1412,7 @@ int Character::charges_of( const itype_id &what, int limit,
         }
         return std::min( ups_power, limit );
     }
-    return charges_of_internal( *this, *this, what, limit, filter, visitor, in_tools );
+    return charges_of_internal( *this, *this, world(), what, limit, filter, visitor, in_tools );
 }
 
 template <typename T>

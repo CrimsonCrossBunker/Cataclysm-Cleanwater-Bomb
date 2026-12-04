@@ -30,6 +30,8 @@
 #include "type_id.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/game/world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_rock( "rock" );
 static const itype_id itype_steel_chunk( "steel_chunk" );
@@ -640,6 +642,7 @@ void load_submap_structures(
         for( JsonValue vehicle_json : vehicles_json ) {
             try {
                 std::unique_ptr<vehicle> veh = std::make_unique<vehicle>( vproto_id() );
+                veh->bind_world( jv.world() );
                 veh->deserialize( vehicle_json );
                 sm.vehicles.emplace_back( std::move( veh ) );
             } catch( const JsonError &err ) {
@@ -670,10 +673,12 @@ void load_submap_structures(
             if( partial_constructions_json.has_more() && partial_constructions_json.test_object() ) {
                 partial_constructions_json.next_object().read( "uid", pc.uid );
             }
-            if( pc.uid <= 0 ) {
-                pc.uid = g->assign_construction_uid();
-            } else {
-                g->observe_construction_uid( pc.uid );
+            if( ccb::sim::WorldRuntime *const world = jv.world() ) {
+                if( pc.uid <= 0 ) {
+                    pc.uid = ccb::domains::game::assign_construction_uid( *world );
+                } else {
+                    ccb::domains::game::observe_construction_uid( *world, pc.uid );
+                }
             }
             sm.partial_constructions[pt] = pc;
         }
@@ -690,6 +695,7 @@ void load_submap_structures(
         }
     } else if( member_name == "camp" ) {
         sm.camp = std::make_unique<basecamp>();
+        sm.camp->bind_world( jv.world() );
         sm.camp->deserialize( jv );
     }
 }

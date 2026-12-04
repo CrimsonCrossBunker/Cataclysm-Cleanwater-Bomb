@@ -1,17 +1,16 @@
 #include "mon_internal.h"
+#include "cata_assert.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "messages.h"
 #include "rng.h"
 namespace
 {
 map &target_map( const Creature *who )
 {
-    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
-        return who->world()->current_map();
-    }
-    return g->runtime().current_map();
+    cata_assert( who != nullptr && who->world() != nullptr &&
+                 who->world()->active_map_context() != nullptr );
+    return who->world()->current_map();
 }
 } // namespace
 
@@ -35,8 +34,10 @@ static const trait_id trait_PROF_SWAT( "PROF_SWAT" );
 static bool within_visual_range( monster *z, int max_range )
 {
     const map &here = target_map( z );
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    Character &player_character = rt->player();
     return !( rl_dist( z->pos_abs(), player_character.pos_abs() ) > max_range ||
               !z->sees( here, player_character ) );
 }
@@ -49,7 +50,9 @@ bool mattack::photograph( monster *z )
         return false;
     }
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     const item_location weapon = player_character.get_wielded_item();
     // Badges should NOT be swappable between roles.
     // Hence separate checking.
@@ -175,9 +178,9 @@ bool mattack::photograph( monster *z )
         return true;
     }
 
-    ccb::sim::WorldRuntime &rt = here.world() != nullptr ? *here.world() : g->runtime();
-    ( *rt.timed_events() ).add(
-        timed_event_type::ROBOT_ATTACK, calendar::now( rt ) + ccb::sim::random::range( &rt,  15_turns,
+    cata_assert( rt->timed_events() != nullptr );
+    rt->timed_events()->add(
+        timed_event_type::ROBOT_ATTACK, calendar::now( *rt ) + ccb::sim::random::range( rt, 15_turns,
                 30_turns ),
         0, player_character.pos_abs() );
     z->add_effect( effect_source::empty(), effect_eyebot_assisted, 6_hours );
@@ -236,8 +239,9 @@ void mattack::taze( monster *z, Creature *target )
         return;
     }
 
-    game_message_type m_type = target->attitude_to(
-                                   z->world() != nullptr ? z->world()->player() : g->runtime().player() ) ==
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    game_message_type m_type = target->attitude_to( rt->player() ) ==
                                Creature::Attitude::FRIENDLY ?
                                m_bad : m_neutral;
     target->add_msg_player_or_npc( m_type,
@@ -253,8 +257,9 @@ namespace
 void init_searchlight_lamps( monster *z, map &here, const tripoint_bub_ms &pos,
                              const point_bub_ms &zpos, const int max_lamp_count )
 {
-    creature_tracker &creatures = ( *( z != nullptr &&
-                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
+    const ccb::sim::WorldRuntime *const rt = z != nullptr ? z->world() : nullptr;
+    cata_assert( rt != nullptr && rt->creatures() != nullptr );
+    creature_tracker &creatures = *rt->creatures();
     for( int i = 0; i < max_lamp_count; i++ ) {
         item settings( itype_processor, calendar::turn_zero );
         settings.set_var( "SL_PREFER_UP", "TRUE" );
@@ -403,7 +408,9 @@ bool mattack::searchlight( monster *z )
         }
     }
 
-    Character &player_character = z->world() != nullptr ? z->world()->player() : g->runtime().player();
+    ccb::sim::WorldRuntime *const rt = z->world();
+    cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+    Character &player_character = rt->player();
     for( int i = 0; i < max_lamp_count; i++ ) {
         item &settings = z->inv[i];
         if( settings.get_var( "SL_POWER" ) == "OFF" ) {

@@ -31,7 +31,6 @@ struct mtype;
 namespace ccb::domains::items
 {
 void set_countdown( item &item_self, int num_turns );
-bool on_drop( item &item_self, const tripoint_bub_ms &pos );
 bool on_drop( item &item_self, const tripoint_bub_ms &pos, map &map, Character *dropper = nullptr );
 bool allow_crafting_component( const item &item_self );
 void heat_up( item &item_self );
@@ -59,6 +58,7 @@ int fall_damage_reduction( const item &item_self );
 bool use_relic( item &item_self, Character &guy, const tripoint_bub_ms &pos );
 bool getlight( const item &item_self, float &luminance, units::angle &width, units::angle &direction );
 int getlight_emit( const item &item_self );
+int getlight_emit( const item &item_self, const map &here );
 std::string get_plant_name( const item &item_self );
 std::string get_corpse_name( const item &item_self );
 std::optional < ammotype > ammotype_of( const itype_id &id );

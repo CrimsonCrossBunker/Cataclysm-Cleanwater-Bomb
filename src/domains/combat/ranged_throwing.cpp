@@ -208,13 +208,10 @@ static double calculate_aim_cap_without_target( const Character &you,
 // Handle capping aim level when the player cannot see the target tile or there is nothing to aim at.
 double calculate_aim_cap( const Character &you, const tripoint_bub_ms &target )
 {
-    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
-                      ? you.world()->current_map()
-                      : g->runtime().current_map();
+    const map &here = you.active_map();
 
-    const Creature *victim = ( *( you.world() != nullptr &&
-                                  you.world()->creatures() != nullptr ? you.world()->creatures() :
-                                  g->runtime().creatures() ) ).creature_at( target, true );
+    const Creature *victim = ( you.world() != nullptr && you.world()->creatures() != nullptr ) ?
+                             you.world()->creatures()->creature_at( target, true ) : nullptr;
     // nothing here, nothing to aim
     if( victim == nullptr ) {
         return calculate_aim_cap_without_target( you, target );
@@ -530,9 +527,9 @@ static void award_throw_practice( Character &thrower, Creature *critter,
                               !critter->has_flag( json_flag_CANNOT_MOVE );
     if( valid_target && dealt_attack.headshot ) {
         thrower.practice( skill_throw, final_xp_mult, MAX_SKILL );
-        ( *( thrower.world() != nullptr &&
-             thrower.world()->events() != nullptr ? thrower.world()->events() :
-             g->runtime().events() ) ).send<event_type::character_gets_headshot>( thrower.getID() );
+    if( thrower.world() != nullptr && thrower.world()->events() != nullptr ) {
+        thrower.world()->events()->send<event_type::character_gets_headshot>( thrower.getID() );
+    }
     } else if( valid_target && missed_by > 0.0f ) {
         thrower.practice( skill_throw, final_xp_mult / ( 1.0f + missed_by ), MAX_SKILL );
     } else {
@@ -571,9 +568,8 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     configure_thrown_projectile( *this, *enchantment_cache, thrown, volume, weight, skill_level,
                                  fcl_railgun_throw, proj );
 
-    Creature *critter = ( *( world() != nullptr &&
-                             world()->creatures() != nullptr ? world()->creatures() : g->runtime().creatures() ) ).creature_at(
-                            target, true );
+    Creature *critter = ( world() != nullptr && world()->creatures() != nullptr ) ?
+                        world()->creatures()->creature_at( target, true ) : nullptr;
     const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( *this, thrown,
             critter,
             blind_throw_from_pos.has_value() ) );
@@ -611,8 +607,7 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     mind_.last_target_pos = std::nullopt;
     body_state_.recoil = MAX_RECOIL;
 
-    ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-            ( g != nullptr ? &g->runtime() : nullptr ) ) ).dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port( world() ).dispatch_native_hook(
     "on_throw", {
         { "character", static_cast<const Character *>( this ) },
         { "item", static_cast<const item *>( &to_throw ) },

@@ -1,6 +1,5 @@
 #include "dialogue_internal.h"
 #include "sim/scripting/domain_script_port.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "rng.h"
 
@@ -132,8 +131,7 @@ std::optional < talk_topic > dialogue::select_response( const std::size_t index,
     // Claim this list before conditions, practice or effects can call back into dialogue.
     responses_pending_ = false;
     const on_out_of_scope clear_choices( [&]() {
-        ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).clear_dialogue_response_callbacks( *this );
+        ccb::sim::scripting::domain_script_port( world() ).clear_dialogue_response_callbacks( *this );
     } );
     if( !debug_allow_unavailable ) {
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( world() ) );
@@ -155,7 +153,7 @@ std::optional < talk_topic > dialogue::select_response( const std::size_t index,
         if( !identity.is_set() && chosen.mission_selected != nullptr ) {
             identity = mission_dialogue::identify_mission( chosen.mission_selected );
         }
-        mission *selected = mission_dialogue::resolve_live_mission( identity );
+        mission *selected = ccb::internal::dialogue_split::resolve_live_mission( world(), identity );
         if( !selected ) {
             return std::nullopt;
         }
@@ -179,8 +177,7 @@ std::optional < talk_topic > dialogue::select_response( const std::size_t index,
         return talk_topic( "TALK_DONE" );
     }
     if( chosen.lua_response_id ) {
-        ccb::sim::scripting::domain_script_port( ( world() != nullptr ? world() :
-                ( g != nullptr ? &g->runtime() : nullptr ) ) ).apply_lua_dialogue_response(
+        ccb::sim::scripting::domain_script_port( world() ).apply_lua_dialogue_response(
                     *this, *chosen.lua_response_id, ret_topic, success, ret_topic );
     }
     if( !mission_dialogue::participants_live( *this ) ) {

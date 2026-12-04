@@ -110,9 +110,9 @@ void Character::remove_active_mission( mission &cur_mission )
     if( &cur_mission == identity_.active_mission ) {
         ccb::domains::character::update_active_mission( *this );
     }
-    if( auto *const missions = ( world() != nullptr ? world()->missions() :
-                                 g->runtime().missions() ) ) {
-        missions->remove_active_world_mission( cur_mission );
+    ccb::sim::WorldRuntime *const wr = world();
+    if( wr != nullptr && wr->missions() != nullptr ) {
+        wr->missions()->remove_active_world_mission( cur_mission );
     }
 }
 

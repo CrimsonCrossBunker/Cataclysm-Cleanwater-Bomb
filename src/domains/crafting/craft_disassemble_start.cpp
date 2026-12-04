@@ -209,10 +209,11 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     if( !accessible_disassembly( char_self, target ) || !ccb::domains::items::is_disassemblable( *(target) ) ) {
         return {};
     }
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return {};
+    }
     const character_action_guard lifetime( char_self );
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    map &here = char_self.world()->current_map();
     const auto context = here.get_context_reference();
     const auto generation = char_self.mind().activity.identity_generation();
     const tripoint_abs_ms origin = char_self.pos_abs();
@@ -245,8 +246,7 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
         placement = preparation->placement;
     } else if( target == char_self.get_wielded_item() ) {
         placement = craft_placement::wield;
-    } else if( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-               ( g != nullptr && &char_self == &g->runtime().player() ) ) {
+    } else if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
         placement = query_craft_placement( char_self, work, std::nullopt, false );
     } else {
         placement = can_place_selected_craft( char_self, work, std::nullopt, false,
@@ -263,14 +263,14 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
     if( stored.is_null() ) {
         return {}; // Nothing consumed if even the initial workpiece cannot be published.
     }
-    item_location workpiece( map_cursor( origin ), &stored );
+    item_location workpiece( map_cursor( here, origin ), &stored );
     std::vector < std::pair < item_location, bool>> staged;
     std::vector < item_location > pending_liquids;
     for( disassembly_extra &extra : extras ) {
         const bool liquid = extra.value.made_of( phase_id::LIQUID );
         item &placed = ccb::domains::maps::add_item_unprocessed( here,  stage_position, std::move( extra.value ), liquid );
         if( !placed.is_null() ) {
-            item_location location( map_cursor( origin ), &placed );
+            item_location location( map_cursor( here, origin ), &placed );
             if( liquid ) {
                 pending_liquids.push_back( location );
             } else {
@@ -349,8 +349,8 @@ bool ccb::domains::character::disassemble( Character &char_self )
     for( size_t i = 0; i < candidates.size(); ++i ) {
         opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
     }
-    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( (
-            char_self.world() != nullptr ? char_self.world() : ( g != nullptr ? &g->runtime() : nullptr ) ),
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        char_self.world(),
         ccb::protocol::ChoiceSpec::select_one(
             "crafting::disassemble_item", _( "Disassemble what?" ), std::move( opts ) ) );
     if( ans == nullptr || ans->cancelled || !ans->selected_index ||
@@ -367,8 +367,7 @@ bool ccb::domains::character::disassemble( Character &char_self,  item_location 
     if( !selected ) {
         return false;
     }
-    if( ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-          ( g != nullptr && &char_self == &g->runtime().player() ) ) &&
+    if( char_self.world() != nullptr && &char_self == &char_self.world()->player() &&
         cata_mp::client_start_disassembly( { *selected }, false ) ) {
         return true;
     }
@@ -377,13 +376,14 @@ bool ccb::domains::character::disassemble( Character &char_self,  item_location 
 
 void ccb::domains::character::disassemble_all( Character &char_self,  bool one_pass )
 {
+    if( char_self.world() == nullptr || char_self.world()->active_map_context() == nullptr ) {
+        return;
+    }
     std::vector < item_location > originals;
-    map &here = ( char_self.world() != nullptr &&
-                  char_self.world()->active_map_context() != nullptr ) ?
-                char_self.world()->current_map() : g->runtime().current_map();
+    map &here = char_self.world()->current_map();
     for( item &value : here.i_at( char_self.pos_bub() ) ) {
         if( ccb::domains::items::is_disassemblable( value ) ) {
-            originals.emplace_back( map_cursor( char_self.pos_abs() ), &value );
+            originals.emplace_back( map_cursor( here, char_self.pos_abs() ), &value );
         }
     }
     std::vector < disassembly_selection > selected;
@@ -393,8 +393,7 @@ void ccb::domains::character::disassemble_all( Character &char_self,  bool one_p
         }
     }
     if( !selected.empty() &&
-        !( ( char_self.world() != nullptr ? &char_self == &char_self.world()->player() :
-             ( g != nullptr && &char_self == &g->runtime().player() ) ) &&
+        !( char_self.world() != nullptr && &char_self == &char_self.world()->player() &&
            cata_mp::client_start_disassembly( selected, !one_pass ) ) ) {
         start_owned_disassembly( char_self, selected, !one_pass );
     }

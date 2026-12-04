@@ -131,10 +131,15 @@ std::optional<game_handle_error> insert_item_into_character_holder(
 }
 
 std::optional<game_handle_error> insert_item_into_map_tile_holder(
-    const resolved_item_holder &destination, const item &source_copy,
-    inserted_item &inserted )
+    const resolved_item_holder &destination, ccb::sim::WorldRuntime *world,
+    const item &source_copy, inserted_item &inserted )
 {
-    map &here = g->runtime().current_map();
+    if( world == nullptr || world->active_map_context() == nullptr ) {
+        return game_handle_error{
+            "unavailable", "No active game map is available"
+        };
+    }
+    map &here = world->current_map();
     const tripoint_abs_ms absolute = destination.descriptor.tile->native_position();
     const tripoint_bub_ms local = here.get_bub( absolute );
     map_stack stack = here.i_at( local );
@@ -154,8 +159,8 @@ std::optional<game_handle_error> insert_item_into_map_tile_holder(
         };
     }
     inserted.value = &placed;
-    inserted.rollback = [absolute, &placed]() mutable {
-        item_location location( map_cursor( absolute ), &placed );
+    inserted.rollback = [&here, absolute, &placed]() mutable {
+        item_location location( map_cursor( here, absolute ), &placed );
         location.remove_item();
         return location.get_item() == nullptr;
     };
@@ -196,8 +201,8 @@ std::optional<game_handle_error> insert_item_into_container_pocket_holder(
 }
 
 std::optional<game_handle_error> insert_item_into_vehicle_cargo_holder(
-    const resolved_item_holder &destination, const item &source_copy,
-    inserted_item &inserted )
+    const resolved_item_holder &destination, ccb::sim::WorldRuntime *world,
+    const item &source_copy, inserted_item &inserted )
 {
     if( destination.part->is_broken() ) {
         return game_handle_error{
@@ -214,9 +219,14 @@ std::optional<game_handle_error> insert_item_into_vehicle_cargo_holder(
             "The vehicle cargo part cannot accept the complete Item transfer"
         };
     }
-    map &here = ( destination.vehicle->world() != nullptr &&
-                  destination.vehicle->world()->active_map_context() != nullptr ) ?
-                destination.vehicle->world()->current_map() : g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        destination.vehicle->world() != nullptr ? destination.vehicle->world() : world;
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return game_handle_error{
+            "unavailable", "No active game map is available"
+        };
+    }
+    map &here = rt->current_map();
     const std::optional<vehicle_stack::iterator> added =
         destination.vehicle->add_item( here, *destination.part, source_copy );
     if( !added ) {
@@ -255,8 +265,8 @@ sol::table build_transfer_result_table(
 } // namespace
 
 static std::optional<game_handle_error> insert_item_into_holder(
-    const resolved_item_holder &destination, const item &source_copy,
-    const item *source_original,
+    const resolved_item_holder &destination, ccb::sim::WorldRuntime *world,
+    const item &source_copy, const item *source_original,
     inserted_item &inserted )
 {
     inserted = {};
@@ -266,12 +276,12 @@ static std::optional<game_handle_error> insert_item_into_holder(
                    source_copy, source_original, inserted );
     }
     if( destination.descriptor.kind == item_holder_kind::map_tile ) {
-        return insert_item_into_map_tile_holder( destination, source_copy, inserted );
+        return insert_item_into_map_tile_holder( destination, world, source_copy, inserted );
     }
     if( destination.descriptor.kind == item_holder_kind::container_pocket ) {
         return insert_item_into_container_pocket_holder( destination, source_copy, inserted );
     }
-    return insert_item_into_vehicle_cargo_holder( destination, source_copy, inserted );
+    return insert_item_into_vehicle_cargo_holder( destination, world, source_copy, inserted );
 }
 
 static bool remove_item_from_holder( resolved_item_holder &source )
@@ -419,7 +429,8 @@ sol::table transfer_item(
     }
     inserted_item inserted;
     if( const std::optional<game_handle_error> error = insert_item_into_holder(
-            destination, source_copy, resolved.value, inserted ) ) {
+            destination, runtime_generation.world_runtime(), source_copy,
+            resolved.value, inserted ) ) {
         return make_game_error_result( state, *error );
     }
     const native_handle_result<item> still_source = item_handle.resolve_item(

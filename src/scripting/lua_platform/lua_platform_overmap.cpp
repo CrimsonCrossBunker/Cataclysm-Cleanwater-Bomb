@@ -28,7 +28,6 @@ extern "C" {
 #include "city.h"
 #include "coordinates.h"
 #include "enums.h"
-#include "game.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_values.h"
@@ -232,35 +231,45 @@ void register_overmap_tile_and_search_functions(
         [cb]( sol::this_state lua_state, const script_tripoint_coord & origin,
     const sol::optional<sol::table> &options ) {
         cb.require_read();
-        return overmap_search( lua_state, origin, options );
+        return overmap_search(
+                   lua_state, cb.current_runtime_generation().world_runtime(),
+                   origin, options );
     } );
     overmap.set_function(
         "closest",
         [cb]( sol::this_state lua_state, const script_tripoint_coord & origin,
     const sol::optional<sol::table> &options ) {
         cb.require_read();
-        return overmap_closest( lua_state, origin, options );
+        return overmap_closest(
+                   lua_state, cb.current_runtime_generation().world_runtime(),
+                   origin, options );
     } );
     overmap.set_function(
         "find_target",
         [cb]( const script_tripoint_coord & origin, const sol::object & selector,
     const sol::optional<sol::table> &options ) {
         cb.require_read();
-        return overmap_find_target( origin, selector, options, cb.require_write );
+        return overmap_find_target(
+                   cb.current_runtime_generation().world_runtime(),
+                   origin, selector, options, cb.require_write );
     } );
     overmap.set_function(
         "closest_city",
         [cb]( sol::this_state lua_state, const script_tripoint_coord & origin,
     const sol::optional<bool> &known ) {
         cb.require_read();
-        return overmap_closest_city( lua_state, origin, known );
+        return overmap_closest_city(
+                   lua_state, cb.current_runtime_generation().world_runtime(),
+                   origin, known );
     } );
     overmap.set_function(
         "random",
         [cb]( sol::this_state lua_state, const script_tripoint_coord & origin,
     const sol::optional<sol::table> &options ) {
         cb.require_read();
-        return overmap_random( lua_state, origin, options, cb.random_index );
+        return overmap_random(
+                   lua_state, cb.current_runtime_generation().world_runtime(),
+                   origin, options, cb.random_index );
     } );
 }
 
@@ -272,34 +281,43 @@ void register_overmap_query_and_reveal_functions(
         [cb]( const script_tripoint_coord & position, const sol::object & selector,
     const sol::optional<script_enum_value> &match ) {
         cb.require_read();
-        return overmap_matches( position, selector, match );
+        return overmap_matches(
+                   cb.current_runtime_generation().world_runtime(),
+                   position, selector, match );
     } );
     overmap.set_function(
         "matches_terrain",
         [cb]( const script_tripoint_coord & position,
     const std::string & terrain_id ) {
         cb.require_read();
-        return overmap_matches_terrain( position, terrain_id );
+        return overmap_matches_terrain(
+                   cb.current_runtime_generation().world_runtime(),
+                   position, terrain_id );
     } );
     overmap.set_function(
         "matches_location",
         [cb]( const script_tripoint_coord & position,
     const std::string & location_id ) {
         cb.require_read();
-        return overmap_matches_location( position, location_id );
+        return overmap_matches_location(
+                   cb.current_runtime_generation().world_runtime(),
+                   position, location_id );
     } );
     overmap.set_function(
         "matches_location_near",
         [cb]( const script_tripoint_coord & position,
     const std::string & location_id, const int radius ) {
         cb.require_read();
-        return overmap_matches_location_near( position, location_id, radius );
+        return overmap_matches_location_near(
+                   cb.current_runtime_generation().world_runtime(),
+                   position, location_id, radius );
     } );
     overmap.set_function(
         "is_safe",
     [cb]( const script_tripoint_coord & position ) {
         cb.require_read();
-        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        ccb::sim::WorldRuntime *const world = cb.current_runtime_generation().world_runtime();
+        overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
         return omb != nullptr && omb->is_safe(
                    require_absolute_omt( position, "services.overmap.is_safe" ) );
     } );
@@ -309,13 +327,15 @@ void register_overmap_query_and_reveal_functions(
     const sol::optional<bool> &include_legacy_terrain ) {
         cb.require_read();
         return overmap_is_camp(
+                   cb.current_runtime_generation().world_runtime(),
                    position, include_legacy_terrain.value_or( true ) );
     } );
     overmap.set_function(
         "is_camp_start",
     [cb]( const script_tripoint_coord & position ) {
         cb.require_read();
-        return overmap_is_camp_start( position );
+        return overmap_is_camp_start(
+                   cb.current_runtime_generation().world_runtime(), position );
     } );
     overmap.set_function(
         "is_in_city",
@@ -331,7 +351,8 @@ void register_overmap_query_and_reveal_functions(
         if( target_pos.z() < -1 ) {
             return false;
         }
-        overmapbuffer *const omb = g ? g->runtime().overmaps() : nullptr;
+        ccb::sim::WorldRuntime *const world = cb.current_runtime_generation().world_runtime();
+        overmapbuffer *const omb = world != nullptr ? world->overmaps() : nullptr;
         return omb != nullptr && omb->is_in_city( target_pos );
     } );
     overmap.set_function(
@@ -339,21 +360,27 @@ void register_overmap_query_and_reveal_functions(
         [cb]( sol::this_state lua_state, const script_tripoint_coord & center,
     const int radius ) {
         cb.require_write();
-        return reveal_existing_overmap( lua_state, center, radius );
+        return reveal_existing_overmap(
+                   lua_state, cb.current_runtime_generation().world_runtime(),
+                   center, radius );
     } );
     overmap.set_function(
         "reveal_native",
         [cb]( const script_tripoint_coord & center,
     const sol::object & radius ) {
         cb.require_write();
-        return reveal_native_overmap( center, radius );
+        return reveal_native_overmap(
+                   cb.current_runtime_generation().world_runtime(),
+                   center, radius );
     } );
     overmap.set_function(
         "reveal_route",
         [cb]( const script_tripoint_coord & start, const script_tripoint_coord & end,
     const sol::object & radius, const bool road_only ) {
         cb.require_write();
-        return reveal_overmap_route( start, end, radius, road_only );
+        return reveal_overmap_route(
+                   cb.current_runtime_generation().world_runtime(),
+                   start, end, radius, road_only );
     } );
 }
 

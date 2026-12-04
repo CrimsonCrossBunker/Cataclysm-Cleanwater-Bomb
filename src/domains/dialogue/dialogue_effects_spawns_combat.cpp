@@ -1,9 +1,11 @@
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "dialogue_internal.h"
+#include "domains/game/world_ops.h"
 #include "calendar.h"
 #include "recipe_categories.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 
 namespace
@@ -12,11 +14,12 @@ map &target_map( const dialogue &d, bool is_npc )
 {
     talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
     const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
-    if( actor_creature != nullptr && actor_creature->world() != nullptr &&
-        actor_creature->world()->active_map_context() != nullptr ) {
-        return actor_creature->world()->current_map();
-    }
-    return g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        ( actor_creature != nullptr && actor_creature->world() != nullptr )
+        ? actor_creature->world()
+        : d.world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    return rt->current_map();
 }
 } // namespace
 
@@ -299,8 +302,11 @@ talk_effect_fun_t::func f_knockback( const JsonObject &jo, std::string_view memb
             direction_pos += d2;
         }
 
-        g->knockback( direction_pos, target_pos, force.evaluate( d ), stun.evaluate( d ),
-                      dam_mult.evaluate( d ) );
+        ccb::sim::WorldRuntime *const rt = d.world();
+        cata_assert( rt != nullptr );
+        ccb::domains::game::knockback(
+            *rt, direction_pos, target_pos, force.evaluate( d ), stun.evaluate( d ),
+            dam_mult.evaluate( d ) );
     };
 }
 
@@ -404,8 +410,10 @@ bool resolve_spawn_monster_targets( const spawn_monster_spec &spec, dialogue &d,
     if( eval_id.empty() ) {
         const int target_range = spec.dov_target_range.evaluate( d );
         const map &here = target_map( d, spec.is_npc );
-        Character &player_character = ( here.world() != nullptr ? here.world()->player() :
-                                        g->runtime().player() );
+        ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr &&
+                     rt->creatures() != nullptr );
+        Character &player_character = rt->player();
         const auto is_hostile_target = [target_range,
         &player_character]( const Creature & critter ) -> bool {
             const bool not_self = player_character.pos_bub() != critter.pos_bub();
@@ -416,11 +424,11 @@ bool resolve_spawn_monster_targets( const spawn_monster_spec &spec, dialogue &d,
         };
         std::vector<Creature *> candidates;
         if( spec.single_target ) {
-            if( Creature *copy = g->get_creature_if( is_hostile_target ) ) {
+            if( Creature *copy = rt->creatures()->get_creature_if( is_hostile_target ) ) {
                 candidates.push_back( copy );
             }
         } else {
-            candidates = g->get_creatures_if( is_hostile_target );
+            candidates = rt->creatures()->get_creatures_if( is_hostile_target );
         }
         for( Creature *copy : candidates ) {
             if( const std::optional<mtype_id> mon_type = copy->monster_type_id() ) {
@@ -473,21 +481,23 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
         }
     };
 
-    avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
+    cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->creatures() != nullptr );
+    avatar &player_character = rt->u();
     int visible_spawns = 0;
     int spawns = 0;
     for( int i = 0; i < hallucination_count; i++ ) {
         tripoint_bub_ms spawn_point;
         pick_mtype();
-        if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius, max_radius, spawn_point,
-                                        spec.outdoor_only, spec.indoor_only, spec.open_air_allowed ) ) {
+        if( ccb::domains::game::find_nearby_spawn_point( *rt, target_pos, target_mtype, min_radius,
+                max_radius, spawn_point, spec.outdoor_only, spec.indoor_only,
+                spec.open_air_allowed ) ) {
             std::optional<time_duration> lifespan = spec.dov_lifespan.evaluate( d );
             if( lifespan.value() == 0_seconds ) {
                 lifespan.reset();
             }
-            if( g->spawn_hallucination( spawn_point, target_mtype, lifespan ) ) {
-                if( Creature *critter = ( d.world() != nullptr ? d.world() :
-                                          &g->runtime() )->creatures()->creature_at( spawn_point ) ) {
+            if( ccb::domains::game::spawn_hallucination( *rt, spawn_point, target_mtype, lifespan ) ) {
+                if( Creature *critter = rt->creatures()->creature_at( spawn_point ) ) {
                     if( spec.friendly ) {
                         critter->make_friendly_to_player();
                     }
@@ -502,9 +512,10 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
     for( int i = 0; i < real_count; i++ ) {
         tripoint_bub_ms spawn_point;
         pick_mtype();
-        if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius, max_radius, spawn_point,
-                                        spec.outdoor_only, spec.indoor_only, spec.open_air_allowed ) ) {
-            monster *spawned = g->place_critter_at( target_mtype, spawn_point );
+        if( ccb::domains::game::find_nearby_spawn_point( *rt, target_pos, target_mtype, min_radius,
+                max_radius, spawn_point, spec.outdoor_only, spec.indoor_only,
+                spec.open_air_allowed ) ) {
+            monster *spawned = ccb::domains::game::place_critter_at( *rt, target_mtype, spawn_point );
             if( spawned ) {
                 if( spec.friendly ) {
                     spawned->friendly = -1;
@@ -640,20 +651,23 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
         if( target_var.has_value() ) {
             target_pos = here.get_bub( read_var_value( *target_var, d ).tripoint() );
         }
-        avatar &player_character = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+        ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
+        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr &&
+                     rt->creatures() != nullptr );
+        avatar &player_character = rt->u();
         int visible_spawns = 0;
         int spawns = 0;
         for( int i = 0; i < real_count; i++ ) {
             tripoint_bub_ms spawn_point;
-            if( g->find_nearby_spawn_point( target_pos, min_radius,
-                                            max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
+            if( ccb::domains::game::find_nearby_spawn_point( *rt, target_pos, min_radius,
+                    max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
                 lifespan = dov_lifespan.evaluate( d );
                 if( lifespan.value() == 0_seconds ) {
                     lifespan.reset();
                 }
-                if( g->spawn_npc( spawn_point, cur_npc_class, cur_unique_id, cur_traits, lifespan ) ) {
-                    Creature *guy = ( d.world() != nullptr ? d.world() : &g->runtime() )->creatures()->creature_at(
-                                        spawn_point );
+                if( ccb::domains::game::spawn_npc( *rt, spawn_point, cur_npc_class, cur_unique_id,
+                                                   cur_traits, lifespan ) ) {
+                    Creature *guy = rt->creatures()->creature_at( spawn_point );
                     if( guy ) {
                         spawns++;
                         if( player_character.sees( here, *guy ) ) {
@@ -666,16 +680,16 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
         cur_traits.emplace_back( trait_HALLUCINATION );
         for( int i = 0; i < hallucination_count; i++ ) {
             tripoint_bub_ms spawn_point;
-            if( g->find_nearby_spawn_point( target_pos, min_radius,
-                                            max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
+            if( ccb::domains::game::find_nearby_spawn_point( *rt, target_pos, min_radius,
+                    max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
                 lifespan = dov_lifespan.evaluate( d );
                 if( lifespan.value() == 0_seconds ) {
                     lifespan.reset();
                 }
                 std::string empty;
-                if( g->spawn_npc( spawn_point, cur_npc_class, empty, cur_traits, lifespan ) ) {
-                    Creature *guy = ( d.world() != nullptr ? d.world() : &g->runtime() )->creatures()->creature_at(
-                                        spawn_point );
+                if( ccb::domains::game::spawn_npc( *rt, spawn_point, cur_npc_class, empty,
+                                                   cur_traits, lifespan ) ) {
+                    Creature *guy = rt->creatures()->creature_at( spawn_point );
                     if( guy ) {
                         spawns++;
                         if( player_character.sees( here, *guy ) ) {
@@ -720,7 +734,8 @@ talk_effect_fun_t::func f_trigger_event( const JsonObject &jo, std::string_view 
         std::back_inserter( args_str ), [&d]( diag_value_or_var const & sov ) {
             return sov.evaluate( d ).to_string();
         } );
-        ccb::sim::WorldRuntime *rt = d.world() != nullptr ? d.world() : &g->runtime();
+        ccb::sim::WorldRuntime *rt = d.world();
+        cata_assert( rt != nullptr && rt->events() != nullptr );
         rt->events()->send( cata::event::make_dyn( type, args_str, calendar::now( rt ) ) );
     };
 }

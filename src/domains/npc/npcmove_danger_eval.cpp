@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "cata_assert.h"
+#include "creature_tracker.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
@@ -20,9 +22,9 @@ static constexpr float MAX_FLOAT = 5000000000.0f;
 
 tripoint_bub_ms npc::good_escape_direction( bool include_pos )
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     // if NPC is repositioning rather than fleeing, they do smarter things
     add_msg_debug( debugmode::DF_NPC_MOVEAI,
                    "<color_brown>good_escape_direction</color> activated by %s", identity_.name );
@@ -51,7 +53,8 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
                        "%s doesn't already have an escape path.  Checking for retreat zone.", identity_.name );
         zone_type_id retreat_zone = zone_type_NPC_RETREAT;
         const tripoint_abs_ms abs_pos = pos_abs();
-        const zone_manager &mgr = *( world() != nullptr ? world() : &g->runtime() )->zones();
+        cata_assert( rt->zones() != nullptr );
+        const zone_manager &mgr = *rt->zones();
         std::optional<tripoint_abs_ms> retreat_target = mgr.get_nearest( retreat_zone, abs_pos,
             MAX_VIEW_DISTANCE, identity_.fac_id );
         // if there is a retreat zone in range, go there
@@ -72,7 +75,8 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
         }
     }
     if( path.empty() && run_to_friend && is_player_ally() ) {
-        Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+        cata_assert( rt->primary_character() != nullptr );
+        Character &player_character = rt->player();
         int dist = rl_dist( pos_bub(), player_character.pos_bub() );
         int def_radius = desired_follow_radius();
         if( dist > def_radius ) {
@@ -162,17 +166,17 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
 
 bool npc::sees_dangerous_field( const tripoint_bub_ms &p ) const
 {
-    const map &here = ( world() != nullptr &&
-                        world()->active_map_context() != nullptr ) ? world()->current_map() :
-                      g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    const map &here = rt->current_map();
     return is_dangerous_fields( here.field_at( p ) );
 }
 
 bool npc::could_move_onto( const tripoint_bub_ms &p ) const
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
     if( !here.passable_through( p ) ) {
         return false;
     }
@@ -198,9 +202,9 @@ bool npc::could_move_onto( const tripoint_bub_ms &p ) const
 
 std::vector<sphere> npc::find_dangerous_explosives() const
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    map &here = rt->current_map();
 
     std::vector<sphere> result;
 
@@ -489,11 +493,11 @@ std::optional<int> npc_short_term_cache::closest_enemy_to_friendly_distance() co
 
 void npc::regen_ai_cache()
 {
-    map &here = ( world() != nullptr &&
-                  world()->active_map_context() != nullptr ) ? world()->current_map() :
-                g->runtime().current_map();
+    const ccb::sim::WorldRuntime *const rt = world();
+    cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->creatures() != nullptr );
+    map &here = rt->current_map();
     auto i = std::begin( ai_cache.sound_alerts );
-    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
+    creature_tracker &creatures = *rt->creatures();
     if( has_trait( trait_RETURN_TO_START_POS ) &&
         mission != NPC_MISSION_CAMP_RESIDENT ) {
         if( !guard_pos ) {
@@ -573,7 +577,8 @@ void npc::regen_ai_cache()
     }
     // Non-allied NPCs with a completed mission should move to the player
     if( !is_player_ally() && !is_stationary( true ) ) {
-        Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
+        cata_assert( rt->primary_character() != nullptr );
+        Character &player_character = rt->player();
         for( ::mission *miss : chatbin.missions_assigned ) {
             if( miss->is_complete( getID() ) ) {
                 // unless the player found an item and already told the NPC he wanted to keep it

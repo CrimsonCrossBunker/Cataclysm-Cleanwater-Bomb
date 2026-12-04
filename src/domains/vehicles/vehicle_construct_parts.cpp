@@ -127,6 +127,11 @@ using namespace ccb::internal::vehicle_split;
 static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
 static const itype_id itype_generic_folded_vehicle( "generic_folded_vehicle" );
 
+DefaultRemovePartHandler::DefaultRemovePartHandler( map &here )
+    : world_( here.world() ), here_( &here )
+{
+}
+
 void DefaultRemovePartHandler::unboard( map *here, const tripoint_bub_ms &loc )
 {
     ccb::domains::maps::unboard_vehicle( *here, loc );
@@ -140,25 +145,33 @@ void DefaultRemovePartHandler::add_item_or_charges( map *here, const tripoint_bu
 
 void DefaultRemovePartHandler::set_transparency_cache_dirty( const int z )
 {
-    map &here = g->runtime().current_map();
+    map &here = get_map_ref();
     here.set_transparency_cache_dirty( z );
     here.set_seen_cache_dirty( tripoint_bub_ms::zero );
 }
 
 void DefaultRemovePartHandler::set_floor_cache_dirty( const int z )
 {
-    g->runtime().current_map().set_floor_cache_dirty( z );
+    get_map_ref().set_floor_cache_dirty( z );
 }
 
 void DefaultRemovePartHandler::spawn_animal_from_part( item &base, map *here,
         const tripoint_bub_ms &loc )
 {
-    ccb::domains::items::release_monster( base, loc, 1, here != nullptr ? here->world() : nullptr );
+    ccb::sim::WorldRuntime *const wr = ( here != nullptr && here->world() != nullptr ) ?
+                                       here->world() : world_;
+    ccb::domains::items::release_monster( base, loc, 1, wr );
 }
 
 map &DefaultRemovePartHandler::get_map_ref()
 {
-    return g->runtime().current_map();
+    if( here_ != nullptr ) {
+        return *here_;
+    }
+    if( world_ != nullptr && world_->active_map_context() != nullptr ) {
+        return world_->current_map();
+    }
+    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
 }
 
 void MapgenRemovePartHandler::unboard( map * /*here*/, const tripoint_bub_ms &/*loc*/ )
@@ -201,30 +214,33 @@ map &MapgenRemovePartHandler::get_map_ref()
 
 void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part )
 {
-    avatar &player_character = ( veh.world() != nullptr ? veh.world()->u() :
-                                 ( here != nullptr && here->world() != nullptr ? here->world()->u() : g->runtime().u() ) );
+    const ccb::sim::WorldRuntime *const wr = veh.world() != nullptr ? veh.world() :
+            ( here != nullptr && here->world() != nullptr ? here->world() : world_ );
+    avatar *const player_character = wr != nullptr ? wr->primary_avatar() : nullptr;
     const vehicle_part &vp = veh.part( part );
     const tripoint_bub_ms part_pos = veh.bub_part_pos( *here, vp );
 
-    // If the player is currently working on the removed part, stop them as it's futile now.
-    const player_activity &act = player_character.mind().activity;
-    if( act.id() == ACT_VEHICLE && act.moves_left > 0 && act.values.size() > 6 ) {
-        if( veh_pointer_or_null( here->veh_at( tripoint_bub_ms( act.values[0], act.values[1],
-                player_character.posz() ) ) ) == &veh ) {
-            if( act.values[6] >= part ) {
-                player_character.cancel_activity();
-                ccb::sim::messages::push( player_character.world(),  m_info,
-                                          _( "The vehicle part you were working on has gone!" ) );
+    if( player_character != nullptr ) {
+        // If the player is currently working on the removed part, stop them as it's futile now.
+        const player_activity &act = player_character->mind().activity;
+        if( act.id() == ACT_VEHICLE && act.moves_left > 0 && act.values.size() > 6 ) {
+            if( veh_pointer_or_null( here->veh_at( tripoint_bub_ms( act.values[0], act.values[1],
+                    player_character->posz() ) ) ) == &veh ) {
+                if( act.values[6] >= part ) {
+                    player_character->cancel_activity();
+                    ccb::sim::messages::push( player_character->world(),  m_info,
+                                              _( "The vehicle part you were working on has gone!" ) );
+                }
             }
         }
-    }
-    // TODO: maybe do this for all the nearby NPCs as well?
-    if( player_character.get_grab_type() == object_type::VEHICLE &&
-        player_character.pos_bub() + player_character.body_state().grab_point == part_pos ) {
-        if( veh.parts_at_relative( vp.mount_pos3(), false ).empty() ) {
-            ccb::sim::messages::push( player_character.world(),  m_info,
-                                      _( "The vehicle part you were holding has been destroyed!" ) );
-            player_character.grab( object_type::NONE );
+        // TODO: maybe do this for all the nearby NPCs as well?
+        if( player_character->get_grab_type() == object_type::VEHICLE &&
+            player_character->pos_bub() + player_character->body_state().grab_point == part_pos ) {
+            if( veh.parts_at_relative( vp.mount_pos3(), false ).empty() ) {
+                ccb::sim::messages::push( player_character->world(),  m_info,
+                                          _( "The vehicle part you were holding has been destroyed!" ) );
+                player_character->grab( object_type::NONE );
+            }
         }
     }
 
@@ -236,13 +252,17 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
         if( here->inbounds( fake_pos ) ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  fake_pos, true );
         }
-        player_character.memorize_clear_decoration(
-            here->get_abs( fake_pos ), "vp_" + vp.info().id.str() );
+        if( player_character != nullptr ) {
+            player_character->memorize_clear_decoration(
+                here->get_abs( fake_pos ), "vp_" + vp.info().id.str() );
+        }
     }
     ccb::domains::maps::add_vehicle_to_cache( *(here),  &veh );
     ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  part_pos, true );
-    player_character.memorize_clear_decoration(
-        here->get_abs( part_pos ), "vp_" + vp.info().id.str() );
+    if( player_character != nullptr ) {
+        player_character->memorize_clear_decoration(
+            here->get_abs( part_pos ), "vp_" + vp.info().id.str() );
+    }
 }
 
 int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &here, const tripoint_rel_ms &dp, const vpart_id &type )
@@ -334,7 +354,7 @@ int ccb::domains::vehicles::topology::install_part( vehicle &veh_self,  map &her
  */
 bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_part &vp )
 {
-    DefaultRemovePartHandler handler;
+    DefaultRemovePartHandler handler( veh_self.world() );
     return ccb::domains::vehicles::topology::remove_part( veh_self,  vp, handler );
 }
 
@@ -386,8 +406,7 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
 
     // If `p` has flag `parent_flag`, remove child with flag `child_flag`
     // Returns true if removal occurs
-    const auto remove_dependent_part = [&](
-    const std::string & parent_flag, const std::string & child_flag ) {
+    const auto remove_dependent_part = [&]( const std::string & parent_flag, const std::string & child_flag ) {
         const int dep = veh_self.part_with_feature( vp.mount_pos3(), child_flag, false );
         if( veh_self.magic || ( dep < 0 ) || !vpi.has_flag( parent_flag ) ) {
             return false;
@@ -733,7 +752,8 @@ item ccb::domains::vehicles::topology::part_to_item( const vehicle &veh_self,  m
 
     // quantize damage and degradation to the middle of each damage_level so that items will stack nicely
     tmp.set_damage( ( tmp.damage_level() - 0.5 ) * itype::damage_scale );
-    if( options_manager::get_option<bool>( g != nullptr ? g->runtime().options() : nullptr,
+    if( options_manager::get_option<bool>( veh_self.world() != nullptr ? veh_self.world()->options() :
+                                           ( here.world() != nullptr ? here.world()->options() : nullptr ),
                                            "VEHICLE_DEGRADATION_WHEN_DAMAGE" ) ) {
         tmp.set_degradation( ( static_cast < double >( tmp.degradation() ) / itype::damage_scale - 0.5 ) *
                              itype::damage_scale );

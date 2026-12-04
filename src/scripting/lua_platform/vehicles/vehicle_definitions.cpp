@@ -41,7 +41,6 @@
 
 enum class veh_spawn_status : int;
 
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/vehicles/vehicles_internal.h"
 namespace cata::lua_platform::vehicles_detail
@@ -441,7 +440,8 @@ sol::table snapshot_lift(
 }
 
 sol::table snapshot_live_vehicle(
-    sol::state_view lua, map &here, const vehicle &entry )
+    sol::state_view lua, const ccb::sim::WorldRuntime *world,
+    map &here, const vehicle &entry )
 {
     const tripoint_abs_ms position =
         entry.pos_abs();
@@ -517,15 +517,17 @@ sol::table snapshot_live_vehicle(
     state["precollision_on"] =
         entry.precollision_on;
     state["falling"] = entry.is_falling;
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : g->runtime().u() );
+    const ccb::sim::WorldRuntime *const rt =
+        world != nullptr ? world : ( here.world() != nullptr ? here.world() : entry.world() );
+    avatar *const player = rt != nullptr ? rt->primary_avatar() : nullptr;
     state["driven"] =
-        entry.player_in_control( here, player );
+        player != nullptr && entry.player_in_control( here, *player );
     state["remote_controlled"] =
-        entry.remote_controlled( player );
+        player != nullptr && entry.remote_controlled( *player );
     state["driver_present"] =
         entry.has_driver( here );
     state["avatar_passenger"] =
-        entry.is_passenger( player );
+        player != nullptr && entry.is_passenger( *player );
     state["watercraft"] =
         entry.is_watercraft();
     state["can_float"] =
@@ -553,14 +555,19 @@ sol::table get_live_vehicle(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = ( entry->world() != nullptr &&
-                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
-                g->runtime().current_map();
+    ccb::sim::WorldRuntime *const rt =
+        entry->world() != nullptr ? entry->world() : runtime_generation.world_runtime();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        return make_game_error_result( state, {
+            "unavailable", "No active game map is available"
+        } );
+    }
+    map &here = rt->current_map();
     return make_game_value_result(
                state, sol::make_object(
                    state,
                    snapshot_live_vehicle(
-                       state, here, *entry ) ) );
+                       state, rt, here, *entry ) ) );
 }
 
 } // namespace cata::lua_platform::vehicles_detail

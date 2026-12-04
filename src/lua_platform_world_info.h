@@ -22,7 +22,7 @@ void install_world_info_api(
     std::function<void()> require_read,
     std::function<void()> require_actions,
     std::function<bool()> has_active_callback,
-    std::function<ccb::sim::WorldRuntime *()> resolve_world );
+    std::function<ccb::sim::WorldRuntime *()> world_runtime );
 
 } // namespace cata::lua_platform
 

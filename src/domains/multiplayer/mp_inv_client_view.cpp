@@ -67,6 +67,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
@@ -88,7 +89,8 @@ bool inventory_activity_needs_input( const inventory_activity_client_state &view
            !view.construction_decision.empty();
 }
 
-void flush_client_craft_notices( inventory_activity_client_state &view )
+void flush_client_craft_notices( ccb::sim::WorldRuntime &rt,
+                                 inventory_activity_client_state &view )
 {
     std::vector<craft_notice> notices = std::move( view.notices );
     view.notices.clear();
@@ -96,20 +98,23 @@ void flush_client_craft_notices( inventory_activity_client_state &view )
         const bool interrupt = notice.alarm || uistate.distraction_craft_step_complete;
         const distraction_type type = notice.alarm ? distraction_type::noise :
                                       distraction_type::craft_step_complete;
-        if( !interrupt || !g->cancel_activity_or_ignore_query( type, notice.message ) ) {
-            ccb::sim::messages::push( mp_session().world(), m_info, notice.message );
+        if( !interrupt ||
+            !ccb::domains::game::cancel_activity_or_ignore_query( rt, type, notice.message ) ) {
+            ccb::sim::messages::push( &rt, m_info, notice.message );
         }
     }
 }
 
-void handle_finished_client_inventory_activity( inventory_activity_client_state &view )
+void handle_finished_client_inventory_activity( ccb::sim::WorldRuntime &rt,
+        inventory_activity_client_state &view )
 {
+    world_session &session = *rt.multiplayer_session();
     if( view.finished ) {
-        avatar &who = g->runtime().u();
+        avatar &who = rt.u();
         // A prompt result can arrive before the free AP grant in the following
         // player-state message. Keep it until its selected command can be sent.
         if( ( view.vertical_prompt || view.peek || view.pending_automove ) && !view.cancel_requested &&
-            ( is_client_waiting_for_ack() || who.get_moves() <= 0 ) ) {
+            ( is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ) ) {
             return;
         }
         const auto peek = view.peek;
@@ -136,23 +141,21 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         const int64_t sequence = view.next_request;
         view = {};
         view.next_request = sequence;
-        set_client_turn_activity( "" );
+        set_client_turn_activity( session, "" );
         if( automove ) {
-            map &here = ( who.world() != nullptr &&
-                          who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                        g->runtime().current_map();
+            map &here = rt.current_map();
             automove->finish( who, here, cancelled || mining_failed );
         }
         if( vertical_prompt ) {
             if( const auto choice = vertical_prompt->query( who ) ) {
                 if( choice->action == "peek" ) {
-                    client_peek( choice->origin, choice->target, choice->direction );
+                    client_peek( rt, choice->origin, choice->target, choice->direction );
                 } else if( choice->action == "ledge_peek" ) {
-                    client_peek_over_ledge( choice->origin, choice->target );
+                    client_peek_over_ledge( rt, choice->origin, choice->target );
                 } else if( choice->action == "ledge_reach" ) {
-                    client_take_down_furniture( { choice->origin, choice->target, choice->furniture } );
+                    client_take_down_furniture( rt, { choice->origin, choice->target, choice->furniture } );
                 } else {
-                    client_vertical_move( *choice );
+                    client_vertical_move( rt, *choice );
                 }
             } else if( who.is_auto_moving() ) {
                 ccb::domains::character::abort_automove( who );
@@ -161,20 +164,18 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         }
         if( peek ) {
             const on_out_of_scope close_peek( [&]() {
-                client_close_peek( peek->request );
+                client_close_peek( rt, peek->request );
             } );
-            map &here = ( who.world() != nullptr &&
-                          who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                        g->runtime().current_map();
+            map &here = rt.current_map();
             if( !cancelled && who.pos_abs() == peek->origin && here.inbounds( peek->viewpoint ) ) {
                 view.peek = peek;
                 const on_out_of_scope clear_peek( [&]() {
                     view.peek.reset();
                 } );
-                const look_around_result result = g->look_from(
+                const look_around_result result = ccb::domains::game::look_from( rt,
                                                       here.get_bub( peek->viewpoint ), peek->standing, peek->z_range );
                 if( view.peek && view.peek->request == peek->request && result.selection ) {
-                    g->apply_view_action( *result.selection );
+                    ccb::domains::game::apply_view_action( rt, *result.selection );
                 }
                 if( view.peek && view.peek->request == peek->request &&
                     who.pos_abs() == peek->origin && result.peek_action ) {
@@ -189,13 +190,13 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             return;
         }
         if( spellbook ) {
-            const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+            const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
             if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
-                ccb::sim::messages::push( who.world(),  m_bad, _( "You cannot cast spells at this moment." ) );
+                ccb::sim::messages::push( &rt, m_bad, _( "You cannot cast spells at this moment." ) );
             } else if( !who.progression().magic->knows_spell() ) {
-                ccb::sim::messages::push( who.world(),  m_bad, _( "You don't know any spells to cast." ) );
+                ccb::sim::messages::push( &rt, m_bad, _( "You don't know any spells to cast." ) );
             } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
-                ccb::sim::messages::push( who.world(),  m_info, _( "Cast a spell first" ) );
+                ccb::sim::messages::push( &rt, m_info, _( "Cast a spell first" ) );
             } else {
                 spell_id selected = spell_id::NULL_ID();
                 if( recast ) {
@@ -208,8 +209,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                         spell &sp = who.progression().magic->get_spell( sid );
                         spell_opts.push_back( { sid.str(), sp.name(), sp.can_cast( who ) } );
                     }
-                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                            g != nullptr ? &g->runtime() : nullptr,
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                             ccb::protocol::ChoiceSpec::select_one(
                                 "mp::select_spell", _( "Cast which spell?" ), std::move( spell_opts ) ) );
                     if( ans != nullptr && !ans->cancelled && ans->selected_index &&
@@ -220,7 +220,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 }
                 if( selected.is_valid() && who.progression().magic->knows_spell( selected ) ) {
                     who.progression().magic->last_spell = selected;
-                    client_cast_spell( selected );
+                    client_cast_spell( rt, selected );
                 }
             }
         }
@@ -229,8 +229,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 { zone_action_menu ? "zone_actions" : "zone_manager",
                   zone_action_menu ? _( "Zone actions" ) : _( "Zone manager" ), true }
             };
-            ( void )ccb::sim::ChoiceSession::query_active(
-                g != nullptr ? &g->runtime() : nullptr,
+            ( void )ccb::sim::ChoiceSession::query_active( &rt,
                 ccb::protocol::ChoiceSpec::select_one(
                     "mp::zone_editor", _( "Zone editor" ), opts ) );
             return;
@@ -251,91 +250,88 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
     }
 }
 
-bool handle_client_pre_construction_prompts( inventory_activity_client_state &view )
+bool handle_client_pre_construction_prompts( ccb::sim::WorldRuntime &rt,
+        inventory_activity_client_state &view )
 {
-    avatar &who = g->runtime().u();
-    if( !view.smash_prompt.empty() && !is_client_waiting_for_ack() &&
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    if( !view.smash_prompt.empty() && !is_client_waiting_for_ack( session ) &&
         who.get_moves() > 0 ) {
         const std::string activity = view.activity;
         const std::string prompt = view.smash_prompt;
         const std::string prompt_text = prompt == "long_pulp" ?
                                         _( "Pulping one or more corpses in this pile would take too much time.  Continue?" ) :
                                         _( "Keep smashing until destroyed?" );
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                g != nullptr ? &g->runtime() : nullptr,
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                 ccb::protocol::ChoiceSpec::confirm( "mp::smash_prompt", prompt_text ) );
         const bool accepted = ans != nullptr && ans->confirmed && !ans->cancelled;
         if( view.active && !view.cancel_requested && view.activity == activity &&
             view.smash_prompt == prompt ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "confirm", accepted );
             } );
         }
-    } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
+    } else if( view.tree_direction_prompt && !is_client_waiting_for_ack( session ) &&
                who.get_moves() > 0 ) {
         ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
             "mp::tree_direction", _( "Select a direction for the tree to fall in." ) );
         spec.prompt_key = "relative_dir";
         const ccb::protocol::ChoiceAnswer *ans =
-            ccb::sim::ChoiceSession::query_active(
-                g != nullptr ? &g->runtime() : nullptr, std::move( spec ) );
+            ccb::sim::ChoiceSession::query_active( &rt, std::move( spec ) );
         if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "tree_direction", tripoint_rel_ms(
                                 ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
             } );
         } else {
             view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
+            send_inventory_activity( rt, "cancel" );
         }
-    } else if( view.spell_prompt && !is_client_waiting_for_ack() && who.get_moves() > 0 ) {
+    } else if( view.spell_prompt && !is_client_waiting_for_ack( session ) && who.get_moves() > 0 ) {
         const auto choice = view.spell_prompt->query( who );
         if( choice ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "spell_choice", *choice );
             } );
         } else {
             view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
+            send_inventory_activity( rt, "cancel" );
         }
-    } else if( view.disassembly_prompt && !is_client_waiting_for_ack() &&
+    } else if( view.disassembly_prompt && !is_client_waiting_for_ack( session ) &&
                who.get_moves() > 0 ) {
         const auto choice = query_disassembly_preparation( who, *view.disassembly_prompt );
         if( choice ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "disassembly_choice", *choice );
             } );
         } else {
             view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
+            send_inventory_activity( rt, "cancel" );
         }
-    } else if( view.repair_prompt && !is_client_waiting_for_ack() && who.get_moves() > 0 ) {
+    } else if( view.repair_prompt && !is_client_waiting_for_ack( session ) && who.get_moves() > 0 ) {
         const auto choice = view.repair_prompt->query_choice( who );
         if( choice ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "repair_choice", *choice );
             } );
         } else {
             view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
+            send_inventory_activity( rt, "cancel" );
         }
-    } else if( view.remote_security_prompt && !is_client_waiting_for_ack() &&
+    } else if( view.remote_security_prompt && !is_client_waiting_for_ack( session ) &&
                who.get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         const std::string msg = _( "Try to hack this car's security system?" );
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                g != nullptr ? &g->runtime() : nullptr,
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                 ccb::protocol::ChoiceSpec::confirm( "mp::remote_security", msg ) );
         const bool consent = ans != nullptr && ans->confirmed && !ans->cancelled;
-        send_inventory_activity( "choose", [&]( JsonOut & out ) {
+        send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
             out.member( "remote_security", consent );
         } );
-    } else if( view.remote_vehicle_target > 0 && !is_client_waiting_for_ack() &&
+    } else if( view.remote_vehicle_target > 0 && !is_client_waiting_for_ack( session ) &&
                who.get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
-        map &here = ( who.world() != nullptr &&
-                      who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                    g->runtime().current_map();
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
+        map &here = rt.current_map();
         vehicle *target = vehicle::find_vehicle_by_uid( here, view.remote_vehicle_target );
         const item_location source = view.remote_controller_preview ?
                                      item_location( who, view.remote_controller_preview.get() ) :
@@ -352,24 +348,24 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
             }
         }
         if( selection ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "vehicle_control", *selection );
             } );
         } else {
             view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
+            send_inventory_activity( rt, "cancel" );
         }
-    } else if( view.liquid_source_uid > 0 && view.preview && !is_client_waiting_for_ack() &&
+    } else if( view.liquid_source_uid > 0 && view.preview && !is_client_waiting_for_ack( session ) &&
                who.get_moves() > 0 ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         const item water = *view.preview;
         const unload_liquid_choice choice = query_liquid_destination(
                                                 water, nullptr, view.liquid_source_uid, true );
         if( choice.kind == LD_NULL ) {
             view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
+            send_inventory_activity( rt, "cancel" );
         } else if( choice.kind != LD_CONSUME || ccb::domains::character::will_eat( who,  water, true ).success() ) {
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "liquid", choice );
                 out.member( "allow_consequences", true );
             } );
@@ -380,20 +376,62 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
     return true;
 }
 
-void handle_client_post_construction_prompts( inventory_activity_client_state &view )
+static void handle_client_reload_placement( ccb::sim::WorldRuntime &rt, avatar &who,
+        inventory_activity_client_state &view )
 {
-    avatar &who = g->runtime().u();
-    if( !view.craft_decision.empty() && !is_client_waiting_for_ack() ) {
-        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
+    const std::string prompt_text = string_format(
+                                        _( "The %s will no longer fit in your inventory after reloading." ),
+                                        view.preview->tname() );
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "wield", _( "Wield it before reloading" ), view.can_wield },
+        { "drop", _( "Drop it before reloading" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
+        ccb::protocol::ChoiceSpec::select_one(
+            "mp::reload_placement", prompt_text, options ) );
+    const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_id == "wield" )
+                           ? 1
+                           : ( ans != nullptr && !ans->cancelled && ans->selected_id == "drop"
+                               ? 2 : -1 );
+    if( chosen_ret != 1 && chosen_ret != 2 ) {
+        view.cancel_requested = true;
+        send_inventory_activity( rt, "cancel" );
+        return;
+    }
+    std::optional<item_disposition> disposition;
+    if( chosen_ret == 1 && who.has_wield_conflicts( *view.preview ) ) {
+        disposition = query_item_disposition( who, who.get_wielded_item() );
+        if( !disposition ) {
+            return;
+        }
+    }
+    send_inventory_activity( rt, "place", [&]( JsonOut & out ) {
+        out.member( "placement", chosen_ret == 1 ? "wield" : "drop" );
+        if( disposition ) {
+            out.member( "disposition" );
+            out.start_object();
+            out.member( "action", disposition->action );
+            out.member( "container", disposition->container );
+            out.member( "pocket", disposition->pocket );
+            out.end_object();
+        }
+    } );
+}
+
+void handle_client_post_construction_prompts( ccb::sim::WorldRuntime &rt,
+        inventory_activity_client_state &view )
+{
+    world_session &session = *rt.multiplayer_session();
+    avatar &who = rt.u();
+    if( !view.craft_decision.empty() && !is_client_waiting_for_ack( session ) ) {
+        const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         if( view.craft_decision == "repeat" ) {
             if( who.get_moves() <= 0 ) {
                 return;
             }
             if( view.craft_recipe.is_valid() &&
                 ccb::domains::character::making_would_work( who,  view.craft_recipe, view.craft_batch ) ) {
-                const map *here = view.craft_location ? &( ( who.world() != nullptr &&
-                                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
-                                  g->runtime().current_map() ) : nullptr;
+                const map *here = view.craft_location ? &rt.current_map() : nullptr;
                 const auto target = here != nullptr ?
                                     std::make_optional( here->get_bub( *view.craft_location ) ) : std::nullopt;
                 craft_command next( &view.craft_recipe.obj(), view.craft_batch, true, &who, target );
@@ -401,7 +439,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             }
             if( view.pending_request == 0 ) {
                 view.cancel_requested = true;
-                send_inventory_activity( "cancel" );
+                send_inventory_activity( rt, "cancel" );
             }
         } else if( ( view.craft_decision == "repair" || view.craft_decision == "resume" ) &&
                    view.preview ) {
@@ -414,7 +452,7 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
                                                        ccb::domains::items::get_current_step( craft ), ccb::domains::items::get_step_plans( craft ), &craft );
                     if( !plans ) {
                         view.cancel_requested = true;
-                        send_inventory_activity( "cancel" );
+                        send_inventory_activity( rt, "cancel" );
                         return;
                     }
                 }
@@ -422,9 +460,9 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             const auto selection = craft_resume_selection::prepare( who, *view.preview );
             if( !selection ) {
                 view.cancel_requested = true;
-                send_inventory_activity( "cancel" );
+                send_inventory_activity( rt, "cancel" );
             } else {
-                send_inventory_activity( "choose", [&]( JsonOut & out ) {
+                send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                     out.member( "decision", view.craft_decision );
                     out.member( "selection", *selection );
                     if( plans ) {
@@ -438,11 +476,10 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             const std::string msg = stopping ?
                                     _( "Your proficiency has increased.  Stop practicing?" ) :
                                     _( "Keep practicing until proficiency increases?" );
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                    g != nullptr ? &g->runtime() : nullptr,
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active( &rt,
                 ccb::protocol::ChoiceSpec::confirm( "mp::practice_prompt", msg ) );
             const bool answer = ans != nullptr && ans->confirmed && !ans->cancelled;
-            send_inventory_activity( "choose", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "choose", [&]( JsonOut & out ) {
                 out.member( "decision", view.craft_decision );
                 out.member( stopping ? "stop" : "repeat", answer );
             } );
@@ -482,58 +519,21 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             }
             if( canceled ) {
                 view.cancel_requested = true;
-                send_inventory_activity( "cancel" );
+                send_inventory_activity( rt, "cancel" );
                 return;
             }
-            send_inventory_activity( "results", [&]( JsonOut & out ) {
+            send_inventory_activity( rt, "results", [&]( JsonOut & out ) {
                 out.member( "liquids", liquids );
             } );
         }
-    } else if( view.needs_placement && view.preview && !is_client_waiting_for_ack() &&
+    } else if( view.needs_placement && view.preview && !is_client_waiting_for_ack( session ) &&
                who.get_moves() > 0 ) {
-        const std::string prompt_text = string_format(
-                                            _( "The %s will no longer fit in your inventory after reloading." ),
-                                            view.preview->tname() );
-        const std::vector<ccb::protocol::ChoiceOption> options = {
-            { "wield", _( "Wield it before reloading" ), view.can_wield },
-            { "drop", _( "Drop it before reloading" ), true }
-        };
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                g != nullptr ? &g->runtime() : nullptr,
-                ccb::protocol::ChoiceSpec::select_one(
-                    "mp::reload_placement", prompt_text, options ) );
-        const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_id == "wield" )
-                               ? 1
-                               : ( ans != nullptr && !ans->cancelled && ans->selected_id == "drop"
-                                   ? 2 : -1 );
-        if( chosen_ret != 1 && chosen_ret != 2 ) {
-            view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
-            return;
-        }
-        std::optional<item_disposition> disposition;
-        if( chosen_ret == 1 && who.has_wield_conflicts( *view.preview ) ) {
-            disposition = query_item_disposition( who, who.get_wielded_item() );
-            if( !disposition ) {
-                return;
-            }
-        }
-        send_inventory_activity( "place", [&]( JsonOut & out ) {
-            out.member( "placement", chosen_ret == 1 ? "wield" : "drop" );
-            if( disposition ) {
-                out.member( "disposition" );
-                out.start_object();
-                out.member( "action", disposition->action );
-                out.member( "container", disposition->container );
-                out.member( "pocket", disposition->pocket );
-                out.end_object();
-            }
-        } );
+        handle_client_reload_placement( rt, who, view );
     } else if( !view.activity.empty() && !inventory_activity_needs_input( view ) &&
                inventory_activity_view( who.mind().activity ) ) {
         // A response can return unused AP in the current grant. Start
         // stepping before waiting for the host to advance the calendar.
-        send_inventory_activity( "step" );
+        send_inventory_activity( rt, "step" );
     }
 }
 } // namespace ccb::internal::mp_split

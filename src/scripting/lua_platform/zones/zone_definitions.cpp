@@ -23,7 +23,6 @@
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 namespace cata::lua_platform::zones_detail
 {
@@ -185,8 +184,16 @@ zone_data *resolve_zone(
         };
         return nullptr;
     }
+    const ccb::sim::WorldRuntime *const world = runtime_generation.world_runtime();
+    if( world == nullptr || world->zones() == nullptr ) {
+        error = game_handle_error{
+            "unavailable",
+            "No active zone manager is available"
+        };
+        return nullptr;
+    }
     std::vector<zone_manager::ref_zone_data> zones =
-        ( *g->runtime().zones() ).get_zones(
+        world->zones()->get_zones(
             faction_id( token.faction ) );
     for( zone_data &entry : zones ) {
         if( !token_matches_zone(

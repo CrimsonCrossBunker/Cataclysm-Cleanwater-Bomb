@@ -870,9 +870,9 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
         if( ret->has_flag( "CITY_UNIQUE" ) ) {
             existing_unique = placed_unique_buildings.find( ret ) != placed_unique_buildings.end();
         } else if( ret->has_flag( "GLOBALLY_UNIQUE" ) || ret->has_flag( "OVERMAP_UNIQUE" ) ) {
-            overmapbuffer &omb = ( world() != nullptr && world()->overmaps() != nullptr ) ?
-                                 *world()->overmaps() : *g->runtime().overmaps();
-            existing_unique = omb.contains_unique_special( ret );
+            const ccb::sim::WorldRuntime *const wr = world();
+            existing_unique = wr != nullptr && wr->overmaps() != nullptr &&
+                              wr->overmaps()->contains_unique_special( ret );
         } else {
             existing_unique = false;
         }
