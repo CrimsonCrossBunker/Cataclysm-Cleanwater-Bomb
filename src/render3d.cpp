@@ -154,6 +154,14 @@ constexpr float SHALLOW_WATER_DEPTH = 0.18f;
 constexpr float DEEP_WATER_DEPTH = 0.65f;
 constexpr int WATER_FLAG = 1 << 14;
 constexpr int SHADOW_ONLY_FLAG = 1 << 15;
+constexpr float TERRAIN_DISPLAY_FLAT = 1.0f;
+constexpr float TERRAIN_DISPLAY_TRANSPORT = 2.0f;
+
+bool terrain_transport_surface( const ter_t &terrain )
+{
+    return terrain.has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+           terrain.has_flag( ter_furn_flag::TFLAG_RAIL );
+}
 
 float terrain_water_depth( const ter_t &terrain )
 {
@@ -998,12 +1006,98 @@ float terrain_display_height( const point_abs_ms &position )
                                   static_cast<float>( relative.y + TERRAIN_HEIGHT_ORIGIN ) + 0.5f );
 }
 
-float sample_terrain_display_height( const float x, const float y )
+const float *terrain_grid_material( const int tx, const int ty )
 {
-    const int tx = static_cast<int>( std::floor( x - TERRAIN_HEIGHT_ORIGIN ) );
-    const int ty = static_cast<int>( std::floor( y - TERRAIN_HEIGHT_ORIGIN ) );
-    const float flat = terrain_flat_height_at_grid( tx, ty );
-    return std::isfinite( flat ) ? flat : sample_terrain_height( x, y );
+    if( tx < 0 || ty < 0 || tx + 1 >= TERRAIN_HEIGHT_SIZE || ty + 1 >= TERRAIN_HEIGHT_SIZE ||
+        g_terrain_grid.materials.size() !=
+        TERRAIN_HEIGHT_SAMPLE_COUNT * TERRAIN_GRID_MATERIAL_FLOATS ) {
+        return nullptr;
+    }
+    const size_t material = ( static_cast<size_t>( ty ) * TERRAIN_HEIGHT_SIZE + tx ) *
+                            TERRAIN_GRID_MATERIAL_FLOATS;
+    const float *data = g_terrain_grid.materials.data() + material;
+    return data[14] > 0.5f ? data : nullptr;
+}
+
+float terrain_grid_center_height( const int tx, const int ty )
+{
+    const int cx = std::clamp( tx, 0, TERRAIN_HEIGHT_SIZE - 2 );
+    const int cy = std::clamp( ty, 0, TERRAIN_HEIGHT_SIZE - 2 );
+    if( const float *data = terrain_grid_material( cx, cy ); data && data[13] > 0.5f ) {
+        return data[12];
+    }
+    return sample_terrain_height( static_cast<float>( cx + TERRAIN_HEIGHT_ORIGIN ) + 0.5f,
+                                  static_cast<float>( cy + TERRAIN_HEIGHT_ORIGIN ) + 0.5f );
+}
+
+// CPU counterpart of terrain_transport_height_at. Road elevations live at tile
+// centres, so every shared edge receives the same height from either tile.
+float sample_terrain_transport_height( const float x, const float y )
+{
+    const float gx = x - TERRAIN_HEIGHT_ORIGIN - 0.5f;
+    const float gy = y - TERRAIN_HEIGHT_ORIGIN - 0.5f;
+    const int x0 = static_cast<int>( std::floor( gx ) );
+    const int y0 = static_cast<int>( std::floor( gy ) );
+    const float fx = gx - std::floor( gx );
+    const float fy = gy - std::floor( gy );
+    const float top = terrain_grid_center_height( x0, y0 ) * ( 1.0f - fx ) +
+                      terrain_grid_center_height( x0 + 1, y0 ) * fx;
+    const float bottom = terrain_grid_center_height( x0, y0 + 1 ) * ( 1.0f - fx ) +
+                         terrain_grid_center_height( x0 + 1, y0 + 1 ) * fx;
+    return top * ( 1.0f - fy ) + bottom * fy;
+}
+
+float terrain_grid_surface_height( const int tx, const int ty, const float world_x,
+                                   const float world_y )
+{
+    if( const float *data = terrain_grid_material( tx, ty ) ) {
+        if( data[13] > TERRAIN_DISPLAY_TRANSPORT - 0.5f ) {
+            return sample_terrain_transport_height( world_x, world_y );
+        }
+        if( data[13] > TERRAIN_DISPLAY_FLAT - 0.5f ) {
+            return data[12];
+        }
+    }
+    return sample_terrain_height( world_x, world_y );
+}
+
+float terrain_picking_flat_height( const int tx, const int ty )
+{
+    if( const float *data = terrain_grid_material( tx, ty ) ) {
+        if( data[13] > TERRAIN_DISPLAY_TRANSPORT - 0.5f ) {
+            return std::numeric_limits<float>::quiet_NaN();
+        }
+        if( data[13] > TERRAIN_DISPLAY_FLAT - 0.5f ) {
+            return data[12];
+        }
+    }
+    return terrain_flat_height_at_grid( tx, ty );
+}
+
+// CPU counterpart of the two rendered top triangles. The shared diagonal is
+// (0,0)->(1,1), not the bilinear surface used to generate the corner samples.
+float sample_terrain_picking_height( const int tx, const int ty, const float local_x,
+                                     const float local_y, const bool first_triangle )
+{
+    const float flat = terrain_picking_flat_height( tx, ty );
+    if( std::isfinite( flat ) ) {
+        return flat;
+    }
+    const auto at = [&]( const int x, const int y ) {
+        return terrain_grid_surface_height( tx, ty,
+                                            static_cast<float>( tx + TERRAIN_HEIGHT_ORIGIN + x ),
+                                            static_cast<float>( ty + TERRAIN_HEIGHT_ORIGIN + y ) );
+    };
+    const float h00 = at( 0, 0 );
+    const float h10 = at( 1, 0 );
+    const float h01 = at( 0, 1 );
+    const float h11 = at( 1, 1 );
+    const float fx = std::clamp( local_x, 0.0f, 1.0f );
+    const float fy = std::clamp( local_y, 0.0f, 1.0f );
+    if( first_triangle ) {
+        return h00 + ( h10 - h00 ) * fx + ( h11 - h10 ) * fy;
+    }
+    return h00 + ( h11 - h01 ) * fx + ( h01 - h00 ) * fy;
 }
 
 float terrain_height_offset( const tripoint_abs_ms &position, const graded_surface *grade )
@@ -3632,7 +3726,7 @@ std::vector<Uint32> &terrain_grid_bucket_for( SDL_Texture *atlas )
 }
 
 void register_grid_ground_height( const int dx, const int dy, const graded_surface *grade,
-                                  const float water_depth = 0.0f )
+                                  const bool transport = false, const float water_depth = 0.0f )
 {
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
@@ -3648,7 +3742,8 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
     const float flat = grade ? terrain_grade_height_offset( *grade ) :
                        terrain_flat_height_at_grid( x, y );
     out[12] = std::isfinite( flat ) ? flat : 0.0f;
-    out[13] = std::isfinite( flat ) ? 1.0f : 0.0f;
+    out[13] = !std::isfinite( flat ) ? 0.0f :
+              transport && grade != nullptr ? TERRAIN_DISPLAY_TRANSPORT : TERRAIN_DISPLAY_FLAT;
     if( out[14] < 0.5f ) {
         g_terrain_grid.cells.push_back( cell );
     }
@@ -3666,7 +3761,8 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
                        const bool ghost = false, const float saturation = 1.0f,
                        const bool memory = false, const bool lod = false,
                        const std::array<float, 4> &emission = {}, const bool water = false,
-                       const graded_surface *grade = nullptr, const float water_depth = 0.0f )
+                       const graded_surface *grade = nullptr, const bool transport = false,
+                       const float water_depth = 0.0f )
 {
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
@@ -3693,7 +3789,7 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     out[9] = emission[0];
     out[10] = emission[1];
     out[11] = emission[2];
-    register_grid_ground_height( dx, dy, grade, water_depth );
+    register_grid_ground_height( dx, dy, grade, transport, water_depth );
 
     g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash, cell );
     const uint64_t atlas = reinterpret_cast<uintptr_t>( spr.atlas );
@@ -3764,15 +3860,7 @@ float terrain_grid_corner_height( const int x, const int y, const int corner_x, 
 {
     const float world_x = static_cast<float>( x + TERRAIN_HEIGHT_ORIGIN + corner_x );
     const float world_y = static_cast<float>( y + TERRAIN_HEIGHT_ORIGIN + corner_y );
-    float height = sample_terrain_height( world_x, world_y );
-    if( x >= 0 && y >= 0 && x + 1 < TERRAIN_HEIGHT_SIZE && y + 1 < TERRAIN_HEIGHT_SIZE ) {
-        const size_t material = ( static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x ) *
-                                TERRAIN_GRID_MATERIAL_FLOATS;
-        const float *data = g_terrain_grid.materials.data() + material;
-        if( data[14] > 0.5f && data[13] > 0.5f ) {
-            height = data[12];
-        }
-    }
+    const float height = terrain_grid_surface_height( x, y, world_x, world_y );
     return height - sample_terrain_water_depth( world_x, world_y );
 }
 
@@ -3883,6 +3971,7 @@ constexpr int CREATURE_FRIENDLY_FLAG = 1 << 13;
 constexpr int SUN_TRANSPARENT_FLAG = 1 << 16;
 constexpr int SUN_PORTAL_FLAG = 1 << 17;
 constexpr int TERRAIN_HEIGHT_FLAG = 1 << 18;
+constexpr int CURSOR_FLAG = 1 << 19;
 
 std::array<float, 4> emission_from_light( const float emitted,
         const light_color_rgb &light_color = {} )
@@ -3947,6 +4036,7 @@ void push_instance( instance_sink out, const float dx, const float dy,
     // bit15: shadow-only geometry, hidden from color and camera-depth passes
     // bit16: light-transmitting structure, visible everywhere except shadow depth
     // bit17: light-transmitting door/window opening, used as a sun-portal source
+    // bit18: terrain-height deformation, bit19: cursor overlay excluded from occlusion holes
     // pad: side-strip v, or the run direction for MODE_LINEQUAD (0 = E-W)
     out.data[14] = ( spr.atlas ? 1.0f : 0.0f ) + ( no_discard ? 2.0f : 0.0f ) +
                    static_cast<float>( ( rota4 & 3 ) << 2 ) + ( side_strip ? 16.0f : 0.0f ) +
@@ -3961,6 +4051,14 @@ void push_instance( instance_sink out, const float dx, const float dy,
     out.data[18] = emission[2];
     out.data[19] = emission[3];
     out.data[20] = std::isnan( g_emit_logical_z ) ? z : g_emit_logical_z;
+}
+
+void mark_cursor( std::vector<float> &out )
+{
+    constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
+    if( out.size() >= stride ) {
+        out[out.size() - stride + 14] += static_cast<float>( CURSOR_FLAG );
+    }
 }
 
 void mark_terrain_height( std::vector<float> &out )
@@ -4209,7 +4307,7 @@ float creature_size_scale( const creature_size size )
 }
 
 // unproject a logical pixel through the cached camera onto the view level's
-// ground plane (z = 0 in scene space)
+// rendered ground surface (z = 0 in scene space before height displacement)
 std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
 {
     if( !g_cam_valid || g_dest.w <= 0.0f || g_dest.h <= 0.0f ) {
@@ -4228,56 +4326,110 @@ std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
     }
     const float t = -g_eye.z / ray.z;
     if( terrain_height_enabled() && g_center.z() == 0 ) {
-        const auto difference = [&]( const float distance ) {
-            const float x = g_eye.x + ray.x * distance;
-            const float y = g_eye.y + ray.y * distance;
-            return g_eye.z + ray.z * distance - sample_terrain_display_height( x, y );
-        };
-        if( difference( 0.0f ) < 0.0f ) {
-            return std::nullopt;
-        }
         const float far_t = std::max( 64.0f, t + 64.0f + 2.0f *
                                       std::max( std::abs( g_terrain_height.min_z ), std::abs( g_terrain_height.max_z ) ) );
-        float previous_t = 0.0f;
-        float previous_d = difference( previous_t );
-        float low = 0.0f;
-        float high = 0.0f;
-        bool bracketed = false;
-        constexpr int steps = 96;
-        for( int i = 1; i <= steps; ++i ) {
-            const float current_t = far_t * i / steps;
-            const float current_d = difference( current_t );
-            if( previous_d >= 0.0f && current_d <= 0.0f ) {
-                low = previous_t;
-                high = current_t;
-                bracketed = true;
+        const float grid_eye_x = g_eye.x - TERRAIN_HEIGHT_ORIGIN;
+        const float grid_eye_y = g_eye.y - TERRAIN_HEIGHT_ORIGIN;
+        int tx = static_cast<int>( std::floor( grid_eye_x ) );
+        int ty = static_cast<int>( std::floor( grid_eye_y ) );
+        // At an exact grid boundary, a negative ray starts in the cell behind it.
+        if( ray.x < 0.0f && grid_eye_x == std::floor( grid_eye_x ) ) {
+            --tx;
+        }
+        if( ray.y < 0.0f && grid_eye_y == std::floor( grid_eye_y ) ) {
+            --ty;
+        }
+        float enter = 0.0f;
+        float previous_exit_d = 0.0f;
+        bool first_cell = true;
+        const float infinity = std::numeric_limits<float>::infinity();
+        while( enter < far_t && tx >= 0 && ty >= 0 && tx + 1 < TERRAIN_HEIGHT_SIZE &&
+               ty + 1 < TERRAIN_HEIGHT_SIZE ) {
+            const float cell_x = static_cast<float>( tx + TERRAIN_HEIGHT_ORIGIN );
+            const float cell_y = static_cast<float>( ty + TERRAIN_HEIGHT_ORIGIN );
+            float leave_x = infinity;
+            float leave_y = infinity;
+            if( ray.x > 0.0f ) {
+                leave_x = ( cell_x + 1.0f - g_eye.x ) / ray.x;
+            } else if( ray.x < 0.0f ) {
+                leave_x = ( cell_x - g_eye.x ) / ray.x;
+            }
+            if( ray.y > 0.0f ) {
+                leave_y = ( cell_y + 1.0f - g_eye.y ) / ray.y;
+            } else if( ray.y < 0.0f ) {
+                leave_y = ( cell_y - g_eye.y ) / ray.y;
+            }
+            const float leave = std::min( { far_t, leave_x, leave_y } );
+
+            // Each cell has two planar triangles. Split the ray at their shared
+            // diagonal so every segment has one affine height function.
+            std::array<float, 2> ends{ leave, leave };
+            int segment_count = 1;
+            const float diagonal_denominator = ray.x - ray.y;
+            if( std::abs( diagonal_denominator ) > 1e-8f ) {
+                const float diagonal = ( cell_x - cell_y - g_eye.x + g_eye.y ) /
+                                       diagonal_denominator;
+                if( diagonal > enter && diagonal < leave ) {
+                    ends[0] = diagonal;
+                    ends[1] = leave;
+                    segment_count = 2;
+                }
+            }
+
+            const auto difference = [&]( const float distance, const bool first_triangle ) {
+                const float local_x = g_eye.x + ray.x * distance - cell_x;
+                const float local_y = g_eye.y + ray.y * distance - cell_y;
+                const float height = sample_terrain_picking_height( tx, ty, local_x, local_y,
+                                     first_triangle );
+                return g_eye.z + ray.z * distance - height;
+            };
+            const auto hit_tile = [&]() {
+                return g_center + tripoint( tx + TERRAIN_HEIGHT_ORIGIN,
+                                            ty + TERRAIN_HEIGHT_ORIGIN, 0 );
+            };
+
+            float segment_start = enter;
+            float last_d = 0.0f;
+            for( int segment = 0; segment < segment_count; ++segment ) {
+                const float segment_end = ends[segment];
+                const float middle = ( segment_start + segment_end ) * 0.5f;
+                const float middle_x = g_eye.x + ray.x * middle - cell_x;
+                const float middle_y = g_eye.y + ray.y * middle - cell_y;
+                const bool first_triangle = middle_x >= middle_y;
+                const float start_d = difference( segment_start, first_triangle );
+                const float end_d = difference( segment_end, first_triangle );
+                if( first_cell && segment == 0 && start_d < 0.0f ) {
+                    return std::nullopt;
+                }
+                // A flat cliff cell can rise above the ray at a cell boundary.
+                // Its vertical face is the first hit, owned by the cell entered.
+                if( !first_cell && segment == 0 && previous_exit_d >= 0.0f && start_d <= 0.0f ) {
+                    return hit_tile();
+                }
+                // Height is affine on this segment, so this bracket contains its
+                // only crossing and the hit certainly belongs to the current tile.
+                if( start_d >= 0.0f && end_d <= 0.0f ) {
+                    return hit_tile();
+                }
+                segment_start = segment_end;
+                last_d = end_d;
+            }
+            if( leave >= far_t ) {
                 break;
             }
-            previous_t = current_t;
-            previous_d = current_d;
-        }
-        if( !bracketed ) {
-            return std::nullopt;
-        }
-        for( int i = 0; i < 12; ++i ) {
-            const float middle = ( low + high ) * 0.5f;
-            if( difference( middle ) > 0.0f ) {
-                low = middle;
+            previous_exit_d = last_d;
+            if( leave_x < leave_y ) {
+                tx += ray.x > 0.0f ? 1 : -1;
+            } else if( leave_y < leave_x ) {
+                ty += ray.y > 0.0f ? 1 : -1;
             } else {
-                high = middle;
+                tx += ray.x > 0.0f ? 1 : -1;
+                ty += ray.y > 0.0f ? 1 : -1;
             }
+            enter = leave;
+            first_cell = false;
         }
-        const float hit = ( low + high ) * 0.5f;
-        const float wx = g_eye.x + ray.x * hit;
-        const float wy = g_eye.y + ray.y * hit;
-        const float gx = wx - TERRAIN_HEIGHT_ORIGIN;
-        const float gy = wy - TERRAIN_HEIGHT_ORIGIN;
-        if( gx < 0.0f || gy < 0.0f || gx > TERRAIN_HEIGHT_SIZE - 1 ||
-            gy > TERRAIN_HEIGHT_SIZE - 1 ) {
-            return std::nullopt;
-        }
-        return g_center + tripoint( static_cast<int>( std::floor( wx ) ),
-                                    static_cast<int>( std::floor( wy ) ), 0 );
+        return std::nullopt;
     }
     const float wx = g_eye.x + ray.x * t;
     const float wy = g_eye.y + ray.y * t;
@@ -4748,14 +4900,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 bed_sprite.v1 = bed_sprite.gv1;
                 const auto &bed_color = traits.ground_background ? color : g_cliff_color;
                 push_grid_ground( d.x, d.y, bed_sprite, bed_color[0], bed_color[1], bed_color[2],
-                                  0, false, 1.0f, false, true, {}, false, grade, traits.water_depth );
+                                  0, false, 1.0f, false, true, {}, false, grade, false, traits.water_depth );
             }
             if( separate_water_surface ) {
                 // The foreground below is the sole surface. The old background
                 // plane would occlude every wave trough just 0.005 units down.
             } else if( deform_floor && !traits.is_water ) {
                 push_grid_ground( d.x, d.y, traits.ground_sprite, color[0], color[1], color[2],
-                                  0, false, 1.0f, false, true, {}, false, grade );
+                                  0, false, 1.0f, false, true, {}, false, grade,
+                                  grade != nullptr && terrain_transport_surface( t ) );
             } else if( deform_floor ) {
                 std::vector<float> &v = bucket_for( MODE_FLATQUAD, traits.ground_sprite.atlas );
                 push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
@@ -5173,7 +5326,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             }
             if( deform_floor ) {
                 push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, false, 1.0f, true,
-                                  false, {}, false, active_grade );
+                                  false, {}, false, active_grade,
+                                  active_grade != nullptr && terrain_transport_surface( t ) );
             } else {
                 std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
                 push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
@@ -5785,7 +5939,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         const float bg = btex ? gg : g_cliff_color[1];
                         const float bb = btex ? gb : g_cliff_color[2];
                         push_grid_ground( dx, dy, bed_sprite, br, bg, bb, 0, ghost, tone.sat,
-                                          false, false, {}, false, active_grade, water_depth );
+                                          false, false, {}, false, active_grade, false, water_depth );
                     }
                     if( separate_water_surface ) {
                         // The foreground below is the sole surface. Keeping the
@@ -5816,7 +5970,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         }
                         if( deform_floor && !is_water ) {
                             push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, ghost, tone.sat,
-                                              false, false, terrain_emission, false, active_grade );
+                                              false, false, terrain_emission, false, active_grade,
+                                              active_grade != nullptr && terrain_transport_surface( *t ) );
                         } else if( deform_floor ) {
                             std::vector<float> &v = bucket_for( MODE_FLATQUAD,
                                                                 ground_tex ? gspr.atlas : nullptr );
@@ -7905,6 +8060,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         std::vector<float> &v = bucket_for( MODE_BOX, ctex ? cspr.atlas : nullptr );
         push_instance( v, static_cast<float>( rel.x() ), static_cast<float>( rel.y() ),
                        cursor_z, 1.0f, 1.0f, 0.05f, cspr, 1.0f, 1.0f, 1.0f );
+        mark_cursor( v );
+        if( terrain_height_enabled() && tp.z() == 0 ) {
+            mark_terrain_height( v );
+        }
         ++count;
     };
     // Match the native tiles vehicle indicator: the next facing, ten tiles

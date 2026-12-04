@@ -147,8 +147,10 @@ void main()
     int terrain_flags = int( a_inst_flags + 0.5 );
     if( height_mapping.w > 0.5 && ( terrain_flags & 262144 ) != 0 ) {
         vec2 anchor_xy = a_inst_pos.xy + 0.5 * a_inst_scale.xy;
-        world.z += terrain_height_at( world.xy ) - terrain_height_at( anchor_xy );
-        normal = terrain_height_normal( world.xy );
+        ivec2 owner_tile = ivec2( floor( anchor_xy - height_mapping.xy ) );
+        world.z += terrain_tile_corner_height( owner_tile, world.xy ) -
+                   terrain_tile_corner_height( owner_tile, anchor_xy );
+        normal = terrain_tile_normal( owner_tile, world.xy );
     }
     int water_flags = terrain_flags;
     if( water_vertex.w > 0.0 && ( water_flags & 16384 ) != 0 &&

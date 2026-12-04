@@ -299,6 +299,7 @@ void main()
         discard;
     }
     const bool same_level_wall = ( flags & 1024 ) != 0;
+    const bool cursor_overlay = ( flags & 524288 ) != 0;
     // Natural terrain at another display altitude is still surrounding road,
     // not a roof between the camera and the player. Keep upper-level floors,
     // cliff faces and ordinary objects eligible for both occlusion masks.
@@ -306,8 +307,8 @@ void main()
                                  ( flags & 262144 ) != 0;
     const bool natural_ground_top = terrain_surface && v_normal.z > 0.5 &&
                                     abs( v_tile.z - player_pos.w ) < 0.01;
-    const bool mask_candidate = mask_params.w > 0.5 && !same_level_wall && !natural_ground_top &&
-                                v_world.z > mask_params.z + 0.15;
+    const bool mask_candidate = mask_params.w > 0.5 && !same_level_wall && !cursor_overlay &&
+                                !natural_ground_top && v_world.z > mask_params.z + 0.15;
     // Most fragments do not use screen-door transparency. Avoid evaluating a
     // sine hash unless this fragment can actually enter a dithered branch.
     float hash = 0.0;
@@ -356,8 +357,12 @@ void main()
     }
 
     // cursor-centered occlusion hole: independent of the eye->player mask,
-    // with the same screen-door edge and the same eligible geometry/height gate
-    if( cursor_params.z > 0.5 && mask_candidate ) {
+    // with the same screen-door edge and the same eligible geometry/height gate.
+    // Far structural LOD stays solid; cliff flags were repacked above, so their
+    // original vertex flags supply the LOD bit.
+    const bool distant_lod = ( flags & 512 ) != 0 ||
+                             ( v_grid > 1.5 && ( int( v_flags + 0.5 ) & 512 ) != 0 );
+    if( cursor_params.z > 0.5 && mask_candidate && !distant_lod ) {
         vec2 cursor_delta = ( v_screen - cursor_params.xy ) / effect_params.xy;
         float hide = 1.0 - smoothstep( 1.0, 1.5, length( cursor_delta ) );
         if( hash < hide ) {
