@@ -42,10 +42,7 @@
     "hp": 180,
     "melee_skill": 8,
     "dodge": 4,
-    "special_attacks": [
-      { "id": "bio_op_takedown", "cooldown": 18 },
-      { "id": "BIO_OP_BIOJUTSU", "cooldown": 15 }
-    ],
+    "special_attacks": [ { "id": "bio_op_takedown", "cooldown": 18 }, { "id": "BIO_OP_BIOJUTSU", "cooldown": 15 } ],
     "dissect": "CBM_OP2",
     "armor": { "bash": 15, "cut": 27, "bullet": 14, "electric": 3 }
   }

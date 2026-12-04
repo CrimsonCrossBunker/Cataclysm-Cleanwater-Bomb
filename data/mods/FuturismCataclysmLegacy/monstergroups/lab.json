@@ -7,7 +7,7 @@
   {
     "type": "monstergroup",
     "id": "GROUP_LAB",
-    "monsters": [ 
+    "monsters": [
       { "monster": "mon_zombie_bio_op", "weight": 50, "cost_multiplier": 5 },
       { "monster": "mon_zombie_bio_op2", "weight": 25, "cost_multiplier": 5, "starts": "60 days" }
     ]
