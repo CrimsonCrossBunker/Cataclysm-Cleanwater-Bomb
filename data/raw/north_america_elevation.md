@@ -69,6 +69,12 @@ Outside these matches, the existing DEM-derived waterline remains the
 fallback. No gauge-stage values are treated as absolute altitudes. River
 cross sections still use the existing DEM-derived reach profiles, without
 a surveyed flow or confluence model.
+Mapped reaches whose endpoints touch a lake blend into that lake's shared
+waterline over the final 128 metres near its shore; mapped sea outlets blend
+into zero metres. This prevents a separate river fit from leaving a water
+step at the receiving body. It does not infer dams or solve the full river
+network. Uniform-terrain generation and subsequent map extras receive the
+same shoreline pass, rather than bypassing it through their fast paths.
 
 Ocean beds use the negative terrain-grid samples where available. For the
 twenty lakes with depth attributes, a smooth basin estimate grows with
@@ -96,7 +102,7 @@ python tools/generate_north_america_hydrology.py /path/to/source-cache data/raw/
 ```
 
 The raw GeoJSON pages stay in the source cache. The output records their
-SHA-256 digests and the source atlas digest. Use `--check` without
+SHA-256 digests and the canonical source atlas digest. Use `--check` without
 `--download` to compare a regeneration without changing files. Downloads
 are a fixed source snapshot; changed service pagination is rejected rather
 than silently publishing a partial reference table. No network request is

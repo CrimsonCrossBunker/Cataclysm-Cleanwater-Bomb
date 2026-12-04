@@ -745,6 +745,28 @@ double shore_distance( const feature &lake, point p )
     }
     return nearest;
 }
+
+double lake_height( const feature &lake, bool reference )
+{
+    if( reference ) {
+        const auto &references = lake_references();
+        if( const auto known = references.find( &lake ); known != references.end() ) {
+            return known->second.elevation;
+        }
+    }
+    static thread_local std::unordered_map<const feature *, double> heights;
+    const auto [level, insert] = heights.try_emplace( &lake, 0.0 );
+    if( insert ) {
+        std::optional<double> lowest;
+        for( const point &vertex : lake.paths.front() ) {
+            if( const auto elevation = dem_elevation( point_abs_ms( vertex ) ) ) {
+                lowest = lowest ? std::min( *lowest, *elevation ) : *elevation;
+            }
+        }
+        level->second = lowest.value_or( 0.0 );
+    }
+    return level->second;
+}
 } // namespace
 
 static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms position,
@@ -755,39 +777,31 @@ static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms
         point to;
         double upstream;
         double downstream;
+        std::array<const feature *, 2> lakes{};
+        std::array<bool, 2> sea{};
+        std::array<point, 2> endpoints{};
     };
     constexpr int river_radius = 3 * tile_metres / 2;
     const atlas &data = get_atlas();
     const point p = position.raw();
     for( const feature &lake : data.lakes ) {
         if( contains( lake, p ) ) {
-            const auto &references = lake_references();
-            if( const auto known = references.find( &lake ); use_reference && known != references.end() ) {
-                const lake_reference &reference = known->second;
-                std::optional<double> bed;
-                if( reference.maximum_depth > 0 ) {
-                    const double radius = std::max( 1.0, std::min( lake.box.max.x - lake.box.min.x,
-                                                    lake.box.max.y - lake.box.min.y ) / 2.0 );
-                    const double depth = std::min( reference.maximum_depth,
-                                                   3.0 * reference.mean_depth * shore_distance( lake, p ) / radius );
-                    bed = reference.elevation - std::max( 0.5, depth );
-                }
-                return water_level{ reference.elevation, true, bed };
-            }
-            static thread_local std::unordered_map<const feature *, double> heights;
-            const auto [level, insert] = heights.try_emplace( &lake, 0.0 );
-            if( insert ) {
-                std::vector<double> samples;
-                for( const point &vertex : lake.paths.front() ) {
-                    if( const auto elevation = dem_elevation( point_abs_ms( vertex ) ) ) {
-                        samples.push_back( *elevation );
+            if( use_reference ) {
+                const auto &references = lake_references();
+                if( const auto known = references.find( &lake ); known != references.end() ) {
+                    const lake_reference &reference = known->second;
+                    std::optional<double> bed;
+                    if( reference.maximum_depth > 0 ) {
+                        const double radius = std::max( 1.0, std::min( lake.box.max.x - lake.box.min.x,
+                                                        lake.box.max.y - lake.box.min.y ) / 2.0 );
+                        const double depth = std::min( reference.maximum_depth,
+                                                       3.0 * reference.mean_depth * shore_distance( lake, p ) / radius );
+                        bed = reference.elevation - std::max( 0.5, depth );
                     }
-                }
-                if( !samples.empty() ) {
-                    level->second = *std::min_element( samples.begin(), samples.end() );
+                    return water_level{ reference.elevation, true, bed };
                 }
             }
-            return water_level{ level->second, true };
+            return water_level{ lake_height( lake, false ), true };
         }
     }
 
@@ -803,6 +817,28 @@ static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms
             };
             if( height_at( path.front() ) < height_at( path.back() ) ) {
                 std::reverse( path.begin(), path.end() );
+            }
+            const std::array<point, 2> endpoints{{ path.front(), path.back() }};
+            std::array<const feature *, 2> lakes{};
+            std::array<bool, 2> sea{};
+            for( std::size_t end = 0; end < endpoints.size(); ++end ) {
+                const point p = endpoints[end];
+                double nearest = 2 * tile_metres;
+                for( const feature &lake : data.lakes ) {
+                    const point padding( 2 * tile_metres, 2 * tile_metres );
+                    if( !bounds{ lake.box.min - padding, lake.box.max + padding }.intersects( { p, p } ) ) {
+                        continue;
+                    }
+                    const double distance = contains( lake, p ) ? 0.0 : shore_distance( lake, p );
+                    if( distance < nearest ) {
+                        nearest = distance;
+                        lakes[end] = &lake;
+                    }
+                }
+                sea[end] = !lakes[end] && std::none_of( data.land.begin(), data.land.end(),
+                [p]( const feature & land ) {
+                    return contains( land, p );
+                } );
             }
             struct average {
                 double sum;
@@ -835,7 +871,7 @@ static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms
                                                       std::max( a.y, b.y ) + river_radius } );
                 for( int y = lo.y; y <= hi.y; ++y ) {
                     for( int x = lo.x; x <= hi.x; ++x ) {
-                        result[point( x, y )].push_back( { a, b, levels[i - 1], levels[i] } );
+                        result[point( x, y )].push_back( { a, b, levels[i - 1], levels[i], lakes, sea, endpoints } );
                     }
                 }
             }
@@ -843,7 +879,7 @@ static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms
         return result;
     }();
     if( const auto bucket = rivers.find( jurisdiction_cell( p ) ); bucket != rivers.end() ) {
-        double nearest = river_radius * river_radius + 0.01;
+        double nearest = river_radius * river_radius + ( use_reference ? 0.01 : 0.0 );
         std::optional<double> level;
         for( const river_segment &segment : bucket->second ) {
             const point offset = p - segment.from;
@@ -872,6 +908,34 @@ static std::optional<water_level> uncached_water_surface_elevation( point_abs_ms
                                                        std::lround( dx / length * 2 * river_radius * side ) );
                     if( const auto elevation = dem_elevation( point_abs_ms( bank ) ) ) {
                         height = std::min( height, *elevation - 0.25 );
+                    }
+                }
+                if( use_reference ) {
+                    double distance = 128.0;
+                    std::optional<double> mouth_height;
+                    for( std::size_t end = 0; end < segment.endpoints.size(); ++end ) {
+                        if( const feature *lake = segment.lakes[end] ) {
+                            const point padding( 128, 128 );
+                            if( bounds{ lake->box.min - padding, lake->box.max + padding }.intersects( { center, center } ) ) {
+                                const double shore = contains( *lake, center ) ? 0.0 : shore_distance( *lake, center );
+                                if( shore < distance ) {
+                                    distance = shore;
+                                    mouth_height = lake_height( *lake, true );
+                                }
+                            }
+                        } else if( segment.sea[end] ) {
+                            const point delta = center - segment.endpoints[end];
+                            const double shore = std::hypot( delta.x, delta.y );
+                            if( shore < distance ) {
+                                distance = shore;
+                                mouth_height = 0.0;
+                            }
+                        }
+                    }
+                    if( mouth_height ) {
+                        const double t = distance / 128.0;
+                        const double blend = t * t * ( 3.0 - 2.0 * t );
+                        height = *mouth_height + blend * ( height - *mouth_height );
                     }
                 }
                 level = height;
