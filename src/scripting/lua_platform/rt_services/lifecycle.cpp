@@ -260,13 +260,18 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
     cata::lua_platform::dialogue::clear_response_callbacks(
         cata::lua_platform::dialogue::response_callback_origin::platform );
     active_runtimes = values;
+    ccb::sim::WorldRuntime *fallback_rt = g != nullptr ? &g->runtime() : nullptr;
     for( const std::shared_ptr<runtime> &owner : active_runtimes ) {
-        if( owner && owner->world_runtime == nullptr && g != nullptr ) {
-            owner->world_runtime = &g->runtime();
+        if( !owner ) {
+            continue;
         }
+        if( owner->world_runtime == nullptr && fallback_rt != nullptr ) {
+            owner->world_runtime = fallback_rt;
+        }
+        owner->game_handle_owner->set_world_runtime( owner->world_runtime );
     }
     if( active_runtimes.empty() ) {
-        unmount_lua_script_hook_registry( g != nullptr ? &g->runtime() : nullptr );
+        unmount_lua_script_hook_registry( fallback_rt );
     } else {
         mount_lua_script_hook_registry( active_runtimes.front()->world_runtime );
     }
@@ -311,6 +316,7 @@ void hot_swap_active_runtimes(
             if( owner->world_runtime == nullptr && g != nullptr ) {
                 owner->world_runtime = &g->runtime();
             }
+            owner->game_handle_owner->set_world_runtime( owner->world_runtime );
             continue;
         }
         runtime &old = *found->second;
@@ -321,6 +327,7 @@ void hot_swap_active_runtimes(
         owner->random_engine = old.random_engine;
         owner->world_is_ready = previously_ready.count( owner->mod_id ) != 0;
         owner->world_runtime = old.world_runtime ? old.world_runtime : ( g ? &g->runtime() : nullptr );
+        owner->game_handle_owner->set_world_runtime( owner->world_runtime );
         owner->tileset_registry_generation = old.tileset_registry_generation;
         old.tileset_registry_generation.reset();
     }

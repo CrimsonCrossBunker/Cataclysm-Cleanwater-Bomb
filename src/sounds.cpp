@@ -56,6 +56,7 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "domains/game/sim_world.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -73,7 +74,26 @@
     static bool audio_muted = false;
 #endif
 
-static float g_sfx_volume_multiplier = 1.0f;
+namespace
+{
+float get_sfx_volume_multiplier( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    if( world != nullptr && world->sim_world() != nullptr ) {
+        return world->sim_world()->sfx_volume_multiplier;
+    }
+    return 1.0f;
+}
+
+#if defined(SDL_SOUND)
+void set_sfx_volume_multiplier( const ccb::sim::WorldRuntime *const world,
+                                const float val ) noexcept
+{
+    if( world != nullptr && world->sim_world() != nullptr ) {
+        const_cast<ccb::sim::SimWorld *>( world->sim_world() )->sfx_volume_multiplier = val;
+    }
+}
+#endif
+} // namespace
 
 #if defined(SDL_SOUND)
     static weather_type_id previous_weather;
@@ -1806,19 +1826,19 @@ void sfx::do_low_stamina_sfx()
     }
 }
 
-void sfx::do_hearing_loss( int turns )
+void sfx::do_hearing_loss( int turns, const ccb::sim::WorldRuntime *const world )
 {
     if( test_mode ) {
         return;
     }
 
-    const ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::sim::WorldRuntime &rt = world != nullptr ? *world : g->runtime();
     const time_point now = calendar::now( rt );
     const season_type seas = season_of_year( now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
     const bool night = is_night( now );
-    g_sfx_volume_multiplier = .1;
+    set_sfx_volume_multiplier( &rt, 0.1f );
     fade_audio_group( group::weather, 50 );
     fade_audio_group( group::time_of_day, 50 );
     // Negative duration is just insuring we stay in sync with player condition,
@@ -1840,13 +1860,15 @@ void sfx::do_hearing_loss( int turns )
     }
 }
 
-void sfx::remove_hearing_loss()
+void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime *const world )
 {
     if( test_mode ) {
         return;
     }
+    const ccb::sim::WorldRuntime *const rt = world != nullptr ? world : ( g != nullptr ? &g->runtime() :
+                                             nullptr );
     stop_sound_effect_fade( channel::deafness_tone, 300 );
-    g_sfx_volume_multiplier = 1;
+    set_sfx_volume_multiplier( rt, 1.0f );
     do_ambient();
 }
 
@@ -2197,8 +2219,8 @@ void sfx::generate_gun_sound( const Character &, const item &, int, int,
 void sfx::generate_melee_sound( const item &, const tripoint_bub_ms &, const tripoint_bub_ms &,
                                 bool, bool,
                                 std::string_view ) { }
-void sfx::do_hearing_loss( int ) { }
-void sfx::remove_hearing_loss() { }
+void sfx::do_hearing_loss( int, const ccb::sim::WorldRuntime * ) { }
+void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_projectile_hit( const Creature & ) { }
 void sfx::do_footstep( const Character & ) { }
 void sfx::do_danger_music() { }
@@ -2239,20 +2261,34 @@ void sfx::play_variant_sound( std::string_view, std::string_view, std::string_vi
 /*@{*/
 int sfx::get_heard_volume( const tripoint_bub_ms &source )
 {
-    int distance = sound_distance( g->runtime().player().pos_bub(), source );
+    return get_heard_volume( g != nullptr ? &g->runtime() : nullptr, source );
+}
+
+int sfx::get_heard_volume( const ccb::sim::WorldRuntime *const world,
+                           const tripoint_bub_ms &source )
+{
+    const ccb::sim::WorldRuntime &rt = world != nullptr ? *world : g->runtime();
+    int distance = sound_distance( rt.player().pos_bub(), source );
     // fract = -100 / 24
     const float fract = -4.166666f;
     int heard_volume = fract * distance - 1 + 100;
     if( heard_volume <= 0 ) {
         heard_volume = 0;
     }
-    heard_volume *= g_sfx_volume_multiplier;
+    heard_volume *= get_sfx_volume_multiplier( &rt );
     return heard_volume;
 }
 
 units::angle sfx::get_heard_angle( const tripoint_bub_ms &source )
 {
-    units::angle angle = coord_to_angle( g->runtime().player().pos_bub(), source ) + 90_degrees;
+    return get_heard_angle( g != nullptr ? &g->runtime() : nullptr, source );
+}
+
+units::angle sfx::get_heard_angle( const ccb::sim::WorldRuntime *const world,
+                                   const tripoint_bub_ms &source )
+{
+    const ccb::sim::WorldRuntime &rt = world != nullptr ? *world : g->runtime();
+    units::angle angle = coord_to_angle( rt.player().pos_bub(), source ) + 90_degrees;
     //add_msg(m_warning, "angle: %i", angle);
     return angle;
 }

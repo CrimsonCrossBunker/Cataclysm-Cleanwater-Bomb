@@ -62,8 +62,6 @@ class NullScriptHookRegistry final : public IScriptHookRegistry
         HookResult invoke_event_hook( std::string_view hook_id, const HookArgs &args ) override;
 };
 
-void mount_default_script_hook_registry( IScriptHookRegistry *registry ) noexcept;
-IScriptHookRegistry *default_script_hook_registry() noexcept;
 HookResult dispatch_script_event_hook( IScriptHookRegistry *registry, std::string_view hook_id,
                                        const HookArgs &args );
 

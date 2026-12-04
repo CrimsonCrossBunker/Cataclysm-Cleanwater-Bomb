@@ -110,8 +110,7 @@ const SimConfig &WorldRuntime::config() const noexcept
 
 IScriptHookRegistry *WorldRuntime::script_hooks() const noexcept
 {
-    return services_.script_hooks != nullptr ? services_.script_hooks :
-           default_script_hook_registry();
+    return services_.script_hooks;
 }
 
 void WorldRuntime::set_script_hooks( IScriptHookRegistry *const hooks ) noexcept

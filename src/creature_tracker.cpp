@@ -25,11 +25,11 @@
 #include "avatar.h"
 #include "cata_assert.h"
 #include "cata_compiler_support.h"
+#include "character_id.h"
 #include "creature_reachability_filter.h"
 #include "current_map.h"
 #include "debug.h"
 #include "flood_fill.h"
-#include "game.h"
 #include "level_cache.h"
 #include "map.h"
 #include "mapdata.h"
@@ -42,6 +42,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "options.h"
+#include "overmapbuffer.h"
 #include "point.h"
 #include "profiling.h"
 #include "sim/world/world_runtime.h"
@@ -62,8 +63,8 @@ namespace
 
 map &tracker_map( const creature_tracker &ct )
 {
-    return ( ct.world() != nullptr && ct.world()->active_map_context() != nullptr ) ?
-           ct.world()->current_map() : g->runtime().current_map();
+    cata_assert( ct.world() != nullptr && ct.world()->active_map_context() != nullptr );
+    return ct.world()->current_map();
 }
 
 } // namespace
@@ -299,12 +300,13 @@ bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms
         }
     }
 
-    if( g->multiplayer_session().has_regions() ) {
-        const cata_mp::world_session &session = g->multiplayer_session();
+    const cata_mp::world_session *const session =
+        world() != nullptr ? world()->multiplayer_session() : nullptr;
+    if( session != nullptr && session->has_regions() ) {
         map &primary = *world()->primary_map();
         if( square_dist( old_pos, new_pos ) > 1 ||
-            session.loaded_map_at( primary, project_to<coords::sm>( old_pos ) ) !=
-            session.loaded_map_at( primary, project_to<coords::sm>( new_pos ) ) ) {
+            session->loaded_map_at( primary, project_to<coords::sm>( old_pos ) ) !=
+            session->loaded_map_at( primary, project_to<coords::sm>( new_pos ) ) ) {
             invalidate_reachability_cache();
         }
     }
@@ -404,8 +406,7 @@ bool creature_tracker::is_present( const Creature *creature ) const
     if( !creature ) {
         return false;
     }
-    if( ( world() != nullptr && creature == &world()->player() ) ||
-        ( world() == nullptr && g != nullptr && creature == &g->runtime().player() ) ) {
+    if( world() != nullptr && creature == world()->primary_character() ) {
         return true;
     }
     if( creature->monster_type_id().has_value() ) {
@@ -469,8 +470,9 @@ void creature_tracker::swap_positions( monster &first, monster &second )
 bool creature_tracker::kill_marked_for_death()
 {
     map &here = tracker_map( *this );
-    const cata_mp::world_session &session = g->multiplayer_session();
-    const bool regional = session.has_regions();
+    const cata_mp::world_session *const session =
+        world() != nullptr ? world()->multiplayer_session() : nullptr;
+    const bool regional = session != nullptr && session->has_regions();
     // Important: `Creature::die` must not be called after creature objects (NPCs, monsters) have
     // been removed, the dying creature could still have a pointer (the killer) to another creature.
     bool monster_is_dead = false;
@@ -487,7 +489,7 @@ bool creature_tracker::kill_marked_for_death()
                                         critter.pos_abs().to_string_writable(),
                                         critter.get_hp(), critter.name() );
         if( regional ) {
-            map &owner = session.map_for( *world()->primary_map(), critter.pos_abs_sm() );
+            map &owner = session->map_for( *world()->primary_map(), critter.pos_abs_sm() );
             const swap_map context( owner );
             critter.die( &owner, nullptr );
         } else {
@@ -545,8 +547,8 @@ T *creature_tracker::creature_at( const tripoint_abs_ms &p, bool allow_hallucina
         }
     }
     constexpr bool is_npc = std::is_same_v<T, npc> || std::is_same_v<T, const npc>;
-    if( !is_npc ) {
-        avatar &you = world() != nullptr ? world()->u() : g->runtime().u();
+    if( !is_npc && world() != nullptr && world()->primary_avatar() != nullptr ) {
+        avatar &you = world()->u();
         if( p == you.pos_abs() ) {
             if constexpr( std::is_convertible_v<avatar *, T *> ) {
                 return &you;
@@ -579,8 +581,8 @@ void creature_tracker::invalidate_reachability_cache()
 
 const ai_reachability::output *creature_tracker::prepare_reachability_geometry()
 {
-    const int workers = options_manager::get_option<int>( ( world() != nullptr ? world()->options() :
-        ( g != nullptr ? g->runtime().options() : nullptr ) ),  "AI_REACHABILITY_WORKERS" );
+    const int workers = options_manager::get_option<int>(
+                            world() != nullptr ? world()->options() : nullptr, "AI_REACHABILITY_WORKERS" );
     if( workers == 0 || cata_mp::is_session_active() || is_pool_worker_thread() ) {
         return nullptr;
     }
@@ -695,7 +697,9 @@ creature_tracker::reachability_zones &creature_tracker::zones_for( map &terrain 
 creature_tracker::reachable_factions *creature_tracker::reachable_creatures(
     const Creature &origin )
 {
-    if( g->multiplayer_session().has_regions() ) {
+    const cata_mp::world_session *const session =
+        world() != nullptr ? world()->multiplayer_session() : nullptr;
+    if( session != nullptr && session->has_regions() ) {
         map &terrain = tracker_map( *this );
         if( !terrain.has_loaded_submap( origin.pos_abs_sm() ) || origin.is_dead_state() ) {
             return nullptr;
@@ -833,7 +837,7 @@ void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
             return;
         }
         if( Creature *creature = this->creature_at<Creature>( position, true ) ) {
-            if( shared_ptr_fast<Creature> ptr = g->shared_from( *creature ) ) {
+            if( shared_ptr_fast<Creature> ptr = this->shared_from( *creature ) ) {
                 if( regional ) {
                     regional->assignments.insert_or_assign( creature, zone );
                     regional->members[zone][creature->get_monster_faction()].emplace_back( std::move( ptr ) );
@@ -880,14 +884,18 @@ creature_reachability_filter creature_tracker::creature_locations_for_flood() co
     for( const auto &person : active_npc ) {
         result.mark( person->pos_abs() );
     }
-    result.mark( ( world() != nullptr ? world()->u() : g->runtime().u() ).pos_abs() );
+    if( world() != nullptr && world()->primary_avatar() != nullptr ) {
+        result.mark( world()->u().pos_abs() );
+    }
     return result;
 }
 
 void creature_tracker::precompute_all_zones()
 {
     CATA_PROFILE_SCOPE_NAMED( "ai.reachability.precompute" );
-    if( g->multiplayer_session().has_regions() ) {
+    const cata_mp::world_session *const session =
+        world() != nullptr ? world()->multiplayer_session() : nullptr;
+    if( session != nullptr && session->has_regions() ) {
         reset_reachability_zones();
         dirty_ = false;
         return;

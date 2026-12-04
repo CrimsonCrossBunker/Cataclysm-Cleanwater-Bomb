@@ -103,6 +103,13 @@ struct WorldRuntimeServices {
     worldfactory *worlds = nullptr;
     WORLD *current_world = nullptr;
     void *command_exec_ctx = nullptr;
+    cata_mp::world_session *multiplayer_session = nullptr;
+    faction_manager *factions = nullptr;
+    kill_tracker *kills = nullptr;
+    spell_events *spells = nullptr;
+    power_network_manager *power_networks = nullptr;
+    IWorldSimOps *sim_ops = nullptr;
+    ::game *legacy_host_game = nullptr;
 };
 
 /**
@@ -326,6 +333,42 @@ class WorldRuntime
         void set_current_world( WORLD *w ) noexcept {
             services_.current_world = w;
         }
+        cata_mp::world_session *multiplayer_session() const noexcept {
+            return services_.multiplayer_session;
+        }
+        faction_manager *factions() const noexcept {
+            return services_.factions;
+        }
+        kill_tracker *kills() const noexcept {
+            return services_.kills;
+        }
+        spell_events *spell_events_ptr() const noexcept {
+            return services_.spells;
+        }
+        power_network_manager *power_networks() const noexcept {
+            return services_.power_networks;
+        }
+        IWorldSimOps *sim_ops() const noexcept {
+            return services_.sim_ops;
+        }
+        void set_sim_ops( IWorldSimOps *ops ) noexcept {
+            services_.sim_ops = ops;
+        }
+        ::game *legacy_host_game() const noexcept {
+            return services_.legacy_host_game;
+        }
+        void set_legacy_host_game( ::game *gm ) noexcept {
+            services_.legacy_host_game = gm;
+        }
+        int user_action_counter() const noexcept {
+            return user_action_counter_;
+        }
+        void increment_user_action_counter() noexcept {
+            ++user_action_counter_;
+        }
+        void set_user_action_counter( int v ) noexcept {
+            user_action_counter_ = v;
+        }
 
         void bind_owner_thread( std::uint64_t token ) noexcept {
             owner_thread_token_ = token;
@@ -364,6 +407,7 @@ class WorldRuntime
         mutable SimRandomEngine sim_rng_engine_;
         ChoiceSession *choice_session_ = nullptr;
         std::uint64_t owner_thread_token_ = 0;
+        int user_action_counter_ = 0;
 };
 
 } // namespace ccb::sim

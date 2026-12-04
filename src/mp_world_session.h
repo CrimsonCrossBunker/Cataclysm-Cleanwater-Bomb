@@ -111,6 +111,13 @@ struct world_session {
         std::vector<radio_contact_view> client_radio_contacts;
         bool client_host_spawned = false;
         bool stale_proxy_cleanup_done = false;
+        struct host_start_request {
+            uint16_t port = 0;
+            std::string password;
+            std::string version;
+            int room_players = 0;
+        };
+        std::optional<host_start_request> pending_host_start;
 
         remote_player_session *find_remote( const peer_admission &admission ) const;
         remote_player_session *find_remote( character_id actor ) const;

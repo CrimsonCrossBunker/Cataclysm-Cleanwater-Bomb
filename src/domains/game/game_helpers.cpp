@@ -24,7 +24,6 @@
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug_capture.h"
-#include "domains/game/legacy_runtime.h"
 #include "sim/world/world_runtime.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -258,8 +257,3 @@ int effective_vehicle_ladder_climb_height( const climbing_aid &aid,
     return 0;
 }
 } // namespace ccb::internal::game_split
-
-ccb::sim::WorldRuntime &legacy_runtime()
-{
-    return g->runtime();
-}

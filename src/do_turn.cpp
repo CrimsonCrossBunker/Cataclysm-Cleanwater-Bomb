@@ -324,16 +324,16 @@ bool cleanup_at_end()
 
 namespace
 {
-bool g_suppress_prefix_avatar_activity = false;
-
 struct prefix_activity_suppression_guard {
+    ccb::sim::SimWorld &sw;
     bool prev_suppress = false;
-    explicit prefix_activity_suppression_guard( bool suppress_prefix_activity ) noexcept
-        : prev_suppress( g_suppress_prefix_avatar_activity ) {
-        g_suppress_prefix_avatar_activity = suppress_prefix_activity;
+    explicit prefix_activity_suppression_guard( ccb::sim::SimWorld &sim_world_ref,
+            bool suppress_prefix_activity ) noexcept
+        : sw( sim_world_ref ), prev_suppress( sim_world_ref.suppress_prefix_avatar_activity ) {
+        sw.suppress_prefix_avatar_activity = suppress_prefix_activity;
     }
     ~prefix_activity_suppression_guard() noexcept {
-        g_suppress_prefix_avatar_activity = prev_suppress;
+        sw.suppress_prefix_avatar_activity = prev_suppress;
     }
 };
 } // namespace
@@ -970,7 +970,7 @@ bool game::step_headless_turn( bool process_avatar_activities )
         return true;
     }
 
-    const prefix_activity_suppression_guard suppress_guard( true );
+    const prefix_activity_suppression_guard suppress_guard( sim_world(), true );
     simulate_turn_prefix();
     if( is_game_over() ) {
         return true;
@@ -1112,7 +1112,7 @@ void game::simulate_turn_prefix()
     }
 
     // Clients use their host-clocked character phase in do_turn().
-    if( !g_suppress_prefix_avatar_activity ) {
+    if( !sim_world().suppress_prefix_avatar_activity ) {
         process_avatar_activity( sim_world().u );
     }
 
@@ -1125,7 +1125,7 @@ void game::simulate_turn_prefix()
     sounds::process_sound_markers( &sim_world().u );
 
     if( sim_world().u.is_deaf() ) {
-        sfx::do_hearing_loss();
+        sfx::do_hearing_loss( -1, &runtime() );
     }
 }
 
@@ -1424,7 +1424,7 @@ void game::present_turn()
     handle_progress_ui();
 
     if( !sim_world().u.is_deaf() ) {
-        sfx::remove_hearing_loss();
+        sfx::remove_hearing_loss( &runtime() );
     }
     sfx::do_danger_music();
     sfx::do_vehicle_engine_sfx();

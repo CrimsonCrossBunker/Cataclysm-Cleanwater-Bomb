@@ -181,7 +181,7 @@ inline JsonValue::operator JsonObject() const
         new_path = *parent_path_ + path_index_;
     }
     if( json_.IsMap() ) {
-        return JsonObject( root_, flexbuffer( json_ ), std::move( new_path ) );
+        return JsonObject( root_, flexbuffer( json_ ), std::move( new_path ), world_ );
     }
     throw_error( new_path, 0, "Expected an object, got " +
                  flexbuffer_type_to_string( json_.GetType() ) );
@@ -194,7 +194,7 @@ inline JsonValue::operator JsonArray() const
         new_path = *parent_path_ + path_index_;
     }
     if( json_.IsAnyVector() && !json_.IsMap() ) {
-        return JsonArray( root_, flexbuffer( json_ ), std::move( new_path ) );
+        return JsonArray( root_, flexbuffer( json_ ), std::move( new_path ), world_ );
     }
     throw_error( new_path, 0, "Expected an array, got " +
                  flexbuffer_type_to_string( json_.GetType() ) );
@@ -650,7 +650,7 @@ inline JsonValue JsonArray::operator[]( size_t idx ) const
         } else {
             value = json_.AsVector()[ idx ];
         }
-        return JsonValue{ root_, value, &path_, idx };
+        return JsonValue{ root_, value, &path_, idx, world_ };
     }
     throw_error( std::to_string( idx ) + " index is out of bounds." );
 }
@@ -1077,7 +1077,7 @@ inline std::optional<JsonValue> JsonObject::get_member_opt( const std::string_vi
     bool found = find_map_key_idx( key, keys_, idx );
     if( found ) {
         mark_visited( idx );
-        return JsonValue{ root_, values_[ idx ], &path_, idx };
+        return JsonValue{ root_, values_[ idx ], &path_, idx, world_ };
     }
     return std::nullopt;
 }
@@ -1091,7 +1091,7 @@ inline JsonValue JsonObject::get_member( const std::string_view key ) const
     bool found = find_map_key_idx( key, keys_, idx );
     if( found ) {
         mark_visited( idx );
-        return JsonValue{ root_, values_[ idx ], &path_, idx };
+        return JsonValue{ root_, values_[ idx ], &path_, idx, world_ };
     }
     error_no_member( key );
     return ( *this )[key];
@@ -1140,7 +1140,7 @@ Res JsonObject::get_tags( const std::string_view name ) const
 inline JsonValue JsonObject::operator[]( size_t idx ) const
 {
     mark_visited( idx );
-    return JsonValue{ root_, values_[ idx ], &path_, idx };
+    return JsonValue{ root_, values_[ idx ], &path_, idx, world_ };
 }
 
 template<typename T>

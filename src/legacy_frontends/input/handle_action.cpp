@@ -648,6 +648,7 @@ bool game::handle_action()
 
         if( can_action_change_worldstate( act ) ) {
             user_action_counter += 1;
+            runtime().increment_user_action_counter();
         }
 
         if( act == ACTION_CLICK_AND_DRAG ) {

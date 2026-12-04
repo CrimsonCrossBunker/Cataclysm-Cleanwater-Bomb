@@ -66,13 +66,6 @@ namespace
 {
 using namespace cata_mp;
 using namespace ccb::internal::mp_split;
-struct host_request {
-    uint16_t port;
-    std::string password;
-    std::string version;
-    int room_players;
-};
-static std::optional<host_request> g_pending_host_start;
 
 static cata_path mp_world_marker_path( const std::string &worldname )
 {
@@ -172,11 +165,12 @@ void parse_welcome_fields( const std::string &msg, bool apply_seed_now )
 
 void mp_start_pending_host()
 {
-    if( !g_pending_host_start ) {
+    auto &pending = mp_session().pending_host_start;
+    if( !pending ) {
         return;
     }
-    const host_request request = std::move( *g_pending_host_start );
-    g_pending_host_start.reset();
+    const cata_mp::world_session::host_start_request request = std::move( *pending );
+    pending.reset();
     try {
         WORLD *cur = g != nullptr ? g->runtime().current_world() : nullptr;
         if( cur == nullptr ) {
@@ -207,7 +201,7 @@ void mp_start_pending_host()
 
 void mp_clear_pending_host_start()
 {
-    g_pending_host_start.reset();
+    mp_session().pending_host_start.reset();
 }
 } // namespace ccb::internal::mp_split
 
@@ -328,7 +322,7 @@ bool mp_request_host_session( uint16_t port, const std::string &password,
         return true;
     }
     set_host_mode( true );
-    g_pending_host_start = host_request{ port, password, version, room_players };
+    mp_session().pending_host_start = cata_mp::world_session::host_start_request{ port, password, version, room_players };
     return true;
 }
 
@@ -339,7 +333,7 @@ bool mp_menu_start_host_session()
 
 void mp_menu_cancel_host()
 {
-    g_pending_host_start.reset();
+    mp_session().pending_host_start.reset();
     mp_session().hosting.stop();
     set_host_mode( false );
 }
@@ -624,7 +618,7 @@ void mp_recent_hosts_remember( const std::string &host, uint16_t port,
 std::string mp_menu_coop_status_text()
 {
     if( is_host_mode() ) {
-        if( g_pending_host_start ) {
+        if( mp_session().pending_host_start ) {
             return std::string( _( "Co-op: armed — re-enter Host to pick world / character" ) );
         }
         return std::string( _( "Co-op: hosting on port 8080 — waiting for partner" ) );

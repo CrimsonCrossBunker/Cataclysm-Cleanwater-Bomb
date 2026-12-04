@@ -47,6 +47,10 @@ namespace turn_handler
 {
 bool cleanup_at_end();
 } // namespace turn_handler
+namespace ccb::domains::game
+{
+struct host_access;
+} // namespace ccb::domains::game
 
 // Legacy main-loop and viewport shell; all authoritative simulation state lives
 // inside ccb::sim::SimWorld owned by world_runtime_ptr.
@@ -60,6 +64,7 @@ class game
         friend struct starting_vehicle_test_access;
         friend struct grabbed_vehicle_test_access;
         friend bool turn_handler::cleanup_at_end();
+        friend struct ccb::domains::game::host_access;
     public:
         using draw_callback_t = game_draw_callback_t;
         using debug_hour_timer_t = game_debug_hour_timer;

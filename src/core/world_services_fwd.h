@@ -9,6 +9,7 @@ class creature_tracker;
 class current_map;
 class event_bus;
 class faction_manager;
+class game;
 class global_variables;
 class Item_factory;
 class item_wakeup_manager;
@@ -36,6 +37,11 @@ class worldfactory;
 class zone_manager;
 struct WORLD;
 
+namespace cata_mp
+{
+struct world_session;
+} // namespace cata_mp
+
 namespace ccb::sim::scripting
 {
 class IDomainScriptPort;
@@ -44,6 +50,7 @@ class IDomainScriptPort;
 namespace ccb::sim
 {
 
+class IWorldSimOps;
 class WorldRuntime;
 
 /**

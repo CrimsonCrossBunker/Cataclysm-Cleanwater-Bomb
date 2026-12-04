@@ -13,11 +13,15 @@
 #include "sim/world/world_runtime.h"
 
 map_selector::map_selector( const tripoint_bub_ms &pos, int radius, bool accessible )
+    : map_selector( g->runtime().current_map(), pos, radius, accessible )
 {
-    map &here = g->runtime().current_map();
+}
+
+map_selector::map_selector( map &here, const tripoint_bub_ms &pos, int radius, bool accessible )
+{
     for( const tripoint_bub_ms &e : closest_points_first( pos, radius ) ) {
         if( !accessible || here.clear_path( pos, e, radius, 1, 100 ) ) {
-            data.emplace_back( e );
+            data.emplace_back( &here, e );
         }
     }
 }
@@ -82,28 +86,52 @@ int rng_map_coord( const ccb::sim::WorldRuntime *const world, const int border )
 }
 
 map_cursor::map_cursor( const tripoint_bub_ms &pos ) : pos_abs_( g ?
-            g->runtime().current_map().get_abs( pos ) : tripoint_abs_ms::zero ),
-    pos_bub_( g ? tripoint_bub_ms::zero : pos ) { }
+            g->runtime().current_map().get_abs( pos ) : tripoint_abs_ms::invalid ),
+    pos_bub_( g ? tripoint_bub_ms::zero : pos ),
+    world_( g ? &g->runtime() : nullptr ) { }
 
-map_cursor::map_cursor( map *here, const tripoint_bub_ms &pos ) : pos_abs_( g ? here->get_abs(
-                pos ) : tripoint_abs_ms::zero ), pos_bub_( g ? tripoint_bub_ms::zero : pos )
+map_cursor::map_cursor( map *here, const tripoint_bub_ms &pos ) :
+    pos_abs_( here != nullptr ? here->get_abs( pos ) : tripoint_abs_ms::invalid ),
+    pos_bub_( here != nullptr ? tripoint_bub_ms::zero : pos ),
+    world_( here != nullptr ? here->world() : nullptr )
+{
+}
+
+map_cursor::map_cursor( map &here, const tripoint_bub_ms &pos ) :
+    pos_abs_( here.get_abs( pos ) ),
+    pos_bub_( tripoint_bub_ms::zero ),
+    world_( here.world() )
 {
 }
 
 map_cursor::map_cursor( const tripoint_abs_ms &pos ) : pos_abs_( pos ),
-    pos_bub_( tripoint_bub_ms::zero ) { }
+    pos_bub_( tripoint_bub_ms::zero ),
+    world_( g ? &g->runtime() : nullptr ) { }
+
+map_cursor::map_cursor( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &pos ) :
+    pos_abs_( pos ),
+    pos_bub_( tripoint_bub_ms::zero ),
+    world_( const_cast<ccb::sim::WorldRuntime *>( world ) ) { }
+
+map_cursor::map_cursor( const map &here, const tripoint_abs_ms &pos ) :
+    pos_abs_( pos ),
+    pos_bub_( tripoint_bub_ms::zero ),
+    world_( const_cast<ccb::sim::WorldRuntime *>( here.world() ) ) { }
 
 tripoint_bub_ms map_cursor::pos_bub() const
 {
-    return g ? g->runtime().current_map().get_bub( pos_abs_ ) : pos_bub_;
+    if( world_.get() != nullptr && world_->active_map_context() != nullptr ) {
+        return world_->current_map().get_bub( pos_abs_ );
+    }
+    return pos_bub_;
 }
 
 tripoint_bub_ms map_cursor::pos_bub( const map &here ) const
 {
-    return g ? here.get_bub( pos_abs_ ) : pos_bub_;
+    return pos_abs_ != tripoint_abs_ms::invalid ? here.get_bub( pos_abs_ ) : pos_bub_;
 }
 
 tripoint_abs_ms map_cursor::pos_abs() const
 {
-    return g ? pos_abs_ : tripoint_abs_ms::invalid;
+    return pos_abs_;
 }

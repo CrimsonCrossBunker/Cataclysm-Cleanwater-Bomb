@@ -184,7 +184,6 @@ void test_script_hook_registry_headless_and_mounted()
     ccb::sim::WorldRuntime rt = ccb::sim::WorldRuntime::create_standalone( db, cfg, 99 );
 
     // Null / unmounted path compiles cleanly without Lua and defaults to allowed=true.
-    ccb::sim::mount_default_script_hook_registry( nullptr );
     assert( rt.script_hooks() == nullptr );
     ccb::sim::HookArgs args;
     args.set( "actor", ccb::protocol::entity_ref::from_character( 7 ) );
@@ -201,7 +200,7 @@ void test_script_hook_registry_headless_and_mounted()
     assert( null_hooks.invoke_event_hook( "anything", args ).allowed );
 
     recording_script_hooks mock;
-    ccb::sim::mount_default_script_hook_registry( &mock );
+    rt.set_script_hooks( &mock );
     assert( rt.script_hooks() == &mock );
     assert( mock.has_hook( "on_custom_event" ) );
 
@@ -211,7 +210,6 @@ void test_script_hook_registry_headless_and_mounted()
     assert( ev.results.size() == 1 && ev.results[0] == "event_ran" );
     assert( mock.last_hook == "on_custom_event" && mock.last_args_count == 2 );
 
-    rt.set_script_hooks( &mock );
     const ccb::sim::HookResult item_res =
         rt.script_hooks()->invoke_item_use( "on_custom_item", args );
     assert( !item_res.allowed );
@@ -222,7 +220,6 @@ void test_script_hook_registry_headless_and_mounted()
     assert( mg_res.allowed );
     assert( mg_res.results.size() == 1 && mg_res.results[0] == "mapgen_ran" );
 
-    ccb::sim::mount_default_script_hook_registry( nullptr );
     rt.set_script_hooks( nullptr );
     assert( rt.script_hooks() == nullptr );
 }

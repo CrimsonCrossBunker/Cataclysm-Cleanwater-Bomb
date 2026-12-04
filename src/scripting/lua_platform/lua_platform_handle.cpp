@@ -74,6 +74,16 @@ void game_handle_runtime_owner::retire() const noexcept
     active_.store( false, std::memory_order_release );
 }
 
+void game_handle_runtime_owner::set_world_runtime( ccb::sim::WorldRuntime *world ) const noexcept
+{
+    world_runtime_.store( world, std::memory_order_release );
+}
+
+ccb::sim::WorldRuntime *game_handle_runtime_owner::world_runtime() const noexcept
+{
+    return world_runtime_.load( std::memory_order_acquire );
+}
+
 game_handle_runtime::game_handle_runtime(
     const game_handle_runtime_owner_ptr &owner,
     const std::size_t generation ) : owner_( owner ), generation_( generation )
@@ -89,6 +99,12 @@ bool game_handle_runtime::has_live_owner() const noexcept
 {
     const std::shared_ptr<const game_handle_runtime_owner> owner = owner_.lock();
     return owner != nullptr && owner->is_active();
+}
+
+ccb::sim::WorldRuntime *game_handle_runtime::world_runtime() const noexcept
+{
+    const std::shared_ptr<const game_handle_runtime_owner> owner = owner_.lock();
+    return ( owner != nullptr && owner->is_active() ) ? owner->world_runtime() : nullptr;
 }
 
 bool game_handle_runtime::same_identity(

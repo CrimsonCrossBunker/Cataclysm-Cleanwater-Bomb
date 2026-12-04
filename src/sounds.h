@@ -20,6 +20,11 @@ class monster;
 class translation;
 template <typename E> struct enum_traits;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace sounds
 {
 enum class sound_t : int {
@@ -207,11 +212,13 @@ void generate_gun_sound( const Character &source_arg, const item &firing, int rp
 void generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
                            const tripoint_bub_ms &target, bool hit,
                            bool targ_mon = false, std::string_view material = "flesh" );
-void do_hearing_loss( int turns = -1 );
-void remove_hearing_loss();
+void do_hearing_loss( int turns = -1, const ccb::sim::WorldRuntime *world = nullptr );
+void remove_hearing_loss( const ccb::sim::WorldRuntime *world = nullptr );
 void do_projectile_hit( const Creature &target );
 int get_heard_volume( const tripoint_bub_ms &source );
+int get_heard_volume( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &source );
 units::angle get_heard_angle( const tripoint_bub_ms &source );
+units::angle get_heard_angle( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &source );
 void do_footstep( const Character &ch );
 void do_danger_music();
 void do_ambient();

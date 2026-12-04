@@ -475,6 +475,7 @@ std::shared_ptr<runtime> make_runtime( const std::string &mod_id,
     std::shared_ptr<runtime> created = std::make_shared<runtime>( mod_id, generation, lua, mod_root );
     if( g != nullptr ) {
         created->world_runtime = &g->runtime();
+        created->game_handle_owner->set_world_runtime( created->world_runtime );
     }
     return created;
 }

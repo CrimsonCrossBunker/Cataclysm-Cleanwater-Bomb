@@ -49,6 +49,7 @@
 #include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
+#include "domains/game/sim_world.h"
 #include "item_components.h"
 #include "item_contents.h"
 #include "item_location.h"
@@ -193,7 +194,18 @@ struct zone_route_cache {
     }
 };
 
-zone_route_cache g_route_cache;
+zone_route_cache &world_zone_route_cache( const ccb::sim::WorldRuntime *const world )
+{
+    if( world != nullptr && world->sim_world() != nullptr ) {
+        ccb::sim::SimWorld *const sw = const_cast<ccb::sim::SimWorld *>( world->sim_world() );
+        if( !sw->zone_route_cache_ptr ) {
+            sw->zone_route_cache_ptr = std::make_shared<zone_route_cache>();
+        }
+        return *std::static_pointer_cast<zone_route_cache>( sw->zone_route_cache_ptr );
+    }
+    static zone_route_cache detached_cache;
+    return detached_cache;
+}
 } // namespace
 
 bool route_to_destination( Character &you, player_activity &act,
@@ -201,13 +213,14 @@ bool route_to_destination( Character &you, player_activity &act,
 {
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
+    zone_route_cache &cache = world_zone_route_cache( here.world() );
     std::vector<tripoint_bub_ms> route;
 
     // Check if route_length() already computed a path for this destination.
-    g_route_cache.ensure_valid( you, here );
+    cache.ensure_valid( you, here );
     bool used_grab_routing = false;
     bool from_cache = false;
-    if( const std::vector<tripoint_bub_ms> *cached = g_route_cache.find( dest ) ) {
+    if( const std::vector<tripoint_bub_ms> *cached = cache.find( dest ) ) {
         if( !cached->empty() ) {
             route = *cached;
             from_cache = true;
@@ -260,9 +273,10 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
 
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
-    g_route_cache.ensure_valid( you, here );
+    zone_route_cache &cache = world_zone_route_cache( here.world() );
+    cache.ensure_valid( you, here );
 
-    if( const std::vector<tripoint_bub_ms> *cached = g_route_cache.find( dest ) ) {
+    if( const std::vector<tripoint_bub_ms> *cached = cache.find( dest ) ) {
         return cached->empty() ? INT_MAX : static_cast<int>( cached->size() );
     }
 
@@ -274,7 +288,7 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
         route = ccb::domains::maps::route( here,  you, pathfinding_target::adjacent( dest ) );
     }
 
-    g_route_cache.store( dest, route );
+    cache.store( dest, route );
     return route.empty() ? INT_MAX : static_cast<int>( route.size() );
 }
 
@@ -295,13 +309,14 @@ std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
         return std::nullopt;
     }
     const tripoint_bub_ms dest_bub = here.get_bub( dropoff_coords.front() );
-    // Trigger route computation and caching in g_route_cache.
+    // Trigger route computation and caching in world zone_route_cache.
     const int rlen = route_length( who, dest_bub );
     if( rlen == INT_MAX || rlen == 0 ) {
         return std::nullopt;
     }
-    g_route_cache.ensure_valid( who, here );
-    const std::vector<tripoint_bub_ms> *route = g_route_cache.find( dest_bub );
+    zone_route_cache &cache = world_zone_route_cache( here.world() );
+    cache.ensure_valid( who, here );
+    const std::vector<tripoint_bub_ms> *route = cache.find( dest_bub );
     if( !route || route->empty() ) {
         return std::nullopt;
     }

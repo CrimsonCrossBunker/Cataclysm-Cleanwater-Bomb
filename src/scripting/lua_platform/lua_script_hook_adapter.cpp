@@ -707,19 +707,21 @@ LuaScriptHookAdapter &shared_lua_script_hook_adapter() noexcept
 
 void mount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
 {
-    ccb::sim::mount_default_script_hook_registry( &shared_lua_script_hook_adapter() );
     if( rt != nullptr ) {
+        rt->set_script_hooks( &shared_lua_script_hook_adapter() );
         ccb::sim::scripting::mount_domain_script_port( *rt, &shared_lua_domain_script_port() );
     }
 }
 
 void unmount_lua_script_hook_registry( ccb::sim::WorldRuntime *rt ) noexcept
 {
-    if( ccb::sim::default_script_hook_registry() == &shared_lua_script_hook_adapter() ) {
-        ccb::sim::mount_default_script_hook_registry( nullptr );
-    }
-    if( rt != nullptr && rt->domain_script_port() == &shared_lua_domain_script_port() ) {
-        ccb::sim::scripting::mount_domain_script_port( *rt, nullptr );
+    if( rt != nullptr ) {
+        if( rt->script_hooks() == &shared_lua_script_hook_adapter() ) {
+            rt->set_script_hooks( nullptr );
+        }
+        if( rt->domain_script_port() == &shared_lua_domain_script_port() ) {
+            ccb::sim::scripting::mount_domain_script_port( *rt, nullptr );
+        }
     }
 }
 

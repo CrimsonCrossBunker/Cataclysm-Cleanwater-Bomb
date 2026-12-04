@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "coords_fwd.h"
+#include "core/world_services_fwd.h"
 #include "sim/items/item_ref.h"
 #include "units_fwd.h"
 
@@ -58,6 +59,7 @@ class item_location
 
         void serialize( JsonOut &js ) const;
         void deserialize( const JsonObject &obj );
+        void deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *world );
 
         bool operator==( const item_location &rhs ) const;
         bool operator!=( const item_location &rhs ) const;
@@ -124,6 +126,7 @@ class item_location
 
         /** returns the character whose inventory contains this item, nullptr if none **/
         Character *carrier() const;
+        ccb::sim::WorldRuntime *world() const;
 
         /** returns the vehicle whose inventory contains this item, nullptr if none **/
         const vehicle_cursor *veh_cursor() const;
@@ -232,6 +235,8 @@ struct item_locator_hint;
 // Resolve an item by its uid, starting from the hint.  Returns invalid
 // item_location if not found within the accepted resolution boundary.
 item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint );
+item_location find_item_by_uid( const ccb::sim::WorldRuntime *world, int64_t uid,
+                                const item_locator_hint &hint );
 
 using drop_location = std::pair<item_location, int>;
 using drop_locations = std::list<drop_location>;

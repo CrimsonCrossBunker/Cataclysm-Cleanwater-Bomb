@@ -26,6 +26,11 @@ class npc;
 class vehicle;
 struct vehicle_part;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -73,9 +78,12 @@ class game_handle_runtime_owner final
     public:
         bool is_active() const noexcept;
         void retire() const noexcept;
+        void set_world_runtime( ccb::sim::WorldRuntime *world ) const noexcept;
+        ccb::sim::WorldRuntime *world_runtime() const noexcept;
 
     private:
         mutable std::atomic<bool> active_ { true };
+        mutable std::atomic<ccb::sim::WorldRuntime *> world_runtime_ { nullptr };
 };
 
 using game_handle_runtime_owner_ptr =
@@ -93,6 +101,7 @@ class game_handle_runtime
 
         std::size_t generation() const noexcept;
         bool has_live_owner() const noexcept;
+        ccb::sim::WorldRuntime *world_runtime() const noexcept;
 
         // Compare the complete runtime identity without requiring either
         // owner to still be alive.  weak_ptr ownership ordering keeps this

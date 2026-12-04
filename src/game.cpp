@@ -3,6 +3,7 @@
 #include "overmapbuffer.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_command_handlers.h"
+#include "domains/game/world_ops.h"
 
 #include <algorithm>
 #include <chrono>
@@ -71,6 +72,7 @@
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "sounds.h"
 #include "stats_tracker.h"
 #include "string_formatter.h"
@@ -232,6 +234,9 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
         opts = sw.owned_options_ptr.get();
     }
 
+    sw.sim_ops_ptr = ccb::domains::game::create_world_sim_ops( *this );
+    sw.critter_tracker->set_primary_character_shared( sw.u_shared_ptr );
+
     ccb::sim::WorldRuntimeServices services;
     services.content = sw.content_db_ptr.get();
     services.config = sw.sim_config_ptr.get();
@@ -261,6 +266,13 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     services.active_scenario = sw.scen;
     services.worlds = worlds;
     services.current_world = worlds->current_world;
+    services.multiplayer_session = &*sw.multiplayer_session_ptr;
+    services.factions = &*sw.faction_manager_ptr;
+    services.kills = &*sw.kill_tracker_ptr;
+    services.spells = &*sw.spell_events_ptr;
+    services.power_networks = &*sw.power_networks_ptr;
+    services.sim_ops = sw.sim_ops_ptr.get();
+    services.legacy_host_game = this;
 
     world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
     world_runtime_ptr->attach_sim_world( std::move( sim_world_owned ) );

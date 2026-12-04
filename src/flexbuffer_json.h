@@ -11,6 +11,7 @@
 #include "cata_bitset.h"
 #include "cata_small_literal_vector.h"
 #include "cata_utility.h"
+#include "core/world_services_fwd.h"
 #include "flexbuffer_cache.h"
 #include "json.h"
 #include "json_error.h" // IWYU pragma: export
@@ -104,9 +105,17 @@ class Json
         // Atomically sets whether Json destructors report unvisited members or not. Returns the prior value.
         static bool globally_report_unvisited_members( bool do_report );
 
+        void bind_world( ccb::sim::WorldRuntime *w ) const noexcept {
+            world_ = w;
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_;
+        }
+
     protected:
-        Json( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json ) : root_{ std::move( root ) },
-            json_ { json } {}
+        Json( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json,
+              ccb::sim::WorldRuntime *world = nullptr ) :
+            root_{ std::move( root ) }, json_{ json }, world_{ world } {}
 
         ~Json() noexcept = default;
 
@@ -120,6 +129,7 @@ class Json
         std::shared_ptr<parsed_flexbuffer> root_;
         // The actual thing we are pointing to with this Json instance.
         flexbuffer json_;
+        mutable ccb::sim::WorldRuntime *world_ = nullptr;
         std::string get_root_source_path() const;
 };
 
@@ -135,10 +145,13 @@ class JsonWithPath : protected Json
         [[noreturn]] void throw_error_after( const std::string &message ) const noexcept( false ) {
             Json::throw_error_after( path_, message );
         }
+        using Json::bind_world;
+        using Json::world;
 
     protected:
         JsonWithPath( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json,
-                      JsonPath &&path ) : Json( std::move( root ), json ), path_{ std::move( path ) } {}
+                      JsonPath &&path, ccb::sim::WorldRuntime *world = nullptr ) :
+            Json( std::move( root ), json, world ), path_{ std::move( path ) } {}
 
         JsonWithPath( const JsonWithPath & ) = default;
         JsonWithPath &operator=( const JsonWithPath & ) = default;
@@ -168,9 +181,13 @@ class JsonValue : Json
 {
     public:
         JsonValue( std::shared_ptr<parsed_flexbuffer> root, flexbuffer json,
-                   JsonPath const *parent_path, size_t path_index ) : Json(
-                           std::move( root ),
-                           json ), parent_path_{ parent_path }, path_index_{ path_index } {}
+                   JsonPath const *parent_path, size_t path_index,
+                   ccb::sim::WorldRuntime *world = nullptr ) :
+            Json( std::move( root ), json, world ),
+            parent_path_{ parent_path }, path_index_{ path_index } {}
+
+        using Json::bind_world;
+        using Json::world;
 
         JsonValue( const JsonValue & ) = default;
         JsonValue &operator=( const JsonValue & ) = default;
@@ -373,10 +390,14 @@ class JsonArray : JsonWithPath
         JsonArray(
             std::shared_ptr<parsed_flexbuffer> root,
             flexbuffer json,
-            JsonPath &&path )
-            : JsonWithPath( std::move( root ), json, std::move( path ) ) {
+            JsonPath &&path,
+            ccb::sim::WorldRuntime *world = nullptr )
+            : JsonWithPath( std::move( root ), json, std::move( path ), world ) {
             init( json_ );
         }
+
+        using JsonWithPath::bind_world;
+        using JsonWithPath::world;
 
         JsonArray( const JsonArray &rhs ) : JsonWithPath( rhs ) {
             init( json_ );
@@ -563,11 +584,15 @@ class JsonObject : JsonWithPath
         JsonObject(
             std::shared_ptr<parsed_flexbuffer> root,
             flexbuffer json,
-            JsonPath &&path
+            JsonPath &&path,
+            ccb::sim::WorldRuntime *world = nullptr
         )
-            : JsonWithPath( std::move( root ), json, std::move( path ) ) {
+            : JsonWithPath( std::move( root ), json, std::move( path ), world ) {
             init( json_ );
         }
+
+        using JsonWithPath::bind_world;
+        using JsonWithPath::world;
 
         JsonObject( const JsonObject &rhs ) : JsonWithPath( rhs ) {
             init( json_ );

@@ -60,6 +60,7 @@ struct world_session;
 namespace ccb::sim
 {
 
+class IWorldSimOps;
 class SimulationRegion;
 struct ContentDatabase;
 struct SimConfig;
@@ -96,6 +97,7 @@ struct SimWorld {
     std::unique_ptr<ccb::sim::ContentDatabase> content_db_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::SimConfig> sim_config_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<ccb::sim::SimulationRegion> primary_region_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<ccb::sim::IWorldSimOps> sim_ops_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<mapbuffer> owned_submaps_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<overmapbuffer> owned_overmaps_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<worldfactory> owned_worlds_ptr; // NOLINT(cata-serialize)
@@ -128,6 +130,9 @@ struct SimWorld {
     shared_ptr_fast<Character> u_shared_ptr; // NOLINT(cata-serialize)
 
     bool safe_mode_warning_logged = false; // NOLINT(cata-serialize)
+    bool suppress_prefix_avatar_activity = false; // NOLINT(cata-serialize)
+    float sfx_volume_multiplier = 1.0f; // NOLINT(cata-serialize)
+    std::shared_ptr<void> zone_route_cache_ptr; // NOLINT(cata-serialize)
     character_id next_npc_id; // NOLINT(cata-serialize)
     int next_mission_id = 0; // NOLINT(cata-serialize)
     int64_t next_item_uid = 1; // NOLINT(cata-serialize)

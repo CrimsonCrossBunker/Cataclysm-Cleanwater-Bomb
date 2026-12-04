@@ -20,6 +20,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "crafting.h"
+#include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
 #include "enums.h"
@@ -160,6 +161,7 @@ class item_location::impl
         virtual tripoint_bub_ms pos_bub( const map &here ) const = 0;
         virtual tripoint_abs_ms pos_abs() const = 0;
         virtual Character *carrier() const = 0;
+        virtual ccb::sim::WorldRuntime *world() const = 0;
         virtual const vehicle_cursor *veh_cursor() const {
             return nullptr;
         };
@@ -241,6 +243,10 @@ class item_location::impl::nowhere : public item_location::impl
         }
 
         Character *carrier() const override {
+            return nullptr;
+        }
+
+        ccb::sim::WorldRuntime *world() const override {
             return nullptr;
         }
 
@@ -357,10 +363,15 @@ class item_location::impl::item_on_map : public item_location::impl
             return nullptr;
         }
 
+        ccb::sim::WorldRuntime *world() const override {
+            return cur.world();
+        }
+
         std::string describe( const Character *ch ) const override {
-            map &here = ( ch != nullptr && ch->world() != nullptr &&
-                          ch->world()->active_map_context() != nullptr )
-                        ? ch->world()->current_map()
+            const ccb::sim::WorldRuntime *const w =
+                cur.world() != nullptr ? cur.world() : ( ch != nullptr ? ch->world() : nullptr );
+            map &here = ( w != nullptr && w->active_map_context() != nullptr )
+                        ? w->current_map()
                         : g->runtime().current_map();
             std::string res = here.name( cur.pos_bub() );
             if( ch ) {
@@ -396,7 +407,10 @@ class item_location::impl::item_on_map : public item_location::impl
             if( obj.is_null() ) {
                 return item_location();
             }
-            item &split = g->runtime().current_map().add_item( cur.pos_bub(), std::move( obj ) );
+            map &here = ( cur.world() != nullptr && cur.world()->active_map_context() != nullptr )
+                        ? cur.world()->current_map()
+                        : g->runtime().current_map();
+            item &split = here.add_item( cur.pos_bub(), std::move( obj ) );
             if( split.is_null() ) {
                 target()->charges += qty;
                 return item_location();
@@ -428,7 +442,10 @@ class item_location::impl::item_on_map : public item_location::impl
         }
 
         units::volume volume_capacity() const override {
-            map_stack stack = g->runtime().current_map().i_at( cur.pos_bub() );
+            map &here = ( cur.world() != nullptr && cur.world()->active_map_context() != nullptr )
+                        ? cur.world()->current_map()
+                        : g->runtime().current_map();
+            map_stack stack = here.i_at( cur.pos_bub() );
             return stack.free_volume();
         }
 
@@ -446,10 +463,15 @@ class item_location::impl::item_on_person : public item_location::impl
     private:
         character_id who_id;
         mutable Character *who;
+        ccb::sim::WorldBinding world_;
 
         bool ensure_who_unpacked() const {
             if( !who ) {
-                who = g->critter_by_id<Character>( who_id );
+                if( world_.get() != nullptr && world_->creatures() != nullptr ) {
+                    who = world_->creatures()->critter_by_id<Character>( who_id );
+                } else if( g != nullptr ) {
+                    who = g->critter_by_id<Character>( who_id );
+                }
                 if( !who ) {
                     // If we failed to find it throw a debug message cause we're probably going to crash soon
                     debugmsg( "Failed to find item_location owner with character_id %d", who_id.get_value() );
@@ -464,14 +486,16 @@ class item_location::impl::item_on_person : public item_location::impl
             impl( ccb::sim::items::ItemRef::on_character( who.getID().get_value(), 0 ), which ) {
             who_id = who.getID();
             this->who = &who;
+            world_.bind( who.world() );
         }
 
         item_on_person( character_id who_id, int idx ) :
             impl( idx, ccb::sim::items::ItemRef::on_character( who_id.get_value(), 0 ) ),
             who_id( who_id ), who( nullptr ) {}
-        item_on_person( character_id who_id, int idx, int64_t uid ) :
+        item_on_person( character_id who_id, int idx, int64_t uid,
+                        ccb::sim::WorldRuntime *world = nullptr ) :
             impl( idx, ccb::sim::items::ItemRef::on_character( who_id.get_value(), uid ) ),
-            who_id( who_id ), who( nullptr ) {}
+            who_id( who_id ), who( nullptr ), world_( world ) {}
 
         void serialize( JsonOut &js ) const override {
             if( !ensure_who_unpacked() ) {
@@ -534,6 +558,10 @@ class item_location::impl::item_on_person : public item_location::impl
                 return nullptr;
             }
             return who;
+        }
+
+        ccb::sim::WorldRuntime *world() const override {
+            return who != nullptr ? who->world() : world_.get();
         }
 
         std::string describe( const Character *ch ) const override {
@@ -735,6 +763,10 @@ class item_location::impl::item_on_vehicle : public item_location::impl
 
         Character *carrier() const override {
             return nullptr;
+        }
+
+        ccb::sim::WorldRuntime *world() const override {
+            return cur.veh.world();
         }
 
         const vehicle_cursor *veh_cursor() const override {
@@ -941,6 +973,10 @@ class item_location::impl::item_in_container : public item_location::impl
             return container.carrier();
         }
 
+        ccb::sim::WorldRuntime *world() const override {
+            return container.world();
+        }
+
         std::string describe( const Character * ) const override {
             if( !target() ) {
                 return std::string();
@@ -1143,7 +1179,19 @@ void item_location::serialize( JsonOut &js ) const
 
 void item_location::deserialize( const JsonObject &obj )
 {
-    map &here = g->runtime().current_map();
+    deserialize( obj, obj.world() );
+}
+
+void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *world )
+{
+    ccb::sim::WorldRuntime *const resolved_world =
+        world != nullptr ? world
+        : ( obj.world() != nullptr ? obj.world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+    if( resolved_world != nullptr && obj.world() == nullptr ) {
+        obj.bind_world( resolved_world );
+    }
+    map &here = ( resolved_world != nullptr && resolved_world->active_map_context() != nullptr )
+                ? resolved_world->current_map() : g->runtime().current_map();
 
     std::string type = obj.get_string( "type" );
 
@@ -1166,13 +1214,15 @@ void item_location::deserialize( const JsonObject &obj )
             obj.read( "character", who_id );
         } else {
             // This is for migrating saves before npc item locations were supported and all
-            // character item locations were assumed to be on g->u
-            who_id = g->runtime().player().getID();
+            // character item locations were assumed to be on player
+            who_id = ( resolved_world != nullptr && resolved_world->primary_character() != nullptr )
+                     ? resolved_world->player().getID()
+                     : g->runtime().player().getID();
         }
-        ptr = std::make_shared<impl::item_on_person>( who_id, idx, uid );
+        ptr = std::make_shared<impl::item_on_person>( who_id, idx, uid, resolved_world );
 
     } else if( type == "map" ) {
-        ptr = std::make_shared<impl::item_on_map>( map_cursor( position ), idx, uid );
+        ptr = std::make_shared<impl::item_on_map>( map_cursor( resolved_world, position ), idx, uid );
 
     } else if( type == "vehicle" ) {
         ptr = std::make_shared<impl::nowhere>();
@@ -1525,6 +1575,11 @@ Character *item_location::carrier() const
     return ptr->carrier();
 }
 
+ccb::sim::WorldRuntime *item_location::world() const
+{
+    return ptr->world();
+}
+
 const vehicle_cursor *item_location::veh_cursor() const
 {
     return ptr->veh_cursor();
@@ -1719,13 +1774,21 @@ item_location scan_map_view_for_uid( map &here, map &terrain,
 // Returns invalid for items in monster stomachs, portals, or off-bubble.
 item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 {
-    if( uid <= 0 ) {
+    return find_item_by_uid( g != nullptr ? &g->runtime() : nullptr, uid, hint );
+}
+
+item_location find_item_by_uid( const ccb::sim::WorldRuntime *world, int64_t uid,
+                                const item_locator_hint &hint )
+{
+    if( uid <= 0 || world == nullptr || world->active_map_context() == nullptr ||
+        world->primary_map() == nullptr || world->primary_character() == nullptr ||
+        world->multiplayer_session() == nullptr || world->creatures() == nullptr ) {
         return item_location::nowhere;
     }
 
-    map &here = g->runtime().current_map();
-    const auto &session = g->multiplayer_session();
-    map &primary = here.world() ? here.bubble_map() : *g->runtime().primary_map();
+    map &here = world->current_map();
+    const auto &session = *world->multiplayer_session();
+    map &primary = here.world() ? here.bubble_map() : *world->primary_map();
     const bool regional = session.has_regions();
     const auto map_at = [&]( const tripoint_abs_ms & position ) -> map & {
         return regional ? session.map_for( primary, project_to<coords::sm>( position ) ) : here;
@@ -1733,7 +1796,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 
     // Off-bubble would wrap a pointer into a temporary tinymap; gate to
     // in-bounds.  Owners must call rebuild_for_item once back in range.
-    auto try_map_at = [uid, &map_at, &here]( const tripoint_abs_ms & abs ) -> item_location {
+    auto try_map_at = [world, uid, &map_at, &here]( const tripoint_abs_ms & abs ) -> item_location {
         map &terrain = map_at( abs );
         if( !terrain.has_loaded_submap( terrain.get_bub( abs ) ) ) {
             return item_location::nowhere;
@@ -1742,7 +1805,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         if( &terrain != &here ) {
             context.emplace( terrain );
         }
-        map_cursor mc( abs );
+        map_cursor mc( world, abs );
         item *found = retrieve_by_uid( mc, uid );
         if( found == nullptr ) {
             return item_location::nowhere;
@@ -1754,13 +1817,13 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         case item_locator_hint::place::character: {
             const character_id *cid = std::get_if<character_id>( &hint.location );
             if( cid != nullptr && cid->is_valid() ) {
-                Character &u = g->runtime().player();
+                Character &u = world->player();
                 if( u.getID() == *cid ) {
                     if( item_location loc = find_uid_on_character( &u, uid ) ) {
                         return loc;
                     }
                 }
-                if( npc *n = g->find_npc( *cid ) ) {
+                if( npc *n = world->creatures()->find_npc( *cid ) ) {
                     if( item_location loc = find_uid_on_character( n, uid ) ) {
                         return loc;
                     }
@@ -1792,10 +1855,10 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 
     // Bounded fallback: avatar + nearby NPCs + loaded vehicles + map tiles.
     // No world-wide scan.
-    if( item_location loc = find_uid_on_character( &g->runtime().player(), uid ) ) {
+    if( item_location loc = find_uid_on_character( &world->player(), uid ) ) {
         return loc;
     }
-    for( npc &n : g->all_npcs() ) {
+    for( npc &n : world->creatures()->all_npcs() ) {
         if( item_location l2 = find_uid_on_character( &n, uid ) ) {
             return l2;
         }

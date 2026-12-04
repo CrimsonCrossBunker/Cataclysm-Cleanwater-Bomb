@@ -6,8 +6,10 @@
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <list>
 #include <memory>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -29,11 +31,85 @@ namespace ccb::sim
 class WorldRuntime;
 } // namespace ccb::sim
 
+class character_id;
+class Creature;
+class creature_tracker;
 class JsonArray;
 class JsonOut;
 class creature_reachability_filter;
 class game;
 class map;
+class monster;
+class npc;
+
+template<typename T>
+class tracker_non_dead_range
+{
+    public:
+        std::vector<weak_ptr_fast<T>> items;
+
+        class iterator
+        {
+            private:
+                bool valid();
+            public:
+                std::vector<weak_ptr_fast<T>> &items;
+                typename std::vector<weak_ptr_fast<T>>::iterator iter;
+                shared_ptr_fast<T> current;
+
+                iterator( std::vector<weak_ptr_fast<T>> &i,
+                          const typename std::vector<weak_ptr_fast<T>>::iterator t ) : items( i ), iter( t ) {
+                    while( iter != items.end() && !valid() ) {
+                        ++iter;
+                    }
+                }
+
+                iterator &operator++() {
+                    do {
+                        ++iter;
+                    } while( iter != items.end() && !valid() );
+                    return *this;
+                }
+
+                bool operator==( const iterator &rhs ) const {
+                    return iter == rhs.iter;
+                }
+                bool operator!=( const iterator &rhs ) const {
+                    return iter != rhs.iter;
+                }
+                T &operator*() const {
+                    return *current;
+                }
+        };
+
+        iterator begin() {
+            return iterator( items, items.begin() );
+        }
+        iterator end() {
+            return iterator( items, items.end() );
+        }
+};
+
+class tracker_monster_range : public tracker_non_dead_range<monster>
+{
+    public:
+        explicit tracker_monster_range( const creature_tracker &ct );
+};
+
+class tracker_npc_range : public tracker_non_dead_range<npc>
+{
+    public:
+        explicit tracker_npc_range( const creature_tracker &ct );
+};
+
+class tracker_creature_range : public tracker_non_dead_range<Creature>
+{
+    private:
+        shared_ptr_fast<Character> u;
+
+    public:
+        explicit tracker_creature_range( const creature_tracker &ct );
+};
 
 class creature_tracker
 {
@@ -46,6 +122,37 @@ class creature_tracker
         ccb::sim::WorldRuntime *world() const noexcept {
             return world_.get();
         }
+        void set_primary_character_shared( shared_ptr_fast<Character> ch ) noexcept {
+            primary_character_shared_ = std::move( ch );
+        }
+        const shared_ptr_fast<Character> &primary_character_shared() const noexcept {
+            return primary_character_shared_;
+        }
+        const std::list<shared_ptr_fast<npc>> &active_npcs() const noexcept {
+            return active_npc;
+        }
+        std::list<shared_ptr_fast<npc>> &active_npcs_mut() noexcept {
+            return active_npc;
+        }
+        void add_active_npc( const shared_ptr_fast<npc> &n ) {
+            active_npc.push_back( n );
+        }
+        size_t num_creatures() const noexcept {
+            return monsters_list.size() + active_npc.size() + 1;
+        }
+        npc *find_npc( character_id id ) const;
+        npc *find_npc_by_unique_id( const std::string &unique_id ) const;
+        template<typename T = Creature>
+        T *critter_by_id( const character_id &id ) const;
+        template<typename T = Creature>
+        shared_ptr_fast<T> shared_from( const T &critter ) const;
+        tracker_creature_range all_creatures() const;
+        tracker_monster_range all_monsters() const;
+        tracker_npc_range all_npcs() const;
+        std::vector<Creature *> get_creatures_if( const std::function<bool( const Creature & )> &pred ) const;
+        std::vector<Character *> get_characters_if( const std::function<bool( const Character & )> &pred ) const;
+        std::vector<npc *> get_npcs_if( const std::function<bool( const npc & )> &pred ) const;
+        Creature *get_creature_if( const std::function<bool( const Creature & )> &pred ) const;
         /**
          * Returns the monster at the given location.
          * If there is no monster, it returns a `nullptr`.
@@ -239,10 +346,14 @@ class creature_tracker
         struct target_candidate_state;
         std::unique_ptr<target_candidate_state> target_candidates_; // NOLINT(cata-serialize)
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
+        shared_ptr_fast<Character> primary_character_shared_; // NOLINT(cata-serialize)
 
         friend game;
         friend class game_creature_range;
         friend class game_npc_range;
+        friend class tracker_creature_range;
+        friend class tracker_monster_range;
+        friend class tracker_npc_range;
 };
 
 // Implementation Details

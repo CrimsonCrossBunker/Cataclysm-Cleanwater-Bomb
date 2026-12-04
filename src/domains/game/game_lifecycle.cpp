@@ -547,7 +547,7 @@ int game::get_moves_since_last_save() const
 
 int game::get_user_action_counter() const
 {
-    return user_action_counter;
+    return runtime().user_action_counter();
 }
 void game::start_calendar()
 {

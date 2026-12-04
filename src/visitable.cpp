@@ -665,19 +665,21 @@ static VisitResponse visit_items_internal( map *here,
 VisitResponse map_cursor::visit_items(
     const std::function<VisitResponse( item *, item * )> &func ) const
 {
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    map &here = ( wr != nullptr && wr->active_map_context() != nullptr ) ? wr->current_map() :
+                g->runtime().current_map();
     if( here.inbounds( pos_bub() ) ) {
         return visit_items_internal( &here, pos_bub(), func );
     } else {
         // Tinymap is sufficient. Only looking at single location, so no Z level need.
-        tinymap here( &g->runtime() );
+        tinymap here_tiny( wr != nullptr ? wr : &g->runtime() );
         // pos returns the pos_bub location of the target relative to the reality bubble
         // even though the location isn't actually inside of it. Thus, we're loading a map
         // around that location to do our work.
         const tripoint_abs_ms abs_pos = pos_abs();
-        here.load( project_to<coords::omt>( abs_pos ), false );
-        tripoint_omt_ms p = here.get_omt( abs_pos );
-        return visit_items_internal( here.cast_to_map(), rebase_bub( p ), func );
+        here_tiny.load( project_to<coords::omt>( abs_pos ), false );
+        tripoint_omt_ms p = here_tiny.get_omt( abs_pos );
+        return visit_items_internal( here_tiny.cast_to_map(), rebase_bub( p ), func );
     }
 }
 
@@ -952,7 +954,9 @@ std::list<item> map_cursor::remove_items_with( const
         return res;
     }
 
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime *const wr = world();
+    map &here = ( wr != nullptr && wr->active_map_context() != nullptr ) ? wr->current_map() :
+                g->runtime().current_map();
     if( !here.inbounds( pos_bub() ) ) {
         debugmsg( "cannot remove items from map: cursor out-of-bounds" );
         return res;
