@@ -25,6 +25,7 @@ struct road_cell {
     std::size_t mapped_narrow_connections = 0;
     std::size_t mapped_wide_connections = 0;
     std::array<unsigned, 4> mapped_lanes{};
+    std::size_t street_connections = 0;
     std::size_t arterial_connections = 0;
     urban_road street = urban_road::none;
 };

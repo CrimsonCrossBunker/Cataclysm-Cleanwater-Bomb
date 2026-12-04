@@ -107,6 +107,7 @@ class monster : public Creature
             return uid_;
         }
         void ensure_uid();
+        void initialize_weather_exposure();
         bool is_weather_frozen() const;
         bool is_weather_dormant() const;
         bool is_deep_frozen() const;
@@ -613,6 +614,7 @@ class monster : public Creature
         float rate_target_impl( Creature &c, float best, bool smart, bool already_visible ) const;
         monster_uid uid_;
         double weather_body_temperature_c = 20.0;
+        bool weather_exposure_initialized = false;
         time_point last_weather_update = calendar::before_time_starts;
         time_point last_shelter_search = calendar::before_time_starts; // NOLINT(cata-serialize)
         std::optional<tripoint_abs_ms> weather_shelter; // NOLINT(cata-serialize)

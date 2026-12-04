@@ -2600,9 +2600,9 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     const bool arterial_arm = om_lines::has_segment( tile.arterial_connections, direction );
                     if( !generate_city_streets ||
                         ( highway && !arterial_arm && !viaduct_underpass( p ) ) ||
-                        !om_lines::has_segment( tile.connections, direction ) ||
+                        !om_lines::has_segment( tile.street_connections, direction ) ||
                         om_lines::has_segment( links, direction ) ||
-                        om_lines::has_segment( tile.mapped_connections, direction ) ) {
+                        ( !underpass && om_lines::has_segment( tile.mapped_connections, direction ) ) ) {
                         continue;
                     }
                     const tripoint_om_omt next = p + om_direction::displace( direction );

@@ -629,7 +629,9 @@ static std::vector<wide_route> highway_connection_routes( point_abs_omt origin, 
 
 static bool is_viaduct_underpass( point_abs_omt tile, const oter_id &ground )
 {
-    if( ground->get_type_id() != oter_type_bridge ) {
+    if( !ground || ( ground->get_type_id() != oter_type_bridge &&
+                     ground->get_type_id() != oter_type_road &&
+                     ground->get_type_id() != oter_type_atlas_road_bridge ) ) {
         return false;
     }
     const oter_id &deck = overmap_buffer.ter_existing( tripoint_abs_omt( tile, 1 ) );
@@ -725,8 +727,8 @@ static void visit_local_road_routes( point_abs_omt origin, int width, int height
     for( int y = 0; y < height; ++y ) {
         for( int x = 0; x < width; ++x ) {
             const road_cell &cell = network[y * width + x];
-            std::size_t links = ( ( cell.connections & ~cell.mapped_wide_connections ) |
-                                  cell.mapped_narrow_connections ) & ~cell.arterial_connections;
+            std::size_t links = ( cell.street_connections | cell.mapped_narrow_connections ) &
+                                ~cell.arterial_connections;
             const point_abs_omt tile = origin + point( x, y );
             if( use_placed_streets ) {
                 const oter_id &terrain = overmap_buffer.ter_existing( tripoint_abs_omt( tile, 0 ) );
@@ -1537,7 +1539,7 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
     for( std::size_t cursor = 0; cursor < pending.size(); ++cursor ) {
         const point p = pending[cursor];
         const road_cell &cell = network[index( p )];
-        if( passable( p ) && ( cell.connections & ~cell.mapped_wide_connections ) != 0 ) {
+        if( passable( p ) && ( cell.street_connections | cell.mapped_narrow_connections ) != 0 ) {
             std::vector<point> path;
             for( point next = p; next != start; ) {
                 path.push_back( center( next ) );
@@ -2453,9 +2455,8 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             const point local = span.at( ( span.low + span.high ) / 2 + exit_side * local_distance );
             const std::vector<point> road = rural_ramp_road( local, smeta.a, origin, side,
                                             network, water );
-            if( road.empty() ) {
-                continue;
-            }
+            // Both terminals already share the crossing road. A missing extension must not
+            // delete one half of the interchange when only the other side has nearby streets.
             for( std::size_t step = 1; step < road.size(); ++step ) {
                 span.connections.push_back( { road[step - 1], road[step], 2, false, 8 } );
             }
@@ -3669,6 +3670,7 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
                 cell.mapped_narrow_connections = om_lines::set_segment( cell.mapped_narrow_connections, direction );
             }
         } else {
+            cell.street_connections = om_lines::set_segment( cell.street_connections, direction );
             cell.street = std::max( cell.street, street );
             if( street == urban_road::arterial ) {
                 cell.arterial_connections = om_lines::set_segment( cell.arterial_connections, direction );

@@ -3487,10 +3487,21 @@ void monster::disturb_hibernation()
     }
 }
 
+void monster::initialize_weather_exposure()
+{
+    if( !weather_exposure_initialized ) {
+        last_weather_update = std::min( calendar::start_of_cataclysm, calendar::turn );
+        weather_exposure_initialized = true;
+    }
+    update_weather_exposure( true );
+}
+
 void monster::update_weather_exposure( bool force )
 {
-    if( last_weather_update == calendar::before_time_starts || last_weather_update > calendar::turn ) {
-        last_weather_update = force ? std::min( last_updated, calendar::turn ) : calendar::turn;
+    if( !weather_exposure_initialized || last_weather_update == calendar::before_time_starts ||
+        last_weather_update > calendar::turn ) {
+        last_weather_update = calendar::turn;
+        weather_exposure_initialized = true;
     }
     if( !force && calendar::turn - last_weather_update < 1_minutes ) {
         return;
@@ -3527,13 +3538,17 @@ void monster::update_weather_exposure( bool force )
     const double time_constant = to_seconds<double>( undead ? 2_hours : 30_minutes ) *
                                  size_scale * ( sheltered ? 4.0 : 1.0 );
     if( calendar::turn - last_weather_update >= 1_minutes ) {
+        weather_manager &weather = get_weather();
+        const units::temperature local_temperature = weather.get_temperature( pos_bub() );
+        const units::temperature_delta local_modifier = local_temperature -
+                weather.get_area_temperature( project_to<coords::omt>( pos_abs() ) );
         // Bound catch-up work after long absences to at most 24 weather samples.
         time_point sample = std::max( last_weather_update, calendar::turn - 48_hours );
         while( sample < calendar::turn ) {
             const time_point end = std::min( sample + 2_hours, calendar::turn );
-            const units::temperature ambient = end == calendar::turn ?
-                                               get_weather().get_temperature( pos_bub() ) :
-                                               get_weather().get_historical_temperature( pos_abs(), sample );
+            const units::temperature ambient = end == calendar::turn || posz() < 0 ||
+                                               weather.forced_temperature ? local_temperature :
+                                               weather.get_historical_temperature( pos_abs(), sample ) + local_modifier;
             const double temperature = submerged ? std::max( 4.0f, units::to_celsius( ambient ) ) :
                                        units::to_celsius( ambient );
             const double retention = std::exp( -to_seconds<double>( end - sample ) / time_constant );
@@ -4643,12 +4658,16 @@ bool monster::is_nemesis() const
 
 void monster::init_from_item( item &itm )
 {
-    if( itm.is_corpse() && itm.has_flag( flag_id( "FROZEN" ) ) &&
-        in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh ) ) {
+    if( itm.is_corpse() && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh ) &&
+        itm.temperature > units::from_kelvin( 0 ) ) {
         weather_body_temperature_c = units::to_celsius( itm.temperature );
+        weather_exposure_initialized = true;
         last_weather_update = calendar::turn;
-        add_effect( effect_weather_cold, 1_turns, true,
-                    weather_body_temperature_c <= -15.0 ? 3 : 2, true );
+        const int stage = weather_body_temperature_c <= -15.0 ? 3 :
+                          weather_body_temperature_c <= -8.0 ? 2 : weather_body_temperature_c < 0.0 ? 1 : 0;
+        if( stage > 0 ) {
+            add_effect( effect_weather_cold, 1_turns, true, stage, true );
+        }
     }
     if( itm.is_corpse() ) {
         set_speed_base( get_speed_base() * 0.8 );
@@ -4965,7 +4984,7 @@ void monster::on_load()
     };
 
     try_upgrade( false );
-    update_weather_exposure( true );
+    initialize_weather_exposure();
     try_reproduce();
     try_biosignature();
 

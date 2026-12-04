@@ -814,7 +814,11 @@ constant, multiplied by four under shelter. Below 0 degrees C body temperature
 they lose 25% movement speed and sight range. At -8 degrees C they cannot move
 or attack, have no dodge, and stop tracking sounds. At -15 degrees C their flesh
 becomes more brittle. Warming removes these states. Heat damage also warms the
-body. Water is buffered to at least 4 degrees C for this approximation.
+body. Indoors, the actual tile temperature still determines cooling and thawing;
+being inside only slows heat exchange. Historical catch-up retains current local
+temperature modifiers, including room heating, while underground or forced
+temperatures use the current local temperature throughout the bounded catch-up.
+Water is buffered to at least 4 degrees C for this approximation.
 
 After armour, frozen flesh uses these damage multipliers. Other damage types
 retain their usual handling.
@@ -849,9 +853,14 @@ loaded cave or basement; distant caves never trigger map generation.
 
 Temperature updates run at most once per minute. Loading catches up at most
 48 hours in two-hour samples (24 samples), using the existing historical weather
-cache. Saved `weather_body_temperature_c` and `last_weather_update` fields are
-optional for older saves. Dormancy is re-evaluated on load, so a saved winter
-sleep does not persist through the following spring.
+cache. Ambient mapgen monsters initialize with the same bounded world-weather
+history as reloaded monsters instead of starting at 20 degrees C in midwinter.
+Saved `weather_body_temperature_c`, `last_weather_update` and
+`weather_exposure_initialized` fields are optional for older saves. Missing
+initialization markers trigger a one-time catch-up on load, including saves made
+before mapgen initialization was fixed. Newly revived zombies retain the actual
+corpse temperature. Dormancy is re-evaluated on load, so a saved winter sleep
+does not persist through the following spring.
 
 These thresholds, time constants and damage multipliers are gameplay
 approximations. The physical distinction between gradual carcass cooling and
