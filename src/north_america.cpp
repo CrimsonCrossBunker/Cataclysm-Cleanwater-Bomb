@@ -709,6 +709,13 @@ const std::unordered_map<const feature *, lake_reference> &lake_references()
             if( root.get_int( "version" ) != 1 ) {
                 root.throw_error( "Unknown North America hydrology version" );
             }
+            // Provenance and basin geometry belong to the generator; runtime uses the lake table.
+            for( const char *member : {
+                     "source_date", "atlas_sha256", "source_sha256",
+                     "elevation_source", "vertical_datum", "depth_source", "wbd_source", "watersheds"
+                 } ) {
+                static_cast<void>( root.get_member_opt( member ) );
+            }
             const auto &lakes = get_atlas().lakes;
             for( const JsonValue entry : root.get_array( "lakes" ) ) {
                 const JsonArray row = entry.get_array();
