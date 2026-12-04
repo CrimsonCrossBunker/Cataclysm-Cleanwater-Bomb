@@ -130,16 +130,22 @@ Buildings, roads, bridges, vehicle squares and existing grades are preserved.
 Only newly generated natural terrain is reshaped.
 
 Procedural local-road connections sample the intervening height profile, add
-a slope cost and reject new land edges steeper than 12%. Nearby mapped rural
-routes use a bounded terrain-cost search within 24 overmap tiles of their
+a slope cost and reject new land edges steeper than 12%. Nearby mapped narrow
+rural routes use a bounded terrain-cost search within 24 overmap tiles of their
 source corridor, retaining their endpoints and mapped water crossings. The
-preferred grades are 6% for wide roads and 8% for other mapped roads; these
-are soft gameplay targets, not guarantees or surveyed engineering designs.
+preferred grade is 8%, a soft gameplay target rather than a guarantee or a
+surveyed engineering design.
 The planner retains the original section if it cannot find a dry detour.
-Source urban freeway alignments remain unchanged to preserve the shared
+Source wide-road alignments remain unchanged to preserve the shared
 viaduct/interchange registry. Distant continent-chart queries retain the
-generalized source lines. Route results are cached, and each search section
-is at most 32 overmap tiles long, independently of the requesting overmap.
+generalized source lines. Queries are clipped to the relevant source interval
+before planning. Results are cached per source section, rather than planning
+an entire source segment on a local cache miss. Each section is at most 32
+overmap tiles long and expands at most 512 search nodes before retaining the
+original section. The source transport atlas is shared across query visitors;
+it is not parsed into separate copies for each visitor type. Flat sections
+skip the water raster and route search. Failed narrow-bridge searches are
+cached as well as successful ones.
 The generated city grid also omits land links steeper than 12%, so terrain can
 leave hillside streets ending at a cliff rather than running straight over it.
 Mapped narrow bridge decks use a cached, bounded crossing search to share one
@@ -147,6 +153,12 @@ height between both banks. Their existing bridgehead ramps and upper deck
 terrain remain in place; grades on the two structural ramp levels describe
 the same physical profile. Incomplete crossing searches keep the existing
 fallback rather than flattening only part of a bridge.
+
+Far-outskirts starts in atlas worlds first sample the existing urban footprint
+and land mask. They can look up to 32 overmaps away from the selected origin,
+but generate at most twelve candidate overmaps with rural land. This permits
+leaving a large metropolitan footprint without generating every intervening
+city map. Ordinary and campus starts retain their existing search behavior.
 The design follows the terrain, vertical-alignment and switchback principles
 in [FHWA PDDM Chapter 9, sections 9.3.1.3 and 9.3.6](https://highways.fhwa.dot.gov/sites/fhwa.dot.gov/files/Chapter_09.pdf).
 
