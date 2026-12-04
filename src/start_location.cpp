@@ -38,6 +38,7 @@
 #include "mapgendata.h"
 #include "mdarray.h"
 #include "north_america.h"
+#include "north_america_ecology.h"
 #include "omdata.h"
 #include "output.h"
 #include "overmap.h"
