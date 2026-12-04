@@ -38,6 +38,7 @@
 #include "mapgendata.h"
 #include "mdarray.h"
 #include "north_america.h"
+#include "north_america_ecology.h"
 #include "omdata.h"
 #include "output.h"
 #include "overmap.h"
@@ -378,8 +379,38 @@ std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
 
     const bool campus_start = requires_campus();
     static const overmap_special_id campus( "atlas_public_university" );
-    constexpr int radius = 2;
-    const auto nearby = closest_points_first( origin, radius );
+    const bool atlas_outskirts = outskirts && !campus_start && north_america::active();
+    const int radius = atlas_outskirts ? 32 : 2;
+    std::vector<point_abs_om> nearby;
+    for( const point_abs_om &omp : closest_points_first( origin, radius ) ) {
+        if( atlas_outskirts ) {
+            bool rural_land = false;
+            for( const int y : {
+                     2, OMAPY / 2, OMAPY - 3
+                 } ) {
+                for( const int x : {
+                         2, OMAPX / 2, OMAPX - 3
+                     } ) {
+                    const point_abs_omt sample = project_combine( omp, point_om_omt( x, y ) );
+                    if( !north_america::in_urban_footprint( sample, 11 ) &&
+                        north_america::raster( sample, 1, 1 ).front() == north_america::terrain::land ) {
+                        rural_land = true;
+                        break;
+                    }
+                }
+                if( rural_land ) {
+                    break;
+                }
+            }
+            if( !rural_land ) {
+                continue;
+            }
+        }
+        nearby.push_back( omp );
+        if( atlas_outskirts && nearby.size() >= 12 ) {
+            break;
+        }
+    }
     if( campus_start ) {
         tripoint_abs_omt best = tripoint_abs_omt::invalid;
         int best_distance = INT_MAX;

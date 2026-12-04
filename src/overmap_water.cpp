@@ -20,6 +20,7 @@
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "messages.h"
+#include "north_america_elevation.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmap_noise.h"
@@ -281,6 +282,12 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
                 has_land = true;
                 if( type == terrain::river ) {
                     ter_set( p, river );
+                    if( const auto bed = north_america::water_bed_layer( global_base_point() + p.xy().raw() ) ) {
+                        for( int z = -1; z >= std::max( -OVERMAP_DEPTH, *bed ); --z ) {
+                            ter_set( tripoint_om_omt( p.xy(), z ),
+                                     oter_str_id( z == *bed ? "lake_bed" : "lake_water_cube" ) );
+                        }
+                    }
                 }
                 continue;
             }
@@ -297,12 +304,15 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             const bool ocean = type == terrain::ocean;
             ter_set( p, ocean ? ( shore ? ocean_shore : ocean_surface ) :
                      ( shore ? lake.shore : lake.surface ) );
-            if( !shore ) {
-                const int depth = ocean ? ocean_depth : lake.lake_depth;
-                for( int z = -1; z > depth; --z ) {
+            const auto atlas_bed = north_america::water_bed_layer( global_base_point() + p.xy().raw() );
+            if( !shore || atlas_bed ) {
+                const int depth = atlas_bed.value_or( ocean ? ocean_depth : lake.lake_depth );
+                for( int z = -1; z > depth && z >= -OVERMAP_DEPTH; --z ) {
                     ter_set( tripoint_om_omt( p.xy(), z ), ocean ? ocean_water : lake.interior );
                 }
-                ter_set( tripoint_om_omt( p.xy(), depth ), ocean ? ocean_bed : lake.bed );
+                if( depth >= -OVERMAP_DEPTH ) {
+                    ter_set( tripoint_om_omt( p.xy(), depth ), ocean ? ocean_bed : lake.bed );
+                }
             }
         }
     }

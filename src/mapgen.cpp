@@ -296,8 +296,10 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         if( any_missing || !save_results ) {
             if( !terrain_type->has_uniform_terrain() ) {
                 draw_map( dat );
-            } else if( gridz == 0 || gridz == -1 ) {
+            } else {
+                north_america::shape_shoreline( dat );
                 north_america::place_native_soil( dat );
+                north_america::grade_water_column( dat );
             }
         }
 
@@ -334,6 +336,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
                                   terrain_type->get_type_id().str() );
                     } else {
                         MapExtras::apply_function( *ex.values.pick(), *this, tripoint_abs_sm( abs_sub ) );
+                        north_america::shape_shoreline( dat );
                     }
                 }
             }
@@ -424,6 +427,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
             if( any_missing || !save_results ) {
                 cata::lua_platform::dispatch_mapgen_postprocess( dat );
                 set_queued_points();
+                north_america::shape_shoreline( dat );
             }
         }
     }
@@ -7268,8 +7272,11 @@ void map::draw_map( mapgendata &dat )
     north_america::place_wide_highway_surface( dat );
     dress_atlas_site( dat, function_key );
     north_america::place_native_vegetation( dat );
+    north_america::shape_shoreline( dat );
     north_america::place_native_soil( dat );
     north_america::grade_generated_surface( dat );
+    north_america::grade_water_column( dat );
+    north_america::grade_water_crossing( dat );
     north_america::connect_wide_road_driveways( dat );
     place_atlas_hvac( dat, function_key );
     try_place_keys_for_house_area( dat.pos() );

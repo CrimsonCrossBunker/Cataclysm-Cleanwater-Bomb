@@ -62,6 +62,7 @@
 #include "mtype.h"
 #include "north_america.h"
 #include "north_america_ecology.h"
+#include "north_america_elevation.h"
 #include "north_america_transport.h"
 #include "npc.h"
 #include "options.h"
@@ -3205,6 +3206,8 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                                  ( settings->place_roads || settings->overmap_highway.has_value() );
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const point_abs_omt origin = project_to<coords::omt>( pos() );
+    const bool grade_roads = z == 0 && connection.id == local_road &&
+                             north_america::elevation_active();
     const pf::two_node_scoring_fn<point_om_omt> estimate =
     [&]( pf::directed_node<point_om_omt> cur, std::optional<pf::directed_node<point_om_omt >> prev ) {
         const oter_id id = ter( tripoint_om_omt( cur.pos, z ) );
@@ -3259,7 +3262,23 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                          trig_dist( dest, cur.pos );
         const int existency_mult = existing_connection ? 1 : 5; // Prefer existing connections.
 
-        return pf::node_score( subtype->basic_cost, existency_mult * dist );
+        int terrain_cost = 0;
+        if( grade_roads && prev ) {
+            const oter_id previous = ter( tripoint_om_omt( prev->pos, z ) );
+            const bool crossing = id->is_river() || previous->is_river() ||
+                                  id->has_flag( oter_flags::bridge ) ||
+                                  previous->has_flag( oter_flags::bridge );
+            if( !crossing ) {
+                const double grade = north_america::road_edge_grade(
+                                         origin + prev->pos.raw(), origin + cur.pos.raw() );
+                if( grade > 0.12 && !existing_connection ) {
+                    return pf::node_score::rejected;
+                }
+                terrain_cost = static_cast<int>( std::lround( std::min( 100000.0,
+                                                 grade * grade * 4000.0 ) ) );
+            }
+        }
+        return pf::node_score( subtype->basic_cost + terrain_cost, existency_mult * dist );
     };
 
     return pf::greedy_path( source, dest, point_om_omt( OMAPX, OMAPY ), estimate );

@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <queue>
 #include <set>
 #include <string>
 #include <string_view>
@@ -573,23 +574,201 @@ struct transport_atlas {
     }
 };
 
-template<typename Visitor>
-void visit_roads( point from, point to, const Visitor &visit )
+constexpr int terrain_route_margin = 24;
+
+const transport_atlas &get_transport_atlas()
 {
     static const transport_atlas atlas;
+    return atlas;
+}
+
+std::vector<road_segment> contour_road_section( const road_segment &segment )
+{
+    const point low = segment.min() - point( terrain_route_margin, terrain_route_margin );
+    const point extent = segment.max() - low +
+                         point( terrain_route_margin + 1, terrain_route_margin + 1 );
+    const auto index = [low, extent]( point p ) {
+        const point local = p - low;
+        return local.y * extent.x + local.x;
+    };
+    constexpr double preferred_grade = 0.08;
+    point previous = segment.begin;
+    bool steep = false;
+    for( const point &p : line_to( segment.begin, segment.end ) ) {
+        steep |= road_edge_grade( point_abs_omt( previous ), point_abs_omt( p ) ) > preferred_grade;
+        previous = p;
+    }
+    if( !steep ) {
+        return { segment };
+    }
+    const auto water = raster( point_abs_omt( low ), extent.x, extent.y );
+    previous = segment.begin;
+    for( const point &p : line_to( segment.begin, segment.end ) ) {
+        if( water[index( p )] != terrain::land || water[index( previous )] != terrain::land ) {
+            return { segment };
+        }
+        previous = p;
+    }
+    const int size = extent.x * extent.y;
+    std::vector<double> costs( size, std::numeric_limits<double>::max() );
+    std::vector<int> parents( size, -1 );
+    using candidate = std::pair<double, int>;
+    std::priority_queue<candidate, std::vector<candidate>, std::greater<candidate>> pending;
+    const int source = index( segment.begin );
+    const int target = index( segment.end );
+    costs[source] = 0.0;
+    pending.emplace( manhattan_dist( segment.begin, segment.end ), source );
+    const auto position = [low, extent]( int i ) {
+        return low + point( i % extent.x, i / extent.x );
+    };
+    int expanded = 0;
+    while( !pending.empty() ) {
+        const auto [priority, current] = pending.top();
+        pending.pop();
+        const point p = position( current );
+        if( priority > costs[current] + manhattan_dist( p, segment.end ) ) {
+            continue;
+        }
+        if( current == target ) {
+            break;
+        }
+        if( ++expanded > 512 ) {
+            return { segment };
+        }
+        for( const point &step : four_cardinal_directions ) {
+            const point next = p + step;
+            const point local = next - low;
+            if( local.x < 0 || local.y < 0 || local.x >= extent.x || local.y >= extent.y ) {
+                continue;
+            }
+            const int next_index = index( next );
+            if( water[next_index] != terrain::land ) {
+                continue;
+            }
+            const double grade = road_edge_grade( point_abs_omt( p ), point_abs_omt( next ) );
+            const double excess = std::max( 0.0, grade / preferred_grade - 1.0 );
+            const double cost = costs[current] + 1.0 + 4.0 * excess * excess +
+                                80.0 * std::max( 0.0, grade - 0.12 );
+            if( cost < costs[next_index] ) {
+                costs[next_index] = cost;
+                parents[next_index] = current;
+                pending.emplace( cost + manhattan_dist( next, segment.end ), next_index );
+            }
+        }
+    }
+    if( parents[target] < 0 ) {
+        return { segment };
+    }
+    std::vector<point> path;
+    for( int i = target; i != source; i = parents[i] ) {
+        path.push_back( position( i ) );
+    }
+    path.push_back( segment.begin );
+    std::reverse( path.begin(), path.end() );
+    std::vector<road_segment> result;
+    point direction;
+    for( std::size_t i = 1; i < path.size(); ++i ) {
+        const point step = path[i] - path[i - 1];
+        if( !result.empty() && step == direction ) {
+            result.back().end = path[i];
+        } else {
+            result.push_back( { path[i - 1], path[i], segment.lanes } );
+            direction = step;
+        }
+    }
+    return result;
+}
+
+std::shared_ptr<const std::vector<road_segment>> contour_road( std::size_t id, int section,
+        const road_segment &segment )
+{
+    static lru_cache<tripoint, std::shared_ptr<const std::vector<road_segment>>> cache;
+    const tripoint key( static_cast<int>( id ), section, 0 );
+    auto cached = cache.get( key, {} );
+    if( cached ) {
+        return cached;
+    }
+    cached = std::make_shared<const std::vector<road_segment>>( contour_road_section( segment ) );
+    cache.insert( 2048, key, cached );
+    return cached;
+}
+
+template<typename Visitor>
+void visit_roads( point from, point to, const Visitor &visit, unsigned minimum_lanes = 0,
+                  bool refine = true )
+{
+    const transport_atlas &atlas = get_transport_atlas();
+    const bool contours = refine && elevation_active() &&
+                          to.x - from.x <= 512 && to.y - from.y <= 512;
+    const point margin( terrain_route_margin, terrain_route_margin );
+    const point search_from = contours ? from - margin : from;
+    const point search_to = contours ? to + margin : to;
     const auto intersects = [&from, &to]( const road_segment & segment ) {
         const point lo = segment.min();
         const point hi = segment.max();
         return lo.x <= to.x && lo.y <= to.y && hi.x >= from.x && hi.y >= from.y;
     };
 
-    const point lo = divide_xy_round_to_minus_infinity( from, bucket_width );
-    const point hi = divide_xy_round_to_minus_infinity( to, bucket_width );
-    if( ( hi.x - lo.x + 1 ) * ( hi.y - lo.y + 1 ) > 256 ) {
-        for( const road_segment &segment : atlas.segments ) {
-            if( intersects( segment ) ) {
-                visit( segment );
+    const auto visit_segment = [&]( std::size_t id ) {
+        const road_segment &segment = atlas.segments[id];
+        if( segment.lanes < minimum_lanes ) {
+            return;
+        }
+        if( contours && segment.lanes < 4 ) {
+            if( segment.min().x > search_to.x || segment.min().y > search_to.y ||
+                segment.max().x < search_from.x || segment.max().y < search_from.y ) {
+                return;
             }
+            // Clip before planning: a local query must never refine the entire source route.
+            const point delta = segment.end - segment.begin;
+            double first = 0.0;
+            double last = 1.0;
+            for( int axis = 0; axis < 2; ++axis ) {
+                const int start = axis == 0 ? segment.begin.x : segment.begin.y;
+                const int step = axis == 0 ? delta.x : delta.y;
+                const int low = axis == 0 ? search_from.x : search_from.y;
+                const int high = axis == 0 ? search_to.x : search_to.y;
+                if( step == 0 ) {
+                    if( start < low || start > high ) {
+                        return;
+                    }
+                } else {
+                    const double a = static_cast<double>( low - start ) / step;
+                    const double b = static_cast<double>( high - start ) / step;
+                    first = std::max( first, std::min( a, b ) );
+                    last = std::min( last, std::max( a, b ) );
+                }
+            }
+            if( first > last ) {
+                return;
+            }
+            const int sections = std::max( 1, ( std::max( std::abs( delta.x ),
+                                                std::abs( delta.y ) ) + 31 ) / 32 );
+            const int begin = std::max( 0, static_cast<int>( std::floor( first * sections ) ) - 1 );
+            const int end = std::min( sections - 1,
+                                      static_cast<int>( std::floor( last * sections ) ) + 1 );
+            const auto at = [&]( int i ) {
+                const double fraction = static_cast<double>( i ) / sections;
+                return segment.begin + point( std::lround( delta.x * fraction ),
+                                              std::lround( delta.y * fraction ) );
+            };
+            for( int i = begin; i <= end; ++i ) {
+                const road_segment section{ at( i ), at( i + 1 ), segment.lanes };
+                for( const road_segment &part : *contour_road( id, i, section ) ) {
+                    if( intersects( part ) ) {
+                        visit( part );
+                    }
+                }
+            }
+        } else if( intersects( segment ) ) {
+            visit( segment );
+        }
+    };
+    const point lo = divide_xy_round_to_minus_infinity( search_from, bucket_width );
+    const point hi = divide_xy_round_to_minus_infinity( search_to, bucket_width );
+    if( ( hi.x - lo.x + 1 ) * ( hi.y - lo.y + 1 ) > 256 ) {
+        for( std::size_t id = 0; id < atlas.segments.size(); ++id ) {
+            visit_segment( id );
         }
         return;
     }
@@ -605,23 +784,23 @@ void visit_roads( point from, point to, const Visitor &visit )
     std::sort( relevant.begin(), relevant.end() );
     relevant.erase( std::unique( relevant.begin(), relevant.end() ), relevant.end() );
     for( std::size_t index : relevant ) {
-        const auto &segment = atlas.segments[index];
-        if( intersects( segment ) ) {
-            visit( segment );
-        }
+        visit_segment( index );
     }
 }
 
 template<typename Visitor>
 void visit_all_roads( const Visitor &visit )
 {
-    static const transport_atlas atlas;
+    const transport_atlas &atlas = get_transport_atlas();
     for( const road_segment &segment : atlas.segments ) {
         visit( segment );
     }
 }
 
 } // namespace
+
+static std::vector<road_cell> road_network_impl( point_abs_omt origin, int width, int height,
+        bool include_local_streets, unsigned minimum_mapped_lanes );
 
 static std::vector<wide_route> highway_connection_routes( point_abs_omt origin, int width,
         int height,
@@ -657,12 +836,12 @@ static void visit_wide_routes( point_abs_omt origin, int width, int height, bool
                 visit( wide_route{ route.begin * road_span + offset, route.end * road_span + offset,
                                    route.lanes, true } );
             }
-        } );
+        }, 4, false );
     }
     if( !arterials ) {
         return;
     }
-    const std::vector<road_cell> streets = road_network( origin, width, height );
+    const std::vector<road_cell> streets = road_network_impl( origin, width, height, true, 4 );
     for( int row = 0; row < height; ++row ) {
         for( int column = 0; column < width; ++column ) {
             const road_cell &cell = streets[row * width + column];
@@ -939,6 +1118,9 @@ struct wide_bridge_span {
     }
 
     double deck_at( double along ) const {
+        if( !overpass ) {
+            return deck_height;
+        }
         if( follow_terrain ) {
             return surface_elevation( point_abs_ms( at( std::clamp( along, low, high ) ) ) ) + clearance;
         }
@@ -1089,17 +1271,22 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             span.high = std::max( span.high, along + extent );
             span.across_low = std::min( span.across_low, across - extent );
             span.across_high = std::max( span.across_high, across + extent );
-            span.deck_height = std::max( span.deck_height, surface_elevation( center ) + 5.0 );
+            const std::optional<water_level> water = generated_water_surface( center );
+            const double water_height = water ? water->metres : surface_elevation( center );
+            span.deck_height = std::max( span.deck_height, water_height + 5.0 );
         }
         span.low -= road_span / 2.0;
         span.high += road_span / 2.0;
+        span.deck_height = std::max( { span.deck_height,
+                                       surface_elevation( point_abs_ms( span.at( span.low - road_span ) ) ),
+                                       surface_elevation( point_abs_ms( span.at( span.high + road_span ) ) ) } );
         for( int pass = 0; pass < 3; ++pass ) {
             span.low_height = surface_elevation( point_abs_ms( span.at( span.low - span.low_approach ) ) );
             span.high_height = surface_elevation( point_abs_ms( span.at( span.high + span.high_approach ) ) );
             span.low_approach = std::max( span.low_approach,
-                                          ( span.deck_at( span.low ) - span.low_height ) / 0.08 );
+                                          1.5 * std::abs( span.deck_at( span.low ) - span.low_height ) / 0.08 );
             span.high_approach = std::max( span.high_approach,
-                                           ( span.deck_at( span.high ) - span.high_height ) / 0.08 );
+                                           1.5 * std::abs( span.deck_at( span.high ) - span.high_height ) / 0.08 );
         }
         span.low_height = surface_elevation( point_abs_ms( span.at( span.low - span.low_approach ) ) );
         span.high_height = surface_elevation( point_abs_ms( span.at( span.high + span.high_approach ) ) );
@@ -3644,8 +3831,8 @@ void place_wide_highway_surface( mapgendata &dat )
     }
 }
 
-std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
-                                     bool include_local_streets )
+static std::vector<road_cell> road_network_impl( point_abs_omt origin, int width, int height,
+        bool include_local_streets, unsigned minimum_mapped_lanes )
 {
     std::vector<road_cell> roads( width * height );
     const auto set_link = [&roads, width, height]( point p, point q, unsigned lanes,
@@ -3696,7 +3883,7 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
             set_link( previous, next, s.lanes );
             set_link( next, previous, s.lanes );
         } );
-    } );
+    }, minimum_mapped_lanes );
     if( !include_local_streets ) {
         return roads;
     }
@@ -3744,6 +3931,9 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
     if( layouts.empty() ) {
         return roads;
     }
+    const bool grade_streets = elevation_active();
+    const std::vector<terrain> water = grade_streets ? raster( halo_origin, stride, height + 2 ) :
+                                       std::vector<terrain> {};
     for( int y = -1; y < height; ++y ) {
         for( int x = -1; x < width; ++x ) {
             const point p( x, y );
@@ -3770,6 +3960,11 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
                 const int minimum = street == urban_road::arterial ? 6 :
                                     street == urban_road::collector ? 13 : 24;
                 if( street != urban_road::none && density >= minimum ) {
+                    if( grade_streets && water[index( p )] == terrain::land &&
+                        water[index( q )] == terrain::land &&
+                        road_edge_grade( origin + p, origin + q ) > 0.12 ) {
+                        continue;
+                    }
                     set_link( p, q, 0, street );
                     set_link( q, p, 0, street );
                 }
@@ -3777,6 +3972,12 @@ std::vector<road_cell> road_network( point_abs_omt origin, int width, int height
         }
     }
     return roads;
+}
+
+std::vector<road_cell> road_network( point_abs_omt origin, int width, int height,
+                                     bool include_local_streets )
+{
+    return road_network_impl( origin, width, height, include_local_streets, 0 );
 }
 
 std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, int stride )
@@ -3800,7 +4001,7 @@ std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, 
         for( const point &p : line_to( a, b ) ) {
             stamp( p, s.lanes );
         }
-    } );
+    }, stride >= 256 ? 4 : 0, false );
     return screen;
 }
 
@@ -4266,6 +4467,131 @@ static bool draw_wide_bridge( mapgendata &dat )
         }
     }
     return true;
+}
+
+static std::optional<double> mapped_crossing_height( point_abs_omt tile )
+{
+    static lru_cache<point_abs_omt, double> cache;
+    const double missing = std::numeric_limits<double>::lowest();
+    const double cached = cache.get( tile, std::numeric_limits<double>::quiet_NaN() );
+    if( !std::isnan( cached ) ) {
+        return cached == missing ? std::nullopt : std::optional<double>( cached );
+    }
+    constexpr int radius = 32;
+    constexpr int side = 2 * radius + 1;
+    const point_abs_omt origin = tile - point( radius, radius );
+    const auto water = raster( origin, side, side );
+    const auto roads = road_network( origin, side, side );
+    const auto links = [&roads]( int i ) {
+        return roads[i].mapped_connections | roads[i].arterial_connections;
+    };
+    int seed = radius * side + radius;
+    if( water[seed] == terrain::land ) {
+        bool found = false;
+        for( const om_direction::type dir : om_direction::all ) {
+            const point step = om_direction::displace( dir ).raw();
+            const int next = seed + step.y * side + step.x;
+            if( om_lines::has_segment( links( seed ), dir ) && water[next] != terrain::land ) {
+                seed = next;
+                found = true;
+                break;
+            }
+        }
+        if( !found ) {
+            cache.insert( 2048, tile, missing );
+            return std::nullopt;
+        }
+    }
+    std::vector<int> pending{ seed };
+    std::set<int> seen{ seed };
+    std::set<int> banks;
+    double deck = missing;
+    for( std::size_t i = 0; i < pending.size(); ++i ) {
+        const int key = pending[i];
+        const point p( key % side, key / side );
+        if( p.x == 0 || p.y == 0 || p.x == side - 1 || p.y == side - 1 ) {
+            cache.insert( 2048, tile, missing );
+            return std::nullopt;
+        }
+        const point_abs_ms center = project_to<coords::ms>( origin + p ) + point( SEEX, SEEY );
+        const std::optional<water_level> level = generated_water_surface( center );
+        deck = std::max( deck, ( level ? level->metres : surface_elevation( center ) ) + 5.0 );
+        for( const om_direction::type dir : om_direction::all ) {
+            if( !om_lines::has_segment( links( key ), dir ) ) {
+                continue;
+            }
+            const point next = p + om_direction::displace( dir ).raw();
+            const int n = next.y * side + next.x;
+            if( !om_lines::has_segment( links( n ), om_direction::opposite( dir ) ) ) {
+                continue;
+            }
+            if( water[n] == terrain::land ) {
+                banks.insert( n );
+                deck = std::max( deck, surface_elevation(
+                                     project_to<coords::ms>( origin + next ) + point( SEEX, SEEY ) +
+                                     om_direction::displace( dir ).raw() * SEEX ) );
+            } else if( seen.insert( n ).second ) {
+                pending.push_back( n );
+            }
+        }
+    }
+    if( banks.size() < 2 ) {
+        cache.insert( 2048, tile, missing );
+        return std::nullopt;
+    }
+    for( const int key : seen ) {
+        cache.insert( 2048, origin + point( key % side, key / side ), deck );
+    }
+    for( const int key : banks ) {
+        cache.insert( 2048, origin + point( key % side, key / side ), deck );
+    }
+    return deck;
+}
+
+void grade_water_crossing( mapgendata &dat )
+{
+    if( !elevation_active() || dat.zlevel() < 0 || dat.zlevel() > 1 ) {
+        return;
+    }
+    const oter_id terrain = dat.terrain_type();
+    const oter_type_str_id type = terrain->get_type_id();
+    const bool approach = type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp;
+    const bool deck_tile = type == oter_type_bridge_road || type == oter_type_atlas_raised_bridge_deck;
+    if( !approach && !( deck_tile && dat.zlevel() == 1 ) ) {
+        return;
+    }
+    if( dat.m.get_surface_grade( tripoint_bub_ms( SEEX, SEEY, dat.zlevel() ) ) ) {
+        return;
+    }
+    const std::optional<double> deck = mapped_crossing_height( dat.pos().xy() );
+    if( !deck ) {
+        return;
+    }
+    const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
+    const point outward = approach ? om_direction::displace( terrain->get_dir() ).raw() : point::zero;
+    const double land = approach ? surface_elevation( origin + point( SEEX, SEEY ) +
+                        outward * SEEX ) : *deck;
+    for( int y = 0; y < 2 * SEEY; ++y ) {
+        for( int x = 0; x < 2 * SEEX; ++x ) {
+            const tripoint_bub_ms p( x, y, dat.zlevel() );
+            const ter_id id = dat.m.ter( p );
+            if( dat.m.get_surface_grade( p ) ||
+                !( id->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+                   id->has_flag( ter_furn_flag::TFLAG_RAMP ) ||
+                   id->has_flag( ter_furn_flag::TFLAG_RAMP_UP ) ||
+                   id->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN ) || id == ter_t_guardrail ||
+                   id == ter_t_guardrail_hw_air ) ) {
+                continue;
+            }
+            const double fraction = approach ? std::clamp( 0.5 -
+                                    ( ( x - SEEX ) * outward.x + ( y - SEEY ) * outward.y ) /
+                                    static_cast<double>( road_span ), 0.0, 1.0 ) : 1.0;
+            const double height = land + fraction * ( *deck - land );
+            dat.m.set_surface_grade( p, {
+                static_cast<int>( std::lround( ( height - dat.zlevel() * floor_height_m ) * 100 ) ), 0
+            } );
+        }
+    }
 }
 
 bool draw_mapped_road( mapgendata &dat )

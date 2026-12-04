@@ -66,6 +66,7 @@ std::vector<wide_bridge_cell> wide_bridge_footprint( point_abs_omt origin, int w
         bool mapped, bool arterials, const std::vector<unsigned char> &roads );
 oter_id wide_highway_flank( bool north_south );
 void place_wide_highway_surface( mapgendata &dat );
+void grade_water_crossing( mapgendata &dat );
 void connect_wide_road_driveways( mapgendata &dat );
 
 } // namespace north_america

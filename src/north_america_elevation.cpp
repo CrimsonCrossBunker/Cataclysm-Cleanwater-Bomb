@@ -178,6 +178,8 @@ bool foundation_terrain( ter_id id )
                                     terrain.connect_to_groups.test( wall_group );
     return !terrain.has_flag( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND ) &&
            !terrain.has_flag( ter_furn_flag::TFLAG_TREE ) &&
+           !terrain.has_flag( ter_furn_flag::TFLAG_YOUNG ) &&
+           !terrain.has_flag( ter_furn_flag::TFLAG_SHRUB ) &&
            ( terrain.has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
              terrain.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) ||
              structural_opening );
@@ -195,6 +197,14 @@ bool transport_terrain( ter_id id )
 {
     return ( id->has_flag( ter_furn_flag::TFLAG_ROAD ) && !foundation_terrain( id ) ) ||
            id->has_flag( ter_furn_flag::TFLAG_RAIL );
+}
+
+bool natural_surface( ter_id id )
+{
+    return id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
+           id->has_flag( ter_furn_flag::TFLAG_TREE ) ||
+           id->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
+           id->has_flag( ter_furn_flag::TFLAG_SHRUB );
 }
 
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -225,10 +235,10 @@ bool is_dirt_road_omt( const oter_id &omt )
     }
     const oter_travel_cost_type cost = omt->get_travel_cost_type();
     if( omt->is_linear() && ( cost == oter_travel_cost_type::dirt_road ||
-                               cost == oter_travel_cost_type::trail ||
-                               tid.find( "rural_road" ) != std::string::npos ||
-                               tid.find( "dirt_road" ) != std::string::npos ||
-                               tid.find( "forest_trail" ) != std::string::npos ) ) {
+                              cost == oter_travel_cost_type::trail ||
+                              tid.find( "rural_road" ) != std::string::npos ||
+                              tid.find( "dirt_road" ) != std::string::npos ||
+                              tid.find( "forest_trail" ) != std::string::npos ) ) {
         return true;
     }
     return tid == "dirt_road_farm_parking" || tid == "godco_enter";
@@ -362,6 +372,29 @@ double altitude_at( const tripoint_abs_ms &position )
     return surface_elevation( position.xy() ) + position.z() * floor_height_m;
 }
 
+double road_edge_grade( point_abs_omt from, point_abs_omt to )
+{
+    const point_abs_ms start = project_to<coords::ms>( from ) + point( SEEX, SEEY );
+    const point delta = project_to<coords::ms>( to ).raw() -
+                        project_to<coords::ms>( from ).raw();
+    const double run = std::hypot( delta.x, delta.y );
+    if( run == 0.0 ) {
+        return 0.0;
+    }
+    // A cardinal edge crosses two linear halves of the bilinear atlas cells.
+    const int samples = delta.x == 0 || delta.y == 0 ? 2 : 8;
+    double previous = surface_elevation( start );
+    double steepest = 0.0;
+    for( int i = 1; i <= samples; ++i ) {
+        const double t = static_cast<double>( i ) / samples;
+        const point offset( std::lround( delta.x * t ), std::lround( delta.y * t ) );
+        const double height = surface_elevation( start + offset );
+        steepest = std::max( steepest, std::abs( height - previous ) * samples / run );
+        previous = height;
+    }
+    return steepest;
+}
+
 static point_abs_ms overmap_tile_center( point_abs_omt location )
 {
     return project_to<coords::ms>( location ) + point( SEEX, SEEY );
@@ -493,7 +526,8 @@ void grade_generated_surface( mapgendata &dat )
             return terrain_name.find( k ) != std::string::npos ||
                    terrain_mapgen.find( k ) != std::string::npos;
         } );
-    }();
+    }
+    ();
     const bool divided = terrain->get_type_id() == divided_highway;
     const point median_offset = divided ? om_direction::displace( terrain->get_dir() ).raw() :
                                 point::zero;
@@ -522,7 +556,8 @@ void grade_generated_surface( mapgendata &dat )
     };
     std::optional<point_abs_ms> special_center;
     bool checked_special = false;
-    const bool allow_lot_terrace = arms.empty() && !divided && !airfield && !is_road_like_omt( terrain );
+    const bool allow_lot_terrace = arms.empty() && !divided && !airfield &&
+                                   !is_road_like_omt( terrain );
     for( int y = 0; y < height; ++y ) {
         for( int x = 0; x < width; ++x ) {
             const point start( x, y );
@@ -756,7 +791,8 @@ void grade_generated_surface( mapgendata &dat )
         }
         const auto scan_along_edge = [&]( point step ) -> int {
             point cur = p + step;
-            while( local( cur ) ) {
+            while( local( cur ) )
+            {
                 if( is_terrace[key( cur )] ) {
                     return comp_id[key( cur )];
                 }
@@ -979,8 +1015,7 @@ void grade_generated_surface( mapgendata &dat )
         }
     }
 
-    // Smooth embankment skirt on natural diggable ground immediately outside leveled pads,
-    // spanning OMT seams symmetrically across already-loaded neighbor submaps.
+    // Vegetation shares the ground skirt. Read neighboring pads without rewriting saved chunks.
     constexpr int skirt_r = 10;
     constexpr int halo_pad = 2 * skirt_r;
     constexpr int pad_w = width + 2 * halo_pad;
@@ -994,19 +1029,11 @@ void grade_generated_surface( mapgendata &dat )
                                 !id->has_flag( ter_furn_flag::TFLAG_RAIL ) ) ) ) {
             return true;
         }
-        return !id->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) &&
+        return !natural_surface( id ) &&
                !id->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
                !id->has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) &&
                !id->has_flag( ter_furn_flag::TFLAG_ROAD ) &&
                !id->has_flag( ter_furn_flag::TFLAG_RAIL );
-    };
-    const auto submap_at_local = [&]( point p ) -> std::pair<submap *, point_sm_ms> {
-        const point_abs_ms abs_p = origin + p;
-        const point sm_coord = divide_xy_round_to_minus_infinity( abs_p.raw(), SEEX );
-        return {
-            MAPBUFFER.get_submap_if_loaded( tripoint_abs_sm( sm_coord.x, sm_coord.y, 0 ) ),
-            point_sm_ms( modulo( abs_p.x(), SEEX ), modulo( abs_p.y(), SEEY ) )
-        };
     };
     std::array<bool, pad_w *pad_h> skirt_terrace{};
     std::array<double, pad_w *pad_h> skirt_height{};
@@ -1014,7 +1041,6 @@ void grade_generated_surface( mapgendata &dat )
         return ( py + halo_pad ) * pad_w + ( px + halo_pad );
     };
     bool any_local_skirt_source = !comp_height_m.empty();
-    bool has_edge_terrace = false;
     bool has_neighbor_terrace_near_self = false;
     for( int y = 0; y < height; ++y ) {
         for( int x = 0; x < width; ++x ) {
@@ -1023,9 +1049,6 @@ void grade_generated_surface( mapgendata &dat )
                 skirt_terrace[pad_key( x, y )] = true;
                 skirt_height[pad_key( x, y )] = terrace_height_m[key( p )];
                 any_local_skirt_source = true;
-                if( x < skirt_r || x >= width - skirt_r || y < skirt_r || y >= height - skirt_r ) {
-                    has_edge_terrace = true;
-                }
             }
         }
     }
@@ -1112,7 +1135,7 @@ void grade_generated_surface( mapgendata &dat )
             for( int x = 0; x < width; ++x ) {
                 const point p( x, y );
                 if( is_terrace[key( p )] || here.get_surface_grade( at( p ) ) ||
-                    !here.has_flag_ter( ter_furn_flag::TFLAG_DIGGABLE, at( p ) ) ) {
+                    !natural_surface( here.ter( at( p ) ) ) ) {
                     continue;
                 }
                 if( const std::optional<double> skirt_h = compute_skirt_grade( p ) ) {
@@ -1122,45 +1145,7 @@ void grade_generated_surface( mapgendata &dat )
         }
     }
 
-    // Backfill already-loaded neighbor OMT edges if this OMT placed a terrace near a seam.
-    if( has_edge_terrace ) {
-        bool modified_neighbor = false;
-        for( int y = -skirt_r; y < height + skirt_r; ++y ) {
-            for( int x = -skirt_r; x < width + skirt_r; ++x ) {
-                const point np( x, y );
-                if( local( np ) ) {
-                    continue;
-                }
-                const point n_omt_xy = divide_xy_round_to_minus_infinity( ( origin + np ).raw(), width );
-                const tripoint_abs_omt n_omt( n_omt_xy.x, n_omt_xy.y, 0 );
-                const oter_id &n_ter = overmap_buffer.ter_existing( n_omt );
-                if( !n_ter || n_ter->has_flag( oter_flags::bridge ) || n_ter->is_highway_special() ||
-                    is_road_like_omt( n_ter ) ) {
-                    continue;
-                }
-                auto [sm, lp] = submap_at_local( np );
-                if( !sm ) {
-                    continue;
-                }
-                const graded_surface *existing = sm->get_grade( lp );
-                if( skirt_terrace[pad_key( x, y )] || ( existing && existing->built_at > 0 ) ) {
-                    continue;
-                }
-                const ter_id nt = sm->get_ter( lp );
-                if( !nt->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) || foundation_terrain( nt ) ||
-                    transport_terrain( nt ) || nt->has_flag( ter_furn_flag::TFLAG_ROAD ) ) {
-                    continue;
-                }
-                if( const std::optional<double> skirt_h = compute_skirt_grade( np ) ) {
-                    sm->set_grade( lp, { to_centimetres( *skirt_h ), 0 } );
-                    modified_neighbor = true;
-                }
-            }
-        }
-        if( modified_neighbor ) {
-            reality_bubble().invalidate_map_cache( 0 );
-        }
-    }
+    // Neighbor grades are sampled above, but saved chunks are never reshaped here.
 }
 
 void extend_foundation( map &here, const tripoint_bub_ms &p, double previous_altitude )
@@ -1346,12 +1331,25 @@ point surface_slope( const map &here, const tripoint_bub_ms &position )
         return point::zero;
     }
     const point_abs_ms p = here.get_abs( position ).xy();
+    struct relief_sample {
+        point_abs_ms position;
+        point slope;
+        bool initialized = false;
+    };
+    // Relief is immutable atlas data. Terrain and constructed grades above are checked live.
+    static thread_local std::array<relief_sample, 32768> cache;
+    relief_sample &sample = cache[std::hash<point_abs_ms> {}( p ) % cache.size()];
+    if( sample.initialized && sample.position == p ) {
+        return sample.slope;
+    }
     const double x = ( surface_elevation( p + point::east ) -
                        surface_elevation( p - point::east ) ) / 2.0;
     const double y = ( surface_elevation( p + point::south ) -
                        surface_elevation( p - point::south ) ) / 2.0;
-    return { static_cast<int>( std::clamp( std::lround( x * 100 ), -100L, 100L ) ),
-             static_cast<int>( std::clamp( std::lround( y * 100 ), -100L, 100L ) ) };
+    const point slope( static_cast<int>( std::clamp( std::lround( x * 100 ), -100L, 100L ) ),
+                       static_cast<int>( std::clamp( std::lround( y * 100 ), -100L, 100L ) ) );
+    sample = { p, slope, true };
+    return slope;
 }
 
 int surface_relief_shade( point slope )
@@ -1388,7 +1386,8 @@ double pressure_ratio_at_height( double altitude_m )
 double air_density_ratio_at_height( double altitude_m )
 {
     constexpr double standard_temperature_k = 288.15;
-    const double temperature = standard_temperature_k - lapse_rate * std::min( altitude_m, tropopause_m );
+    const double temperature = standard_temperature_k - lapse_rate * std::min( altitude_m,
+                               tropopause_m );
     return pressure_ratio_at_height( altitude_m ) * standard_temperature_k / temperature;
 }
 
