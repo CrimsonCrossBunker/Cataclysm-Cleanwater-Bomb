@@ -29,11 +29,16 @@ rather than a shoreline median that could put water above a low bank.
 Mapped wide road crossings reserve their full carriageway on the water
 and both banks. Decks and bridgeheads use the mapped road alignment and
 width. The water remains on its navigable structural level beneath the
-deck. Stored surface grades place the deck at the higher of the interpolated
-bank elevation and the waterline plus five metres. This allows four metres
+deck. Each complete water crossing has one flat deck height, at least as high
+as its abutments and the waterline plus five metres. This allows four metres
 for small craft and one metre for bridge structure, as a gameplay design
 allowance. Low banks require approach grades. High banks can join a nearly
 level deck even though the deck and river use separate structural layers.
+Clearance uses the actual atlas waterline, not an interpolated valley-bank
+sample plus clearance. Low banks therefore retain a raised bridge and ramps;
+a deep valley can meet a flat deck at bank height without an extra lift above
+the banks. The deck remains on its separate upper structural layer in both
+cases, preserving the lower water surface.
 
 City arterials use the same wide-road geometry as mapped highways on bridges,
 including bends and diagonal segments. Connected water-crossing corridors
@@ -109,6 +114,42 @@ blend the driveway height into the street approach.
 Generation changes apply to new areas. Existing saved bridge layouts and
 stored surface grades are not rewritten.
 
+Natural embankment skirts include trees and shrubs as well as diggable soil.
+Vegetation therefore shares the neighboring ground profile instead of staying
+on an isolated high column when the surrounding soil is graded. Natural trees
+and shrubs are excluded from foundation detection and from neighboring pad
+sources. Generation reads adjoining stored grades but does not backfill or
+reshape an already generated neighbor. The transition to an older area can
+therefore retain that area's original seam.
+
+Natural shore tiles sample the existing atlas polygons and river corridors at
+one-metre spacing, with a shared three-metre halo for shallow-water transitions.
+This removes the 24-metre staircase from local river, lake and sea banks without
+replacing the continental elevation grid, water levels or overmap geography.
+Buildings, roads, bridges, vehicle squares and existing grades are preserved.
+Only newly generated natural terrain is reshaped.
+
+Procedural local-road connections sample the intervening height profile, add
+a slope cost and reject new land edges steeper than 12%. Nearby mapped rural
+routes use a bounded terrain-cost search within 24 overmap tiles of their
+source corridor, retaining their endpoints and mapped water crossings. The
+preferred grades are 6% for wide roads and 8% for other mapped roads; these
+are soft gameplay targets, not guarantees or surveyed engineering designs.
+The planner retains the original section if it cannot find a dry detour.
+Source urban freeway alignments remain unchanged to preserve the shared
+viaduct/interchange registry. Distant continent-chart queries retain the
+generalized source lines. Route results are cached, and each search section
+is at most 32 overmap tiles long, independently of the requesting overmap.
+The generated city grid also omits land links steeper than 12%, so terrain can
+leave hillside streets ending at a cliff rather than running straight over it.
+Mapped narrow bridge decks use a cached, bounded crossing search to share one
+height between both banks. Their existing bridgehead ramps and upper deck
+terrain remain in place; grades on the two structural ramp levels describe
+the same physical profile. Incomplete crossing searches keep the existing
+fallback rather than flattening only part of a bridge.
+The design follows the terrain, vertical-alignment and switchback principles
+in [FHWA PDDM Chapter 9, sections 9.3.1.3 and 9.3.6](https://highways.fhwa.dot.gov/sites/fhwa.dot.gov/files/Chapter_09.pdf).
+
 Road generation indexes nearby route strokes for intersection and continuity
 queries instead of scanning every street in the planning neighborhood for
 each candidate. Streets far from controlled-access corridors are excluded
@@ -126,6 +167,11 @@ terrain and cannot reconstruct individual cuts, embankments or cliffs.
 Walking costs increase on climbs and steep descents. ASCII arrows on open
 ground point uphill in eight directions. The 2D renderer shades slope
 with a light direction and a surface normal, using the existing tile grid.
+Repeated relief drawing reuses a bounded cache of immutable per-square slopes.
+Terrain and stored-grade eligibility are still checked live, so a newly built
+floor does not inherit an obsolete relief overlay. No frame-time improvement
+has been measured for this change; save inspection and source analysis do not
+replace gameplay profiling.
 
 ## Terrain source and format
 

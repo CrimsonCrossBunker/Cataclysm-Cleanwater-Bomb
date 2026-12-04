@@ -17,15 +17,20 @@
 #include "coordinates.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "map.h"
 #include "map_scale_constants.h"
+#include "mapdata.h"
+#include "mapgendata.h"
 #include "mongroup.h"
 #include "mp_client_conn.h"
 #include "north_america_elevation.h"
 #include "options.h"
+#include "omdata.h"
 #include "path_info.h"
 #include "point.h"
 #include "regional_climate.h"
 #include "type_id.h"
+#include "vpart_position.h"
 #include "worldfactory.h"
 
 static const dimension_id dimension_world_default( "default" );
@@ -338,9 +343,13 @@ class water_grid
 {
     public:
         water_grid( point_abs_omt origin, int width, int height, int stride )
+            : water_grid( project_to<coords::ms>( origin ).raw() +
+                          point( tile_metres / 2, tile_metres / 2 ), width, height,
+                          stride * tile_metres ) {}
+
+        water_grid( point first_sample, int width, int height, int spacing )
             : tiles( width * height, terrain::ocean ), width( width ), height( height ),
-              step( stride * tile_metres ),
-              first( project_to<coords::ms>( origin ).raw() + point( tile_metres / 2, tile_metres / 2 ) ),
+              step( spacing ), first( first_sample ),
               box{ first, first + point( ( width - 1 ) * step, ( height - 1 ) * step ) } {}
 
         void paint( const feature &polygon, terrain type ) {
@@ -815,6 +824,89 @@ std::vector<terrain> raster( point_abs_omt origin, int width, int height, int st
         grid.paint_river( river, chart );
     }
     return std::move( grid.tiles );
+}
+
+void shape_shoreline( mapgendata &dat )
+{
+    if( dat.zlevel() != 0 || !active() || dat.terrain_type()->has_flag( oter_flags::bridge ) ||
+        dat.terrain_type()->is_highway_special() ) {
+        return;
+    }
+    const oter_travel_cost_type cost = dat.terrain_type()->get_travel_cost_type();
+    if( cost != oter_travel_cost_type::field && cost != oter_travel_cost_type::forest &&
+        cost != oter_travel_cost_type::shore && cost != oter_travel_cost_type::swamp &&
+        cost != oter_travel_cost_type::water ) {
+        return;
+    }
+    const auto coarse = raster( dat.pos().xy() - point::south_east, 3, 3 );
+    if( std::all_of( coarse.begin(), coarse.end(), []( terrain t ) {
+    return t == terrain::land;
+} ) ) {
+        return;
+    }
+    constexpr int shore = 3;
+    constexpr int width = SEEX * 2 + shore * 2;
+    constexpr int height = SEEY * 2 + shore * 2;
+    const point origin = project_to<coords::ms>( dat.pos().xy() ).raw();
+    water_grid grid( origin - point( shore, shore ), width, height, 1 );
+    const atlas &data = get_atlas();
+    for( const feature &land : data.land ) {
+        grid.paint( land, terrain::land );
+    }
+    for( const feature &lake : data.lakes ) {
+        grid.paint( lake, terrain::lake );
+    }
+    for( const feature &river : data.rivers ) {
+        grid.paint_river( river, false );
+    }
+    static const ter_str_id grass( "t_grass" );
+    static const ter_str_id water_shallow( "t_water_sh" );
+    static const ter_str_id water_deep( "t_water_dp" );
+    static const ter_str_id river_shallow( "t_water_moving_sh" );
+    static const ter_str_id river_deep( "t_water_moving_dp" );
+    static const ter_str_id ocean_shallow( "t_swater_sh" );
+    static const ter_str_id ocean_deep( "t_swater_dp" );
+    for( int y = shore; y < height - shore; ++y ) {
+        for( int x = shore; x < width - shore; ++x ) {
+            const tripoint_bub_ms p( x - shore, y - shore, 0 );
+            const ter_id current = dat.m.ter( p );
+            const bool water = current->has_flag( ter_furn_flag::TFLAG_SWIMMABLE );
+            const bool natural = water || current->has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ||
+                                 current->has_flag( ter_furn_flag::TFLAG_TREE ) ||
+                                 current->has_flag( ter_furn_flag::TFLAG_SHRUB );
+            if( !natural || current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+                current->has_flag( ter_furn_flag::TFLAG_RAIL ) ||
+                current->has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
+                current->has_flag( ter_furn_flag::TFLAG_WALL ) || dat.m.get_surface_grade( p ) ||
+                dat.m.veh_at( p ) ) {
+                continue;
+            }
+            const terrain target = grid.tiles[y * width + x];
+            if( target == terrain::land ) {
+                if( water ) {
+                    dat.m.ter_set( p, grass );
+                    dat.m.furn_set( p, furn_str_id::NULL_ID() );
+                }
+                continue;
+            }
+            bool shallow = false;
+            for( int dy = -shore; dy <= shore && !shallow; ++dy ) {
+                for( int dx = -shore; dx <= shore; ++dx ) {
+                    if( dx * dx + dy * dy <= shore * shore &&
+                        grid.tiles[( y + dy ) * width + x + dx] == terrain::land ) {
+                        shallow = true;
+                        break;
+                    }
+                }
+            }
+            const ter_str_id &id = target == terrain::ocean ?
+                                   ( shallow ? ocean_shallow : ocean_deep ) :
+                                   target == terrain::river ? ( shallow ? river_shallow : river_deep ) :
+                                   ( shallow ? water_shallow : water_deep );
+            dat.m.ter_set( p, id );
+            dat.m.furn_set( p, furn_str_id::NULL_ID() );
+        }
+    }
 }
 
 } // namespace north_america

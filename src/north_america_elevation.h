@@ -31,6 +31,7 @@ struct water_level {
 std::optional<water_level> water_surface_elevation( point_abs_ms position );
 bool elevation_active();
 double surface_elevation( point_abs_ms position );
+double road_edge_grade( point_abs_omt from, point_abs_omt to );
 double altitude_at( const tripoint_abs_ms &position );
 double altitude_at( const tripoint_abs_omt &position );
 int minimum_overmap_z( point_abs_omt location );

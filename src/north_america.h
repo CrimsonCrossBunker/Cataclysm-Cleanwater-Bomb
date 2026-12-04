@@ -12,6 +12,8 @@
 #include "regional_climate.h"
 #include "type_id.h"
 
+class mapgendata;
+
 namespace north_america
 {
 
@@ -64,6 +66,7 @@ const std::string &civic_flag_variant();
 // The caller can include a border to make shoreline classification independent of generation order.
 std::vector<terrain> raster( point_abs_omt origin, int width, int height, int stride = 1,
                              bool chart = false );
+void shape_shoreline( mapgendata &dat );
 
 } // namespace north_america
 
