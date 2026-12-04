@@ -181,6 +181,15 @@
     "extend": {
       "entries": [
         {
+          "drop": "fcl_bionics_op_or_power",
+          "type": "bionic_group",
+          "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],
+          "faults": [ "fault_bionic_salvaged" ],
+          "base_num ": [ 0, 1 ],
+          "scale_num": [ 1, 1 ],
+          "max": 1
+        },
+        {
           "drop": "bionics_op2_off",
           "type": "bionic_group",
           "flags": [ "FILTHY", "NO_STERILE", "NO_PACKED" ],

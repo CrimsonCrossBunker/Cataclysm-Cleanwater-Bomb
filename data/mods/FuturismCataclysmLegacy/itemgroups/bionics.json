@@ -88,11 +88,21 @@
     ]
   },
   {
+    "id": "fcl_bionics_op_or_power",
+    "type": "item_group",
+    "subtype": "distribution",
+    "items": [
+      { "group": "fcl_bionics_op", "prob": 10 },
+      [ "bio_power_storage_mkII", 10 ]
+    ]
+  },
+  {
     "type": "item_group",
     "id": "bionics_op",
     "subtype": "distribution",
     "//": "What the commandos get.",
     "items": [
+      { "group": "fcl_bionics_op", "prob": 10 },
       [ "bio_power_storage_mkII", 10 ],
       [ "bio_batteries", 10 ],
       [ "bio_metabolics", 20 ],
