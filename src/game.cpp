@@ -7885,6 +7885,18 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     // Generate the indexed stacks so we can display them nicely
     const auto disassembly_stacks = generate_butcher_stack_display( disassembles );
     const auto salvage_stacks = generate_butcher_stack_display( salvageables );
+    const auto frozen_tool_failure = [&]() {
+        if( const auto tool = u.get_wielded_item() ) {
+            add_msg( m_info, _( "That frozen creature looks too hard to smash with your %s." ), tool->tname() );
+        } else {
+            add_msg( m_info, _( "That frozen creature looks too hard to smash with your bare hands." ) );
+        }
+    };
+    if( !frozen_targets.empty() && corpses.empty() && disassembly_stacks.empty() &&
+        salvage_stacks.empty() && !shatter_frozen_activity_actor::has_tool( u ) ) {
+        frozen_tool_failure();
+        return;
+    }
     // Always ask before cutting up/disassembly, but not before butchery
     size_t ret = 0;
     if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ||
@@ -7899,7 +7911,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 _( "Frozen corpses need a metal saw and take longer to cut apart.  Thaw them before bleeding, field dressing, skinning or dissection." );
         }
         if( !frozen_targets.empty() ) {
-            kmenu.addentry( SHATTER_FROZEN, shatter_frozen_activity_actor::has_tool( u ), 'f',
+            kmenu.addentry( SHATTER_FROZEN, true, 'f',
                             _( "Smash a nearby frozen creature (wield an ice axe, pickaxe or heavy bludgeon)" ) );
         }
 
@@ -7964,6 +7976,10 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
 
         ret = static_cast<size_t>( kmenu.ret );
         if( ret == static_cast<size_t>( SHATTER_FROZEN ) ) {
+            if( !shatter_frozen_activity_actor::has_tool( u ) ) {
+                frozen_tool_failure();
+                return;
+            }
             uilist targets;
             targets.text = _( "Smash which frozen creature?" );
             for( std::size_t index = 0; index < frozen_targets.size(); ++index ) {
