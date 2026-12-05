@@ -1361,6 +1361,27 @@ std::uint32_t shore_plant_seed( point_abs_ms position )
 }
 } // namespace
 
+bool dry_building_site( point_abs_omt position )
+{
+    static thread_local lru_cache<point_abs_omt, int> cache;
+    const int found = cache.get( position, -1 );
+    if( found >= 0 ) {
+        return found != 0;
+    }
+    const auto coast = raster( position - point::south_east, 3, 3 );
+    bool dry = std::all_of( coast.begin(), coast.end(), []( terrain t ) {
+        return t == terrain::land;
+    } );
+    if( !dry ) {
+        const auto plan = shore_plan_at( position );
+        dry = std::all_of( plan->squares.begin(), plan->squares.end(), []( const shore_square & square ) {
+            return square.kind == terrain::land && square.distance >= 4.0;
+        } );
+    }
+    cache.insert( 4096, position, dry ? 1 : 0 );
+    return dry;
+}
+
 void shape_shoreline( mapgendata &dat )
 {
     if( dat.zlevel() != 0 || !active() || dat.terrain_type()->has_flag( oter_flags::bridge ) ||

@@ -3946,6 +3946,17 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
 
     const std::vector<overmap_special_locations> fixed_terrains = special.required_locations();
 
+    // Explicit waterfront locations opt into shoreline overlap (docks, marinas, etc.).
+    const bool dry_footprint = north_america::active() &&
+                               std::none_of( fixed_terrains.begin(), fixed_terrains.end(),
+    []( const overmap_special_locations & elem ) {
+        return elem.p.z() == 0 && ( elem.can_be_placed_on( oter_id( "river_center" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "lake_shore" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "lake_surface" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "ocean_shore" ) ) ||
+                                    elem.can_be_placed_on( oter_id( "ocean_surface" ) ) );
+    } );
+
     return std::all_of( fixed_terrains.begin(), fixed_terrains.end(),
     [&]( const overmap_special_locations & elem ) {
         const tripoint_om_omt rp = p + om_direction::rotate( elem.p, dir );
@@ -3966,6 +3977,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
         }
 
         const oter_id &tid = ter( rp );
+
+        if( dry_footprint && rp.z() == 0 &&
+            !north_america::dry_building_site( base + rp.xy().raw() ) ) {
+            return false;
+        }
 
         return elem.can_be_placed_on( tid ) || ( rp.z() != 0 && tid == get_default_terrain( rp.z() ) );
     } );

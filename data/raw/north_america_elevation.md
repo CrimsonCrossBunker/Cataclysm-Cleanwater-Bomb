@@ -153,10 +153,13 @@ a deep valley can meet a flat deck at bank height without an extra lift above
 the banks. The deck remains on its separate upper structural layer in both
 cases, preserving the lower water surface.
 
-City arterials use the same wide-road geometry as mapped highways on bridges,
-including bends and diagonal segments. Connected water-crossing corridors
-share approach planes across the whole carriageway. Guardrails follow the
-outer union of the carriageways, avoiding rails between adjoining pieces.
+Water bridges are planned separately for each mapped road or procedural city
+arterial. City street identities are followed through the grid's raster steps;
+the crossing uses a straight chord between its banks, retaining its carriageway
+width rather than merging neighboring roads into one broad bridge. The deck and
+both structural ramp bands follow that chord. Ramp bands move inland to clear
+transverse streets, which can continue underneath the deck. No side-entry ramps
+are added. Guardrails follow the outer carriageway edges.
 Bridge planning uses a bounded, cached neighborhood of the source road and
 water geometry; incomplete crossings at the query boundary keep the existing
 fallback. Complete crossings can span neighboring overmaps independently of
@@ -264,11 +267,17 @@ their arterial grid queries exclude those unused mapped narrow roads. Chart
 queries never run terrain detour searches.
 The generated city grid also omits land links steeper than 12%, so terrain can
 leave hillside streets ending at a cliff rather than running straight over it.
-Mapped narrow bridge decks use a cached, bounded crossing search to share one
-height between both banks. Their existing bridgehead ramps and upper deck
-terrain remain in place; grades on the two structural ramp levels describe
-the same physical profile. Incomplete crossing searches keep the existing
-fallback rather than flattening only part of a bridge.
+Mapped narrow roads participate in the same straight crossing plan. Their
+upper decks preserve the underlying water level, and grades on both structural
+ramp levels describe the same physical profile. Incomplete crossing searches,
+or crossings without clear ramp sites within the bounded search, keep the
+existing fallback rather than flattening only part of a bridge.
+
+Land-only special footprints are checked against the same smoothed shoreline
+used for natural map generation. Every surface overmap tile must remain dry,
+including a four-metre setback. Specials that explicitly accept river, lake,
+ocean, or shore locations retain their waterfront placement rules, including
+docks and marinas. These checks only affect new placement.
 
 Far-outskirts starts in atlas worlds first sample the existing urban footprint
 and land mask. They can look up to 32 overmaps away from the selected origin,

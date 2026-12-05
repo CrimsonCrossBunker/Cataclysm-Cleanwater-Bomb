@@ -67,6 +67,7 @@ const std::string &civic_flag_variant();
 std::vector<terrain> raster( point_abs_omt origin, int width, int height, int stride = 1,
                              bool chart = false );
 void shape_shoreline( mapgendata &dat );
+bool dry_building_site( point_abs_omt position );
 
 } // namespace north_america
 
