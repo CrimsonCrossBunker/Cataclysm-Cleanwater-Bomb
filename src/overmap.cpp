@@ -2623,12 +2623,16 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     bool land = false;
                     if( inbounds( next ) ) {
                         land = can_build_street( next ) || viaduct_underpass( next ) ||
-                               ( atlas_water_at( next ) && arterial_arm );
+                               ( atlas_water_at( next ) && arterial_arm &&
+                                 ( has_grade_separation( next ) || has_grade_separation( p ) ) );
                     } else {
-                        land = !atlas_water_at( next ) || arterial_arm;
+                        land = !atlas_water_at( next ) ||
+                               ( arterial_arm && ( has_grade_separation( next ) || has_grade_separation( p ) ) );
                     }
                     if( land ) {
                         links = om_lines::set_segment( links, direction );
+                    } else if( arterial_arm && atlas_water_at( next ) ) {
+                        blocked_arterial[y * OMAPX + x] = true;
                     }
                 }
                 if( !links ) {
@@ -2649,9 +2653,9 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             }
         }
     }
-    // Prune dead-end arterial stubs whose continuation was blocked by ground highways or ramps
-    // back to the nearest intersection so urban arterials never bulge into dead-end bulbs there.
-    for( int pass = 0; pass < 8; ++pass ) {
+    // Prune dead-end arterial stubs whose continuation was blocked by ground highways, water,
+    // or ramps back to the nearest intersection so urban arterials never bulge into dead-end bulbs.
+    for( int pass = 0; pass < 24; ++pass ) {
         bool trimmed = false;
         for( int y = 0; y < OMAPY; ++y ) {
             for( int x = 0; x < OMAPX; ++x ) {
@@ -2756,10 +2760,12 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     continue;
                 }
                 if( atlas_water_at( position ) ) {
-                    // Reserve the entire corridor over water, including tiles beside the mapped centerline.
                     const oter_type_str_id existing_deck = ter( position + tripoint::above )->get_type_id();
                     if( existing_deck == oter_type_atlas_raised_bridge_deck ||
                         existing_deck == oter_type_bridge_road ) {
+                        continue;
+                    }
+                    if( !mapped_highways || network[row * OMAPX + column].mapped_wide_connections == 0 ) {
                         continue;
                     }
                     ter_set( position, oter_type_bridge->get_rotated( axis ) );
@@ -2774,7 +2780,11 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                      } ) {
                     const tripoint_om_omt next = position + om_direction::displace( direction );
                     const tripoint_om_omt behind = position - om_direction::displace( direction );
-                    if( atlas_water_at( next ) && !atlas_water_at( behind ) &&
+                    const bool next_has_bridge = inbounds( next ) &&
+                                                 ( ter( next )->get_type_id() == oter_type_bridge ||
+                                                   ter( next + tripoint::above )->get_type_id() ==
+                                                   oter_type_atlas_raised_bridge_deck );
+                    if( next_has_bridge && !atlas_water_at( behind ) &&
                         !overmap_special_placements.count( position ) ) {
                         const om_direction::type facing = om_direction::opposite( direction );
                         ter_set( position, oter_type_bridgehead_ground->get_rotated( facing ) );
@@ -2783,8 +2793,15 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                         break;
                     }
                 }
-                if( !bridgehead && !ter( position )->is_road() && can_build_street( position ) ) {
-                    ter_set( position, north_america::wide_highway_flank( cell % 2 != 0 ) );
+                const bool has_mapped_wide = mapped_highways &&
+                                             network[row * OMAPX + column].mapped_wide_connections != 0;
+                const tripoint_om_omt parent_pos = position + ( vertical ? tripoint::west : tripoint::north );
+                const bool active_flank_parent = inbounds( parent_pos ) &&
+                                                 ( ter( parent_pos )->is_road() ||
+                                                   ter( parent_pos )->has_flag( oter_flags::bridge ) );
+                if( !bridgehead && !ter( position )->is_road() && can_build_street( position ) &&
+                    ( has_mapped_wide || cell > 8 || active_flank_parent ) ) {
+                    ter_set( position, north_america::wide_highway_flank( vertical ) );
                 }
             }
         }

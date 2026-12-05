@@ -2,12 +2,14 @@
 #ifndef CATA_SRC_NORTH_AMERICA_H
 #define CATA_SRC_NORTH_AMERICA_H
 
+#include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "coordinates.h"
+#include "map_scale_constants.h"
 #include "point.h"
 #include "regional_climate.h"
 #include "type_id.h"
@@ -68,6 +70,9 @@ std::vector<terrain> raster( point_abs_omt origin, int width, int height, int st
                              bool chart = false );
 void shape_shoreline( mapgendata &dat );
 bool dry_building_site( point_abs_omt position );
+bool shoreline_water_tiles( point_abs_omt position,
+                            std::array<terrain, 2 * SEEX * 2 * SEEY> &kinds,
+                            std::array<double, 2 * SEEX * 2 * SEEY> *distances = nullptr );
 
 } // namespace north_america
 
