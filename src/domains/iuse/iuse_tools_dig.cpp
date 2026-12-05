@@ -51,8 +51,6 @@
 #include "construction.h"
 #include "coordinates.h"
 #include "crafting.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "crafting_enums.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -101,7 +99,7 @@
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -150,6 +148,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -510,7 +509,8 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
         tank_idx = *tank_ans->selected_index;
     }
     const vpart_reference &tank = tanks[tank_idx];
-    if( cata_mp::client_siphon_vehicle( *p, here, *v, tank.part() ) ) {
+    if( p->world() != nullptr && p->world()->mp_hooks() != nullptr &&
+        p->world()->mp_hooks()->client_siphon_vehicle( *p, here, *v, tank.part() ) ) {
         return 1;
     }
     item liquid( tank.part().get_base().only_item() );

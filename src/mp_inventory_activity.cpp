@@ -1,6 +1,6 @@
 #include "mp_inventory_activity.h"
 #include "domains/dialogue/dialogue_internal.h"
-#include "domains/multiplayer/mp_internal.h"
+#include "session/multiplayer/mp_internal.h"
 
 #include <algorithm>
 #include <cstddef>

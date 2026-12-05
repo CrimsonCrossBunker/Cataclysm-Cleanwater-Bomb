@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 
 #include "action.h"
@@ -41,8 +40,7 @@
 #include "mongroup.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
@@ -69,13 +67,7 @@
 #include "walking.h"
 #include "weather.h"
 #include "domains/map/map_destruction_ops.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static const efftype_id effect_ridden( "ridden" );
 static const efftype_id effect_riding( "riding" );
@@ -439,11 +431,17 @@ void game::despawn_monster( monster &critter )
 void game::despawn_nonlocal_monsters()
 {
     map &here = runtime().current_map();
-    const cata_mp::world_session &session = multiplayer_session();
+    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() );
 
     for( monster &critter : all_monsters() ) {
-        if( session.has_regions() && session.loaded_map_at( here, critter.pos_abs_sm() ) ) {
-            continue;
+        if( has_regions ) {
+            const tripoint_abs_sm sm_pos = critter.pos_abs_sm();
+            if( hooks->loaded_map_at_sm(
+                    runtime(), here,
+                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) {
+                continue;
+            }
         }
         const tripoint_bub_ms pos = critter.pos_bub( here );
 
@@ -461,14 +459,19 @@ void game::shift_monsters( const tripoint_rel_sm &shift )
     if( shift == tripoint_rel_sm::zero ) {
         return;
     }
+    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() );
     for( monster &critter : all_monsters() ) {
         if( shift.xy() != point_rel_sm::zero ) {
             critter.shift( shift.xy() );
         }
 
+        const tripoint_abs_sm sm_pos = critter.pos_abs_sm();
         if( sim_world().m.inbounds( critter.pos_abs() ) ||
-            ( multiplayer_session().has_regions() &&
-              multiplayer_session().loaded_map_at( sim_world().m, critter.pos_abs_sm() ) ) ) {
+            ( has_regions &&
+              hooks->loaded_map_at_sm(
+                  runtime(), sim_world().m,
+                  ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) ) {
             // We're inbounds, so don't despawn after all.
             continue;
         }

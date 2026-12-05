@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -32,7 +32,7 @@
 #include "map.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "player_activity.h"
 #include "point.h"

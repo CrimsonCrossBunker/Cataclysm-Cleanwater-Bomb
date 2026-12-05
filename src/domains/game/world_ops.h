@@ -42,12 +42,17 @@ namespace ccb::sim
 {
 class IWorldSimOps;
 class WorldRuntime;
+namespace session
+{
+class ISessionDomainOps;
+} // namespace session
 } // namespace ccb::sim
 
 namespace ccb::domains::game
 {
 
 std::unique_ptr<ccb::sim::IWorldSimOps> create_world_sim_ops( ::game &gm );
+std::unique_ptr<ccb::sim::session::ISessionDomainOps> create_session_domain_ops();
 
 ::game *legacy_host( ccb::sim::WorldRuntime &wr ) noexcept;
 const ::game *legacy_host( const ccb::sim::WorldRuntime &wr ) noexcept;

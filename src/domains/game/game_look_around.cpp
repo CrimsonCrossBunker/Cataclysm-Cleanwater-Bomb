@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
@@ -67,13 +66,11 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
@@ -106,12 +103,6 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
 #if defined(__ANDROID__)
-#endif
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #endif
 
 std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
@@ -229,9 +220,13 @@ bool game::apply_view_action( const view_action &selection )
         }
     } else if( selection.action == view_action::kind::rename ) {
         if( monster *mon = selection.subject ? selection.subject->as_monster() : nullptr ) {
-            if( cata_mp::is_client_mode( multiplayer_session() ) ) {
-                return cata_mp::client_name_monster( runtime(), *mon, selection.origin, selection.name,
-                                                     selection.observation );
+            if( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) {
+                return runtime().mp_hooks()->client_name_monster(
+                           runtime(), *mon,
+                           ccb::protocol::world_coord{
+                               selection.origin.x(), selection.origin.y(), selection.origin.z() },
+                           selection.name,
+                           selection.observation ? &*selection.observation : nullptr );
             }
             mon->nickname = selection.name;
             return true;

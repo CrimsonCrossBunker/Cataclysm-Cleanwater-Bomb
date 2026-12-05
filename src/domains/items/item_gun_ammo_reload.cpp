@@ -60,7 +60,7 @@
 #include "messages.h"
 #include "monster.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "point.h"

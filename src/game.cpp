@@ -4,6 +4,9 @@
 #include "domains/game/sim_world.h"
 #include "domains/game/world_command_handlers.h"
 #include "domains/game/world_ops.h"
+#include "session/multiplayer/mp_session_hooks_impl.h"
+#include "sim/world/world_session_hooks.h"
+#include "sim/session/session_domain_ops.h"
 
 #include <algorithm>
 #include <chrono>
@@ -230,6 +233,8 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     }
 
     sw.sim_ops_ptr = ccb::domains::game::create_world_sim_ops( *this );
+    sw.session_domain_ops_ptr = ccb::domains::game::create_session_domain_ops();
+    sw.mp_hooks_ptr = ccb::session::mp::create_mp_session_hooks();
     sw.critter_tracker->set_primary_character_shared( sw.u_shared_ptr );
 
     ccb::sim::WorldRuntimeServices services;
@@ -267,6 +272,8 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     services.spells = &*sw.spell_events_ptr;
     services.power_networks = &*sw.power_networks_ptr;
     services.sim_ops = sw.sim_ops_ptr.get();
+    services.session_domain_ops = sw.session_domain_ops_ptr.get();
+    services.mp_hooks = sw.mp_hooks_ptr.get();
     services.legacy_host_game = this;
 
     world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );

@@ -21,7 +21,7 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "mtype.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "player_activity.h"
 #include "player_control.h"
 #include "requirements.h"

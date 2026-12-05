@@ -93,4 +93,6 @@ enum class check_plural_t {
     constexpr check_plural_t check_plural = check_plural_t::none;
 #endif
 
+bool is_draw_tiles_mode();
+
 #endif // CATA_SRC_CACHED_OPTIONS_H

@@ -14,7 +14,6 @@
 #include "character_martial_arts.h"
 #include "craft_command.h"
 #include "inventory.h"
-#include "item.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "morale.h"

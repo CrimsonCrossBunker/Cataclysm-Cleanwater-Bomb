@@ -25,7 +25,7 @@
 #include "translations.h"
 #include "vpart_range.h"
 #include "vehicle_selector.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/crafting/crafting_internal.h"
@@ -236,9 +236,10 @@ void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
         viewport_saved_zoom = ccb::sim::session::get_zoom();
 
         zone_sorting::viewport_bbox bbox = zone_sorting::calc_zone_bbox( coord_set );
+        const auto [tw_w, tw_h] = ccb::sim::session::terrain_window_size();
         int target = zone_sorting::calc_target_zoom(
                          bbox.width(), bbox.height(),
-                         TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
+                         tw_w, tw_h,
                          viewport_saved_zoom, viewport_saved_zoom );
 
         vp->active = true;
@@ -540,9 +541,10 @@ bool zone_sort_activity_actor::rebuild_dropoff_coords( Character &you,
             const int bbox_h = vp->bbox_max.y() - vp->bbox_min.y();
             vp->center.x() = ( vp->bbox_min.x() + vp->bbox_max.x() ) / 2;
             vp->center.y() = ( vp->bbox_min.y() + vp->bbox_max.y() ) / 2;
+            const auto [tw_w, tw_h] = ccb::sim::session::terrain_window_size();
             vp->target_zoom = zone_sorting::calc_target_zoom(
                                   bbox_w, bbox_h,
-                                  TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
+                                  tw_w, tw_h,
                                   ccb::sim::session::get_zoom(), viewport_saved_zoom );
             if( !test_mode ) {
                 ccb::sim::session::set_zoom( vp->target_zoom );

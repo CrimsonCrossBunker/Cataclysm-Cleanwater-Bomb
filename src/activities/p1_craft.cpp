@@ -17,8 +17,7 @@
 #include "flexbuffer_json.h"
 #include "json.h"
 #include "messages.h"
-#include "mp_inventory_activity.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "player_activity.h"
 #include "recipe.h"
@@ -29,6 +28,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -504,8 +504,8 @@ void complete_local_craft_turn(
 void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
 {
     if( view_only ) {
-        if( crafter.world() != nullptr ) {
-            cata_mp::client_step_inventory_activity( *crafter.world() );
+        if( crafter.world() != nullptr && crafter.world()->mp_hooks() != nullptr ) {
+            crafter.world()->mp_hooks()->client_step_inventory_activity( *crafter.world() );
         }
         return;
     }
@@ -655,8 +655,8 @@ void craft_activity_actor::finish( player_activity &act, Character & )
 void craft_activity_actor::canceled( player_activity &/*act*/, Character &who )
 {
     if( view_only ) {
-        if( who.world() != nullptr ) {
-            cata_mp::client_cancel_inventory_activity( *who.world() );
+        if( who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+            who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
         }
         return;
     }

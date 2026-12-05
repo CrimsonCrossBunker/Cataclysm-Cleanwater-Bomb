@@ -10,7 +10,6 @@
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
-#include "domains/game/legacy_command_bridge.h"
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
@@ -18,6 +17,7 @@
 #include "magic_enchantment.h"
 #include "map.h"
 #include "safe_reference.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_mutation_log.h"
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
@@ -89,47 +89,58 @@ protocol::CommandResult CombatSystem::execute( const protocol::WorldCommand &cmd
         return protocol::CommandResult::rejected( "actor_mismatch" );
     }
     if( const auto *melee = std::get_if<protocol::MeleeAttackCmd>( &cmd.payload ) ) {
-        return execute_melee( actor, here, domains::game::from_melee_cmd( *melee ), log );
+        return execute_melee( actor, here, *melee, log );
     }
     if( const auto *thr = std::get_if<protocol::ThrowCmd>( &cmd.payload ) ) {
-        return execute_throw( actor, here, domains::game::from_throw_cmd( *thr ), peek, log );
+        return execute_throw( actor, here, *thr, peek, log );
     }
     if( const auto *fire = std::get_if<protocol::FirearmActionCmd>( &cmd.payload ) ) {
-        cata_mp::firearm_state state;
-        const cata_mp::firearm_intent intent = domains::game::from_firearm_cmd( *fire );
+        const sim::session::IMpSessionHooks *hooks =
+            here.world() != nullptr ? here.world()->mp_hooks() : nullptr;
+        if( hooks == nullptr ) {
+            return protocol::CommandResult::rejected( "firearm_rejected" );
+        }
         const int moves_before = actor.get_moves();
-        const cata_mp::firearm_outcome outcome =
-            execute_firearm( actor, here, state, intent, log );
-        if( outcome == cata_mp::firearm_outcome::rejected ) {
+        const tripoint_abs_ms target_abs( fire->target.x, fire->target.y, fire->target.z );
+        const safe_reference<Creature> victim_ref = resolve_victim_ref( here, target_abs );
+        const int outcome = static_cast<int>( hooks->execute_firearm_cmd_stateless( actor, here, *fire ) );
+        if( outcome == 0 ) {
             return protocol::CommandResult::rejected( "firearm_rejected" );
         }
         const std::int64_t spent = moves_before > actor.get_moves()
                                    ? static_cast<std::int64_t>( moves_before - actor.get_moves() )
                                    : 0;
+        if( outcome == 2 ) {
+            record_combat_event( log, actor, victim_ref,
+                                 tripoint_abs_ms( fire->origin.x, fire->origin.y, fire->origin.z ),
+                                 target_abs, spent, "firearm" );
+        }
         return protocol::CommandResult::applied( spent );
     }
     return protocol::CommandResult::rejected( "unsupported_combat_command" );
 }
 
 protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here,
-        const cata_mp::melee_intent &intent, ccb::sim::WorldMutationLog *const log ) const
+        const protocol::MeleeAttackCmd &cmd, ccb::sim::WorldMutationLog *const log ) const
 {
     const character_action_guard lifetime( actor );
     if( !lifetime || actor.is_dead_state() ) {
         return protocol::CommandResult::rejected( "invalid_actor" );
     }
-    if( actor.pos_abs() != intent.origin || !here.inbounds( intent.target ) ||
-        intent.origin == intent.target ||
+    const tripoint_abs_ms origin_abs( cmd.origin.x, cmd.origin.y, cmd.origin.z );
+    const tripoint_abs_ms target_abs( cmd.target.x, cmd.target.y, cmd.target.z );
+    if( actor.pos_abs() != origin_abs || !here.inbounds( target_abs ) ||
+        origin_abs == target_abs ||
         actor.has_flag( json_character_flag( "CANNOT_ATTACK" ) ) ||
         actor.has_effect( efftype_id( "incorporeal" ) ) ) {
         return protocol::CommandResult::rejected( "invalid_melee_target" );
     }
-    const tripoint_bub_ms target = here.get_bub( intent.target );
-    Creature *victim = resolve_victim( here, intent.target );
-    if( intent.action != cata_mp::melee_action::reach && ( !victim || victim->is_dead_state() ) ) {
+    const tripoint_bub_ms target = here.get_bub( target_abs );
+    Creature *victim = resolve_victim( here, target_abs );
+    if( cmd.action != protocol::MeleeActionKind::reach && ( !victim || victim->is_dead_state() ) ) {
         return protocol::CommandResult::rejected( "melee_target_missing" );
     }
-    if( intent.action == cata_mp::melee_action::reach ) {
+    if( cmd.action == protocol::MeleeActionKind::reach ) {
         const item_location weapon = actor.get_wielded_item();
         if( weapon && !actor.used_weapon() && !weapon->is_gun() ) {
             return protocol::CommandResult::rejected( "invalid_reach_weapon" );
@@ -137,11 +148,11 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
         const int reach = weapon ? ccb::domains::items::current_reach_range( *(weapon),  actor ).first : std::max( 1,
                           static_cast<int>( actor.calculate_by_enchantment( 1,
                                             enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
-        if( rl_dist( intent.origin, intent.target ) > reach ||
+        if( rl_dist( origin_abs, target_abs ) > reach ||
             ( victim && !ccb::domains::character::can_reach_attack( actor,  *victim ) ) ) {
             return protocol::CommandResult::rejected( "out_of_reach" );
         }
-    } else if( intent.action == cata_mp::melee_action::strike &&
+    } else if( cmd.action == protocol::MeleeActionKind::strike &&
                !actor.is_adjacent( victim, false ) &&
                !here.on_matching_stairs( actor.pos_bub( here ), target ) ) {
         return protocol::CommandResult::rejected( "not_adjacent" );
@@ -153,10 +164,10 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
     const safe_reference<Creature> victim_ref =
         victim ? victim->get_safe_reference() : safe_reference<Creature>();
     const int before = actor.get_moves();
-    if( intent.action == cata_mp::melee_action::reach ) {
-        ccb::domains::character::reach_attack( actor,  target, -1, intent.allow_collateral );
-    } else if( intent.action == cata_mp::melee_action::technique ) {
-        ccb::domains::character::use_active_technique( actor,  *victim, intent.technique );
+    if( cmd.action == protocol::MeleeActionKind::reach ) {
+        ccb::domains::character::reach_attack( actor,  target, -1, cmd.allow_collateral );
+    } else if( cmd.action == protocol::MeleeActionKind::technique ) {
+        ccb::domains::character::use_active_technique( actor,  *victim, matec_id( cmd.technique ) );
     } else {
         actor.melee_attack( *victim, true );
     }
@@ -169,23 +180,32 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
     if( spent > 0 && victim_ref ) {
         victim_ref->on_attacked( actor );
     }
-    record_combat_event( log, actor, victim_ref, intent.origin, intent.target, spent, "melee" );
+    record_combat_event( log, actor, victim_ref, origin_abs, target_abs, spent, "melee" );
     return protocol::CommandResult::applied( spent );
 }
 
 protocol::CommandResult CombatSystem::execute_throw( Character &actor, map &here,
-        const cata_mp::throw_intent &intent, const cata_mp::peek_authorization *const peek,
+        const protocol::ThrowCmd &cmd, const cata_mp::peek_authorization *const peek,
         ccb::sim::WorldMutationLog *const log ) const
 {
     const character_action_guard lifetime( actor );
     if( !lifetime ) {
         return protocol::CommandResult::rejected( "invalid_actor" );
     }
+    const sim::session::IMpSessionHooks *hooks =
+        here.world() != nullptr ? here.world()->mp_hooks() : nullptr;
+    if( hooks == nullptr ) {
+        return protocol::CommandResult::rejected( "throw_failed" );
+    }
     const int before = actor.get_moves();
-    const safe_reference<Creature> victim_ref = intent.target
-            ? resolve_victim_ref( here, *intent.target )
+    const tripoint_abs_ms origin_abs( cmd.origin.x, cmd.origin.y, cmd.origin.z );
+    const std::optional<tripoint_abs_ms> target_abs =
+        cmd.target ? std::make_optional( tripoint_abs_ms( cmd.target->x, cmd.target->y, cmd.target->z ) )
+                   : std::nullopt;
+    const safe_reference<Creature> victim_ref = target_abs
+            ? resolve_victim_ref( here, *target_abs )
             : safe_reference<Creature>();
-    if( !cata_mp::execute_throw_intent( actor, here, intent, peek ) ) {
+    if( !hooks->execute_throw_cmd( actor, here, cmd, peek ) ) {
         return protocol::CommandResult::rejected( "throw_failed" );
     }
     if( !lifetime ) {
@@ -194,28 +214,31 @@ protocol::CommandResult CombatSystem::execute_throw( Character &actor, map &here
     const std::int64_t spent = actor.get_moves() < before
                                ? static_cast<std::int64_t>( before - actor.get_moves() )
                                : 0;
-    record_combat_event( log, actor, victim_ref, intent.origin,
-                         intent.target.value_or( intent.origin ), spent, "throw" );
+    record_combat_event( log, actor, victim_ref, origin_abs,
+                         target_abs.value_or( origin_abs ), spent, "throw" );
     return protocol::CommandResult::applied( spent );
 }
 
 cata_mp::firearm_outcome CombatSystem::execute_firearm( Character &actor, map &here,
-        cata_mp::firearm_state &state, const cata_mp::firearm_intent &intent,
+        cata_mp::firearm_state &state, const protocol::FirearmActionCmd &cmd,
         ccb::sim::WorldMutationLog *const log ) const
 {
     const character_action_guard lifetime( actor );
-    if( !lifetime ) {
-        return cata_mp::firearm_outcome::rejected;
+    const sim::session::IMpSessionHooks *hooks =
+        here.world() != nullptr ? here.world()->mp_hooks() : nullptr;
+    if( !lifetime || hooks == nullptr ) {
+        return static_cast<cata_mp::firearm_outcome>( 0 );
     }
     const int before = actor.get_moves();
-    const safe_reference<Creature> victim_ref = resolve_victim_ref( here, intent.target );
-    const cata_mp::firearm_outcome outcome =
-        cata_mp::execute_firearm_intent( actor, here, state, intent );
-    if( lifetime && outcome == cata_mp::firearm_outcome::finished ) {
+    const tripoint_abs_ms origin_abs( cmd.origin.x, cmd.origin.y, cmd.origin.z );
+    const tripoint_abs_ms target_abs( cmd.target.x, cmd.target.y, cmd.target.z );
+    const safe_reference<Creature> victim_ref = resolve_victim_ref( here, target_abs );
+    const cata_mp::firearm_outcome outcome = hooks->execute_firearm_cmd( actor, here, state, cmd );
+    if( lifetime && static_cast<int>( outcome ) == 2 ) {
         const std::int64_t spent = actor.get_moves() < before
                                    ? static_cast<std::int64_t>( before - actor.get_moves() )
                                    : 0;
-        record_combat_event( log, actor, victim_ref, intent.origin, intent.target, spent, "firearm" );
+        record_combat_event( log, actor, victim_ref, origin_abs, target_abs, spent, "firearm" );
     }
     return outcome;
 }

@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -137,6 +135,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -166,16 +165,18 @@ namespace ccb::internal::iexamine_split
 void submit_terrain_examine( Character &who, map &here,
                              const terrain_examine_selection &choice )
 {
-    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_terrain_examine( *who.world(), choice ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() &&
+           who.world()->mp_hooks() != nullptr ) ||
+        !who.world()->mp_hooks()->client_terrain_examine( *who.world(), choice ) ) {
         execute_terrain_examine( who, here, choice );
     }
 }
 
 void submit_safe_interaction( Character &who, map &here, const safe_interaction &choice )
 {
-    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_safe_interaction( *who.world(), choice ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() &&
+           who.world()->mp_hooks() != nullptr ) ||
+        !who.world()->mp_hooks()->client_safe_interaction( *who.world(), choice ) ) {
         execute_safe_interaction( who, here, choice, activity_execution::local );
     }
 }
@@ -183,7 +184,8 @@ void submit_safe_interaction( Character &who, map &here, const safe_interaction 
 void submit_farming_choice( Character &who, const farming_command &command )
 {
     if( who.world() != nullptr && &who == &who.world()->player() &&
-        cata_mp::client_farming_command( *who.world(), command ) ) {
+        who.world()->mp_hooks() != nullptr &&
+        who.world()->mp_hooks()->client_farming_command( *who.world(), command ) ) {
         return;
     }
     execute_farming_command( who, command );
@@ -236,8 +238,9 @@ void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firest
 void submit_smoking_rack_choice( Character &who, map &here,
                                  const smoking_rack::command &command )
 {
-    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_smoking_rack_command( *who.world(), command ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() &&
+           who.world()->mp_hooks() != nullptr ) ||
+        !who.world()->mp_hooks()->client_smoking_rack_command( *who.world(), command ) ) {
         smoking_rack::execute( who, here, command );
     }
 }
@@ -312,10 +315,13 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
             if( can_use.success() ) {
                 std::string method = "firestarter";
                 if( you.world() != nullptr && &you == &you.world()->player() &&
-                    you.world()->multiplayer_session() != nullptr &&
-                    cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
-                    cata_mp::client_activate_item( *you.world(), locate_cutting_tool( you, *it ),
-                                                   method, observed.position );
+                    you.world()->mp_hooks() != nullptr &&
+                    you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
+                    you.world()->mp_hooks()->client_activate_item(
+                        *you.world(), locate_cutting_tool( you, *it ), method,
+                        ccb::protocol::world_coord{ observed.position.x(), observed.position.y(),
+                                                    observed.position.z() },
+                        nullptr );
                     return;
                 }
                 you.invoke_item( it, method, examp, you.get_moves() );
@@ -327,8 +333,9 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
     } else if( st == firestarter_actor::start_type::KILN ) {
         const auto command = charcoal_kiln::capture( you, here, examp,
             charcoal_kiln::operation::fire_bionic );
-        if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-            !cata_mp::client_kiln_command( *you.world(), command ) ) {
+        if( !( you.world() != nullptr && &you == &you.world()->player() &&
+               you.world()->mp_hooks() != nullptr ) ||
+            !you.world()->mp_hooks()->client_kiln_command( *you.world(), command ) ) {
             charcoal_kiln::execute( you, here, command );
         }
     } else {

@@ -2,7 +2,6 @@
 
 #include "achievement.h"
 #include "avatar.h"
-#include "character.h"
 #include "clzones.h"
 #include "computer.h"
 #include "creature.h"

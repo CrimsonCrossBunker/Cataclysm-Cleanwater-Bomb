@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 
 #include <algorithm>
@@ -77,15 +76,13 @@
 #include "mongroup.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "north_america.h"
 #include "npctrade.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
@@ -132,13 +129,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static const dimension_id dimension_world_default( "default" );
 static const efftype_id effect_pet( "pet" );
@@ -152,22 +143,19 @@ tripoint_abs_omt find_starting_omt(
     avatar &u, const start_location &start_loc, overmapbuffer &omb, mapbuffer &mb,
     std::unordered_map<std::string, std::string> &associated_parameters )
 {
-#ifdef MP_ENABLED
-    tripoint_abs_omt omtstart =
-        ( u.world() != nullptr && cata_mp::is_client_mode( *u.world()->multiplayer_session() ) )
-        ? cata_mp::mp_client_spawn_omt( *u.world()->multiplayer_session() )
-        : tripoint_abs_omt::invalid;
-#else
     tripoint_abs_omt omtstart = tripoint_abs_omt::invalid;
-#endif
+    if( u.world() != nullptr && u.world()->mp_hooks() != nullptr &&
+        u.world()->mp_hooks()->is_client_mode( *u.world() ) ) {
+        const ccb::protocol::world_coord wc =
+            u.world()->mp_hooks()->mp_client_spawn_omt( *u.world() );
+        omtstart = tripoint_abs_omt( wc.x, wc.y, wc.z );
+    }
     const bool select_starting_city = options_manager::get_option<bool>(
                                           u.world() != nullptr ? u.world()->options() : nullptr, "SELECT_STARTING_CITY" );
     do {
-#ifdef MP_ENABLED
         if( !omtstart.is_invalid() ) {
             break;
         }
-#endif
         if( select_starting_city && !north_america::active( u.world() ) && !city::get_all().empty() ) {
             if( !u.identity().starting_city.has_value() ) {
                 u.identity().starting_city = random_entry( u.world(),  city::get_all() );
@@ -478,9 +466,9 @@ bool game::start_game()
     if( north_america::offer_starting_city( &runtime() ) ) {
         sim_world().north_america_world = true;
     }
-#ifdef MP_ENABLED
-    cata_mp::mp_client_prepare_spawn( runtime() );
-#endif
+    if( runtime().mp_hooks() != nullptr ) {
+        runtime().mp_hooks()->mp_client_prepare_spawn( runtime() );
+    }
     ccb::domains::character::setID( sim_world().u,  assign_npc_id() ); // should be as soon as possible, but *after* load_master
     // A template can carry a previous world's profile. Starting a new game
     // creates a new local player even when its character was imported.

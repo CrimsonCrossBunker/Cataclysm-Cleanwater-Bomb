@@ -1,7 +1,6 @@
 #include "activity_actor.h"
 #include <item_insert.h>
 #include <item_source.h>
-#include <mp_firearm.h>
 #include <algorithm>
 #include <iterator>
 #include <stdexcept>
@@ -34,13 +33,9 @@
 #include "magic.h"
 #include "mapdata.h"
 #include "martialarts.h"
-#include "mp_client_conn.h"
-#include "mp_actor_binding.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "omdata.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "pickup.h"
 #include "player_activity.h"
@@ -60,6 +55,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
@@ -161,8 +157,8 @@ bool insert_item_activity_actor::prepare_owned_turn( Character &who )
 
 void insert_item_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only && who.world() != nullptr ) {
-        cata_mp::client_step_inventory_activity( *who.world() );
+    if( view_only && who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+        who.world()->mp_hooks()->client_step_inventory_activity( *who.world() );
     }
 }
 
@@ -440,8 +436,8 @@ void insert_item_activity_actor::finish( player_activity &act, Character &who )
 void insert_item_activity_actor::canceled( player_activity &/*act*/, Character &who )
 {
     if( view_only ) {
-        if( who.world() != nullptr ) {
-            cata_mp::client_cancel_inventory_activity( *who.world() );
+        if( who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+            who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
         }
         return;
     }

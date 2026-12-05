@@ -11,7 +11,6 @@
 #include <sstream>
 #include <string>
 #include <system_error>
-#include <thread>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -251,29 +250,20 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
                 const std::filesystem::path min_mmr_temp_zzip_path = ( PATH_INFO::world_base_save_path( rt ) /
                         min_mmr_save_rel +
                         ".temp" ).get_unrelative_path();
+                bool copied = false;
                 {
                     std::optional<zzip> min_mmr_temp_zzip = zzip::load( min_mmr_temp_zzip_path, mmr_dict );
-                    if( !min_mmr_temp_zzip ||
-                        !mmr_stack->copy_files_to( trimmed_mmr_entries, *min_mmr_temp_zzip ) ) {
-                        ccb::sim::prompts::notify_gameplay_popup(
-                            "debug_menu::write_min_archive", _( "Failed to create minimized archive" ) );
-                        return;
-                    }
+                    copied = min_mmr_temp_zzip &&
+                             mmr_stack->copy_files_to( trimmed_mmr_entries, *min_mmr_temp_zzip );
                 }
-                if( !tgz.add_file( min_mmr_temp_zzip_path, save_root.filename() / min_mmr_save_rel ) ) {
+                if( !copied ||
+                    !tgz.add_file( min_mmr_temp_zzip_path, save_root.filename() / min_mmr_save_rel ) ) {
                     ccb::sim::prompts::notify_gameplay_popup(
                         "debug_menu::write_min_archive", _( "Failed to create minimized archive" ) );
                     return;
                 }
-                size_t attempts = 0;
-                do {
-                    std::error_code ec;
-                    std::filesystem::remove( min_mmr_temp_zzip_path, ec );
-                    if( !ec ) {
-                        break;
-                    }
-                    std::this_thread::sleep_for( std::chrono::milliseconds( 200 ) );
-                } while( ++attempts < 3 );
+                std::error_code ec;
+                std::filesystem::remove( min_mmr_temp_zzip_path, ec );
             }
         }
     }

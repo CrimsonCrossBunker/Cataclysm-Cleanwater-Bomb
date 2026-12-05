@@ -39,7 +39,6 @@
 #include "item_unload.h"
 #include "itype.h"
 #include "memory_fast.h"
-#include "mp_equipment.h"
 #include "npctalk.h"
 #include "pickup.h"
 #include "point.h"

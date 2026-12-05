@@ -25,7 +25,6 @@
 #include "line.h"
 #include "magic.h"
 #include "monster.h"
-#include "mp_gamestate.h"
 #include "mtype.h"
 #include "overmap.h"
 #include "pickup.h"

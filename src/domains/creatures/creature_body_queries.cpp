@@ -17,7 +17,7 @@
 #include "flat_set.h"
 #include "localized_comparator.h"
 #include "messages.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "rng.h"
 #include "translation.h"
 #include "type_id.h"

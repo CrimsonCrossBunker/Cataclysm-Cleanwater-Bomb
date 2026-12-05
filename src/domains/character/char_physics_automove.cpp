@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include <activity_tracker.h>
 #include "sim/session/viewport_presentation_port.h"
 #include <body_part_set.h>
@@ -107,17 +106,13 @@
 #include "messages.h"
 #include "monster.h"
 #include "morale.h"
-#ifdef MP_ENABLED
-    #include "mp_client_conn.h"
-    #include "mp_gamestate.h"
-    #include "mp_inventory_activity.h"
-#endif
+#include "sim/world/world_session_hooks.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
@@ -242,11 +237,10 @@ void Character::gravity_check()
     if( has_flag( json_flag_PHASE_MOVEMENT ) ) {
         return; // debug trait immunity to gravity, walls etc
     }
-#ifdef MP_ENABLED
-    if( cata_mp::client_suppress_self_gravity( *this ) ) {
+    if( world() != nullptr && world()->mp_hooks() != nullptr &&
+        world()->mp_hooks()->client_suppress_self_gravity( *this ) ) {
         return; // host-authoritative: client avatar never self-falls
     }
-#endif
     map &here = active_map();
     if( ccb::domains::maps::is_open_air( here,  pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
         ccb::domains::maps::try_fall( here,  pos_bub(), this ) ) {
@@ -259,11 +253,10 @@ void Character::gravity_check( map *here )
     if( has_flag( json_flag_PHASE_MOVEMENT ) ) {
         return; // debug trait immunity to gravity, walls etc
     }
-#ifdef MP_ENABLED
-    if( cata_mp::client_suppress_self_gravity( *this ) ) {
+    if( world() != nullptr && world()->mp_hooks() != nullptr &&
+        world()->mp_hooks()->client_suppress_self_gravity( *this ) ) {
         return; // host-authoritative: client avatar never self-falls
     }
-#endif
     const tripoint_bub_ms pos = pos_bub( *here );
     if( ccb::domains::maps::is_open_air( *(here),  pos ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
         ccb::domains::maps::try_fall( *(here),  pos, this ) ) {

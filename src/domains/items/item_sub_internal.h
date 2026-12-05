@@ -91,7 +91,7 @@
 #include "mtype.h"
 #include "npc.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "path_info.h"
 #include "pimpl.h"
 #include "pocket_type.h"

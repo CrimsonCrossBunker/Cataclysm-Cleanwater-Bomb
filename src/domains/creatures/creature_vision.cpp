@@ -32,7 +32,7 @@
 #include "mdarray.h"
 #include "monster.h"
 #include "mtype.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "player_control.h"
 #include "point.h"
 #include "translation.h"

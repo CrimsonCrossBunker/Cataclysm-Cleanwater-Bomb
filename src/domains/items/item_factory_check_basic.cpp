@@ -56,7 +56,7 @@
 #include "material.h"
 #include "math_parser_diag_value.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pocket_type.h"
 #include "proficiency.h"
 #include "recipe.h"

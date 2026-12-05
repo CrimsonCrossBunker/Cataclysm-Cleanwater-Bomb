@@ -23,9 +23,7 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
+#include "npc.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
@@ -39,9 +37,9 @@
 #include "translations.h"
 #include "weather.h"
 #include "character_martial_arts.h"
-#include "mp_actor_binding.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
@@ -71,6 +69,12 @@ map &target_map( const Creature &who )
         throw std::logic_error( "Activity character has no bound WorldRuntime" );
     }
     return who.world()->current_map();
+}
+
+bool is_player_proxy_npc( const npc &n )
+{
+    const auto *tag = n.maybe_get_value( "mp_proxy" );
+    return tag && tag->is_str() && tag->str() == "1";
 }
 } // namespace
 
@@ -744,7 +748,7 @@ std::vector<npc *> wait_followers_activity_actor::get_absent_followers( Characte
     }
     return you.world()->creatures()->get_npcs_if( [&you]( const npc & n ) -> bool {
         const npc_attitude att = n.get_attitude();
-        return &n != &you && !cata_mp::is_player_proxy( n ) &&
+        return &n != &you && !is_player_proxy_npc( n ) &&
         ( att == NPCATT_FOLLOW || att == NPCATT_ACTIVITY ) &&
         rl_dist( n.pos_bub(), you.pos_bub() ) > n.follow_distance();
     } );

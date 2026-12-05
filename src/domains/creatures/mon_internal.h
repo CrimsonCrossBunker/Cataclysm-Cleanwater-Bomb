@@ -98,7 +98,7 @@
 #include "north_america.h"
 #include "npc.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
 #include "pet_slot.h"

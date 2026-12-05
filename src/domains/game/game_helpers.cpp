@@ -52,9 +52,7 @@
 #include "mission.h"
 #include "mod_manager.h"
 #include "monster.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "path_info.h"
 #include "pathfinding.h"
 #include "player_activity.h"
@@ -81,10 +79,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
 #endif
 

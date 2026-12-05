@@ -1,4 +1,5 @@
 #include "item.h" // IWYU pragma: associated
+#include "cata_utility.h"
 #include "domains/items/item_sub_internal.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -6,6 +7,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/systems/output_text.h"
 #include "lua_platform_runtime.h"
 #include "mod_manager.h"
 #include "talker.h"
@@ -547,4 +549,120 @@ iteminfo weight_to_info( const std::string &type, const std::string &left,
     f |= iteminfo::is_decimal;
     return iteminfo( type, left, string_format( "<num> %s", weight_units() ), f,
                      converted_weight );
+}
+
+static std::string format_table( std::string_view s )
+{
+    std::string table;
+
+    std::vector<std::string> rows = string_split( s, '\n' );
+
+    if( rows.empty() ) {
+        return table;
+    }
+
+    std::vector<std::string> header = string_split( rows[0], ';' );
+    table += header[0] + ":";
+    for( size_t col = 1; col < header.size(); col++ ) {
+        table += ( col == 1 ? " " : ", " ) + header[col];
+    }
+    if( rows.size() > 1 ) {
+        table += '\n';
+    }
+
+    for( size_t row = 1; row < rows.size(); row++ ) {
+        if( rows[row].empty() ) {
+            continue;
+        }
+        std::vector<std::string> cols = string_split( rows[row], ';' );
+        table += "  " + cols[0] + ":";
+        for( size_t i = 1; i < cols.size(); i++ ) {
+            table += ( i == 1 ? " " : ", " ) + cols[i];
+        }
+        if( row + 1 < rows.size() && !rows[row + 1].empty() ) {
+            table += '\n';
+        }
+    }
+
+    return table;
+}
+
+std::string format_item_info( const std::vector<iteminfo> &vItemDisplay,
+                              const std::vector<iteminfo> &vItemCompare )
+{
+    std::string buffer;
+    bool bIsNewLine = true;
+
+    for( const iteminfo &i : vItemDisplay ) {
+        if( i.isTable ) {
+            buffer += format_table( i.sName );
+        } else if( i.sType == "DESCRIPTION" ) {
+            // Always start a new line for sType == "DESCRIPTION"
+            if( !bIsNewLine ) {
+                buffer += "\n";
+            }
+            if( i.bDrawName ) {
+                buffer += i.sName;
+            }
+        } else {
+            if( i.bDrawName ) {
+                buffer += i.sName;
+            }
+
+            std::string sFmt = i.sFmt;
+            std::string sPost;
+
+            //A bit tricky, find %d and split the string
+            size_t pos = sFmt.find( "<num>" );
+            if( pos != std::string::npos ) {
+                buffer += sFmt.substr( 0, pos );
+                sPost = sFmt.substr( pos + 5 );
+            } else {
+                buffer += sFmt;
+            }
+
+            if( i.sValue != "-999" ) {
+                nc_color thisColor = c_yellow;
+                for( const iteminfo &k : vItemCompare ) {
+                    if( k.sValue != "-999" ) {
+                        if( i.sName == k.sName && i.sType == k.sType ) {
+                            double iVal = i.dValue;
+                            double kVal = k.dValue;
+                            if( i.sFmt != k.sFmt ) {
+                                // Different units, compare unit adjusted vals
+                                iVal = i.dUnitAdjustedVal;
+                                kVal = k.dUnitAdjustedVal;
+                            }
+                            if( iVal > kVal - .01 &&
+                                iVal < kVal + .01 ) {
+                                thisColor = c_light_gray;
+                            } else if( iVal > kVal ) {
+                                if( i.bLowerIsBetter ) {
+                                    thisColor = c_light_red;
+                                } else {
+                                    thisColor = c_light_green;
+                                }
+                            } else if( iVal < kVal ) {
+                                if( i.bLowerIsBetter ) {
+                                    thisColor = c_light_green;
+                                } else {
+                                    thisColor = c_light_red;
+                                }
+                            }
+                            break;
+                        }
+                    }
+                }
+                buffer += colorize( i.sValue, thisColor );
+            }
+            buffer += sPost;
+        }
+
+        // Set bIsNewLine in case the next line should always start in a new line
+        if( ( bIsNewLine = i.bNewLine ) ) {
+            buffer += "\n";
+        }
+    }
+
+    return buffer;
 }

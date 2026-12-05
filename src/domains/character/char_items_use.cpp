@@ -108,15 +108,13 @@
 #include "messages.h"
 #include "monster.h"
 #include "morale.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
+#include "sim/world/world_session_hooks.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
@@ -572,12 +570,12 @@ void ccb::domains::character::use_wielded( Character &char_self )
         }
     }
     if( ccb::sim::WorldRuntime *const wr = char_self.world();
-        wr != nullptr && wr->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr != nullptr && wr->mp_hooks() != nullptr &&
+        wr->mp_hooks()->is_client_mode( *wr ) &&
         wr->primary_character() == &char_self ) {
         item_location source = char_self.get_wielded_item();
         std::string method;
-        if( source && cata_mp::client_activate_item( *wr, source, method ) ) {
+        if( source && wr->mp_hooks()->client_activate_item( *wr, source, method, std::nullopt, nullptr ) ) {
             return;
         }
         char_self.use( source, -1, method );
@@ -689,8 +687,8 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
 
             if( is_u ) {
                 const ccb::sim::WorldRuntime *const wr = world();
-                const bool client_mode = wr != nullptr && wr->multiplayer_session() != nullptr &&
-                                         cata_mp::is_client_mode( *wr->multiplayer_session() );
+                const bool client_mode = wr != nullptr && wr->mp_hooks() != nullptr &&
+                                         wr->mp_hooks()->is_client_mode( *wr );
                 if( !client_mode && !ccb::domains::character::will_eat( *this, used, true ).success() ) {
                     set_moves( pre_obtain_moves );
                     return;

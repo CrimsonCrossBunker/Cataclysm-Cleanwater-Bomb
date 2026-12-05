@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -134,6 +132,7 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -243,8 +242,9 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
     }
     mill::command choice = mill::inspect( who, here, tile );
     const auto dispatch = [&]() {
-        if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-            !cata_mp::client_mill_command( *who.world(), choice ) ) {
+        if( !( who.world() != nullptr && &who == &who.world()->player() &&
+               who.world()->mp_hooks() != nullptr ) ||
+            !who.world()->mp_hooks()->client_mill_command( *who.world(), choice ) ) {
             mill::execute( who, here, choice );
         }
     };
@@ -502,8 +502,8 @@ void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
     using smoking_rack::operation;
     const bool remote = you.world() != nullptr && &you == &you.world()->player() &&
-                        you.world()->multiplayer_session() != nullptr &&
-                        cata_mp::is_client_mode( *you.world()->multiplayer_session() );
+                        you.world()->mp_hooks() != nullptr &&
+                        you.world()->mp_hooks()->is_client_mode( *you.world() );
     if( smoking_rack::needs_recovery( here, examp ) ) {
         if( remote ) {
             submit_smoking_rack_choice( you, here, smoking_rack::capture( you, here, examp,

@@ -25,7 +25,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/combat/combat_internal.h"
-#include "domains/multiplayer/mp_internal.h"
+#include "session/multiplayer/mp_internal.h"
 #include "end_screen.h"
 #include "faction.h"
 #include "game.h"

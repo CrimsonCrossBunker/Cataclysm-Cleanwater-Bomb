@@ -1,4 +1,4 @@
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
 
@@ -18,9 +18,6 @@
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
 #include "player_activity.h"
 #include "player_control.h"
 #include "rng.h"
@@ -35,6 +32,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -191,16 +189,16 @@ void build_construction_activity_actor::start( player_activity &, Character &who
 
 void build_construction_activity_actor::canceled( player_activity &, Character &you )
 {
-    if( view_only && you.world() != nullptr ) {
-        cata_mp::client_cancel_inventory_activity( *you.world() );
+    if( view_only && you.world() != nullptr && you.world()->mp_hooks() != nullptr ) {
+        you.world()->mp_hooks()->client_cancel_inventory_activity( *you.world() );
     }
 }
 
 void build_construction_activity_actor::do_turn( player_activity &act, Character &you )
 {
     if( view_only ) {
-        if( you.world() != nullptr ) {
-            cata_mp::client_step_inventory_activity( *you.world() );
+        if( you.world() != nullptr && you.world()->mp_hooks() != nullptr ) {
+            you.world()->mp_hooks()->client_step_inventory_activity( *you.world() );
         }
         return;
     }

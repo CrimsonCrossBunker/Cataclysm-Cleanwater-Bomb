@@ -25,7 +25,7 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "omdata.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "player_activity.h"
 #include "player_control.h"

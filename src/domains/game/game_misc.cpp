@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "sim/prompts/session_prompt_port.h"
 
@@ -60,13 +59,11 @@
 #include "messages.h"
 #include "mission.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "pathfinding.h"
@@ -103,13 +100,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/prompts/gameplay_bridge_port.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static int veh_lumi( vehicle &veh )
 {
@@ -279,7 +270,7 @@ void game::vehicle_turning_assist()
                                   _( "You must be driving to choose a turning control point." ) );
         return;
     }
-    if( cata_mp::is_client_mode( *runtime().multiplayer_session() ) ) {
+    if( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) {
         ccb::sim::messages::push( here.world(),  m_info,
                                   _( "Turning control points are not yet supported on multiplayer clients." ) );
         return;
@@ -340,14 +331,15 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
     if( !options_manager::get_option<bool>( runtime().options(),  "VEHICLE_DIR_INDICATOR" ) ) {
         return std::nullopt;
     }
-#ifdef MP_ENABLED
-    const cata_mp::world_session &session = *runtime().multiplayer_session();
-    if( cata_mp::is_client_mode( session ) && cata_mp::client_ctrl_veh( session ) ) {
+    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    if( hooks != nullptr && hooks->is_client_mode( runtime() ) &&
+        hooks->client_ctrl_veh( runtime() ) ) {
         vehicle *veh = nullptr;
         if( const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() ) ) {
             veh = &vp->vehicle();
         } else {
-            const tripoint_abs_ms vabs = cata_mp::client_ctrl_veh_abs( session );
+            const ccb::protocol::world_coord vwc = hooks->client_ctrl_veh_abs( runtime() );
+            const tripoint_abs_ms vabs( vwc.x, vwc.y, vwc.z );
             if( here.inbounds( vabs ) ) {
                 if( const optional_vpart_position cvp = here.veh_at( here.get_bub( vabs ) ) ) {
                     veh = &cvp->vehicle();
@@ -362,7 +354,6 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
         return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
                                 sim_world().u.posz() );
     }
-#endif
     const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() );
     if( !vp ) {
         return std::nullopt;

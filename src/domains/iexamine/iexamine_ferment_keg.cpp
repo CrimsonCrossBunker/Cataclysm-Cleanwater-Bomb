@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -135,6 +133,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -152,8 +151,9 @@ map &target_map( const Character &who )
 
 void submit_vessel_command( Character &who, map &here, const fermentation_vessel::command &command )
 {
-    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_fermentation_command( *who.world(), command ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() &&
+           who.world()->mp_hooks() != nullptr ) ||
+        !who.world()->mp_hooks()->client_fermentation_command( *who.world(), command ) ) {
         fermentation_vessel::execute( who, here, command );
     }
 }
@@ -460,8 +460,9 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
     };
     const auto submit = [&]() {
         if( still_there() &&
-            ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-              !cata_mp::client_keg_command( *you.world(), choice ) ) ) {
+            ( !( you.world() != nullptr && &you == &you.world()->player() &&
+                 you.world()->mp_hooks() != nullptr ) ||
+              !you.world()->mp_hooks()->client_keg_command( *you.world(), choice ) ) ) {
             ::keg::execute( you, here, choice, false );
         }
     };
@@ -547,8 +548,8 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
                 break;
             }
             if( you.world() != nullptr && &you == &you.world()->player() &&
-                you.world()->multiplayer_session() != nullptr &&
-                cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
+                you.world()->mp_hooks() != nullptr &&
+                you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
                 const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
                 if( !ccb::domains::character::will_eat( you, *batch, true ).success() ) {
                     break;

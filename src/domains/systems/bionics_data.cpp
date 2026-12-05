@@ -34,7 +34,6 @@
 #include "bionic_water_activity.h"
 #include "bionic_world_effects.h"
 #include "character_action_guard.h"
-#include "mp_inventory_activity.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"

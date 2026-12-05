@@ -1,16 +1,25 @@
 #include "npc_internal.h"
-#include "mp_actor_binding.h"
-#include "mp_world_session.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "cata_assert.h"
 #include "creature_tracker.h"
 #include "player_control.h"
+#include "player_identity.h"
 #include "messages.h"
 #include "rng.h"
+
+namespace
+{
+bool is_player_proxy_npc( const npc &actor )
+{
+    const auto *tag = actor.maybe_get_value( "mp_proxy" );
+    return tag && tag->is_str() && tag->str() == "1";
+}
+} // namespace
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -23,7 +32,7 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 {
     if( ( world() != nullptr && world()->controls() != nullptr ?
           world()->controls()->controlled( *this ) : has_native_player_control() ) ||
-        cata_mp::is_player_proxy( *this ) ) {
+        is_player_proxy_npc( *this ) ) {
         return;
     }
 
@@ -117,7 +126,10 @@ void npc::add_msg_if_player( const std::string &msg ) const
 
 void npc::add_msg_if_player( const game_message_params &params, const std::string &msg ) const
 {
-    cata_mp::queue_player_feedback( *this, params, msg );
+    if( world() != nullptr && world()->mp_hooks() != nullptr ) {
+        world()->mp_hooks()->queue_player_feedback_msg(
+            *this, static_cast<int>( params.type ), msg );
+    }
 }
 
 void npc::add_msg_if_npc( const std::string &msg ) const
@@ -140,14 +152,22 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
                                  const std::string &player_msg,
                                  const std::string &npc_msg ) const
 {
-    const auto owner = cata_mp::queue_player_feedback( *this, params, player_msg );
     ccb::sim::WorldRuntime *const rt = world();
+    const std::optional<std::string> owner =
+        ( rt != nullptr && rt->mp_hooks() != nullptr )
+        ? rt->mp_hooks()->queue_player_feedback_msg(
+            *this, static_cast<int>( params.type ), player_msg )
+        : std::nullopt;
     if( rt != nullptr && rt->active_map_context() != nullptr && rt->player_view() != nullptr &&
         rt->player_view()->sees( rt->current_map(), *this ) ) {
-        ccb::sim::messages::observer( rt, params, replace_with_npc_name( npc_msg ), owner );
+        std::optional<player_id> owner_id;
+        if( owner ) {
+            owner_id = player_id( *owner );
+        }
+        ccb::sim::messages::observer( rt, params, replace_with_npc_name( npc_msg ), owner_id );
     }
-    if( rt != nullptr && rt->multiplayer_session() != nullptr &&
-        !rt->multiplayer_session()->remote_players.empty() && !npc_msg.empty() ) {
+    if( rt != nullptr && rt->mp_hooks() != nullptr &&
+        rt->mp_hooks()->has_remote_players( *rt ) && !npc_msg.empty() ) {
         ccb::sim::MessageSpec spec;
         spec.subject = ccb::protocol::entity_ref::from_character( getID().get_value() );
         const tripoint_abs_ms abs_pos = pos_abs();
@@ -180,7 +200,7 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
             spec.third_person_template.replace( pos, 9, "{subject}" );
             pos += 9;
         }
-        cata_mp::broadcast_observer_message( *rt, spec, get_name(), {}, owner );
+        rt->mp_hooks()->broadcast_observer_message_excl( *rt, spec, get_name(), {}, owner );
     }
 }
 
@@ -193,7 +213,9 @@ void npc::add_msg_player_or_say( const std::string &player_msg,
 void npc::add_msg_player_or_say( const game_message_params &params,
                                  const std::string &player_msg, const std::string &npc_speech ) const
 {
-    if( !cata_mp::queue_player_feedback( *this, params, player_msg ) ) {
+    if( world() == nullptr || world()->mp_hooks() == nullptr ||
+        !world()->mp_hooks()->queue_player_feedback_msg(
+            *this, static_cast<int>( params.type ), player_msg ) ) {
         say( npc_speech );
     }
 }
@@ -213,7 +235,7 @@ void npc::process_turn()
                                    has_native_player_control();
     Character::process_turn();
 
-    if( player_controlled || cata_mp::is_player_proxy( *this ) ) {
+    if( player_controlled || is_player_proxy_npc( *this ) ) {
         // The native NPC representation does not grant a controlled player
         // or view proxy free stamina or autonomous follower-opinion updates.
         return;

@@ -1,9 +1,9 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -62,6 +62,7 @@
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_selector.h"
+#include "map_simulation_regions.h"
 #include "map_viewpoint.h"
 #include "mapbuffer.h"
 #include "messages.h"
@@ -70,9 +71,7 @@
 #include "mongroup.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
@@ -117,13 +116,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 bool game::travel_to_dimension( dimension_id dimension_destination,
                                 const std::vector<npc *> &npc_travellers,
@@ -131,11 +124,11 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
                                 const std::optional<tripoint_bub_ms> item_travellers_location,
                                 vehicle *veh )
 {
-    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
+    if( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) {
         return false;
     }
-    if( cata_mp::is_hosting( multiplayer_session() ) &&
-        !multiplayer_session().remote_players.empty() ) {
+    if( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_hosting( runtime() ) &&
+        runtime().mp_hooks()->has_remote_players( runtime() ) ) {
         ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),  m_info,
                                   _( "Close the co-op room before travelling to another dimension." ) );
         return false;
@@ -484,18 +477,19 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     }
 
     // this handles loading/unloading submaps that have scrolled on or off the viewport
-    // NOLINTNEXTLINE(cata-use-named-point-constants)
-    inclusive_rectangle<point_rel_sm> size_1( {-1, -1}, { 1, 1 } );
-    const cata_mp::world_session &session = multiplayer_session();
-    std::optional<map_simulation_regions> regions;
-    if( session.has_regions() && here.is_reality_bubble() ) {
-        regions.emplace( session.simulation_regions( here ) );
-    }
-    point_rel_sm remaining_shift = shift;
-    while( remaining_shift != point_rel_sm::zero ) {
-        point_rel_sm this_shift = clamp( remaining_shift, size_1 );
-        here.shift( this_shift, regions ? &*regions : nullptr );
-        remaining_shift -= this_shift;
+    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() ) && here.is_reality_bubble();
+    if( hooks != nullptr ) {
+        hooks->shift_map_with_regions( runtime(), here, shift.x(), shift.y() );
+    } else {
+        // NOLINTNEXTLINE(cata-use-named-point-constants)
+        const inclusive_rectangle<point_rel_sm> size_1( {-1, -1}, { 1, 1 } );
+        point_rel_sm remaining_shift = shift;
+        while( remaining_shift != point_rel_sm::zero ) {
+            const point_rel_sm this_shift = clamp( remaining_shift, size_1 );
+            here.shift( this_shift, nullptr );
+            remaining_shift -= this_shift;
+        }
     }
 
     // Asynchronously prefetch the submaps just beyond the leading edge of the
@@ -512,8 +506,11 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     // Shift NPCs
     for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
         npc &actor = **it;
-        if( regions ) {
-            if( map *const owner = session.loaded_map_at( here, actor.pos_abs_sm() ) ) {
+        if( has_regions ) {
+            const tripoint_abs_sm sm_pos = actor.pos_abs_sm();
+            if( map *const owner = hooks->loaded_map_at_sm(
+                    runtime(), here,
+                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) {
                 actor.update_ai_map_origin( *owner );
                 ++it;
                 continue;
@@ -555,7 +552,16 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
 
     // Spawn monsters if appropriate
     // This call will generate new monsters in addition to loading, so it's placed after NPC loading
-    here.spawn_monsters( false, false, regions ? &*regions : nullptr ); // Static monsters
+    if( has_regions ) {
+        std::vector<std::reference_wrapper<const map>> region_maps;
+        hooks->for_each_active_map( runtime(), here, [&]( map & view ) {
+            region_maps.emplace_back( view );
+        } );
+        const map_simulation_regions regions( std::move( region_maps ) );
+        here.spawn_monsters( false, false, &regions ); // Static monsters
+    } else {
+        here.spawn_monsters( false, false, nullptr ); // Static monsters
+    }
 
     // Update what parts of the world map we can see
     update_overmap_seen();

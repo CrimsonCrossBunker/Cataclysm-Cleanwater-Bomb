@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include <activity_tracker.h>
 #include <body_part_set.h>
 #include <bodypart.h>
@@ -105,17 +104,13 @@
 #include "messages.h"
 #include "monster.h"
 #include "morale.h"
-#ifdef MP_ENABLED
-    #include "mp_client_conn.h"
-    #include "mp_gamestate.h"
-    #include "mp_inventory_activity.h"
-#endif
+#include "sim/world/world_session_hooks.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
@@ -421,16 +416,13 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures( co
         {
             in_range = false;
         }
-#ifdef MP_ENABLED
         const std::optional<int> critter_char_id = critter.character_stable_id();
         bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
                             !( critter_char_id && char_self.world() != nullptr &&
-                               cata_mp::is_partner_npc( *char_self.world(), character_id( *critter_char_id ) ) );
-#else
-        bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
-                            attitude_to( critter ) != Creature::Attitude::FRIENDLY;
-#endif
+                               char_self.world()->mp_hooks() != nullptr &&
+                               char_self.world()->mp_hooks()->is_partner_npc(
+                                   *char_self.world(), *critter_char_id ) );
         return valid_target && in_range && can_see;
     } );
 }

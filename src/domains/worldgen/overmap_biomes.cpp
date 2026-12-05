@@ -193,7 +193,7 @@ void overmap::place_forests()
 
     if( !geographic_forest ) {
         std::vector<uint8_t> forest_tier( OMAPX * OMAPY, 0 );
-        parallel_for_compute( 0, OMAPX, [&]( int x ) {
+        for( int x = 0; x < OMAPX; x++ ) {
             for( int y = 0; y < OMAPY; y++ ) {
                 const tripoint_om_omt p( x, y, 0 );
                 if( ter( p ) != default_oter_id ) {
@@ -206,7 +206,7 @@ void overmap::place_forests()
                     forest_tier[x * OMAPY + y] = 1;
                 }
             }
-        } );
+        }
         for( int x = 0; x < OMAPX; x++ ) {
             for( int y = 0; y < OMAPY; y++ ) {
                 const uint8_t tier = forest_tier[x * OMAPY + y];
@@ -327,7 +327,7 @@ void overmap::place_swamps()
 
     std::vector<uint8_t> is_forest_tile( OMAPX * OMAPY, 0 );
     std::vector<float> swamp_noise( OMAPX * OMAPY, -1.0f );
-    parallel_for_compute( 0, OMAPX, [&]( int x ) {
+    for( int x = 0; x < OMAPX; x++ ) {
         for( int y = 0; y < OMAPY; y++ ) {
             const tripoint_om_omt pos( x, y, 0 );
             if( is_ot_match( "forest", ter( pos ), ot_match_type::contains ) ) {
@@ -336,7 +336,7 @@ void overmap::place_swamps()
                 swamp_noise[idx] = f.noise_at( pos.xy() );
             }
         }
-    } );
+    }
 
     for( int x = 0; x < OMAPX; x++ ) {
         for( int y = 0; y < OMAPY; y++ ) {

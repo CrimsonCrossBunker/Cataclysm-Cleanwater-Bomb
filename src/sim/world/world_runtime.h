@@ -23,6 +23,12 @@ namespace ccb::sim
 
 struct SimWorld;
 
+namespace session
+{
+class IMpSessionHooks;
+class ISessionDomainOps;
+} // namespace session
+
 /** Instance-owned simulation turn clock (decoupled from global calendar::turn). */
 class TurnClock
 {
@@ -110,6 +116,8 @@ struct WorldRuntimeServices {
     spell_events *spells = nullptr;
     power_network_manager *power_networks = nullptr;
     IWorldSimOps *sim_ops = nullptr;
+    session::ISessionDomainOps *session_domain_ops = nullptr;
+    session::IMpSessionHooks *mp_hooks = nullptr;
     ::game *legacy_host_game = nullptr;
 };
 
@@ -354,6 +362,12 @@ class WorldRuntime
         }
         void set_sim_ops( IWorldSimOps *ops ) noexcept {
             services_.sim_ops = ops;
+        }
+        session::ISessionDomainOps *session_domain_ops() const noexcept {
+            return services_.session_domain_ops;
+        }
+        session::IMpSessionHooks *mp_hooks() const noexcept {
+            return services_.mp_hooks;
         }
         ::game *legacy_host_game() const noexcept {
             return services_.legacy_host_game;

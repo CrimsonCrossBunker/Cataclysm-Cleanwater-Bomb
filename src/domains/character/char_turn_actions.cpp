@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include <activity_tracker.h>
 #include <body_part_set.h>
 #include <bodypart.h>
@@ -105,17 +104,13 @@
 #include "messages.h"
 #include "monster.h"
 #include "morale.h"
-#ifdef MP_ENABLED
-    #include "mp_client_conn.h"
-    #include "mp_gamestate.h"
-    #include "mp_inventory_activity.h"
-#endif
+#include "sim/world/world_session_hooks.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
@@ -619,13 +614,11 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
 
 void ccb::domains::character::signal_nemesis( Character &char_self )
 {
-#ifdef MP_ENABLED
     if( ccb::sim::WorldRuntime *const wr = char_self.world();
-        wr != nullptr && wr->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *wr->multiplayer_session() ) ) {
+        wr != nullptr && wr->mp_hooks() != nullptr &&
+        wr->mp_hooks()->is_client_mode( *wr ) ) {
         return;
     }
-#endif
     const tripoint_abs_omt ompos = char_self.pos_abs_omt();
     const tripoint_abs_sm smpos = project_to < coords::sm > ( ompos );
     if( char_self.world() != nullptr && char_self.world()->overmaps() != nullptr ) {

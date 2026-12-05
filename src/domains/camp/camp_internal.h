@@ -16,7 +16,7 @@
 #include "calendar.h"
 #include "faction_camp.h"
 #include "item.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "type_id.h"
 #include "units.h"
 

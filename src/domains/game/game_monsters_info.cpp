@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "sim/session/viewport_presentation_port.h"
 
@@ -64,14 +63,13 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "game.h"
 #include "overmapbuffer.h"
@@ -106,13 +104,7 @@
 #include "zzip.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_adrenaline_mycus( "adrenaline_mycus" );
@@ -280,8 +272,8 @@ namespace
 int mon_info_direction_index( const tripoint_bub_ms &view, const tripoint_bub_ms &c_pos )
 {
     const direction dir_to_mon = direction_from( view.raw().xy(), c_pos.xy().raw() );
-    const point_rel_ms m2( -view.raw().xy() + point( POSX + c_pos.x(), POSY + c_pos.y() ) );
-    if( ccb::sim::session::is_valid_in_terrain_window( m2.x(), m2.y() ) ) {
+    if( ccb::sim::session::is_relative_pos_in_terrain_window(
+            c_pos.x() - view.x(), c_pos.y() - view.y() ) ) {
         return 8;
     }
     // for compatibility with old code, see diagram below, it explains the values for index,
@@ -511,10 +503,11 @@ void game::mon_info_update( )
 
     apply_mon_info_safemode_alerts( *this, mon_visible, newseen, previous_turn );
 
-#ifdef MP_ENABLED
-    cata_mp::mp_log_safemode_check( runtime(), newseen, sim_world().mostseen,
-                                    static_cast<int>( sim_world().safe_mode ) );
-#endif
+    if( runtime().mp_hooks() != nullptr ) {
+        runtime().mp_hooks()->mp_log_safemode_check(
+            runtime(), newseen, sim_world().mostseen,
+            static_cast<int>( sim_world().safe_mode ) );
+    }
 
     previous_turn = calendar::now( runtime() );
     sim_world().mostseen = newseen;
@@ -529,12 +522,16 @@ void game::cleanup_dead()
     bool monster_is_dead = sim_world().critter_tracker->kill_marked_for_death();
 
     bool npc_is_dead = false;
+    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() );
     // can't use all_npcs as that does not include dead ones
     for( const auto &n : sim_world().critter_tracker->active_npc ) {
         if( n->is_dead() ) {
-            const cata_mp::world_session &session = multiplayer_session();
-            if( session.has_regions() ) {
-                map &owner = session.map_for( sim_world().m, n->pos_abs_sm() );
+            if( has_regions ) {
+                const tripoint_abs_sm sm_pos = n->pos_abs_sm();
+                map &owner = hooks->map_for_sm(
+                    runtime(), sim_world().m,
+                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } );
                 const swap_map context( owner );
                 n->die( &owner, nullptr );
             } else {

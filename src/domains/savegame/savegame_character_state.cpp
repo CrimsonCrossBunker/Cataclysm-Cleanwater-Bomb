@@ -52,7 +52,6 @@
 #include "map_memory.h"
 #include "mission.h"
 #include "morale.h"
-#include "mp_actor_binding.h"
 #include "mutation.h"
 #include "options.h"
 #include "overmapbuffer.h"

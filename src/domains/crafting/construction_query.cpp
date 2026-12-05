@@ -48,16 +48,15 @@
 #include "mapdata.h"
 #include "memory_fast.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "north_america_soil.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "player_activity.h"
 #include "point.h"
 #include "requirements.h"
 #include "rng.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "temp_crafting_inventory.h"
@@ -544,9 +543,10 @@ void finish_place_construction(
     ();
     if( selected ) {
         if( player_character.world() != nullptr &&
-            player_character.world()->multiplayer_session() != nullptr &&
-            cata_mp::is_client_mode( *player_character.world()->multiplayer_session() ) ) {
-            cata_mp::client_start_construction( *player_character.world(), *selected );
+            player_character.world()->mp_hooks() != nullptr &&
+            player_character.world()->mp_hooks()->is_client_mode( *player_character.world() ) ) {
+            player_character.world()->mp_hooks()->client_start_construction(
+                *player_character.world(), *selected );
         } else {
             selected->start( player_character );
         }

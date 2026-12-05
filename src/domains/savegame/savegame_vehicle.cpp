@@ -20,7 +20,6 @@
 #include "inventory.h"
 #include "itype.h"
 #include "json.h"
-#include "mp_actor_binding.h"
 #include "npc.h"
 #include "point.h"
 #include "tileray.h"
@@ -146,7 +145,8 @@ void serialize( const vehicle_part &part, const ccb::sim::WorldRuntime *world, J
                            part.passenger_id.is_valid() && part.has_flag( vp_flag::passenger_flag )
                            ? world->creatures()->critter_by_id<npc>( part.passenger_id ) : nullptr;
     // Co-op guests are restored by the player store, independently of vehicles.
-    const bool guest_seat = passenger && cata_mp::is_player_proxy( *passenger );
+    const auto *proxy_tag = passenger != nullptr ? passenger->maybe_get_value( "mp_proxy" ) : nullptr;
+    const bool guest_seat = proxy_tag != nullptr && proxy_tag->is_str() && proxy_tag->str() == "1";
     json.start_object();
     json.member( "id", part.info_->id.str() );
     if( !part.variant.empty() ) {

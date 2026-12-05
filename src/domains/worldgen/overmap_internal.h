@@ -50,7 +50,6 @@
 #include "flood_fill.h"
 #include "horde_entity.h"
 #include "line.h"
-#include "thread_pool.h"
 #include "map.h"
 #include "map_extras.h"
 #include "map_iterator.h"

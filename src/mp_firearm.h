@@ -17,7 +17,7 @@ class map;
 
 namespace cata_mp
 {
-enum class firearm_outcome { rejected, aiming, finished };
+enum class firearm_outcome : int { rejected, aiming, finished };
 
 struct firearm_intent {
     std::string action;
@@ -44,7 +44,7 @@ struct firearm_state {
     int64_t last_request = 0;
 };
 
-enum class firearm_view_phase { inactive, preparing, pending, aiming, finished, rejected };
+enum class firearm_view_phase : int { inactive, preparing, pending, aiming, finished, rejected };
 struct firearm_view_state {
     int64_t weapon = 0;
     firearm_view_phase phase = firearm_view_phase::inactive;

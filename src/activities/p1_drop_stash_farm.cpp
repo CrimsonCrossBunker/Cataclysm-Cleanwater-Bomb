@@ -1,7 +1,6 @@
 #include "activity_actor.h"
 #include <grab.h>
 #include <item_source.h>
-#include <mp_firearm.h>
 #include <tool_activity_target.h>
 #include <algorithm>
 #include <cmath>
@@ -53,13 +52,9 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_actor_binding.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
 #include "north_america_soil.h"
 #include "omdata.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "player_activity.h"
 #include "player_control.h"
@@ -79,6 +74,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_pet( "pet" );
@@ -272,8 +268,8 @@ bool validate_crop_target( player_activity &act, Character &who,
                            std::optional<tool_activity_target> &target )
 {
     map &here = target_map( who );
-    const bool client_mode = who.world() != nullptr && who.world()->multiplayer_session() != nullptr &&
-                             cata_mp::is_client_mode( *who.world()->multiplayer_session() );
+    const bool client_mode = who.world() != nullptr && who.world()->mp_hooks() != nullptr &&
+                             who.world()->mp_hooks()->is_client_mode( *who.world() );
     if( client_mode || who.is_dead_state() || !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ) {
         act.set_to_null();

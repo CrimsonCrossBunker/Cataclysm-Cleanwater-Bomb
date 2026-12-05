@@ -26,7 +26,7 @@
 #include "monster.h"
 #include "mtype.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "point.h"
 #include "projectile.h"
 #include "rng.h"

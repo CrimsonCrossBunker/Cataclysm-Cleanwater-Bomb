@@ -1,5 +1,4 @@
 #include "activity_actor.h"
-#include <mp_firearm.h>
 #include <spell_casting_choice.h>
 #include <algorithm>
 #include <optional>
@@ -7,7 +6,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "avatar_action.h"
@@ -44,14 +43,10 @@
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_actor_binding.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
-#include "mp_item_source.h"
+#include "item_source.h"
 #include "mtype.h"
 #include "omdata.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "player_activity.h"
 #include "pocket_type.h"
@@ -73,6 +68,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -346,8 +342,8 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
 void reload_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( view_only ) {
-        if( who.world() != nullptr ) {
-            cata_mp::client_step_inventory_activity( *who.world() );
+        if( who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+            who.world()->mp_hooks()->client_step_inventory_activity( *who.world() );
         }
         return;
     }
@@ -426,8 +422,8 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
 void reload_activity_actor::canceled( player_activity &act, Character &who )
 {
     if( view_only ) {
-        if( who.world() != nullptr ) {
-            cata_mp::client_cancel_inventory_activity( *who.world() );
+        if( who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+            who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
         }
         return;
     }

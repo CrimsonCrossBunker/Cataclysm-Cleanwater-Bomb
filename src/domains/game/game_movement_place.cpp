@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
 
@@ -72,8 +71,7 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "npctrade.h"
 #include "omdata.h"
@@ -119,13 +117,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -689,11 +681,13 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
         sim_world().u.body_state().mounted_creature->remove_effect( effect_ridden );
         sim_world().u.body_state().mounted_creature = nullptr;
     }
-    const bool hosting = cata_mp::is_hosting( multiplayer_session() ) && here.is_reality_bubble();
+    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    const bool hosting = hooks != nullptr && hooks->is_hosting( runtime() ) &&
+                         here.is_reality_bubble();
     if( hosting ) {
-        cata_mp::refresh_resident_regions( runtime(), true );
+        hooks->refresh_resident_regions( runtime(), true );
     }
-    if( !hosting || !multiplayer_session().has_regions() ) {
+    if( !hosting || !hooks->has_regions( runtime() ) ) {
         unload_npcs();
         for( monster &critter : all_monsters() ) {
             despawn_monster( critter );
@@ -718,9 +712,8 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
         unload_creatures_outside_resident_maps();
     }
     load_npcs();
-    if( hosting && multiplayer_session().has_regions() ) {
-        const map_simulation_regions regions = multiplayer_session().simulation_regions( here );
-        here.spawn_monsters( true, false, &regions );
+    if( hosting ) {
+        hooks->spawn_monsters_with_regions( runtime(), here );
     } else {
         here.spawn_monsters( true ); // Static monsters
     }

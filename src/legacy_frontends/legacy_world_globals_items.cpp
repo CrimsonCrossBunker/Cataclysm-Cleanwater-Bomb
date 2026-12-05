@@ -9,7 +9,6 @@
 #include "activity_item_handling.h"
 #include "auto_pickup.h"
 #include "avatar.h"
-#include "character.h"
 #include "construction.h"
 #include "coordinates.h"
 #include "domains/crafting/crafting_internal.h"

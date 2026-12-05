@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include <activity_tracker.h>
 #include <body_part_set.h>
 #include <bodypart.h>
@@ -104,17 +103,13 @@
 #include "messages.h"
 #include "monster.h"
 #include "morale.h"
-#ifdef MP_ENABLED
-    #include "mp_client_conn.h"
-    #include "mp_gamestate.h"
-    #include "mp_inventory_activity.h"
-#endif
+#include "sim/world/world_session_hooks.h"
 #include "move_mode.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
 #include "overmapbuffer.h"
@@ -335,15 +330,13 @@ void Character::assign_activity( const player_activity &act )
         return;
     }
 
-#ifdef MP_ENABLED
     ccb::sim::WorldRuntime *const wr = world();
-    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+    if( wr != nullptr && wr->mp_hooks() != nullptr &&
+        wr->mp_hooks()->is_client_mode( *wr ) &&
         wr->primary_character() == this && mind_.activity ) {
-        cata_mp::set_client_turn_activity( *wr->multiplayer_session(), mind_.activity.id().str() );
-        cata_mp::client_send_activity_start( *wr->multiplayer_session(), mind_.activity.id().str() );
+        wr->mp_hooks()->set_client_turn_activity( *wr, mind_.activity.id().str() );
+        wr->mp_hooks()->client_send_activity_start( *wr, mind_.activity.id().str() );
     }
-#endif
 
     if( mind_.activity ) {
         on_sleep_activity_reset();

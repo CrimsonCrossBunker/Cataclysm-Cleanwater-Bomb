@@ -1,7 +1,6 @@
 #include "vehicle_control.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
-#include "mp_client_conn.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 
@@ -85,7 +84,7 @@
 #include "monster.h"
 #include "move_mode.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"

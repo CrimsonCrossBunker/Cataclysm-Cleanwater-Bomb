@@ -38,7 +38,7 @@
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "npctalk.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "player_activity.h"
 #include "safecracking.h"

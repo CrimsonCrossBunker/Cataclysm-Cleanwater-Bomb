@@ -63,7 +63,7 @@ std::string basecamp::craft_description( const recipe_id &itm )
     const recipe &making = itm.obj();
 
     std::vector<std::string> component_print_buffer;
-    int pane = FULL_SCREEN_WIDTH;
+    int pane = EVEN_MINIMUM_TERM_WIDTH;
     const requirement_data &req = making.simple_requirements();
     auto tools = req.get_folded_tools_list( nullptr, pane, c_white, _inv, 1 );
     auto comps = req.get_folded_components_list( nullptr, pane, c_white, _inv,
@@ -559,16 +559,12 @@ bool basecamp::distribute_food( bool player_command )
     nutrients nutrients_to_add = fac()->add_to_food_supply( all_nutrients );
 
     if( player_command ) {
-        if( nutrients_to_add.kcal() > 0 ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::distribute_food",
-                string_format( _( "You distribute %d kcal worth of food to your companions." ),
-                               nutrients_to_add.kcal() ) );
-        } else {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::distribute_food",
-                _( "You distribute vitamins and medicine to your companions." ) );
-        }
+        ccb::sim::prompts::notify_gameplay_popup(
+            "basecamp::distribute_food",
+            nutrients_to_add.kcal() > 0
+            ? string_format( _( "You distribute %d kcal worth of food to your companions." ),
+                             nutrients_to_add.kcal() )
+            : _( "You distribute vitamins and medicine to your companions." ) );
     }
 
     return true;

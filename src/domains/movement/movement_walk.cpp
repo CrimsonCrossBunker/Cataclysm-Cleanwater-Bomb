@@ -33,7 +33,7 @@
 #include "move_mode.h"
 #include "mtype.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "rng.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"

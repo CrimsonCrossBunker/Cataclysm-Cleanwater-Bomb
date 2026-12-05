@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
@@ -65,9 +64,7 @@
 #include "messages.h"
 #include "mission.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "north_america.h"
 #include "npctrade.h"
 #include "omdata.h"
@@ -109,13 +106,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 void game::pickup()
 {
@@ -296,12 +287,14 @@ void game::reload( item_location &loc, bool prompt, bool empty )
     }
 
     const item_location selected = loc;
+    const bool client_mode = runtime().mp_hooks() != nullptr &&
+                             runtime().mp_hooks()->is_client_mode( runtime() );
     const bool external = !sim_world().u.has_item( *loc ) && !loc->has_flag( flag_ALLOWS_REMOTE_USE );
     if( external ) {
         if( !avatar_action::check_stealing( sim_world().u, *loc.get_item() ) ) {
             return;
         }
-        if( !cata_mp::is_client_mode( multiplayer_session() ) ) {
+        if( !client_mode ) {
             loc = loc.obtain( sim_world().u );
         }
         if( !loc ) {
@@ -317,10 +310,11 @@ void game::reload( item_location &loc, bool prompt, bool empty )
 
     item::reload_option opt = favorite_ammo_or_select( sim_world().u, loc, empty, prompt );
 
-    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
+    if( client_mode ) {
         if( opt && ( !ccb::domains::items::is_frozen_liquid( *(opt.ammo) ) || query_crush_frozen_liquid( sim_world().u, opt.ammo ) ) ) {
-            cata_mp::client_start_reload( runtime(), selected, opt.target, opt.ammo, opt.qty(),
-                                          opt.pocket_index, external, true );
+            runtime().mp_hooks()->client_start_reload(
+                runtime(), selected, opt.target, opt.ammo, opt.qty(),
+                opt.pocket_index, external, true );
         }
         return;
     }

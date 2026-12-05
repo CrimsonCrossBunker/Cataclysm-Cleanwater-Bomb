@@ -10,7 +10,7 @@
 #include "line.h"
 #include "messages.h"
 #include "monster.h"
-#include "mp_inventory_activity.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "sim/world/world_runtime.h"
 #include "translations.h"
@@ -64,7 +64,9 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
         case ACTION_MOVE_DOWN: {
             const int direction = action == ACTION_MOVE_UP ? 1 : -1;
             if( player_character.world() == nullptr ||
-                !cata_mp::client_query_vertical_move( *player_character.world(), direction ) ) {
+                player_character.world()->mp_hooks() == nullptr ||
+                !player_character.world()->mp_hooks()->client_query_vertical_move(
+                    *player_character.world(), direction, std::nullopt ) ) {
                 if( const auto choice = query_vertical_move( player_character, here, direction ) ) {
                     execute_vertical_move( player_character, here, *choice );
                 }

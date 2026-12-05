@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -136,6 +134,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/game/world_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -173,7 +172,8 @@ void iexamine::kiln_full( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     if( you.world() != nullptr && &you == &you.world()->player() &&
-        cata_mp::client_kiln_command(
+        you.world()->mp_hooks() != nullptr &&
+        you.world()->mp_hooks()->client_kiln_command(
             *you.world(), charcoal_kiln::capture( you, here, examp, charcoal_kiln::operation::inspect ) ) ) {
         return;
     }
@@ -266,8 +266,9 @@ void iexamine::arcfurnace_full( Character &you, const tripoint_bub_ms &examp )
     map &here = target_map( you );
     arc_furnace::completion choice;
     if( arc_furnace::inspect( you, here, examp, choice ) &&
-        ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-          !cata_mp::client_finish_arc_furnace( *you.world(), choice ) ) ) {
+        ( !( you.world() != nullptr && &you == &you.world()->player() &&
+             you.world()->mp_hooks() != nullptr ) ||
+          !you.world()->mp_hooks()->client_finish_arc_furnace( *you.world(), choice ) ) ) {
         arc_furnace::finish( you, here, choice );
     }
 }
@@ -289,8 +290,9 @@ static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::o
         }
     }
     if( lifetime && context && who.pos_abs() == choice->origin &&
-        ( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-          !cata_mp::client_stook_command( *who.world(), *choice ) ) ) {
+        ( !( who.world() != nullptr && &who == &who.world()->player() &&
+             who.world()->mp_hooks() != nullptr ) ||
+          !who.world()->mp_hooks()->client_stook_command( *who.world(), *choice ) ) ) {
         stook::execute( who, here, *choice );
     }
 }
@@ -316,8 +318,9 @@ static void examine_autoclave( Character &who, const tripoint_bub_ms &tile,
     if( action == autoclave::operation::start && !autoclave::confirm_start( who, *choice ) ) {
         return;
     }
-    if( !( who.world() != nullptr && &who == &who.world()->player() ) ||
-        !cata_mp::client_autoclave_command( *who.world(), *choice ) ) {
+    if( !( who.world() != nullptr && &who == &who.world()->player() &&
+           who.world()->mp_hooks() != nullptr ) ||
+        !who.world()->mp_hooks()->client_autoclave_command( *who.world(), *choice ) ) {
         autoclave::execute( who, here, *choice );
     }
 }
@@ -408,8 +411,9 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
             const deployed_furniture_selection teardown{ choice.origin, choice.target.position,
                     choice.target.furniture, burning_now };
             if( lifetime && context && can_take_down_deployed_furniture( you, here, teardown ) &&
-                ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-                  !cata_mp::client_take_down_furniture( *you.world(), teardown ) ) ) {
+                ( !( you.world() != nullptr && &you == &you.world()->player() &&
+                     you.world()->mp_hooks() != nullptr ) ||
+                  !you.world()->mp_hooks()->client_take_down_furniture( *you.world(), teardown ) ) ) {
                 take_down_deployed_furniture( you, here, teardown );
             }
             return;
@@ -421,8 +425,9 @@ void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
             none( you, examp );
             return;
     }
-    if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-        !cata_mp::client_fireplace_selection( *you.world(), choice ) ) {
+    if( !( you.world() != nullptr && &you == &you.world()->player() &&
+           you.world()->mp_hooks() != nullptr ) ||
+        !you.world()->mp_hooks()->client_fireplace_selection( *you.world(), choice ) ) {
         execute_fireplace_selection( you, here, choice, activity_execution::local );
     }
 }

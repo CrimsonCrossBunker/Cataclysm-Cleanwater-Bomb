@@ -45,18 +45,17 @@
 #include "iteminfo_query.h"
 #include "iuse.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
 #include "memory_fast.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "north_america_soil.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "player_activity.h"
 #include "point.h"
 #include "requirements.h"
@@ -545,12 +544,15 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
         const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : ignore;
 
-        if( you.world() != nullptr && you.world()->multiplayer_session() != nullptr &&
-            cata_mp::is_client_mode( *you.world()->multiplayer_session() ) &&
+        if( you.world() != nullptr && you.world()->mp_hooks() != nullptr &&
+            you.world()->mp_hooks()->is_client_mode( *you.world() ) &&
             &you == you.world()->primary_character() &&
             ( select_ret == resume || select_ret == cancel ) ) {
-            cata_mp::client_change_construction( *you.world(), here.get_abs( examp ), pc->uid,
-                                                 select_ret == cancel );
+            const tripoint_abs_ms examp_abs = here.get_abs( examp );
+            you.world()->mp_hooks()->client_change_construction(
+                *you.world(),
+                ccb::protocol::world_coord{ examp_abs.x(), examp_abs.y(), examp_abs.z() },
+                pc->uid, select_ret == cancel );
             return;
         }
         switch( select_ret ) {

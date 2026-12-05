@@ -34,7 +34,7 @@
 #include "bionic_water_activity.h"
 #include "bionic_world_effects.h"
 #include "character_action_guard.h"
-#include "mp_inventory_activity.h"
+#include "sim/world/world_session_hooks.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -281,8 +281,9 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     if( !lifetime ) {
         return false;
     }
-    if( !eff_only && world() != nullptr && this == world()->primary_character() ) {
-        if( const auto client = cata_mp::client_deactivate_bionic( *world(), initial_bio ) ) {
+    if( !eff_only && world() != nullptr && world()->mp_hooks() != nullptr &&
+        this == world()->primary_character() ) {
+        if( const auto client = world()->mp_hooks()->client_deactivate_bionic( *world(), initial_bio ) ) {
             return *client;
         }
     }

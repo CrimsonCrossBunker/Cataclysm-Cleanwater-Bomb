@@ -16,6 +16,7 @@
 #include "color.h"
 #include "debug.h"
 #include "faction.h"
+#include "game_constants.h"
 #include "mapgen_functions.h"
 #include "npc.h"
 #include "overmap.h"
@@ -202,7 +203,7 @@ std::string basecamp::om_upgrade_description( const std::string &bldg, const map
     }
 
     std::vector<std::string> component_print_buffer;
-    const int pane = FULL_SCREEN_WIDTH;
+    const int pane = EVEN_MINIMUM_TERM_WIDTH;
     const auto tools = reqs->get_folded_tools_list( nullptr, pane, c_white, _inv, 1 );
     const auto comps = reqs->get_folded_components_list( nullptr, pane, c_white, _inv,
         making.get_component_filter(), 1 );

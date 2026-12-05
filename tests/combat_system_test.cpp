@@ -3,7 +3,6 @@
 #include "avatar.h"
 #include "coordinates.h"
 #include "domains/combat/combat_system.h"
-#include "domains/game/legacy_command_bridge.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
@@ -13,6 +12,7 @@
 #include "mp_throw.h"
 #include "player_helpers.h"
 #include "protocol/command.h"
+#include "session/multiplayer/mp_command_bridge.h"
 #include "sim/world/world_mutation_log.h"
 #include "type_id.h"
 
@@ -83,7 +83,7 @@ TEST_CASE( "combat_system_melee_and_throw_cmds_execute_and_emit_events",
 
     cata_mp::throw_intent throw_intent = cata_mp::make_throw_intent( you, you.get_wielded_item() );
     throw_intent.target = throw_abs;
-    const ccb::protocol::ThrowCmd throw_payload = ccb::domains::game::to_throw_cmd( throw_intent );
+    const ccb::protocol::ThrowCmd throw_payload = ccb::session::mp::to_throw_cmd( throw_intent );
 
     ccb::protocol::WorldCommand throw_cmd;
     throw_cmd.actor = ccb::protocol::ActorRef::from_character( you.getID().get_value() );

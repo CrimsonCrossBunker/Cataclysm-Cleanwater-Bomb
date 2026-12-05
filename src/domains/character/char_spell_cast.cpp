@@ -12,7 +12,7 @@
 #include "magic.h"
 #include "map.h"
 #include "messages.h"
-#include "mp_inventory_activity.h"
+#include "sim/world/world_session_hooks.h"
 #include "player_activity.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
@@ -28,13 +28,16 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
                             const std::optional<tripoint_bub_ms> &target )
 {
     std::optional<tripoint_abs_ms> abs_target;
+    std::optional<ccb::protocol::world_coord> abs_coord;
     if( target ) {
         const map &here = active_map();
         abs_target = here.get_abs( *target );
+        abs_coord = ccb::protocol::world_coord{ abs_target->x(), abs_target->y(), abs_target->z() };
     }
     if( ccb::sim::WorldRuntime *const wr = world();
-        !fake_spell && wr != nullptr && wr->primary_character() == this ) {
-        const auto handled = cata_mp::client_cast_spell( *wr, sp.id(), abs_target );
+        !fake_spell && wr != nullptr && wr->mp_hooks() != nullptr &&
+        wr->primary_character() == this ) {
+        const auto handled = wr->mp_hooks()->client_cast_spell( *wr, sp.id().str(), abs_coord );
         if( handled ) {
             return *handled;
         }

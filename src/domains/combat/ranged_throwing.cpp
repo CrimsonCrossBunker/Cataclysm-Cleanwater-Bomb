@@ -5,8 +5,6 @@
 #include "map_viewpoint.h"
 #include "ranged_actions.h"
 #include "sling.h"
-#include "mp_gamestate.h"
-#include "mp_client_conn.h"
 #include "fault.h"
 
 #include <algorithm>
@@ -72,7 +70,7 @@
 #include "move_mode.h"
 #include "mtype.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "point.h"

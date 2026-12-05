@@ -539,15 +539,15 @@ class wear_activity_actor : public activity_actor
         wear_activity_actor( std::vector<item_location> target_items, std::vector<int> quantities ) :
             target_items( std::move( target_items ) ),
             quantities( std::move( quantities ) ) {};
-        explicit wear_activity_actor( std::vector<cata_mp::equipment_intent> selection ) :
-            owned_selection( std::move( selection ) ) {}
+        explicit wear_activity_actor( std::string owned_selection_json ) :
+            owned_selection_json( std::move( owned_selection_json ) ) {}
         const activity_id &get_type() const override {
             static const activity_id ACT_WEAR( "ACT_WEAR" );
             return ACT_WEAR;
         }
 
         void start( player_activity &, Character &who ) override {
-            if( owned_selection && !operator_id.is_valid() ) {
+            if( owned_selection_json && !operator_id.is_valid() ) {
                 operator_id = who.getID();
             }
         }
@@ -566,7 +566,7 @@ class wear_activity_actor : public activity_actor
         std::vector<int> quantities;
         contents_change_handler handler;
         character_id operator_id;
-        std::optional<std::vector<cata_mp::equipment_intent>> owned_selection;
+        std::optional<std::string> owned_selection_json;
 };
 
 class wield_activity_actor : public activity_actor

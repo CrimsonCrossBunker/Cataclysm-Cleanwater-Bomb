@@ -215,6 +215,22 @@ bool is_valid_in_terrain_window( const int x, const int y )
     return false;
 }
 
+bool is_relative_pos_in_terrain_window( const int dx, const int dy )
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        return g_viewport_presentation_port->is_relative_pos_in_terrain_window( dx, dy );
+    }
+    return false;
+}
+
+std::pair<int, int> terrain_window_size()
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        return g_viewport_presentation_port->terrain_window_size();
+    }
+    return { 0, 0 };
+}
+
 void release_game_windows( const void *const game_ptr )
 {
     if( game_ptr != nullptr && g_viewport_presentation_port != nullptr ) {

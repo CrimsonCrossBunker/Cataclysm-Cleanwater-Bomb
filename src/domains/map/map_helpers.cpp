@@ -1,9 +1,9 @@
 #include "map_internal.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
-#include "output.h"
+#include "cached_options.h"
+#include "domains/systems/output_text.h"
 #include "profile.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "rng.h"
@@ -33,9 +33,9 @@ void update_tile_index( std::vector<tripoint_bub_ms> &locations,
 
 bool is_replica_window( const map &terrain )
 {
-    const cata_mp::world_session *mp_session =
-        terrain.world() != nullptr ? terrain.world()->multiplayer_session() : nullptr;
-    return mp_session != nullptr && cata_mp::is_client_mode( *mp_session ) &&
+    const ccb::sim::WorldRuntime *const rt = terrain.world();
+    return rt != nullptr && rt->mp_hooks() != nullptr &&
+           rt->mp_hooks()->is_client_mode( *rt ) &&
            terrain.is_reality_bubble();
 }
 

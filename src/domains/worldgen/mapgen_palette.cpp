@@ -10,7 +10,7 @@
 #include "cata_utility.h"
 #include "debug.h"
 #include "mod_id_compat.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "string_formatter.h"
 
 namespace

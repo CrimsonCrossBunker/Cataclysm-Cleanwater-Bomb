@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 
 #include "bionics.h"
 #include "calendar.h"

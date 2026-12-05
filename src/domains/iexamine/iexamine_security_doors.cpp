@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -139,6 +137,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/game_types.h"
 #include "domains/game/world_ops.h"
@@ -550,7 +549,8 @@ void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
             "iexamine::deployed_furniture", prompt_msg ) || !lifetime ) {
         return;
     }
-    if( !cata_mp::client_take_down_furniture( *you.world(), choice ) ) {
+    if( you.world()->mp_hooks() == nullptr ||
+        !you.world()->mp_hooks()->client_take_down_furniture( *you.world(), choice ) ) {
         take_down_deployed_furniture( you, here, choice );
     }
 }

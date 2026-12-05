@@ -65,8 +65,6 @@
 #include "mongroup.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
 #include "mtype.h"
 #include "north_america.h"
 #include "npc_lifetime.h"

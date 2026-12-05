@@ -4,7 +4,7 @@
 #include <algorithm>
 #include <vector>
 
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 #include "calendar.h"
 #include "character_action_guard.h"
 #include "clzones.h"

@@ -52,8 +52,6 @@
 #include "construction.h"
 #include "coordinates.h"
 #include "crafting.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "crafting_enums.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -102,7 +100,7 @@
 #include "mutation.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -148,6 +146,7 @@
 #include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -671,11 +670,11 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
 std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( p != nullptr && p->world() != nullptr && p == &p->world()->player() &&
-        p->world()->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *p->world()->multiplayer_session() ) ) {
+        p->world()->mp_hooks() != nullptr &&
+        p->world()->mp_hooks()->is_client_mode( *p->world() ) ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == it ) {
-                cata_mp::client_resume_craft( *p->world(), source );
+                p->world()->mp_hooks()->client_resume_craft( *p->world(), source );
                 break;
             }
         }

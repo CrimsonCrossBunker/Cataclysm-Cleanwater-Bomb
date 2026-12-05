@@ -19,6 +19,7 @@
 #include "color.h"
 #include "core/world_services_fwd.h"
 #include "dialogue_helpers.h"
+#include "domains/dialogue/dialogue_tags.h"
 #include "global_vars.h"
 #include "npc_opinion.h"
 #include "talker.h"

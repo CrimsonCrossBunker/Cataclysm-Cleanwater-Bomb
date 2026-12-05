@@ -1,8 +1,6 @@
 #include "crafting.h"
 
 #include <item_wakeup.h>
-
-#define MP_ENABLED
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -28,7 +26,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "mp_client_conn.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
@@ -72,7 +69,7 @@
 #include "messages.h"
 #include "mutation.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "player_control.h"
@@ -82,7 +79,6 @@
 #include "recipe.h"
 #include "safe_reference.h"
 #include "item_unload.h"
-#include "mp_inventory_activity.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
@@ -105,9 +101,6 @@
 #include "vpart_position.h"
 #include "weather.h"
 #include "sim/world/world_runtime.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
@@ -353,7 +346,7 @@ const requirement_data *ccb::domains::character::select_requirements( const Char
     for( size_t i = 0; i < alternatives.size(); ++i ) {
         const requirement_data *req = alternatives[i];
         std::vector < std::string > component_lines =
-            req->get_folded_components_list( (&char_self), TERMX - 4, c_light_gray, inv, filter, batch, "",
+            req->get_folded_components_list( (&char_self), 76, c_light_gray, inv, filter, batch, "",
                                              requirement_display_flags::no_unavailable );
         options.push_back( {
             std::to_string( i ), string_join( component_lines, "\n" ), true

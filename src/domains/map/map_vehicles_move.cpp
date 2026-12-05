@@ -1,8 +1,7 @@
-#define MP_ENABLED
 #include "map_internal.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "event_bus.h"
-#include "mp_gamestate.h"
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -195,11 +194,13 @@ void ccb::domains::maps::vehmove( map &map_self,
     }
     ccb::sim::WorldRuntime *const rt = map_self.world();
     std::unordered_set<vehicle *> cleaned;
-    if( rt != nullptr && rt->multiplayer_session() != nullptr ) {
-        const auto &session = *rt->multiplayer_session();
+    if( rt != nullptr && rt->mp_hooks() != nullptr ) {
+        const auto *hooks = rt->mp_hooks();
         for( const auto &candidate : dirty ) {
             if( vehicle *const veh = candidate.get(); veh && cleaned.insert( veh ).second ) {
-                if( map *const owner = session.loaded_map_at( map_self, veh->sm_pos ) ) {
+                const ccb::protocol::world_coord sm_wc{
+                    veh->sm_pos.x(), veh->sm_pos.y(), veh->sm_pos.z() };
+                if( map *const owner = hooks->loaded_map_at_sm( *rt, map_self, sm_wc ) ) {
                     const swap_map context( *owner );
                     ccb::domains::vehicles::topology::part_removal_cleanup( *( veh ), *owner );
                 }
@@ -291,11 +292,9 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
         if( !step_log.empty() && map_self.world() != nullptr && map_self.world()->events() != nullptr ) {
             map_self.world()->events()->publish_mutation_log( step_log );
         }
-#ifdef MP_ENABLED
-        if( map_self.world() != nullptr ) {
-            cata_mp::host_broadcast_vehicle_step( *map_self.world(), step_log );
+        if( map_self.world() != nullptr && map_self.world()->mp_hooks() != nullptr ) {
+            map_self.world()->mp_hooks()->host_broadcast_vehicle_step( *map_self.world() );
         }
-#endif
     }
     if( !advanced ) {
         ccb::domains::maps::clean_vehicle_parts( map_self,  vehicle_list );
@@ -478,19 +477,17 @@ bool resolve_vehicle_move_collisions( map &map_self, vehicle &veh, const tripoin
     do {
         collisions.clear();
         ccb::domains::vehicles::collision::collision( veh, map_self, collisions, dp1, false );
-#ifdef MP_ENABLED
-        const cata_mp::world_session *mp_session =
-            map_self.world() != nullptr ? map_self.world()->multiplayer_session() : nullptr;
-        if( mp_session != nullptr && cata_mp::is_hosting( *mp_session ) && !collisions.empty() ) {
+        ccb::sim::WorldRuntime *const rt = map_self.world();
+        if( rt != nullptr && rt->mp_hooks() != nullptr &&
+            rt->mp_hooks()->is_hosting( *rt ) && !collisions.empty() ) {
             for( const veh_collision &c : collisions ) {
-                cata_mp::mp_log( "[veh-coll] veh=" + veh.name +
-                                 " type=" + std::to_string( static_cast<int>( c.type ) ) +
-                                 " imp=" + std::to_string( c.imp ) +
-                                 " target=" + c.target_name +
-                                 " dp=" + std::to_string( dp1.x() ) + "," + std::to_string( dp1.y() ) );
+                rt->mp_hooks()->mp_log( "[veh-coll] veh=" + veh.name +
+                                          " type=" + std::to_string( static_cast<int>( c.type ) ) +
+                                          " imp=" + std::to_string( c.imp ) +
+                                          " target=" + c.target_name +
+                                          " dp=" + std::to_string( dp1.x() ) + "," + std::to_string( dp1.y() ) );
             }
         }
-#endif
 
         // Vehicle collisions
         std::map<vehicle *, std::vector<veh_collision> > veh_collisions;

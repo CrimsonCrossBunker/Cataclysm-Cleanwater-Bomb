@@ -4,7 +4,7 @@
 #include <climits>
 #include <set>
 
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 #include "activity_actor.h"
 #include "avatar.h"
 #include "calendar.h"

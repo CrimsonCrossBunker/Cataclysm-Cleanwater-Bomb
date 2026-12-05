@@ -94,6 +94,12 @@ class IViewportPresentationPort
         virtual bool camera_screen_to_map_delta( int &dx, int &dy ) = 0;
         virtual bool is_in_viewport( const ccb::protocol::world_coord &p, int margin ) = 0;
         virtual bool is_valid_in_terrain_window( int x, int y ) = 0;
+        virtual bool is_relative_pos_in_terrain_window( int dx, int dy ) {
+            return is_valid_in_terrain_window( dx, dy );
+        }
+        virtual std::pair<int, int> terrain_window_size() {
+            return { 0, 0 };
+        }
         virtual void release_game_windows( const void *game_ptr ) = 0;
         virtual void panel_manager_init() = 0;
         virtual void ensure_mp_hud() = 0;
@@ -216,6 +222,8 @@ bool camera_map_to_screen_delta( int &dx, int &dy );
 bool camera_screen_to_map_delta( int &dx, int &dy );
 bool is_in_viewport( const ccb::protocol::world_coord &p, int margin = 0 );
 bool is_valid_in_terrain_window( int x, int y );
+bool is_relative_pos_in_terrain_window( int dx, int dy );
+std::pair<int, int> terrain_window_size();
 void release_game_windows( const void *game_ptr );
 void panel_manager_init();
 void ensure_mp_hud();

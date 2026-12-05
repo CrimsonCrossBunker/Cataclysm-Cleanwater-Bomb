@@ -92,14 +92,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -138,6 +136,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "character.h"
@@ -338,9 +337,13 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
         you.add_msg_if_player( _( "You attempt to pry open the %1$s using your %2$s…" ),
                                target_name, best_prying.tname() );
         if( you.world() != nullptr && &you == &you.world()->player() &&
-            cata_mp::client_examine_pry(
-                *you.world(), item_location( you, &best_prying ), here.get_abs( examp ) ) ) {
-            return;
+            you.world()->mp_hooks() != nullptr ) {
+            const tripoint_abs_ms target_abs = here.get_abs( examp );
+            if( you.world()->mp_hooks()->client_examine_pry(
+                    *you.world(), item_location( you, &best_prying ),
+                    ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() } ) ) {
+                return;
+            }
         }
         iuse::crowbar( &you, &best_prying, examp );
     } else if( action == act::pick ) {
@@ -428,9 +431,14 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
         if( can_use.success() ) {
             std::string method = "PICK_LOCK";
             if( you.world() != nullptr && &you == &you.world()->player() &&
-                cata_mp::client_activate_item(
-                    *you.world(), item_location( you, it ), method, here.get_abs( examp ) ) ) {
-                return;
+                you.world()->mp_hooks() != nullptr ) {
+                const tripoint_abs_ms target_abs = here.get_abs( examp );
+                if( you.world()->mp_hooks()->client_activate_item(
+                        *you.world(), item_location( you, it ), method,
+                        ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() },
+                        nullptr ) ) {
+                    return;
+                }
             }
             iuse_fn->call( &you, *it, examp );
             return;

@@ -71,14 +71,12 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
 #include "mtype.h"
 #include "north_america.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
@@ -272,9 +270,10 @@ void game::try_activate_zone_sort_viewport()
     }
 
     zone_sorting::viewport_bbox bbox = zone_sorting::calc_zone_bbox( all_tiles );
+    const auto [tw_w, tw_h] = ccb::sim::session::terrain_window_size();
     int target = zone_sorting::calc_target_zoom(
                      bbox.width(), bbox.height(),
-                     TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
+                     tw_w, tw_h,
                      ccb::sim::session::get_zoom(), sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( ccb::sim::session::get_zoom() ) );
 
     sim_world().u.zone_sort_viewport.active = true;

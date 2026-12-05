@@ -221,6 +221,12 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         bool is_valid_in_terrain_window( const int x, const int y ) override {
             return ::is_valid_in_w_terrain( point_rel_ms( x, y ) );
         }
+        bool is_relative_pos_in_terrain_window( const int dx, const int dy ) override {
+            return ::is_valid_in_w_terrain( point_rel_ms( POSX + dx, POSY + dy ) );
+        }
+        std::pair<int, int> terrain_window_size() override {
+            return { TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT };
+        }
         void release_game_windows( const void *const game_ptr ) override {
             menus::release_legacy_game_windows( game_ptr );
         }

@@ -16,7 +16,7 @@
 #include "json_loader.h"
 #include "monstergenerator.h"
 #include "mtype.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "path_info.h"
 #include "translations.h"
 #include "worldfactory.h"

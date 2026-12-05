@@ -60,8 +60,6 @@
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "options.h"
 #include "overmapbuffer.h"

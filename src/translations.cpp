@@ -40,14 +40,14 @@ std::string select_language( const options_manager &opts )
     ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.allow_cancel = false;
     cfg.text = _( "Select your language" );
-    std::vector<ccb::sim::prompts::PromptMenuOption> opts;
-    opts.reserve( languages.size() );
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    menu_opts.reserve( languages.size() );
     for( size_t i = 0; i < languages.size(); i++ ) {
-        opts.push_back( { static_cast<int>( i ), languages[i].first,
-                          languages[i].second.translated(), true, -1 } );
+        menu_opts.push_back( { static_cast<int>( i ), languages[i].first,
+                               languages[i].second.translated(), true, -1 } );
     }
     const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                        "translations::select_language", cfg, opts );
+                        "translations::select_language", cfg, menu_opts );
     if( ret < 0 || static_cast<size_t>( ret ) >= languages.size() ) {
         return languages.front().first;
     }

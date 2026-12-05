@@ -1,7 +1,6 @@
 #include "activity_actor.h"
 #include <item_source.h>
 #include <item_unload.h>
-#include <mp_firearm.h>
 #include <spell_casting_choice.h>
 #include <cstdint>
 #include <optional>
@@ -36,10 +35,6 @@
 #include "line.h"
 #include "map.h"
 #include "mapdata.h"
-#include "mp_client_conn.h"
-#include "mp_actor_binding.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "player_activity.h"
@@ -59,6 +54,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -108,8 +104,8 @@ bool consume_activity_actor::prepare_owned_turn( Character &who )
 
 void consume_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only && who.world() != nullptr ) {
-        cata_mp::client_step_inventory_activity( *who.world() );
+    if( view_only && who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+        who.world()->mp_hooks()->client_step_inventory_activity( *who.world() );
     }
 }
 
@@ -204,8 +200,8 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
 
 void consume_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( view_only && who.world() != nullptr ) {
-        cata_mp::client_cancel_inventory_activity( *who.world() );
+    if( view_only && who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+        who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
     }
     if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
         uistate.consume_uistate.clear();
@@ -395,15 +391,15 @@ unload_activity_actor unload_activity_actor::client_view()
 
 void unload_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only && who.world() != nullptr ) {
-        cata_mp::client_step_inventory_activity( *who.world() );
+    if( view_only && who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+        who.world()->mp_hooks()->client_step_inventory_activity( *who.world() );
     }
 }
 
 void unload_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( view_only && who.world() != nullptr ) {
-        cata_mp::client_cancel_inventory_activity( *who.world() );
+    if( view_only && who.world() != nullptr && who.world()->mp_hooks() != nullptr ) {
+        who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
     }
 }
 

@@ -47,6 +47,7 @@
 #include "type_id.h"
 #include "units_fwd.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/dialogue/dialogue_tags.h"
 
 class Creature;
 class JsonObject;
@@ -87,16 +88,6 @@ struct overmap_location;
 struct pathfinding_settings;
 
 using overmap_location_str_id = string_id<overmap_location>;
-
-void parse_tags( std::string &phrase, const Character &u, const Creature &me,
-                 const itype_id &item_type = itype_id::NULL_ID() );
-
-void parse_tags( std::string &phrase, const Character &u, const Creature &me,
-                 const_dialogue const &d, const itype_id &item_type = itype_id::NULL_ID() );
-
-void parse_tags( std::string &phrase, const_talker const &u, const_talker const &me,
-                 const_dialogue const &d,
-                 const itype_id &item_type = itype_id::NULL_ID() );
 
 /*
  * Talk:   Trust midlow->high, fear low->mid, need doesn't matter

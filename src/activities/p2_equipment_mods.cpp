@@ -5,6 +5,7 @@
 #include <cata_scope_helpers.h>
 #include <cstddef>
 #include <list>
+#include <sstream>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -19,14 +20,13 @@
 #include "gunmod_ui.h"
 #include "item_pocket.h"
 #include "json.h"
+#include "json_loader.h"
 #include "map.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
 #include "player_activity.h"
 #include "pocket_type.h"
 #include "rng.h"
+#include "sim/world/world_session_hooks.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "domains/character/char_inventory_ops.h"
@@ -298,12 +298,13 @@ std::unique_ptr<activity_actor> wield_activity_actor::deserialize( JsonValue &js
 
 void wear_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    if( owned_selection ) {
-        if( operator_id != who.getID() ) {
+    if( owned_selection_json ) {
+        if( operator_id != who.getID() || who.world() == nullptr ||
+            who.world()->mp_hooks() == nullptr ) {
             act.set_to_null();
             return;
         }
-        cata_mp::do_owned_wear( act, who, *owned_selection );
+        who.world()->mp_hooks()->do_owned_wear_json( act, who, *owned_selection_json );
         return;
     }
     // ACT_WEAR has item_location targets, and int quantities
@@ -360,9 +361,12 @@ void wear_activity_actor::serialize( JsonOut &jsout ) const
     jsout.member( "target_items", target_items );
     jsout.member( "quantities", quantities );
     jsout.member( "handler", handler );
-    if( owned_selection ) {
+    if( owned_selection_json ) {
         jsout.member( "operator_id", operator_id );
-        jsout.member( "owned_selection", *owned_selection );
+        jsout.member( "owned_selection" );
+        jsout.write_separator();
+        *jsout.get_stream() << *owned_selection_json;
+        jsout.set_need_separator();
     }
 
     jsout.end_object();
@@ -378,7 +382,20 @@ std::unique_ptr<activity_actor> wear_activity_actor::deserialize( JsonValue &jsi
     data.read( "quantities", actor.quantities );
     data.read( "handler", actor.handler );
     data.read( "operator_id", actor.operator_id );
-    data.read( "owned_selection", actor.owned_selection );
+    if( data.has_array( "owned_selection" ) ) {
+        std::ostringstream os;
+        JsonOut jsout( os );
+        jsout.start_array();
+        for( const JsonValue &elem : data.get_array( "owned_selection" ) ) {
+            JsonObject eo = elem.get_object();
+            eo.allow_omitted_members();
+            jsout.write_separator();
+            *jsout.get_stream() << eo.str();
+            jsout.set_need_separator();
+        }
+        jsout.end_array();
+        actor.owned_selection_json = os.str();
+    }
 
     return actor.clone();
 }

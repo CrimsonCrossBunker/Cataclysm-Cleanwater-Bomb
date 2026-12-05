@@ -22,13 +22,12 @@
 #include "map.h"
 #include "map_selector.h"
 #include "memory_fast.h"
-#include "mp_equipment.h"
-#include "mp_pickup.h"
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "pickup.h"
 #include "recipe.h"
 #include "ret_val.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
@@ -143,12 +142,15 @@ protocol::CommandResult handle_pickup( sim::WorldRuntime &rt, sim::WorldMutation
     WorldCommandExecContext *exec_ctx = active_world_command_exec_context( rt );
     if( !pickup.raw_request_json.empty() && exec_ctx != nullptr &&
         exec_ctx->pickup_state != nullptr ) {
+        if( rt.mp_hooks() == nullptr ) {
+            return protocol::CommandResult::rejected( "invalid_actor", "MP hooks unavailable" );
+        }
         const int before_moves = who->get_moves();
         JsonValue jv = json_loader::from_string( pickup.raw_request_json );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         exec_ctx->raw_response =
-            cata_mp::execute_pickup_request( *who, *here, jo, *exec_ctx->pickup_state );
+            rt.mp_hooks()->execute_pickup_request( *who, *here, jo, *exec_ctx->pickup_state );
         const std::int64_t spent = before_moves > who->get_moves()
                                    ? static_cast<std::int64_t>( before_moves - who->get_moves() )
                                    : 0;
@@ -262,13 +264,13 @@ protocol::CommandResult handle_equip( sim::WorldRuntime &rt, sim::WorldMutationL
         return protocol::CommandResult::rejected( "invalid_actor", "Actor or map unavailable" );
     }
     if( !eq.raw_intent_json.empty() ) {
+        if( rt.mp_hooks() == nullptr ) {
+            return protocol::CommandResult::rejected( "equipment_rejected", "MP hooks unavailable" );
+        }
         const int before_moves = who->get_moves();
-        JsonValue jv = json_loader::from_string( eq.raw_intent_json );
-        JsonObject jo = jv.get_object();
-        jo.allow_omitted_members();
-        cata_mp::equipment_intent intent;
-        intent.deserialize( jo );
-        const bool ok = cata_mp::execute_equipment_intent( *who, *here, intent );
+        std::string operation;
+        const bool ok =
+            rt.mp_hooks()->execute_equipment_intent_json( *who, *here, eq.raw_intent_json, operation );
         const std::int64_t spent = before_moves > who->get_moves()
                                    ? static_cast<std::int64_t>( before_moves - who->get_moves() )
                                    : 0;
@@ -276,7 +278,7 @@ protocol::CommandResult handle_equip( sim::WorldRuntime &rt, sim::WorldMutationL
             return protocol::CommandResult::rejected( "equipment_rejected", "Equipment intent rejected" );
         }
         emit_item_event( log, sim::DomainEventKind::item_transferred, *who,
-                         who->pos_abs(), who->pos_abs(), spent, intent.operation );
+                         who->pos_abs(), who->pos_abs(), spent, operation );
         return protocol::CommandResult::applied( spent );
     }
     item_location loc = find_carried_item( *who, eq.item_id );

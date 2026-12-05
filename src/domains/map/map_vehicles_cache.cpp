@@ -2,6 +2,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "rng.h"
@@ -261,8 +262,8 @@ void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicl
         const submap *old_storage )
 {
     ccb::sim::WorldRuntime *const rt = map_self.world();
-    if( rt == nullptr || rt->multiplayer_session() == nullptr ||
-        !rt->multiplayer_session()->has_regions() ) {
+    if( rt == nullptr || rt->mp_hooks() == nullptr ||
+        !rt->mp_hooks()->has_regions( *rt ) ) {
         return;
     }
     const auto submap_at = []( const map & view, const tripoint_abs_sm & pos ) -> const submap * {
@@ -284,10 +285,9 @@ void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicl
     if( primary == nullptr ) {
         return;
     }
-    for( const auto &entry : rt->multiplayer_session()->active_maps( *primary ) ) {
-        map &view = entry.get();
+    rt->mp_hooks()->for_each_active_map( *rt, *primary, [&]( map & view ) {
         if( &view == (&map_self) ) {
-            continue;
+            return;
         }
         const bool shared_before = old_storage && submap_at( view, old_pos ) == old_storage;
         const bool shared_after = new_storage && submap_at( view, veh.sm_pos ) == new_storage;
@@ -305,7 +305,7 @@ void ccb::domains::maps::refresh_vehicle_in_shared_views( map &map_self,  vehicl
                 }
             }
         }
-    }
+    } );
 }
 
 

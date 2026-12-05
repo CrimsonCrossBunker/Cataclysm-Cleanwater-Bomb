@@ -1,7 +1,8 @@
 #include "vehicle_control.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
-#include "mp_client_conn.h"
+#include "sim/world/world_session_hooks.h"
+#include "sim/world/world_runtime.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 
@@ -85,7 +86,7 @@
 #include "monster.h"
 #include "move_mode.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -429,9 +430,8 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
 
 void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here )
 {
-    const cata_mp::world_session *mp_session =
-        here.world() != nullptr ? here.world()->multiplayer_session() : nullptr;
-    if( ( mp_session != nullptr && cata_mp::is_client_mode( *mp_session ) ) ||
+    const ccb::sim::WorldRuntime *const rt = here.world();
+    if( ( rt != nullptr && rt->mp_hooks() != nullptr && rt->mp_hooks()->is_client_mode( *rt ) ) ||
         veh_self.on_move_in_progress ) {
         return;
     }

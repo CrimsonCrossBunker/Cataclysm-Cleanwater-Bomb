@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -71,8 +70,7 @@
 #include "mission.h"
 #include "mod_manager.h"
 #include "monster.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "north_america.h"
 #include "npc.h"
 #include "npctrade.h"
@@ -114,13 +112,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static const character_modifier_id character_modifier_slip_prevent_mod( "slip_prevent_mod" );
 static const climbing_aid_id climbing_aid_default( "default" );
@@ -319,7 +311,11 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
 void game::climb_down( const tripoint_bub_ms &examp )
 {
     map &here = runtime().current_map();
-    if( cata_mp::client_query_vertical_move( runtime(), -1, here.get_abs( examp ) ) ) {
+    const tripoint_abs_ms abs_examp = here.get_abs( examp );
+    if( runtime().mp_hooks() != nullptr &&
+        runtime().mp_hooks()->client_query_vertical_move(
+            runtime(), -1,
+            ccb::protocol::world_coord{ abs_examp.x(), abs_examp.y(), abs_examp.z() } ) ) {
         return;
     }
     if( const auto choice = query_climb_down( sim_world().u, here, examp ) ) {

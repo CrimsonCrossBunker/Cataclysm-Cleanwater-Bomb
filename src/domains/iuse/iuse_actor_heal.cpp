@@ -70,8 +70,6 @@
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "north_america.h"
-#include "mp_gamestate.h"
-#include "mp_client_conn.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "map_selector.h"
@@ -84,7 +82,7 @@
 #include "music.h"
 #include "mutation.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -119,6 +117,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -221,8 +220,8 @@ std::optional<int> heal_actor::use( Character *p, item &it, map *here,
 
     Character &patient = get_patient( *p, here, pos );
     if( p != nullptr && p->world() != nullptr && p == &p->world()->player() &&
-        p->world()->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *p->world()->multiplayer_session() ) ) {
+        p->world()->mp_hooks() != nullptr &&
+        p->world()->mp_hooks()->is_client_mode( *p->world() ) ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == &it ) {
                 select_client_healing( *p, source, &patient );

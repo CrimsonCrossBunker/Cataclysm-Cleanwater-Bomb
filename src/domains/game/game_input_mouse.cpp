@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/session_prompt_port.h"
@@ -67,13 +66,11 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
 #include "mtype.h"
 #include "north_america.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
@@ -108,12 +105,6 @@
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #if defined(__ANDROID__)
-#endif
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #endif
 
 vehicle *game::remoteveh()

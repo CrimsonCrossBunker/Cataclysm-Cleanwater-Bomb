@@ -254,20 +254,20 @@
       "U1": 0,
       "U2": 0,
       "U3": 0,
-      "U4": 779,
+      "U4": 778,
       "U5": 0,
-      "V1": 160,
+      "V1": 163,
       "T1": 0,
       "T2": 160,
       "T3_item_methods": 135,
       "T3_item_forbidden_methods": 0,
       "T3_dispatch_chains": 0,
       "F1": 0,
-      "F2": 22,
+      "F2": 21,
       "S1": 1180,
       "S2": 77,
-      "S3": 19,
-      "H1_total": 1147,
+      "S3": 18,
+      "H1_total": 1146,
       "D1": 0,
       "D2": 0,
       "D3": 0,
@@ -276,18 +276,18 @@
       "B0": 5,
       "B1": 2,
       "B2": 0,
-      "K1": 4684,
+      "K1": 4790,
       "R1": 0,
       "Q4_lua_classes": 1387,
       "Q4_lua_functions": 1804
     },
     "details": {
       "H1_per_header": {
-        "character.h": 293,
-        "map.h": 326,
+        "character.h": 291,
+        "map.h": 328,
         "item.h": 226,
         "vehicle.h": 151,
-        "npc.h": 151
+        "npc.h": 150
       },
       "root_forbidden_ui_and_lua": 0,
       "domains_lua_platform_includes": 0,
@@ -295,13 +295,13 @@
       "T2_legacy": 160,
       "U4_mp_reachable": 0,
       "U5_calls": 0,
-      "V1_calls": 160,
-      "R1_wp_base": "4fa7667b4002ab9125f85be0741f0a588df5f30c",
+      "V1_calls": 163,
+      "R1_wp_base": "ea83bbdea1e",
       "K1_by_symbol": {
         "CommandDispatcher": 13,
         "ChoiceSpec": 239,
         "MessageSink": 1,
-        "WorldRuntime": 4431
+        "WorldRuntime": 4537
       }
     }
   }

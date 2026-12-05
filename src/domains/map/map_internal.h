@@ -10,6 +10,8 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_session_hooks.h"
+#include "sim/world/world_runtime.h"
 #include "vision_preparation.h"
 #include <algorithm>
 #include <limits>
@@ -96,13 +98,11 @@
 #include "mondeath.h"
 #include "mongroup.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_world_session.h"
 #include "mtype.h"
 #include "north_america.h"
 #include "north_america_soil.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmap_map_data_cache.h"
 #include "overmapbuffer.h"
@@ -146,13 +146,13 @@ void visit_tile_views( map &here, const tripoint_bub_ms &p, const Visitor &visit
 {
     visit( here, p );
     ccb::sim::WorldRuntime *const world = here.world();
-    if( world == nullptr || world->multiplayer_session() == nullptr ||
-        !world->multiplayer_session()->has_regions() || !here.has_loaded_submap( p ) ) {
+    if( world == nullptr || world->mp_hooks() == nullptr ||
+        !world->mp_hooks()->has_regions( *world ) || !here.has_loaded_submap( p ) ) {
         return;
     }
     const submap *const storage = here.unsafe_get_submap_at( p );
     const tripoint_abs_ms absolute = here.get_abs( p );
-    world->multiplayer_session()->visit_resident_maps( here.bubble_map(), [&]( map & view ) {
+    world->mp_hooks()->visit_resident_maps( *world, here.bubble_map(), [&]( map & view ) {
         const tripoint_bub_ms local = view.get_bub( absolute );
         if( &view != &here && view.has_loaded_submap( local ) &&
             view.unsafe_get_submap_at( local ) == storage ) {

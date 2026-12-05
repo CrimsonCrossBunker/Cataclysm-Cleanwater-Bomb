@@ -3,6 +3,7 @@
 #include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "rng.h"
 
@@ -257,13 +258,13 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
         return avatar_talk_to_result::not_started;
     }
     ccb::sim::WorldRuntime *const wr = world();
-    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+    if( wr != nullptr && wr->mp_hooks() != nullptr &&
+        wr->mp_hooks()->is_client_mode( *wr ) &&
         ( talk_with->get_const_npc() != nullptr || talk_with->get_const_monster() != nullptr ) ) {
         if( !debug_topic.empty() || force_debug_topic ) {
             return avatar_talk_to_result::not_started;
         }
-        if( const std::optional < bool > handled = cata_mp::client_start_dialogue(
+        if( const std::optional < bool > handled = wr->mp_hooks()->client_start_dialogue(
                 *wr, *talk_with, radio_contact, is_computer, is_not_conversation, remote_name ) ) {
             return *handled ? avatar_talk_to_result::completed : avatar_talk_to_result::not_started;
         }

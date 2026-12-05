@@ -1,4 +1,4 @@
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "sim/session/viewport_presentation_port.h"
 
 #include <cctype>

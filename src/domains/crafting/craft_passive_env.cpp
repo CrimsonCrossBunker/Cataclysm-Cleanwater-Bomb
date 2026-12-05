@@ -1,8 +1,6 @@
 #include "crafting.h"
 
 #include <item_wakeup.h>
-
-#define MP_ENABLED
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -29,7 +27,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "mp_client_conn.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_id.h"
@@ -73,7 +70,7 @@
 #include "messages.h"
 #include "mutation.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "pocket_type.h"
@@ -82,7 +79,6 @@
 #include "recipe.h"
 #include "safe_reference.h"
 #include "item_unload.h"
-#include "mp_inventory_activity.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
@@ -104,10 +100,8 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
@@ -382,9 +376,11 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
         if( Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( *(loc) ) ) ) {
             const bool already_working = !owner->mind().activity.targets.empty() &&
                                          owner->mind().activity.targets.back() == loc;
-            if( !already_working && rt->multiplayer_session() != nullptr ) {
-                cata_mp::notify_craft_owner( *rt->multiplayer_session(), owner->getID(),
-                                             owner->has_watch() || owner->has_alarm_clock() ? interrupt_msg : no_watch_msg );
+            if( !already_working && rt->mp_hooks() != nullptr ) {
+                rt->mp_hooks()->notify_craft_owner(
+                    *rt, owner->getID().get_value(),
+                    owner->has_watch() || owner->has_alarm_clock() ? interrupt_msg : no_watch_msg,
+                    false );
             }
         }
         return;

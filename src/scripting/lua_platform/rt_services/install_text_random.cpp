@@ -28,7 +28,6 @@
 #include "map.h"
 #include "messages.h"
 #include "mutation.h"
-#include "npc.h"
 #include "rng.h"
 #include "talker.h"
 #include "text_snippets.h"

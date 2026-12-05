@@ -21,7 +21,6 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
-#include "npc.h" // for parse_tags()! Why!
 #include "talker.h"
 #include "legacy_frontends/menus/ui_manager.h"
 

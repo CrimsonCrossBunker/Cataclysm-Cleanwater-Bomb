@@ -60,8 +60,6 @@
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "options.h"
 #include "overmapbuffer.h"
@@ -75,6 +73,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
@@ -208,7 +207,9 @@ bool start_automatic_reading( Character &you, item_location book )
     }
     item_location ereader = book.is_efile() ? book.parent_item() : item_location();
     if( ( you.world() != nullptr && &you == you.world()->primary_character() ) &&
-        cata_mp::client_start_read( *you.world(), book, ereader, true, you.getID().get_value() ) ) {
+        you.world()->mp_hooks() != nullptr &&
+        you.world()->mp_hooks()->client_start_read( *you.world(), book, ereader, true,
+                you.getID().get_value() ) ) {
         return true;
     }
     activity_helpers::reserve_activity_item( you, book );

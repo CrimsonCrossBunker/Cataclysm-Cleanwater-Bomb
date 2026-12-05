@@ -265,7 +265,14 @@ bool start_owned_wear( Character &who, map &here, std::vector<equipment_intent> 
             return false;
         }
     }
-    player_activity activity{ wear_activity_actor( std::move( selection ) ) };
+    std::ostringstream os;
+    JsonOut jsout( os );
+    jsout.start_array();
+    for( const equipment_intent &intent : selection ) {
+        intent.serialize( jsout );
+    }
+    jsout.end_array();
+    player_activity activity{ wear_activity_actor( os.str() ) };
     activity.set_execution( activity_execution::authoritative );
     who.assign_activity( activity );
     return static_cast<bool>( who.mind().activity );

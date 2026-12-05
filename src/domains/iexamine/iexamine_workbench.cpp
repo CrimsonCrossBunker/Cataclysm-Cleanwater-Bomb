@@ -92,14 +92,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -138,6 +136,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "character.h"
@@ -177,9 +176,16 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
     };
 
     map &here = target_map( you );
-    if( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-        cata_mp::client_query_ledge_move( *you.world(), here.get_abs( examp ) ) ) {
+    if( !( you.world() != nullptr && &you == &you.world()->player() ) ) {
         return;
+    }
+    if( you.world()->mp_hooks() != nullptr ) {
+        const tripoint_abs_ms ledge_abs = here.get_abs( examp );
+        if( you.world()->mp_hooks()->client_query_ledge_move(
+                *you.world(),
+                ccb::protocol::world_coord{ ledge_abs.x(), ledge_abs.y(), ledge_abs.z() } ) ) {
+            return;
+        }
     }
     const character_action_guard lifetime( you );
     const auto origin = you.pos_abs();

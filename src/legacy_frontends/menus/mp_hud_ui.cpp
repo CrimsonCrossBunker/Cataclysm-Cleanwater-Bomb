@@ -1,5 +1,5 @@
 #include "mp_gamestate.h"
-#include "domains/multiplayer/mp_internal.h"
+#include "session/multiplayer/mp_internal.h"
 
 #include <algorithm>
 #include <chrono>

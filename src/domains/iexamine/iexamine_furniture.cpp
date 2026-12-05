@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -135,6 +133,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -239,8 +238,9 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
     };
     const auto submit = [&]() {
         if( still_there() &&
-            ( !( you.world() != nullptr && &you == &you.world()->player() ) ||
-              !cata_mp::client_furniture_reload( *you.world(), choice ) ) ) {
+            ( !( you.world() != nullptr && &you == &you.world()->player() &&
+                 you.world()->mp_hooks() != nullptr ) ||
+              !you.world()->mp_hooks()->client_furniture_reload( *you.world(), choice ) ) ) {
             furniture_reload::execute( you, here, choice );
         }
     };

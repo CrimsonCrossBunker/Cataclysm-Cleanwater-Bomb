@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 
 #include <algorithm>
@@ -70,8 +69,7 @@
 #include "mission.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "npctrade.h"
 #include "omdata.h"
@@ -112,13 +110,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #include "domains/game/sim_world.h"
-#endif
 
 static const damage_type_id damage_acid( "acid" );
 static const damage_type_id damage_bash( "bash" );
@@ -440,7 +432,8 @@ void execute_butcher_choice(
     const auto butcher_selected = [&]( const std::vector<item_location> &targets, butcher_type action ) {
         std::vector<butchery_selection> selected;
         if( query_butchery_selection( u, targets, action, selected ) &&
-            !( u.world() != nullptr && cata_mp::client_start_butchery( *u.world(), selected ) ) ) {
+            !( u.world() != nullptr && u.world()->mp_hooks() != nullptr &&
+               u.world()->mp_hooks()->client_start_butchery( *u.world(), selected ) ) ) {
             start_owned_butchery( u, selected );
         }
     };
@@ -455,8 +448,10 @@ void execute_butcher_choice(
         }
         std::string method = "salvage";
         if( !( cand.salvage_source.world() != nullptr &&
-               cata_mp::client_activate_item( *cand.salvage_source.world(), cand.salvage_source,
-                                              method, std::nullopt, &choices ) ) ) {
+               cand.salvage_source.world()->mp_hooks() != nullptr &&
+               cand.salvage_source.world()->mp_hooks()->client_activate_item(
+                   *cand.salvage_source.world(), cand.salvage_source,
+                   method, std::nullopt, &choices ) ) ) {
             u.invoke_item( cand.salvage_source.get_item(), method, u.pos_bub(), u.get_moves(), &choices );
         }
     };

@@ -31,15 +31,13 @@
 #include "map_selector.h"
 #include "mapdata.h"
 #include "memory_fast.h"
-#include "mp_equipment.h"
-#include "mp_inventory_activity.h"
-#include "mp_pickup.h"
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "pickup.h"
 #include "projectile.h"
 #include "recipe.h"
 #include "ret_val.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
@@ -319,20 +317,22 @@ protocol::CommandResult handle_firearm( sim::WorldRuntime &rt, sim::WorldMutatio
     }
     WorldCommandExecContext *const ctx = active_world_command_exec_context( rt );
     if( fire.action == "cancel" && ctx != nullptr && ctx->firearm_state != nullptr ) {
-        cata_mp::finish_firearm_activity( *who, *ctx->firearm_state, true,
-                                          fire.burst_rounds != 0 );
+        if( rt.mp_hooks() == nullptr ) {
+            return protocol::CommandResult::rejected( "firearm_rejected", "MP hooks unavailable" );
+        }
+        rt.mp_hooks()->finish_firearm_activity( *who, *ctx->firearm_state, true,
+                                                fire.burst_rounds != 0 );
         emit_event( log, sim::DomainEventKind::combat_hit, *who,
                     who->pos_abs(), who->pos_abs(), 0, "firearm_cancel" );
         return protocol::CommandResult::applied( 0 );
     }
     if( ctx != nullptr && ctx->firearm_state != nullptr ) {
         const int before_moves = who->get_moves();
-        const cata_mp::firearm_intent intent = from_firearm_cmd( fire );
         const cata_mp::firearm_outcome outcome =
             combat::default_combat_system().execute_firearm(
-                *who, *here, *ctx->firearm_state, intent, &log );
+                *who, *here, *ctx->firearm_state, fire, &log );
         ctx->firearm_result = outcome;
-        if( outcome == cata_mp::firearm_outcome::rejected ) {
+        if( static_cast<int>( outcome ) == 0 ) {
             return protocol::CommandResult::rejected( "firearm_rejected", "Firearm intent rejected" );
         }
         const std::int64_t spent = before_moves > who->get_moves()
@@ -429,14 +429,17 @@ protocol::CommandResult handle_partner( sim::WorldRuntime &rt, sim::WorldMutatio
     Character *target = ctx != nullptr ? ctx->partner_target : nullptr;
     if( pa.operation == "give_item" && ctx != nullptr &&
         ctx->pickup_state != nullptr && !pa.raw_request_json.empty() ) {
+        if( rt.mp_hooks() == nullptr ) {
+            return protocol::CommandResult::rejected( "partner_missing", "MP hooks unavailable" );
+        }
         JsonValue jv = json_loader::from_string( pa.raw_request_json );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
-        const cata_mp::give_result res =
-            cata_mp::execute_give_request( *who, target, jo, *ctx->pickup_state );
-        ctx->raw_response = res.response;
-        ctx->partner_transferred = res.transferred;
-        if( res.transferred ) {
+        bool transferred = false;
+        ctx->raw_response =
+            rt.mp_hooks()->execute_give_request( *who, target, jo, *ctx->pickup_state, transferred );
+        ctx->partner_transferred = transferred;
+        if( transferred ) {
             emit_event( log, sim::DomainEventKind::item_transferred, *who,
                         who->pos_abs(), target ? target->pos_abs() : who->pos_abs(), 1, "give_item" );
         }
@@ -520,6 +523,10 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
         return protocol::CommandResult::rejected(
                    "missing_activity_context", "Inventory activity execution context missing" );
     }
+    if( rt.mp_hooks() == nullptr ) {
+        return protocol::CommandResult::rejected(
+                   "missing_activity_context", "MP hooks unavailable" );
+    }
     const character_action_guard lifetime( *who );
     const int before_moves = who->get_moves();
     const tripoint_abs_ms actor_pos = who->pos_abs();
@@ -527,7 +534,7 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
     JsonValue jv = json_loader::from_string( inv_act.raw_request_json );
     JsonObject jo = jv.get_object();
     jo.allow_omitted_members();
-    ctx->raw_response = cata_mp::execute_inventory_activity_request(
+    ctx->raw_response = rt.mp_hooks()->execute_inventory_activity_request(
                             *who, *here, jo, *ctx->inventory_activity_state,
                             *ctx->pickup_state, ctx->authorized );
     if( !lifetime ) {
@@ -544,26 +551,6 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
 }
 
 } // namespace
-
-ScopedWorldCommandExecContext::ScopedWorldCommandExecContext(
-    sim::WorldRuntime &rt, WorldCommandExecContext *const ctx ) noexcept :
-    rt_( &rt ),
-    prev_( active_world_command_exec_context( rt ) )
-{
-    rt_->set_command_exec_ctx( ctx );
-}
-
-ScopedWorldCommandExecContext::~ScopedWorldCommandExecContext() noexcept
-{
-    if( rt_ != nullptr ) {
-        rt_->set_command_exec_ctx( prev_ );
-    }
-}
-
-WorldCommandExecContext *active_world_command_exec_context( sim::WorldRuntime &rt ) noexcept
-{
-    return static_cast<WorldCommandExecContext *>( rt.command_exec_ctx() );
-}
 
 void register_default_world_commands( sim::CommandDispatcher &dispatcher )
 {

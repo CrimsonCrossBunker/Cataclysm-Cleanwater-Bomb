@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "game.h"
@@ -59,10 +58,8 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
-#include "output.h"
+#include "sim/world/world_session_hooks.h"
+#include "domains/systems/output_text.h"
 #include "overmap_ui.h"
 #include "path_info.h"
 #include "pathfinding.h"
@@ -86,12 +83,6 @@
 #include "domains/map/map_vision_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
-#endif
 
 float game::natural_light_level( const int zlev ) const
 {
@@ -221,7 +212,8 @@ void game::peek()
     }
     const std::optional<tripoint_rel_ms> p( tripoint_rel_ms( p_wc->x, p_wc->y, p_wc->z ) );
     if( p->z() != 0 ) {
-        if( cata_mp::client_query_peek( runtime(), p->z() ) ) {
+        if( runtime().mp_hooks() != nullptr &&
+            runtime().mp_hooks()->client_query_peek( runtime(), p->z() ) ) {
             return;
         }
         const vertical_move_prompt prompt = make_peek_prompt( sim_world().u, here, p->z() );
@@ -234,7 +226,7 @@ void game::peek()
         return;
     }
     const auto target = sim_world().u.pos_bub( here ) + *p;
-    if( cata_mp::is_client_mode( multiplayer_session() ) ||
+    if( ( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) ||
         ( here.inbounds( target ) && here.passable( target ) ) ) {
         peek( target );
     }
@@ -274,7 +266,13 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
 void game::peek( const tripoint_bub_ms &p )
 {
     map &here = runtime().current_map();
-    if( cata_mp::client_peek( runtime(), sim_world().u.pos_abs(), here.get_abs( p ) ) ) {
+    const tripoint_abs_ms origin_abs = sim_world().u.pos_abs();
+    const tripoint_abs_ms target_abs = here.get_abs( p );
+    if( runtime().mp_hooks() != nullptr &&
+        runtime().mp_hooks()->client_peek(
+            runtime(),
+            ccb::protocol::world_coord{ origin_abs.x(), origin_abs.y(), origin_abs.z() },
+            ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() } ) ) {
         return;
     }
     if( !here.inbounds( p ) ) {

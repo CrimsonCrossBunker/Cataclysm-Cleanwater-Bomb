@@ -60,8 +60,6 @@
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "options.h"
 #include "overmapbuffer.h"
@@ -75,6 +73,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
@@ -168,11 +167,13 @@ static bool construction_activity( Character &you, const map &construction_map,
         return false;
     }
     if( you.world() != nullptr && &you == you.world()->primary_character() &&
-        you.world()->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
+        you.world()->mp_hooks() != nullptr &&
+        you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
         // Keep blueprint planning local; only the authoritative actor consumes
         // materials and advances the site. assign_activity preserves the planner.
-        return cata_mp::client_start_blueprint_construction( *you.world(), built_chosen.id, site );
+        return you.world()->mp_hooks()->client_start_blueprint_construction(
+                   *you.world(), built_chosen.id.str(),
+                   ccb::protocol::world_coord{ site.x(), site.y(), site.z() } );
     }
     const auto selected = construction_selection::prepare( you, built_chosen, site, true );
     return selected && selected->start( you,
@@ -471,9 +472,11 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
     if( reason == do_activity_reason::CAN_DO_CONSTRUCTION ) {
         if( const partial_con *site = ccb::domains::maps::partial_con_at( here,  src_loc ) ) {
             if( &you == you.world()->primary_character() &&
-                you.world()->multiplayer_session() != nullptr &&
-                cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
-                return !cata_mp::client_change_construction( *you.world(), src, site->uid, false );
+                you.world()->mp_hooks() != nullptr &&
+                you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
+                return !you.world()->mp_hooks()->client_change_construction(
+                           *you.world(), ccb::protocol::world_coord{ src.x(), src.y(), src.z() },
+                           site->uid, false );
             }
             you.assign_activity( build_construction_activity_actor( src,
                     &you != you.world()->primary_character() &&

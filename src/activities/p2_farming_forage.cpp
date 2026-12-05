@@ -23,9 +23,6 @@
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
 #include "options.h"
 #include "player_activity.h"
 #include "player_control.h"
@@ -41,6 +38,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 static const item_group_id
@@ -68,8 +66,8 @@ bool validate_crop_target( player_activity &act, Character &who,
                            std::optional<tool_activity_target> &target )
 {
     map &here = target_map( who );
-    const bool client_mode = who.world() != nullptr && who.world()->multiplayer_session() != nullptr &&
-                             cata_mp::is_client_mode( *who.world()->multiplayer_session() );
+    const bool client_mode = who.world() != nullptr && who.world()->mp_hooks() != nullptr &&
+                             who.world()->mp_hooks()->is_client_mode( *who.world() );
     if( client_mode || who.is_dead_state() || !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ) {
         act.set_to_null();

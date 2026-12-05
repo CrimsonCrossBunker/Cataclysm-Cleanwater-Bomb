@@ -13,6 +13,12 @@ map &target_map( const Creature &who )
     cata_assert( who.world() != nullptr && who.world()->active_map_context() != nullptr );
     return who.world()->current_map();
 }
+
+bool is_player_proxy_npc( const npc &actor )
+{
+    const auto *tag = actor.maybe_get_value( "mp_proxy" );
+    return tag && tag->is_str() && tag->str() == "1";
+}
 } // namespace
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
@@ -219,7 +225,7 @@ bool is_seminar_follower( const Character &teacher, const Character &student, co
 {
     const npc *follower = student.as_npc();
     return follower && &student != &teacher && roster.count( follower->getID() ) != 0 &&
-           !cata_mp::is_player_proxy( *follower ) && !follower->has_native_player_control() &&
+           !is_player_proxy_npc( *follower ) && !follower->has_native_player_control() &&
            follower->is_player_ally() && follower->is_following() &&
            ccb::domains::character::can_hear( *(follower),  teacher.pos_bub( here ), ccb::domains::character::get_shout_volume( teacher ) );
 }

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-#include "domains/multiplayer/mp_internal.h"
+#include "session/multiplayer/mp_internal.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "get_version.h"

@@ -6,10 +6,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "messages.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
+
+namespace
+{
+bool is_player_proxy_npc( const npc &actor )
+{
+    const auto *tag = actor.maybe_get_value( "mp_proxy" );
+    return tag && tag->is_str() && tag->str() == "1";
+}
+} // namespace
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 static const efftype_id effect_riding( "riding" );
@@ -339,7 +347,7 @@ bool build_game_chat_context( ccb::sim::WorldRuntime &world,
     ctx.volume = ccb::domains::character::get_shout_volume( player_character );
 
     ctx.available = world.creatures()->get_creatures_if( [&]( const Creature & guy ) {
-        if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && cata_mp::is_player_proxy( *npc_guy ) ) {
+        if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && is_player_proxy_npc( *npc_guy ) ) {
             return false;
         }
         return guy.can_converse_with_player() &&
@@ -368,16 +376,16 @@ bool build_game_chat_context( ccb::sim::WorldRuntime &world,
     }
 
     ctx.followers = world.creatures()->get_npcs_if( [&]( const npc & guy ) {
-        return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() && guy.is_following() &&
+        return !is_player_proxy_npc( guy ) && guy.is_player_ally() && guy.is_following() &&
                ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume );
     } );
     ctx.guards = world.creatures()->get_npcs_if( [&]( const npc & guy ) {
-        return !cata_mp::is_player_proxy( guy ) && guy.mission == NPC_MISSION_GUARD_ALLY &&
+        return !is_player_proxy_npc( guy ) && guy.mission == NPC_MISSION_GUARD_ALLY &&
                guy.companion_mission_role_id != "FACTION_CAMP" &&
                ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume );
     } );
     ctx.available_for_activities = world.creatures()->get_npcs_if( [&]( const npc & guy ) {
-        return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() &&
+        return !is_player_proxy_npc( guy ) && guy.is_player_ally() &&
                ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume ) &&
                guy.companion_mission_role_id != "FACTION_CAMP";
     } );
@@ -662,9 +670,8 @@ void finalize_game_chat( ccb::sim::WorldRuntime &world, const std::string &messa
         ccb::sim::messages::push( &world, _( "You yell %s" ), final_msg );
         ccb::domains::character::shout( u, string_format( _( "%s yelling %s" ), u.disp_name(), final_msg ),
                                         is_order );
-        if( cata_mp::world_session *const mp = world.multiplayer_session();
-            mp != nullptr && cata_mp::is_client_mode( *mp ) ) {
-            cata_mp::mp_relay_shout( *mp, volume, is_order );
+        if( world.mp_hooks() != nullptr && world.mp_hooks()->is_client_mode( world ) ) {
+            world.mp_hooks()->mp_relay_shout( world, volume, is_order );
         }
     }
     if( !emote_msg.empty() ) {

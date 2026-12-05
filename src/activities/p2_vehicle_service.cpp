@@ -19,7 +19,6 @@
 #include "map.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
-#include "mp_inventory_activity.h"
 #include "player_activity.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"

@@ -25,7 +25,7 @@
 #include "martialarts.h"
 #include "messages.h"
 #include "move_mode.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "point.h"
 #include "riding_config.h"
 #include "rng.h"

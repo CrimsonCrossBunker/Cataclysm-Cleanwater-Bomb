@@ -36,7 +36,7 @@
 #include "bionic_water_activity.h"
 #include "bionic_world_effects.h"
 #include "character_action_guard.h"
-#include "mp_inventory_activity.h"
+#include "sim/world/world_session_hooks.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -177,8 +177,9 @@ struct bionic_activation_ctx {
 std::optional<bool> handle_bionic_preactivation( Character &ch, const character_action_guard &lifetime,
         bionic &initial_bio, bool eff_only, bool *close_bionics_ui, const bionic_activation_choices *choices )
 {
-    if( !eff_only && ch.world() != nullptr && &ch == ch.world()->primary_avatar() ) {
-        if( const auto client = cata_mp::client_activate_bionic( *ch.world(), initial_bio, choices ) ) {
+    if( !eff_only && ch.world() != nullptr && ch.world()->mp_hooks() != nullptr &&
+        &ch == ch.world()->primary_avatar() ) {
+        if( const auto client = ch.world()->mp_hooks()->client_activate_bionic( *ch.world(), initial_bio, choices ) ) {
             if( *client && close_bionics_ui ) {
                 *close_bionics_ui = true;
             }

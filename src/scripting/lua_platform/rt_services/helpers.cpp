@@ -20,7 +20,6 @@
 #include "lua_platform_handle.h"
 #include "lua_platform_values.h"
 #include "math_parser_diag_value.h"
-#include "npc.h"
 #include "output.h"
 #include "talker.h"
 #include "translation.h"

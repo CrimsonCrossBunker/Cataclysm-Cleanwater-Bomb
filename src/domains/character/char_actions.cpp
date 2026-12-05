@@ -34,9 +34,9 @@
 #include "map.h"
 #include "martialarts.h"
 #include "move_mode.h"
-#include "mp_inventory_activity.h"
+#include "sim/world/world_session_hooks.h"
 #include "mutation.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "point.h"
@@ -338,14 +338,16 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
             actor.add_msg_if_player( m_info, _( "%s reads aloud…" ), reader->disp_name() );
         }
 
-        if( !( is_local_avatar && cata_mp::client_start_read( *actor.world(), book, ereader ) ) ) {
+        if( !( is_local_avatar && actor.world()->mp_hooks() != nullptr &&
+               actor.world()->mp_hooks()->client_start_read( *actor.world(), book, ereader, false, -1 ) ) ) {
             actor.assign_activity( read_activity_actor( time_taken, book, ereader, false ) );
         }
         return true;
     }
 
     if( book->typeId() == itype_guidebook ) {
-        if( is_local_avatar && cata_mp::client_start_read( *actor.world(), book, ereader ) ) {
+        if( is_local_avatar && actor.world()->mp_hooks() != nullptr &&
+            actor.world()->mp_hooks()->client_start_read( *actor.world(), book, ereader, false, -1 ) ) {
             return true;
         }
         // special guidebook effect: print a misc. hint when read
@@ -394,8 +396,9 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         return false;
     }
 
-    if( !( is_local_avatar &&
-           cata_mp::client_start_read( *actor.world(), book, ereader, continuous, learner_id ) ) ) {
+    if( !( is_local_avatar && actor.world()->mp_hooks() != nullptr &&
+           actor.world()->mp_hooks()->client_start_read(
+               *actor.world(), book, ereader, continuous, learner_id ) ) ) {
         actor.assign_activity( read_activity_actor( time_taken, book, ereader, continuous, learner_id ) );
     }
 

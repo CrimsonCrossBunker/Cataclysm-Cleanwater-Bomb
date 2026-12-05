@@ -24,7 +24,7 @@
 #include "lang_stats.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "mapsharing.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "path_info.h"
 #include "ret_val.h"
 #include "string_formatter.h"

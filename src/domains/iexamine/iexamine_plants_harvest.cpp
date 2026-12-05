@@ -90,14 +90,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
@@ -137,6 +135,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -436,9 +435,8 @@ void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
     if( !here.ter( examp )->terrain_growth ) {
         return;
     }
-    const cata_mp::world_session *mp_session =
-        you.world() != nullptr ? you.world()->multiplayer_session() : nullptr;
-    if( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) {
+    if( you.world() == nullptr || you.world()->mp_hooks() == nullptr ||
+        !you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
         const auto generation = you.mind().activity.identity_generation();
         const ret_val<void> eligible = multi_farm_activity_actor::can_fertilize( you, examp );
         if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {

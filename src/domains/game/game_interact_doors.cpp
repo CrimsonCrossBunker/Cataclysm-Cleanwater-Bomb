@@ -59,8 +59,6 @@
 #include "monexamine.h"
 #include "monster.h"
 #include "monstergenerator.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
 #include "mtype.h"
 #include "north_america.h"
 #include "npc_lifetime.h"
@@ -484,6 +482,52 @@ std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
     return {};
 }
 
+namespace
+{
+bool examine_tile_creature( game &gm, const tripoint_bub_ms &examp )
+{
+    Creature *c = gm.runtime().creatures()->creature_at( examp );
+    if( c == nullptr ) {
+        return false;
+    }
+    ccb::sim::SimWorld &sw = gm.sim_world();
+    monster *mon = dynamic_cast<monster *>( c );
+    if( mon != nullptr ) {
+        map &here = gm.runtime().current_map();
+        ccb::sim::messages::push( here.world(), _( "There is a %s." ), mon->get_name() );
+        if( ccb::sim::scripting::domain_script_port( &gm.runtime() ).allow_native_monster_interaction(
+                sw.u, *mon ) ) {
+            if( mon->has_effect( effect_pet ) && !sw.u.is_mounted() ) {
+                if( monexamine::pet_menu( *mon ) ) {
+                    return true;
+                }
+            } else if( mon->has_flag( mon_flag_RIDEABLE_MECH ) &&
+                       !mon->has_effect( effect_pet ) ) {
+                if( monexamine::mech_hack( *mon ) ) {
+                    return true;
+                }
+            } else if( mon->has_flag( mon_flag_PAY_BOT ) ) {
+                if( monexamine::pay_bot( *mon ) ) {
+                    return true;
+                }
+            } else if( mon->attitude_to( sw.u ) == Creature::Attitude::FRIENDLY &&
+                       !sw.u.is_mounted() ) {
+                if( monexamine::mfriend_menu( *mon ) ) {
+                    return true;
+                }
+            } else if( mon->has_flag( mon_flag_CONVERSATION ) &&
+                       !mon->type->chat_topics.empty() ) {
+                sw.u.talk_to( talker::create( mon ) );
+            }
+        }
+    } else {
+        ccb::domains::character::cant_do_mounted( sw.u );
+    }
+    npc *np = dynamic_cast<npc *>( c );
+    return np != nullptr && !ccb::domains::character::cant_do_mounted( sw.u ) && gm.npc_menu( *np );
+}
+} // namespace
+
 void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
 {
     map &here = runtime().current_map();
@@ -492,47 +536,8 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         return;
     }
 
-    Creature *c = runtime().creatures()->creature_at( examp );
-    if( c != nullptr ) {
-        monster *mon = dynamic_cast<monster *>( c );
-        if( mon != nullptr ) {
-            ccb::sim::messages::push( here.world(),  _( "There is a %s." ), mon->get_name() );
-            if( ccb::sim::scripting::domain_script_port( &runtime() ).allow_native_monster_interaction(
-                    sim_world().u, *mon ) ) {
-                if( mon->has_effect( effect_pet ) && !sim_world().u.is_mounted() ) {
-                    if( monexamine::pet_menu( *mon ) ) {
-                        return;
-                    }
-                } else if( mon->has_flag( mon_flag_RIDEABLE_MECH ) &&
-                           !mon->has_effect( effect_pet ) ) {
-                    if( monexamine::mech_hack( *mon ) ) {
-                        return;
-                    }
-                } else if( mon->has_flag( mon_flag_PAY_BOT ) ) {
-                    if( monexamine::pay_bot( *mon ) ) {
-                        return;
-                    }
-                } else if( mon->attitude_to( sim_world().u ) ==
-                           Creature::Attitude::FRIENDLY &&
-                           !sim_world().u.is_mounted() ) {
-                    if( monexamine::mfriend_menu( *mon ) ) {
-                        return;
-                    }
-                } else if( mon->has_flag(
-                               mon_flag_CONVERSATION ) &&
-                           !mon->type->chat_topics.empty() ) {
-                    sim_world().u.talk_to( talker::create( mon ) );
-                }
-            }
-        } else {
-            ccb::domains::character::cant_do_mounted( sim_world().u );
-        }
-        npc *np = dynamic_cast<npc *>( c );
-        if( np != nullptr && !ccb::domains::character::cant_do_mounted( sim_world().u ) ) {
-            if( npc_menu( *np ) ) {
-                return;
-            }
-        }
+    if( examine_tile_creature( *this, examp ) ) {
+        return;
     }
 
     const optional_vpart_position vp = here.veh_at( examp );

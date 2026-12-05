@@ -91,14 +91,12 @@
 #include "messages.h"
 #include "mill.h"
 #include "mission_companion.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
 #include "player_activity.h"
@@ -136,6 +134,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "character.h"
@@ -331,9 +330,9 @@ namespace ccb::internal::iexamine_split
 {
 bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &position )
 {
-    const cata_mp::world_session *mp_session =
-        who.world() != nullptr ? who.world()->multiplayer_session() : nullptr;
-    return ( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) &&
+    const bool client_mode = who.world() != nullptr && who.world()->mp_hooks() != nullptr &&
+                             who.world()->mp_hooks()->is_client_mode( *who.world() );
+    return !client_mode &&
            !who.is_dead_state() && here.inbounds( position ) &&
            position.z() == who.pos_bub().z() && rl_dist( who.pos_bub(), position ) <= 1;
 }
@@ -344,10 +343,11 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     if( you.world() != nullptr && &you == &you.world()->player() &&
-        you.world()->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
-        cata_mp::client_farming_command( *you.world(), capture_farming_command( you, here,
-                here.get_abs( examp ), farming_action::clear ) );
+        you.world()->mp_hooks() != nullptr &&
+        you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
+        you.world()->mp_hooks()->client_farming_command(
+            *you.world(), capture_farming_command( you, here,
+                    here.get_abs( examp ), farming_action::clear ) );
         return;
     }
     if( !reachable_crop( you, here, examp ) ) {
@@ -378,10 +378,11 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
     if( you.world() != nullptr && &you == &you.world()->player() &&
-        you.world()->multiplayer_session() != nullptr &&
-        cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
-        cata_mp::client_farming_command( *you.world(), capture_farming_command( you, here,
-                here.get_abs( examp ), farming_action::harvest ) );
+        you.world()->mp_hooks() != nullptr &&
+        you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
+        you.world()->mp_hooks()->client_farming_command(
+            *you.world(), capture_farming_command( you, here,
+                    here.get_abs( examp ), farming_action::harvest ) );
         return;
     }
     if( !reachable_crop( you, here, examp ) ) {
@@ -608,9 +609,8 @@ void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
-    const cata_mp::world_session *mp_session =
-        you.world() != nullptr ? you.world()->multiplayer_session() : nullptr;
-    if( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) {
+    if( you.world() == nullptr || you.world()->mp_hooks() == nullptr ||
+        !you.world()->mp_hooks()->is_client_mode( *you.world() ) ) {
         ccb::domains::maps::grow_plant( here,  examp, &you );
     }
     if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {

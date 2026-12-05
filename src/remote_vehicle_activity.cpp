@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-#include "activities/activity_host_context.h"
+#include "activity_host_context.h"
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_assert.h"

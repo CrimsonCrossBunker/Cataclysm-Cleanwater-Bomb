@@ -1,8 +1,6 @@
 #include "crafting.h"
 
 #include <item_wakeup.h>
-
-#define MP_ENABLED
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -30,7 +28,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "mp_client_conn.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_id.h"
@@ -73,7 +70,7 @@
 #include "messages.h"
 #include "mutation.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "player_control.h"
@@ -83,7 +80,6 @@
 #include "recipe.h"
 #include "safe_reference.h"
 #include "item_unload.h"
-#include "mp_inventory_activity.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
@@ -105,10 +101,8 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_inventory_ops.h"
@@ -713,8 +707,8 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
         if( ( who.world()->controls() != nullptr ?
               who.world()->controls()->controlled( who ) : who.has_native_player_control() ) &&
             ( &who != &who.world()->player() ||
-              ( who.world()->multiplayer_session() != nullptr &&
-                cata_mp::is_client_mode( *who.world()->multiplayer_session() ) ) ) ) {
+              ( who.world()->mp_hooks() != nullptr &&
+                who.world()->mp_hooks()->is_client_mode( *who.world() ) ) ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
         if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {

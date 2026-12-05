@@ -2,8 +2,6 @@
 #include "sim/world/choice_session.h"
 
 #include <item_wakeup.h>
-
-#define MP_ENABLED
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -30,7 +28,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "mp_client_conn.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_id.h"
@@ -72,7 +69,7 @@
 #include "messages.h"
 #include "mutation.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "pocket_type.h"
@@ -81,7 +78,6 @@
 #include "recipe.h"
 #include "safe_reference.h"
 #include "item_unload.h"
-#include "mp_inventory_activity.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
@@ -103,10 +99,8 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
@@ -367,7 +361,9 @@ bool ccb::domains::character::disassemble( Character &char_self,  item_location 
         return false;
     }
     if( char_self.world() != nullptr && &char_self == &char_self.world()->player() &&
-        cata_mp::client_start_disassembly( *char_self.world(), { *selected }, false ) ) {
+        char_self.world()->mp_hooks() != nullptr &&
+        char_self.world()->mp_hooks()->client_start_disassembly(
+            *char_self.world(), { *selected }, false ) ) {
         return true;
     }
     return start_owned_disassembly( char_self, { *selected } );
@@ -393,7 +389,9 @@ void ccb::domains::character::disassemble_all( Character &char_self,  bool one_p
     }
     if( !selected.empty() &&
         !( char_self.world() != nullptr && &char_self == &char_self.world()->player() &&
-           cata_mp::client_start_disassembly( *char_self.world(), selected, !one_pass ) ) ) {
+           char_self.world()->mp_hooks() != nullptr &&
+           char_self.world()->mp_hooks()->client_start_disassembly(
+               *char_self.world(), selected, !one_pass ) ) ) {
         start_owned_disassembly( char_self, selected, !one_pass );
     }
 }

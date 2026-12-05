@@ -13,7 +13,7 @@
 #include "generic_factory.h"
 #include "mapdata.h"
 #include "mission.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmapbuffer.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"

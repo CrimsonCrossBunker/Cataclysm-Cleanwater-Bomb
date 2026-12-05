@@ -2,7 +2,6 @@
 
 #include <item_wakeup.h>
 
-#define MP_ENABLED
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -28,7 +27,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "mp_client_conn.h"
 #include "character_action_guard.h"
 #include "character_attire.h"
 #include "character_id.h"
@@ -72,7 +70,7 @@
 #include "messages.h"
 #include "mutation.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "player_control.h"
@@ -82,7 +80,6 @@
 #include "recipe.h"
 #include "safe_reference.h"
 #include "item_unload.h"
-#include "mp_inventory_activity.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
@@ -104,10 +101,8 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-#endif
 
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
@@ -125,26 +120,21 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
     const map &here = char_self.world()->current_map();
     return char_self.world()->creatures()->get_characters_if( [&char_self, &here]( const Character & guy ) {
         // NPCs can help craft if awake, taking orders, within pickup range and have clear path
-#ifdef MP_ENABLED
-        const bool is_mp_partner = cata_mp::is_partner_npc( *char_self.world(), guy.getID() );
+        const bool is_mp_partner = char_self.world()->mp_hooks() != nullptr &&
+                                   char_self.world()->mp_hooks()->is_partner_npc(
+                                       *char_self.world(), guy.getID().get_value() );
         return char_self.getID() != guy.getID()
                && !( guy.world() != nullptr && &guy == &guy.world()->player() )
-               && ( is_mp_partner ? cata_mp::is_partner_helping( *char_self.world(), guy.getID(), char_self.getID() ) :
+               && ( is_mp_partner ?
+                    char_self.world()->mp_hooks()->is_partner_helping(
+                        *char_self.world(), guy.getID().get_value(),
+                        char_self.getID().get_value() ) :
                     !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
                        guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) )
                && !guy.in_sleep_state()
                && guy.is_obeying( char_self )
                && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
                && here.clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
-#else
-        return getID() != guy.getID()
-               && !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
-                     guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() )
-               && !guy.in_sleep_state()
-               && guy.is_obeying( *this )
-               && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
-               && here.clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
-#endif
     } );
 }
 
@@ -156,17 +146,16 @@ std::vector < Character * > ccb::domains::character::get_crafting_group( const C
     }
     const map &here = char_self.world()->current_map();
     return char_self.world()->creatures()->get_characters_if( [&char_self, &here]( const Character & guy ) {
-#ifdef MP_ENABLED
-        const bool is_mp_partner = cata_mp::is_partner_npc( *char_self.world(), guy.getID() );
+        const bool is_mp_partner = char_self.world()->mp_hooks() != nullptr &&
+                                   char_self.world()->mp_hooks()->is_partner_npc(
+                                       *char_self.world(), guy.getID().get_value() );
         return guy.is_ally( char_self )
-               && ( !is_mp_partner || cata_mp::is_partner_helping( *char_self.world(), guy.getID(), char_self.getID() ) )
+               && ( !is_mp_partner ||
+                    char_self.world()->mp_hooks()->is_partner_helping(
+                        *char_self.world(), guy.getID().get_value(),
+                        char_self.getID().get_value() ) )
                && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
                && here.clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
-#else
-        return guy.is_ally( *this )
-               && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
-               && here.clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
-#endif
     } );
 }
 

@@ -1,4 +1,3 @@
-#define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
@@ -10,7 +9,6 @@
 #include <memory>
 #include <sstream>
 #include <string>
-#include <thread>
 #include <utility>
 
 #include "achievement.h"
@@ -73,15 +71,13 @@
 #include "mod_manager.h"
 #include "mongroup.h"
 #include "monster.h"
-#include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "sim/world/world_session_hooks.h"
 #include "north_america.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "omdata.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -125,12 +121,6 @@
 #include "sim/prompts/prompt_port_registry.h"
 #if defined(__ANDROID__)
     #include "android_hud.h"
-#endif
-#ifdef MP_ENABLED
-    #include "mp_gamestate.h"
-    #include "mp_melee.h"
-    #include "mp_unload.h"
-    #include "mp_equipment.h"
 #endif
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -228,7 +218,9 @@ bool game::setup()
 // (quickload / snapshot restore) which deliberately skip JSON/mod reloading.
 void game::reset_game_state()
 {
-    sim_world().multiplayer_session_ptr->prepare_for_world_load();
+    if( runtime().mp_hooks() != nullptr ) {
+        runtime().mp_hooks()->prepare_for_world_load( runtime() );
+    }
     sim_world().u.use_local_map_memory();
     sim_world().u.clear_map_memory();
     sim_world().player_controls_ptr->reset();
@@ -289,7 +281,9 @@ bool game::reload_active_save( const save_t &save_file )
 {
     // A rollback replaces the actors/map behind every pending command. End the
     // old session before clearing those objects, then load as a solo world.
-    cata_mp::mp_on_world_exit( runtime() );
+    if( runtime().mp_hooks() != nullptr ) {
+        runtime().mp_hooks()->mp_on_world_exit( runtime() );
+    }
     // In-place reload: tear down the current game's runtime state and reload
     // the save WITHOUT bouncing through the main menu (which would re-run the
     // expensive JSON/mod load). Used by quickload and snapshot restore.
@@ -368,7 +362,7 @@ void game::legacy_migrate_npctalk_var_prefix( global_variables::impl_t &map_of_v
 }
 bool game::is_game_over()
 {
-    if( cata_mp::is_client_mode( multiplayer_session() ) ) {
+    if( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) {
         if( sim_world().uquit == QUIT_NO && !sim_world().u.is_dead_state() ) {
             return false;
         }

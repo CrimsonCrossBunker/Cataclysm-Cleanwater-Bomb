@@ -7,7 +7,10 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "player_control.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
+
+#include <set>
 
 #include "domains/game/world_ops.h"
 #include "messages.h"
@@ -425,15 +428,20 @@ void ccb::domains::maps::support_dirty( map &map_self,  const tripoint_bub_ms &p
         return;
     }
     ccb::sim::WorldRuntime *const rt = map_self.world();
-    cata_mp::world_session *const session = rt != nullptr ? rt->multiplayer_session() : nullptr;
-    if( session != nullptr && session->has_regions() && map_self.has_loaded_submap( p ) ) {
+    const ccb::sim::session::IMpSessionHooks *const hooks = rt != nullptr ? rt->mp_hooks() : nullptr;
+    if( hooks != nullptr && hooks->has_regions( *rt ) && map_self.has_loaded_submap( p ) ) {
         const tripoint_abs_ms absolute = map_self.get_abs( p );
+        const tripoint_abs_sm sm_pos = project_to<coords::sm>( absolute );
         map *const primary = rt->primary_map();
         const map *const owner = primary != nullptr ?
-                                 session->loaded_map_at( *primary, project_to<coords::sm>( absolute ) ) : nullptr;
+                                 hooks->loaded_map_at_sm(
+                                     *rt, *primary,
+                                     ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) :
+                                 nullptr;
         if( owner && owner->unsafe_get_submap_at( owner->get_bub( absolute ) ) ==
             map_self.unsafe_get_submap_at( p ) ) {
-            session->pending_support.insert( absolute );
+            hooks->insert_pending_support(
+                *rt, ccb::protocol::world_coord{ absolute.x(), absolute.y(), absolute.z() } );
             return;
         }
     }
@@ -450,20 +458,26 @@ void ccb::domains::maps::process_falling( map &map_self )
     }
 
     ccb::sim::WorldRuntime *const rt = map_self.world();
-    cata_mp::world_session *const session = rt != nullptr ? rt->multiplayer_session() : nullptr;
-    if( session != nullptr && map_self.is_reality_bubble() && session->has_regions() ) {
+    const ccb::sim::session::IMpSessionHooks *const hooks = rt != nullptr ? rt->mp_hooks() : nullptr;
+    if( hooks != nullptr && map_self.is_reality_bubble() && hooks->has_regions( *rt ) ) {
         // Local queues can contain work scheduled just before a view joined.
         // Collect all due cells before dropping anything. A drop can enqueue
         // another cell for the next pass.
-        auto due = std::exchange( session->pending_support, {} );
-        session->visit_resident_maps( map_self, [&]( map & view ) {
+        std::set<tripoint_abs_ms> due;
+        for( const ccb::protocol::world_coord &coord : hooks->take_pending_support( *rt ) ) {
+            due.insert( tripoint_abs_ms( coord.x, coord.y, coord.z ) );
+        }
+        hooks->visit_resident_maps( *rt, map_self, [&]( map & view ) {
             for( const tripoint_bub_ms &p : view.support_cache_dirty ) {
                 due.insert( view.get_abs( p ) );
             }
             view.support_cache_dirty.clear();
         } );
         for( const tripoint_abs_ms &absolute : due ) {
-            map *const owner = session->loaded_map_at( map_self, project_to<coords::sm>( absolute ) );
+            const tripoint_abs_sm sm_pos = project_to<coords::sm>( absolute );
+            map *const owner = hooks->loaded_map_at_sm(
+                                   *rt, map_self,
+                                   ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } );
             if( !owner ) {
                 continue;
             }

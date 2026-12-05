@@ -31,14 +31,11 @@
 #include "messages.h"
 #include "monster.h"
 #include "move_mode.h"
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
-#include "mp_melee.h"
+#include "sim/world/world_session_hooks.h"
 #include "mtype.h"
 #include "npc.h"
 #include "options.h"
-#include "output.h"
+#include "domains/systems/output_text.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
 #include "tool_activity_target.h"
@@ -248,10 +245,12 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
             if( !local_input ) {
                 return false;
             }
-            if( m.world() != nullptr && m.world()->multiplayer_session() != nullptr &&
-                cata_mp::is_client_mode( *m.world()->multiplayer_session() ) ) {
+            if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
+                m.world()->mp_hooks()->is_client_mode( *m.world() ) ) {
                 if( avatar_action::confirm_non_hostile_melee_attack( you, critter ) ) {
-                    cata_mp::client_request_melee( *m.world(), dest_loc, cata_mp::melee_action::strike );
+                    m.world()->mp_hooks()->client_request_melee(
+                        *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
+                        ccb::protocol::MeleeActionKind::strike );
                 }
                 return false;
             }
@@ -294,9 +293,11 @@ bool handle_avatar_creature_collision( Character &you, map &m, creature_tracker 
             ccb::internal::game_split::open_npc_menu( np );
             return false;
         }
-        if( m.world() != nullptr && m.world()->multiplayer_session() != nullptr &&
-            cata_mp::is_client_mode( *m.world()->multiplayer_session() ) ) {
-            cata_mp::client_request_melee( *m.world(), dest_loc, cata_mp::melee_action::strike );
+        if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
+            m.world()->mp_hooks()->is_client_mode( *m.world() ) ) {
+            m.world()->mp_hooks()->client_request_melee(
+                *m.world(), ccb::protocol::world_coord{ dest_loc.x(), dest_loc.y(), dest_loc.z() },
+                ccb::protocol::MeleeActionKind::strike );
             return false;
         }
         you.melee_attack( np, true );
@@ -601,7 +602,10 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
                 "AUTO_MINING" ) ) {
         const std::string method = automatic_mining_method( you, m, m.get_abs( dest_loc ) );
         if( !method.empty() ) {
-            if( m.world() != nullptr && cata_mp::client_auto_mine( *m.world(), m.get_abs( dest_loc ) ) ) {
+            const tripoint_abs_ms abs_dest = m.get_abs( dest_loc );
+            if( m.world() != nullptr && m.world()->mp_hooks() != nullptr &&
+                m.world()->mp_hooks()->client_auto_mine(
+                    *m.world(), ccb::protocol::world_coord{ abs_dest.x(), abs_dest.y(), abs_dest.z() } ) ) {
                 return true;
             }
             you.invoke_item( &*you.get_wielded_item(), method, dest_loc );
