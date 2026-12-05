@@ -8,7 +8,9 @@ float weather_roof_exposure( vec3 position )
     vec2 map_xy = position.xy + mask_mapping.xy;
     ivec2 cell = ivec2( floor( map_xy ) );
     int layers = max( 1, int( mask_mapping.w + 0.5 ) );
-    int layer = int( floor( position.z / mask_mapping.z + 0.5 ) ) + layers / 2;
+    // A particle stays on this level until it crosses the floor above. Nearest-
+    // level rounding would expose the upper half of a roofed interior.
+    int layer = int( floor( position.z / mask_mapping.z ) ) + layers / 2;
     int rows = textureSize( weather_mask_tex, 0 ).y / layers;
     if( cell.x < 0 || cell.x >= textureSize( weather_mask_tex, 0 ).x ||
         cell.y < 0 || cell.y >= rows || layer < 0 || layer >= layers ) {
