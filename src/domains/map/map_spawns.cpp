@@ -119,7 +119,7 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
                 if( !mgr.id ) {
                     continue;
                 }
-                monster tmp( north_america::regional_monster( mgr.id, spawn_area ) );
+                monster tmp( north_america::regional_monster( rt, mgr.id, spawn_area ) );
                 tmp.bind_world( rt );
 
                 // If a monster came from a horde population, configure them to always be willing to rejoin a horde.
@@ -204,8 +204,8 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
         const tripoint_range<tripoint_bub_ms> points = map_self.points_in_radius( center, 3 );
 
         for( int j = 0; j < i.count; j++ ) {
-            monster tmp( i.mission_id > 0 ? i.type :
-                         north_america::regional_monster( i.type, map_self.get_abs( center ).xy() ) );
+            monster tmp( i.mission_id > 0 ? i.type : north_america::regional_monster(
+                             rt, i.type, map_self.get_abs( center ).xy() ) );
             tmp.bind_world( rt );
 
             if( tmp.type->in_species( species_FERAL ) ) {

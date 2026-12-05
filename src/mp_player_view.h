@@ -44,7 +44,6 @@ character_id host_npc_identity( const npc &actor );
 void write_player_view( JsonOut &out, const player_id &id, const npc &actor,
                         const peer_observation &observation, std::string &appearance_baseline );
 void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, player_view &view );
-void apply_player_view( const JsonObject &message, player_view &view );
 void remove_player_view( ccb::sim::WorldRuntime &rt, player_view &view );
 void remove_player_view( player_view &view );
 

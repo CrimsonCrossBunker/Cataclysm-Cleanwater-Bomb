@@ -229,14 +229,6 @@ void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt,
     host_broadcast_vehicle_step( rt );
 }
 
-// WAVE2-CROSS-SHARD
-void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log )
-{
-    if( g != nullptr ) {
-        host_broadcast_vehicle_step( g->runtime(), mutation_log );
-    }
-}
-
 void host_broadcast_post_action( ccb::sim::WorldRuntime &rt )
 {
     cata_mp::world_session &session = *rt.multiplayer_session();

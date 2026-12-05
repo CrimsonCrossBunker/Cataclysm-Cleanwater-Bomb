@@ -556,11 +556,6 @@ static std::string enumerate( const cata::flat_set<T> &container )
     return enumerate_as_string( output );
 }
 
-void item_pocket::favorite_settings::info( std::vector<iteminfo> &info ) const
-{
-    favorite_settings::info( info, g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
-}
-
 void item_pocket::favorite_settings::info( std::vector<iteminfo> &info,
         const ccb::sim::WorldRuntime *world ) const
 {

@@ -158,6 +158,7 @@ struct Target_attributes {
     float light = 0.0f;
     bool visible = true;
     explicit Target_attributes() = default;
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp
     explicit Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target );
     explicit Target_attributes( const ccb::sim::WorldRuntime *world, tripoint_bub_ms src,
                                 tripoint_bub_ms target );

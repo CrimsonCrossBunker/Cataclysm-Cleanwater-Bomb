@@ -56,7 +56,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
 #include "hsv_color.h"
@@ -177,8 +176,8 @@ std::optional<int> fireweapon_off_actor::use( Character *p, item &it,
             const map *bubble_map = resolve_bubble_map( here, p );
 
             if( bubble_map != nullptr && bubble_map->inbounds( p->pos_abs() ) ) {
-                sounds::sound( bubble_map->get_bub( p->pos_abs() ), noise, sounds::sound_t::combat,
-                               success_message );
+                sounds::sound( bubble_map->world(), bubble_map->get_bub( p->pos_abs() ), noise,
+                               sounds::sound_t::combat, success_message );
             }
         } else {
             p->add_msg_if_player( "%s", success_message );
@@ -278,7 +277,8 @@ std::optional<int> manualnoise_actor::use( Character *p, item &, map *here,
     // Uses the moves specified by iuse_actor's definition
     p->mod_moves( -moves );
     if( noise > 0 && bubble_map != nullptr && bubble_map->inbounds( p->pos_abs() ) ) {
-        sounds::sound( bubble_map->get_bub( p->pos_abs() ), noise, sounds::sound_t::activity,
+        sounds::sound( bubble_map->world(), bubble_map->get_bub( p->pos_abs() ), noise,
+                       sounds::sound_t::activity,
                        noise_message.empty() ? _( "Hsss" ) : noise_message.translated(), true, noise_id, noise_variant );
     }
     p->add_msg_if_player( "%s", use_message );
@@ -466,14 +466,14 @@ std::optional<int> musical_instrument_actor::use( Character *p, item &it,
         }
     }
 
+    const ccb::sim::WorldRuntime *const sound_world =
+        here != nullptr ? here->world() : ( p != nullptr ? p->world() : nullptr );
     if( morale_effect >= 0 ) {
-        sounds::sound( p->pos_bub( *here ), volume, sounds::sound_t::music, desc, true,
-                       "musical_instrument",
-                       it.typeId().str() );
+        sounds::sound( sound_world, p->pos_bub( *here ), volume, sounds::sound_t::music, desc, true,
+                       "musical_instrument", it.typeId().str() );
     } else {
-        sounds::sound( p->pos_bub( *here ), volume, sounds::sound_t::music, desc, true,
-                       "musical_instrument_bad",
-                       it.typeId().str() );
+        sounds::sound( sound_world, p->pos_bub( *here ), volume, sounds::sound_t::music, desc, true,
+                       "musical_instrument_bad", it.typeId().str() );
     }
 
     if( desc != "music" && ccb::domains::character::can_hear( *(p),  p->pos_bub( *here ), volume ) ) {
@@ -542,7 +542,7 @@ std::optional<int> cast_spell_actor::use( Character *p, item &it, map *here,
 {
     spell casting( item_spell );
     if( p == nullptr ) {
-        casting.cast_all_effects( pos );
+        casting.cast_all_effects( here != nullptr ? here->world() : nullptr, pos );
         return 0;
     }
     if( need_worn && !p->is_worn( it ) ) {

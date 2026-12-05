@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "avatar.h"
 #include "cata_assert.h"
 #include "domains/game/world_ops.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -213,7 +214,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     if( missed && has_flag( mon_flag_CLUMSY_ATTACKS ) &&
         ccb::sim::random::chance( player_character.world(),  4 ) ) {
         add_effect( effect_downed, 2_turns, true );
-        if( target.world() != nullptr && &target == target.world()->primary_avatar() &&
+        if( target.world() != nullptr && &target == target.world()->primary_character() &&
             u_see_my_spot && !target.in_sleep_state() ) {
             ccb::sim::messages::push( player_character.world(),
                                       _( "%s stumbles and falls as it attacks you." ),

@@ -104,6 +104,8 @@ bool has_layer( const item &item_self, const std::vector<layer_level> &ll );
 layer_level get_highest_layer( const item &item_self, const sub_bodypart_id &sbp );
 ItemCoverType get_cover_type( const damage_type_id &type );
 int get_avg_coverage( const item &item_self, const ItemCoverType &type = ItemCoverType::COVER_DEFAULT );
+int get_avg_coverage( const item &item_self, const ccb::sim::WorldRuntime *world,
+                      const ItemCoverType &type = ItemCoverType::COVER_DEFAULT );
 int get_avg_coverage( const item &item_self, const Character &viewer, const ItemCoverType &type = ItemCoverType::COVER_DEFAULT );
 int get_avg_coverage( const item &item_self, const body_part_set &relevant_parts, const ItemCoverType &type = ItemCoverType::COVER_DEFAULT );
 int get_coverage( const item &item_self, const bodypart_id &bodypart, const ItemCoverType &type = ItemCoverType::COVER_DEFAULT );

@@ -146,7 +146,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"

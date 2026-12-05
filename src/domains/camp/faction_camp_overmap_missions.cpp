@@ -364,7 +364,8 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
 }
 
 // Stupid "the const qualified parameter 'comp' is copied for each invocation; consider making it a reference [performance-unnecessary-value-param,-warnings-as-errors]" demands the pointer to be referenced...
-static void apply_fortifications( const mission_id &miss_id, const npc_ptr *comp, bool start )
+static void apply_fortifications( ccb::sim::WorldRuntime *const rt, const mission_id &miss_id,
+                                  const npc_ptr *comp, bool start )
 {
     std::vector<tripoint_abs_omt> &build_point = comp[0]->companion_mission_points;
     static const std::array<std::pair<update_mapgen_id, update_mapgen_id>, 4> pits { {
@@ -387,27 +388,27 @@ static void apply_fortifications( const mission_id &miss_id, const npc_ptr *comp
         //First point is always at top or west since they are built in a line and sorted
         if( pt == 0 ) {
             if( !start ) {
-                run_mapgen_update_func( build.first, build_point[pt], {} );
+                run_mapgen_update_func( rt, build.first, build_point[pt], {} );
             }
-            apply_construction_marker( build.first, build_point[pt],
+            apply_construction_marker( rt, build.first, build_point[pt],
                                        miss_id.mapgen_args, false,
                                        false, false, start );
         } else if( pt == build_point.size() - 1 ) {
             if( !start ) {
-                run_mapgen_update_func( build.second, build_point[pt], {} );
+                run_mapgen_update_func( rt, build.second, build_point[pt], {} );
             }
-            apply_construction_marker( build.second, build_point[pt],
+            apply_construction_marker( rt, build.second, build_point[pt],
                                        miss_id.mapgen_args, false,
                                        false, false, start );
         } else {
             if( !start ) {
-                run_mapgen_update_func( build.first, build_point[pt], {} );
-                run_mapgen_update_func( build.second, build_point[pt], {} );
+                run_mapgen_update_func( rt, build.first, build_point[pt], {} );
+                run_mapgen_update_func( rt, build.second, build_point[pt], {} );
             }
-            apply_construction_marker( build.first, build_point[pt],
+            apply_construction_marker( rt, build.first, build_point[pt],
                                        miss_id.mapgen_args, false,
                                        false, false, start );
-            apply_construction_marker( build.second, build_point[pt],
+            apply_construction_marker( rt, build.second, build_point[pt],
                                        miss_id.mapgen_args, false,
                                        false, false, start );
         }
@@ -545,7 +546,7 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
             comp->companion_mission_points.push_back( pt );
         }
 
-        apply_fortifications( miss_id, &comp, true );
+        apply_fortifications( world(), miss_id, &comp, true );
     }
 }
 
@@ -601,7 +602,7 @@ void basecamp::fortifications_return( const mission_id &miss_id )
             }
         }
 
-        apply_fortifications( miss_id, &comp, false );
+        apply_fortifications( world(), miss_id, &comp, false );
 
         const std::string msg = _( "returns from constructing fortifications…" );
         finish_return( *comp, true, msg, skill_construction.str(), 2 );

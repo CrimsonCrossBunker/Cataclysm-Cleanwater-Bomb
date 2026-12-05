@@ -420,27 +420,12 @@ const widget_clause *widget_clause::get_clause_for_id( ccb::sim::WorldRuntime *c
     return key == INT_MIN ? nullptr : vals[key];
 }
 
-const widget_clause *widget_clause::get_clause_for_id( const std::string &clause_id,
-        const widget_id &wgt, int thresh_val, bool skip_condition )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_clause_for_id lacks WorldRuntime*
-    return get_clause_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, thresh_val,
-                              skip_condition );
-}
-
 int widget_clause::get_val_for_id( ccb::sim::WorldRuntime *const rt, const std::string &clause_id,
                                    const widget_id &wgt, bool skip_condition )
 {
     const widget_clause *wp = widget_clause::get_clause_for_id( rt, clause_id, wgt, INT_MIN,
                               skip_condition );
     return wp == nullptr ? INT_MIN : wp->value;
-}
-
-int widget_clause::get_val_for_id( const std::string &clause_id, const widget_id &wgt,
-                                   bool skip_condition )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_val_for_id lacks WorldRuntime*
-    return get_val_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
 }
 
 const translation &widget_clause::get_text_for_id( ccb::sim::WorldRuntime *const rt,
@@ -452,13 +437,6 @@ const translation &widget_clause::get_text_for_id( ccb::sim::WorldRuntime *const
     return wp == nullptr ? none : wp->text;
 }
 
-const translation &widget_clause::get_text_for_id( const std::string &clause_id,
-        const widget_id &wgt, bool skip_condition )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_text_for_id lacks WorldRuntime*
-    return get_text_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
-}
-
 const std::string &widget_clause::get_sym_for_id( ccb::sim::WorldRuntime *const rt,
         const std::string &clause_id, const widget_id &wgt, bool skip_condition )
 {
@@ -468,26 +446,12 @@ const std::string &widget_clause::get_sym_for_id( ccb::sim::WorldRuntime *const 
     return wp == nullptr ? none : wp->sym;
 }
 
-const std::string &widget_clause::get_sym_for_id( const std::string &clause_id,
-        const widget_id &wgt, bool skip_condition )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_sym_for_id lacks WorldRuntime*
-    return get_sym_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
-}
-
 nc_color widget_clause::get_color_for_id( ccb::sim::WorldRuntime *const rt,
         const std::string &clause_id, const widget_id &wgt, bool skip_condition )
 {
     const widget_clause *wp = widget_clause::get_clause_for_id( rt, clause_id, wgt, INT_MIN,
                               skip_condition );
     return wp == nullptr ? c_white : wp->color;
-}
-
-nc_color widget_clause::get_color_for_id( const std::string &clause_id, const widget_id &wgt,
-        bool skip_condition )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): widget_clause::get_color_for_id lacks WorldRuntime*
-    return get_color_for_id( g != nullptr ? &g->runtime() : nullptr, clause_id, wgt, skip_condition );
 }
 
 void widget_custom_var::deserialize( const JsonObject &jo )

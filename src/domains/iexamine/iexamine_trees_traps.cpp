@@ -24,7 +24,6 @@
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bionic_activation.h"
 #include "bionics.h"
@@ -136,7 +135,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 

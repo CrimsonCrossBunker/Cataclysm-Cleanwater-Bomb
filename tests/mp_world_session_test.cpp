@@ -384,7 +384,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     };
     const auto initial = json_loader::from_string( encode() );
     const auto before = rng_get_engine();
-    cata_mp::apply_player_view( initial.get_object(), view );
+    cata_mp::apply_player_view( g->runtime(), initial.get_object(), view );
     CHECK( rng_get_engine() == before );
     npc *replica = view.actor.retained( g->npc_lifetimes() );
     REQUIRE( replica );
@@ -400,7 +400,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     JsonObject delta = moved.get_object();
     delta.allow_omitted_members();
     CHECK_FALSE( delta.has_object( "appearance" ) );
-    cata_mp::apply_player_view( delta, view );
+    cata_mp::apply_player_view( g->runtime(), delta, view );
     CHECK( view.actor.id() == id );
     CHECK( replica->pos_abs() == source.pos_abs() );
     CHECK( rng_get_engine() == before );
@@ -1218,13 +1218,13 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     CHECK( seat->part().passenger_id == guest_id );
 
     const auto center = here.get_abs_sub() + point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
-    auto &region = session.load_region( *g, here, profile.id, center );
+    auto &region = session.load_region( g->runtime(), here, profile.id, center );
     REQUIRE( region.terrain->has_loaded_submap( guest->pos_abs_sm() ) );
     CHECK( region.terrain->get_abs_sub() == here.get_abs_sub() );
     CHECK( session.loaded_map_at( here, guest->pos_abs_sm() ) == &here );
     CHECK( session.scent_for( *region.terrain ) == region.scent.get() );
     CHECK( session.scent_for( here ) == nullptr );
-    CHECK( &session.load_region( *g, here, profile.id, center ) == &region );
+    CHECK( &session.load_region( g->runtime(), here, profile.id, center ) == &region );
     const tripoint_bub_ms changed_tile( 72, 72, 0 );
     const tripoint_bub_ms mirrored_tile = region.terrain->get_bub( here.get_abs( changed_tile ) );
     const trap_str_id beartrap( "tr_beartrap" );

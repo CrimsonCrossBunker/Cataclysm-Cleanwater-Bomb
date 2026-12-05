@@ -115,7 +115,6 @@ bool is_unexpected_builtin_mod( const MOD_INFORMATION &mod );
  * Returns concise error context for a loaded mod source, or an empty string
  * when that source is not a mod.
  */
-std::string get_mod_error_source( std::string_view src );
 std::string get_mod_error_source( std::string_view src, const mod_manager *mman );
 
 // Enumerates and formats the mod origin

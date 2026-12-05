@@ -318,6 +318,7 @@ struct content_transaction::impl {
     std::vector<std::pair<std::string, std::optional<std::string>>> shopkeeper_undo;
     std::vector<std::string> trait_group_undo;
     std::size_t monster_adjustment_undo = 0;
+    ccb::sim::WorldRuntime *applied_var_world_ = nullptr;
     bool applied = false;
 
     void apply_character_phase( character_content_apply_phase phase, std::string &error ) {
@@ -366,8 +367,8 @@ struct content_transaction::impl {
     void apply_blacklist_and_map_extra_entries();
     void apply_weather_generator_entries();
     void apply_shopkeeper_entries();
-    void apply_migration_entries();
-    void apply_systems( std::string &error );
+    void apply_migration_entries( ccb::sim::WorldRuntime *world );
+    void apply_systems( std::string &error, ccb::sim::WorldRuntime *world );
 
     static void apply_scenario_lists(
         scenario &native,

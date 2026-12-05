@@ -30,7 +30,6 @@
 
 #include "active_item_cache.h"
 #include "ascii_art.h"
-#include "avatar.h"
 #include "ballistics.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -61,7 +60,6 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "game_constants.h"
 #include "harvest.h"
 #include "iexamine.h"

@@ -149,7 +149,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -260,7 +259,7 @@ void iuse::play_music( Character *p, const tripoint_bub_ms &source, const int vo
     }
 
     if( volume != 0 && play_sounds ) {
-        sounds::ambient_sound( source, volume, sounds::sound_t::music, sound );
+        sounds::ambient_sound( rt, source, volume, sounds::sound_t::music, sound );
     }
 }
 
@@ -269,7 +268,8 @@ void iuse::make_music( Character *p, const tripoint_bub_ms &source, int volume, 
 {
     //I've mirrored playing music which is really more like listening to music.  Studies show that satisfaction from playing musical instruments outlasts emotional impact of listening to music.
     if( play_sounds ) {
-        sounds::sound( source, volume, sounds::sound_t::music, _( "music" ), false, "music", "music" );
+        sounds::sound( p != nullptr ? p->world() : nullptr, source, volume, sounds::sound_t::music,
+                       _( "music" ), false, "music", "music" );
     }
     if( ! p || !ccb::domains::character::can_hear( *(p),  source, volume ) ) {
         return;
@@ -579,7 +579,7 @@ std::optional<int> iuse::talking_doll( Character *p, item *it, const tripoint_bu
         const SpeechBubble speech = get_speech( it->typeId().str(),
                                                 ( p != nullptr ? p->world() : nullptr ) );
 
-        sounds::sound( p->pos_bub(), speech.volume, sounds::sound_t::electronic_speech,
+        sounds::sound( p->world(), p->pos_bub(), speech.volume, sounds::sound_t::electronic_speech,
                        speech.text.translated(), true, "speech", it->typeId().str() );
 
         return 1;
@@ -593,8 +593,8 @@ std::optional<int> iuse::talking_doll( Character *p, item *it, const tripoint_bu
 std::optional<int> iuse::bell( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( it->typeId() == itype_cow_bell ) {
-        sounds::sound( p->pos_bub(), 12, sounds::sound_t::music, _( "Clank!  Clank!" ), true, "misc",
-                       "cow_bell" );
+        sounds::sound( p->world(), p->pos_bub(), 12, sounds::sound_t::music, _( "Clank!  Clank!" ), true,
+                       "misc", "cow_bell" );
         if( !p->is_deaf() ) {
             auto cattle_level =
                 p->body_state().mutation_category_level.find( mutation_category_CATTLE );
@@ -606,7 +606,8 @@ std::optional<int> iuse::bell( Character *p, item *it, const tripoint_bub_ms & )
             }
         }
     } else {
-        sounds::sound( p->pos_bub(), 4, sounds::sound_t::music, _( "Ring!  Ring!" ), true, "misc", "bell" );
+        sounds::sound( p->world(), p->pos_bub(), 4, sounds::sound_t::music, _( "Ring!  Ring!" ), true,
+                       "misc", "bell" );
     }
     return 1;
 }

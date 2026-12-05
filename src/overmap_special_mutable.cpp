@@ -28,7 +28,6 @@
 #include "map.h"
 #include "mapgen_functions.h"
 #include "output.h"
-#include "game.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "rng.h"

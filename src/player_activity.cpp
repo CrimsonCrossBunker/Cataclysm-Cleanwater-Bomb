@@ -89,8 +89,10 @@ static bool client_firearm_view( const Character &who, const activity_id &type )
     return cata_mp::inventory_activity_view( who.mind().activity ) ||
            ( wr != nullptr && wr->primary_character() != nullptr && &who == &wr->player() &&
              type == ACT_AIM &&
-             cata_mp::is_client_mode() &&
-             cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive );
+             wr->multiplayer_session() != nullptr &&
+             cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+             cata_mp::client_firearm_phase( *wr->multiplayer_session() ) !=
+             cata_mp::firearm_view_phase::inactive );
 }
 
 std::uint64_t player_activity::identity_token::next_value() noexcept
@@ -467,7 +469,9 @@ bool finish_completed_activity( player_activity &act, Character &you,
 void player_activity::do_turn( Character &you )
 {
     if( execution_ == activity_execution::presentation ) {
-        cata_mp::client_step_inventory_activity();
+        if( ccb::sim::WorldRuntime *const wr = you.world() ) {
+            cata_mp::client_step_inventory_activity( *wr );
+        }
         return;
     }
     if( cata_mp::inventory_activity_view( *this ) ) {
@@ -585,7 +589,9 @@ void player_activity::do_turn( Character &you )
 void player_activity::canceled( Character &who )
 {
     if( execution_ == activity_execution::presentation ) {
-        cata_mp::client_cancel_inventory_activity();
+        if( ccb::sim::WorldRuntime *const wr = who.world() ) {
+            cata_mp::client_cancel_inventory_activity( *wr );
+        }
         return;
     }
     const character_action_guard lifetime( who, true );
@@ -782,5 +788,7 @@ bool resume_for_multi_activities( Character &you )
 
 bool avatar::allows_local_disassembly_prep() const
 {
-    return !cata_mp::is_client_mode();
+    const ccb::sim::WorldRuntime *const wr = world();
+    return wr == nullptr || wr->multiplayer_session() == nullptr ||
+           !cata_mp::is_client_mode( *wr->multiplayer_session() );
 }

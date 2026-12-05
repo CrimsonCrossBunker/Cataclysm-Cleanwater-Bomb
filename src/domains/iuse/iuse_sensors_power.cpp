@@ -145,7 +145,6 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/char_health_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -280,14 +279,14 @@ std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_b
                                   rads > 25 ? "geiger_medium" : "geiger_low";
 
     if( !activation_success ) {
-        sounds::sound( pos, 6, sounds::sound_t::alarm, _( "distorted buzz-clicking" ), true, "tool",
-                       sound_var );
+        sounds::sound( world, pos, 6, sounds::sound_t::alarm, _( "distorted buzz-clicking" ), true,
+                       "tool", sound_var );
         ccb::sim::messages::push( world, m_warning,
                                   _( "The %s produces a distorted buzz-clicking noise." ), it->tname() );
         return std::nullopt;
     }
 
-    sounds::sound( pos, 6, sounds::sound_t::alarm, description, true, "tool", sound_var );
+    sounds::sound( world, pos, 6, sounds::sound_t::alarm, description, true, "tool", sound_var );
     if( !ccb::domains::character::can_hear( world->u(), pos, 6 ) ) {
         // can not hear it, but may have alarmed other creatures
         return 0;
@@ -510,7 +509,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         }
         overmapbuffer &omb = *world->overmaps();
         const oter_id &cur_om_ter = omb.ter( p->pos_abs_omt() );
-        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter,
+        const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed, cur_om_ter,
             p->pos_abs(), weather.winddirection,
             ccb::domains::game::is_sheltered( *world, &here, p->pos_bub() ) );
 

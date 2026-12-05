@@ -300,9 +300,8 @@ basecamp ccb::domains::maps::hoist_submap_camp( map &map_self,  const tripoint_b
 
 void map::add_camp( const tripoint_abs_omt &omt_pos, const std::string &name, bool need_validate )
 {
-    basecamp temp_camp = basecamp( name, omt_pos );
     ccb::sim::WorldRuntime *const rt = world();
-    temp_camp.bind_world( rt );
+    basecamp temp_camp = basecamp( name, omt_pos, rt );
     if( rt != nullptr && rt->overmaps() != nullptr ) {
         rt->overmaps()->add_camp( temp_camp );
     }

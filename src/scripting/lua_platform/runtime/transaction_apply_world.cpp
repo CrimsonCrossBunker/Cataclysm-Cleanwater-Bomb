@@ -644,7 +644,7 @@ void content_transaction::impl::apply_world( std::string &error )
 }
 
 
-bool content_transaction::apply( std::string &error )
+bool content_transaction::apply( std::string &error, ccb::sim::WorldRuntime *const world )
 {
     if( pimpl_->applied ) {
         error = "content transaction for '" + pimpl_->owner + "' was already applied";
@@ -658,7 +658,7 @@ bool content_transaction::apply( std::string &error )
     try {
         pimpl_->apply_core( error );
         pimpl_->apply_effects( error );
-        pimpl_->apply_systems( error );
+        pimpl_->apply_systems( error, world );
         pimpl_->apply_world( error );
         error.clear();
         return true;

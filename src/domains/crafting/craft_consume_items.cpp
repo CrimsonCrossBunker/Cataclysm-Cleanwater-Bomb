@@ -48,7 +48,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -153,13 +152,13 @@ struct finite_water_preview {
     std::map < tripoint_abs_ms, size_t > body_by_tile;
     std::vector < item > bodies;
 
-    item &source_at( const tripoint_abs_ms &point ) {
+    item &source_at( map &here, const tripoint_abs_ms &point ) {
         const auto found = body_by_tile.find( point );
         if( found != body_by_tile.end() ) {
             return bodies[found->second];
         }
         std::vector < tripoint_abs_ms > body_tiles;
-        item source = finite_water::finite_liquid_from( point, &body_tiles );
+        item source = finite_water::finite_liquid_from( here, point, &body_tiles );
         const size_t index = bodies.size();
         body_by_tile.emplace( point, index );
         if( !source.is_null() ) {
@@ -344,7 +343,7 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
                         if( remaining <= 0 ) {
                             break;
                         }
-                        item &water = finite_sources.source_at( here.get_abs( point ) );
+                        item &water = finite_sources.source_at( here, here.get_abs( point ) );
                         if( water.typeId() != selection.comp.type || water.charges <= 0 ||
                             !filter( water ) || !water.is_owned_by( char_self, true ) ||
                             ( preferred && !is_preferred_component( water, char_self ) ) ) {

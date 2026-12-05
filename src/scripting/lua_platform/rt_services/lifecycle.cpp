@@ -33,13 +33,14 @@ using detail::dispatch_lifecycle;
 using rt_services_detail::fnv1a;
 using rt_services_detail::hash_part;
 
-bool apply_runtime_content( const std::shared_ptr<runtime> &value, std::string &error )
+bool apply_runtime_content( const std::shared_ptr<runtime> &value, std::string &error,
+                            ccb::sim::WorldRuntime *const world )
 {
     if( !value ) {
         error = "missing Platform runtime";
         return false;
     }
-    if( !value->content.apply( error ) ) {
+    if( !value->content.apply( error, world ) ) {
         value->game_handle_owner->retire();
         return false;
     }
@@ -92,10 +93,10 @@ void rollback_runtime_content( const std::shared_ptr<runtime> &value )
     }
 }
 
-void commit_runtime( const std::shared_ptr<runtime> &value )
+void commit_runtime( const std::shared_ptr<runtime> &value, ccb::sim::WorldRuntime *const world )
 {
     if( value ) {
-        value->content.commit();
+        value->content.commit( world );
     }
 }
 

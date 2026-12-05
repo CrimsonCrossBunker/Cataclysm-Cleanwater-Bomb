@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -107,11 +106,11 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
             if( e.get_int_dur_factor() > 0_turns ) {
                 // Set intensity if value is given
             } else if( intensity > 0 ) {
-                e.set_intensity( intensity, world() != nullptr && this == world()->primary_avatar(),
+                e.set_intensity( intensity, world() != nullptr && this == world()->primary_character(),
                                  world() );
                 // Else intensity uses the type'd step size if it already exists
             } else if( e.get_int_add_val() != 0 ) {
-                e.mod_intensity( e.get_int_add_val(), world() != nullptr && this == world()->primary_avatar(),
+                e.mod_intensity( e.get_int_add_val(), world() != nullptr && this == world()->primary_character(),
                                  world() );
             }
             // Bound new effect intensity by [1, max intensity]
@@ -425,7 +424,7 @@ void Creature::process_effects()
             const int prev_int = e.get_intensity();
             // Run decay effects, marking effects for removal as necessary.
             const ccb::sim::WorldRuntime *const rt = world();
-            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == rt->primary_avatar(),
+            e.decay( rem_ids, rem_bps, calendar::now( rt ), rt != nullptr && this == rt->primary_character(),
                      *effects, rt );
 
             if( e.get_intensity() != prev_int && e.get_duration() > 0_turns ) {
@@ -438,7 +437,7 @@ void Creature::process_effects()
                 if( const auto event = e.death_event(); event &&
                     ( ( rt != nullptr && rt->controls() != nullptr ) ?
                       rt->controls()->controlled( *this ) :
-                      ( rt != nullptr && this == rt->primary_avatar() ) ) ) {
+                      ( rt != nullptr && this == rt->primary_character() ) ) ) {
                     send_effect_death_event( *event );
                 }
                 die( &here, e.get_source().resolve_creature( here.world() ) );
@@ -523,7 +522,7 @@ void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart
             rt->events()->send<event_type::character_gains_effect>( getID(), bp.id(), eff_id,
                     intensity );
         }
-        if( rt != nullptr && this == rt->primary_avatar() ) {
+        if( rt != nullptr && this == rt->primary_character() ) {
             eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity(), world() );
         }
     } else if( rt != nullptr && rt->events() != nullptr ) {
@@ -536,7 +535,7 @@ void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypa
         const effect_type &type ) const
 {
     const ccb::sim::WorldRuntime *const rt = world();
-    if( rt != nullptr && this == rt->primary_avatar() ) {
+    if( rt != nullptr && this == rt->primary_character() ) {
         if( !type.get_remove_message().empty() ) {
             ccb::sim::messages::push( world(),  type.lose_game_message_type( get_effect( eff_id,
                                       bp.id() ).get_intensity() ),

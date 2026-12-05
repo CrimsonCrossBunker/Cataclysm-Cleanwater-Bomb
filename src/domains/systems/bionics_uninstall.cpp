@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -213,7 +212,7 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
     bool u_see = here != nullptr && char_self.sees( *here, patient );
 
     if( u_see ||
-        ( patient.world() != nullptr && &patient == patient.world()->primary_avatar() ) ) {
+        ( patient.world() != nullptr && &patient == patient.world()->primary_character() ) ) {
         if( fail_type <= 0 ) {
             ccb::sim::messages::push( char_self.world(),  m_neutral,
                                       _( "The removal fails without incident." ) );
@@ -305,8 +304,8 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
     }
 
     const Character &player_character =
-        ( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr ) ?
-        static_cast<const Character &>( *char_self.world()->primary_avatar() ) : char_self;
+        ( char_self.world() != nullptr && char_self.world()->primary_character() != nullptr ) ?
+        *char_self.world()->primary_character() : char_self;
 
     const auto notify_uninstall_popup = [&player_character]( const char *source,
     const std::string & msg ) {
@@ -653,7 +652,7 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
 
     patient.add_msg_if_player( m_bad,
                                _( "You feel a tiny pricking sensation in your right arm, and lose all sensation before abruptly blacking out." ) );
-    if( patient.world() == nullptr || &patient != patient.world()->primary_avatar() ) {
+    if( patient.world() == nullptr || &patient != patient.world()->primary_character() ) {
         add_msg_if_player_sees( installer, m_bad,
                                 _( "The %1$s gently inserts a syringe into %2$s's arm and starts injecting something while holding them down." ),
                                 installer.name(), patient.disp_name() );

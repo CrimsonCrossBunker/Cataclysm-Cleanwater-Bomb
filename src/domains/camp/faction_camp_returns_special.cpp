@@ -108,21 +108,22 @@ bool basecamp::salt_water_pipe_swamp_return( const mission_id &miss_id,
                                             mirror_horizontal, rotation );
 
     if( orthogonal ) {
-        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
+        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
                                 pipe->segments[segment_number].point, {}, nullptr, true,
                                 mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
+        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
                                    pipe->segments[segment_number].point,
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, false );
     } else {
-        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
+        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
                                 pipe->segments[segment_number].point, {}, nullptr, true,
                                 mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
-                                   pipe->segments[segment_number].point,
-                                   miss_id.mapgen_args, mirror_horizontal,
-                                   mirror_vertical, rotation, false );
+        apply_construction_marker(
+            world(), update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
+            pipe->segments[segment_number].point,
+            miss_id.mapgen_args, mirror_horizontal,
+            mirror_vertical, rotation, false );
     }
 
     pipe->segments[segment_number].finished = true;
@@ -212,18 +213,18 @@ bool basecamp::salt_water_pipe_return( const mission_id &miss_id,
                                             mirror_vertical, mirror_horizontal, rotation );
 
     if( orthogonal ) {
-        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_N,
+        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
                                 pipe->segments[segment_number].point, {}, nullptr, true,
                                 mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_N,
+        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
                                    pipe->segments[segment_number].point,
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, false );
     } else {
-        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_NE,
+        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
                                 pipe->segments[segment_number].point, {}, nullptr, true,
                                 mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_NE,
+        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
                                    pipe->segments[segment_number].point,
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, false );
@@ -233,18 +234,18 @@ bool basecamp::salt_water_pipe_return( const mission_id &miss_id,
                                             mirror_horizontal, rotation );
 
     if( orthogonal ) {
-        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_N,
+        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
                                 pipe->segments[segment_number].point, {}, nullptr, true,
                                 mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_N,
+        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_N,
                                    pipe->segments[segment_number].point,
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, false );
     } else {
-        run_mapgen_update_func( update_mapgen_faction_expansion_salt_water_pipe_NE,
+        run_mapgen_update_func( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
                                 pipe->segments[segment_number].point, {}, nullptr, true,
                                 mirror_horizontal, mirror_vertical, rotation );
-        apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_NE,
+        apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
                                    pipe->segments[segment_number].point,
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, false );
@@ -612,8 +613,8 @@ bool basecamp::survey_return( const mission_id &miss_id )
             }
         }
 
-        const ret_val<void> has_vehicle_collision = run_mapgen_update_func( update_mapgen_id(
-                expansion_type.str() ), where, {}, nullptr, true,
+        const ret_val<void> has_vehicle_collision = run_mapgen_update_func( world(),
+            update_mapgen_id( expansion_type.str() ), where, {}, nullptr, true,
             mirror_horizontal, mirror_vertical, rotation );
         if( !has_vehicle_collision.success() ) {
             ccb::sim::prompts::notify_gameplay_popup(

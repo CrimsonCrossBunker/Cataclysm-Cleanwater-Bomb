@@ -135,7 +135,7 @@ class timed_event_manager
 };
 
 bool you_know_where_you_are( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/avatar.cpp:253 (Shard D), legacy_frontends/
 bool you_know_where_you_are();
 
 #endif // CATA_SRC_TIMED_EVENT_H

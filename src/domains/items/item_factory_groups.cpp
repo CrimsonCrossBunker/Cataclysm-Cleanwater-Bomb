@@ -80,7 +80,6 @@
 #include "item_core_internal.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const item_category_id item_category_veh_parts( "veh_parts" );
 
 template<typename T>

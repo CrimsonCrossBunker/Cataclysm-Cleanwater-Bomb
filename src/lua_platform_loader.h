@@ -147,7 +147,7 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
                    const std::set<std::string> &selected_mod_ids = {} );
 
 /** Validate and inject every prepared native definition before global finalization. */
-bool apply_prepared_content( std::string &error );
+bool apply_prepared_content( std::string &error, ccb::sim::WorldRuntime *world = nullptr );
 
 /** Confirm global finalization retained every prepared native definition. */
 bool validate_finalized_prepared_content( std::string &error );
@@ -200,7 +200,7 @@ bool execute_console( const std::string &mod_id, const std::string &source,
 void on_world_load_started();
 void on_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                      const std::function<void()> &finish_native_load = {} );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void on_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void on_restored_avatar_event( const cata::event &event );
 

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -11,6 +12,7 @@
 #include "map.h"
 #include "map_scale_constants.h"
 #include "scent_map.h"
+#include "sim/world/world_runtime.h"
 #include "domains/map/map_world_ops.h"
 
 namespace cata_mp
@@ -31,11 +33,12 @@ ccb::protocol::world_coord to_world_coord( const tripoint_abs_sm &pos ) noexcept
 
 } // namespace
 
-resident_region::resident_region( const game &owner, const player_id &identity ) :
+resident_region::resident_region( ccb::sim::WorldRuntime &world, const player_id &identity ) :
     player( identity ), terrain( std::make_unique<map>() ),
-    scent( std::make_unique<scent_map>( owner ) ),
+    scent( std::make_unique<scent_map>( &world ) ),
     region( ccb::sim::ObserverId{ identity.str(), false } )
 {
+    terrain->bind_world( &world );
     terrain->main_cleanup_override( false );
     scent->reset();
 }
@@ -86,7 +89,7 @@ bool world_session::accepts_remote_event( const peer_admission &admission ) cons
     return find_remote( admission ) != nullptr;
 }
 
-resident_region &world_session::load_region( const game &owner, map &primary,
+resident_region &world_session::load_region( ccb::sim::WorldRuntime &world, map &primary,
         const player_id &player, const tripoint_abs_sm &center )
 {
     if( !player.valid() ) {
@@ -95,14 +98,16 @@ resident_region &world_session::load_region( const game &owner, map &primary,
     if( resident_region *existing = find_region( player ) ) {
         return *existing;
     }
-    auto region = std::make_unique<resident_region>( owner, player );
+    auto region = std::make_unique<resident_region>( world, player );
     map &terrain = *region->terrain;
-    terrain.bind_world( primary.world() );
     const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
     // Shared submaps are already live and must not age twice.
     const map_simulation_regions loaded = simulation_regions( primary );
     {
-        const swap_map context( terrain );
+        std::optional<swap_map> context;
+        if( terrain.world() != nullptr && terrain.world()->active_map_context() != nullptr ) {
+            context.emplace( *terrain.world()->active_map_context(), terrain );
+        }
         terrain.load( origin, true, false, &loaded );
     }
     if( !terrain.has_loaded_submap( center ) ) {
@@ -124,9 +129,15 @@ void world_session::recenter_region( map &primary, resident_region &region,
                                      const tripoint_abs_sm &center )
 {
     map &terrain = *region.terrain;
+    if( terrain.world() == nullptr && primary.world() != nullptr ) {
+        terrain.bind_world( primary.world() );
+    }
     const tripoint_abs_sm origin = center - point_rel_sm( HALF_MAPSIZE, HALF_MAPSIZE );
     const point_rel_sm displacement = origin.xy() - terrain.get_abs_sub().xy();
-    const swap_map context( terrain );
+    std::optional<swap_map> context;
+    if( terrain.world() != nullptr && terrain.world()->active_map_context() != nullptr ) {
+        context.emplace( *terrain.world()->active_map_context(), terrain );
+    }
     const map_simulation_regions loaded = simulation_regions( primary );
     if( std::abs( displacement.x() ) >= MAPSIZE || std::abs( displacement.y() ) >= MAPSIZE ) {
         // Preserve the old window until its cells have been stamped. The

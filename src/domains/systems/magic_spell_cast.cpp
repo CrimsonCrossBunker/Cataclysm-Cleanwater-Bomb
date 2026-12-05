@@ -299,7 +299,7 @@ int spell_type::get_level( int experience, const ccb::sim::WorldRuntime *const w
 
 int spell_type::get_level( int experience ) const
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ + legacy_frontends/ (+ pending peers)
+    // WAVE2-CROSS-SHARD: pending cross-shard spell::get_level() callers
     return get_level( experience, g != nullptr ? &g->runtime() : nullptr );
 }
 
@@ -417,7 +417,7 @@ int spell_type::exp_for_level( int level, const ccb::sim::WorldRuntime *const wo
 
 int spell_type::exp_for_level( int level ) const
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ + legacy_frontends/ (+ pending peers)
+    // WAVE2-CROSS-SHARD: pending magic_learning.cpp:677 (+ p1_spells.cpp via spell::exp_for_level)
     return exp_for_level( level, g != nullptr ? &g->runtime() : nullptr );
 }
 

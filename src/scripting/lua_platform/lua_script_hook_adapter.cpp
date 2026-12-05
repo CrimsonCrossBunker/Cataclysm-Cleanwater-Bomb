@@ -127,9 +127,9 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
         bool is_enabled() const noexcept override {
             return cata::lua_platform::is_enabled();
         }
-        void on_world_ready( const bool new_game ) override {
+        void on_world_ready( ccb::sim::WorldRuntime *const world, const bool new_game ) override {
             if constexpr( cata::lua_platform::is_enabled() ) {
-                cata::lua_platform::on_world_ready( new_game );
+                cata::lua_platform::on_world_ready( new_game, world );
             }
         }
         void shutdown() override {

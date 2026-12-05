@@ -361,7 +361,7 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
     return false;
 }
 
-bool apply_prepared_content( std::string &error )
+bool apply_prepared_content( std::string &error, ccb::sim::WorldRuntime * )
 {
     error.clear();
     return true;

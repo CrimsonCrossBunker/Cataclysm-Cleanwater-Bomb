@@ -24,7 +24,6 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "magic.h"
@@ -503,7 +502,7 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     overmapbuffer &omb = *wr->overmaps();
     const oter_id &cur_om_ter = omb.ter( char_self.pos_abs_omt() );
     const bool sheltered = ccb::domains::game::is_sheltered( *wr, ctx.here, char_self.pos_bub() );
-    ctx.windpower = get_local_windpower( weather_man.windspeed + vehwindspeed, cur_om_ter,
+    ctx.windpower = get_local_windpower( ctx.here, weather_man.windspeed + vehwindspeed, cur_om_ter,
                                          char_self.pos_abs(), weather_man.winddirection, sheltered );
     ctx.has_bark = char_self.has_flag( json_flag_BARKY );
     const bool has_sleep = char_self.has_effect( effect_sleep );

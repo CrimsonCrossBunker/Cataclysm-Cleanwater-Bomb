@@ -603,7 +603,8 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, con
     // Consume charges loaded in the item or its magazines
     if( item_self.is_magazine() || ccb::domains::items::uses_magazine( item_self ) ) {
         qty -= item_self.get_contents().ammo_consume( qty, &here, pos );
-        if( ccb::domains::items::ammo_capacity( item_self,  ammo_battery ) == 0 && carrier != nullptr ) {
+        if( ccb::domains::items::ammo_capacity( item_self, ammo_battery, false, here.world() ) == 0 &&
+            carrier != nullptr ) {
             carrier->invalidate_weight_carried_cache();
         }
     }

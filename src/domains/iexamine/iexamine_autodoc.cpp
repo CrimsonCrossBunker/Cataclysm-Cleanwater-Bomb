@@ -136,7 +136,6 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "character.h"

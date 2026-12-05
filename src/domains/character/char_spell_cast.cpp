@@ -7,9 +7,7 @@
 #include "coordinates.h"
 #include "effect.h"
 #include "enums.h"
-#include "avatar.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "magic.h"
@@ -36,7 +34,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
         abs_target = here.get_abs( *target );
     }
     if( ccb::sim::WorldRuntime *const wr = world();
-        !fake_spell && wr != nullptr && wr->primary_avatar() == this ) {
+        !fake_spell && wr != nullptr && wr->primary_character() == this ) {
         const auto handled = cata_mp::client_cast_spell( *wr, sp.id(), abs_target );
         if( handled ) {
             return *handled;

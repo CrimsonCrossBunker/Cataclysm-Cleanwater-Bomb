@@ -148,7 +148,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -621,7 +620,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         }
 
         //~ sound of a multi-cooker finishing its cycle!
-        sounds::sound( pos, 8, sounds::sound_t::alarm, _( "ding!" ), true, "misc", "ding" );
+        sounds::sound( world, pos, 8, sounds::sound_t::alarm, _( "ding!" ), true, "misc", "ding" );
 
         return 0;
     } else {

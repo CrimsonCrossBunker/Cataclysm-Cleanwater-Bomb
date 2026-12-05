@@ -49,8 +49,6 @@ class npc;
 namespace npc_factions
 {
 void finalize( ccb::sim::WorldRuntime &world );
-// WAVE2-CROSS-SHARD
-void finalize();
 bool is_valid( const faction_id &id );
 enum class relationship : int {
     kill_on_sight,

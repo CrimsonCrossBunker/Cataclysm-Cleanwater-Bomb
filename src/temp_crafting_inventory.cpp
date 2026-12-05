@@ -19,7 +19,6 @@
 #include "enums.h"
 #include "finite_water.h"
 #include "flag.h"
-#include "game.h"
 #include "iexamine.h"
 #include "inventory.h"
 #include "itype.h"
@@ -411,7 +410,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
             item water = ccb::domains::maps::liquid_from( m,  p );
             if( water.is_null() ) {
                 std::vector<tripoint_abs_ms> body_tiles;
-                item finite = finite_water::finite_liquid_from( abs_p, &body_tiles );
+                item finite = finite_water::finite_liquid_from( m, abs_p, &body_tiles );
                 if( !finite.is_null() ) {
                     finite_liquid_tiles_seen.insert( body_tiles.begin(), body_tiles.end() );
                     water = std::move( finite );

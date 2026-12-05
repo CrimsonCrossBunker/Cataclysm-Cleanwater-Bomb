@@ -11,7 +11,6 @@
 #include "debug.h"
 #include "domains/game/world_ops.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_stack.h"
 #include "itype.h"

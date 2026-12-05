@@ -349,7 +349,7 @@ std::optional<int> iuse_transform::use_impl( Character *p, item &it, map *here,
         p->add_msg_if_player( m_neutral, msg_transform, it.tname() );
 
         if( sound_volume > 0 ) {
-            sounds::sound( pos, sound_volume, sounds::sound_t::combat, msg_transform );
+            sounds::sound( rt, pos, sound_volume, sounds::sound_t::combat, msg_transform );
         }
     }
 

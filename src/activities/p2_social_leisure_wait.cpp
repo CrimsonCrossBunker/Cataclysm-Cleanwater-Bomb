@@ -15,7 +15,6 @@
 #include "event_bus.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "json.h"
 #include "line.h"
 #include "magic.h"

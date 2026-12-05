@@ -25,7 +25,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "harvest.h"
@@ -347,7 +346,9 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
 void reload_activity_actor::do_turn( player_activity &act, Character &who )
 {
     if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+        if( who.world() != nullptr ) {
+            cata_mp::client_step_inventory_activity( *who.world() );
+        }
         return;
     }
     if( seconds_per_round != 0
@@ -361,9 +362,9 @@ void reload_activity_actor::do_turn( player_activity &act, Character &who )
 void reload_activity_actor::make_reload_sound( Character &who, item &reloadable )
 {
     if( reloadable.type->gun->reload_noise_volume > 0 ) {
-        sfx::play_variant_sound( "reload", reloadable.typeId().str(),
+        sfx::play_variant_sound( who.world(), "reload", reloadable.typeId().str(),
                                  sfx::get_heard_volume( who.world(), who.pos_bub() ) );
-        sounds::ambient_sound( who.pos_bub(), reloadable.type->gun->reload_noise_volume,
+        sounds::ambient_sound( who.world(), who.pos_bub(), reloadable.type->gun->reload_noise_volume,
                                sounds::sound_t::activity, reloadable.type->gun->reload_noise.translated() );
     }
 }
@@ -425,7 +426,9 @@ void reload_activity_actor::finish( player_activity &act, Character &who )
 void reload_activity_actor::canceled( player_activity &act, Character &who )
 {
     if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+        if( who.world() != nullptr ) {
+            cata_mp::client_cancel_inventory_activity( *who.world() );
+        }
         return;
     }
     who.body_state().recoil = MAX_RECOIL;

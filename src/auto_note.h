@@ -132,10 +132,8 @@ class auto_note_settings
         void clear_all_custom_symbols( bool bCharacter );
 
         void load( bool bCharacter, const ccb::sim::WorldRuntime *world );
-        void load( bool bCharacter );
 
         bool save( bool bCharacter, const ccb::sim::WorldRuntime *world );
-        bool save( bool bCharacter );
 
         void clear();
 
@@ -148,7 +146,6 @@ class auto_note_settings
     private:
         /// Build string containing path to the auto notes save file for the active player.
         cata_path build_save_path( const ccb::sim::WorldRuntime *world ) const;
-        cata_path build_save_path() const;
 
         /// This set contains the ID strings of all map extras that have auto note enabled for a character.
         std::unordered_set<map_extra_id> character_autoNoteEnabled;

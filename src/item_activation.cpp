@@ -1,6 +1,5 @@
 #include "item_activation.h"
 #include "avatar.h"
-#include "game.h"
 #include "remote_vehicle_activity.h"
 #include "tool_activity_target.h"
 

@@ -2152,44 +2152,33 @@ void global_variables::serialize( JsonOut &jsout ) const
     jsout.member( "global_vals", global_values );
 }
 
-void global_variables::load_migrations( const JsonObject &jo, std::string_view )
+void global_variables::load_migrations( ccb::sim::WorldRuntime *const world,
+        const JsonObject &jo, std::string_view )
 {
     const std::string from( jo.get_string( "from" ) );
     const std::string to = jo.has_string( "to" )
                            ? jo.get_string( "to" )
                            : "NULL_VALUE";
-    // WAVE2-CROSS-SHARD: init.cpp:483 takes &global_variables::load_migrations
-    g->runtime().global_vars()->migrations[ from ] = to;
+    if( world != nullptr && world->global_vars() != nullptr ) {
+        world->global_vars()->migrations[ from ] = to;
+    }
 }
 
 void cata::lua_platform::detail::insert_platform_var_migration(
-    const platform_migration_data &value )
+    ccb::sim::WorldRuntime *const world, const platform_migration_data &value )
 {
-    // WAVE2-CROSS-SHARD
-    g->runtime().global_vars()->migrations[ value.from_id ] =
-        value.to_id.empty() ? "NULL_VALUE" : value.to_id;
+    if( world != nullptr && world->global_vars() != nullptr ) {
+        world->global_vars()->migrations[ value.from_id ] =
+            value.to_id.empty() ? "NULL_VALUE" : value.to_id;
+    }
 }
 
 void cata::lua_platform::detail::erase_platform_var_migration(
-    const platform_migration_data &value )
+    ccb::sim::WorldRuntime *const world, const platform_migration_data &value )
 {
-    // WAVE2-CROSS-SHARD
-    g->runtime().global_vars()->migrations.erase( value.from_id );
-}
-
-std::vector < std::pair < std::string, std::string>>
-cata::lua_platform::detail::var_migration_snapshot()
-{
-    std::vector < std::pair < std::string, std::string>> result;
-    // WAVE2-CROSS-SHARD
-    const std::map < std::string, std::string > &migrations =
-        g->runtime().global_vars()->migrations;
-    result.reserve( migrations.size() );
-    for( const auto &[from_id, to_id] : migrations ) {
-        result.emplace_back( from_id, to_id );
+    if( world != nullptr && world->global_vars() != nullptr ) {
+        world->global_vars()->migrations.erase( value.from_id );
     }
-    std::sort( result.begin(), result.end() );
-    return result;
 }
 
 static void serialize_timed_events( const timed_event_manager &events_mgr, JsonOut &jsout )

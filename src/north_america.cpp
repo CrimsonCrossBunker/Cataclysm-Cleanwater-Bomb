@@ -421,7 +421,7 @@ bool active( const ccb::sim::WorldRuntime *world )
            world->sim_world()->dimension_prefix == earth;
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/domains/iuse/iuse_actor_deploy.cpp:583 (Shard B), legacy_frontends/, tests/
 bool active()
 {
     return active( g != nullptr ? &g->runtime() : nullptr );
@@ -448,17 +448,24 @@ std::string chart_discovery_key( std::string_view jurisdiction )
     return "north_america_chart_" + std::string( jurisdiction );
 }
 
-scoped_regional_loot::scoped_regional_loot( point_abs_ms position ) :
+scoped_regional_loot::scoped_regional_loot( const ccb::sim::WorldRuntime *const world,
+        point_abs_ms position ) :
     previous( current_loot_table )
 {
     current_loot_table = nullptr;
-    if( active() ) {
+    if( active( world ) ) {
         const auto &tables = regional_loot_tables();
         const auto found = tables.find( std::string( jurisdiction_at( position ) ) );
         if( found != tables.end() ) {
             current_loot_table = &found->second;
         }
     }
+}
+
+// WAVE2-CROSS-SHARD: pending src/domains/creatures/mon_pets_items.cpp:366, mon_turns_death.cpp:465 (Shard D), tests/
+scoped_regional_loot::scoped_regional_loot( point_abs_ms position ) :
+    scoped_regional_loot( g != nullptr ? &g->runtime() : nullptr, position )
+{
 }
 
 scoped_regional_loot::~scoped_regional_loot()
@@ -483,7 +490,8 @@ const std::string &civic_flag_variant()
     return current_loot_table ? current_loot_table->civic_flag : original;
 }
 
-mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
+mtype_id regional_monster( const ccb::sim::WorldRuntime *const world, const mtype_id &type,
+                           point_abs_ms position )
 {
     static const mtype_id swat( "mon_zombie_swat" );
     static const mtype_id marine( "mon_zombie_marine" );
@@ -494,7 +502,7 @@ mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
     static const mtype_id marine_mx( "mon_zombie_marine_mx" );
     static const mtype_id stalker_ca( "mon_zombie_marine_upgrade_ca" );
     static const mtype_id stalker_mx( "mon_zombie_marine_upgrade_mx" );
-    if( ( type != swat && type != marine && type != stalker ) || !active() ) {
+    if( ( type != swat && type != marine && type != stalker ) || !active( world ) ) {
         return type;
     }
     const std::string_view code = jurisdiction_at( position );
@@ -507,6 +515,12 @@ mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
                              ( canada ? stalker_ca : stalker_mx );
     return variant.is_valid() && !MonsterGroupManager::monster_is_blacklisted( variant ) ?
            variant : type;
+}
+
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
+{
+    return regional_monster( g != nullptr ? &g->runtime() : nullptr, type, position );
 }
 
 bool offer_starting_city( const ccb::sim::WorldRuntime *world )

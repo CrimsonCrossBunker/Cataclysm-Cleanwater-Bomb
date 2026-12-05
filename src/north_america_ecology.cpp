@@ -428,7 +428,7 @@ std::string ecoregion_code( point_abs_omt pos )
 
 void place_native_vegetation( mapgendata &dat )
 {
-    if( dat.zlevel() != 0 || !active() ) {
+    if( dat.zlevel() != 0 || !active( dat.m.world() ) ) {
         return;
     }
     const std::string &terrain = dat.terrain_type()->get_type_id().str();

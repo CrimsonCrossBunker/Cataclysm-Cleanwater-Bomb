@@ -59,7 +59,6 @@
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "explosion.h"
 #include "faction.h"

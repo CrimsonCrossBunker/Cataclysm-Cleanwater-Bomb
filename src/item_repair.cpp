@@ -32,7 +32,6 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace item_repair
@@ -335,9 +334,10 @@ bool start( Character &you, const item_location &target, const tool_option &opti
     }
 #ifdef MP_ENABLED
     ccb::sim::WorldRuntime *const wr = you.world();
-    if( cata_mp::is_client_mode() &&
-        wr != nullptr && wr->primary_avatar() != nullptr && &you == &wr->u() ) {
-        return cata_mp::client_start_selected_repair( option.tool, option.method, selected );
+    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() != nullptr && &you == &wr->u() ) {
+        return cata_mp::client_start_selected_repair( *wr, option.tool, option.method, selected );
     }
 #endif
     return start_owned_repair( you, option.tool, option.method, std::move( selected ) );

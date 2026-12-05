@@ -71,7 +71,6 @@
 #include "vertical_movement.h"
 #include "line.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

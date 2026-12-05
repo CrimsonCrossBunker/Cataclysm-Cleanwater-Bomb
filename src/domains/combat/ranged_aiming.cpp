@@ -29,7 +29,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "ballistics.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -284,7 +283,8 @@ Target_attributes::Target_attributes( const ccb::sim::WorldRuntime *const world,
     visible = shooter != nullptr ? shooter->sees( here, target ) : false;
 }
 
-Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target ) // WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp
+Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target )
     : Target_attributes( g != nullptr ? &g->runtime() : nullptr, src, target )
 {
 }

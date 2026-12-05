@@ -135,7 +135,6 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_combat_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 

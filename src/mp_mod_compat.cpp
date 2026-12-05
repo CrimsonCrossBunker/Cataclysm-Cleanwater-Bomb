@@ -29,17 +29,19 @@ const char *third_party_note = translate_marker(
 // True when a mod is NOT shipped with the game.  Bundled (and core) mods load
 // from the data dir; downloaded/third-party mods load from the user mods/ dir.
 // Unknown or unresolvable ids are treated as third-party (warn, not silently ok).
-bool is_third_party_mod( const std::string &ident )
+bool is_third_party_mod( const std::string &ident, const mod_manager *const mman )
 {
-    const mod_id mid( ident );
-    if( !mid.is_valid() ) {
+    if( mman == nullptr ) {
         return true;
     }
-    const MOD_INFORMATION &info = mid.obj();
-    if( info.core ) {
+    const MOD_INFORMATION *const info = mman->find_mod( mod_id( ident ) );
+    if( info == nullptr ) {
+        return true;
+    }
+    if( info->core ) {
         return false;
     }
-    return info.path.get_logical_root() == cata_path::root_path::user;
+    return info->path.get_logical_root() == cata_path::root_path::user;
 }
 
 // Keyed by mod_id::str().  See the 2026-06 audit for the per-mod reasoning.
@@ -168,7 +170,7 @@ const std::map<std::string, coop_entry> &coop_table()
 
 } // namespace
 
-mod_coop mod_coop_status( const std::string &ident )
+mod_coop mod_coop_status( const std::string &ident, const mod_manager *const mman )
 {
     // Explicit per-mod classification from the audit always wins.
     const auto it = coop_table().find( ident );
@@ -176,16 +178,16 @@ mod_coop mod_coop_status( const std::string &ident )
         return it->second.status;
     }
     // Anything else: bundled mods are fine; unvetted third-party mods warn.
-    return is_third_party_mod( ident ) ? mod_coop::warn : mod_coop::ok;
+    return is_third_party_mod( ident, mman ) ? mod_coop::warn : mod_coop::ok;
 }
 
-std::string mod_coop_note( const std::string &ident )
+std::string mod_coop_note( const std::string &ident, const mod_manager *const mman )
 {
     const auto it = coop_table().find( ident );
     if( it != coop_table().end() ) {
         return _( it->second.note );
     }
-    return is_third_party_mod( ident ) ? _( third_party_note ) : std::string();
+    return is_third_party_mod( ident, mman ) ? _( third_party_note ) : std::string();
 }
 
 } // namespace cata_mp

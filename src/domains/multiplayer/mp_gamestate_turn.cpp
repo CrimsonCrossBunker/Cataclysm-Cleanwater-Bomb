@@ -233,8 +233,7 @@ void refresh_resident_regions( ccb::sim::WorldRuntime &rt, bool before_primary_r
         keep.insert( peer.credentials.id );
         if( !region ) {
             try {
-                // WAVE2-WORLD-OPS
-                region = &session.load_region( *rt.legacy_host_game(), primary, peer.credentials.id, center );
+                region = &session.load_region( rt, primary, peer.credentials.id, center );
             } catch( const std::exception &error ) {
                 mp_log_host( std::string( "[ccb-mp] could not open guest region: " ) + error.what() );
                 continue;

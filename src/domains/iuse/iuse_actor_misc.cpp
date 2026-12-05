@@ -56,7 +56,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
 #include "hsv_color.h"
@@ -386,9 +385,8 @@ std::optional<int> sound_iuse::use( Character *, item &,
     const map *bubble_map = resolve_bubble_map( here );
 
     if( bubble_map != nullptr && here != nullptr && bubble_map->inbounds( here->get_abs( pos ) ) ) {
-        sounds::sound( bubble_map->get_bub( here->get_abs( pos ) ), sound_volume, sound_type,
-                       sound_message.translated(), true,
-                       sound_id, sound_variant );
+        sounds::sound( bubble_map->world(), bubble_map->get_bub( here->get_abs( pos ) ), sound_volume,
+                       sound_type, sound_message.translated(), true, sound_id, sound_variant );
     }
     return 0;
 }
@@ -475,7 +473,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         explosion_handler::explosion( source, here, pos, explosion );
     }
 
-    apply_ammo_effects( source, pos, ammo_effects, 0 );
+    apply_ammo_effects( world, source, pos, ammo_effects, 0 );
 
     const map *bubble_map = resolve_bubble_map( here, source );
 
@@ -486,8 +484,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
                                            draw_explosion_radius, draw_explosion_color );
     }
     if( do_flashbang ) {
-        // TODO: Use map aware 'flashbang' operation when available.
-        explosion_handler::flashbang( pos, flashbang_player_immune ? &player_character : nullptr );
+        explosion_handler::flashbang( *world, pos, flashbang_player_immune ? &player_character : nullptr );
     }
     if( fields_radius >= 0 && fields_type.id() ) {
         const effect_source field_source = source != nullptr

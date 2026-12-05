@@ -9,7 +9,6 @@
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "creature_tracker.h"
-#include "game.h"
 #include "item_consumption.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -131,18 +130,19 @@ void select_client_healing( Character &healer, const item_location &source,
                             Character *patient, bool reprompt )
 {
     ccb::sim::WorldRuntime *const wr = healer.world();
-    if( !cata_mp::is_client_mode() ||
-        wr == nullptr || wr->primary_avatar() == nullptr ||
-        &healer != &wr->u() ||
-        cata_mp::is_client_waiting_for_ack() || healer.get_moves() <= 0 ) {
+    if( wr == nullptr || wr->multiplayer_session() == nullptr ||
+        !cata_mp::is_client_mode( *wr->multiplayer_session() ) ||
+        wr->primary_avatar() == nullptr || &healer != &wr->u() ||
+        cata_mp::is_client_waiting_for_ack( *wr->multiplayer_session() ) ||
+        healer.get_moves() <= 0 ) {
         return;
     }
     const iuse_actor *use = healing_action( source );
     if( !use ) {
         return;
     }
-    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( (
-                patient != nullptr ? patient->world() : nullptr ) ) );
+    const restore_on_out_of_scope restore_rng( ccb::sim::random::engine(
+                patient != nullptr ? patient->world() : wr ) );
     if( !patient ) {
         std::vector<safe_reference<Creature>> candidates{ healer.get_safe_reference() };
         std::vector<std::string> labels{ _( "Yourself" ) };
@@ -175,7 +175,7 @@ void select_client_healing( Character &healer, const item_location &source,
     const bodypart_id part = use->choose_healing_part( healer, *patient, *selected, false );
     if( source && patient_lifetime && part.is_valid() &&
         query_consumption_ownership( *source, healer ) ) {
-        cata_mp::client_start_firstaid( source, *patient, part.id(),
+        cata_mp::client_start_firstaid( *wr, source, *patient, part.id(),
                                         !source->is_owned_by( healer, true ), reprompt );
     }
 }

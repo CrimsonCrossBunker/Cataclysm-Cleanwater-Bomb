@@ -15,7 +15,6 @@
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "domains/game/legacy_command_bridge.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"

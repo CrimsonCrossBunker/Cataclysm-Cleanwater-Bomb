@@ -106,6 +106,6 @@ Creature *effect_source::resolve_creature( const ccb::sim::WorldRuntime *world )
 
 Creature *effect_source::resolve_creature() const
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{effect_test,vehicle_collision_source_test}.cpp (+ pending peer martialarts.cpp)
+    // WAVE2-CROSS-SHARD: pending field.cpp:86, martialarts.cpp:1187 (+ tests/{effect_test,vehicle_collision_source_test}.cpp)
     return resolve_creature( g != nullptr ? &g->runtime() : nullptr );
 }

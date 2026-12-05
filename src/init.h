@@ -27,6 +27,11 @@ class mod_manager;
 class options_manager;
 struct WORLD;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 /**
  * This class is used to load (and unload) the dynamic
  * (and moddable) data from json files.
@@ -222,6 +227,12 @@ class DynamicDataLoader
         void bind_world( const WORLD *world ) noexcept {
             bound_world_ = world;
         }
+        void bind_runtime( ccb::sim::WorldRuntime *rt ) noexcept {
+            bound_runtime_ = rt;
+        }
+        ccb::sim::WorldRuntime *runtime() const noexcept {
+            return bound_runtime_;
+        }
         options_manager *options() const noexcept {
             return options_;
         }
@@ -264,9 +275,11 @@ class DynamicDataLoader
         };
 
     private:
+        const mod_manager *resolve_mod_manager( const mod_manager *explicit_mman = nullptr ) const noexcept;
         options_manager *options_ = nullptr;
         const mod_manager *mod_manager_ = nullptr;
         const WORLD *bound_world_ = nullptr;
+        ccb::sim::WorldRuntime *bound_runtime_ = nullptr;
 };
 
 #endif // CATA_SRC_INIT_H

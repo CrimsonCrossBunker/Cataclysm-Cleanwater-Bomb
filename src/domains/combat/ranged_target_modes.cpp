@@ -101,7 +101,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "game.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 

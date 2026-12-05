@@ -349,8 +349,8 @@ void monster::process_one_effect( effect &it, bool is_new )
         }
 
         const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
-        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-        avatar &you = rt->u(); // No NPCs for now.
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+        Character &you = rt->player(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you,  false );
         }
@@ -364,8 +364,8 @@ void monster::process_one_effect( effect &it, bool is_new )
         }
 
         const ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : here.world();
-        cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-        avatar &you = rt->u(); // No NPCs for now.
+        cata_assert( rt != nullptr && rt->primary_character() != nullptr );
+        Character &you = rt->player(); // No NPCs for now.
         if( rl_dist( pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you,  true );
         }

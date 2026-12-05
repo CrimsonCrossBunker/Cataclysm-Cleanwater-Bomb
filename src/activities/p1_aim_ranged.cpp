@@ -91,6 +91,20 @@ map &target_map( const Creature &who )
     }
     return who.world()->current_map();
 }
+
+bool actor_is_client_mode( const Character &who )
+{
+    return who.world() != nullptr && who.world()->multiplayer_session() != nullptr &&
+           cata_mp::is_client_mode( *who.world()->multiplayer_session() );
+}
+
+cata_mp::firearm_view_phase actor_client_firearm_phase( const Character &who )
+{
+    if( who.world() == nullptr || who.world()->multiplayer_session() == nullptr ) {
+        return cata_mp::firearm_view_phase::inactive;
+    }
+    return cata_mp::client_firearm_phase( *who.world()->multiplayer_session() );
+}
 } // namespace
 
 aim_activity_actor aim_activity_actor::use_wielded( bool sweeping )
@@ -144,14 +158,15 @@ void aim_activity_actor::start( player_activity &act, Character &who )
     }
     item &it = *weapon.get_item();
 
-    if( sweeping && cata_mp::is_client_mode() ) {
+    if( sweeping && actor_is_client_mode( who ) ) {
         aborted = true;
         act.set_to_null();
         return;
     }
-    if( cata_mp::client_uses_firearm_intents( it ) ) {
-        cata_mp::client_start_firearm_activity( bionic_uid );
-        cata_mp::client_request_firearm( who.pos_bub(), "prepare" );
+    ccb::sim::WorldRuntime *const rt = who.world();
+    if( rt != nullptr && cata_mp::client_uses_firearm_intents( *rt, it ) ) {
+        cata_mp::client_start_firearm_activity( *rt, bionic_uid );
+        cata_mp::client_request_firearm( *rt, who.pos_bub(), "prepare" );
     } else if( !check_gun_ability_to_shoot( who, it ) ) {
         aborted = true;
         finish( act, who );
@@ -173,12 +188,13 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         act.moves_left = 0;
         return;
     }
-    if( sweeping && cata_mp::is_client_mode() ) {
+    if( sweeping && actor_is_client_mode( who ) ) {
         aborted = true;
         act.moves_left = 0;
         return;
     }
-    avatar &you = *who.world()->primary_avatar();
+    ccb::sim::WorldRuntime *const rt = who.world();
+    avatar &you = *rt->primary_avatar();
 
     if( turret_vehicle_id != 0 ) {
         // Direct fire uses the verified vehicle-control command, which requires no active activity.
@@ -186,8 +202,8 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         const tripoint_abs_ms position = who.pos_abs();
         const optional_vpart_position at = here.veh_at( position );
         if( at && at->vehicle().uid().get_value() == turret_vehicle_id &&
-            options_manager::get_option<bool>( who.world()->options(), "AIM_AFTER_FIRING" ) &&
-            !cata_mp::is_client_mode() ) {
+            options_manager::get_option<bool>( rt->options(), "AIM_AFTER_FIRING" ) &&
+            !actor_is_client_mode( who ) ) {
             vehicle &veh = at->vehicle();
             const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh,  position );
             if( turret && turret.base()->uid().get_value() == turret_gun_id ) {
@@ -197,10 +213,10 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    const cata_mp::firearm_view_phase remote_phase = cata_mp::client_firearm_phase();
-    if( cata_mp::is_client_mode() && remote_phase != cata_mp::firearm_view_phase::inactive ) {
+    const cata_mp::firearm_view_phase remote_phase = actor_client_firearm_phase( who );
+    if( actor_is_client_mode( who ) && remote_phase != cata_mp::firearm_view_phase::inactive ) {
         if( remote_phase == cata_mp::firearm_view_phase::preparing ) {
-            cata_mp::client_request_firearm( who.pos_bub(), "prepare" );
+            cata_mp::client_request_firearm( *rt, who.pos_bub(), "prepare" );
             return;
         }
         if( remote_phase == cata_mp::firearm_view_phase::pending ) {
@@ -213,7 +229,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
             return;
         }
     }
-    cata_mp::client_apply_firearm_preview( *this );
+    cata_mp::client_apply_firearm_preview( *rt, *this );
     item_location weapon = get_weapon( who );
     if( !weapon || !avatar_action::can_fire_weapon( you, here, *weapon ) ) {
         aborted = true;
@@ -260,26 +276,25 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
 {
     map &here = target_map( who );
 
-    const bool remote = cata_mp::is_client_mode() &&
-                        cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive;
-    if( remote && cata_mp::client_firearm_phase() == cata_mp::firearm_view_phase::rejected ) {
+    ccb::sim::WorldRuntime *const rt = who.world();
+    const bool remote = actor_is_client_mode( who ) &&
+                        actor_client_firearm_phase( who ) != cata_mp::firearm_view_phase::inactive;
+    if( remote && actor_client_firearm_phase( who ) == cata_mp::firearm_view_phase::rejected ) {
         aborted = true;
     }
-    if( remote ) {
-        if( aborted ) {
-            cata_mp::client_cancel_firearm_activity( should_unload_RAS );
-        }
+    if( remote && rt != nullptr && aborted ) {
+        cata_mp::client_cancel_firearm_activity( *rt, should_unload_RAS );
     }
     on_out_of_scope finish_client_view( [&]() {
-        if( remote ) {
-            cata_mp::client_finish_firearm_activity();
+        if( remote && rt != nullptr ) {
+            cata_mp::client_finish_firearm_activity( *rt );
         }
     } );
     act.set_to_null();
     item_location weapon = get_weapon( who );
     if( !weapon ) {
-        if( remote && bionic_uid && !aborted ) {
-            cata_mp::client_cancel_firearm_activity( false );
+        if( remote && rt != nullptr && bionic_uid && !aborted ) {
+            cata_mp::client_cancel_firearm_activity( *rt, false );
         }
         restore_view( who );
         return;
@@ -313,8 +328,8 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
         !options_manager::get_option<bool>( who.world() != nullptr ? who.world()->options() : nullptr,
                                            "AIM_AFTER_FIRING" ) ||
         ccb::domains::items::has_fault_of_type( *( weapon.get_item() ),  gun_mechanical_simple ) ) {
-        if( remote && bionic_uid ) {
-            cata_mp::client_cancel_firearm_activity( false );
+        if( remote && rt != nullptr && bionic_uid ) {
+            cata_mp::client_cancel_firearm_activity( *rt, false );
         }
         restore_view( who );
         return;
@@ -334,8 +349,8 @@ void aim_activity_actor::finish( player_activity &act, Character &who )
     if( !last_target || last_target->is_dead_state() ) {
         who.mind().last_target.reset();
     }
-    if( remote ) {
-        cata_mp::client_finish_firearm_activity();
+    if( remote && rt != nullptr ) {
+        cata_mp::client_finish_firearm_activity( *rt );
         finish_client_view.cancel();
     }
     who.assign_activity( aim_actor );
@@ -346,13 +361,15 @@ void aim_activity_actor::canceled( player_activity &/*act*/, Character &who )
     if( turret_vehicle_id != 0 ) {
         return;
     }
-    if( cata_mp::is_client_mode() ) {
-        if( cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive ) {
-            cata_mp::client_cancel_firearm_activity( should_unload_RAS );
+    ccb::sim::WorldRuntime *const rt = who.world();
+    const bool client_mode = actor_is_client_mode( who );
+    if( client_mode && rt != nullptr ) {
+        if( actor_client_firearm_phase( who ) != cata_mp::firearm_view_phase::inactive ) {
+            cata_mp::client_cancel_firearm_activity( *rt, should_unload_RAS );
         }
-        cata_mp::client_finish_firearm_activity();
+        cata_mp::client_finish_firearm_activity( *rt );
     }
-    if( !cata_mp::is_client_mode() ) {
+    if( !client_mode ) {
         unload_RAS_weapon( who );
     }
     restore_view( who );
@@ -427,9 +444,9 @@ std::unique_ptr<activity_actor> aim_activity_actor::deserialize( JsonValue &jsin
     return actor.clone();
 }
 
-item_location aim_activity_actor::get_weapon() // WAVE2-CROSS-SHARD
+item_location aim_activity_actor::get_weapon() // STEP3-LEGACY-WRAPPER (LF-ONLY)
 {
-    return get_weapon( g->runtime().player() ); // WAVE2-CROSS-SHARD
+    return get_weapon( g->runtime().player() ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 item_location aim_activity_actor::get_weapon( Character &who )
@@ -455,11 +472,8 @@ void aim_activity_actor::update_bionic_weapon( unsigned int uid, const item &wea
 
 void aim_activity_actor::restore_view( Character &who ) const
 {
-    avatar *player_character = dynamic_cast<avatar *>( &who );
-    if( player_character == nullptr && who.world() != nullptr ) {
-        player_character = who.world()->primary_avatar();
-    }
-    if( player_character == nullptr ) {
+    avatar *const player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+    if( player_character == nullptr || &who != player_character ) {
         return;
     }
     bool changed_z = player_character->mind().view_offset.z() != initial_view_offset.z();

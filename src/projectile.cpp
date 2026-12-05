@@ -263,7 +263,7 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
 {
     ccb::sim::WorldRuntime *const wr =
         ( source != nullptr && source->world() != nullptr ) ? source->world() :
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/projectile_test.cpp (+ pending peer item_gun_ammo_reload.cpp, iuse_actor_misc.cpp)
+        // WAVE2-CROSS-SHARD: pending item_gun_ammo_reload.cpp:598, iuse_actor_misc.cpp:478 (+ tests/projectile_test.cpp)
         ( g != nullptr ? &g->runtime() : nullptr );
     apply_ammo_effects( wr, source, p, effects, dealt_damage );
 }

@@ -44,7 +44,6 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "gun_mode.h"

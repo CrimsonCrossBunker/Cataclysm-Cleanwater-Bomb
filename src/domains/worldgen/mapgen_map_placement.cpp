@@ -508,7 +508,9 @@ std::unique_ptr<vehicle> ccb::domains::maps::add_vehicle_to_map( map &map_self,
                         if( handler_ptr ) {
                             ccb::domains::vehicles::topology::remove_part( *(veh_to_add),  vp, *handler_ptr );
                         } else {
-                            ccb::domains::vehicles::topology::remove_part( *(veh_to_add),  vp );
+                            DefaultRemovePartHandler default_handler( map_self );
+                            ccb::domains::vehicles::topology::remove_part(
+                                *veh_to_add, vp, default_handler );
                         }
                         parts_to_check.insert( parts_in_square[index] );
                     }

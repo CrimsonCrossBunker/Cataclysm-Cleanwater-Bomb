@@ -11,7 +11,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "enums.h"
-#include "game.h"
 #include "item.h"
 #include "item_consumption.h"
 #include "item_uid.h"

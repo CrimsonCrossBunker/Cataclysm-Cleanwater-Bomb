@@ -10,7 +10,6 @@
 #include "domains/game/world_ops.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_content.h"

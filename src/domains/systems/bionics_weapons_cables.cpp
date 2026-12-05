@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -282,7 +281,7 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     if( !lifetime ) {
         return false;
     }
-    if( !eff_only && world() != nullptr && this == world()->primary_avatar() ) {
+    if( !eff_only && world() != nullptr && this == world()->primary_character() ) {
         if( const auto client = cata_mp::client_deactivate_bionic( *world(), initial_bio ) ) {
             return *client;
         }

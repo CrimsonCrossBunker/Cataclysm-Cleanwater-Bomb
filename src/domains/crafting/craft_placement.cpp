@@ -51,7 +51,6 @@
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "generic_factory.h"

@@ -632,7 +632,7 @@ void npc::do_reload( const item_location &it )
     viewer &player_view = *rt->player_view();
     if( player_view.sees( here, *this ) ) {
         ccb::sim::messages::push( here.world(),  _( "%1$s reloads their %2$s." ), get_name(), it->tname() );
-        sfx::play_variant_sound( "reload", it->typeId().str(), sfx::get_heard_volume( rt, pos_bub() ),
+        sfx::play_variant_sound( rt, "reload", it->typeId().str(), sfx::get_heard_volume( rt, pos_bub() ),
                                  sfx::get_heard_angle( rt, pos_bub() ) );
     }
 

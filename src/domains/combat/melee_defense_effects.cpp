@@ -101,7 +101,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "game.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 

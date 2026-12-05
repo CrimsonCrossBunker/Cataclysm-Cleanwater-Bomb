@@ -273,7 +273,7 @@ bool client_query_ledge_move( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms 
     return query_vertical_choices( rt, -1, ledge, true );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_query_ledge_move( const tripoint_abs_ms &ledge )
 {
     return g != nullptr && client_query_ledge_move( g->runtime(), ledge );
@@ -283,12 +283,6 @@ std::optional<peek_authorization> client_peek_authorization( const ccb::sim::Wor
 {
     const world_session &session = *rt.multiplayer_session();
     return is_client_mode( session ) ? session.client_inventory_activity.peek : std::nullopt;
-}
-
-// WAVE2-CROSS-SHARD
-std::optional<peek_authorization> client_peek_authorization()
-{
-    return g != nullptr ? client_peek_authorization( g->runtime() ) : std::nullopt;
 }
 
 bool client_peek_over_ledge( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &origin,
@@ -369,7 +363,7 @@ bool client_take_down_furniture( ccb::sim::WorldRuntime &rt,
     return start_world_command( rt, "take_down_furniture", "furniture", choice );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_take_down_furniture( const deployed_furniture_selection &choice )
 {
     return g != nullptr && client_take_down_furniture( g->runtime(), choice );
@@ -380,32 +374,14 @@ bool client_terrain_examine( ccb::sim::WorldRuntime &rt, const terrain_examine_s
     return start_world_command( rt, "terrain_examine", "examine", choice );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_terrain_examine( const terrain_examine_selection &choice )
-{
-    return g != nullptr && client_terrain_examine( g->runtime(), choice );
-}
-
 bool client_safe_interaction( ccb::sim::WorldRuntime &rt, const safe_interaction &choice )
 {
     return start_world_command( rt, "safe_interaction", "safe", choice );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_safe_interaction( const safe_interaction &choice )
-{
-    return g != nullptr && client_safe_interaction( g->runtime(), choice );
-}
-
 bool client_fireplace_selection( ccb::sim::WorldRuntime &rt, const fireplace_selection &choice )
 {
     return start_world_command( rt, "fireplace", "fireplace", choice );
-}
-
-// WAVE2-CROSS-SHARD
-bool client_fireplace_selection( const fireplace_selection &choice )
-{
-    return g != nullptr && client_fireplace_selection( g->runtime(), choice );
 }
 
 bool client_appliance_conversion( ccb::sim::WorldRuntime &rt,
@@ -414,21 +390,9 @@ bool client_appliance_conversion( ccb::sim::WorldRuntime &rt,
     return start_world_command( rt, "appliance_conversion", "conversion", choice );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_appliance_conversion( const appliance_conversion_selection &choice )
-{
-    return g != nullptr && client_appliance_conversion( g->runtime(), choice );
-}
-
 bool client_finish_arc_furnace( ccb::sim::WorldRuntime &rt, const arc_furnace::completion &choice )
 {
     return start_world_command( rt, "finish_arc_furnace", "furnace", choice );
-}
-
-// WAVE2-CROSS-SHARD
-bool client_finish_arc_furnace( const arc_furnace::completion &choice )
-{
-    return g != nullptr && client_finish_arc_furnace( g->runtime(), choice );
 }
 
 bool client_stook_command( ccb::sim::WorldRuntime &rt, const stook::command &choice )
@@ -436,32 +400,14 @@ bool client_stook_command( ccb::sim::WorldRuntime &rt, const stook::command &cho
     return start_world_command( rt, "stook", "stook", choice );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_stook_command( const stook::command &choice )
-{
-    return g != nullptr && client_stook_command( g->runtime(), choice );
-}
-
 bool client_autoclave_command( ccb::sim::WorldRuntime &rt, const autoclave::command &choice )
 {
     return start_world_command( rt, "autoclave", "autoclave", choice );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_autoclave_command( const autoclave::command &choice )
-{
-    return g != nullptr && client_autoclave_command( g->runtime(), choice );
-}
-
 bool client_mill_command( ccb::sim::WorldRuntime &rt, const mill::command &choice )
 {
     return start_world_command( rt, "mill", "mill", choice );
-}
-
-// WAVE2-CROSS-SHARD
-bool client_mill_command( const mill::command &choice )
-{
-    return g != nullptr && client_mill_command( g->runtime(), choice );
 }
 
 bool client_grab( ccb::sim::WorldRuntime &rt, const grab_selection &choice )
@@ -561,18 +507,12 @@ bool client_farming_command( ccb::sim::WorldRuntime &rt, const farming_command &
     return start_world_command( rt, "farming", "farm", command );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_farming_command( const farming_command &command )
-{
-    return g != nullptr && client_farming_command( g->runtime(), command );
-}
-
 bool client_kiln_command( ccb::sim::WorldRuntime &rt, const charcoal_kiln::command &command )
 {
     return start_world_command( rt, "kiln", "kiln", command );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_kiln_command( const charcoal_kiln::command &command )
 {
     return g != nullptr && client_kiln_command( g->runtime(), command );
@@ -583,22 +523,10 @@ bool client_smoking_rack_command( ccb::sim::WorldRuntime &rt, const smoking_rack
     return start_world_command( rt, "smoking_rack", "rack", command );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_smoking_rack_command( const smoking_rack::command &command )
-{
-    return g != nullptr && client_smoking_rack_command( g->runtime(), command );
-}
-
 bool client_fermentation_command( ccb::sim::WorldRuntime &rt,
                                   const fermentation_vessel::command &command )
 {
     return start_world_command( rt, "fermentation", "vessel", command );
-}
-
-// WAVE2-CROSS-SHARD
-bool client_fermentation_command( const fermentation_vessel::command &command )
-{
-    return g != nullptr && client_fermentation_command( g->runtime(), command );
 }
 
 bool client_keg_command( ccb::sim::WorldRuntime &rt, const keg::command &command )
@@ -606,21 +534,9 @@ bool client_keg_command( ccb::sim::WorldRuntime &rt, const keg::command &command
     return start_world_command( rt, "keg", "keg", command );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_keg_command( const keg::command &command )
-{
-    return g != nullptr && client_keg_command( g->runtime(), command );
-}
-
 bool client_furniture_reload( ccb::sim::WorldRuntime &rt, const furniture_reload::command &command )
 {
     return start_world_command( rt, "furniture_reload", "reload", command );
-}
-
-// WAVE2-CROSS-SHARD
-bool client_furniture_reload( const furniture_reload::command &command )
-{
-    return g != nullptr && client_furniture_reload( g->runtime(), command );
 }
 
 bool client_start_zone_work( ccb::sim::WorldRuntime &rt, const std::string &action )

@@ -582,12 +582,10 @@ bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p,
             source = &player_character;
         }
     }
+    map *const here = ( world != nullptr && world->active_map_context() != nullptr )
+                      ? &world->current_map() : nullptr;
     if( item_self.type->explosion.power >= 0 ) {
-        if( world != nullptr && world->active_map_context() != nullptr ) {
-            explosion_handler::explosion( source, &world->current_map(), p, item_self.type->explosion );
-        } else {
-            explosion_handler::explosion( source, p, item_self.type->explosion );
-        }
+        explosion_handler::explosion( source, here, p, item_self.type->explosion );
         return true;
     } else if( item_self.type->ammo && ( item_self.type->ammo->special_cookoff || item_self.type->ammo->cookoff ) ) {
         int charges_remaining = item_self.charges;
@@ -595,12 +593,12 @@ bool ccb::domains::items::detonate( item &item_self,  const tripoint_bub_ms &p,
                                     charges_remaining / 2 );
         if( item_self.type->ammo->special_cookoff ) {
             // If it has a special effect just trigger it.
-            apply_ammo_effects( nullptr, p, item_self.type->ammo->ammo_effects, 1 );
+            apply_ammo_effects( world, nullptr, p, item_self.type->ammo->ammo_effects, 1 );
         }
         if( item_self.type->ammo->cookoff ) {
             // If ammo type can burn, then create an explosion proportional to quantity.
             float power = 3.0f * std::pow( rounds_exploded / 25.0f, 0.25f );
-            explosion_handler::explosion( nullptr, p, power, 0.0f, false, 0 );
+            explosion_handler::explosion( nullptr, here, p, power, 0.0f, false, 0 );
         }
         charges_remaining -= rounds_exploded;
         if( charges_remaining > 0 ) {

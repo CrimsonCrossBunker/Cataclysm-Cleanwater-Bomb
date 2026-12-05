@@ -121,7 +121,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 

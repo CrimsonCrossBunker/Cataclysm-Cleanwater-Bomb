@@ -429,7 +429,7 @@ void finalize_new_game_session( game &gm, overmapbuffer &omb )
     ccb::sim::SimWorld &world = gm.sim_world();
     gm.bind_local_player_control();
     if( ccb::sim::scripting::domain_script_port( &gm.runtime() ).is_enabled() ) {
-        ccb::sim::scripting::domain_script_port( &gm.runtime() ).on_world_ready( true );
+        ccb::sim::scripting::domain_script_port( &gm.runtime() ).on_world_ready( &gm.runtime(), true );
     }
     gm.runtime().events()->send<event_type::game_start>( getVersionString() );
     gm.runtime().events()->send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
@@ -441,8 +441,8 @@ void finalize_new_game_session( game &gm, overmapbuffer &omb )
     gm.runtime().events()->send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
 
     ccb::domains::character::init_new_character( world.u );
-    if( debug_menu::is_debug_character() ) {
-        debug_menu::do_debug_quick_setup();
+    if( debug_menu::is_debug_character( &gm.runtime() ) ) {
+        debug_menu::do_debug_quick_setup( &gm.runtime() );
         ccb::sim::messages::push( omb.world(),  m_good,
                                   _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );
     }

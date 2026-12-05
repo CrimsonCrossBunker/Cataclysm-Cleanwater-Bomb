@@ -1372,7 +1372,7 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
 
             // Append the colorized symbol for this point to the map
             const std::pair<std::string, nc_color> sym_col =
-                oter_symbol_and_color( omt, args, opts );
+                oter_symbol_and_color( *wr, omt, args, opts );
             overmap_text += colorize( sym_col.first, sym_col.second );
         }
         overmap_text += "\n";
@@ -1718,11 +1718,11 @@ std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
     if( wr == nullptr || wr->overmaps() == nullptr || wr->weather() == nullptr ) {
         return std::make_pair( std::string(), c_light_gray );
     }
-    const oter_id &cur_om_ter = wr->overmaps()->ter( u.pos_abs_omt() );
     weather_manager &weather = *wr->weather();
-    double windpower = get_local_windpower( weather.windspeed, cur_om_ter,
-                                            u.pos_abs(), weather.winddirection,
-                                            ccb::domains::game::is_sheltered( *wr, u.pos_bub() ) );
+    const map *const here = wr->active_map_context() != nullptr ? &wr->current_map() : nullptr;
+    double windpower = get_local_windpower( here, weather.windspeed,
+                       wr->overmaps()->ter( u.pos_abs_omt() ), u.pos_abs(), weather.winddirection,
+                       ccb::domains::game::is_sheltered( *wr, u.pos_bub() ) );
 
     // Wind descriptor followed by a directional arrow
     const std::string wind_text = get_wind_desc( windpower ) + " " + get_wind_arrow(

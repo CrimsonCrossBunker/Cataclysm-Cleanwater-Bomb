@@ -51,7 +51,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -713,7 +712,9 @@ void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_l
            !liquids.empty() ) {
         if( ( who.world()->controls() != nullptr ?
               who.world()->controls()->controlled( who ) : who.has_native_player_control() ) &&
-            ( &who != &who.world()->player() || cata_mp::is_client_mode() ) ) {
+            ( &who != &who.world()->player() ||
+              ( who.world()->multiplayer_session() != nullptr &&
+                cata_mp::is_client_mode( *who.world()->multiplayer_session() ) ) ) ) {
             return; // Only the operator's frontend may choose a destination.
         }
         if( !activity_liquid_handling::process_activity_liquids( who, liquids ) ) {

@@ -18,7 +18,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item_group.h"
 #include "item_pocket.h"

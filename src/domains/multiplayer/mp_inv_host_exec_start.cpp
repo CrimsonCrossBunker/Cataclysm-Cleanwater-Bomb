@@ -86,7 +86,6 @@
 #include "cata_scope_helpers.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)

@@ -22,6 +22,11 @@ class item;
 class map;
 class vehicle;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::internal::iuse_split
 {
 
@@ -53,11 +58,12 @@ std::string colorized_trap_name_at( map &here, const Character &viewer,
 std::string colorized_ter_name_flags_at( map &here, const tripoint_bub_ms &point,
         const std::vector<std::string> &flags = {},
         const std::vector<ter_str_id> &ter_whitelist = {} );
-std::string colorized_feature_description_at( map &here, const tripoint_bub_ms &center_point,
-        bool &item_found,
+std::string colorized_feature_description_at( map &here, const Character &viewer,
+        const tripoint_bub_ms &center_point, bool &item_found,
         const units::volume &min_visible_volume );
-std::string colorized_item_name( const item &item );
-std::string colorized_item_description( const item &item );
+std::string colorized_item_name( const item &item, const Character *viewer = nullptr );
+std::string colorized_item_description( const item &item,
+        const ccb::sim::WorldRuntime *world = nullptr );
 item get_top_item_at_point( map &here, const tripoint_bub_ms &point,
                             const units::volume &min_visible_volume );
 std::string effects_description_for_creature( map &here, Creature *creature, std::string &pose,

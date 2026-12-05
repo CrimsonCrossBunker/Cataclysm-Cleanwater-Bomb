@@ -425,8 +425,9 @@ void npc::reach_omt_destination()
             if( rl_dist( player_character.pos_bub(), pos_bub() ) > SEEX * 2 ) {
                 if( ccb::domains::character::cache_has_item_with_flag( player_character,  flag_TWO_WAY_RADIO, true ) &&
                     ccb::domains::character::cache_has_item_with_flag( *this,  flag_TWO_WAY_RADIO, true ) ) {
-                    add_msg_if_player_sees( pos_bub(), m_info, _( "From your two-way radio you hear %s reporting in, "
-                                                                  "'I've arrived, boss!'" ), disp_name() );
+                    add_msg_if_player_sees( rt, pos_bub(), m_info,
+                                            _( "From your two-way radio you hear %s reporting in, 'I've arrived, boss!'" ),
+                                            disp_name() );
                 }
             }
         } else {

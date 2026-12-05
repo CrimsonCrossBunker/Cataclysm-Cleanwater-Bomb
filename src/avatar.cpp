@@ -42,7 +42,6 @@
 #include "event_bus.h"
 #include "faction.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "game_inventory.h"
@@ -250,7 +249,7 @@ bool avatar::is_map_memory_valid() const
 
 bool avatar::should_show_map_memory() const
 {
-    if( !you_know_where_you_are() ) {
+    if( !you_know_where_you_are( world() ) ) {
         return false;
     }
     return true;
@@ -258,12 +257,12 @@ bool avatar::should_show_map_memory() const
 
 bool avatar::save_map_memory()
 {
-    return player_map_memory->save( pos_abs() );
+    return player_map_memory->save( pos_abs(), world() );
 }
 
 void avatar::load_map_memory()
 {
-    player_map_memory->load( pos_abs() );
+    player_map_memory->load( pos_abs(), world() );
 }
 
 void avatar::clear_map_memory()
@@ -288,7 +287,7 @@ bool avatar::has_guest_map_memory() const
 
 void avatar::prepare_map_memory_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 )
 {
-    player_map_memory->prepare_region( p1, p2 );
+    player_map_memory->prepare_region( p1, p2, world() );
 }
 
 const memorized_tile &avatar::get_memorized_tile( const tripoint_abs_ms &p ) const

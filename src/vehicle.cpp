@@ -40,7 +40,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -67,7 +66,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "hsv_color.h"
 #include "item.h"

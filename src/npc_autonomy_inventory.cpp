@@ -5,14 +5,12 @@
 #include <unordered_set>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "cata_assert.h"
 #include "character_attire.h"
 #include "clzones.h"
 #include "craft_reservation.h"
 #include "creature_tracker.h"
-#include "game.h"
 #include "game_constants.h"
 #include "flag.h"
 #include "item_contents.h"

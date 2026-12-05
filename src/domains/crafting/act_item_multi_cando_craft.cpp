@@ -46,7 +46,6 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"

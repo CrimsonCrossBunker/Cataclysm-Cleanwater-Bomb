@@ -27,7 +27,6 @@
 #include "enums.h"
 #include "explosion.h"
 #include "field.h"
-#include "game.h"
 #include "itype.h"
 #include "line.h"
 #include "map.h"

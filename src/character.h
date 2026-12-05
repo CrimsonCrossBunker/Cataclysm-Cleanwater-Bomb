@@ -680,7 +680,6 @@ class Character : public Creature, public visitable
         const pathfinding_settings &get_pathfinding_settings() const override;
         std::function < bool( const tripoint_bub_ms & ) > get_path_avoid() const override;
         int get_mutation_visibility_cap( const Character *observed ) const;
-        static units::temperature_delta floor_bedding_warmth( const tripoint_bub_ms &pos );
         bool in_sleep_state() const override;
         int vitamin_get( const vitamin_id &vit ) const;
         int get_daily_vitamin( const vitamin_id &vit, bool actual = true ) const;

@@ -64,7 +64,7 @@ namespace explosion_handler
 // (disc/point). No-op in tests / curses. The one-line channel for non-spell
 // callers.
 void play_vfx( const vfx_emit &e, const map &here );
-// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp + cross-shard iuse_actor_misc.cpp
+// WAVE2-CROSS-SHARD: pending iuse_actor_misc.cpp:522 (+ legacy_frontends/debug_menu.cpp)
 void play_vfx( const vfx_emit &e );
 } // namespace explosion_handler
 

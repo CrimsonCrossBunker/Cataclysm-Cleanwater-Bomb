@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -363,7 +362,7 @@ bionic_uid Character::add_bionic( const bionic_id &b, bionic_uid parent_uid,
 
     calc_encumbrance();
     ccb::domains::character::recalc_sight_limits( *this );
-    if( world() != nullptr && this == world()->primary_avatar() &&
+    if( world() != nullptr && this == world()->primary_character() &&
         has_flag( json_flag_ENHANCED_VISION ) ) {
         // enhanced vision counts as optics for overmap sight range.
         ccb::domains::game::update_overmap_seen( *world() );

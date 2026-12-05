@@ -598,20 +598,9 @@ class update_mapgen_function_json : public mapgen_function_json_base
             const tripoint_abs_omt &omt_pos, const mapgen_arguments &, const tripoint_rel_ms &offset,
             mission *miss, bool verify = false, bool mirror_horizontal = false,
             bool mirror_vertical = false, int rotation = 0 ) const;
-        // WAVE2-CROSS-SHARD
-        ret_val<void> update_map(
-            const tripoint_abs_omt &omt_pos, const mapgen_arguments &, const tripoint_rel_ms &offset,
-            mission *miss, bool verify = false, bool mirror_horizontal = false,
-            bool mirror_vertical = false, int rotation = 0 ) const;
         /** Apply only the map-local portion; no player/cache/roof side effects. */
         ret_val<void> update_map_platform_transaction(
             ccb::sim::WorldRuntime *rt,
-            const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
-            const tripoint_rel_ms &offset, mission *miss, bool verify = false,
-            bool mirror_horizontal = false, bool mirror_vertical = false,
-            int rotation = 0 ) const;
-        // WAVE2-CROSS-SHARD
-        ret_val<void> update_map_platform_transaction(
             const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
             const tripoint_rel_ms &offset, mission *miss, bool verify = false,
             bool mirror_horizontal = false, bool mirror_vertical = false,
@@ -674,7 +663,7 @@ class mapgen_patch final : private update_mapgen_function_json
         std::unique_ptr<update_mapgen_function_json> freeze_update( const std::string &context ) const;
         ret_val<void> run( ccb::sim::WorldRuntime *rt, const tripoint_abs_omt &position,
                            mission *active_mission, bool cancel_on_collision ) const;
-        // WAVE2-CROSS-SHARD
+        // WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:555 (Shard A)
         ret_val<void> run( const tripoint_abs_omt &position, mission *active_mission,
                            bool cancel_on_collision ) const;
 
@@ -775,6 +764,8 @@ bool has_update_mapgen_for( const update_mapgen_id & );
  */
 void calculate_mapgen_weights(); // throws
 
+void check_mapgen_definitions( const ccb::sim::WorldRuntime *rt );
+// WAVE2-CROSS-SHARD: pending src/init.cpp:1396
 void check_mapgen_definitions();
 
 /// move to building_generation

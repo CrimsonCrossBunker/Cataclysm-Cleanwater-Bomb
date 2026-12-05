@@ -46,7 +46,6 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -209,7 +208,7 @@ bool start_automatic_reading( Character &you, item_location book )
     }
     item_location ereader = book.is_efile() ? book.parent_item() : item_location();
     if( ( you.world() != nullptr && &you == you.world()->primary_character() ) &&
-        cata_mp::client_start_read( book, ereader, true, you.getID().get_value() ) ) {
+        cata_mp::client_start_read( *you.world(), book, ereader, true, you.getID().get_value() ) ) {
         return true;
     }
     activity_helpers::reserve_activity_item( you, book );

@@ -113,7 +113,6 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::vehicle_split;

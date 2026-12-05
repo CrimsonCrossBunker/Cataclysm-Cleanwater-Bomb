@@ -133,6 +133,6 @@ void explosion_handler::play_vfx( const vfx_emit &e, const map &here )
 
 void explosion_handler::play_vfx( const vfx_emit &e )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp (+ pending peer iuse_actor_misc.cpp)
+    // WAVE2-CROSS-SHARD: pending iuse_actor_misc.cpp:522 (+ legacy_frontends/debug_menu.cpp)
     play_vfx_impl( e, g->runtime().current_map() );
 }

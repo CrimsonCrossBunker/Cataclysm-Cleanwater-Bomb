@@ -20,7 +20,6 @@
 #include "creature_tracker.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "gun_mode.h"
 #include "item.h"
 #include "item_uid.h"

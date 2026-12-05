@@ -19,7 +19,6 @@
 #include "debug.h"
 #include "faction.h"
 #include "flag.h"
-#include "game.h"
 #include "item_contents.h"
 #include "item_factory.h"
 #include "item_pocket.h"

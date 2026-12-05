@@ -150,7 +150,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 

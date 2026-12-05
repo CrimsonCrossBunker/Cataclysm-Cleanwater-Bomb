@@ -13,7 +13,6 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "input_enums.h"
@@ -212,9 +211,9 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
 void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save_results,
                     bool run_post_process )
 {
-    const north_america::scoped_regional_loot loot( project_to<coords::ms>( p.xy() ) +
-            point( SEEX, SEEY ) );
     ccb::sim::WorldRuntime *const wr = world();
+    const north_america::scoped_regional_loot loot( wr, project_to<coords::ms>( p.xy() ) +
+            point( SEEX, SEEY ) );
     dbg( D_INFO ) << "map::generate( world[" << wr << "], p[" << p << "], "
                      "when[" << to_string( when ) << "] )";
     restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );

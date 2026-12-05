@@ -22,7 +22,6 @@
 #include "basecamp.h"
 #include "bodypart.h"
 #include "cached_options.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -304,7 +303,7 @@ conditional_t::func f_mission_complete( bool is_npc )
         if( miss == nullptr ) {
             return false;
         }
-        Character *const player_character = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        Character *const player_character = d.world() != nullptr ? d.world()->primary_character() : nullptr;
         Character *owner = d.has_actor( !is_npc )
                            ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
                            : ( ( player_character != nullptr && !player_character->is_dead_state() )
@@ -321,7 +320,7 @@ conditional_t::func f_mission_incomplete( bool is_npc )
         if( miss == nullptr ) {
             return false;
         }
-        Character *const player_character = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        Character *const player_character = d.world() != nullptr ? d.world()->primary_character() : nullptr;
         Character *owner = d.has_actor( !is_npc )
                            ? mission_dialogue::resolve_dialogue_character( d, !is_npc )
                            : ( ( player_character != nullptr && !player_character->is_dead_state() )
@@ -365,8 +364,8 @@ conditional_t::func f_npc_following( bool is_npc )
 conditional_t::func f_npc_friend( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        return d.world() != nullptr && d.world()->primary_avatar() != nullptr &&
-               d.const_actor( is_npc )->is_friendly( *d.world()->primary_avatar() );
+        return d.world() != nullptr && d.world()->primary_character() != nullptr &&
+               d.const_actor( is_npc )->is_friendly( *d.world()->primary_character() );
     };
 }
 
@@ -559,7 +558,7 @@ conditional_t::func f_math( const JsonObject &jo, std::string_view member )
 conditional_t::func f_u_has_camp()
 {
     return []( const_dialogue const & d ) {
-        const Character *const pc = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        const Character *const pc = d.world() != nullptr ? d.world()->primary_character() : nullptr;
         overmapbuffer *omb = ( pc != nullptr && pc->world() && pc->world()->overmaps() ) ?
                              pc->world()->overmaps() :
                              ( d.world() ? d.world()->overmaps() : nullptr );
@@ -626,7 +625,7 @@ conditional_t::func f_u_know_recipe( const JsonObject &jo, std::string_view memb
     return [known_recipe_id]( const_dialogue const & d ) {
         const recipe &rep = recipe_id( known_recipe_id.evaluate( d ) ).obj();
         // should be a talker function but recipes aren't in Character:: yet
-        const Character *const pc = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        const Character *const pc = d.world() != nullptr ? d.world()->primary_character() : nullptr;
         return pc != nullptr && pc->knows_recipe( &rep );
     };
 }

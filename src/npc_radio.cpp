@@ -5,7 +5,6 @@
 #include "basecamp.h"
 #include "character.h"
 #include "faction_camp.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "npc.h"

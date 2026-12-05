@@ -82,8 +82,8 @@ monster::monster( const mtype_id &id ) : monster()
     hp = type->hp;
     const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
-                talker::create( rt->primary_avatar() ) : nullptr );
+                ( rt != nullptr && rt->primary_character() != nullptr ) ?
+                talker::create( rt->primary_character() ) : nullptr );
     d.bind_world( world() );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];
@@ -200,8 +200,8 @@ void monster::poly( const mtype_id &id )
     special_attacks.clear();
     const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
-                talker::create( rt->primary_avatar() ) : nullptr );
+                ( rt != nullptr && rt->primary_character() != nullptr ) ?
+                talker::create( rt->primary_character() ) : nullptr );
     d.bind_world( world() );
     for( const auto &sa : type->special_attacks ) {
         mon_special_attack &entry = special_attacks[sa.first];

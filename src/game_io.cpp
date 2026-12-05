@@ -241,7 +241,7 @@ void game::load_static_data()
     // be moved to game::load_mod or game::load_core_data
 
     get_auto_pickup().load_global();
-    get_auto_notes_settings().load( false );
+    get_auto_notes_settings().load( false, &runtime() );
     get_safemode().load_global();
 }
 
@@ -499,9 +499,9 @@ namespace
 
 void finalize_loaded_world_entities( game &gm, map &here )
 {
-    get_auto_pickup().load_character(); // Load character auto pickup rules
-    get_auto_notes_settings().load( true ); // Load character auto notes settings
-    get_safemode().load_character(); // Load character safemode rules
+    get_auto_pickup().load_character( &gm.runtime() ); // Load character auto pickup rules
+    get_auto_notes_settings().load( true, &gm.runtime() ); // Load character auto notes settings
+    get_safemode().load_character( &gm.runtime() ); // Load character safemode rules
     gm.runtime().zones()->load_zones(); // Load character world zones
     read_from_file_optional_json(
         world_base_save_path( &gm.runtime() ) / "uistate.json",
@@ -1091,9 +1091,9 @@ bool game::save()
             !save_external_options_record() ||
             !save_dimension_data() ||
             !save_maps() ||
-            !get_auto_pickup().save_character() ||
-            !get_auto_notes_settings().save( true ) ||
-            !get_safemode().save_character() ||
+            !get_auto_pickup().save_character( &runtime() ) ||
+            !get_auto_notes_settings().save( true, &runtime() ) ||
+            !get_safemode().save_character( &runtime() ) ||
             !runtime().zones()->save_zones() ||
             !write_to_file( world_base_save_path( &runtime() ) / "uistate.json", [&](
         std::ostream & fout ) {
@@ -1110,7 +1110,7 @@ bool game::save()
             bool platform_state_saved = true;
             if constexpr( cata::lua_platform::is_enabled() ) {
                 platform_state_saved = cata::lua_platform::save_persistent_state(
-                                           platform_state_error );
+                                           &runtime(), platform_state_error );
                 if( !platform_state_saved ) {
                     ccb::sim::messages::push( &runtime(),  m_warning,
                              _( "Game saved, but Lua-first Platform state could not be saved: %s" ),
@@ -1573,7 +1573,7 @@ cata_path PATH_INFO::player_base_save_path( const ccb::sim::WorldRuntime *const 
     return world != nullptr ? ::player_base_save_path( *world ) : PATH_INFO::savedir_path();
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ (+ safemode_data.cpp LF-ONLY path)
 cata_path PATH_INFO::player_base_save_path()
 {
     return g != nullptr ? ::player_base_save_path( g->runtime() ) : PATH_INFO::savedir_path();
@@ -1584,7 +1584,7 @@ cata_path PATH_INFO::world_base_save_path( const ccb::sim::WorldRuntime *const w
     return ::world_base_save_path( world );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ + legacy_frontends/menus/game_ui_tile_info.cpp
 cata_path PATH_INFO::world_base_save_path()
 {
     return ::world_base_save_path( g != nullptr ? &g->runtime() : nullptr );
@@ -1596,22 +1596,9 @@ cata_path PATH_INFO::dimensions_save_path( const ccb::sim::WorldRuntime *const w
            ( PATH_INFO::savedir_path() / "dimensions" );
 }
 
-// WAVE2-CROSS-SHARD
-cata_path PATH_INFO::dimensions_save_path()
-{
-    return g != nullptr ? ::dimensions_save_path( g->runtime() ) :
-           ( PATH_INFO::savedir_path() / "dimensions" );
-}
-
 cata_path PATH_INFO::current_dimension_save_path( const ccb::sim::WorldRuntime *const world )
 {
     return world != nullptr ? ::current_dimension_save_path( *world ) : PATH_INFO::savedir_path();
-}
-
-// WAVE2-CROSS-SHARD
-cata_path PATH_INFO::current_dimension_save_path()
-{
-    return g != nullptr ? ::current_dimension_save_path( g->runtime() ) : PATH_INFO::savedir_path();
 }
 
 cata_path PATH_INFO::current_dimension_player_save_path( const ccb::sim::WorldRuntime *const world )
@@ -1620,7 +1607,7 @@ cata_path PATH_INFO::current_dimension_player_save_path( const ccb::sim::WorldRu
            PATH_INFO::savedir_path();
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/map_memory_test.cpp
 cata_path PATH_INFO::current_dimension_player_save_path()
 {
     return g != nullptr ? ::current_dimension_player_save_path( g->runtime() ) :

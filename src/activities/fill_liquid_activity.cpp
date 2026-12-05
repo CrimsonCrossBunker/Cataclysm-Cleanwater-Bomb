@@ -89,7 +89,7 @@ void fill_liquid_activity_actor::set_source( map &here, const tripoint_bub_ms &p
         return &i == &liquid;
     } );
     if( iter == stack.end() ) {
-        const item finite = finite_water::finite_liquid_from( here.get_abs( pos ) );
+        const item finite = finite_water::finite_liquid_from( here, here.get_abs( pos ) );
         source_type = !finite.is_null() &&
                       finite.typeId() == liquid.typeId() &&
                       !ccb::domains::items::has_infinite_charges( liquid ) ?
@@ -165,7 +165,7 @@ bool gather_liquid_source( map &here, player_activity &act, liquid_source_type s
             src.liquid.charges = item::INFINITE_CHARGES;
             break;
         case liquid_source_type::FINITE_MAP:
-            src.liquid = finite_water::finite_liquid_from( source_pos, &src.finite_body_tiles );
+            src.liquid = finite_water::finite_liquid_from( here, source_pos, &src.finite_body_tiles );
             if( src.liquid.is_null() ) {
                 act.set_to_null();
                 return false;
@@ -234,8 +234,8 @@ bool transfer_liquid_to_target( map &here, player_activity &act, Character &who,
         case liquid_target_type::MAP:
             if( iexamine::has_keg( here, here.get_bub( target_pos ) ) ) {
                 iexamine::pour_into_keg( here, here.get_bub( target_pos ), liquid, false );
-            } else if( finite_water::can_pour_into( target_pos ) ) {
-                finite_water::pour_into_finite_water( target_pos, liquid );
+            } else if( finite_water::can_pour_into( here, target_pos ) ) {
+                finite_water::pour_into_finite_water( here, target_pos, liquid );
             } else {
                 here.add_item_or_charges( here.get_bub( target_pos ), liquid );
                 who.add_msg_if_player( _( "You pour %1$s onto the ground." ), liquid.tname() );
@@ -313,7 +313,7 @@ void consume_liquid_source( map &here, player_activity &act, liquid_source_type 
             break;
         case liquid_source_type::FINITE_MAP: {
             bool source_has_liquid = false;
-            if( finite_water::withdraw_finite_liquid( source_pos, removed_charges,
+            if( finite_water::withdraw_finite_liquid( here, source_pos, removed_charges,
                     &source_has_liquid, &src.finite_body_tiles ) != removed_charges ||
                 !source_has_liquid ) {
                 act.set_to_null();

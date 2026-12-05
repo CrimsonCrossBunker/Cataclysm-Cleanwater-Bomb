@@ -699,7 +699,7 @@ npc *vehicle_part::crew( const ccb::sim::WorldRuntime *world ) const
     return res->is_player_ally() ? res : nullptr;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY) (pending #741 merge of npcmove_actions.cpp)
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 npc *vehicle_part::crew() const
 {
     return crew( g != nullptr ? &g->runtime() : nullptr );

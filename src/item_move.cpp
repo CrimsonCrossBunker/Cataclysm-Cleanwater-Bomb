@@ -37,7 +37,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -246,8 +245,9 @@ bool submit_client_item_move( Character &who, const drop_locations &items,
                               const tripoint_bub_ms &target, item_move_destination mode, bool dropping )
 {
     ccb::sim::WorldRuntime *const wr = who.world();
-    if( !cata_mp::is_client_mode() || wr == nullptr || wr->primary_avatar() == nullptr ||
-        &who != &wr->u() ) {
+    if( wr == nullptr || wr->multiplayer_session() == nullptr ||
+        !cata_mp::is_client_mode( *wr->multiplayer_session() ) ||
+        wr->primary_avatar() == nullptr || &who != &wr->u() ) {
         return false;
     }
     map &here = target_map( who );
@@ -276,7 +276,7 @@ bool submit_client_item_move( Character &who, const drop_locations &items,
         }
     }
     if( !selection.items.empty() ) {
-        cata_mp::client_start_item_move( selection );
+        cata_mp::client_start_item_move( *wr, selection );
     }
     return true;
 }

@@ -585,18 +585,12 @@ bool is_mp_mode( const world_session &session )
     return is_server_mode( session ) || is_host_mode( session );
 }
 
-// WAVE2-CROSS-SHARD
-bool is_mp_mode()
-{
-    return g != nullptr && is_mp_mode( ccb::internal::mp_split::mp_session() );
-}
-
 bool is_session_active( const world_session &session )
 {
     return is_client_mode( session ) || is_mp_mode( session );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool is_session_active()
 {
     return g != nullptr && is_session_active( ccb::internal::mp_split::mp_session() );
@@ -607,7 +601,7 @@ bool is_hosting( const world_session &session )
     return cata_mp::get_active_server( session ) != nullptr;
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool is_hosting()
 {
     return g != nullptr && is_hosting( ccb::internal::mp_split::mp_session() );

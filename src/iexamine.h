@@ -77,12 +77,12 @@ void none( Character &you, const tripoint_bub_ms &examp );
 bool always_false( const map &here, const tripoint_bub_ms &examp );
 bool always_false( const tripoint_bub_ms &examp );
 bool false_and_debugmsg( const map &here, const tripoint_bub_ms &examp );
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
 bool false_and_debugmsg( const tripoint_bub_ms &examp );
 bool always_true( const map &here, const tripoint_bub_ms &examp );
 bool always_true( const tripoint_bub_ms &examp );
 bool harvestable_now( const map &here, const tripoint_bub_ms &examp );
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
 bool harvestable_now( const tripoint_bub_ms &examp );
 
 void gaspump( Character &you, const tripoint_bub_ms &examp );

@@ -8,7 +8,6 @@
 #include <vector>
 
 #include "character.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "item.h"
 #include "item_location.h"

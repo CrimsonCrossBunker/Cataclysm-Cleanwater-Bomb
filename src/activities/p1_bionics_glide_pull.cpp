@@ -30,7 +30,6 @@
 #include "fault.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "item_factory.h"
@@ -352,7 +351,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
                      _( "The Autodoc returns to its resting position after successfully performing the operation." ) );
             const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                     actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
-            sounds::sound( autodocs.front(), 10, sounds::sound_t::music,
+            sounds::sound( who.world(), autodocs.front(), 10, sounds::sound_t::music,
                            _( "a short upbeat jingle: \"Operation successful\"" ), true,
                            "Autodoc",
                            "success" );
@@ -361,7 +360,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
                      _( "The Autodoc jerks back to its resting position after failing the operation." ) );
             const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
                     actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
-            sounds::sound( autodocs.front(), 10, sounds::sound_t::music,
+            sounds::sound( who.world(), autodocs.front(), 10, sounds::sound_t::music,
                            _( "a sad beeping noise: \"Operation failed\"" ), true,
                            "Autodoc",
                            "failure" );

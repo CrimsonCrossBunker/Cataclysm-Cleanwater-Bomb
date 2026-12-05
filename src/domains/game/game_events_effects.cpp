@@ -9,7 +9,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodypart.h"
@@ -664,7 +663,7 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
         mount_type = who.body_state().mounted_creature->type->id;
     }
     ccb::sim::WorldRuntime *const world = m.world() != nullptr ? m.world() : who.world();
-    const bool is_u = world != nullptr && &who == &world->u();
+    const bool is_u = world != nullptr && &who == world->primary_character();
     if( is_u && world->events() != nullptr ) {
         world->events()->send<event_type::avatar_moves>
         ( mount_type, m.ter( new_pos ).id(),
@@ -704,22 +703,3 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     }
 }
 } // namespace cata_event_dispatch
-
-// WAVE2-CROSS-SHARD
-units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
-{
-    return g != nullptr ? get_heat_radiation( g->runtime(), location ) : units::from_kelvin_delta( 0 );
-}
-
-// WAVE2-CROSS-SHARD
-int get_best_fire( const tripoint_bub_ms &location )
-{
-    return g != nullptr ? get_best_fire( g->runtime(), location ) : 0;
-}
-
-// WAVE2-CROSS-SHARD
-units::temperature_delta get_convection_temperature( const tripoint_bub_ms &location )
-{
-    return g != nullptr ? get_convection_temperature( g->runtime(), location ) :
-           units::from_kelvin_delta( 0 );
-}

@@ -5,7 +5,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
-#include "game.h"
 #include "flag.h"
 #include "hacksaw_activity.h"
 #include "item_location.h"

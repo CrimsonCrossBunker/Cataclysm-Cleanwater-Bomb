@@ -10,7 +10,6 @@
 #include "character_action_guard.h"
 #include "creature_tracker.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "item.h"
 #include "json.h"
 #include "line.h"

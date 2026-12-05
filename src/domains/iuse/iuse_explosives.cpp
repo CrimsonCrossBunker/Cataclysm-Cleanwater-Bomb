@@ -149,7 +149,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -451,7 +450,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
     avatar &player_character = rt->u();
     switch( effect_roll ) {
         case 1:
-            sounds::sound( pos, 100, sounds::sound_t::electronic_speech, _( "BUGFIXES!" ),
+            sounds::sound( world, pos, 100, sounds::sound_t::electronic_speech, _( "BUGFIXES!" ),
                            true, "speech", it->typeId().str() );
             explosion_handler::draw_explosion( pos, explosion_radius, c_light_cyan );
             for( const tripoint_bub_ms &dest : here.points_in_radius( pos, explosion_radius ) ) {
@@ -463,7 +462,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
             break;
 
         case 2:
-            sounds::sound( pos, 100, sounds::sound_t::electronic_speech, _( "BUFFS!" ),
+            sounds::sound( world, pos, 100, sounds::sound_t::electronic_speech, _( "BUFFS!" ),
                            true, "speech", it->typeId().str() );
             explosion_handler::draw_explosion( pos, explosion_radius, c_green );
             for( const tripoint_bub_ms &dest : here.points_in_radius( pos, explosion_radius ) ) {
@@ -480,7 +479,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
             break;
 
         case 3:
-            sounds::sound( pos, 100, sounds::sound_t::electronic_speech, _( "NERFS!" ),
+            sounds::sound( world, pos, 100, sounds::sound_t::electronic_speech, _( "NERFS!" ),
                            true, "speech", it->typeId().str() );
             explosion_handler::draw_explosion( pos, explosion_radius, c_red );
             for( const tripoint_bub_ms &dest : here.points_in_radius( pos, explosion_radius ) ) {
@@ -497,7 +496,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
             break;
 
         case 4:
-            sounds::sound( pos, 100, sounds::sound_t::electronic_speech, _( "REVERTS!" ),
+            sounds::sound( world, pos, 100, sounds::sound_t::electronic_speech, _( "REVERTS!" ),
                            true, "speech", it->typeId().str() );
             explosion_handler::draw_explosion( pos, explosion_radius, c_pink );
             for( const tripoint_bub_ms &dest : here.points_in_radius( pos, explosion_radius ) ) {
@@ -559,7 +558,7 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *it, const tripoint
             here.add_field( flame, fd_fire, ccb::sim::random::range( world, 0, 2 ) );
         }
     }
-    explosion_handler::explosion( p, pos, 8, 0.8, true );
+    explosion_handler::explosion( p, &here, pos, 8, 0.8, true );
     for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 2 ) ) {
         here.add_field( dest, fd_incendiary, 3 );
     }
@@ -573,22 +572,26 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *it, const tripoint
 
 std::optional<int> iuse::firecracker_pack_act( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    const time_point now = calendar::now( p != nullptr ? p->world() : nullptr );
+    const ccb::sim::WorldRuntime *const world =
+        ( p != nullptr && p->world() != nullptr ) ? p->world()
+        : ( it != nullptr ? it->runtime_state().world : nullptr );
+    const time_point now = calendar::now( world );
     int seconds_left = to_seconds<int>( it->countdown_point - now );
 
     // Two seconds of lit fuse burning
     // Followed by random number of explosions (4-6) per turn until 25 epxlosions have happened
     // Finally item despawns since countdown has ended
     if( seconds_left > 25 ) {
-        sounds::sound( pos, 0, sounds::sound_t::alarm, _( "ssss…" ), true, "misc", "lit_fuse" );
+        sounds::sound( world, pos, 0, sounds::sound_t::alarm, _( "ssss…" ), true, "misc", "lit_fuse" );
     } else {
         // Time left to countdown_point is used to track of number of explosions
-        int explosions = ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),  4, 6 );
+        int explosions = ccb::sim::random::range( world, 4, 6 );
         int i = 0;
         explosions = std::min( explosions, seconds_left );
 
         for( i = 0; i < explosions; i++ ) {
-            sounds::sound( pos, 20, sounds::sound_t::combat, _( "Bang!" ), false, "explosion", "small" );
+            sounds::sound( world, pos, 20, sounds::sound_t::combat, _( "Bang!" ), false, "explosion",
+                           "small" );
         }
 
         it->countdown_point -= ( explosions - 1 ) * 1_seconds;

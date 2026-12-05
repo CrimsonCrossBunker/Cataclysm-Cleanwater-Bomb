@@ -497,7 +497,7 @@ int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo,
 {
     const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
             ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
     return ccb::domains::items::gun_dispersion( item_self, world, with_ammo, with_scaling );
 }
 

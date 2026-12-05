@@ -382,8 +382,8 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
         if( Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( *(loc) ) ) ) {
             const bool already_working = !owner->mind().activity.targets.empty() &&
                                          owner->mind().activity.targets.back() == loc;
-            if( !already_working ) {
-                cata_mp::notify_craft_owner( owner->getID(),
+            if( !already_working && rt->multiplayer_session() != nullptr ) {
+                cata_mp::notify_craft_owner( *rt->multiplayer_session(), owner->getID(),
                                              owner->has_watch() || owner->has_alarm_clock() ? interrupt_msg : no_watch_msg );
             }
         }

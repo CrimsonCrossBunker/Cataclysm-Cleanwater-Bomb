@@ -108,7 +108,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 

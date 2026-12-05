@@ -174,7 +174,7 @@ int gun_range( const item &item_self, bool with_ammo = true );
 int gun_recoil( const item &item_self, const Character &p, bool bipod = false, bool ideal_strength = false );
 units::mass gun_base_weight( const item &item_self );
 int min_cycle_recoil( const item &item_self );
-int gun_dispersion( const item &item_self, bool with_ammo = true, bool with_scaling = true );
+int gun_dispersion( const item &item_self, bool with_ammo = true, bool with_scaling = true ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 int gun_dispersion( const item &item_self, const ccb::sim::WorldRuntime *world, bool with_ammo, bool with_scaling );
 float gun_shot_spread_multiplier( const item &item_self );
 gun_type_type gun_type( const item &item_self );
@@ -185,7 +185,8 @@ int get_to_hit( const item &item_self );
 units::energy get_gun_energy_drain( const item &item_self );
 units::energy get_gun_ups_drain( const item &item_self );
 units::energy get_gun_bionic_drain( const item &item_self );
-int get_min_str( const item &item_self );
+int get_min_str( const item &item_self ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+int get_min_str( const item &item_self, const ccb::sim::WorldRuntime *world );
 int get_min_str( const item &item_self, const Character &p );
 bool process_link( item &item_self, map &here, Character *carrier, const tripoint_bub_ms &pos );
 bool process_linked_item( item &item_self, Character *carrier, const tripoint_bub_ms &pos, link_state required_state );

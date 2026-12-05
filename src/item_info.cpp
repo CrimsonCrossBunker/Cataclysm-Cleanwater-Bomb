@@ -138,9 +138,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
     if( parts->test( iteminfo_parts::BASE_REQUIREMENTS ) ) {
         // Display any minimal stat or skill requirements for the item
         std::vector<std::string> req;
-        const int req_str = ( world != nullptr && world->primary_avatar() != nullptr )
-                            ? ccb::domains::items::get_min_str( item_self, world->player() )
-                            : ccb::domains::items::get_min_str( item_self );
+        const int req_str = ccb::domains::items::get_min_str( item_self, world );
         if( req_str > 0 ) {
             int min_str = 0;
             for( const item *mod : ccb::domains::items::gunmods( item_self ) ) {
@@ -343,7 +341,7 @@ std::vector<iteminfo> ccb::domains::items::get_info( const item &item_self,  con
 {
     const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
             ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD: pending src/crafting_gui_helpers.cpp:875,878
     return ccb::domains::items::get_info( item_self, parts, batch, world );
 }
 

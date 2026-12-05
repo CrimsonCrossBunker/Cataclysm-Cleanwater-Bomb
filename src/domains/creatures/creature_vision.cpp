@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "creature_tracker.h"
 #include "cata_assert.h"
@@ -260,7 +259,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
             has_effect( effect_monster_locked_on ) ) &&
             ( ( critter.world() != nullptr && critter.world()->controls() != nullptr ) ?
               critter.world()->controls()->controlled( critter ) :
-              ( critter.world() != nullptr && &critter == critter.world()->primary_avatar() ) ) ) ) {
+              ( critter.world() != nullptr && &critter == critter.world()->primary_character() ) ) ) ) {
         return true;
     }
     if( has_flag( mon_flag_ALL_SEEING ) ) {
@@ -285,7 +284,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     if( critter.is_hallucination() &&
         ( ( world() != nullptr && world()->controls() != nullptr ) ?
           !world()->controls()->controlled( *this ) :
-          ( world() == nullptr || this != world()->primary_avatar() ) ) ) {
+          ( world() == nullptr || this != world()->primary_character() ) ) ) {
         return false;
     }
     if( ( has_flag( json_flag_TRUE_SEEING ) || has_flag( mon_flag_TRUESIGHT ) ) &&
@@ -298,7 +297,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         ccb::domains::maps::has_field_at( here, critter_pos, field_fd_last_known ) &&
         ( ( critter.world() != nullptr && critter.world()->controls() != nullptr ) ?
           critter.world()->controls()->controlled( critter ) :
-          ( critter.world() != nullptr && &critter == critter.world()->primary_avatar() ) ) ) {
+          ( critter.world() != nullptr && &critter == critter.world()->primary_character() ) ) ) {
         return true;
     }
     if( ( critter.has_effect_with_flag( json_flag_INVISIBLE ) ||
@@ -326,7 +325,7 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
     const ccb::sim::WorldRuntime *const rt = critter.world() != nullptr ? critter.world() :
             here.world();
-    if( !sees( here, critter_pos, rt != nullptr && &critter == rt->primary_avatar() ) ) {
+    if( !sees( here, critter_pos, rt != nullptr && &critter == rt->primary_character() ) ) {
         return false;
     }
     if( has_effect( effect_telepathic_ignorance ) &&

@@ -24,7 +24,6 @@
 #include "enum_traits.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "magic.h"

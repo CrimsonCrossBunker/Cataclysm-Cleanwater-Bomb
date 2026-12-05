@@ -507,46 +507,6 @@ std::optional<bool> client_cast_spell( ccb::sim::WorldRuntime &rt, const spell_i
     return true;
 }
 
-// WAVE2-CROSS-SHARD
-std::optional<bool> client_cast_spell( const spell_id &id,
-                                       const std::optional<tripoint_abs_ms> &target )
-{
-    if( g == nullptr ) {
-        return std::nullopt;
-    }
-    return client_cast_spell( g->runtime(), id, target );
-}
-
-std::optional<bool> client_activate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio,
-        const bionic_activation_choices *choices )
-{
-    return client_bionic_action( rt, bio, bionic_action::activate, choices );
-}
-
-// WAVE2-CROSS-SHARD
-std::optional<bool> client_activate_bionic( const bionic &bio,
-        const bionic_activation_choices *choices )
-{
-    if( g == nullptr ) {
-        return std::nullopt;
-    }
-    return client_activate_bionic( g->runtime(), bio, choices );
-}
-
-std::optional<bool> client_deactivate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio )
-{
-    return client_bionic_action( rt, bio, bionic_action::deactivate, nullptr );
-}
-
-// WAVE2-CROSS-SHARD
-std::optional<bool> client_deactivate_bionic( const bionic &bio )
-{
-    if( g == nullptr ) {
-        return std::nullopt;
-    }
-    return client_deactivate_bionic( g->runtime(), bio );
-}
-
 bool client_activate_item( ccb::sim::WorldRuntime &rt, const item_location &source,
                            std::string &method, std::optional<tripoint_abs_ms> target,
                            const item_activation_choices *choices )
@@ -554,7 +514,7 @@ bool client_activate_item( ccb::sim::WorldRuntime &rt, const item_location &sour
     return client_activate_item_impl( rt, source, method, target, "item_use", choices );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_activate_item( const item_location &source, std::string &method,
                            std::optional<tripoint_abs_ms> target, const item_activation_choices *choices )
 {
@@ -566,12 +526,6 @@ bool client_examine_pry( ccb::sim::WorldRuntime &rt, const item_location &tool,
 {
     std::string method = "CROWBAR";
     return client_activate_item_impl( rt, tool, method, target, "examine_pry" );
-}
-
-// WAVE2-CROSS-SHARD
-bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &target )
-{
-    return g != nullptr && client_examine_pry( g->runtime(), tool, target );
 }
 
 bool client_auto_mine( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &target )
@@ -603,7 +557,7 @@ bool client_auto_mine( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &target
     return true;
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool client_auto_mine( const tripoint_abs_ms &target )
 {
     return g != nullptr && client_auto_mine( g->runtime(), target );

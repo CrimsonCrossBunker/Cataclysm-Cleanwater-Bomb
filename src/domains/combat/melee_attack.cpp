@@ -101,7 +101,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 

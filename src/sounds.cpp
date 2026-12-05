@@ -14,7 +14,6 @@
 #include <utility>
 
 #include "activity_type.h"
-#include "avatar.h"
 #include "cached_options.h" // IWYU pragma: keep
 #include "calendar.h"
 #include "character.h"
@@ -871,7 +870,7 @@ void sounds::process_sound_markers( Character *you )
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }
-    const bool client_view = you == &wr->u() && wr->multiplayer_session() != nullptr &&
+    const bool client_view = you == wr->primary_character() && wr->multiplayer_session() != nullptr &&
                              cata_mp::is_client_mode( *wr->multiplayer_session() );
     if( client_view && you->in_sleep_state() ) {
         // The host resolves sleep and alarm sounds. Local audio must not wake
@@ -958,7 +957,7 @@ void sounds::process_sound_markers( Character *you )
                                       client_view, slept_through );
         place_sound_marker( you, here, pos, sound, heard_volume, distance_to_sound );
     }
-    if( you == &wr->u() ) {
+    if( you == wr->primary_character() ) {
         sounds_since_last_turn.clear();
     }
 }
@@ -2079,7 +2078,7 @@ void sfx::do_footstep( const Character &ch )
             return;
         }
 
-        units::angle heard_angle = &ch != &rt->u() ?
+        units::angle heard_angle = &ch != rt->primary_character() ?
                                    sfx::get_heard_angle( rt, ch.pos_bub() ) : 0_degrees;
         const auto terrain = here.ter( ch.pos_bub() ).id();
 

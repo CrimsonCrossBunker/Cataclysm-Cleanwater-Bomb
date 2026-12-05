@@ -81,7 +81,7 @@ ccb::sim::WorldRuntime *resolve_fungal_world( const Creature *origin )
         ( origin != nullptr && origin->world() != nullptr &&
           origin->world()->active_map_context() != nullptr ) ?
         origin->world() :
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/plant_test.cpp (+ pending peer callers without map)
+        // WAVE2-CROSS-SHARD: pending farming.cpp, map_bash_execute.cpp, iexamine_plants_farming.cpp (+ tests/plant_test.cpp)
         ( g != nullptr ? &g->runtime() : nullptr );
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return nullptr;

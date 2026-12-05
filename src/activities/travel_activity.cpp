@@ -8,7 +8,6 @@
 #include "coordinates.h"
 #include "cuboid_rectangle.h"
 #include "enums.h"
-#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "overmap_ui.h"

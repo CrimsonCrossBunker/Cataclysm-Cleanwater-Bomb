@@ -646,7 +646,7 @@ bool you_know_where_you_are( const ccb::sim::WorldRuntime *world )
            !world->timed_events()->get( timed_event_type::OVERRIDE_PLACE );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/avatar.cpp:253 (Shard D), legacy_frontends/
 bool you_know_where_you_are()
 {
     return you_know_where_you_are( g != nullptr ? &g->runtime() : nullptr );

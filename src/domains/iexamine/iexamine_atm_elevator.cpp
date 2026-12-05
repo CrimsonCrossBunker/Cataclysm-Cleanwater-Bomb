@@ -135,7 +135,6 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "character.h"

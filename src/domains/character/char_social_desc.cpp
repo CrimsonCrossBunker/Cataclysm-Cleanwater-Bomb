@@ -28,7 +28,6 @@
 
 #include "character_action_guard.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 #include "sim/world/world_runtime.h"
@@ -53,7 +52,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -253,7 +251,7 @@ std::vector<std::string> Character::extended_description() const
 {
     std::vector<std::string> tmp;
     std::string name_str = colorize( get_name(), basic_symbol_color() );
-    if( world() != nullptr && world()->primary_avatar() == this ) {
+    if( world() != nullptr && world()->primary_character() == this ) {
         // <bad>This is me, <player_name>.</bad>
         tmp.emplace_back( string_format( _( "This is you - %s." ), name_str ) );
     } else {
@@ -427,7 +425,8 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures( co
         const std::optional<int> critter_char_id = critter.character_stable_id();
         bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
-                            !( critter_char_id && cata_mp::is_partner_npc( character_id( *critter_char_id ) ) );
+                            !( critter_char_id && char_self.world() != nullptr &&
+                               cata_mp::is_partner_npc( *char_self.world(), character_id( *critter_char_id ) ) );
 #else
         bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             attitude_to( critter ) != Creature::Attitude::FRIENDLY;
@@ -572,7 +571,7 @@ bool ccb::domains::character::add_faction_warning( const Character &char_self,  
     }
     faction *fac = ( char_self.world() != nullptr && char_self.world()->factions() != nullptr ) ?
                    char_self.world()->factions()->get( id ) : nullptr;
-    if( fac != nullptr && char_self.world()->primary_avatar() == &char_self &&
+    if( fac != nullptr && char_self.world()->primary_character() == &char_self &&
         !fac->lone_wolf_faction ) {
         fac->likes_u -= 1;
         fac->respects_u -= 1;

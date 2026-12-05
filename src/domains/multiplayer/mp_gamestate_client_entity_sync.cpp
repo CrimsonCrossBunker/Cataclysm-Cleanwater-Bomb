@@ -45,7 +45,6 @@
 #include "dialogue_chatbin.h"
 #include "effect.h"
 #include "enums.h"
-#include "game.h"
 #include "line.h"
 #include "map_scale_constants.h"
 #include "mtype.h"

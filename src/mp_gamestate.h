@@ -279,7 +279,6 @@ void set_server_mode( bool enabled );
 
 // True in any multiplayer role: host (--host) or dedicated server (--server).
 bool is_mp_mode( const world_session &session );
-bool is_mp_mode();
 
 // True when running as an in-process host (--host flag, listen server in background thread).
 bool is_host_mode( const world_session &session );
@@ -329,7 +328,6 @@ tripoint_abs_omt mp_client_spawn_omt( const world_session &session );
 void mp_store_pending_welcome( world_session &session, const std::string &msg );
 void mp_store_pending_welcome( const std::string &msg );
 void mp_client_prepare_spawn( ccb::sim::WorldRuntime &rt );
-void mp_client_prepare_spawn();
 // Client: world name received from the host's 'welcome' message.  Empty until
 // after mp_menu_join_session() returns successfully.
 std::string mp_client_host_world_name();
@@ -388,7 +386,6 @@ bool client_suppress_self_gravity( const Character &who );
 // show a "waiting for respawn" message instead of a raw disconnect spam.
 // Call this before the death screen takes over.
 void notify_client_host_died( world_session &session );
-void notify_client_host_died();
 
 // v1 graceful session-end handshake.  Call from the SP save+quit path when an
 // MP session is active — broadcasts a session_ending packet to the partner so
@@ -417,7 +414,6 @@ bool mp_save_remote_player();
 // Character → Load Template.  Local templates with the same name as a
 // received one always win (no overwrite).
 void mp_templates_sync_on_join( world_session &session );
-void mp_templates_sync_on_join();
 
 // Main-menu integration: arms host mode (server thread is spawned later, on
 // the first do_turn after world load — see mp_start_pending_host_thread).
@@ -468,7 +464,6 @@ struct mp_world_marker {
     std::string last_seen_iso;
     std::string last_role;          // "host" or "client"
 };
-mp_world_marker mp_world_marker_load( const std::string &worldname );
 bool mp_world_has_history( const std::string &worldname );
 // One-line plain-text badge for picker display, e.g. "  (co-op, host)".
 // Empty when the world has no co-op history.  Caller chooses the color.
@@ -526,12 +521,10 @@ void wait_for_client_action();
 // Server only: record the duration of the last monster/NPC AI turn (in ms) for
 // display on the debug HUD.  Call from do_turn() immediately after monmove().
 void set_last_monmove_ms( world_session &session, int ms );
-void set_last_monmove_ms( int ms );
 
 // Host only: record the host's most recent input action (e.g. "move_n", "wait")
 // so the Co-op HUD's "Queued" row reflects the host's last key, not the client's.
 void set_last_host_action_label( world_session &session, const std::string &label );
-void set_last_host_action_label( const std::string &label );
 
 // Per-tile vehicle position broadcast, called from map::vehmove after each
 // successful vehproceed step.  Sends a slim "vehicle_step" packet with just
@@ -541,7 +534,6 @@ void set_last_host_action_label( const std::string &label );
 void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt );
 void host_broadcast_vehicle_step( ccb::sim::WorldRuntime &rt,
                                   const ccb::sim::WorldMutationLog &mutation_log );
-void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log );
 
 // Server only: broadcast the full remote_player_state after a successful host
 // action (handle_action returned acted=true).  Mirrors srv_emit_ack's
@@ -551,7 +543,6 @@ void host_broadcast_vehicle_step( const ccb::sim::WorldMutationLog &mutation_log
 // can miss intermediate states when the host takes multiple actions per
 // grant cycle.  No-op when not hosting or no remote player connected.
 void host_broadcast_post_action( ccb::sim::WorldRuntime &rt );
-void host_broadcast_post_action();
 
 // Set by do_turn at turn start (before the activity loop runs) to the avatar's
 // current activity id, or empty if idle.  client_enrich_action reads this so
@@ -559,7 +550,6 @@ void host_broadcast_post_action();
 // the turn, not whatever av.activity holds after the activity may have
 // completed mid-turn.
 void set_client_turn_activity( world_session &session, const std::string &activity_id_str );
-void set_client_turn_activity( const std::string &activity_id_str );
 
 // Read the cached activity id we last told the host about (via activity_start
 // dispatch from assign_activity, or the per-turn pre_activity_id snapshot).
@@ -584,7 +574,6 @@ void mp_log( const std::string &msg );
 // distance / safe_mode change) so it never floods the log during 200-turn/sec FF.
 void mp_log_safemode_check( const ccb::sim::WorldRuntime &rt, int newseen, int mostseen,
                             int safe_mode );
-void mp_log_safemode_check( int newseen, int mostseen, int safe_mode );
 
 // Client only: if the avatar has an active wait-type activity (ACT_WAIT,
 // ACT_WAIT_STAMINA, etc.), dispatch a "wait" action to the server so its
@@ -605,7 +594,6 @@ void client_dispatch_wait_for_activity( const activity_id &pre_id = activity_id(
 // activity (drop, read, craft, wait, etc.) and re-engages lockstep the
 // instant the activity ends, without relying on a stale-timer heuristic.
 void client_send_activity_start( world_session &session, const std::string &activity_id_str );
-void client_send_activity_start( const std::string &activity_id_str );
 void client_send_activity_end( world_session &session, const std::string &activity_id_str );
 
 // Read-only light sources for every remote actor currently loaded in this view.
@@ -614,7 +602,6 @@ struct player_light {
     float luminance;
 };
 std::vector<player_light> player_lights( const ccb::sim::WorldRuntime &rt );
-std::vector<player_light> player_lights();
 character_id get_host_npc_character_id( const world_session &session );
 character_id get_host_npc_character_id();
 

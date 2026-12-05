@@ -1,6 +1,6 @@
 #include "mongroup.h"
 
-#include "avatar.h"
+#include "character.h"
 #include "character_id.h"
 #include "mission.h"
 
@@ -134,7 +134,7 @@ float mongroup::avg_speed() const
     return avg_speed;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{mongroup_test,mission_test}.cpp + pending cross-shard callers
+// WAVE2-CROSS-SHARD: pending cross-shard callers (+ tests/{mongroup_test,mission_test}.cpp)
 static ccb::sim::WorldRuntime *mongroup_world()
 {
     return ::g != nullptr ? &::g->runtime() : nullptr;
@@ -867,7 +867,7 @@ bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRun
         return false;
     }
     if( nemesis_mission_id < 0 ) {
-        return who == world->u().getID();
+        return world->primary_character() != nullptr && who == world->primary_character()->getID();
     }
     auto *missions = world->missions();
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,

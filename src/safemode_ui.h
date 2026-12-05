@@ -93,9 +93,7 @@ class safemode
         void test_pattern( int tab_in, int row_in );
 
         void load( bool is_character_in, const ccb::sim::WorldRuntime *world );
-        void load( bool is_character_in );
         bool save( bool is_character_in, const ccb::sim::WorldRuntime *world );
-        bool save( bool is_character_in );
 
         bool is_character = false;
 
@@ -126,10 +124,10 @@ class safemode
         void show( const std::string &custom_name_in, bool is_safemode_in );
 
         bool save_character( const ccb::sim::WorldRuntime *world );
+        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/safemode_ui.cpp
         bool save_character();
         bool save_global();
         void load_character( const ccb::sim::WorldRuntime *world );
-        void load_character();
         void load_global();
 
         bool empty() const;

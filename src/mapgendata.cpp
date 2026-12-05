@@ -17,7 +17,6 @@
 #include "map.h"
 #include "omdata.h"
 #include "overmapbuffer.h"
-#include "game.h"
 #include "point.h"
 #include "regional_settings.h"
 #include "sim/world/world_runtime.h"

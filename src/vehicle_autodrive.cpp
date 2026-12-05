@@ -25,7 +25,6 @@
 #include "enums.h"
 #include "field.h"
 #include "flood_fill.h"
-#include "game.h"
 #include "hash_utils.h"
 #include "line.h"
 #include "map.h"

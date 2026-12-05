@@ -890,7 +890,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
     return ret;
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &omp,
         oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru )
 {

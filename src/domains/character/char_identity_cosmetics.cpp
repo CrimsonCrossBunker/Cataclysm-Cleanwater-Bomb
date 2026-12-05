@@ -26,7 +26,6 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
-#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 #include "sim/world/world_runtime.h"
@@ -51,7 +50,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"

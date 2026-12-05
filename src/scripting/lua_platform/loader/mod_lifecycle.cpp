@@ -248,7 +248,7 @@ bool prepare_mods( const std::vector<mod_source> &sources, std::string &error,
     return true;
 }
 
-bool apply_prepared_content( std::string &error )
+bool apply_prepared_content( std::string &error, ccb::sim::WorldRuntime *const world )
 {
     loader_detail::loader_session_state &s = loader_detail::session_state();
     if( !s.candidate_is_prepared ) {
@@ -331,7 +331,7 @@ bool apply_prepared_content( std::string &error )
             }
             return false;
         }
-        if( !apply_runtime_content( state.platform, error ) ) {
+        if( !apply_runtime_content( state.platform, error, world ) ) {
             if( error.empty() ) {
                 error = "Lua-first Platform candidate failed content application "
                         "without a diagnostic";
@@ -402,7 +402,7 @@ void commit_prepared_mods( ccb::sim::WorldRuntime *const world )
     }
     if( !s.candidate_content_is_applied ) {
         std::string error;
-        if( !apply_prepared_content( error ) ) {
+        if( !apply_prepared_content( error, world ) ) {
             DebugLog( D_ERROR, D_MAIN ) << "Cannot commit Lua-first Platform candidate: " << error;
             discard_prepared_mods();
             return;
@@ -416,7 +416,7 @@ void commit_prepared_mods( ccb::sim::WorldRuntime *const world )
     }
     clear_active_runtimes();
     for( const loader_detail::runtime_state &state : s.prepared_states ) {
-        commit_runtime( state.platform );
+        commit_runtime( state.platform, world );
     }
     stash_baseline_states_if_active( s );
     s.active_states = std::move( s.prepared_states );
@@ -773,7 +773,8 @@ void on_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
 {
     runtime_world_ready( new_game, world, finish_native_load );
 }
-void on_world_ready( bool new_game, const std::function<void()> &finish_native_load ) // WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
+void on_world_ready( bool new_game, const std::function<void()> &finish_native_load )
 {
     runtime_world_ready( new_game, finish_native_load );
 }

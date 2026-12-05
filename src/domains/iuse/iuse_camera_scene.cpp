@@ -142,7 +142,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -233,14 +232,14 @@ std::string colorized_field_description_at( map &here, const tripoint_bub_ms &po
     return field_text;
 }
 
-std::string colorized_item_name( const item &item )
+std::string colorized_item_name( const item &item, const Character *const viewer )
 {
-    nc_color color = ccb::domains::items::color_in_inventory( item );
+    nc_color color = ccb::domains::items::color_in_inventory( item, viewer );
     std::string damtext = item.damage() != 0 ? ccb::domains::items::durability_indicator( item ) : "";
     return damtext + colorize( item.tname( 1, false ), color );
 }
 
-std::string colorized_item_description( const item &item )
+std::string colorized_item_description( const item &item, const ccb::sim::WorldRuntime *const world )
 {
     std::vector<iteminfo> dummy;
     iteminfo_query query = iteminfo_query(
@@ -249,7 +248,7 @@ std::string colorized_item_description( const item &item )
         iteminfo_parts::DESCRIPTION_NOTES,
         iteminfo_parts::DESCRIPTION_CONTENTS
     } );
-    return ccb::domains::items::info( item,  dummy, &query, 1 );
+    return ccb::domains::items::info( item, dummy, &query, 1, world );
 }
 
 item get_top_item_at_point( map &here, const tripoint_bub_ms &point,
@@ -300,8 +299,8 @@ std::string colorized_ter_name_flags_at( map &here, const tripoint_bub_ms &point
     return std::string();
 }
 
-std::string colorized_feature_description_at( map &here, const tripoint_bub_ms &center_point,
-        bool &item_found,
+std::string colorized_feature_description_at( map &here, const Character &viewer,
+        const tripoint_bub_ms &center_point, bool &item_found,
         const units::volume &min_visible_volume )
 {
     item_found = false;
@@ -316,7 +315,7 @@ std::string colorized_feature_description_at( map &here, const tripoint_bub_ms &
             !furn->has_flag( ter_furn_flag::TFLAG_SEALED ) ) {
             const item item = get_top_item_at_point( here, center_point, min_visible_volume );
             if( !item.is_null() ) {
-                furn_str += string_format( _( " with %s on it" ), colorized_item_name( item ) );
+                furn_str += string_format( _( " with %s on it" ), colorized_item_name( item, &viewer ) );
                 item_found = true;
             }
         }
@@ -475,8 +474,8 @@ object_names_collection enumerate_objects_around_point( map &here, const Charact
         units::volume volume_to_search = point_around_figure == bounds_center_point ? 0_ml :
                                          min_visible_volume;
 
-        std::string furn_desc = colorized_feature_description_at( here, point_around_figure, item_found,
-            volume_to_search );
+        std::string furn_desc = colorized_feature_description_at( here, viewer, point_around_figure,
+            item_found, volume_to_search );
 
         const item item = get_top_item_at_point( here, point_around_figure, volume_to_search );
 
@@ -526,7 +525,7 @@ object_names_collection enumerate_objects_around_point( map &here, const Charact
             vehicles_recorded.insert( veh_hash );
             local_vehicles_recorded.insert( veh_hash );
         } else if( !item.is_null() ) {
-            std::string item_name = colorized_item_name( item );
+            std::string item_name = colorized_item_name( item, &viewer );
             augment_description( item_name );
             if( point == point_around_figure && create_figure_desc ) {
                 //~ %1$s: terrain description, %2$s: item name

@@ -21,7 +21,6 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gun_mode.h"
 #include "item.h"
@@ -617,7 +616,7 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
             source.mind().last_target_pos = here.get_abs( location );
         }
     } else {
-        const Target_attributes target( source.pos_bub(), location );
+        const Target_attributes target( source.world(), source.pos_bub(), location );
         const aim_mods_cache aim_cache = ccb::domains::character::gen_aim_mods_cache( source,  gun );
         // Only aim if we aren't in risk of being hit.
         if( target.range > 1 && ccb::domains::character::aim_per_move( source,  gun, source.body_state().recoil, target, aim_cache ) > 0 &&
@@ -801,7 +800,7 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
     const double hit = npc_autonomy::hit_estimate( distance,
                        source.confident_gun_mode_range( gunmode, aim_recoil ), critter->ranged_target_size() );
     // One native aim calculation, rather than simulating every aiming move per candidate.
-    const Target_attributes attributes( source.pos_bub(), location );
+    const Target_attributes attributes( source.world(), source.pos_bub(), location );
     const aim_mods_cache cache = ccb::domains::character::gen_aim_mods_cache( source,  *weapon );
     const int starting_recoil = source.is_wielding( gun ) ? source.body_state().recoil : MAX_RECOIL;
     const double gain = ccb::domains::character::aim_per_move( source,  *weapon, starting_recoil, attributes, cache );

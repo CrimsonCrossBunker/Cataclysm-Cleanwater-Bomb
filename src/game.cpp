@@ -168,7 +168,7 @@ namespace ccb::sim
 {
 
 SimWorld::SimWorld( const game &gm ) :
-    scent_ptr( gm ),
+    scent_ptr(),
     achievements_tracker_ptr(
         *stats_tracker_ptr,
         [ & gm]( const achievement * a, bool enabled )
@@ -294,6 +294,7 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     if( DynamicDataLoader::get_instance().options() == nullptr ) {
         DynamicDataLoader::get_instance().bind_options( opts );
     }
+    DynamicDataLoader::get_instance().bind_runtime( rt );
     sw.missions_ptr->bind_world( rt );
     sw.event_bus_ptr->bind_world( rt );
     sw.timed_events.bind_world( rt );

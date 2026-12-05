@@ -25,7 +25,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "help.h"
 #include "item_location.h"
 #include "itype.h"

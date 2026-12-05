@@ -433,11 +433,11 @@ class spell_type
 
         // returns the exp required for the given level of the spell.
         int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): (+ pending peer magic_learning.cpp)
+        // WAVE2-CROSS-SHARD: pending magic_learning.cpp:677 (+ spell::exp_for_level)
         int exp_for_level( int level ) const;
         // returns the level of this spell type if the spell has the given experience.
         int get_level( int experience, const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
+        // WAVE2-CROSS-SHARD: pending cross-shard spell::get_level() callers
         int get_level( int experience ) const;
         // the maximum level of this spell that can be learned from a book.
         std::optional<int> get_max_book_level() const;
@@ -565,15 +565,15 @@ class spell
         double bash_scaling( const Creature &caster ) const;
 
         int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp (+ pending peers)
+        // WAVE2-CROSS-SHARD: pending p1_spells.cpp:213 (+ legacy_frontends/debug_menu.cpp)
         int exp_for_level( int level ) const;
         // how much exp you need for the spell to gain a level
         int exp_to_next_level( const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/magic_spell_test.cpp (+ pending peers)
+        // WAVE2-CROSS-SHARD: pending magic_learning.cpp:72 (+ tests/magic_spell_test.cpp, legacy_frontends/)
         int exp_to_next_level() const;
         // progress to the next level, expressed as a percent
         std::string exp_progress( const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/mutation_ui.cpp (+ pending peer)
+        // WAVE2-CROSS-SHARD: pending magic_learning.cpp:74
         std::string exp_progress() const;
         // how much xp you have total
         int xp() const;
@@ -619,8 +619,6 @@ class spell
         int aoe( const Creature &caster ) const;
         std::set<tripoint_bub_ms> effect_area( const map *here,
                                                const spell_effect::override_parameters &params,
-                                               const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const;
-        std::set<tripoint_bub_ms> effect_area( const spell_effect::override_parameters &params,
                                                const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const;
         std::set<tripoint_bub_ms> effect_area( const tripoint_bub_ms &source, const tripoint_bub_ms &target,
                                                const Creature &caster ) const;
@@ -723,11 +721,11 @@ class spell
         std::string damage_type_string() const;
         // your level in this spell
         int get_level( const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ + legacy_frontends/ (+ pending peers)
+        // WAVE2-CROSS-SHARD: pending cross-shard callers (+ tests/ + legacy_frontends/)
         int get_level() const;
         // your level in this spell adjusted by context
         int get_effective_level( const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/mutation_ui.cpp (+ pending peers)
+        // WAVE2-CROSS-SHARD: pending talker_character.cpp, magic_learning.cpp (+ legacy_frontends/)
         int get_effective_level() const;
         // difficulty of the level
         int get_difficulty( const Creature &caster ) const;

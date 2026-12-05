@@ -39,7 +39,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -573,8 +572,8 @@ void construct::done_channel_fill( const tripoint_bub_ms &p, Character &who )
     if( who.world() == nullptr || !who.world()->active_map_context() ) {
         return;
     }
-    const map &here = who.world()->current_map();
-    finite_water::fill_channel_at( here.get_abs( p ) );
+    map &here = who.world()->current_map();
+    finite_water::fill_channel_at( here, here.get_abs( p ) );
 }
 
 void construct::done_channel_close( const tripoint_bub_ms &p, Character &who )
@@ -582,8 +581,8 @@ void construct::done_channel_close( const tripoint_bub_ms &p, Character &who )
     if( who.world() == nullptr || !who.world()->active_map_context() ) {
         return;
     }
-    const map &here = who.world()->current_map();
-    finite_water::refresh_adjacent_waterways( here.get_abs( p ) );
+    map &here = who.world()->current_map();
+    finite_water::refresh_adjacent_waterways( here, here.get_abs( p ) );
 }
 
 void construct::done_dig_stair( const tripoint_bub_ms &p, Character &who )

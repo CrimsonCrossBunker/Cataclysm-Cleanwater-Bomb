@@ -112,7 +112,6 @@
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_mutation_log.h"
 #include "domains/vehicles/vehicle_internal.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::vehicle_split;

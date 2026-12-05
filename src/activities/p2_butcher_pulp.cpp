@@ -15,7 +15,6 @@
 #include "enums.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "map_selector.h"

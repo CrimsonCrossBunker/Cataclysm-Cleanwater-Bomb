@@ -5,7 +5,6 @@
 #include <limits>
 #include <vector>
 
-#include "avatar.h"
 #include "activity_type.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -13,7 +12,6 @@
 #include "character_attire.h"
 #include "craft_reservation.h"
 #include "creature_tracker.h"
-#include "game.h"
 #include "flag.h"
 #include "field_type.h"
 #include "stomach.h"

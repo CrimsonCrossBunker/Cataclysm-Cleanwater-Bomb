@@ -41,7 +41,6 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "input_enums.h"

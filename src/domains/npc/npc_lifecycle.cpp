@@ -167,7 +167,7 @@ standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
                             const std::vector<itype_id> &clothing,
                             int sk_lvl, int s_str, int s_dex, int s_int, int s_per )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): standard_npc ctor in npc.h lacks WorldRuntime* for detached tests
+    // WAVE2-CROSS-SHARD: pending mattack_actors.cpp:1610, faction_camp_overmap_missions.cpp:122,176 (+ detached tests)
     ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
                                         ( g != nullptr ? &g->runtime() : nullptr );
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr );

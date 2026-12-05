@@ -60,7 +60,7 @@ static void apply_npc_class_traits_and_abilities( npc &who )
     for( const std::pair<const spell_id, int> &spell_pair : who.myclass->_starting_spells ) {
         who.progression().magic->learn_spell( spell_pair.first, who, true );
         spell &sp = who.progression().magic->get_spell( spell_pair.first );
-        while( sp.get_level() < spell_pair.second && !sp.is_max_level( who ) ) {
+        while( sp.get_level( who.world() ) < spell_pair.second && !sp.is_max_level( who ) ) {
             sp.gain_level( who );
         }
     }

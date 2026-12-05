@@ -27,7 +27,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "item_consumption.h"
 #include "item_location.h"
@@ -107,10 +106,10 @@ bool consume_activity_actor::prepare_owned_turn( Character &who )
     return owned_consumption_allowed( who, consume_location, allow_consequences, allow_theft );
 }
 
-void consume_activity_actor::do_turn( player_activity &, Character & )
+void consume_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_step_inventory_activity( *who.world() );
     }
 }
 
@@ -205,8 +204,8 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
 
 void consume_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_cancel_inventory_activity( *who.world() );
     }
     if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
         uistate.consume_uistate.clear();
@@ -394,17 +393,17 @@ unload_activity_actor unload_activity_actor::client_view()
     return actor;
 }
 
-void unload_activity_actor::do_turn( player_activity &, Character & )
+void unload_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_step_inventory_activity( *who.world() );
     }
 }
 
-void unload_activity_actor::canceled( player_activity &, Character & )
+void unload_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_cancel_inventory_activity( *who.world() );
     }
 }
 

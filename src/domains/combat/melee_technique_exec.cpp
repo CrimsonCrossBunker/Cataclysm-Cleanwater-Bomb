@@ -24,7 +24,6 @@
 
 #include "activity_actor_definitions.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"
@@ -100,7 +99,6 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

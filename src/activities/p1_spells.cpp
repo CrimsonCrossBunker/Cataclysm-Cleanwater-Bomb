@@ -26,7 +26,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "gunmod_ui.h"
@@ -451,7 +450,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
         }
 
         if( spell_being_cast.has_flag( spell_flag::VERBAL ) && !who.has_flag( json_flag_SILENT_SPELL ) ) {
-            sounds::sound( who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2,
+            sounds::sound( who.world(), who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2,
                            sounds::sound_t::speech, _( "cast a spell" ), false );
         }
 

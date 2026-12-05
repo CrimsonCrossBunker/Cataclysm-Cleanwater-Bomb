@@ -13,7 +13,6 @@
 #include "core/item_fwd.h"
 #include "domains/game/world_ops.h"
 #include "point.h"
-#include "game.h"
 #include "map.h"
 #include "requirements.h"
 #include "sim/world/world_runtime.h"

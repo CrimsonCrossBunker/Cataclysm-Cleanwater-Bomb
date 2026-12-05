@@ -14,7 +14,6 @@
 #include "creature_tracker.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "item_factory.h"
 #include "json.h"
 #include "line.h"

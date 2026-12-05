@@ -24,7 +24,6 @@
 #include "activity_actor_definitions.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"

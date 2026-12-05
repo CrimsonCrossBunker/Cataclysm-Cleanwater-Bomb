@@ -28,7 +28,6 @@
 
 #include "character_action_guard.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 #include "player_control.h"
@@ -54,7 +53,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"

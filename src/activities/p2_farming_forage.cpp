@@ -15,7 +15,6 @@
 #include "enums.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "iexamine.h"
 #include "item_group.h"
 #include "json.h"
@@ -69,7 +68,9 @@ bool validate_crop_target( player_activity &act, Character &who,
                            std::optional<tool_activity_target> &target )
 {
     map &here = target_map( who );
-    if( cata_mp::is_client_mode() || who.is_dead_state() || !here.inbounds( position ) ||
+    const bool client_mode = who.world() != nullptr && who.world()->multiplayer_session() != nullptr &&
+                             cata_mp::is_client_mode( *who.world()->multiplayer_session() );
+    if( client_mode || who.is_dead_state() || !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ) {
         act.set_to_null();
         return false;

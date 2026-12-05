@@ -189,17 +189,19 @@ void build_construction_activity_actor::start( player_activity &, Character &who
     }
 }
 
-void build_construction_activity_actor::canceled( player_activity &, Character & )
+void build_construction_activity_actor::canceled( player_activity &, Character &you )
 {
-    if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+    if( view_only && you.world() != nullptr ) {
+        cata_mp::client_cancel_inventory_activity( *you.world() );
     }
 }
 
 void build_construction_activity_actor::do_turn( player_activity &act, Character &you )
 {
     if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+        if( you.world() != nullptr ) {
+            cata_mp::client_step_inventory_activity( *you.world() );
+        }
         return;
     }
     if( server_owned ) {
@@ -394,11 +396,12 @@ void pickaxe_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
-    sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
+    sfx::play_activity_sound( who.world(), "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
     // each turn is too much
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
-        sounds::sound( pos, 30, sounds::sound_t::destructive_activity, _( "CHNK!  CHNK!  CHNK!" ) );
+        sounds::sound( who.world(), pos, 30, sounds::sound_t::destructive_activity,
+                       _( "CHNK!  CHNK!  CHNK!" ) );
     }
 }
 
@@ -408,11 +411,12 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
-    sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
+    sfx::play_activity_sound( who.world(), "tool", "pickaxe", sfx::get_heard_volume( who.world(), pos ) );
     // each turn is too much
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a Pickaxe at work!
-        sounds::sound( pos, 30, sounds::sound_t::destructive_activity, _( "CHNK!  CHNK!  CHNK!" ) );
+        sounds::sound( who.world(), pos, 30, sounds::sound_t::destructive_activity,
+                       _( "CHNK!  CHNK!  CHNK!" ) );
     }
 }
 

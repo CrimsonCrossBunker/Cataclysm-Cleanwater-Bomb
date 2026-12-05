@@ -13,7 +13,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "item_healing.h"
 #include "iuse_actor.h"
@@ -100,10 +99,10 @@ void firstaid_activity_actor::start( player_activity &act, Character &who )
     act.name = name;
 }
 
-void firstaid_activity_actor::do_turn( player_activity &, Character & )
+void firstaid_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_step_inventory_activity( *who.world() );
     }
 }
 
@@ -317,8 +316,8 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
 
 void firstaid_activity_actor::canceled( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_cancel_inventory_activity( *who.world() );
     }
     if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
         uistate.consume_uistate.clear();

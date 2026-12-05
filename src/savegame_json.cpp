@@ -24,7 +24,6 @@
 #include "effect_source.h"
 #include "event.h"
 #include "event_bus.h"
-#include "game.h"
 #include "json.h"
 #include "kill_tracker.h"
 #include "monster.h"

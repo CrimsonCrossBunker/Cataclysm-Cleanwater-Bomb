@@ -337,12 +337,12 @@ bool build_construction_activity_actor::prepare_owned_turn( Character &who )
         if( here.has_furn( at ) ) {
             const auto &f = here.furn( at ).obj();
             if( f.deconstruct && !f.base_item.is_null() ) {
-                detail = f.deconstruct->potential_deconstruct_items( f );
+                detail = f.deconstruct->potential_deconstruct_items( f, &who );
             }
         } else {
             const auto &t = here.ter( at ).obj();
             if( t.deconstruct && !t.base_item.is_null() ) {
-                detail = t.deconstruct->potential_deconstruct_items( t );
+                detail = t.deconstruct->potential_deconstruct_items( t, &who );
             }
         }
         if( !detail.empty() && need_choice( "deconstruct",
@@ -549,10 +549,11 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
         const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
                                ? *ans->selected_index : ignore;
 
-        if( cata_mp::is_client_mode() &&
+        if( you.world() != nullptr && you.world()->multiplayer_session() != nullptr &&
+            cata_mp::is_client_mode( *you.world()->multiplayer_session() ) &&
             &you == you.world()->primary_character() &&
             ( select_ret == resume || select_ret == cancel ) ) {
-            cata_mp::client_change_construction( here.get_abs( examp ), pc->uid,
+            cata_mp::client_change_construction( *you.world(), here.get_abs( examp ), pc->uid,
                                                  select_ret == cancel );
             return;
         }

@@ -20,7 +20,6 @@
 #include "fault.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "item_consumption.h"

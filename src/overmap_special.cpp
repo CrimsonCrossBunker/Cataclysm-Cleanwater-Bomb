@@ -20,7 +20,6 @@
 #include <set>
 #include <vector>
 
-#include "avatar.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "dialogue.h"

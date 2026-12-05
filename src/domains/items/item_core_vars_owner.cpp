@@ -263,14 +263,6 @@ bool ccb::domains::items::is_old_owner( const item &item_self,  const Character 
     return c.get_faction()->id == item_self.get_old_owner();
 }
 
-std::string ccb::domains::items::get_old_owner_name( const item &item_self )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-    return ccb::domains::items::get_old_owner_name( item_self, world );
-}
-
 std::string ccb::domains::items::get_old_owner_name( const item &item_self,
         const ccb::sim::WorldRuntime *world )
 {
@@ -280,14 +272,6 @@ std::string ccb::domains::items::get_old_owner_name( const item &item_self,
         return "no owner";
     }
     return factions->get( item_self.get_old_owner() )->get_name();
-}
-
-std::string ccb::domains::items::get_owner_name( const item &item_self )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-    return ccb::domains::items::get_owner_name( item_self, world );
 }
 
 std::string ccb::domains::items::get_owner_name( const item &item_self,

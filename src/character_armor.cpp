@@ -17,7 +17,6 @@
 #include "damage.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_pocket.h"
 #include "itype.h"

@@ -32,10 +32,10 @@ character_id npc::opinion_owner() const
         return legacy_opinion_owner;
     }
     const ccb::sim::WorldRuntime *const rt = world();
-    if( rt == nullptr || rt->primary_avatar() == nullptr ) {
+    if( rt == nullptr || rt->primary_character() == nullptr ) {
         return character_id();
     }
-    return rt->u().getID();
+    return rt->player().getID();
 }
 
 const npc_opinion &npc::opinion_of( const character_id who ) const

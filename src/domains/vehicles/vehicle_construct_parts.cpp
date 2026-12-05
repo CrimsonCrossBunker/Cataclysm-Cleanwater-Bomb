@@ -63,7 +63,6 @@
 #include "faction.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
@@ -171,7 +170,8 @@ map &DefaultRemovePartHandler::get_map_ref()
     if( world_ != nullptr && world_->active_map_context() != nullptr ) {
         return world_->current_map();
     }
-    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
+    cata_fatal(
+        "DefaultRemovePartHandler::get_map_ref() called without map or active WorldRuntime" );
 }
 
 void MapgenRemovePartHandler::unboard( map * /*here*/, const tripoint_bub_ms &/*loc*/ )

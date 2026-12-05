@@ -85,7 +85,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );

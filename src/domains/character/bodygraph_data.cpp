@@ -7,14 +7,12 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "catacharset.h"
 #include "character.h"
 #include "color.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "output.h"
@@ -247,7 +245,7 @@ std::vector<std::string> get_bodygraph_lines( const Character &u,
 
     // Bodypart not present on character
     if( !!id->parent_bp && !u.has_part( *id->parent_bp, body_part_filter::equivalent ) ) {
-        const bool is_u = u.world() != nullptr && u.world()->primary_avatar() == &u;
+        const bool is_u = u.world() != nullptr && u.world()->primary_character() == &u;
         std::string txt = string_format( is_u ?
                                          //~ 1$ = 2nd person pronoun (You), 2$ = body part (left arm)
                                          _( "%1$s do not have a %2$s." ) :

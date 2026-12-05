@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "debug.h"
-#include "game.h"
 #include "mission.h"
 #include "messages.h"
 #include "sim/world/world_runtime.h"

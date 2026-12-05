@@ -35,7 +35,6 @@
 #include "fire.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "init.h"
@@ -1618,7 +1617,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
             // Use weather if above ground, use map temp if below
             units::temperature env_temperature;
             if( pos.z() >= 0 && flag != temperature_flag::ROOT_CELLAR ) {
-                env_temperature = wgen.get_weather_temperature( here.get_abs( pos ), time, seed );
+                env_temperature = wgen.get_weather_temperature( here.get_abs( pos ), time, seed,
+                                                                nullptr, wr );
             } else {
                 env_temperature = units::from_celsius( wgen.base_temperature );
             }

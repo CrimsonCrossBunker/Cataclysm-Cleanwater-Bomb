@@ -19,13 +19,7 @@ namespace auto_notes
 {
 cata_path auto_note_settings::build_save_path( const ccb::sim::WorldRuntime *const world ) const
 {
-    return ( world != nullptr ? PATH_INFO::player_base_save_path( world ) :
-             PATH_INFO::player_base_save_path() ) + ".ano.json";
-}
-
-cata_path auto_note_settings::build_save_path() const
-{
-    return build_save_path( nullptr );
+    return PATH_INFO::player_base_save_path( world ) + ".ano.json";
 }
 
 void auto_note_settings::clear()
@@ -36,8 +30,7 @@ void auto_note_settings::clear()
 
 bool auto_note_settings::save( bool bCharacter, const ccb::sim::WorldRuntime *const world )
 {
-    const cata_path base = bCharacter ? ( world != nullptr ? PATH_INFO::player_base_save_path( world ) :
-                                          PATH_INFO::player_base_save_path() ) : cata_path{};
+    const cata_path base = bCharacter ? PATH_INFO::player_base_save_path( world ) : cata_path{};
     if( bCharacter && ( !file_exist( base + ".sav" ) &&
                         !file_exist( base + ".sav" + zzip_suffix ) ) ) {
         return true;
@@ -102,11 +95,6 @@ bool auto_note_settings::save( bool bCharacter, const ccb::sim::WorldRuntime *co
     }, _( "auto notes configuration" ) );
 }
 
-bool auto_note_settings::save( bool bCharacter )
-{
-    return save( bCharacter, nullptr );
-}
-
 void auto_note_settings::load( bool bCharacter, const ccb::sim::WorldRuntime *const world )
 {
     clear();
@@ -159,15 +147,10 @@ void auto_note_settings::load( bool bCharacter, const ccb::sim::WorldRuntime *co
     }
 }
 
-void auto_note_settings::load( bool bCharacter )
-{
-    load( bCharacter, nullptr );
-}
-
 void auto_note_settings::default_initialize()
 {
     clear();
-    load( false );
+    load( false, nullptr );
 
     for( const map_extra &extra : MapExtras::mapExtraFactory().get_all() ) {
         if( has_auto_note_enabled( extra.id, false ) && extra.visibility != map_extra_visibility::none ) {

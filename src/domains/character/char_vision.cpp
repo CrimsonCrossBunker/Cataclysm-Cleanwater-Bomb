@@ -50,7 +50,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -113,7 +112,6 @@
 #include "output.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
-#include "game.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
 #include "sim/world/world_runtime.h"
@@ -511,9 +509,9 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     // Same calculation as above, but with a result 3 lower.
     float ambient_light{};
     tripoint_bub_ms const check_p = p.is_invalid() ? pos_bub() : p;
-    const bool is_u = world() != nullptr && world()->primary_avatar() == this;
-    if( is_u || ( world() != nullptr && world()->primary_avatar() != nullptr &&
-                  check_p.z() == world()->primary_avatar()->pos_bub().z() ) ) {
+    const bool is_u = world() != nullptr && world()->primary_character() == this;
+    if( is_u || ( world() != nullptr && world()->primary_character() != nullptr &&
+                  check_p.z() == world()->primary_character()->pos_bub().z() ) ) {
         const map &here = active_map();
         ambient_light = std::max( 1.0f,
                                   LIGHT_AMBIENT_LIT - here.ambient_light_at( check_p ) + 1.0f );
@@ -620,7 +618,7 @@ bool Character::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
                       int range_mod ) const
 {
     const int wanted_range = rl_dist( ccb::domains::maps::observer_position( here,  *this ), t );
-    bool can_see = ( world() != nullptr && world()->primary_avatar() == this ) ?
+    bool can_see = ( world() != nullptr && world()->primary_character() == this ) ?
                    here.pl_sees( t, std::min( body_state_.sight_max, wanted_range ) ) :
                    Creature::sees( here, t, is_avatar, range_mod );
     // Clairvoyance is now pretty cheap, so we can check it early

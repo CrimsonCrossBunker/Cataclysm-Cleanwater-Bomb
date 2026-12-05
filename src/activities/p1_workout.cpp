@@ -20,7 +20,6 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
 #include "item_location.h"
@@ -176,10 +175,10 @@ void workout_activity_actor::start( player_activity &act, Character &who )
     act.moves_total = to_moves<int>( duration );
     act.moves_left = act.moves_total;
     if( who.identity().male ) {
-        sfx::play_activity_sound( "plmove", "sleepiness_m_med",
+        sfx::play_activity_sound( who.world(), "plmove", "sleepiness_m_med",
                                   sfx::get_heard_volume( who.world(), location ) );
     } else {
-        sfx::play_activity_sound( "plmove", "sleepiness_f_med",
+        sfx::play_activity_sound( who.world(), "plmove", "sleepiness_f_med",
                                   sfx::get_heard_volume( who.world(), location ) );
     }
     who.add_msg_if_player( _( "You start your workout session." ) );
@@ -206,8 +205,8 @@ void workout_activity_actor::do_turn( player_activity &act, Character &who )
         if( calendar::once_every( who.world(), 16_minutes / intensity_modifier ) ) {
             //~ heavy breathing when exercising
             std::string huff = _( "yourself huffing and puffing!" );
-            sounds::sound( location + tripoint::east, 2 * intensity_modifier, sounds::sound_t::speech, huff,
-                           true );
+            sounds::sound( who.world(), location + tripoint::east, 2 * intensity_modifier,
+                           sounds::sound_t::speech, huff, true );
         }
         // morale bonus kicks in gradually after 5 minutes of exercise
         if( calendar::once_every( who.world(), 2_minutes ) &&

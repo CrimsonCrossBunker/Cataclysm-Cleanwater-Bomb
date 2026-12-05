@@ -148,8 +148,6 @@ void set_old_owner( item &item_self, const faction_id &temp_owner );
 void remove_old_owner( const item &item_self );
 void remove_owner( const item &item_self );
 bool is_old_owner( const item &item_self, const Character &c, bool available_to_take = false );
-std::string get_old_owner_name( const item &item_self );
-std::string get_owner_name( const item &item_self );
 size_t num_item_stacks( const item &item_self );
 void set_favorite( item &item_self, bool favorite );
 } // namespace ccb::domains::items

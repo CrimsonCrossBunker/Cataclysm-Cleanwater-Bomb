@@ -81,12 +81,9 @@ class weather_generator
         weather_type_id get_weather_conditions( ccb::sim::WorldRuntime *world,
                                                 const tripoint_abs_ms &, const time_point &,
                                                 unsigned seed ) const;
-        // WAVE2-CROSS-SHARD
-        weather_type_id get_weather_conditions( const tripoint_abs_ms &, const time_point &,
-                                                unsigned seed ) const;
         weather_type_id get_weather_conditions( ccb::sim::WorldRuntime *world,
                                                 const w_point & ) const;
-        // WAVE2-CROSS-SHARD
+        // WAVE2-CROSS-SHARD: pending src/plant_climate.cpp:133 (Shard D), tests/weather_test.cpp:95
         weather_type_id get_weather_conditions( const w_point & ) const;
         int get_wind_direction( season_type,
                                 const ccb::sim::WorldRuntime *world = nullptr ) const;
@@ -101,12 +98,10 @@ class weather_generator
                 unsigned, const ccb::sim::WorldRuntime *world = nullptr ) const;
         std::optional<regional_climate::normals> climate_at( const ccb::sim::WorldRuntime *world,
                 const tripoint_abs_ms & ) const;
-        // WAVE2-CROSS-SHARD
+        // WAVE2-CROSS-SHARD: pending src/plant_climate.cpp:98 (Shard D), src/item_degrade.cpp:1621 (Shard B), tests/
         std::optional<regional_climate::normals> climate_at( const tripoint_abs_ms & ) const;
         std::optional<regional_climate::coordinates> climate_location(
             const ccb::sim::WorldRuntime *world, const tripoint_abs_ms & ) const;
-        // WAVE2-CROSS-SHARD
-        std::optional<regional_climate::coordinates> climate_location( const tripoint_abs_ms & ) const;
 
         bool was_loaded = false;
         void load( const JsonObject &jo, std::string_view );

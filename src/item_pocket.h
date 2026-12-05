@@ -117,7 +117,6 @@ class item_pocket
                 void set_was_edited();
                 bool was_edited() const;
 
-                void info( std::vector<iteminfo> &info ) const;
                 void info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const;
 
                 void serialize( JsonOut &json ) const;

@@ -122,7 +122,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "game.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -468,7 +467,7 @@ std::optional<int> deploy_furn_actor::use( Character *p, item &it,
     }
 
     here->furn_set( suitable.value(), furn_type, false, false, true );
-    ccb::domains::items::spill_contents( it,  suitable.value() );
+    ccb::domains::items::spill_contents( it, here, suitable.value() );
     if( it.count_by_charges() && it.count() > 1 ) {
         it.split( 1 );
     } else {
@@ -504,8 +503,7 @@ std::optional<int> deploy_appliance_actor::use( Character *p, item &it,
         return std::nullopt;
     }
 
-    // TODO: Use map aware operation when available
-    ccb::domains::items::spill_contents( it,  suitable.value() );
+    ccb::domains::items::spill_contents( it, here, suitable.value() );
     // TODO: Use map aware operation when available
     if( place_appliance( *here, suitable.value(),
                          vpart_appliance_from_item( appliance_base ), *p, it ) ) {
@@ -580,7 +578,7 @@ std::optional<int> reveal_map_actor::use( Character *p, item &it, map *,
     }
 
     if( !atlas_jurisdiction.empty() ) {
-        if( !north_america::active() ) {
+        if( !north_america::active( p->world() ) ) {
             return std::nullopt;
         }
         const std::string key = north_america::chart_discovery_key( atlas_jurisdiction );

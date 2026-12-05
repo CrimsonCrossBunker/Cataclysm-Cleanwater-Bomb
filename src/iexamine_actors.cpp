@@ -27,7 +27,6 @@
 #include "dialogue_helpers.h"
 #include "explosion.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
 #include "item.h"

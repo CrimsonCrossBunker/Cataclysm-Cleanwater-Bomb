@@ -88,6 +88,11 @@ class achievement;
 class proficiency;
 struct proficiency_category;
 class profession;
+
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 struct profession_group;
 struct quality;
 class butchery_requirements;
@@ -326,8 +331,10 @@ void insert_platform_proficiency_migration( const platform_migration_data &value
 void erase_platform_proficiency_migration( const platform_migration_data &value );
 void insert_platform_vpart_migration( const platform_migration_data &value );
 void erase_platform_vpart_migration( const platform_migration_data &value );
-void insert_platform_var_migration( const platform_migration_data &value );
-void erase_platform_var_migration( const platform_migration_data &value );
+void insert_platform_var_migration( ccb::sim::WorldRuntime *world,
+                                    const platform_migration_data &value );
+void erase_platform_var_migration( ccb::sim::WorldRuntime *world,
+                                   const platform_migration_data &value );
 void insert_platform_oter_migration( const platform_migration_data &value );
 void erase_platform_oter_migration( const platform_migration_data &value );
 
@@ -341,7 +348,6 @@ std::vector<std::pair<std::string, std::string>> vehicle_part_migration_snapshot
 std::vector<std::pair<std::string, std::string>> terrain_migration_snapshot();
 std::vector<std::pair<std::string, std::string>> furniture_migration_snapshot();
 std::vector<std::pair<std::string, std::string>> trap_migration_snapshot();
-std::vector<std::pair<std::string, std::string>> var_migration_snapshot();
 std::vector<std::string> charge_removal_blacklist_snapshot();
 std::vector<std::string> temperature_removal_blacklist_snapshot();
 

@@ -16,7 +16,6 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
-#include "avatar.h"
 #include "game.h"
 #include "game_constants.h"
 #include "item.h"
@@ -293,7 +292,7 @@ void ccb::domains::character::toggle_trait_deps( Character &char_self, const tra
 
 void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault )
 {
-    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self;
+    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_character() == &char_self;
     const options_manager *const opts = char_self.world() != nullptr ? char_self.world()->options() : nullptr;
     if( bUseDefault &&
         !options_manager::get_option<std::string>( opts, "DEF_CHAR_NAME" ).empty() && is_u ) {

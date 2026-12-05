@@ -39,7 +39,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "game_constants.h"
 #include "sim/world/world_runtime.h"
 #include "inventory.h"

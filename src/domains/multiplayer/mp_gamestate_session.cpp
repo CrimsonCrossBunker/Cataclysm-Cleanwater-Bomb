@@ -539,9 +539,11 @@ bool mp_world_coop_block( const std::string &worldname,
     // Mods: incompatible -> block, warn -> warn.  Mirrors the create-screen mod
     // list (worldfactory.cpp), which colors/blocks the same set — this catches
     // worlds built outside that screen via World > Create World.
+    const mod_manager *const mman = wf != nullptr ? &wf->get_mod_manager() : nullptr;
     for( const mod_id &m : w->active_mod_order ) {
-        const std::string disp = m.is_valid() ? m->name() : m.str();
-        switch( mod_coop_status( m.str() ) ) {
+        const MOD_INFORMATION *const info = mman != nullptr ? mman->find_mod( m ) : nullptr;
+        const std::string disp = info != nullptr ? info->name() : m.str();
+        switch( mod_coop_status( m.str(), mman ) ) {
             case mod_coop::incompatible:
                 block_reasons.push_back(
                     string_format( _( "Mod \"%s\" is not co-op compatible." ), disp ) );

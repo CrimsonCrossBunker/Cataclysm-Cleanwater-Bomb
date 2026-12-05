@@ -28,7 +28,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
-#include "game.h"
 #include "item_category.h" // IWYU pragma: keep
 #include "item_contents.h"
 #include "item_location.h"

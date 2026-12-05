@@ -17,7 +17,6 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_pocket.h"
 #include "sim/prompts/gameplay_prompt_port.h"

@@ -557,8 +557,10 @@ void finish_place_construction(
     }
     ();
     if( selected ) {
-        if( cata_mp::is_client_mode() ) {
-            cata_mp::client_start_construction( *selected );
+        if( player_character.world() != nullptr &&
+            player_character.world()->multiplayer_session() != nullptr &&
+            cata_mp::is_client_mode( *player_character.world()->multiplayer_session() ) ) {
+            cata_mp::client_start_construction( *player_character.world(), *selected );
         } else {
             selected->start( player_character );
         }

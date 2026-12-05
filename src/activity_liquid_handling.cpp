@@ -9,7 +9,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "finite_water.h"
-#include "game.h"
 #include "handle_liquid.h"
 #include "item.h"
 #include "item_location.h"
@@ -82,7 +81,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     item_location source = pending.back();
     const auto position = source.pos_abs();
     const int before = source->charges;
-    if( choice.kind == LD_GROUND && !finite_water::can_pour_into( choice.position ) ) {
+    if( choice.kind == LD_GROUND && !finite_water::can_pour_into( here, choice.position ) ) {
         const int moved = ccb::domains::maps::transfer_item_or_charges( here,  destination.pos, source, item( *source ), who, 1,
             true );
         if( moved > 0 && lifetime && context ) {
@@ -135,7 +134,8 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
         item_location source = pending.back();
         pending.pop_back();
         liquid_handler::handle_npc_liquid( source, who );
-    } else if( !cata_mp::is_client_mode() &&
+    } else if( !( wr != nullptr && wr->multiplayer_session() != nullptr &&
+                  cata_mp::is_client_mode( *wr->multiplayer_session() ) ) &&
                wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
         const character_action_guard lifetime( who );
         const auto context = target_map( who ).get_context_reference();

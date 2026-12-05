@@ -64,7 +64,7 @@ static bool world_compression_enabled( const ccb::sim::WorldRuntime *world )
     return cur != nullptr && cur->has_compression_enabled();
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/avatar.cpp:261,266,291 (Shard D), tests/map_memory_test.cpp
 static const ccb::sim::WorldRuntime *legacy_world_runtime()
 {
     return g != nullptr ? &g->runtime() : nullptr;

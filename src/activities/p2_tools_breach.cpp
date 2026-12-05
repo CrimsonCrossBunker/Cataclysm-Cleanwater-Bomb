@@ -11,7 +11,6 @@
 #include "event_bus.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "mapdata.h"
@@ -112,10 +111,11 @@ void oxytorch_activity_actor::do_turn( player_activity &act, Character &who )
 
     if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
         ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
-        sfx::play_activity_sound( "tool", "oxytorch",
+        sfx::play_activity_sound( who.world(), "tool", "oxytorch",
                                   sfx::get_heard_volume( who.world(), target ) );
         if( calendar::once_every( who.world(), 2_turns ) ) {
-            sounds::sound( target, 10, sounds::sound_t::destructive_activity, _( "hissssssssss!" ) );
+            sounds::sound( who.world(), target, 10, sounds::sound_t::destructive_activity,
+                           _( "hissssssssss!" ) );
         }
     } else {
         tool_out_of_charges( who, tool->tname() );
@@ -397,7 +397,7 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
         const int uses = iter == tool->type->ammo_scale.end() ? 1 : iter->second;
         ccb::domains::items::consume_tool_uses( *(tool),  uses, here, tool.pos_bub( here ), &who );
         if( prying_nails ) {
-            sfx::play_activity_sound( "tool", "hammer",
+            sfx::play_activity_sound( who.world(), "tool", "hammer",
                                       sfx::get_heard_volume( who.world(), target ) );
         }
     } else {
@@ -516,16 +516,16 @@ void prying_activity_actor::handle_prying( Character &who )
 
     const pry_data &pdata = data->prying_data();
     if( pdata.noisy ) {
-        sounds::sound( target, 12, sounds::sound_t::combat, _( "crunch!" ), true, "tool", "crowbar" );
+        sounds::sound( who.world(), target, 12, sounds::sound_t::combat, _( "crunch!" ), true,
+                       "tool", "crowbar" );
     }
 
     if( pdata.alarm ) {
         if( who.world() != nullptr && who.world()->events() != nullptr ) {
             who.world()->events()->send<event_type::triggers_alarm>( who.getID() );
         }
-        sounds::sound( who.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ), true,
-                       "environment",
-                       "alarm" );
+        sounds::sound( who.world(), who.pos_bub(), 40, sounds::sound_t::alarm,
+                       _( "an alarm sound!" ), true, "environment", "alarm" );
     }
 
     if( !data->message().empty() ) {

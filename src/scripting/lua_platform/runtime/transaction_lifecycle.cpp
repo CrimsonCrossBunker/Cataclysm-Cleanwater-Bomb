@@ -74,10 +74,17 @@ content_transaction::content_transaction( std::string owner, std::size_t generat
 
 content_transaction::~content_transaction() = default;
 
-void content_transaction::commit()
+void content_transaction::commit( ccb::sim::WorldRuntime *const world )
 {
     if( !pimpl_->applied ) {
         return;
+    }
+    if( world != nullptr && pimpl_->applied_var_world_ == nullptr ) {
+        for( const detail::platform_migration_data &entry : pimpl_->migration_undo ) {
+            if( entry.kind == "var" ) {
+                detail::insert_platform_var_migration( world, entry );
+            }
+        }
     }
     pimpl_->world.commit();
     pimpl_->item_content.commit();
@@ -141,6 +148,7 @@ void content_transaction::commit()
     pimpl_->map_extra_undo.clear();
     pimpl_->weather_generator_undo.clear();
     pimpl_->migration_undo.clear();
+    pimpl_->applied_var_world_ = nullptr;
     pimpl_->shopkeeper_undo.clear();
     pimpl_->trait_group_undo.clear();
     pimpl_->monster_adjustment_undo = 0;

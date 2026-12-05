@@ -22,7 +22,6 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item_consumption.h"
@@ -153,11 +152,12 @@ void hacksaw_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     moves_left = act.moves_left;
-    sfx::play_activity_sound( "tool", "hacksaw",
+    sfx::play_activity_sound( who.world(), "tool", "hacksaw",
                               sfx::get_heard_volume( who.world(), target ) );
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a metal sawing tool at work!
-        sounds::sound( target, 15, sounds::sound_t::destructive_activity, _( "grnd grnd grnd" ) );
+        sounds::sound( who.world(), target, 15, sounds::sound_t::destructive_activity,
+                       _( "grnd grnd grnd" ) );
     }
 }
 

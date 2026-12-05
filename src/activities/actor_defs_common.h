@@ -24,7 +24,6 @@
 #include "clzones.h"
 #include "contents_change_handler.h"
 #include "disassembly.h"
-#include "game.h"
 #include "gates.h"
 #include "grab.h"
 #include "walking.h"

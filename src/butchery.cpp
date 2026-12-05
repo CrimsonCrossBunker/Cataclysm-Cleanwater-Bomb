@@ -401,7 +401,9 @@ bool start_owned_butchery( Character &who, const std::vector<butchery_selection>
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
+    if( ( wr->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ||
+        who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !who.has_morale_to_craft() || selected.empty() ) {
         return false;
     }

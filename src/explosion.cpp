@@ -1338,7 +1338,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{vehicle_turrets,staff_sling,explosion_balance}_test.cpp (+ pending peer map_submap_shift.cpp)
+// WAVE2-CROSS-SHARD: pending map_submap_shift.cpp:285 (+ tests/{vehicle_turrets,staff_sling,explosion_balance}_test.cpp)
 void process_explosions()
 {
     if( g != nullptr ) {

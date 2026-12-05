@@ -52,7 +52,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -119,7 +118,6 @@
 #include "output.h"
 #include "overlay_ordering.h"
 #include "overmap_types.h"
-#include "game.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"
 #include "sim/world/world_runtime.h"
@@ -567,7 +565,7 @@ void ccb::domains::character::shout( Character &char_self,  std::string msg, boo
         return;
     }
 
-    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self;
+    const bool is_u = char_self.world() != nullptr && char_self.world()->primary_character() == &char_self;
     // Mutations make shouting louder, they also define the default message
     if( char_self.has_trait( trait_SHOUT3 ) ) {
         base = 20;

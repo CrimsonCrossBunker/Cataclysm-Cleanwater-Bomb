@@ -92,6 +92,7 @@ cata_path mods_user_default();
 cata_path names();
 cata_path options();
 cata_path panel_options();
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 cata_path player_base_save_path();
 cata_path player_base_save_path( const ccb::sim::WorldRuntime *world );
 cata_path pocket_presets();
@@ -103,12 +104,12 @@ cata_path user_gfx();
 cata_path user_keybindings();
 cata_path user_moddir_path();
 cata_path user_sound();
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 cata_path world_base_save_path();
 cata_path world_base_save_path( const ccb::sim::WorldRuntime *world );
-cata_path dimensions_save_path();
 cata_path dimensions_save_path( const ccb::sim::WorldRuntime *world );
-cata_path current_dimension_save_path();
 cata_path current_dimension_save_path( const ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 cata_path current_dimension_player_save_path();
 cata_path current_dimension_player_save_path( const ccb::sim::WorldRuntime *world );
 

@@ -21,7 +21,6 @@
 #include "type_id.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 bool Character::has_proficiency( const proficiency_id &prof ) const

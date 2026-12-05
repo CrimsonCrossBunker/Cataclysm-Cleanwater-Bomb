@@ -23,7 +23,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -243,7 +242,7 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
             const std::string learn_msg = string_format(
                                               _( "Learning this spell will make you a\n\n%s: %s\n\nand lock you out of\n\n%s\n\nContinue?" ),
                                               sp->spell_class->name(), guy.mutation_desc( sp->spell_class ), trait_cancel );
-            if( ( guy.world() == nullptr || &guy != guy.world()->primary_avatar() ) ||
+            if( ( guy.world() == nullptr || &guy != guy.world()->primary_character() ) ||
                 ccb::sim::prompts::confirm_gameplay_yn( "magic::learn_spell", learn_msg ) ) {
                 guy.set_mutation( sp->spell_class );
                 ccb::domains::character::on_mutation_gain( guy,  sp->spell_class );
@@ -278,9 +277,9 @@ void known_magic::forget_spell( const spell_id &sp, const ccb::sim::WorldRuntime
     }
     ccb::sim::messages::push( world, m_bad, _( "All knowledge of %s leaves you." ), sp->name );
     // TODO: add parameter for owner of known_magic for this function
-    if( world != nullptr && world->events() != nullptr && world->primary_avatar() != nullptr ) {
+    if( world != nullptr && world->events() != nullptr && world->primary_character() != nullptr ) {
         world->events()->send<event_type::character_forgets_spell>(
-            world->primary_avatar()->getID(), sp->id );
+            world->primary_character()->getID(), sp->id );
     }
     spellbook.erase( sp );
 }

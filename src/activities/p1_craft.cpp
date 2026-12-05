@@ -15,7 +15,6 @@
 #include "crafting.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "messages.h"
@@ -506,7 +505,9 @@ void complete_local_craft_turn(
 void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
 {
     if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+        if( crafter.world() != nullptr ) {
+            cata_mp::client_step_inventory_activity( *crafter.world() );
+        }
         return;
     }
     if( server_owned ) {
@@ -652,10 +653,12 @@ void craft_activity_actor::finish( player_activity &act, Character & )
     act.set_to_null();
 }
 
-void craft_activity_actor::canceled( player_activity &/*act*/, Character &/*who*/ )
+void craft_activity_actor::canceled( player_activity &/*act*/, Character &who )
 {
     if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+        if( who.world() != nullptr ) {
+            cata_mp::client_cancel_inventory_activity( *who.world() );
+        }
         return;
     }
     item *craft = craft_item.get_item();

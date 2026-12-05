@@ -202,7 +202,7 @@ std::string monster::speed_description( float mon_speed_rating,
                                         bool immobile,
                                         const speed_description_id &speed_desc )
 {
-    return speed_description_for_character( g->runtime().u(), mon_speed_rating, immobile,
+    return speed_description_for_character( g->runtime().player(), mon_speed_rating, immobile,
                                             speed_desc );
 }
 

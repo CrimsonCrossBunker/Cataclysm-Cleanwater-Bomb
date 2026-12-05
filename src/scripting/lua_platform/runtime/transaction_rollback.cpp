@@ -271,7 +271,7 @@ void content_transaction::impl::rollback_filters_migrations_and_events()
         } else if( it->kind == "vehicle_part" ) {
             detail::erase_platform_vpart_migration( *it );
         } else if( it->kind == "var" ) {
-            detail::erase_platform_var_migration( *it );
+            detail::erase_platform_var_migration( applied_var_world_, *it );
         } else if( it->kind == "oter" ) {
             detail::erase_platform_oter_migration( *it );
         } else if( it->kind == "overmap_special" ) {
@@ -282,6 +282,7 @@ void content_transaction::impl::rollback_filters_migrations_and_events()
         }
     }
     migration_undo.clear();
+    applied_var_world_ = nullptr;
 
     presentation.rollback();
 

@@ -4,7 +4,6 @@
 #include "avatar.h"
 #include "character.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_pocket.h"
 #include "json.h"
@@ -85,9 +84,10 @@ void start_item_insert( Character &who, const item_location &destination,
                         const drop_locations &items, bool reopen_menu, bool allow_nested, bool server_owned )
 {
     ccb::sim::WorldRuntime *const wr = who.world();
-    if( cata_mp::is_client_mode() && !server_owned &&
-        wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
-        cata_mp::client_start_insert( capture_insert_selection( who, destination, items, allow_nested ) );
+    if( !server_owned && wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() != nullptr && &who == &wr->u() ) {
+        cata_mp::client_start_insert( *wr, capture_insert_selection( who, destination, items, allow_nested ) );
         return;
     }
     who.assign_activity( insert_item_activity_actor( destination, items, reopen_menu, allow_nested,

@@ -46,7 +46,6 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -168,11 +167,12 @@ static bool construction_activity( Character &you, const map &construction_map,
         get_craft_reservations().provider_tile_reserved( site ) ) {
         return false;
     }
-    if( ( you.world() != nullptr && &you == you.world()->primary_character() ) &&
-        cata_mp::is_client_mode() ) {
+    if( you.world() != nullptr && &you == you.world()->primary_character() &&
+        you.world()->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
         // Keep blueprint planning local; only the authoritative actor consumes
         // materials and advances the site. assign_activity preserves the planner.
-        return cata_mp::client_start_blueprint_construction( built_chosen.id, site );
+        return cata_mp::client_start_blueprint_construction( *you.world(), built_chosen.id, site );
     }
     const auto selected = construction_selection::prepare( you, built_chosen, site, true );
     return selected && selected->start( you,
@@ -470,8 +470,10 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
 
     if( reason == do_activity_reason::CAN_DO_CONSTRUCTION ) {
         if( const partial_con *site = ccb::domains::maps::partial_con_at( here,  src_loc ) ) {
-            if( &you == you.world()->primary_character() && cata_mp::is_client_mode() ) {
-                return !cata_mp::client_change_construction( src, site->uid, false );
+            if( &you == you.world()->primary_character() &&
+                you.world()->multiplayer_session() != nullptr &&
+                cata_mp::is_client_mode( *you.world()->multiplayer_session() ) ) {
+                return !cata_mp::client_change_construction( *you.world(), src, site->uid, false );
             }
             you.assign_activity( build_construction_activity_actor( src,
                     &you != you.world()->primary_character() &&

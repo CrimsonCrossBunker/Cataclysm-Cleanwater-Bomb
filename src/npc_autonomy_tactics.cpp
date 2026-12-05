@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "flag.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "translations.h"

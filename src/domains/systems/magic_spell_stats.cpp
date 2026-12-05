@@ -301,12 +301,6 @@ std::set<tripoint_bub_ms> spell::effect_area( const map *const here,
     return type->spell_area_function( params, source, target );
 }
 
-std::set<tripoint_bub_ms> spell::effect_area( const spell_effect::override_parameters &params,
-        const tripoint_bub_ms &source, const tripoint_bub_ms &target ) const
-{
-    return type->spell_area_function( params, source, target );
-}
-
 std::set<tripoint_bub_ms> spell::effect_area( const tripoint_bub_ms &source,
         const tripoint_bub_ms &target, const Creature &caster ) const
 {

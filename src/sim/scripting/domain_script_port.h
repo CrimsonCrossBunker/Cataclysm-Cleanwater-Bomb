@@ -165,7 +165,7 @@ class IDomainScriptPort
 
         // Generic native hook queries & dispatch
         virtual bool is_enabled() const noexcept = 0;
-        virtual void on_world_ready( bool new_game ) = 0;
+        virtual void on_world_ready( ccb::sim::WorldRuntime *world, bool new_game ) = 0;
         virtual void shutdown() = 0;
         virtual bool has_native_hook( std::string_view name ) const = 0;
         virtual bool dispatch_native_hook( std::string_view name,
@@ -308,7 +308,7 @@ class NullDomainScriptPort final : public IDomainScriptPort
 {
     public:
         bool is_enabled() const noexcept override;
-        void on_world_ready( bool new_game ) override;
+        void on_world_ready( ccb::sim::WorldRuntime *world, bool new_game ) override;
         void shutdown() override;
         bool has_native_hook( std::string_view name ) const override;
         bool dispatch_native_hook( std::string_view name,

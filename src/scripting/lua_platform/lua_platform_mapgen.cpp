@@ -29,6 +29,7 @@ extern "C" {
 #include "clzones.h"
 #include "computer.h"
 #include "debug.h"
+#include "faction.h"
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -41,6 +42,7 @@ extern "C" {
 #include "mongroup.h"
 #include "omdata.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "timed_event.h"
 #include "trap.h"
@@ -200,10 +202,14 @@ void patch_clear_items( mapgen_patch &patch, const int x1, const int y1,
 }
 
 void patch_set_faction_owner( mapgen_patch &patch, const std::string &faction,
-                              const sol::object &x, const sol::object &y )
+                              const sol::object &x, const sol::object &y,
+                              ccb::sim::WorldRuntime *const world )
 {
     const faction_id owner( faction );
-    if( !owner.is_valid() ) {
+    const bool valid_fac = world != nullptr && world->factions() != nullptr ?
+                           world->factions()->is_valid( owner ) :
+                           npc_factions::is_valid( owner );
+    if( !valid_fac ) {
         throw std::invalid_argument( "Mapgen patch requires a valid faction" );
     }
     patch.set_faction_owner( patch_at( x, y ), owner );
@@ -381,7 +387,13 @@ void install_mapgen_service_api(
         "spawn_npc", &patch_spawn_npc,
         "remove_npc", &patch_remove_npc,
         "clear_items", &patch_clear_items,
-        "set_faction_owner", &patch_set_faction_owner,
+        "set_faction_owner",
+        [current_runtime_generation]( mapgen_patch & patch, const std::string & faction,
+                                       const sol::object & x, const sol::object & y ) {
+            patch_set_faction_owner(
+                patch, faction, x, y,
+                current_runtime_generation().world_runtime() );
+        },
         "place_item_group", &patch_place_item_group,
         "stamp_named", &patch_stamp_named,
         "stamp", &patch_add_stamp );

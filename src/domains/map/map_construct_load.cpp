@@ -342,7 +342,7 @@ void map::saven( const tripoint_bub_sm &grid )
 void map::loadn( const point_bub_sm &grid, bool update_vehicles,
                  const map_simulation_regions *regions )
 {
-    dbg( D_INFO ) << "map::loadn(game[" << g.get() << "], worldx[" << abs_sub.x()
+    dbg( D_INFO ) << "map::loadn(world[" << world() << "], worldx[" << abs_sub.x()
                   << "], worldy[" << abs_sub.y() << "], grid " << grid << ")";
 
     const tripoint_abs_sm grid_abs_sub = abs_sub + rebase_rel( grid );

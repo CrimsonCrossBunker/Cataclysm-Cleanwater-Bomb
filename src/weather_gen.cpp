@@ -180,7 +180,7 @@ std::optional<regional_climate::normals> weather_generator::climate_at(
     return coordinates ? regional_climate::at( *coordinates ) : std::nullopt;
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/plant_climate.cpp:98 (Shard D), src/item_degrade.cpp:1621 (Shard B), tests/
 std::optional<regional_climate::normals> weather_generator::climate_at(
     const tripoint_abs_ms &location ) const
 {
@@ -215,13 +215,6 @@ std::optional<regional_climate::coordinates> weather_generator::climate_location
     const double east = static_cast<double>( location.x() ) - anchor.x();
     const double north = static_cast<double>( anchor.y() ) - location.y();
     return regional_climate::offset_metres( *origin, east, north );
-}
-
-// WAVE2-CROSS-SHARD
-std::optional<regional_climate::coordinates> weather_generator::climate_location(
-    const tripoint_abs_ms &location ) const
-{
-    return climate_location( g != nullptr ? &g->runtime() : nullptr, location );
 }
 
 static units::temperature weather_temperature_from_common_data( const weather_generator &wg,
@@ -370,15 +363,6 @@ weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntim
     return wt;
 }
 
-// WAVE2-CROSS-SHARD
-weather_type_id weather_generator::get_weather_conditions( const tripoint_abs_ms &location,
-        const time_point &t, unsigned seed ) const
-{
-    w_point w( sample_weather( location, t, seed ) );
-    weather_type_id wt = get_weather_conditions( w );
-    return wt;
-}
-
 weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntime *world,
         const w_point &w ) const
 {
@@ -450,7 +434,7 @@ weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntim
     return current_conditions;
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/plant_climate.cpp:133 (Shard D), tests/weather_test.cpp:95
 weather_type_id weather_generator::get_weather_conditions( const w_point &w ) const
 {
     return get_weather_conditions( g != nullptr ? &g->runtime() : nullptr, w );

@@ -301,7 +301,7 @@ item_location map::add_item_or_charges_ret_loc( const tripoint_bub_ms &pos, item
     std::pair<item *, tripoint_bub_ms> ret = ccb::domains::maps::_add_item_or_charges( *this,  pos, std::move( obj ), copies,
         overflow, dropper );
     if( ret.first != nullptr && !ret.first->is_null() ) {
-        return item_location{ map_cursor{ get_abs( ret.second ) }, ret.first };
+        return item_location{ map_cursor{ *this, get_abs( ret.second ) }, ret.first };
     }
 
     return {};

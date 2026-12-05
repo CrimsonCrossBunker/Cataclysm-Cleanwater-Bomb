@@ -41,7 +41,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gun_mode.h"
 #include "sim/world/world_runtime.h"

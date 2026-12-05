@@ -20,13 +20,11 @@
 #include "activity_tracker.h"
 #include "addiction.h"
 #include "bionics.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "character.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character_attire.h"
 #include "character_action_guard.h"
@@ -476,7 +474,7 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
         if( !char_self.mind().activity ) {
             char_self.add_msg_if_player( m_warning, _( "You're feeling tired.  %s to lie down for sleep." ),
                                          press_x( ACTION_SLEEP ) );
-        } else if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self ) {
+        } else if( char_self.world() != nullptr && char_self.world()->primary_character() == &char_self ) {
             ccb::domains::game::cancel_activity_query( *char_self.world(), _( "You're feeling tired." ) );
         }
     }
@@ -525,7 +523,7 @@ needs_rates ccb::domains::character::calc_needs_rates( const Character &char_sel
 
     rates.kcal = ccb::domains::character::get_bmr( char_self );
 
-    add_msg_debug_if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self,
+    add_msg_debug_if( char_self.world() != nullptr && char_self.world()->primary_character() == &char_self,
                       debugmode::DF_CHAR_CALORIES, "Metabolic rate: %.2f", rates.hunger );
 
     static const std::string player_thirst_rate( "PLAYER_THIRST_RATE" );

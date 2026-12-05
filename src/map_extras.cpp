@@ -58,7 +58,6 @@
 #include "vpart_range.h"
 #include "weighted_list.h"
 #include "domains/map/map_destruction_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"

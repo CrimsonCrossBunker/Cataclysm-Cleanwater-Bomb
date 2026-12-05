@@ -14,7 +14,6 @@
 #include "current_map.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_uid.h"

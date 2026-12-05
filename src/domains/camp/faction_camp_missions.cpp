@@ -387,7 +387,7 @@ void basecamp::start_upgrade( const mission_id &miss_id )
                                              "%s failed to build the %s upgrade",
                                              "" );
 
-        apply_construction_marker( making.get_blueprint(), upos,
+        apply_construction_marker( world(), making.get_blueprint(), upos,
                                    miss_id.mapgen_args, mirror_horizontal,
                                    mirror_vertical, rotation, true );
     } else {

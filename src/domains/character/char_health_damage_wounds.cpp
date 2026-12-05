@@ -21,7 +21,6 @@
 #include "activities/activity_helpers.h"
 #include "activity_tracker.h"
 #include "addiction.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -44,7 +43,6 @@
 #include "flag.h"
 #include "fungal_effects.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "game_constants.h"
 #include "sim/world/world_runtime.h"
 #include "inventory.h"
@@ -413,7 +411,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const float frac = max_hp > 0 ? static_cast<float>( dam ) / max_hp : 1.0f;
         ccb::sim::session::draw_hit_player( *this, dam, frac, source );
 
-        if( source && world()->primary_avatar() == this ) {
+        if( source && world()->primary_character() == this ) {
             const tripoint_bub_ms source_pos = source->pos_bub( here );
 
             //monster hits player melee
@@ -584,7 +582,7 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
             wake_up();
         }
         if( uistate.distraction_attack &&
-            world() != nullptr && world()->primary_avatar() == this &&
+            world() != nullptr && world()->primary_character() == this &&
             !has_effect( effect_narcosis ) ) {
             if( source != nullptr ) {
                 if( sees( here, *source ) ) {

@@ -58,8 +58,8 @@ void monster::reset_special( const std::string &special_name )
 {
     const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
-                talker::create( rt->primary_avatar() ) : nullptr );
+                ( rt != nullptr && rt->primary_character() != nullptr ) ?
+                talker::create( rt->primary_character() ) : nullptr );
     d.bind_world( world() );
     set_special( special_name, type->special_attacks.at( special_name )->cooldown.evaluate( d ) );
 }
@@ -68,8 +68,8 @@ void monster::reset_special_rng( const std::string &special_name )
 {
     const ccb::sim::WorldRuntime *const rt = world();
     dialogue d( talker::create( this ),
-                ( rt != nullptr && rt->primary_avatar() != nullptr ) ?
-                talker::create( rt->primary_avatar() ) : nullptr );
+                ( rt != nullptr && rt->primary_character() != nullptr ) ?
+                talker::create( rt->primary_character() ) : nullptr );
     d.bind_world( world() );
     set_special( special_name, ccb::sim::random::range( world(), 0,
                                     type->special_attacks.at( special_name )->cooldown.evaluate( d ) ) );

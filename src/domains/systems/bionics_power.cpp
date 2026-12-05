@@ -280,7 +280,7 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
         }
         weather_manager &weather = *world->weather();
         overmapbuffer &omb = *world->overmaps();
-        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
+        const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed,
             omb.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
             ccb::domains::game::is_sheltered( *world, &here, ch.pos_bub() ) );
         energy_gain = 1_kJ * windpower;

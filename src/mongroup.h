@@ -177,7 +177,7 @@ struct mongroup {
     // -1 denotes old/unbound groups, which retain local-player behavior.
     int nemesis_mission_id = -1;
     bool nemesis_targets( character_id who, const ccb::sim::WorldRuntime *world ) const;
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/mission_test.cpp (+ pending peer overmap_hordes.cpp)
+    // WAVE2-CROSS-SHARD: pending overmap_hordes.cpp (+ tests/mission_test.cpp)
     bool nemesis_targets( character_id who ) const;
     bool nemesis_orphaned( const ccb::sim::WorldRuntime *world ) const;
     // WAVE2-CROSS-SHARD: pending peer migration (overmap_hordes.cpp, map_spawns.cpp)

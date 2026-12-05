@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -429,7 +428,7 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
     // when fully below ground: fully_outside=false, fully_inside=true  (fast fill)
 
     // Iterate top to bottom because sunlight cache needs to construct in that order.
-    const avatar *const u = map_self.world() != nullptr ? &map_self.world()->u() : nullptr;
+    const Character *const u = map_self.world() != nullptr ? map_self.world()->primary_character() : nullptr;
     for( int zlev = zlev_max; zlev >= zlev_min; zlev-- ) {
         if( u != nullptr && pzlev != u->posz() && zlev == u->posz() ) {
             // Don't trash the lighting for the PC when this is called for someone else at a different
@@ -985,18 +984,18 @@ namespace
 // This snapshot belongs to one synchronous grid calculation. It is never kept
 // across observer movement, perception changes or a map-cache invalidation.
 struct light_observer {
-    const avatar &character;
+    const Character &character;
     const tripoint_bub_ms position;
     const int unimpaired_range;
 
-    light_observer( const map &here, const avatar &u ) :
+    light_observer( const map &here, const Character &u ) :
         character( u ), position( ccb::domains::maps::observer_position( here,  u ) ), unimpaired_range( u.unimpaired_range() ) {}
 };
 
 ccb::domains::maps::apparent_light_info apparent_light_helper( const level_cache &map_cache,
         const tripoint_bub_ms &p, const light_observer &observer, const int dist )
 {
-    const avatar &u = observer.character;
+    const Character &u = observer.character;
     const float abs_vis =
         std::max( map_cache.seen_cache[p.x()][p.y()], map_cache.camera_cache[p.x()][p.y()] );
     const float vis = dist > observer.unimpaired_range ? map_cache.camera_cache[p.x()][p.y()] : abs_vis;
@@ -1140,10 +1139,9 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const map &here,
         const level_cache &map_cache, const tripoint_bub_ms &p )
 {
-    const avatar &observer_char = here.world() != nullptr ? here.world()->u() :
-                                  // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                                  g->runtime().u();
-    const light_observer observer( here, observer_char );
+    const Character *const observer_char = here.world() != nullptr ? here.world()->primary_character() : nullptr;
+    if( observer_char == nullptr ) { return { true, true, 0.0f }; }
+    const light_observer observer( here, *observer_char );
     return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ) );
 }
 
@@ -1151,8 +1149,8 @@ ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helpe
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const level_cache &map_cache,
         const tripoint_bub_ms &p )
 {
-    const map &here = g->runtime().current_map();
-    return ccb::domains::maps::apparent_light_helper( here, map_cache, p );
+    if( g == nullptr ) { return { true, true, 0.0f }; }
+    return ccb::domains::maps::apparent_light_helper( g->runtime().current_map(), map_cache, p );
 }
 
 lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tripoint_bub_ms &p,
@@ -1161,7 +1159,7 @@ lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tri
     if( map_self.world() == nullptr ) {
         return lit_level::DARK;
     }
-    const light_observer observer( map_self, map_self.world()->u() );
+    const light_observer observer( map_self, map_self.world()->player() );
     const int dist = rl_dist( observer.position, p );
     // Preserve the override's early return, including avoiding a lazy cache
     // allocation for a clairvoyant query on an otherwise uncached level.
@@ -1180,7 +1178,7 @@ void rebuild_visibility_cache_grid( const map &here, level_cache &map_cache, con
     if( here.world() == nullptr ) {
         return;
     }
-    const light_observer observer( here, here.world()->u() );
+    const light_observer observer( here, here.world()->player() );
     const auto has_clairvoyant_field = [&]( const tripoint_bub_ms & p ) {
         const submap *const sm = field_submaps[p.x() / SEEX][p.y() / SEEY];
         // Preserve the point-query fallback for small maps and unloaded cells,
@@ -1218,7 +1216,7 @@ bool map::pl_sees( const tripoint_bub_ms &t, const int max_range ) const
         return false;    // Out of range!
     }
 
-    const light_observer observer( *this, world()->u() );
+    const light_observer observer( *this, player_character );
     const ccb::domains::maps::apparent_light_info a = ::apparent_light_helper( map_cache, t, observer,
                                   rl_dist( observer.position, t ) );
     // avatar might not be on *this* map

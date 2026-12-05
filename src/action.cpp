@@ -21,7 +21,6 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "flag.h"
-#include "game.h"
 #include "input_enums.h"
 #include "item.h"
 #include "item_location.h"
@@ -698,13 +697,13 @@ bool can_examine_at( map &here, const tripoint_bub_ms &p, bool with_pickup )
     const furn_t &xfurn_t = here.furn( p ).obj();
     const ter_t &xter_t = here.ter( p ).obj();
 
-    if( here.has_furn( p ) && xfurn_t.can_examine( p ) ) {
+    if( here.has_furn( p ) && xfurn_t.can_examine( here, p ) ) {
         return true;
     }
     if( ccb::domains::maps::partial_con_at( here,  p ) != nullptr ) {
         return true;
     }
-    if( xter_t.can_examine( p ) ) {
+    if( xter_t.can_examine( here, p ) ) {
         return true;
     }
 

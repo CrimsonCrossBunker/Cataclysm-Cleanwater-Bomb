@@ -515,14 +515,6 @@ void npc_factions::finalize( ccb::sim::WorldRuntime &world )
     }
 }
 
-// WAVE2-CROSS-SHARD
-void npc_factions::finalize()
-{
-    if( g != nullptr ) {
-        g->sim_world().faction_manager_ptr->create_if_needed();
-    }
-}
-
 bool npc_factions::is_valid( const faction_id &id )
 {
     return std::any_of( all_templates.begin(), all_templates.end(),
@@ -631,7 +623,7 @@ bool faction_manager::is_valid( const faction_id &id )
     return get( id, false ) != nullptr;
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/session/live_zeus_adapter.cpp:664 (+ tests)
 template<>
 bool string_id<faction>::is_valid() const
 {

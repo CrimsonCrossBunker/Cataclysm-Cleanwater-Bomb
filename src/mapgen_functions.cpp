@@ -40,7 +40,6 @@
 #include "vehicle_group.h"
 #include "weighted_list.h"
 #include "domains/map/map_world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 class Creature;

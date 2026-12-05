@@ -55,11 +55,12 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 
     // Sound happens even if we can't hear it
     if( spriority == sounds::sound_t::order || spriority == sounds::sound_t::alert ) {
-        sounds::sound( pos_bub(), ccb::domains::character::get_shout_volume( *this ), spriority, sound, false, "speech",
+        sounds::sound( world(), pos_bub(), ccb::domains::character::get_shout_volume( *this ), spriority,
+                       sound, false, "speech",
                        identity_.male ? "NPC_m" : "NPC_f" );
     } else {
         // Always shouting when in danger or short time since being in danger
-        sounds::sound( pos_bub(), danger_assessment() > NPC_DANGER_VERY_LOW ?
+        sounds::sound( world(), pos_bub(), danger_assessment() > NPC_DANGER_VERY_LOW ?
                        ccb::domains::character::get_shout_volume( *this ) : indoor_voice(),
                        sounds::sound_t::speech,
                        sound, false, "speech",
@@ -292,8 +293,8 @@ std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
             return true;
         }
         if( rules.has_flag( ally_rule::hold_the_line ) ) {
-            cata_assert( rt->primary_avatar() != nullptr );
-            const avatar &u = rt->u();
+            cata_assert( rt->primary_character() != nullptr );
+            const Character &u = rt->player();
             if( rl_dist( p, u.pos_bub() ) == 1 &&
                 ( here.close_door( p, true, true ) ||
                   ( here.move_cost( p ) > 2  &&

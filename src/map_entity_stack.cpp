@@ -7,7 +7,6 @@
 #include "creature.h"
 #include "enums.h"
 #include "enum_traits.h"
-#include "game.h"
 #include "item.h"
 #include "item_category.h"
 #include "item_search.h"

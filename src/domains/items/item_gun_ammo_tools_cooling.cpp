@@ -390,7 +390,7 @@ bool ccb::domains::items::process_tool( item &item_self,  map &here, Character *
 
     if( ccb::domains::items::energy_remaining( item_self,  carrier ) > 0_J ) {
         ccb::domains::items::energy_consume( item_self,
-                                             ccb::domains::items::energy_per_second( item_self ), pos, carrier );
+                                             ccb::domains::items::energy_per_second( item_self ), &here, pos, carrier );
     } else {
         // Non-electrical charge consumption.
         int charges_to_use = 0;
@@ -402,7 +402,7 @@ bool ccb::domains::items::process_tool( item &item_self,  map &here, Character *
         }
 
         if( charges_to_use > 0 ) {
-            ccb::domains::items::ammo_consume( item_self,  charges_to_use, pos, carrier );
+            ccb::domains::items::ammo_consume( item_self, charges_to_use, here, pos, carrier );
         }
     }
 
@@ -557,7 +557,13 @@ int ccb::domains::items::get_min_str( const item &item_self )
 {
     const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
             ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    return ccb::domains::items::get_min_str( item_self, world );
+}
+
+int ccb::domains::items::get_min_str( const item &item_self,
+                                      const ccb::sim::WorldRuntime *const world )
+{
     if( world != nullptr && world->primary_avatar() != nullptr ) {
         return ccb::domains::items::get_min_str( item_self, world->player() );
     }

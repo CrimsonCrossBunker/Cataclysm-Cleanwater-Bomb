@@ -65,7 +65,6 @@
 #include "filesystem.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "gates.h"
 #include "get_version.h"
 #include "global_vars.h"
@@ -385,6 +384,16 @@ shared_ptr_fast<std::istream> DynamicDataLoader::get_cached_stream( const std::s
     return cached;
 }
 
+const mod_manager *DynamicDataLoader::resolve_mod_manager( const mod_manager *explicit_mman ) const
+noexcept
+{
+    if( explicit_mman != nullptr || mod_manager_ != nullptr ) {
+        return explicit_mman != nullptr ? explicit_mman : mod_manager_;
+    }
+    return bound_runtime_ != nullptr && bound_runtime_->worlds() != nullptr ?
+           &bound_runtime_->worlds()->get_mod_manager() : nullptr;
+}
+
 void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
 {
     while( !data.empty() ) {
@@ -392,8 +401,7 @@ void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
         auto it = data.begin();
         for( size_t idx = 0; idx != n; ++idx ) {
             scoped_debug_error_source error_source(
-                mod_manager_ != nullptr ? get_mod_error_source( it->second, mod_manager_ ) :
-                get_mod_error_source( it->second ) );
+                get_mod_error_source( it->second, resolve_mod_manager() ) );
             try {
                 const JsonObject &jo = it->first;
                 load_object( jo, it->second );
@@ -410,8 +418,7 @@ void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
             }
             for( const auto &elem : data ) {
                 scoped_debug_error_source error_source(
-                    mod_manager_ != nullptr ? get_mod_error_source( elem.second, mod_manager_ ) :
-                    get_mod_error_source( elem.second ) );
+                    get_mod_error_source( elem.second, resolve_mod_manager() ) );
                 try {
                     elem.first.throw_error( "JSON contains circular dependency, this object is discarded" );
                 } catch( const JsonError &err ) {
@@ -484,7 +491,7 @@ void DynamicDataLoader::initialize()
     add( "option_slider", &option_slider::load_option_sliders );
     add( "json_flag", &json_flag::load_all );
     add( "jmath_function", &jmath_func::load_func );
-    add( "var_migration", &global_variables::load_migrations );
+    add( "var_migration", [this]( const JsonObject & jo, std::string_view src ) { global_variables::load_migrations( bound_runtime_, jo, src ); } );
     add( "connect_group", &connect_group::load );
     add( "fault", &faults::load_fault );
     add( "pp_generator", &pp_generators::load );
@@ -770,8 +777,7 @@ void DynamicDataLoader::load_data_files( const cata_path &path, const std::strin
     // iterate over each file
     for( const cata_path &file : files ) {
         scoped_debug_error_source error_source(
-            mod_manager_ != nullptr ? get_mod_error_source( src, mod_manager_ ) :
-            get_mod_error_source( src ) );
+            get_mod_error_source( src, resolve_mod_manager() ) );
         try {
             if( load_ordered_lua && file.get_relative_path().extension() == ".lua" ) {
                 load_ordered_lua( src, file );
@@ -847,14 +853,13 @@ void DynamicDataLoader::load_mod_interaction_files_from_path(
             entries.emplace( associated_mod, &overrides );
         }
     }
-    const mod_manager *const effective_mman = mman != nullptr ? mman : mod_manager_;
+    const mod_manager *const effective_mman = resolve_mod_manager( mman );
     // Lua options follow the JSON for the same companion, before the next one.
     for( const auto &[companion, entry] : entries ) {
         const std::string interaction_src = string_format( "%s#%s", src, companion.str() );
         MonsterGroupManager::RecordPlatformMonsterGroupSource( interaction_src );
         scoped_debug_error_source error_source(
-            effective_mman != nullptr ? get_mod_error_source( interaction_src, effective_mman ) :
-            get_mod_error_source( interaction_src ) );
+            get_mod_error_source( interaction_src, effective_mman ) );
         try {
             if( const cata_path *file = std::get_if<cata_path>( &entry ) ) {
                 const std::filesystem::path disk_path = native_file_path( file->get_unrelative_path() );
@@ -898,15 +903,14 @@ void DynamicDataLoader::load_mod_interaction_files_from_path( const cata_path &p
         const lua_data_loader &load_lua,
         const lua_data_loader &load_ordered_lua )
 {
-    // WAVE2-CROSS-SHARD: game_io.cpp:405,862 + tests/lua_platform_test_02_loader.cpp lack explicit args.
     const WORLD *cur = bound_world_ != nullptr ? bound_world_ :
-                       ( g != nullptr ? g->runtime().current_world() : nullptr );
+                       ( bound_runtime_ != nullptr ? bound_runtime_->current_world() : nullptr );
     static const std::vector<mod_id> empty_mods;
     const std::vector<mod_id> &loaded_mods = cur != nullptr ? cur->active_mod_order : empty_mods;
-    options_manager *const opts = options_ != nullptr ? options_ :
-                                  ( g != nullptr ? g->runtime().options() : nullptr );
-    load_mod_interaction_files_from_path( loaded_mods, opts, mod_manager_, path, src, options,
-                                          load_lua, load_ordered_lua );
+    options_manager *const opts = options_ != nullptr ? options_ : ( bound_runtime_ != nullptr ? bound_runtime_->options() : nullptr );
+    const mod_manager *const resolved_mman = resolve_mod_manager();
+    load_mod_interaction_files_from_path( loaded_mods, opts, resolved_mman, path, src,
+                                          options, load_lua, load_ordered_lua );
 }
 
 void DynamicDataLoader::load_all_from_json( const JsonValue &jsin, const std::string &src,
@@ -1242,12 +1246,7 @@ void DynamicDataLoader::finalize_loaded_data( const WORLD *const world )
             },
             { _( "Monster groups" ), &MonsterGroupManager::FinalizeMonsterGroups },
             { _( "Monster factions" ), &monfactions::finalize },
-            {
-                _( "Factions" ), []()
-                {
-                    npc_factions::finalize();
-                }
-            },
+            { _( "Factions" ), [this]() { if( bound_runtime_ != nullptr ) { npc_factions::finalize( *bound_runtime_ ); } } },
             { _( "Move modes" ), &move_mode::finalize_all },
             { _( "Constructions" ), &finalize_constructions },
             { _( "Crafting recipes" ), &recipe_dictionary::finalize },
@@ -1300,19 +1299,18 @@ void DynamicDataLoader::finalize_loaded_data( const WORLD *const world )
         e.second();
     }
 
-    options_manager *const opts = options_;
+    options_manager *const opts = options_ != nullptr ? options_ : ( bound_runtime_ != nullptr ? bound_runtime_->options() : nullptr );
     const bool skip_verification = opts != nullptr && opts->has_option( "SKIP_VERIFICATION" ) &&
                                    opts->get_option( "SKIP_VERIFICATION" ).value_as<bool>();
     if( !skip_verification ) {
         std::uint64_t sig_h1 = fingerprint_h1;
         std::uint64_t sig_h2 = fingerprint_h2;
-        // WAVE2-CROSS-SHARD: init.h/options.h world options passed implicitly until game_io/tests bind world.
         const options_manager::options_container *world_opts =
             opts != nullptr ? opts->get_world_options() : nullptr;
         if( world_opts == nullptr ) {
             const WORLD *const cur = world != nullptr ? world :
                                      ( bound_world_ != nullptr ? bound_world_ :
-                                       ( g != nullptr ? g->runtime().current_world() : nullptr ) );
+                                       ( bound_runtime_ != nullptr ? bound_runtime_->current_world() : nullptr ) );
             world_opts = cur != nullptr ? &cur->WORLD_OPTIONS : nullptr;
         }
         if( world_opts != nullptr ) {
@@ -1393,7 +1391,7 @@ void DynamicDataLoader::check_consistency()
             { _( "Vehicle part locations" ), &vpart_location::check_all },
             { _( "Vehicle part migrations" ), &vpart_migration::check },
             { _( "Vehicle color palettes" ), &VehiclePalette::check },
-            { _( "Mapgen definitions" ), &check_mapgen_definitions },
+            { _( "Mapgen definitions" ), [this]() { check_mapgen_definitions( bound_runtime_ ); } },
             { _( "Mapgen palettes" ), &mapgen_palette::check_definitions },
             {
                 _( "Monster types" ), []()

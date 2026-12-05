@@ -36,7 +36,6 @@
 #include "field_type.h"
 #include "fire.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "map.h"

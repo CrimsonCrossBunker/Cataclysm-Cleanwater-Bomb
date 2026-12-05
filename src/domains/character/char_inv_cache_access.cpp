@@ -20,7 +20,6 @@
 #include "activity_actor_definitions.h"
 #include "bionics.h"
 #include "body_part_set.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -42,7 +41,6 @@
 #include "event_bus.h"
 #include "flag.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gun_mode.h"
 #include "handle_liquid.h"
@@ -591,7 +589,7 @@ void ccb::domains::character::on_item_takeoff( Character &char_self,  const item
 void ccb::domains::character::on_item_acquire( Character &char_self,  const item &it )
 {
     bool check_for_zoom = char_self.world() != nullptr &&
-                          char_self.world()->primary_avatar() == &char_self;
+                          char_self.world()->primary_character() == &char_self;
     bool update_overmap_seen = false;
 
     it.visit_items( [&char_self, &check_for_zoom, &update_overmap_seen]( item * cont_it, item * ) {

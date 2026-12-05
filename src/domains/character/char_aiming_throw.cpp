@@ -80,7 +80,6 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"

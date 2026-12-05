@@ -108,7 +108,6 @@
 #include "sim/world/world_runtime.h"
 
 
-#include "game.h"
 static const efftype_id effect_shakes( "shakes" );
 static const efftype_id effect_sleep( "sleep" );
 static const furn_str_id furn_f_metal_smoking_rack_active( "f_metal_smoking_rack_active" );

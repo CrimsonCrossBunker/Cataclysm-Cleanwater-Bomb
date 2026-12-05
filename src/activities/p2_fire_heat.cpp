@@ -9,7 +9,6 @@
 #include "enums.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "iuse_actor.h"
 #include "json.h"
 #include "line.h"

@@ -29,6 +29,7 @@ extern "C" {
 #include "clzones.h"
 #include "computer.h"
 #include "debug.h"
+#include "faction.h"
 #include "item_group.h"
 #include "lua_platform_content_text.h"
 #include "lua_platform_missions.h"
@@ -41,6 +42,7 @@ extern "C" {
 #include "mongroup.h"
 #include "omdata.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "timed_event.h"
 #include "trap.h"
@@ -61,7 +63,11 @@ void script_mapgen_context::set_item_faction(
     require_rectangle( point( x1, y1 ), point( x2, y2 ), "Lua mapgen set_item_faction" );
     require_mapgen_id( faction, "Lua mapgen set_item_faction" );
     const faction_id owner( faction );
-    if( !owner.is_valid() ) {
+    ccb::sim::WorldRuntime *const world = state.data->m.world();
+    const bool valid_fac = world != nullptr && world->factions() != nullptr ?
+                           world->factions()->is_valid( owner ) :
+                           npc_factions::is_valid( owner );
+    if( !valid_fac ) {
         throw std::invalid_argument( "Lua mapgen set_item_faction requires an existing faction" );
     }
     // Reserve the whole operation before changing ownership. Only ground stacks are
@@ -650,7 +656,11 @@ void script_mapgen_context::queue_zone(
     const tripoint_bub_ms end = bounded_position( state, point( x2, y2 ) );
     const zone_type_id type( zone_type );
     const faction_id owner( faction );
-    if( !type.is_valid() || !owner.is_valid() || state.zones.size() >= 128 ||
+    ccb::sim::WorldRuntime *const world = state.data->m.world();
+    const bool valid_fac = world != nullptr && world->factions() != nullptr ?
+                           world->factions()->is_valid( owner ) :
+                           npc_factions::is_valid( owner );
+    if( !type.is_valid() || !valid_fac || state.zones.size() >= 128 ||
         name.size() > 4096 || name.find( '\0' ) != std::string::npos ||
         filter.size() > 4096 || filter.find( '\0' ) != std::string::npos ) {
         throw std::invalid_argument( "Lua mapgen queue_zone has invalid type, faction, text or count" );

@@ -30,7 +30,6 @@
 #include "enums.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "init.h"
 #include "item.h"
 #include "item_factory.h"
@@ -221,7 +220,7 @@ static std::string cached_item_info( const itype_id &item_type, const time_point
         return item_info_cache.at( item_type );
     }
     const item result( item_type );
-    item_info_cache[item_type] = ccb::domains::items::info( result,  true );
+    item_info_cache[item_type] = ccb::domains::items::info( result, true, nullptr );
     return item_info_cache.at( item_type );
 }
 

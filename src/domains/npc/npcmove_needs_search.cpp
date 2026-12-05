@@ -256,9 +256,9 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
     } else {
         const int wanted_charges = std::max( 1, ( to_milliliter( intake ) + 249 ) / 250 );
         int withdrawn = 0;
-        const item shared = finite_water::finite_liquid_from( here.get_abs( water_pos ) );
+        const item shared = finite_water::finite_liquid_from( here, here.get_abs( water_pos ) );
         if( !shared.is_null() ) {
-            withdrawn = finite_water::withdraw_finite_liquid( here.get_abs( water_pos ),
+            withdrawn = finite_water::withdraw_finite_liquid( here, here.get_abs( water_pos ),
                 wanted_charges );
         } else if( t.liquid_source_count != std::make_pair( 0, 0 ) ) {
             int remaining = wanted_charges;

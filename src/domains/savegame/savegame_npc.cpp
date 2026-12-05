@@ -70,6 +70,7 @@
 #include "requirements.h"
 #include "rng.h"
 #include "scenario.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
@@ -218,7 +219,10 @@ void load_npc_mission_and_attitude( npc &who, const JsonObject &data,
 
     faction_id facID;
     if( data.read( "my_fac", facID ) ) {
-        if( facID.is_valid() ) {
+        const bool valid_fac = who.world() != nullptr && who.world()->factions() != nullptr ?
+                               who.world()->factions()->is_valid( facID ) :
+                               npc_factions::is_valid( facID );
+        if( valid_fac ) {
             who.identity().fac_id = facID;
         } else {
             who.identity().fac_id = faction_id::NULL_ID();

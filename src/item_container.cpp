@@ -34,7 +34,6 @@
 #include "enums.h"
 #include "flag.h"
 #include "flat_set.h"
-#include "game.h"
 #include "gun_mode.h"
 #include "item.h"
 #include "item_category.h"
@@ -704,6 +703,9 @@ bool ccb::domains::items::spill_contents( item &item_self,  Character &c )
 
     ccb::sim::WorldRuntime *const wr = c.world();
     if( wr == nullptr || wr->primary_avatar() == nullptr || &c != &wr->u() ) {
+        if( wr != nullptr && wr->active_map_context() != nullptr ) {
+            return ccb::domains::items::spill_contents( item_self, &wr->current_map(), c.pos_bub() );
+        }
         return ccb::domains::items::spill_contents( item_self,  c.pos_bub() );
     }
 

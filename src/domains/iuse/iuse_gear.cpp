@@ -145,7 +145,6 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -415,14 +414,16 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
 
     if( !p ) {
         // Active but not in use. Deactivate
-        sounds::sound( pos, 2, sounds::sound_t::combat, "Click.", true, "tools", "handcuffs" );
+        sounds::sound( it != nullptr ? it->runtime_state().world : nullptr, pos, 2,
+                       sounds::sound_t::combat, "Click.", true, "tools", "handcuffs" );
         it->unset_flag( flag_NO_UNWIELD );
         it->active = false;
         return 0;
     }
 
     if( it->charges == 0 ) {
-        sounds::sound( pos, 2, sounds::sound_t::combat, "Click.", true, "tools", "handcuffs" );
+        sounds::sound( p->world(), pos, 2, sounds::sound_t::combat, "Click.", true, "tools",
+                       "handcuffs" );
         it->unset_flag( flag_NO_UNWIELD );
         it->active = false;
 
@@ -449,14 +450,14 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
     }
 
     if( calendar::once_every( p != nullptr ? p->world() : nullptr, 1_minutes ) ) {
-        sounds::sound( pos, 10, sounds::sound_t::alarm, _( "a police siren, whoop WHOOP" ), true,
-                       "environment", "police_siren" );
+        sounds::sound( p->world(), pos, 10, sounds::sound_t::alarm, _( "a police siren, whoop WHOOP" ),
+                       true, "environment", "police_siren" );
     }
 
     const point_bub_ms p2( it->get_var( "HANDCUFFS_X", 0 ), it->get_var( "HANDCUFFS_Y", 0 ) );
 
-    if( ( it->ammo_remaining( ) > it->type->maximum_charges() - 1000 ) && ( p2.x() != pos.x() ||
-            p2.y() != pos.y() ) ) {
+    if( ( it->ammo_remaining( target_map( p ), p ) > it->type->maximum_charges() - 1000 ) &&
+        ( p2.x() != pos.x() || p2.y() != pos.y() ) ) {
 
         if( p->is_elec_immune() ) {
             if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  10 ) ) {
@@ -543,7 +544,8 @@ std::optional<int> iuse::foodperson_voice( Character *p, item *, const tripoint_
     if( calendar::once_every( p != nullptr ? p->world() : nullptr, 1_minutes ) ) {
         const SpeechBubble &speech = get_speech( "foodperson_mask",
                                      ( p != nullptr ? p->world() : nullptr ) );
-        sounds::sound( pos, speech.volume, sounds::sound_t::alarm, speech.text.translated(), true, "speech",
+        sounds::sound( p != nullptr ? p->world() : nullptr, pos, speech.volume,
+                       sounds::sound_t::alarm, speech.text.translated(), true, "speech",
                        "foodperson_mask" );
     }
     return 0;

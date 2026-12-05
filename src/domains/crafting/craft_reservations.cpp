@@ -51,7 +51,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -562,13 +561,16 @@ void craft_actualize_alarm( ccb::sim::WorldRuntime *rt, item &craft, time_point 
         Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
         const tripoint_bub_ms sound_pos = owner ? owner->pos_bub() :
                                           ( rt->active_map_context() != nullptr ? loc.pos_bub( rt->current_map() ) : u.pos_bub() );
-        sounds::sound( sound_pos, 16, sounds::sound_t::alarm,
+        sounds::sound( rt, sound_pos, 16, sounds::sound_t::alarm,
                        _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
-        cata_mp::notify_craft_owner( ccb::domains::items::get_crafter_id( craft ), alarm_msg, true );
+        if( rt->multiplayer_session() != nullptr ) {
+            cata_mp::notify_craft_owner( *rt->multiplayer_session(),
+                                         ccb::domains::items::get_crafter_id( craft ), alarm_msg, true );
+        }
         rt->item_wakeups()->rebuild_for_item( loc );
         return;
     }
-    sounds::sound( u.pos_bub(), 16, sounds::sound_t::alarm,
+    sounds::sound( u.world(), u.pos_bub(), 16, sounds::sound_t::alarm,
                    _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
     if( !u.mind().activity.id().is_null() ) {
         ccb::domains::game::cancel_activity_or_ignore_query( *rt, distraction_type::noise, alarm_msg );

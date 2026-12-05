@@ -25,7 +25,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -445,9 +444,8 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
             if( who.world() != nullptr && who.world()->events() != nullptr ) {
                 who.world()->events()->send<event_type::triggers_alarm>( who.getID() );
             }
-            sounds::sound( who.pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::music, _( "an alarm sound!" ),
-                           true,
-                           "environment", "alarm" );
+            sounds::sound( who.world(), who.pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::music,
+                           _( "an alarm sound!" ), true, "environment", "alarm" );
             break;
         case hack_result::NOTHING:
             who.add_msg_if_player( _( "You fail the hack, but no alarms are triggered." ) );
@@ -466,7 +464,7 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
                             here, examp, uistate.ags_pay_gas_selected_pump );
                 if( pGasPump && iexamine::toPumpFuel( here, pTank, *pGasPump, tankUnits ) ) {
                     who.add_msg_if_player( _( "You hack the terminal and route all available fuel to your pump!" ) );
-                    sounds::sound( examp, 6, sounds::sound_t::activity,
+                    sounds::sound( who.world(), examp, 6, sounds::sound_t::activity,
                                    _( "Glug Glug Glug Glug Glug Glug Glug Glug Glug" ), true, "tool", "gaspump" );
                 } else {
                     who.add_msg_if_player( _( "Nothing happens." ) );

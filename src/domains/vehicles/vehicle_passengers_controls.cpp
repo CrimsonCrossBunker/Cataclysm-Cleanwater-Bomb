@@ -64,7 +64,6 @@
 #include "faction.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"

@@ -21,7 +21,6 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "harvest.h"
@@ -161,10 +160,10 @@ bool insert_item_activity_actor::prepare_owned_turn( Character &who )
     return !items.empty() && valid_insert_item( who, holster, items.front().first );
 }
 
-void insert_item_activity_actor::do_turn( player_activity &, Character & )
+void insert_item_activity_actor::do_turn( player_activity &, Character &who )
 {
-    if( view_only ) {
-        cata_mp::client_step_inventory_activity();
+    if( view_only && who.world() != nullptr ) {
+        cata_mp::client_step_inventory_activity( *who.world() );
     }
 }
 
@@ -442,7 +441,9 @@ void insert_item_activity_actor::finish( player_activity &act, Character &who )
 void insert_item_activity_actor::canceled( player_activity &/*act*/, Character &who )
 {
     if( view_only ) {
-        cata_mp::client_cancel_inventory_activity();
+        if( who.world() != nullptr ) {
+            cata_mp::client_cancel_inventory_activity( *who.world() );
+        }
         return;
     }
     if( server_owned ) {

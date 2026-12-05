@@ -71,10 +71,10 @@ class content_transaction
 
         bool validate( const runtime &owner_runtime, bool check_engine_state,
                        std::string &error ) const;
-        bool apply( std::string &error );
+        bool apply( std::string &error, ccb::sim::WorldRuntime *world = nullptr );
         bool validate_finalized( std::string &error ) const;
         void rollback();
-        void commit();
+        void commit( ccb::sim::WorldRuntime *world = nullptr );
         /** Retire Lua definition handles without reapplying unchanged content. */
         void seal();
         void discard();
@@ -184,11 +184,13 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
                        bool check_engine_state,
                        std::string &error );
 bool apply_runtime_content( const std::shared_ptr<runtime> &value,
-                            std::string &error );
+                            std::string &error,
+                            ccb::sim::WorldRuntime *world = nullptr );
 bool validate_finalized_runtime_content( const std::shared_ptr<runtime> &value,
         std::string &error );
 void rollback_runtime_content( const std::shared_ptr<runtime> &value );
-void commit_runtime( const std::shared_ptr<runtime> &value );
+void commit_runtime( const std::shared_ptr<runtime> &value,
+                     ccb::sim::WorldRuntime *world = nullptr );
 void seal_runtime_content( const std::shared_ptr<runtime> &value );
 void discard_runtime( const std::shared_ptr<runtime> &value );
 std::string runtime_fingerprint( const std::shared_ptr<runtime> &value );
@@ -243,7 +245,7 @@ std::optional<int> invoke_use_handler( std::string_view mod_id,
 void runtime_world_load_started();
 void runtime_world_ready( bool new_game, ccb::sim::WorldRuntime *world,
                           const std::function<void()> &finish_native_load = {} );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load = {} );
 void runtime_before_save();
 bool runtime_save( ccb::sim::WorldRuntime *world, std::string &error );

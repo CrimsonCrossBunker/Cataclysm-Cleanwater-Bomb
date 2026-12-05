@@ -49,7 +49,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -127,10 +126,10 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
     return char_self.world()->creatures()->get_characters_if( [&char_self, &here]( const Character & guy ) {
         // NPCs can help craft if awake, taking orders, within pickup range and have clear path
 #ifdef MP_ENABLED
-        const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
+        const bool is_mp_partner = cata_mp::is_partner_npc( *char_self.world(), guy.getID() );
         return char_self.getID() != guy.getID()
                && !( guy.world() != nullptr && &guy == &guy.world()->player() )
-               && ( is_mp_partner ? cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) :
+               && ( is_mp_partner ? cata_mp::is_partner_helping( *char_self.world(), guy.getID(), char_self.getID() ) :
                     !( guy.world() != nullptr && guy.world()->controls() != nullptr ?
                        guy.world()->controls()->controlled( guy ) : guy.has_native_player_control() ) )
                && !guy.in_sleep_state()
@@ -158,9 +157,9 @@ std::vector < Character * > ccb::domains::character::get_crafting_group( const C
     const map &here = char_self.world()->current_map();
     return char_self.world()->creatures()->get_characters_if( [&char_self, &here]( const Character & guy ) {
 #ifdef MP_ENABLED
-        const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
+        const bool is_mp_partner = cata_mp::is_partner_npc( *char_self.world(), guy.getID() );
         return guy.is_ally( char_self )
-               && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) )
+               && ( !is_mp_partner || cata_mp::is_partner_helping( *char_self.world(), guy.getID(), char_self.getID() ) )
                && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
                && here.clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else

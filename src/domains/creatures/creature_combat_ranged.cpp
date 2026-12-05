@@ -8,7 +8,6 @@
 
 #include "ammo_effect.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -148,7 +147,7 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
             target.add_effect( effect_source( source ), effect_stunned, duration );
             target.add_effect( effect_source( source ), effect_sensor_stun, duration );
             ccb::sim::messages::push( target.world(), ( source != nullptr && source->world() != nullptr &&
-                                      source == source->world()->primary_avatar() ) ?
+                                      source == source->world()->primary_character() ) ?
                                       _( "You land a clean shot on the %1$s sensors, stunning it." ) :
                                       _( "The %1$s is stunned!" ),
                                       target.disp_name( true ) );
@@ -292,7 +291,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
             if( source != nullptr ) {
                 ccb::sim::messages::push( source->world(), m_bad,
                                           ( source->world() != nullptr &&
-                                            source == source->world()->primary_avatar() ) ?
+                                            source == source->world()->primary_character() ) ?
                                           _( "You miss!" ) : _( "The shot misses!" ) );
             }
         } else if( total_damage == 0 ) {
@@ -307,7 +306,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
                                           _( "The shot hits %1$s in %2$s but deals no damage." ),
                                           disp_name(), hit_selection.wp_hit );
             }
-        } else if( rt != nullptr && this == rt->primary_avatar() ) {
+        } else if( rt != nullptr && this == rt->primary_character() ) {
             //monster hits player ranged
             if( has_flag( json_flag_DISTRIBUTED_DAMAGE ) ) {
                 //~ Hit message. 2$d is damage value.
@@ -319,7 +318,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
                                    total_damage );
             }
         } else if( source != nullptr ) {
-            if( source->world() != nullptr && source == source->world()->primary_avatar() ) {
+            if( source->world() != nullptr && source == source->world()->primary_character() ) {
                 //player hits monster ranged
                 SCT.add( pos.xy().raw(),
                          direction_from( point::zero, point( pos.x() - source_pos.x(), pos.y() - source_pos.y() ) ),

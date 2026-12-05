@@ -15,7 +15,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "fault.h"
-#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "map_selector.h"

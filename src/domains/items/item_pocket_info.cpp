@@ -272,7 +272,8 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
                                iteminfo::no_newline,
                                viewer != nullptr
                                ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer )
-                               : ccb::domains::items::get_avg_coverage( ablative_armor ) );
+                               : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       ablative_armor.runtime_state().world ) );
             //~ (M)elee coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(M):" ), space ), "",
                                iteminfo::no_newline,
@@ -280,6 +281,7 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
                                ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer,
                                        item::cover_type::COVER_MELEE )
                                : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       ablative_armor.runtime_state().world,
                                        item::cover_type::COVER_MELEE ) );
             //~ (R)anged coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(R):" ), space ), "",
@@ -288,6 +290,7 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
                                ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer,
                                        item::cover_type::COVER_RANGED )
                                : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       ablative_armor.runtime_state().world,
                                        item::cover_type::COVER_RANGED ) );
             //~ (V)itals coverage
             info.emplace_back( arm_type_str, string_format( "%s%s%s", space, _( "(V):" ), space ), "",
@@ -296,6 +299,7 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
                                ? ccb::domains::items::get_avg_coverage( ablative_armor, *viewer,
                                        item::cover_type::COVER_VITALS )
                                : ccb::domains::items::get_avg_coverage( ablative_armor,
+                                       ablative_armor.runtime_state().world,
                                        item::cover_type::COVER_VITALS ) );
 
             info.back().bNewLine = true;

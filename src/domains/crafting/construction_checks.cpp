@@ -38,7 +38,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -105,12 +104,12 @@ bool construct::check_channel( const ccb::sim::WorldRuntime *const world, const 
     if( world == nullptr || !world->active_map_context() ) {
         return false;
     }
-    const map &here = world->current_map();
+    map &here = world->current_map();
     const tripoint_abs_ms abs_p = here.get_abs( p );
     // Treat this proposed tile as one more excavated section.  Existing dry
     // channels remain open parts of the route and will fill automatically if
     // this work connects them to a source.
-    const water_source_kind kind = finite_water::check_connection( abs_p, true );
+    const water_source_kind kind = finite_water::check_connection( here, abs_p, true );
     switch( kind ) {
         case water_source_kind::fresh_infinite:
         case water_source_kind::salt_infinite:
@@ -406,12 +405,12 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         if( here.has_furn( p ) ) {
             const furn_t &f = here.furn( p ).obj();
             if( f.deconstruct && !f.base_item.is_null() ) {
-                deconstruct_query( f.deconstruct->potential_deconstruct_items( f ) );
+                deconstruct_query( f.deconstruct->potential_deconstruct_items( f, &who ) );
             }
         } else {
             const ter_t &t = here.ter( p ).obj();
             if( t.deconstruct && !t.base_item.is_null() ) {
-                deconstruct_query( t.deconstruct->potential_deconstruct_items( t ) );
+                deconstruct_query( t.deconstruct->potential_deconstruct_items( t, &who ) );
             }
         }
         if( cancel_construction ) {
@@ -423,10 +422,10 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 
 void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
 {
-    sfx::play_activity_sound( "tool", "shovel", sfx::get_heard_volume( who.world(), p ) );
+    sfx::play_activity_sound( who.world(), "tool", "shovel", sfx::get_heard_volume( who.world(), p ) );
     if( calendar::once_every( who.world(), 1_minutes ) ) {
         //~ Sound of a shovel digging a pit at work!
-        sounds::sound( p, 10, sounds::sound_t::activity, _( "hsh!" ) );
+        sounds::sound( who.world(), p, 10, sounds::sound_t::activity, _( "hsh!" ) );
     }
     if( !ccb::domains::character::knows_trap( who, p ) && who.world() != nullptr &&
         who.world()->active_map_context() ) {

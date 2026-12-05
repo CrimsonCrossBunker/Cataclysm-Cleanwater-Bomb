@@ -91,7 +91,7 @@ struct dealt_projectile_attack {
 void apply_ammo_effects( const ccb::sim::WorldRuntime *world, Creature *source,
                          const tripoint_bub_ms &p, const std::set<ammo_effect_str_id> &effects,
                          int dealt_damage );
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/projectile_test.cpp (+ pending peer item_gun_ammo_reload.cpp, iuse_actor_misc.cpp)
+// WAVE2-CROSS-SHARD: pending item_gun_ammo_reload.cpp:598, iuse_actor_misc.cpp:478 (+ tests/projectile_test.cpp)
 void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                          const std::set<ammo_effect_str_id> &effects, int dealt_damage );
 int max_aoe_size( const std::set<ammo_effect_str_id> &tags );

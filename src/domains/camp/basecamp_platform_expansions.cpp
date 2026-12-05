@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "faction_camp.h"
-#include "game.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "recipe.h"

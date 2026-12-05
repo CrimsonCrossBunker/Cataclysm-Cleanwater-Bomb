@@ -93,14 +93,6 @@ void set_client_turn_activity( world_session &session, const std::string &activi
     session.client_turn.client_turn_activity = activity_id_str;
 }
 
-// WAVE2-CROSS-SHARD
-void set_client_turn_activity( const std::string &activity_id_str )
-{
-    if( g != nullptr ) {
-        set_client_turn_activity( g->multiplayer_session(), activity_id_str );
-    }
-}
-
 const std::string &get_client_turn_activity( const world_session &session )
 {
     return session.client_turn.client_turn_activity;
@@ -135,12 +127,6 @@ std::vector<player_light> player_lights( const ccb::sim::WorldRuntime &rt )
         }
     }
     return result;
-}
-
-// WAVE2-CROSS-SHARD
-std::vector<player_light> player_lights()
-{
-    return g != nullptr ? player_lights( g->runtime() ) : std::vector<player_light> {};
 }
 
 bool client_uses_firearm_intents( const ccb::sim::WorldRuntime &rt, const item &weapon )
@@ -462,7 +448,7 @@ void client_request_throw( ccb::sim::WorldRuntime &rt, const throw_intent &inten
     client_mark_action_sent( session );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_request_throw( const throw_intent &intent )
 {
     if( g != nullptr ) {
@@ -536,7 +522,7 @@ void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &ta
     client_mark_action_sent( session );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_request_melee( const tripoint_bub_ms &target, melee_action action,
                            const matec_id &technique )
 {
@@ -566,7 +552,7 @@ void client_request_pickup( ccb::sim::WorldRuntime &rt, const Pickup::selection 
     client_mark_action_sent( session );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void client_request_pickup( const Pickup::selection &selection )
 {
     if( g != nullptr ) {
@@ -729,14 +715,6 @@ void client_send_activity_start( world_session &session, const std::string &acti
                 + " moves=" + std::to_string( u.get_moves() ) );
     }
     client_send( session, json );
-}
-
-// WAVE2-CROSS-SHARD
-void client_send_activity_start( const std::string &activity_id_str )
-{
-    if( g != nullptr ) {
-        client_send_activity_start( g->multiplayer_session(), activity_id_str );
-    }
 }
 
 void client_send_activity_end( world_session &session, const std::string &activity_id_str )

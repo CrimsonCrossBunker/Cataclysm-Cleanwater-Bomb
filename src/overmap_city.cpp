@@ -32,7 +32,6 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "regional_settings.h"
-#include "game.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
 #include "simple_pathfinding.h"

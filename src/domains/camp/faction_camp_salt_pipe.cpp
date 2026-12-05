@@ -199,12 +199,12 @@ bool basecamp::common_salt_water_pipe_construction(
                                                 mirror_horizontal, rotation );
 
         if( orthogonal ) {
-            apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
+            apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_swamp_N,
                                        pipe->segments[segment_number].point,
                                        miss_id.mapgen_args, mirror_horizontal,
                                        mirror_vertical, rotation, true );
         } else {
-            apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
+            apply_construction_marker( world(), update_mapgen_faction_expansion_salt_water_pipe_swamp_NE,
                                        pipe->segments[segment_number].point,
                                        miss_id.mapgen_args, mirror_horizontal,
                                        mirror_vertical, rotation, true );
@@ -240,30 +240,34 @@ bool basecamp::common_salt_water_pipe_construction(
                                                 mirror_vertical, mirror_horizontal, rotation );
 
         if( orthogonal ) {
-            apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_N,
-                                       pipe->segments[segment_number].point,
-                                       miss_id.mapgen_args, mirror_horizontal,
-                                       mirror_vertical, rotation, true );
+            apply_construction_marker(
+                world(), update_mapgen_faction_expansion_salt_water_pipe_N,
+                pipe->segments[segment_number].point,
+                miss_id.mapgen_args, mirror_horizontal,
+                mirror_vertical, rotation, true );
         } else {
-            apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_NE,
-                                       pipe->segments[segment_number].point,
-                                       miss_id.mapgen_args, mirror_horizontal,
-                                       mirror_vertical, rotation, true );
+            apply_construction_marker(
+                world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
+                pipe->segments[segment_number].point,
+                miss_id.mapgen_args, mirror_horizontal,
+                mirror_vertical, rotation, true );
         }
 
         salt_water_pipe_orientation_adjustment( next_construction_direction, orthogonal, mirror_vertical,
                                                 mirror_horizontal, rotation );
 
         if( orthogonal ) {
-            apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_N,
-                                       pipe->segments[segment_number].point,
-                                       miss_id.mapgen_args, mirror_horizontal,
-                                       mirror_vertical, rotation, true );
+            apply_construction_marker(
+                world(), update_mapgen_faction_expansion_salt_water_pipe_N,
+                pipe->segments[segment_number].point,
+                miss_id.mapgen_args, mirror_horizontal,
+                mirror_vertical, rotation, true );
         } else {
-            apply_construction_marker( update_mapgen_faction_expansion_salt_water_pipe_NE,
-                                       pipe->segments[segment_number].point,
-                                       miss_id.mapgen_args, mirror_horizontal,
-                                       mirror_vertical, rotation, true );
+            apply_construction_marker(
+                world(), update_mapgen_faction_expansion_salt_water_pipe_NE,
+                pipe->segments[segment_number].point,
+                miss_id.mapgen_args, mirror_horizontal,
+                mirror_vertical, rotation, true );
         }
     }
 

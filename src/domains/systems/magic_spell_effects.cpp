@@ -56,7 +56,6 @@
 #include "messages.h"
 #include "output.h"
 #include "mongroup.h"
-#include "monster.h"
 #include "mtype.h"
 #include "mutation.h"
 #include "npc_attack.h"
@@ -137,7 +136,7 @@ float spell::spell_fail( const Character &guy ) const
     // effective skill of 0 or less is 100% failure
     // effective skill of 8 (8 int, 0 spellcraft, 0 spell level, spell difficulty 0) is ~50% failure
     // effective skill of 30 is 0% failure
-    const float effective_skill = 2 * ( get_effective_level() - get_difficulty(
+    const float effective_skill = 2 * ( get_effective_level( guy.world() ) - get_difficulty(
                                             guy ) ) + guy.get_int() +
                                   guy.get_skill_level( skill() );
 
@@ -146,7 +145,7 @@ float spell::spell_fail( const Character &guy ) const
     // Int 8, Metaphysics 2, level 1, difficulty 1 is effective level 26.5
     // Int 10, Metaphysics 5, level 4, difficulty 5 is effective level 27
     // Int 12, Metaphysics 8, level 7, difficulty 10 is effective level 33.5
-    const float two_thirds_power_level = static_cast<float>( get_effective_level() ) /
+    const float two_thirds_power_level = static_cast<float>( get_effective_level( guy.world() ) ) /
                                          static_cast<float>
                                          ( 1.5 );
     float psi_effective_skill = 0;
@@ -269,15 +268,15 @@ int spell::xp() const
 
 void spell::gain_exp( const Character &guy, int nxp )
 {
-    int oldLevel = get_level();
+    int oldLevel = get_level( guy.world() );
     experience += nxp;
     const bool controlled = guy.world() != nullptr && guy.world()->controls() != nullptr ?
                             guy.world()->controls()->controlled( guy ) :
                             guy.has_native_player_control();
-    if( controlled && oldLevel != get_level() &&
+    if( controlled && oldLevel != get_level( guy.world() ) &&
         guy.world() != nullptr && guy.world()->events() != nullptr ) {
-        guy.world()->events()->send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
-                spell_class() );
+        guy.world()->events()->send<event_type::player_levels_spell>( guy.getID(), id(),
+                get_level( guy.world() ), spell_class() );
     }
 }
 
@@ -534,16 +533,16 @@ bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) 
                            is_valid_target( spell_target::ally ) &&
                            p != caster.pos_bub() );
         valid = valid || ( is_valid_target( spell_target::self ) && p == caster.pos_bub() );
-        const monster *const mon = dynamic_cast<const monster *>( cr );
+        const std::optional<mtype_id> mon_type = cr->monster_type_id();
         if( !type->targeted_monster_ids.empty() ) {
-            valid = valid && mon != nullptr &&
-                    type->targeted_monster_ids.find( mon->type->id ) != type->targeted_monster_ids.end();
+            valid = valid && mon_type.has_value() &&
+                    type->targeted_monster_ids.find( *mon_type ) != type->targeted_monster_ids.end();
         }
         if( !type->targeted_species_ids.empty() ) {
             bool species_match = false;
-            if( mon != nullptr ) {
+            if( mon_type.has_value() ) {
                 for( const species_id &spid : type->targeted_species_ids ) {
-                    if( mon->type->in_species( spid ) ) {
+                    if( cr->in_species( spid ) ) {
                         species_match = true;
                         break;
                     }
@@ -551,9 +550,9 @@ bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) 
             }
             valid = valid && species_match;
         }
-        if( !type->ignored_species_ids.empty() && mon != nullptr ) {
+        if( !type->ignored_species_ids.empty() && mon_type.has_value() ) {
             for( const species_id &spid : type->ignored_species_ids ) {
-                if( mon->type->in_species( spid ) ) {
+                if( cr->in_species( spid ) ) {
                     valid = false;
                     break;
                 }

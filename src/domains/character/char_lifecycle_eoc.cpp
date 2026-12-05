@@ -151,7 +151,6 @@
 
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const character_modifier_id character_modifier_swim_mod( "swim_mod" );
 static const efftype_id effect_depressants( "depressants" );
 static const efftype_id effect_downed( "downed" );

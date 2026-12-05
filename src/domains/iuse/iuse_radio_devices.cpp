@@ -144,7 +144,6 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -467,19 +466,20 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         message = string_format( _( "radio: %s" ), segments[index] );
     }
 
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
-        ccb::sim::messages::push( ( p != nullptr ? p->world() : nullptr ),  m_bad,
-                                  _( "Your %s goes silent for a moment." ), it->tname() );
+    const ccb::sim::WorldRuntime *const world =
+        p != nullptr ? p->world() : ( it != nullptr ? it->runtime_state().world : nullptr );
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
+        ccb::sim::messages::push( world, m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
 
-    sounds::ambient_sound( pos, 6, sounds::sound_t::electronic_speech, message );
+    sounds::ambient_sound( world, pos, 6, sounds::sound_t::electronic_speech, message );
     if( !sfx::is_channel_playing( sfx::channel::radio ) ) {
-        if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  10 ) ) {
-            sfx::play_ambient_variant_sound( "radio", "static", 100, sfx::channel::radio, 300, -1, 0 );
-        } else if( ccb::sim::random::chance( ( p != nullptr ? p->world() : nullptr ),  10 ) ) {
-            sfx::play_ambient_variant_sound( "radio", "inaudible_chatter", 100, sfx::channel::radio, 300, -1,
-                                             0 );
+        if( ccb::sim::random::chance( world, 10 ) ) {
+            sfx::play_ambient_variant_sound( world, "radio", "static", 100, sfx::channel::radio, 300, -1, 0 );
+        } else if( ccb::sim::random::chance( world, 10 ) ) {
+            sfx::play_ambient_variant_sound( world, "radio", "inaudible_chatter", 100, sfx::channel::radio, 300,
+                                             -1, 0 );
         }
     }
     return 0;
@@ -563,13 +563,14 @@ std::optional<int> iuse::radio_on( Character *const p, item *it, const tripoint_
 std::optional<int> iuse::noise_emitter_on( Character *const p, item *it,
         const tripoint_bub_ms &pos )
 {
-    if( !ccb::domains::items::activation_success( *( it ), ( p != nullptr ? p->world() : nullptr ) ) ) {
-        ccb::sim::messages::push( p != nullptr ? p->world() : nullptr, m_bad,
-                                  _( "Your %s goes silent for a moment." ), it->tname() );
+    const ccb::sim::WorldRuntime *const world =
+        p != nullptr ? p->world() : ( it != nullptr ? it->runtime_state().world : nullptr );
+    if( !ccb::domains::items::activation_success( *( it ), world ) ) {
+        ccb::sim::messages::push( world, m_bad, _( "Your %s goes silent for a moment." ), it->tname() );
         return std::nullopt;
     }
 
-    sounds::sound( pos, 30, sounds::sound_t::alarm, _( "KXSHHHHRRCRKLKKK!" ), true, "tool",
+    sounds::sound( world, pos, 30, sounds::sound_t::alarm, _( "KXSHHHHRRCRKLKKK!" ), true, "tool",
                    "noise_emitter" );
     return 0;
 }
@@ -600,8 +601,8 @@ std::optional<int> iuse::emf_passive_on( Character *const p, item *it, const tri
     map &here = world->current_map();
     // can't get a reading during a portal storm
     if( world->weather()->weather_id == weather_portal_storm ) {
-        sounds::sound( pos, 6, sounds::sound_t::alarm, _( "BEEEEE-CHHHHHHH-eeEEEEEEE-CHHHHHHHHHHHH" ), true,
-                       "tool", "emf_detector" );
+        sounds::sound( world, pos, 6, sounds::sound_t::alarm,
+                       _( "BEEEEE-CHHHHHHH-eeEEEEEEE-CHHHHHHHHHHHH" ), true, "tool", "emf_detector" );
         // skip continuing to check for locations
         return 0;
     }
@@ -626,13 +627,13 @@ std::optional<int> iuse::emf_passive_on( Character *const p, item *it, const tri
         if( found ) {
             distance = rl_dist( pos, loc );
             if( distance <= 3 ) {
-                sounds::sound( pos, 4, sounds::sound_t::alarm, _( "BEEEEEEP BEEEEEEP" ), true, "tool",
+                sounds::sound( world, pos, 4, sounds::sound_t::alarm, _( "BEEEEEEP BEEEEEEP" ), true, "tool",
                                "emf_detector" );
             } else if( distance <= 7 ) {
-                sounds::sound( pos, 3, sounds::sound_t::alarm, _( "BEEP BEEP" ), true, "tool",
+                sounds::sound( world, pos, 3, sounds::sound_t::alarm, _( "BEEP BEEP" ), true, "tool",
                                "emf_detector" );
             } else if( distance <= 10 ) {
-                sounds::sound( pos, 2, sounds::sound_t::alarm, _( "beep… beep" ), true, "tool",
+                sounds::sound( world, pos, 2, sounds::sound_t::alarm, _( "beep… beep" ), true, "tool",
                                "emf_detector" );
             }
             // skip continuing to check for locations

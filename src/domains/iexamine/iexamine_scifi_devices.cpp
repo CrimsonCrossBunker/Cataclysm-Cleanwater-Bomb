@@ -135,7 +135,6 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const itype_id itype_iso_material_disc_ammo( "iso_material_disc_ammo" );

@@ -4,11 +4,9 @@
 #include <iterator>
 #include <utility>
 
-#include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "color.h"
-#include "game.h"
 #include "item.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"

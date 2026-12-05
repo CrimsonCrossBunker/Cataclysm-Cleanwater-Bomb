@@ -25,7 +25,6 @@
 #include "mp_world_state.h"
 #include "sim/world/simulation_region.h"
 
-class game;
 class map;
 class scent_map;
 
@@ -34,7 +33,7 @@ namespace cata_mp
 // Resident views share MAPBUFFER and the world's entity registries. This
 // record owns only the local map window and its scent state.
 struct resident_region {
-    resident_region( const game &owner, const player_id &player );
+    resident_region( ccb::sim::WorldRuntime &world, const player_id &player );
     ~resident_region();
 
     player_id player;
@@ -123,7 +122,7 @@ struct world_session {
         remote_player_session *find_remote( character_id actor ) const;
         bool accepts_remote_event( const peer_admission &admission ) const;
 
-        resident_region &load_region( const game &owner, map &primary, const player_id &player,
+        resident_region &load_region( ccb::sim::WorldRuntime &world, map &primary, const player_id &player,
                                       const tripoint_abs_sm &center );
         resident_region *find_region( const player_id &player ) const;
         void recenter_region( map &primary, resident_region &region, const tripoint_abs_sm &center );

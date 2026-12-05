@@ -41,7 +41,6 @@
 #include "creature_tracker.h"
 #include "creature.h"
 #include "flag.h"
-#include "game.h"
 #include "input_enums.h"
 #include "item_source.h"
 #include "itype.h"

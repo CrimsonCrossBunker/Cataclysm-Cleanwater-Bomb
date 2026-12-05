@@ -10,7 +10,6 @@
 #include "craft_reservation.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "json.h"
 #include "line.h"
 #include "map.h"
@@ -591,7 +590,7 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
     //Did any engines start?
     veh->engine_on = started;
     //init working engine noise
-    sfx::do_vehicle_engine_sfx();
+    sfx::do_vehicle_engine_sfx( who.world() );
 
     const std::string veh_name = veh->name;
     if( attempted == 0 ) {

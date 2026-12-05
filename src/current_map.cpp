@@ -3,7 +3,6 @@
 
 #include "current_map.h"
 #include "domains/game/sim_world.h"
-#include "game.h"
 #include "map.h"
 #include "sim/world/world_runtime.h"
 

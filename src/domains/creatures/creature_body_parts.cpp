@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "anatomy.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "character.h"
 #include "debug.h"
@@ -235,7 +234,7 @@ void Creature::set_part_hp_cur( const bodypart_id &id, int set )
 {
     const ccb::sim::WorldRuntime *const rt = world();
     const bool track_break = rt != nullptr && ( rt->controls() != nullptr ?
-                             rt->controls()->controlled( *this ) : this == rt->primary_avatar() );
+                             rt->controls()->controlled( *this ) : this == rt->primary_character() );
     const bool was_broken = track_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::set_hp_cur, set );
     if( !was_broken && track_break && is_limb_broken( id ) && rt->events() != nullptr ) {
@@ -299,7 +298,7 @@ void Creature::mod_part_hp_cur( const bodypart_id &id, int mod )
 {
     const ccb::sim::WorldRuntime *const rt = world();
     const bool track_break = rt != nullptr && ( rt->controls() != nullptr ?
-                             rt->controls()->controlled( *this ) : this == rt->primary_avatar() );
+                             rt->controls()->controlled( *this ) : this == rt->primary_character() );
     const bool was_broken = track_break && is_limb_broken( id );
     set_part_helper( *this, id, &bodypart::mod_hp_cur, mod );
     if( !was_broken && track_break && is_limb_broken( id ) && rt->events() != nullptr ) {

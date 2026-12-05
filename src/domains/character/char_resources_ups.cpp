@@ -50,7 +50,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -81,7 +80,6 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -350,13 +348,13 @@ Character::moncam_cache_t ccb::domains::character::get_active_moncams( const Cha
 {
     Character::moncam_cache_t ret;
     if( char_self.world() == nullptr || char_self.world()->creatures() == nullptr ||
-        char_self.world()->primary_avatar() == nullptr ) {
+        char_self.world()->primary_character() == nullptr ) {
         return ret;
     }
     for( monster const &mon : char_self.world()->creatures()->all_monsters() ) {
         for( const std::pair < const mtype_id, int > &moncam : ccb::domains::character::get_moncams( char_self ) ) {
             if( mon.type->id == moncam.first && mon.friendly != 0 &&
-                rl_dist( char_self.world()->primary_avatar()->pos_abs(), mon.pos_abs() ) < moncam.second ) {
+                rl_dist( char_self.world()->primary_character()->pos_abs(), mon.pos_abs() ) < moncam.second ) {
                 ret.insert( { &mon, mon.pos_abs() } );
             }
         }

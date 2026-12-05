@@ -138,7 +138,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 #include "character.h"

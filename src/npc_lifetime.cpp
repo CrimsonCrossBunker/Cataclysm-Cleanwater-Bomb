@@ -150,7 +150,7 @@ void npc_lifetime_registry::reset()
 
 npc_lifetime_registry *current_npc_lifetimes()
 {
-    // WAVE2-CROSS-SHARD
+    // WAVE2-CROSS-SHARD: pending handle_identity.cpp, lua_platform_handle.cpp, activate/retire_npc_lifetime
     return g ? &g->npc_lifetimes() : nullptr;
 }
 

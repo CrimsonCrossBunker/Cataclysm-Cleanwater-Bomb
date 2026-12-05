@@ -69,7 +69,8 @@ class global_variables
         void serialize( JsonOut &jsout ) const;
 
         std::map<std::string, std::string> migrations; // NOLINT(cata-serialize)
-        static void load_migrations( const JsonObject &jo, std::string_view src );
+        static void load_migrations( ccb::sim::WorldRuntime *world,
+                                     const JsonObject &jo, std::string_view src );
 
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );

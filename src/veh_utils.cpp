@@ -13,15 +13,15 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "character.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "enums.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/vehicles/vehicle_remove_part_handler.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
 #include "game_constants.h"
 #include "itype.h"
 #include "item.h"
@@ -169,7 +169,8 @@ bool repair_part( map &here, vehicle &veh, vehicle_part &pt, Character &who )
         const units::angle direction = pt.direction;
         const std::string variant = pt.variant;
         here.spawn_items( who.pos_bub( here ), pt.pieces_for_broken_part( calendar::now( here.world() ) ) );
-        ccb::domains::vehicles::topology::remove_part( veh,  pt );
+        DefaultRemovePartHandler handler( here );
+        ccb::domains::vehicles::topology::remove_part( veh,  pt, handler );
         const int partnum = ccb::domains::vehicles::topology::install_part( veh,  here, mount, vpid, std::move( base ) );
         if( partnum >= 0 ) {
             vehicle_part &vp = veh.part( partnum );
@@ -419,10 +420,8 @@ bool veh_menu::query()
         return false;
     }
     const veh_menu_item &chosen = items[static_cast<size_t>( res.selected_index )];
-    ccb::sim::WorldRuntime *const wr = veh.world() != nullptr ? veh.world() :
-                                       // WAVE2-CROSS-SHARD
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    if( chosen._check_theft &&
+    ccb::sim::WorldRuntime *const wr = veh.world();
+    if( chosen._check_theft && wr != nullptr && wr->primary_character() != nullptr &&
         !veh.handle_potential_theft( wr->player() ) ) {
         return false;
     }

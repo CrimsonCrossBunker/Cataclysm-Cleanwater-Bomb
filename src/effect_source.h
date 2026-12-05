@@ -42,7 +42,7 @@ class effect_source
         // Currently only supports resolving player and NPC characters
         // TODO: figure out if monsters should be resolve-able
         Creature *resolve_creature( const ccb::sim::WorldRuntime *world ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{effect_test,vehicle_collision_source_test}.cpp (+ pending peer martialarts.cpp)
+        // WAVE2-CROSS-SHARD: pending field.cpp:86, martialarts.cpp:1187 (+ tests/{effect_test,vehicle_collision_source_test}.cpp)
         Creature *resolve_creature() const;
 
         void serialize( JsonOut & ) const;

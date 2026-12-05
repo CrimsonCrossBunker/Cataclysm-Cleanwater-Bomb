@@ -26,7 +26,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -234,8 +233,8 @@ int ccb::internal::bionics_split::bionic_manip_cos(
     const Character &char_self, float adjusted_skill, int bionic_difficulty )
 {
     const Character *const player_character =
-        ( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr ) ?
-        static_cast<const Character *>( char_self.world()->primary_avatar() ) : &char_self;
+        ( char_self.world() != nullptr && char_self.world()->primary_character() != nullptr ) ?
+        char_self.world()->primary_character() : &char_self;
     if( player_character->has_trait( trait_DEBUG_BIONICS ) ||
         player_character->has_flag( json_flag_MANUAL_CBM_INSTALLATION ) ) {
         return 100;
@@ -387,8 +386,8 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
     }
 
     const Character &player_character =
-        ( char_self.world() != nullptr && char_self.world()->primary_avatar() != nullptr ) ?
-        static_cast<const Character &>( *char_self.world()->primary_avatar() ) : char_self;
+        ( char_self.world() != nullptr && char_self.world()->primary_character() != nullptr ) ?
+        *char_self.world()->primary_character() : char_self;
     if( chance_of_success >= 100 ) {
         if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
                 player_character, "bionics::install_confirm",

@@ -6,7 +6,6 @@
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
-#include "game.h"
 #include "item.h"
 #include "item_healing.h"
 #include "item_pocket.h"
@@ -232,7 +231,7 @@ bool select_client_ground_food( Character &who, map &here )
                           ccb::domains::character::will_eat( who,  item( food_type, calendar::now( who.world() ), 1 ),
                                   true ).success();
     if( accepted && actor && context ) {
-        cata_mp::client_start_consume_ground( target, preview );
+        cata_mp::client_start_consume_ground( *who.world(), target, preview );
     }
     return true;
 }
@@ -263,9 +262,11 @@ bool owned_consumption_allowed( Character &who, item_location source,
 void start_item_consumption( Character &who, const item_location &source, bool reprompt )
 {
     ccb::sim::WorldRuntime *const wr = who.world();
-    if( cata_mp::is_client_mode() && wr != nullptr && wr->primary_avatar() != nullptr &&
-        &who == &wr->u() ) {
-        if( !source || cata_mp::is_client_waiting_for_ack() || who.get_moves() <= 0 ) {
+    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() != nullptr && &who == &wr->u() ) {
+        if( !source || cata_mp::is_client_waiting_for_ack( *wr->multiplayer_session() ) ||
+            who.get_moves() <= 0 ) {
             return;
         }
         if( healing_action( source ) ) {
@@ -280,7 +281,8 @@ void start_item_consumption( Character &who, const item_location &source, bool r
         }
         if( ccb::domains::character::will_eat( who,  *source, true ).success() &&
             query_consumption_ownership( *source, who ) ) {
-            cata_mp::client_start_consume( source, true, !source->is_owned_by( who, true ), reprompt );
+            cata_mp::client_start_consume( *wr, source, true, !source->is_owned_by( who, true ),
+                                           reprompt );
         }
         return;
     }

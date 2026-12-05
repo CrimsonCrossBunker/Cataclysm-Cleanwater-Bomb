@@ -437,7 +437,7 @@ static bool draw_wide_avenue( mapgendata &dat )
 
 bool draw_mapped_road( mapgendata &dat )
 {
-    if( dat.zlevel() != 0 || !active() ) {
+    if( dat.zlevel() != 0 || !active( dat.m.world() ) ) {
         return false;
     }
     if( draw_wide_avenue( dat ) ) {

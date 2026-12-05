@@ -14,7 +14,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "map_scale_constants.h"

@@ -32,7 +32,7 @@ Character *character_action_guard::get() const
     }
     const ccb::sim::WorldRuntime *const wr = who->world();
     const npc_lifetime_registry *const owner =
-        ( wr != nullptr && wr->npc_lifetimes() != nullptr ) ? wr->npc_lifetimes() : current_npc_lifetimes();
+        wr != nullptr ? wr->npc_lifetimes() : nullptr;
     if( npc_owner && ( owner != npc_owner ||
                        npc_reference.resolve( *npc_owner ) != who ) ) {
         return nullptr;

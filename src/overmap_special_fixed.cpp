@@ -20,7 +20,6 @@
 #include "debug.h"
 #include "line.h"
 #include "map.h"
-#include "game.h"
 #include "mapgen_functions.h"
 #include "overmap.h"
 #include "overmap_connection.h"

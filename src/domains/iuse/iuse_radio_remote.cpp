@@ -145,7 +145,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -296,7 +295,8 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
         const tripoint_bub_ms point = location.pos_bub( here );
         item &it = *location;
         if( it.has_flag( flag_RADIO_ACTIVATION ) && it.has_flag( signal ) ) {
-            sounds::sound( p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true, "misc", "beep" );
+            sounds::sound( p.world(), p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true,
+                           "misc", "beep" );
             if( it.has_flag( flag_RADIO_INVOKE_PROC ) ) {
                 const auto methods = it.type->use_methods;
                 const auto transform = methods.find( "transform" );
@@ -318,7 +318,8 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
             } );
             if( inside ) {
                 item_location child( location, inside );
-                sounds::sound( p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true, "misc", "beep" );
+                sounds::sound( p.world(), p.pos_bub(), 6, sounds::sound_t::alarm, _( "beep" ), true,
+                               "misc", "beep" );
                 if( inside->has_flag( flag_RADIO_INVOKE_PROC ) ) {
                     inside->type->invoke( &p, *inside, &here, point );
                     if( !lifetime ) {
@@ -380,11 +381,6 @@ int iuse::query_radiocontrol( const Character *who, const item &controller )
     }
     return *ans->selected_index;
 
-}
-
-int iuse::query_radiocontrol( const item &controller ) // WAVE2-CROSS-SHARD
-{
-    return query_radiocontrol( g != nullptr ? &g->runtime().player() : nullptr, controller ); // WAVE2-CROSS-SHARD
 }
 
 std::optional<int> iuse::radiocontrol( Character *p, item *it, const tripoint_bub_ms & )

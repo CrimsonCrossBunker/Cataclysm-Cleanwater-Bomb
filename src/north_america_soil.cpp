@@ -121,7 +121,7 @@ int permafrost_coverage_at( point_abs_ms position )
 
 void place_native_soil( mapgendata &dat )
 {
-    if( ( dat.zlevel() != 0 && dat.zlevel() != -1 ) || !active() ) {
+    if( ( dat.zlevel() != 0 && dat.zlevel() != -1 ) || !active( dat.m.world() ) ) {
         return;
     }
     const point_abs_ms center = project_to<coords::ms>( dat.pos().xy() ) + point( SEEX, SEEY );

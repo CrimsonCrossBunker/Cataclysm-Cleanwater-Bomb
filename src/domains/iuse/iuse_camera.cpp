@@ -144,7 +144,6 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -389,7 +388,8 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
 
     std::string photo_text = _( "This is a photo of " );
     bool found_item_aim_point;
-    std::string furn_desc = colorized_feature_description_at( here, aim_point, found_item_aim_point, 0_ml );
+    std::string furn_desc = colorized_feature_description_at( here, viewer, aim_point,
+        found_item_aim_point, 0_ml );
     const item item = get_top_item_at_point( here, aim_point, 0_ml );
     const std::string trap_name = colorized_trap_name_at( here, viewer, aim_point );
     std::string ter_name = colorized_ter_name_flags_at( here, aim_point, {}, {} );
@@ -423,7 +423,7 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
         photo_text += veh_name + ".";
         map_deincrement_or_erase( obj_coll.vehicles, veh_name );
     } else if( found_furniture_aim_point || found_item_aim_point ) {
-        std::string item_name = colorized_item_name( item );
+        std::string item_name = colorized_item_name( item, &viewer );
         if( found_furniture_aim_point ) {
             furn_desc = trap_name + furn_desc + field_desc;
             photo.name = furn_desc;
@@ -439,7 +439,7 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
             photo_text += "\n\n" + colorize( furn_aim->name(), c_yellow ) + ":\n" + furn_aim->description;
         }
         if( found_item_aim_point ) {
-            photo_text += "\n\n" + item_name + ":\n" + colorized_item_description( item );
+            photo_text += "\n\n" + item_name + ":\n" + colorized_item_description( item, here.world() );
         }
     } else {
         ter_name = trap_name + ter_name + field_desc;
@@ -606,8 +606,8 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
     }
 
     p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
-    sounds::sound( p->pos_bub(), 8, sounds::sound_t::activity, _( "Click." ), true, "tool",
-                   "camera_shutter" );
+    sounds::sound( p->world(), p->pos_bub(), 8, sounds::sound_t::activity, _( "Click." ), true,
+                   "tool", "camera_shutter" );
 
     for( std::vector<tripoint_bub_ms>::iterator point_it = trajectory.begin();
          point_it != trajectory.end(); ++point_it ) {

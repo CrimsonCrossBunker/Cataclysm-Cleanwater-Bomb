@@ -12,7 +12,6 @@
 #include "calendar.h"
 #include "character.h"
 #include "coordinates.h"
-#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "map.h"

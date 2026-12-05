@@ -29,7 +29,6 @@
 #include "overmapbuffer.h"
 #include "point.h"
 #include "rng.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "domains/map/map_destruction_ops.h"

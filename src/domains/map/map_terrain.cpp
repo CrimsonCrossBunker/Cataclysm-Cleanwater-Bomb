@@ -2,7 +2,6 @@
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
-#include "game.h"
 #include "rng.h"
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );

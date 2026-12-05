@@ -269,7 +269,7 @@ WORLD *worldfactory::make_new_world( bool show_prompt, const std::string &world_
     }
 
     for( const mod_id &checked_mod : retworld->active_mod_order ) {
-        std::optional<mod_id> conflict = mod_manager::find_mod_conflict( checked_mod,
+        std::optional<mod_id> conflict = mod_manager::find_mod_conflict( *mman, checked_mod,
                                          retworld->active_mod_order );
         if( conflict ) {
             ccb::sim::prompts::notify_gameplay_popup(

@@ -396,8 +396,7 @@ tripoint_abs_ms select_remote_spawn_position( ccb::sim::WorldRuntime &rt, const 
         const tripoint_abs_ms saved_pos = remote.pos_abs();
         if( is_hosting( session ) && !primary.has_loaded_submap( remote.pos_abs_sm() ) ) {
             created_region = !session.find_region( player.id );
-            // WAVE2-WORLD-OPS
-            spawn_map = session.load_region( *rt.legacy_host_game(), primary, player.id,
+            spawn_map = session.load_region( rt, primary, player.id,
                                              remote.pos_abs_sm() ).terrain.get();
             const swap_map context( *spawn_map );
             ccb::domains::game::load_npcs( rt, spawn_map );

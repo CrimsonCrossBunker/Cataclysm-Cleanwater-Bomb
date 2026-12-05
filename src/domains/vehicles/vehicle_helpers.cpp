@@ -64,7 +64,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "hsv_color.h"
 #include "item_components.h"

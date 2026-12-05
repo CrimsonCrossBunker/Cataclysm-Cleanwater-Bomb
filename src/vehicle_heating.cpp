@@ -13,7 +13,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_unload.h"
 #include "itype.h"

@@ -9,7 +9,6 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 
 static const efftype_id effect_bouldering( "bouldering" );

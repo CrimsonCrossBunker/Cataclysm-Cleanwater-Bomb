@@ -503,6 +503,7 @@ sol::table forecast_weather(
                 at, seed );
         weather_type_id condition =
             generator.get_weather_conditions(
+                const_cast<ccb::sim::WorldRuntime *>( &rt ),
                 point );
         if( options.respect_override &&
             manager.weather_override !=

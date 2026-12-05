@@ -550,8 +550,9 @@ void content_transaction::impl::apply_shopkeeper_entries()
     }
 }
 
-void content_transaction::impl::apply_migration_entries()
+void content_transaction::impl::apply_migration_entries( ccb::sim::WorldRuntime *const world )
 {
+    applied_var_world_ = world;
     for( const migration_registration &entry : migrations ) {
         const detail::platform_migration_data &source = *entry.definition;
         migration_undo.push_back( source );
@@ -564,7 +565,7 @@ void content_transaction::impl::apply_migration_entries()
         } else if( source.kind == "vehicle_part" ) {
             detail::insert_platform_vpart_migration( source );
         } else if( source.kind == "var" ) {
-            detail::insert_platform_var_migration( source );
+            detail::insert_platform_var_migration( world, source );
         } else if( source.kind == "oter" ) {
             detail::insert_platform_oter_migration( source );
         } else if( source.kind == "overmap_special" ) {
@@ -580,7 +581,8 @@ void content_transaction::impl::apply_migration_entries()
     }
 }
 
-void content_transaction::impl::apply_systems( std::string &error )
+void content_transaction::impl::apply_systems( std::string &error,
+        ccb::sim::WorldRuntime *const world )
 {
     apply_terrain_entries();
     apply_gate_and_fault_entries();
@@ -588,7 +590,7 @@ void content_transaction::impl::apply_systems( std::string &error )
     apply_blacklist_and_map_extra_entries();
     apply_weather_generator_entries();
     apply_shopkeeper_entries();
-    apply_migration_entries();
+    apply_migration_entries( world );
 
     apply_character_phase( character_content_apply_phase::magic_type, error );
     apply_character_phase( character_content_apply_phase::movement_mode, error );

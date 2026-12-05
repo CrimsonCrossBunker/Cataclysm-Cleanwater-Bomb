@@ -51,7 +51,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flat_set.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "handle_liquid.h"

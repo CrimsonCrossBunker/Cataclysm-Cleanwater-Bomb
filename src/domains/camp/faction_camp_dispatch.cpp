@@ -196,7 +196,7 @@ static std::optional<basecamp *> get_basecamp( npc &p,
 void talk_function::start_camp( npc &p )
 {
     const tripoint_abs_omt omt_pos = p.pos_abs_omt();
-    const ccb::sim::WorldRuntime *const rt = p.world();
+    ccb::sim::WorldRuntime *const rt = p.world();
     cata_assert( rt != nullptr && rt->overmaps() != nullptr );
     overmapbuffer &omb = *rt->overmaps();
     const oter_id &omt_ref = omb.ter( omt_pos );
@@ -229,7 +229,7 @@ void talk_function::start_camp( npc &p )
         }
     }
     const recipe &making = camp_type.obj();
-    const ret_val<void> has_vehicle_collision = run_mapgen_update_func( making.get_blueprint(),
+    const ret_val<void> has_vehicle_collision = run_mapgen_update_func( rt, making.get_blueprint(),
         omt_pos, {} );
     if( !has_vehicle_collision.success() ) {
         ccb::sim::prompts::notify_gameplay_popup(

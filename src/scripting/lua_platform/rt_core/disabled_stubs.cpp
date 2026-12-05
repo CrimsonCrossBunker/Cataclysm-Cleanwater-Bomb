@@ -21,7 +21,7 @@ bool content_transaction::validate( const runtime &, bool, std::string &error ) 
     return false;
 }
 
-bool content_transaction::apply( std::string &error )
+bool content_transaction::apply( std::string &error, ccb::sim::WorldRuntime * )
 {
     error = "Lua-first Platform is not enabled in this build";
     return false;
@@ -34,7 +34,7 @@ bool content_transaction::validate_finalized( std::string &error ) const
 }
 
 void content_transaction::rollback() {}
-void content_transaction::commit() {}
+void content_transaction::commit( ccb::sim::WorldRuntime * ) {}
 void content_transaction::seal() {}
 void content_transaction::discard() {}
 std::string content_transaction::fingerprint() const

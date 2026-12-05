@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "condition.h"
 #include "debug.h"
@@ -123,7 +122,7 @@ class mapgen_factory
     private:
         std::map<std::string, mapgen_basic_container> mapgens_;
 
-        static std::set<std::string> get_usages() {
+        static std::set<std::string> get_usages( const ccb::sim::WorldRuntime *const rt ) {
             std::set<std::string> result;
             for( const oter_t &elem : overmap_terrains::get_all() ) {
                 result.insert( elem.get_mapgen_id() );
@@ -135,9 +134,8 @@ class mapgen_factory
                 }
             }
             const std::vector<std::string> candidates( result.begin(), result.end() );
-            // WAVE2-CROSS-SHARD: init.cpp:1357 takes &check_mapgen_definitions
             const std::vector<std::string> script_usages =
-                ccb::sim::scripting::domain_script_port( g != nullptr ? &g->runtime() : nullptr )
+                ccb::sim::scripting::domain_script_port( rt )
                 .collect_native_mapgen_factory_usages( candidates );
             result.insert( script_usages.begin(), script_usages.end() );
             return result;
@@ -159,8 +157,8 @@ class mapgen_factory
                 omw.second.finalize_parameters();
             }
         }
-        void check_consistency() const {
-            const std::set<std::string> usages = get_usages();
+        void check_consistency( const ccb::sim::WorldRuntime *const rt ) const {
+            const std::set<std::string> usages = get_usages( rt );
             for( const std::pair<const std::string, mapgen_basic_container> &omw : mapgens_ ) {
                 omw.second.check_consistency();
                 if( usages.count( omw.first ) == 0 ) {
@@ -338,10 +336,10 @@ void calculate_mapgen_weights()
     }
 }
 
-void check_mapgen_definitions()
+void check_mapgen_definitions( const ccb::sim::WorldRuntime *const rt )
 {
     const ccb::internal::mapgen_split::scoped_mapgen_check_cache check_cache_guard;
-    oter_mapgen.check_consistency();
+    oter_mapgen.check_consistency( rt );
     for( const auto &oter_definition : nested_mapgens ) {
         for( const auto &mapgen_function_ptr : oter_definition.second.funcs() ) {
             mapgen_function_ptr.first->check();
@@ -352,6 +350,12 @@ void check_mapgen_definitions()
             mapgen_function_ptr->check();
         }
     }
+}
+
+// WAVE2-CROSS-SHARD: pending src/init.cpp:1396
+void check_mapgen_definitions()
+{
+    check_mapgen_definitions( g != nullptr ? &g->runtime() : nullptr );
 }
 
 std::shared_ptr<mapgen_function>

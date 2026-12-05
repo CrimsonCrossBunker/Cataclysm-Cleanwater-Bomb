@@ -119,7 +119,6 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

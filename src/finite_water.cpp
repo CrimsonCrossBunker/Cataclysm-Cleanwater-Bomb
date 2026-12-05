@@ -1236,7 +1236,7 @@ water_source_kind check_connection( const map &here, const tripoint_abs_ms &p,
     return check_connection_on_map( here, p, connect_target );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_checks.cpp:113 (Shard B), tests/
 water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_target )
 {
     return check_connection( g->runtime().current_map(), p, connect_target );
@@ -1248,7 +1248,7 @@ item finite_liquid_from( map &here, const tripoint_abs_ms &p,
     return finite_liquid_from_on_map( here, p, body_tiles );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:92,168, craft_consume_items.cpp:162 (Shard B), temp_crafting_inventory.cpp:414, npcmove_needs_search.cpp:259 (Shard D), tests/
 item finite_liquid_from( const tripoint_abs_ms &p,
                          std::vector<tripoint_abs_ms> *body_tiles )
 {
@@ -1262,7 +1262,7 @@ int withdraw_finite_liquid( map &here, const tripoint_abs_ms &p, int amount,
     return withdraw_finite_liquid_on_map( here, p, amount, source_has_liquid, body_tiles );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:316 (Shard B), npcmove_needs_search.cpp:261 (Shard D), tests/
 int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,
                             bool *source_has_liquid,
                             const std::vector<tripoint_abs_ms> *body_tiles )
@@ -1276,7 +1276,7 @@ int pour_into_finite_water( map &here, const tripoint_abs_ms &p, item &liquid )
     return pour_into_finite_water_on_map( here, p, liquid );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:238 (Shard B), src/liquid_transfer.cpp:339 (Shard D), tests/
 int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid )
 {
     return pour_into_finite_water( g->runtime().current_map(), p, liquid );
@@ -1287,7 +1287,7 @@ void refresh_connected_water( map &here, const tripoint_abs_ms &p )
     refresh_connected_water_on_map( here, p );
 }
 
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void refresh_connected_water( const tripoint_abs_ms &p )
 {
     refresh_connected_water( g->runtime().current_map(), p );
@@ -1298,7 +1298,7 @@ void fill_channel_at( map &here, const tripoint_abs_ms &p )
     fill_channel_at_on_map( here, p );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_complete.cpp:577 (Shard B), tests/
 void fill_channel_at( const tripoint_abs_ms &p )
 {
     fill_channel_at( g->runtime().current_map(), p );
@@ -1309,7 +1309,7 @@ void refresh_adjacent_waterways( map &here, const tripoint_abs_ms &p )
     refresh_adjacent_waterways_on_map( here, p );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_complete.cpp:586 (Shard B)
 void refresh_adjacent_waterways( const tripoint_abs_ms &p )
 {
     refresh_adjacent_waterways( g->runtime().current_map(), p );
@@ -1320,7 +1320,7 @@ bool can_pour_into( const map &here, const tripoint_abs_ms &p )
     return can_pour_into_on_map( here, p );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:237, activity_liquid_handling.cpp:85 (Shard B), src/liquid_transfer.cpp:117,338 (Shard D)
 bool can_pour_into( const tripoint_abs_ms &p )
 {
     return can_pour_into( g->runtime().current_map(), p );
@@ -1329,12 +1329,6 @@ bool can_pour_into( const tripoint_abs_ms &p )
 bool manages_liquid_source( const map &here, const tripoint_abs_ms &p )
 {
     return manages_liquid_source_on_map( here, p );
-}
-
-// WAVE2-CROSS-SHARD
-bool manages_liquid_source( const tripoint_abs_ms &p )
-{
-    return manages_liquid_source( g->runtime().current_map(), p );
 }
 
 } // namespace finite_water

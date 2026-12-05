@@ -82,7 +82,6 @@
 #include "sim/items/item_finalize_pipeline.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const ammo_effect_str_id ammo_effect_COOKOFF( "COOKOFF" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
 static const ammo_effect_str_id ammo_effect_SPECIAL_COOKOFF( "SPECIAL_COOKOFF" );

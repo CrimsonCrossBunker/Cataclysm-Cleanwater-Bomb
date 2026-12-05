@@ -555,8 +555,8 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
         weather_manager &weather = *ch.world()->weather();
         const bool sheltered = ccb::domains::game::is_sheltered( *ch.world(), &here, ch.pos_bub() );
         const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );
-        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter, ch.pos_abs(),
-                              weather.winddirection, sheltered );
+        const int windpower = get_local_windpower( &here, weather.windspeed + vehwindspeed, cur_om_ter,
+                              ch.pos_abs(), weather.winddirection, sheltered );
         ch.add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
         const w_point weatherPoint = *weather.weather_precise;
         ch.add_msg_if_player( m_info, _( "Relative Humidity: %s." ), print_humidity(

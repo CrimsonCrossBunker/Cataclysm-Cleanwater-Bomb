@@ -29,7 +29,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "ballistics.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -99,7 +98,6 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );

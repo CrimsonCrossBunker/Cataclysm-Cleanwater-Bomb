@@ -335,9 +335,10 @@ sol::table apply_mapgen_update(
         return make_game_error_result( state, *error );
     }
 
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
     platform_mapgen_transaction_footprint footprint;
     std::string preflight_error;
-    if( !platform_transaction_safe( update.native_id(), target.native_position(),
+    if( !platform_transaction_safe( rt, update.native_id(), target.native_position(),
                                     footprint, preflight_error ) ) {
         platform_mapgen_transaction_report report;
         report.state = platform_mapgen_transaction_state::rejected;
@@ -349,12 +350,11 @@ sol::table apply_mapgen_update(
     require_write();
     platform_mapgen_transaction_report report;
     run_mapgen_update_func_transactional(
-        update.native_id(), target.native_position(), {}, nullptr,
+        rt, update.native_id(), target.native_position(), {}, nullptr,
         options.cancel_on_collision, options.mirror_horizontal,
         options.mirror_vertical, options.rotation, std::nullopt,
         std::nullopt, &report );
 
-    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
     if( report.state == platform_mapgen_transaction_state::committed ) {
         if( rt != nullptr ) {
             set_queued_points( *rt );
@@ -547,15 +547,15 @@ sol::table run_mapgen_update(
         target.native_position(), "services.mapgen.run_update" );
 
     require_write();
+    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
     // This is the native immediate update path.  Unlike apply(), it does not
     // preflight or roll back external mapgen side effects; the native EOC path
     // also runs this operation with the runner's default collision policy and
     // without a transaction.
     const ret_val<void> outcome = patch ?
-                                  patch->run( target.native_position(), active_mission, cancel_on_collision ) :
-                                  run_mapgen_update_func( update->native_id(), target.native_position(), {},
+                                  patch->run( rt, target.native_position(), active_mission, cancel_on_collision ) :
+                                  run_mapgen_update_func( rt, update->native_id(), target.native_position(), {},
                                       active_mission, cancel_on_collision );
-    ccb::sim::WorldRuntime *const rt = runtime_generation.world_runtime();
     if( rt != nullptr ) {
         set_queued_points( *rt );
     }

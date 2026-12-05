@@ -649,7 +649,7 @@ std::string map_common_deconstruct_info::potential_deconstruct_items( const map_
     return potential_deconstruct_items_for( *this, ter_furn, who );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_{checks,selection}.cpp (Shard B)
 std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
         &ter_furn ) const
 {
@@ -854,7 +854,7 @@ bool map_data_common_t::can_examine( const map &here, const tripoint_bub_ms &exa
     return false;
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/action.cpp:701,707 (Shard D), tests/iexamine_test.cpp
 bool map_data_common_t::can_examine( const tripoint_bub_ms &examp ) const
 {
     if( !examine_actor.empty() ) {

@@ -26,7 +26,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item_consumption.h"
@@ -228,10 +227,10 @@ void boltcutting_activity_actor::finish( player_activity &act, Character &who )
     }
 
     if( data->sound().empty() ) {
-        sounds::sound( position, 5, sounds::sound_t::combat, _( "Snick, snick, gachunk!" ),
-                       true, "tool", "boltcutters" );
+        sounds::sound( who.world(), position, 5, sounds::sound_t::combat,
+                       _( "Snick, snick, gachunk!" ), true, "tool", "boltcutters" );
     } else {
-        sounds::sound( position, 5, sounds::sound_t::combat, data->sound().translated(),
+        sounds::sound( who.world(), position, 5, sounds::sound_t::combat, data->sound().translated(),
                        true, "tool", "boltcutters" );
     }
 
@@ -472,7 +471,7 @@ void resolve_lockpick_outcome( map &here, Character &who, const tripoint_bub_ms 
         } else {
             here.ter_set( target, info.new_ter_type );
         }
-        sounds::sound( target, 5, sounds::sound_t::combat, _( "Click!" ),
+        sounds::sound( who.world(), target, 5, sounds::sound_t::combat, _( "Click!" ),
                        true, "tool", "lockpick_success" );
         who.add_msg_if_player( m_good, info.open_message );
     } else if( furn_type == furn_f_gunsafe_ml && lock_roll > ( 3 * pick_roll ) ) {
@@ -480,13 +479,13 @@ void resolve_lockpick_outcome( map &here, Character &who, const tripoint_bub_ms 
         here.furn_set( target, furn_f_gunsafe_mj );
     } else if( lock_roll > ( 1.5 * pick_roll ) ) {
         if( ccb::domains::items::inc_damage( it ) ) {
-            sounds::sound( target, 5, sounds::sound_t::combat, _( "Snap!" ),
+            sounds::sound( who.world(), target, 5, sounds::sound_t::combat, _( "Snap!" ),
                            true, "tool", "lockpick_break" );
             who.add_msg_if_player( m_bad,
                                    _( "The lock stumps your efforts to pick it, and you destroy your tool." ) );
             destroy = true;
         } else {
-            sounds::sound( target, 5, sounds::sound_t::combat, _( "Crrk!" ),
+            sounds::sound( who.world(), target, 5, sounds::sound_t::combat, _( "Crrk!" ),
                            true, "tool", "lockpick_damage" );
             who.add_msg_if_player( m_bad,
                                    _( "The lock stumps your efforts to pick it, and you damage your tool." ) );
@@ -592,9 +591,8 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
 
     if( !perfect && ter_type == ter_t_door_locked_alarm &&
         ( lock_roll + dice( who.world(),  1, 30 ) ) > pick_roll ) {
-        sounds::sound( who.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ), true,
-                       "environment",
-                       "alarm" );
+        sounds::sound( who.world(), who.pos_bub(), 40, sounds::sound_t::alarm,
+                       _( "an alarm sound!" ), true, "environment", "alarm" );
     }
 
     if( destroy && lockpick.has_value() ) {

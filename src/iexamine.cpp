@@ -24,7 +24,6 @@
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bionic_activation.h"
 #include "bionics.h"
@@ -171,7 +170,7 @@ bool iexamine::false_and_debugmsg( const map &here, const tripoint_bub_ms &examp
     return false;
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
 bool iexamine::false_and_debugmsg( const tripoint_bub_ms &examp )
 {
     return false_and_debugmsg( g->runtime().current_map(), examp );
@@ -201,7 +200,7 @@ bool iexamine::harvestable_now( const map &here, const tripoint_bub_ms &examp )
     return harvestable_now_at( here, examp );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
 bool iexamine::harvestable_now( const tripoint_bub_ms &examp )
 {
     return harvestable_now_at( g->runtime().current_map(), examp );

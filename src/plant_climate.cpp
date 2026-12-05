@@ -8,7 +8,6 @@
 #include "climate_seasons.h"
 #include "domains/game/world_ops.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "iexamine.h"
 #include "init.h"
 #include "item.h"
@@ -85,7 +84,8 @@ struct crop_weather_cell {
 
 std::unordered_map<tripoint_abs_omt, crop_weather_cell> cells;
 
-crop_weather_cell &cell_at( const tripoint_abs_omt &cell, const weather_generator &generator )
+crop_weather_cell &cell_at( const tripoint_abs_omt &cell, const weather_generator &generator,
+                            const ccb::sim::WorldRuntime *const world )
 {
     const auto found = cells.find( cell );
     if( found != cells.end() ) {
@@ -95,7 +95,7 @@ crop_weather_cell &cell_at( const tripoint_abs_omt &cell, const weather_generato
         cells.clear();
     }
     crop_weather_cell &sample = cells[cell];
-    sample.normals = generator.climate_at( project_to<coords::ms>( cell ) );
+    sample.normals = generator.climate_at( world, project_to<coords::ms>( cell ) );
     return sample;
 }
 
@@ -103,8 +103,9 @@ crop_day sample_day( const tripoint_abs_ms &pos, time_point date, const weather_
 {
     // Uses explicit weather_manager
     const auto &generator = weather.get_cur_weather_gen();
+    ccb::sim::WorldRuntime *const wr = weather.world();
     const auto cell = snow_climate_cell( project_to<coords::omt>( pos ) );
-    crop_weather_cell &cached = cell_at( cell, generator );
+    crop_weather_cell &cached = cell_at( cell, generator, wr );
     const auto start = date - time_past_midnight( date );
     const int day = to_days<int>( start - calendar::turn_zero );
     const auto found = cached.days.find( day );
@@ -115,7 +116,6 @@ crop_day sample_day( const tripoint_abs_ms &pos, time_point date, const weather_
         cached.days.clear();
     }
     const auto location = project_to<coords::ms>( cell ) + point( 384, 384 );
-    const ccb::sim::WorldRuntime *const wr = weather.world();
     const options_manager *const opts = ( wr != nullptr && wr->options() != nullptr ) ?
                                         wr->options() : DynamicDataLoader::get_instance().options();
     const std::string eternal = options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" );
@@ -125,12 +125,13 @@ crop_day sample_day( const tripoint_abs_ms &pos, time_point date, const weather_
     crop_day result{ 100, -100, 0 };
     for( int hour = 3; hour < 24; hour += 6 ) {
         const w_point sample = generator.sample_weather( location, start + hour * 1_hours, seed,
-                               false, &cached.normals );
+                               false, &cached.normals, wr );
         const double c = units::to_celsius( weather.forced_temperature.value_or( sample.temperature ) );
         result.low = std::min( result.low, c );
         result.high = std::max( result.high, c );
         if( c > 1 ) {
-            const weather_type_id type = forced == WEATHER_NULL ? generator.get_weather_conditions( sample ) :
+            const weather_type_id type = forced == WEATHER_NULL ?
+                                         generator.get_weather_conditions( wr, sample ) :
                                          forced;
             const double rate = forced == WEATHER_NULL ? sample.climate_precipitation_mm_per_hour.value_or(
                                     precip_mm_per_hour( type->precip ) ) : precip_mm_per_hour( type->precip );
@@ -257,7 +258,7 @@ bool has_local_fruit_climate( const ccb::sim::WorldRuntime *world, const tripoin
         return false;
     }
     const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( pos ) );
-    return cell_at( cell, generator ).normals.has_value();
+    return cell_at( cell, generator, world ).normals.has_value();
 }
 
 std::optional<int> local_fruit_ripe_day( const ccb::sim::WorldRuntime *world,
@@ -268,7 +269,7 @@ std::optional<int> local_fruit_ripe_day( const ccb::sim::WorldRuntime *world,
     }
     const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( pos ) );
     const auto &generator = world->weather()->get_cur_weather_gen();
-    crop_weather_cell &cached = cell_at( cell, generator );
+    crop_weather_cell &cached = cell_at( cell, generator, world );
     const auto previous = cached.ripening.find( fruit.harvest );
     if( previous != cached.ripening.end() ) {
         return previous->second;

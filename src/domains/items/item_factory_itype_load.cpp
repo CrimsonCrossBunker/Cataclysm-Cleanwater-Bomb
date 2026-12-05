@@ -80,7 +80,6 @@
 #include "item_core_internal.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 template <typename T> struct enum_traits;
 
 namespace

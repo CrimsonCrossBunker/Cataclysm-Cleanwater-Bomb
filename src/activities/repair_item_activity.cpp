@@ -8,7 +8,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "itype.h"
 #include "iuse.h"

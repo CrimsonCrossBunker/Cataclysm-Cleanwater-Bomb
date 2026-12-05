@@ -27,8 +27,6 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
-#include "avatar.h"
-#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 #include "sim/world/world_runtime.h"
@@ -224,7 +222,7 @@ bool ccb::domains::character::check_outbounds_activity( Character &char_self,  c
           !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
         if( !check_only &&
-            ( char_self.world() == nullptr || char_self.world()->primary_avatar() != &char_self ) ) {
+            ( char_self.world() == nullptr || char_self.world()->primary_character() != &char_self ) ) {
             // stash activity for when reloaded.
             char_self.mind().stashed_outbounds_activity = act;
             if( !char_self.mind().backlog.empty() ) {
@@ -341,7 +339,7 @@ void Character::assign_activity( const player_activity &act )
     ccb::sim::WorldRuntime *const wr = world();
     if( wr != nullptr && wr->multiplayer_session() != nullptr &&
         cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
-        wr->primary_avatar() == this && mind_.activity ) {
+        wr->primary_character() == this && mind_.activity ) {
         cata_mp::set_client_turn_activity( *wr->multiplayer_session(), mind_.activity.id().str() );
         cata_mp::client_send_activity_start( *wr->multiplayer_session(), mind_.activity.id().str() );
     }
@@ -461,7 +459,7 @@ void Character::fall_asleep()
     }
     if( has_active_mutation( trait_HIBERNATE ) &&
         get_kcal_percent() > 0.8f ) {
-        if( world() != nullptr && world()->primary_avatar() == this && world()->memorial() != nullptr ) {
+        if( world() != nullptr && world()->primary_character() == this && world()->memorial() != nullptr ) {
             world()->memorial()->add( pgettext( "memorial_male",
                     "Entered hibernation." ),
                     pgettext( "memorial_female", "Entered hibernation." ) );
@@ -622,11 +620,6 @@ units::temperature_delta ccb::domains::character::floor_item_warmth( map &here,
         warm( here.i_at( pos ) );
     }
     return item_warmth;
-}
-
-units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms &pos ) // WAVE2-CROSS-SHARD
-{
-    return ccb::domains::character::floor_bedding_warmth( g->runtime().current_map(), pos );
 }
 
 units::temperature_delta ccb::domains::character::floor_warmth( const Character &char_self,  const tripoint_bub_ms &pos )

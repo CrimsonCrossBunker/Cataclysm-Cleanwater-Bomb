@@ -358,7 +358,7 @@ bool is_debug_character( const ccb::sim::WorldRuntime *const rt )
 
 bool is_debug_character()
 {
-    // WAVE2-CROSS-SHARD: game_world_gen.cpp:442 + legacy_frontends/debug_menu.cpp
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp
     return is_debug_character( g != nullptr ? &g->runtime() : nullptr );
 }
 
@@ -485,7 +485,7 @@ void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
 
 void do_debug_quick_setup()
 {
-    // WAVE2-CROSS-SHARD: game_world_gen.cpp:443 + legacy_frontends/debug_menu.cpp
+    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp
     do_debug_quick_setup( g != nullptr ? &g->runtime() : nullptr );
 }
 

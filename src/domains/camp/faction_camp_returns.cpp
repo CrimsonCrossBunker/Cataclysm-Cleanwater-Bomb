@@ -12,7 +12,6 @@
 #include "debug.h"
 #include "domains/game/world_ops.h"
 #include "faction.h"
-#include "game.h"
 #include "item_group.h"
 #include "mapgen_functions.h"
 #include "mission_companion.h"
@@ -260,8 +259,8 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
         return salt_water_pipe_return( miss_id, npc_list );
     }
 
-    const ret_val<void> has_vehicle_collision = run_mapgen_update_func( making.get_blueprint(), upos,
-        miss_id.mapgen_args, nullptr, true,
+    const ret_val<void> has_vehicle_collision = run_mapgen_update_func(
+        world(), making.get_blueprint(), upos, miss_id.mapgen_args, nullptr, true,
         mirror_horizontal, mirror_vertical, rotation );
     if( !has_vehicle_collision.success() ) {
         ccb::sim::prompts::notify_gameplay_popup(
@@ -274,7 +273,7 @@ bool basecamp::upgrade_return( const mission_id &miss_id )
         return false;
     }
 
-    apply_construction_marker( making.get_blueprint(), upos,
+    apply_construction_marker( world(), making.get_blueprint(), upos,
                                miss_id.mapgen_args, mirror_horizontal,
                                mirror_vertical, rotation, false );
 

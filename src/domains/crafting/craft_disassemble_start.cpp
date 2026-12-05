@@ -50,7 +50,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -368,7 +367,7 @@ bool ccb::domains::character::disassemble( Character &char_self,  item_location 
         return false;
     }
     if( char_self.world() != nullptr && &char_self == &char_self.world()->player() &&
-        cata_mp::client_start_disassembly( { *selected }, false ) ) {
+        cata_mp::client_start_disassembly( *char_self.world(), { *selected }, false ) ) {
         return true;
     }
     return start_owned_disassembly( char_self, { *selected } );
@@ -394,7 +393,7 @@ void ccb::domains::character::disassemble_all( Character &char_self,  bool one_p
     }
     if( !selected.empty() &&
         !( char_self.world() != nullptr && &char_self == &char_self.world()->player() &&
-           cata_mp::client_start_disassembly( selected, !one_pass ) ) ) {
+           cata_mp::client_start_disassembly( *char_self.world(), selected, !one_pass ) ) ) {
         start_owned_disassembly( char_self, selected, !one_pass );
     }
 }

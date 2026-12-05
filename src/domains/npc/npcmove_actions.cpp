@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "avatar.h"
 #include "cata_assert.h"
 #include "domains/game/world_ops.h"
 #include "calendar.h"

@@ -138,12 +138,12 @@ class map_memory
 
         /** Load memorized submaps around given global map square pos. */
         void load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world );
-        // WAVE2-CROSS-SHARD
+        // WAVE2-CROSS-SHARD: pending src/avatar.cpp:261 (Shard D), tests/map_memory_test.cpp
         void load( const tripoint_abs_ms &pos );
 
         /** Save memorized submaps to disk, drop ones far from given global map square pos. */
         bool save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world );
-        // WAVE2-CROSS-SHARD
+        // WAVE2-CROSS-SHARD: pending src/avatar.cpp:266 (Shard D), tests/map_memory_test.cpp
         bool save( const tripoint_abs_ms &pos );
 
         /** Clear out loaded map memory */
@@ -157,7 +157,7 @@ class map_memory
          */
         bool prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2,
                              const ccb::sim::WorldRuntime *world );
-        // WAVE2-CROSS-SHARD
+        // WAVE2-CROSS-SHARD: pending src/avatar.cpp:291 (Shard D), tests/map_memory_test.cpp
         bool prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 );
 
         /**

@@ -355,7 +355,8 @@ repair_repeat query_repair_repeat( Character &who, const item &tool, const item 
                               ammo_name,
                               per_use )
              : string_format( _( "Charges: <color_light_blue>%d/%d</color> %s (%d per use)\n" ),
-                              ammo_remaining, ccb::domains::items::ammo_capacity( tool,  current_ammo, true ),
+                              ammo_remaining,
+                              ccb::domains::items::ammo_capacity( tool, current_ammo, true, who.world() ),
                               ammo_name,
                               per_use );
     title += string_format( _( "Materials available: %s\n" ), string_join( material_list, ", " ) );

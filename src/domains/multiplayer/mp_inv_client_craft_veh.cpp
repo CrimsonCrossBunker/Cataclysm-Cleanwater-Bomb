@@ -235,14 +235,6 @@ void client_start_mending( ccb::sim::WorldRuntime &rt, const item_location &targ
     }
 }
 
-// WAVE2-CROSS-SHARD
-void client_start_mending( const item_location &target, item_repair::mending_selection selection )
-{
-    if( g != nullptr ) {
-        client_start_mending( g->runtime(), target, std::move( selection ) );
-    }
-}
-
 bool client_start_selected_repair( ccb::sim::WorldRuntime &rt, const item_location &tool,
                                    const std::string &method,
                                    const item_repair::repair_target &target )

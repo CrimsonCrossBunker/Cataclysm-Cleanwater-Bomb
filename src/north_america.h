@@ -30,7 +30,7 @@ struct place {
 
 bool available();
 bool active( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/domains/iuse/iuse_actor_deploy.cpp:583 (Shard B), legacy_frontends/, tests/
 bool active();
 bool offer_starting_city( const ccb::sim::WorldRuntime *world );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
@@ -45,6 +45,9 @@ std::string_view jurisdiction_at( point_abs_ms position );
 overmap_special_id regional_house_for( std::string_view jurisdiction );
 std::string chart_discovery_key( std::string_view jurisdiction );
 // New ambient spawns only. Existing monsters and mission targets keep their saved types.
+mtype_id regional_monster( const ccb::sim::WorldRuntime *world, const mtype_id &type,
+                           point_abs_ms position );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 mtype_id regional_monster( const mtype_id &type, point_abs_ms position );
 
 struct regional_loot_table;
@@ -53,6 +56,8 @@ struct regional_loot_table;
 class scoped_regional_loot
 {
     public:
+        explicit scoped_regional_loot( const ccb::sim::WorldRuntime *world, point_abs_ms position );
+        // WAVE2-CROSS-SHARD: pending src/domains/creatures/mon_pets_items.cpp:366, mon_turns_death.cpp:465 (Shard D), tests/
         explicit scoped_regional_loot( point_abs_ms position );
         ~scoped_regional_loot();
         scoped_regional_loot( const scoped_regional_loot & ) = delete;

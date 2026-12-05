@@ -43,6 +43,7 @@
 #include "sim/world/world_runtime.h"
 #include "mod_manager.h"
 #include "mp_gamestate.h"
+#include "mp_world_session.h"
 #include "options.h"
 #include "output.h"
 #include "path_info.h"
@@ -2022,12 +2023,6 @@ std::string game_info::mods_loaded( const ccb::sim::WorldRuntime *const rt )
     return string_join( mod_names, ",\n    " ); // note: 4 spaces for a slight offset.
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): game_info::mods_loaded lacks WorldRuntime*
-std::string game_info::mods_loaded()
-{
-    return mods_loaded( g != nullptr ? &g->runtime() : nullptr );
-}
-
 std::string game_info::game_report( const ccb::sim::WorldRuntime *const rt )
 {
     std::string os_version = operating_system_version();
@@ -2053,15 +2048,11 @@ std::string game_info::game_report( const ccb::sim::WorldRuntime *const rt )
     "- Graphics Version: " << graphics_version() << "\n" <<
     "- Game Language: " << lang_translated << " [" << lang << "]\n" <<
     "- Mods loaded: [\n    " << mods_loaded( rt ) << "\n]\n" <<
-    "- MP: " << cata_mp::mp_game_report_section() << "\n";
+    "- MP: " << ( ( rt != nullptr && rt->multiplayer_session() != nullptr ) ?
+                  cata_mp::mp_game_report_section( *rt->multiplayer_session() ) :
+                  cata_mp::mp_game_report_section( cata_mp::world_session{} ) ) << "\n";
 
     return report.str();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp -> show_game_report
-std::string game_info::game_report()
-{
-    return game_report( g != nullptr ? &g->runtime() : nullptr );
 }
 
 // vim:tw=72:sw=4:fdm=marker:fdl=0:

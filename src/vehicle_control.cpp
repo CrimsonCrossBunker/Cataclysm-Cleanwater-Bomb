@@ -30,7 +30,6 @@
 #include "veh_type.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
-#include "game.h"
 #include "game_constants.h"
 #include "flag.h"
 #include "item.h"
@@ -89,6 +88,16 @@ bool valid_vehicle_text( const std::string &text )
     return text.size() <= 34 * 4 && std::none_of( text.begin(), text.end(), []( unsigned char c ) {
         return c < ' ' || c == 127;
     } );
+}
+
+const cata_mp::world_session *resolve_client_session( const Character &who, const map &here,
+        const vehicle &target, ccb::sim::WorldRuntime *&out_wr )
+{
+    out_wr = who.world() != nullptr ? who.world() :
+             ( target.world() != nullptr ? target.world() : here.world() );
+    const cata_mp::world_session *const session =
+        out_wr != nullptr ? out_wr->multiplayer_session() : nullptr;
+    return session != nullptr && cata_mp::is_client_mode( *session ) ? session : nullptr;
 }
 
 std::optional<tripoint_abs_ms> vehicle_access_point( const Character &who, map &here,
@@ -1459,11 +1468,13 @@ bool execute_vehicle_control( Character &who, map &here,
 bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,
                                      const vehicle_part &part )
 {
-    if( !is_client_mode() ) {
+    ccb::sim::WorldRuntime *wr = nullptr;
+    const auto *const mp_session = resolve_client_session( who, here, target, wr );
+    if( mp_session == nullptr ) {
         return false;
     }
     const auto anchor = vehicle_access_point( who, here, target );
-    if( !anchor || who.get_moves() <= 0 || is_client_waiting_for_ack() ||
+    if( !anchor || who.get_moves() <= 0 || is_client_waiting_for_ack( *mp_session ) ||
         !part.is_tank() || part.get_base().empty() ) {
         return true;
     }
@@ -1499,7 +1510,7 @@ bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,
     if( request && current() ) {
         request->allow_theft = request->allow_theft || drink_theft;
         request->water = std::move( choice );
-        client_vehicle_control( *request );
+        client_vehicle_control( *wr, *request );
     }
     return true;
 }
@@ -1507,11 +1518,13 @@ bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,
 bool cata_mp::client_manage_vehicle( Character &who, map &here, vehicle &target,
                                      vehicle_management_selection choice, const vehicle_part *part )
 {
-    if( !is_client_mode() ) {
+    ccb::sim::WorldRuntime *wr = nullptr;
+    const auto *const mp_session = resolve_client_session( who, here, target, wr );
+    if( mp_session == nullptr ) {
         return false;
     }
     const auto anchor = vehicle_access_point( who, here, target );
-    if( !anchor || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
+    if( !anchor || who.get_moves() <= 0 || is_client_waiting_for_ack( *mp_session ) ) {
         return true;
     }
     vehicle_control_selection request;
@@ -1540,7 +1553,7 @@ bool cata_mp::client_manage_vehicle( Character &who, map &here, vehicle &target,
     }
     if( actor && context && vehicle_ref && who.pos_abs() == choice.origin ) {
         request.management = std::move( choice );
-        client_vehicle_control( request );
+        client_vehicle_control( *wr, request );
     }
     return true;
 }

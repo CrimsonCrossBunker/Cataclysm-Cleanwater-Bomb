@@ -22,7 +22,7 @@ class JsonObject;
 
 constexpr int SCENT_MAP_Z_REACH = 1;
 
-class game;
+class game; // WAVE2-CROSS-SHARD: pending game.cpp:171
 class map;
 
 class scent_type
@@ -52,10 +52,11 @@ class scent_map
         std::optional<tripoint_bub_ms> player_last_position; // NOLINT(cata-serialize)
         time_point player_last_moved = calendar::before_time_starts; // NOLINT(cata-serialize)
 
-        const game &gm; // NOLINT(cata-serialize)
-
     public:
-        explicit scent_map( const game &g ) : gm( g ) { }
+        scent_map() = default;
+        explicit scent_map( ccb::sim::WorldRuntime *w ) {
+            world_.bind( w );
+        }
 
         void deserialize( const std::string &data, bool is_type = false );
         std::string serialize( bool is_type = false ) const;

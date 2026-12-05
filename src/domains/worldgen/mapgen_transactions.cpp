@@ -491,7 +491,7 @@ bool platform_transaction_safe(
                rt, update_mapgen_id, omt_pos, footprint, error );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:340 (Shard A), tests/
 bool platform_transaction_safe(
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     platform_mapgen_transaction_footprint &footprint, std::string &error )
@@ -590,7 +590,7 @@ ret_val<void> run_mapgen_update_func_transactional_in(
                           "Platform mapgen transaction operator changed after preflight" );
         } else {
             outcome = update_function->second.funcs().front()->update_map_platform_transaction(
-                          omt_pos, args, tripoint_rel_ms::zero, nullptr, cancel_on_collision,
+                          rt, omt_pos, args, tripoint_rel_ms::zero, nullptr, cancel_on_collision,
                           mirror_horizontal, mirror_vertical, rotation );
         }
     } catch( const std::exception &exception ) {
@@ -651,7 +651,7 @@ ret_val<void> run_mapgen_update_func_transactional(
                terrain_publication, report );
 }
 
-// WAVE2-CROSS-SHARD
+// WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:351 (Shard A), tests/
 ret_val<void> run_mapgen_update_func_transactional(
     const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
     const mapgen_arguments &args, mission *miss, const bool cancel_on_collision,

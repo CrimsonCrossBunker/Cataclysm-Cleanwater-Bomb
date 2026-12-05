@@ -259,7 +259,6 @@ bool client_peek( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &origin,
                   const tripoint_abs_ms &target, int direction = 0 );
 bool client_query_peek( ccb::sim::WorldRuntime &rt, int direction );
 std::optional<peek_authorization> client_peek_authorization( const ccb::sim::WorldRuntime &rt );
-std::optional<peek_authorization> client_peek_authorization();
 bool client_query_vertical_move( ccb::sim::WorldRuntime &rt, int direction,
                                  const std::optional<tripoint_abs_ms> &ledge = std::nullopt );
 bool client_query_vertical_move( int direction,
@@ -268,29 +267,20 @@ bool client_take_down_furniture( ccb::sim::WorldRuntime &rt,
                                  const deployed_furniture_selection &choice );
 bool client_take_down_furniture( const deployed_furniture_selection &choice );
 bool client_terrain_examine( ccb::sim::WorldRuntime &rt, const terrain_examine_selection &choice );
-bool client_terrain_examine( const terrain_examine_selection &choice );
 bool client_safe_interaction( ccb::sim::WorldRuntime &rt, const safe_interaction &choice );
-bool client_safe_interaction( const safe_interaction &choice );
 bool client_fireplace_selection( ccb::sim::WorldRuntime &rt, const fireplace_selection &choice );
-bool client_fireplace_selection( const fireplace_selection &choice );
 bool client_appliance_conversion( ccb::sim::WorldRuntime &rt,
                                   const appliance_conversion_selection &choice );
-bool client_appliance_conversion( const appliance_conversion_selection &choice );
 bool client_finish_arc_furnace( ccb::sim::WorldRuntime &rt, const arc_furnace::completion &choice );
-bool client_finish_arc_furnace( const arc_furnace::completion &choice );
 bool client_stook_command( ccb::sim::WorldRuntime &rt, const stook::command &choice );
-bool client_stook_command( const stook::command &choice );
 bool client_autoclave_command( ccb::sim::WorldRuntime &rt, const autoclave::command &choice );
-bool client_autoclave_command( const autoclave::command &choice );
 bool client_mill_command( ccb::sim::WorldRuntime &rt, const mill::command &choice );
-bool client_mill_command( const mill::command &choice );
 bool client_grab( ccb::sim::WorldRuntime &rt, const grab_selection &choice );
 bool client_grab( const grab_selection &choice );
 bool client_hauling( ccb::sim::WorldRuntime &rt, const hauling_selection &choice );
 bool client_hauling( const hauling_selection &choice );
 void client_start_mending( ccb::sim::WorldRuntime &rt, const item_location &target,
                            item_repair::mending_selection selection );
-void client_start_mending( const item_location &target, item_repair::mending_selection selection );
 bool client_start_selected_repair( ccb::sim::WorldRuntime &rt, const item_location &tool,
                                    const std::string &method,
                                    const item_repair::repair_target &target );
@@ -333,13 +323,8 @@ bool client_auto_mine( const tripoint_abs_ms &target );
 // nullopt means a local/server call; a handled client request never runs effects locally.
 std::optional<bool> client_activate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio,
         const bionic_activation_choices *choices = nullptr );
-std::optional<bool> client_activate_bionic( const bionic &bio,
-        const bionic_activation_choices *choices = nullptr );
 std::optional<bool> client_deactivate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio );
-std::optional<bool> client_deactivate_bionic( const bionic &bio );
 std::optional<bool> client_cast_spell( ccb::sim::WorldRuntime &rt, const spell_id &id,
-                                       const std::optional<tripoint_abs_ms> &target = std::nullopt );
-std::optional<bool> client_cast_spell( const spell_id &id,
                                        const std::optional<tripoint_abs_ms> &target = std::nullopt );
 bool client_query_spellbook( ccb::sim::WorldRuntime &rt, bool recast );
 bool client_query_spellbook( bool recast );
@@ -359,20 +344,15 @@ bool client_query_zones( bool actions = false );
 bool client_start_zone_work( ccb::sim::WorldRuntime &rt, const std::string &action );
 bool client_start_zone_work( const std::string &action );
 bool client_farming_command( ccb::sim::WorldRuntime &rt, const farming_command &command );
-bool client_farming_command( const farming_command &command );
 bool client_kiln_command( ccb::sim::WorldRuntime &rt, const charcoal_kiln::command &command );
 bool client_kiln_command( const charcoal_kiln::command &command );
 bool client_smoking_rack_command( ccb::sim::WorldRuntime &rt,
                                   const smoking_rack::command &command );
-bool client_smoking_rack_command( const smoking_rack::command &command );
 bool client_fermentation_command( ccb::sim::WorldRuntime &rt,
                                   const fermentation_vessel::command &command );
-bool client_fermentation_command( const fermentation_vessel::command &command );
 bool client_keg_command( ccb::sim::WorldRuntime &rt, const keg::command &command );
-bool client_keg_command( const keg::command &command );
 bool client_furniture_reload( ccb::sim::WorldRuntime &rt,
                               const furniture_reload::command &command );
-bool client_furniture_reload( const furniture_reload::command &command );
 bool client_start_butchery( ccb::sim::WorldRuntime &rt,
                             const std::vector<butchery_selection> &selected );
 bool client_start_butchery( const std::vector<butchery_selection> &selected );
@@ -385,7 +365,6 @@ void client_query_vehicle_control( ccb::sim::WorldRuntime &rt );
 void client_query_vehicle_control();
 bool client_examine_pry( ccb::sim::WorldRuntime &rt, const item_location &tool,
                          const tripoint_abs_ms &target );
-bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &target );
 void client_start_firstaid( ccb::sim::WorldRuntime &rt, const item_location &source,
                             Character &patient, const bodypart_str_id &part, bool allow_theft,
                             bool reprompt = false );

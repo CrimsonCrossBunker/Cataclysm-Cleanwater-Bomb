@@ -9,7 +9,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
-#include "game.h"
 #include "json.h"
 #include "line.h"
 #include "map.h"

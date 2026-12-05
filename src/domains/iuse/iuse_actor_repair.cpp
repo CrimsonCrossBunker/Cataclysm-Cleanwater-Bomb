@@ -126,7 +126,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );

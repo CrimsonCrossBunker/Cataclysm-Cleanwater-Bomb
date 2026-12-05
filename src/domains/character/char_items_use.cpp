@@ -29,7 +29,6 @@
 
 #include "character_action_guard.h"
 #include "domains/character/character_actions.h"
-#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 #include "player_control.h"
@@ -55,7 +54,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -571,7 +569,7 @@ void ccb::domains::character::use_wielded( Character &char_self )
     if( ccb::sim::WorldRuntime *const wr = char_self.world();
         wr != nullptr && wr->multiplayer_session() != nullptr &&
         cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
-        wr->primary_avatar() == &char_self ) {
+        wr->primary_character() == &char_self ) {
         item_location source = char_self.get_wielded_item();
         std::string method;
         if( source && cata_mp::client_activate_item( *wr, source, method ) ) {
@@ -653,7 +651,7 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     item &used = *loc;
     inventory_.last_item = used.typeId();
 
-    const bool is_u = world() != nullptr && world()->primary_avatar() == this;
+    const bool is_u = world() != nullptr && world()->primary_character() == this;
     if( is_u && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !ccb::domains::items::has_relic_activation( used ) ) {
         uistate.reopen_gunmod_loc = loc;

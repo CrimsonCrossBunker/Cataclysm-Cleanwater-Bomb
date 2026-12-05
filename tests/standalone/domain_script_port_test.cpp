@@ -19,7 +19,7 @@ class TestDomainScriptPort final : public ccb::sim::scripting::IDomainScriptPort
         bool is_enabled() const noexcept override {
             return enabled;
         }
-        void on_world_ready( bool ) override {}
+        void on_world_ready( ccb::sim::WorldRuntime *, bool ) override {}
         void shutdown() override {}
         bool has_native_hook( const std::string_view name ) const override {
             return name == "on_character_try_move";

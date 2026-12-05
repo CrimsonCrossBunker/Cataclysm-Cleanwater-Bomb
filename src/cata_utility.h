@@ -1,6 +1,4 @@
 #pragma once
-#ifndef CATA_SRC_CATA_UTILITY_H
-#define CATA_SRC_CATA_UTILITY_H
 
 #include <algorithm>
 #include <array>
@@ -43,7 +41,6 @@ struct pair_greater_cmp_first {
     bool operator()( const std::pair<T, U> &a, const std::pair<T, U> &b ) const {
         return a.first > b.first;
     }
-
 };
 
 /**
@@ -799,5 +796,3 @@ template <class... Ts>
 explicit overloaded( Ts... ) -> overloaded<Ts...>;
 
 std::optional<double> svtod( std::string_view token, bool debugmsg_on_fail = true );
-
-#endif // CATA_SRC_CATA_UTILITY_H

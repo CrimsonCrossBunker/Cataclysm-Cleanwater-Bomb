@@ -16,7 +16,6 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
-#include "game.h"
 #include "item_group.h"
 #include "json.h"
 #include "map.h"

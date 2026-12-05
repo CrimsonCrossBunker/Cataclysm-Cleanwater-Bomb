@@ -178,7 +178,7 @@ void game::use_computer( const tripoint_bub_ms &p )
     if( used->dialogue_on_access ) {
         sim_world().u.talk_to( talker::create( used ) );
     } else {
-        computer_session( *used ).use();
+        computer_session( *used, &runtime() ).use();
     }
 }
 void game::exam_appliance( vehicle &veh, const point_rel_ms &c )

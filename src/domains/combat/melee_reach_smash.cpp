@@ -101,7 +101,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

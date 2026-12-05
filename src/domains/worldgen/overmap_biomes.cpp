@@ -1,6 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "rng.h"
 
 static const oter_str_id oter_forest( "forest" );

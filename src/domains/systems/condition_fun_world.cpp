@@ -20,7 +20,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "basecamp.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -291,7 +290,7 @@ conditional_t::func f_is_avatar( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
         const Character *ch = d.const_actor( is_npc )->get_const_character();
-        return ch != nullptr && ch->world() != nullptr && ch == ch->world()->primary_avatar();
+        return ch != nullptr && ch->world() != nullptr && ch == ch->world()->primary_character();
     };
 }
 
@@ -342,8 +341,8 @@ conditional_t::func f_vehicle_owned_by_avatar( bool is_npc )
     return [is_npc]( const_dialogue const & d ) {
         const vehicle *veh = d.const_actor( is_npc )->get_const_vehicle();
         return veh != nullptr && veh->world() != nullptr &&
-               veh->world()->primary_avatar() != nullptr &&
-               veh->is_owned_by( *veh->world()->primary_avatar() );
+               veh->world()->primary_character() != nullptr &&
+               veh->is_owned_by( *veh->world()->primary_character() );
     };
 }
 
@@ -477,8 +476,8 @@ conditional_t::func f_is_avatar_passenger( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
         ccb::sim::WorldRuntime *const wr = cond_world_runtime( d );
-        return wr != nullptr && wr->primary_avatar() != nullptr &&
-               d.const_actor( is_npc )->is_passenger( *wr->primary_avatar() );
+        return wr != nullptr && wr->primary_character() != nullptr &&
+               d.const_actor( is_npc )->is_passenger( *wr->primary_character() );
     };
 }
 

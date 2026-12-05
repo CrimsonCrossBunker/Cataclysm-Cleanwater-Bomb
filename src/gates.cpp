@@ -396,9 +396,14 @@ void open_gate_on_map( map &here, const tripoint_bub_ms &pos )
 //  !|   |!        !   |
 //
 
+void gates::open_gate( map &here, const tripoint_bub_ms &pos )
+{
+    open_gate_on_map( here, pos );
+}
+
+// WAVE2-CROSS-SHARD: pending src/activities/p1_gates_tiles_safe.cpp:116 (Shard B)
 void gates::open_gate( const tripoint_bub_ms &pos )
 {
-    // WAVE2-CROSS-SHARD
     open_gate_on_map( g->runtime().current_map(), pos );
 }
 

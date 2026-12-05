@@ -23,7 +23,7 @@
 #include "dependency_tree.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
+#include "game.h" // WAVE2-CROSS-SHARD: mod_id::is_valid (game_io) & find_mod_conflict (worldfactory_ops; Shard C migrated #771)
 #include "generic_factory.h"
 #include "get_version.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -138,13 +138,6 @@ std::string get_mod_error_source( std::string_view src, const mod_manager *const
     return result;
 }
 
-std::string get_mod_error_source( std::string_view src )
-{
-    // WAVE2-CROSS-SHARD: init.cpp error_source lacks mod_manager*
-    worldfactory *const wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    return get_mod_error_source( src, wf != nullptr ? &wf->get_mod_manager() : nullptr );
-}
-
 mod_id get_mod_base_id_from_src( mod_id src )
 {
     mod_id base_mod_id;
@@ -185,7 +178,7 @@ const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
     return *found;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_tonic_lifecycle_test.cpp, lua_platform_bindings_values, legacy_frontends
+// WAVE2-CROSS-SHARD: pending src/game_io.cpp:790,813,849 (+ legacy_frontends, tests)
 template<>
 bool string_id<MOD_INFORMATION>::is_valid() const
 {

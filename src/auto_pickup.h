@@ -32,7 +32,7 @@ class WorldRuntime;
 namespace auto_pickup
 {
 std::list<std::pair<item_location, int>> select_items(
-        const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location );
+        const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 /**
  * The currently-active set of auto-pickup rules, in a form that allows quick lookup.
  * When this is filled, items that match a rule are stored with  rule_state::WHITELISTED or rule_state::BLACKLISTED.

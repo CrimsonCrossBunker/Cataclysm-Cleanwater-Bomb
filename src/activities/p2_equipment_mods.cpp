@@ -16,7 +16,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
-#include "game.h"
 #include "gunmod_ui.h"
 #include "item_pocket.h"
 #include "json.h"

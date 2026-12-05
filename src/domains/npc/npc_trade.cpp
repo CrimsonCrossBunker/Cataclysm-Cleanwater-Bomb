@@ -11,7 +11,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 #include "options.h"
-#include "game.h"
 #include "rng.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );

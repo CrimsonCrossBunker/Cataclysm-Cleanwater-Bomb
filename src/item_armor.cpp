@@ -783,7 +783,13 @@ int ccb::domains::items::get_avg_coverage( const item &item_self,  const item::c
 {
     const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
             ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
+            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD: pending clothing_mod.cpp:109, gamemode_tutorial.cpp:381
+    return ccb::domains::items::get_avg_coverage( item_self, world, type );
+}
+
+int ccb::domains::items::get_avg_coverage( const item &item_self,
+        const ccb::sim::WorldRuntime *const world, const item::cover_type &type )
+{
     if( world == nullptr || world->primary_avatar() == nullptr ) {
         return 0;
     }

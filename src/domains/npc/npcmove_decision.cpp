@@ -578,12 +578,16 @@ int npc::evaluate_sleep_spot( tripoint_bub_ms p )
     // Only evaluate further if the possible bed isn't already considered very comfortable.
     // This opt-out is necessary to allow mutant NPCs to find desired non-bed sleeping spaces
     if( sleep_eval < comfort_data::COMFORT_VERY_COMFORTABLE - 1 ) {
-        const units::temperature_delta ideal_bed_value = 2_C_delta;
-        const units::temperature_delta sleep_spot_value = floor_bedding_warmth( p );
-        if( sleep_spot_value < ideal_bed_value ) {
-            double bed_similarity = sleep_spot_value / ideal_bed_value;
-            // bed_similarity^2, exponentially diminishing the value of non-bed sleeping spots the more not-bed-like they are
-            sleep_eval *= pow( bed_similarity, 2 );
+        const ccb::sim::WorldRuntime *const rt = world();
+        if( rt != nullptr && rt->active_map_context() != nullptr ) {
+            const units::temperature_delta ideal_bed_value = 2_C_delta;
+            const units::temperature_delta sleep_spot_value =
+                ccb::domains::character::floor_bedding_warmth( rt->current_map(), p );
+            if( sleep_spot_value < ideal_bed_value ) {
+                double bed_similarity = sleep_spot_value / ideal_bed_value;
+                // bed_similarity^2, exponentially diminishing the value of non-bed sleeping spots the more not-bed-like they are
+                sleep_eval *= pow( bed_similarity, 2 );
+            }
         }
     }
     return sleep_eval;

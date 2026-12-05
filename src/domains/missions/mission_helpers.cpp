@@ -15,7 +15,6 @@
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "translation.h"
@@ -476,11 +475,7 @@ void mission_data::add( const ui_mission_id &id, const std::string &name_display
                         const std::string &text,
                         bool priority, bool possible )
 {
-    const ccb::sim::WorldRuntime *const wr =
-        world() != nullptr ? world() :
-        // WAVE2-CROSS-SHARD: callers construct/add missions before bind_world() (e.g. iexamine_terrain_traps.cpp, tests).
-        ( g != nullptr ? &g->runtime() : nullptr );
-    add( wr, id, name_display, text, priority, possible );
+    add( world(), id, name_display, text, priority, possible );
 }
 
 void mission_data::add( const ccb::sim::WorldRuntime *const world_arg,

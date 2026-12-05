@@ -288,10 +288,10 @@ bool basecamp::platform_complete_upgrade_task(
         oter_str_id( work.upgrade_id ).is_valid() ?
         std::optional<oter_id>( oter_id( work.upgrade_id ) ) : std::nullopt;
     const ret_val<void> mapgen_result = run_mapgen_update_func_transactional(
-                                            plan.upgrade->get_blueprint(), work.target_position,
-                                            work.mapgen_args, nullptr, true,
-                                            plan.mirror_horizontal, plan.mirror_vertical, plan.rotation,
-                                            expected_terrain, terrain_publication );
+                                            world(), plan.upgrade->get_blueprint(),
+                                            work.target_position, work.mapgen_args, nullptr, true,
+                                            plan.mirror_horizontal, plan.mirror_vertical,
+                                            plan.rotation, expected_terrain, terrain_publication );
     if( !mapgen_result.success() ) {
         error = "upgrade_work mapgen update failed: " + mapgen_result.str();
         return false;

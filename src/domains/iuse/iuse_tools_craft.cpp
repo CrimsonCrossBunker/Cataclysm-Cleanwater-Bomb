@@ -148,7 +148,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -448,7 +447,8 @@ std::optional<int> gun_repair( Character *p, item *, item_location &loc )
         return std::nullopt;
     }
     const std::string startdurability = ccb::domains::items::durability_indicator( fix,  true );
-    sounds::sound( p->pos_bub(), 8, sounds::sound_t::activity, "crunch", true, "tool", "repair_kit" );
+    sounds::sound( p->world(), p->pos_bub(), 8, sounds::sound_t::activity, "crunch", true, "tool",
+                   "repair_kit" );
     p->practice( skill_mechanics, 10 );
     p->mod_moves( -to_moves<int>( 20_seconds ) );
 
@@ -671,10 +671,11 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
 std::optional<int> iuse::craft( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( p != nullptr && p->world() != nullptr && p == &p->world()->player() &&
-        cata_mp::is_client_mode() ) {
+        p->world()->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *p->world()->multiplayer_session() ) ) {
         for( const item_location &source : p->all_items_loc() ) {
             if( source.get_item() == it ) {
-                cata_mp::client_resume_craft( source );
+                cata_mp::client_resume_craft( *p->world(), source );
                 break;
             }
         }

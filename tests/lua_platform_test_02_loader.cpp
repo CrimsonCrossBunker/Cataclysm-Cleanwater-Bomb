@@ -98,6 +98,7 @@ return mod
     REQUIRE( cata::lua_platform::read_mod_definition( files.root, metadata, error ) );
     // Only this fixture's data loader should be unfinalized.
     struct interaction_loader : DynamicDataLoader {} loader;
+    loader.bind_runtime( &g->runtime() );
     WORLD world;
     restore_on_out_of_scope restore_world( world_generator->current_world );
     WORLD *const old_runtime_world = g->runtime().current_world();

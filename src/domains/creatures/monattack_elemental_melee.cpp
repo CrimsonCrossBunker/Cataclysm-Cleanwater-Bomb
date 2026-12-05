@@ -129,7 +129,7 @@ bool mattack::acid_barf( monster *z )
     // Can we dodge the attack? Uses player dodge function % chance (melee.cpp)
     if( target->dodge_check( z, hit, dam_inst ) ) {
         game_message_type msg_type = ( target->world() != nullptr &&
-                                       target == target->world()->primary_avatar() ) ?
+                                       target == target->world()->primary_character() ) ?
                                      m_warning : m_info;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %s barfs acid at you, but you dodge!" ),
@@ -148,7 +148,7 @@ bool mattack::acid_barf( monster *z )
 
     if( dam > 0 ) {
         game_message_type msg_type = ( target->world() != nullptr &&
-                                       target == target->world()->primary_avatar() ) ?
+                                       target == target->world()->primary_character() ) ?
                                      m_bad : m_info;
         target->add_msg_player_or_npc( msg_type,
                                        //~ 1$s is monster name, 2$s bodypart in accusative
@@ -218,7 +218,7 @@ bool mattack::shockstorm( monster *z )
 
     if( seen ) {
         game_message_type msg_type = ( target->world() != nullptr &&
-                                       target == target->world()->primary_avatar() ) ?
+                                       target == target->world()->primary_character() ) ?
                                      m_bad : m_neutral;
         ccb::sim::messages::push( player_character.world(),  msg_type,
                                   _( "A bolt of electricity arcs towards %s!" ), target->disp_name() );
@@ -316,7 +316,7 @@ bool mattack::pull_metal_weapon( monster *z )
                                         0.0f );
                 }
                 game_message_type m_type = ( foe->world() != nullptr &&
-                                             foe == foe->world()->primary_avatar() ) ?
+                                             foe == foe->world()->primary_character() ) ?
                                            m_bad : m_neutral;
                 if( ccb::sim::random::range( ( target != nullptr ? target->world() : nullptr ),  1,
                                              100 ) <= success ) {
@@ -616,7 +616,7 @@ bool mattack::lunge( monster *z )
     int dam = target->deal_damage( z, hit, dam_inst ).total_damage();
     if( dam > 0 ) {
         game_message_type msg_type = ( target->world() != nullptr &&
-                                       target == target->world()->primary_avatar() ) ?
+                                       target == target->world()->primary_character() ) ?
                                      m_bad : m_warning;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %1$s lunges at your %2$s, battering it for %3$d damage!" ),
@@ -661,7 +661,7 @@ bool mattack::evolve_kill_strike( monster *z )
 
     if( target->dodge_check( z, bodypart_id( "torso" ), damage ) ) {
         game_message_type msg_type = ( target->world() != nullptr &&
-                                       target == target->world()->primary_avatar() ) ?
+                                       target == target->world()->primary_character() ) ?
                                      m_warning : m_info;
         target->add_msg_player_or_npc( msg_type, _( "The %s lunges at you, but you dodge!" ),
                                        _( "The %s lunges at <npcname>, but they dodge!" ),
@@ -679,7 +679,7 @@ bool mattack::evolve_kill_strike( monster *z )
     int damage_dealt = target->deal_damage( z, bodypart_id( "torso" ), damage ).total_damage();
     if( damage_dealt > 0 ) {
         game_message_type msg_type = ( target->world() != nullptr &&
-                                       target == target->world()->primary_avatar() ) ?
+                                       target == target->world()->primary_character() ) ?
                                      m_bad : m_warning;
         target->add_msg_player_or_npc( msg_type,
                                        _( "The %1$s impales your chest for %2$d damage!" ),

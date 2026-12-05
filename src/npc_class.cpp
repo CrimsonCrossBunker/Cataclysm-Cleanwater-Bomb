@@ -17,7 +17,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "item_group.h"
 #include "lua_platform_content.h"

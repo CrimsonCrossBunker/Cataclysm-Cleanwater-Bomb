@@ -19,7 +19,7 @@ bool NullDomainScriptPort::is_enabled() const noexcept
     return false;
 }
 
-void NullDomainScriptPort::on_world_ready( bool ) {}
+void NullDomainScriptPort::on_world_ready( ccb::sim::WorldRuntime *, bool ) {}
 
 void NullDomainScriptPort::shutdown() {}
 

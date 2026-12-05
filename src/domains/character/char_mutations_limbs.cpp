@@ -49,7 +49,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -148,7 +147,6 @@
 
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const json_character_flag json_flag_BIONIC_TOGGLED( "BIONIC_TOGGLED" );
 static const json_character_flag json_flag_NON_THRESH( "NON_THRESH" );
