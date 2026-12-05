@@ -1685,8 +1685,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         std::unordered_map<tripoint_abs_omt, snow_cover> snow_cover_for_cell;
         const weather_manager &weather = get_weather_const();
         const auto ground_snow = [&]( const tripoint_bub_ms & pos ) {
-            if( !here.inbounds( pos ) || here.is_open_air( pos ) || here.is_roofed( pos ) ||
-                here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
+            if( !here.inbounds( pos ) || here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
                 here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
                 return snow_cover::none;
             }
@@ -1694,6 +1693,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
             auto [entry, inserted] = snow_cover_for_cell.try_emplace( cell, snow_cover::none );
             if( inserted ) {
                 entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
+            }
+            if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ) {
+                return snow_cover::none;
             }
             return entry->second;
         };
