@@ -60,6 +60,7 @@ struct tint_sprite_record {
     } destination;         // screen-space destination rect at time of draw
     double angle;          // rotation angle (0, -90, 90)
     int flip;              // CataFlipMode cast to int (avoids SDL include)
+    float opacity = 1.0f;
 };
 
 struct tile_render_info {

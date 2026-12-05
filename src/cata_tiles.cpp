@@ -2082,8 +2082,18 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                             rec.destination.w,
                                             rec.destination.h
                                         };
+                                        const auto &atlas = sil->get_texture_ptr();
+                                        Uint8 saved_alpha = 255;
+                                        SDL_BlendMode saved_blend = SDL_BLENDMODE_BLEND;
+                                        SDL_GetTextureAlphaMod( atlas.get(), &saved_alpha );
+                                        SDL_GetTextureBlendMode( atlas.get(), &saved_blend );
+                                        SetTextureBlendMode( atlas, SDL_BLENDMODE_BLEND );
+                                        SetTextureAlphaMod( atlas, static_cast<Uint8>( std::lround(
+                                                                saved_alpha * rec.opacity ) ) );
                                         sil->render_copy_ex( renderer, &mask_dest, rec.angle, nullptr,
                                                              static_cast<CataFlipMode>( rec.flip ) );
+                                        SetTextureAlphaMod( atlas, saved_alpha );
+                                        SetTextureBlendMode( atlas, saved_blend );
                                     }
                                 }
                                 // Explicit restore before phase 2 so a failure
@@ -4247,6 +4257,12 @@ bool cata_tiles::draw_sprite_at(
         return true;
     }
 
+    const float opacity = rp.color_grading ? rp.color_grading->opacity : 1.0f;
+    if( std::lround( 255.0f * opacity ) == 0 ) {
+        height_3d += tile.height_3d;
+        return true;
+    }
+
     // blit foreground based on rotation
     bool rotate_sprite = false;
     int sprite_num = 0;
@@ -4473,7 +4489,7 @@ bool cata_tiles::draw_sprite_at(
                                              ( geometry.flip_vertical ? SDL_FLIP_VERTICAL : SDL_FLIP_NONE ) );
         m_cur_tint_sprites->push_back( { sprite_index,
             { destination.origin.x, destination.origin.y, destination.size.x, destination.size.y },
-            geometry.angle, static_cast<int>( render_flip ) } );
+            geometry.angle, static_cast<int>( render_flip ), opacity } );
     }
 
     // only a bound sprite shader decodes the tint from the vertex color; with
@@ -4515,7 +4531,9 @@ bool cata_tiles::draw_sprite_at(
     }
     if( pending_gray_overlay_ ) {
         const SDL_Color &color = *pending_gray_overlay_;
-        command.gray_overlay = std::array<std::uint8_t, 4> { color.r, color.g, color.b, color.a };
+        command.gray_overlay = std::array<std::uint8_t, 4> { color.r, color.g, color.b,
+            static_cast<std::uint8_t>( std::lround( color.a * opacity ) )
+        };
     }
     bool d3d_adjustment = false;
 #if defined(_WIN32) && defined(CROSS_LINUX)
