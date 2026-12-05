@@ -1428,7 +1428,14 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
                 const int across = vertical ? first.x : first.y;
                 const int k_lo = axis.sector_at( across );
                 const int k_hi = axis.sector_at( across + side );
+                // Space unmapped urban river crossings at realistic ~70-90 OMT intervals
+                // instead of building a bridge on every single arterial grid line.
+                const int bridge_stride = std::max( 2, ( 65 + axis.superblock_span() - 1 ) /
+                                                    axis.superblock_span() );
                 for( int k = k_lo; k <= k_hi + 1; ++k ) {
+                    if( std::abs( k ) % bridge_stride != 0 ) {
+                        continue;
+                    }
                     const int line = axis.arterial_coord( k );
                     if( line < across || line >= across + side ) {
                         continue;

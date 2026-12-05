@@ -2546,7 +2546,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                connection->pick_subtype_for( ter( p ) );
     };
     std::vector<std::size_t> placed_links( OMAPX * OMAPY, 0 );
-    std::vector<bool> blocked_arterial( OMAPX * OMAPY, false );
+    std::vector<bool> blocked_stub( OMAPX * OMAPY, false );
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {
             const auto &tile = network[y * OMAPX + x];
@@ -2626,12 +2626,12 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     if( on_highway( next ) && !viaduct_underpass( next ) &&
                         ( !arterial_arm || !elevated_pass ) ) {
                         if( arterial_arm ) {
-                            blocked_arterial[y * OMAPX + x] = true;
+                            blocked_stub[y * OMAPX + x] = true;
                         }
                         continue;
                     }
                     if( highway && arterial_arm && !has_grade_separation( p ) && !viaduct_underpass( p ) ) {
-                        blocked_arterial[y * OMAPX + x] = true;
+                        blocked_stub[y * OMAPX + x] = true;
                         continue;
                     }
                     bool land = false;
@@ -2645,8 +2645,8 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     }
                     if( land ) {
                         links = om_lines::set_segment( links, direction );
-                    } else if( arterial_arm && atlas_water_at( next ) ) {
-                        blocked_arterial[y * OMAPX + x] = true;
+                    } else if( atlas_water_at( next ) ) {
+                        blocked_stub[y * OMAPX + x] = true;
                     }
                 }
                 if( !links ) {
@@ -2667,19 +2667,19 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             }
         }
     }
-    // Prune dead-end arterial stubs whose continuation was blocked by ground highways, water,
-    // or ramps back to the nearest intersection so urban arterials never bulge into dead-end bulbs.
+    // Prune dead-end street stubs blocked by water, unbridged rivers, or highways
+    // back to the nearest intersection so roads do not jut out into riverbanks.
     for( int pass = 0; pass < 24; ++pass ) {
         bool trimmed = false;
         for( int y = 0; y < OMAPY; ++y ) {
             for( int x = 0; x < OMAPX; ++x ) {
                 const std::size_t idx = y * OMAPX + x;
                 const std::size_t links = placed_links[idx];
-                if( !blocked_arterial[idx] || links == 0 || ( links & ( links - 1 ) ) != 0 ) {
+                if( links == 0 || ( links & ( links - 1 ) ) != 0 ) {
                     continue;
                 }
                 const auto &tile = network[idx];
-                if( tile.mapped_connections != 0 || tile.arterial_connections == 0 ) {
+                if( tile.mapped_connections != 0 ) {
                     continue;
                 }
                 om_direction::type arm = om_direction::type::north;
@@ -2689,7 +2689,12 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                         break;
                     }
                 }
-                const tripoint_om_omt next = tripoint_om_omt( x, y, 0 ) + om_direction::displace( arm );
+                const tripoint_om_omt p_cur( x, y, 0 );
+                const tripoint_om_omt ahead = p_cur + om_direction::displace( om_direction::opposite( arm ) );
+                if( !blocked_stub[idx] && !atlas_water_at( ahead ) ) {
+                    continue;
+                }
+                const tripoint_om_omt next = p_cur + om_direction::displace( arm );
                 if( !inbounds( next ) ) {
                     continue;
                 }
@@ -2700,7 +2705,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 }
                 placed_links[idx] = 0;
                 placed_links[nidx] &= ~opp_bit;
-                blocked_arterial[nidx] = true;
+                blocked_stub[nidx] = true;
                 trimmed = true;
             }
         }
@@ -2814,7 +2819,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                                                  ( ter( parent_pos )->is_road() ||
                                                    ter( parent_pos )->has_flag( oter_flags::bridge ) );
                 if( !bridgehead && !ter( position )->is_road() && can_build_street( position ) &&
-                    ( has_mapped_wide || cell > 8 || active_flank_parent ) ) {
+                    ( has_mapped_wide || cell >= 12 || active_flank_parent ) ) {
                     ter_set( position, north_america::wide_highway_flank( vertical ) );
                 }
             }
