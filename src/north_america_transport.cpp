@@ -1171,6 +1171,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
     struct crossing_path {
         wide_route route;
         std::vector<point> points;
+        bool mapped = false;
     };
     std::vector<crossing_path> paths;
     std::vector<wide_route> junction_roads;
@@ -1186,7 +1187,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
                                  origin.raw() * road_span,
                                  ( origin.raw() + point( side, side ) ) * road_span - point::south_east );
             if( clipped && clipped->first != clipped->second ) {
-                paths.push_back( { route, { clipped->first, clipped->second } } );
+                paths.push_back( { route, { clipped->first, clipped->second }, true } );
             }
         }, 0, false );
     }
@@ -1282,10 +1283,10 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
     for( const crossing_path &path : paths ) {
         const highway_stroke stroke = make_highway_stroke( path.route );
         const double half_width = stroke.half_width + highway_shoulder;
-        const auto wet = [&]( point p ) {
+        const auto wet = [&]( point p, double east, double south ) {
             for( double across = -half_width; across <= half_width; across += 2.0 ) {
-                const point sample = p + point( std::lround( -across * stroke.south ),
-                                                std::lround( across * stroke.east ) );
+                const point sample = p + point( std::lround( -across * south ),
+                                                std::lround( across * east ) );
                 const point cell = project_to<coords::omt>( point_abs_ms( sample ) ).raw() - origin.raw();
                 if( cell.x < 0 || cell.y < 0 || cell.x >= side || cell.y >= side ||
                     water[cell.y * side + cell.x] != terrain::land ) {
@@ -1296,7 +1297,19 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
         };
         std::vector<point> samples;
         samples.push_back( path.points.front() );
-        for( std::size_t i = 1; i < path.points.size(); ++i ) {
+        if( path.mapped ) {
+            const point start = path.points.front() - path.route.begin;
+            const point end = path.points.back() - path.route.begin;
+            const double first = start.x * stroke.east + start.y * stroke.south;
+            const double last = end.x * stroke.east + end.y * stroke.south;
+            // Anchor the sampling phase to the source, not the query's clipped boundary.
+            for( double t = std::ceil( first / 6.0 ) * 6.0; t < last; t += 6.0 ) {
+                samples.push_back( path.route.begin + point( std::lround( t * stroke.east ),
+                                   std::lround( t * stroke.south ) ) );
+            }
+            samples.push_back( path.points.back() );
+        }
+        for( std::size_t i = 1; !path.mapped && i < path.points.size(); ++i ) {
             const point delta = path.points[i] - path.points[i - 1];
             const int steps = std::max( 1, static_cast<int>( std::ceil( std::hypot( delta.x,
                                         delta.y ) / 6.0 ) ) );
@@ -1307,20 +1320,24 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             }
         }
         for( std::size_t i = 0; i < samples.size(); ) {
-            if( !wet( samples[i] ) ) {
+            if( !wet( samples[i], stroke.east, stroke.south ) ) {
                 ++i;
                 continue;
             }
             const std::size_t first = i;
-            while( i < samples.size() && wet( samples[i] ) ) {
+            while( i < samples.size() && wet( samples[i], stroke.east, stroke.south ) ) {
                 ++i;
             }
             if( first == 0 || i == samples.size() ) {
                 continue; // An incomplete crossing must not acquire a ramp at a cache boundary.
             }
-            const point a = samples[first - 1];
-            const point b = samples[i];
-            const point delta = b - a;
+            point a = samples[first - 1];
+            point b = samples[i];
+            point delta = b - a;
+            if( std::abs( delta.x ) >= std::abs( delta.y ) ? delta.x < 0 : delta.y < 0 ) {
+                std::swap( a, b );
+                delta = -delta;
+            }
             const double length = std::hypot( delta.x, delta.y );
             if( length < 1.0 ) {
                 continue;
@@ -1344,7 +1361,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
                         }
                     }
                 }
-                return !wet( p );
+                return !wet( p, span.east, span.south );
             };
             // Put the layer transition between junctions; cross streets stay below the deck.
             for( int step = 0; step < 64 && !clear_ramp( span.at( span.low ) ); ++step ) {
