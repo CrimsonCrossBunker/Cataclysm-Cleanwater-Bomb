@@ -113,6 +113,11 @@ bool distant_terrain_enabled()
     return get_option<bool>( "RENDER3D_FAR_TERRAIN" ) && !cata_mp::is_session_active();
 }
 
+bool visual_effect_enabled( const std::string &option )
+{
+    return !get_option<bool>( "RENDER3D_DEBUG" ) || get_option<bool>( option );
+}
+
 constexpr int FAR_SUBMAP_RADIUS = 256;
 constexpr int INITIAL_FAR_SUBMAP_RADIUS = 128;
 constexpr int FAR_MEMORY_RADIUS = 128;
@@ -1721,6 +1726,14 @@ bool composite_latest_frame( SDL_Renderer *renderer, const SDL_FRect &dest )
         if( !unbind_sprite_shader() ) {
             return false;
         }
+        const std::array<float, 4> effect_params = {
+            visual_effect_enabled( "RENDER3D_TILT_SHIFT" ) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f
+        };
+        if( !SDL_SetGPURenderStateFragmentUniforms( g_ctx.tilt_shift_state.get(), 0,
+                effect_params.data(), effect_params.size() * sizeof( float ) ) ) {
+            display_buffer_scope_signal_recovery_required();
+            return false;
+        }
         if( !SDL_SetGPURenderState( renderer, g_ctx.tilt_shift_state.get() ) ) {
             display_buffer_scope_signal_recovery_required();
             return false;
@@ -3007,7 +3020,7 @@ bool probe( SDL_Renderer *renderer )
 
     // Optional final-composite tilt-shift. Missing artifacts fall back to the
     // ordinary textured composite instead of disabling the 3D renderer.
-    g_ctx.tilt_shift_shader = cata_shader::shader::load_fragment( device, "tiltshift.frag", 1, 0 );
+    g_ctx.tilt_shift_shader = cata_shader::shader::load_fragment( device, "tiltshift.frag", 1, 1 );
     if( g_ctx.tilt_shift_shader.is_valid() ) {
         g_ctx.tilt_shift_state = cata_shader::render_state::create( renderer,
                                  g_ctx.tilt_shift_shader );
@@ -8782,7 +8795,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                                         light_cy - shadow_extent, light_cy + shadow_extent, 0.5f, shadow_depth );
     const mat4 light_vp = mat4_mul( light_proj, light_view );
     const view_frustum shadow_frustum = make_view_frustum( light_vp );
-    const view_frustum *caster_frustum = sun_up && g_ctx.shadow_pipeline && g_ctx.shadow_sampler
+    const view_frustum *caster_frustum = visual_effect_enabled( "RENDER3D_SHADOWS" ) && sun_up &&
+                                         g_ctx.shadow_pipeline && g_ctx.shadow_sampler
                                          ? &shadow_frustum : nullptr;
 
     // cache the camera for screen_to_tile + the hover preselection box
@@ -9053,9 +9067,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         weather_state.fog += ( target_fog - weather_state.fog ) * blend;
     }
     weather_state.last_ticks = now_ticks;
-    const float cloudiness = weather_state.cover;
-    const float storminess = weather_state.storm;
-    const float fog_strength = weather_state.fog;
+    const float cloudiness = visual_effect_enabled( "RENDER3D_CLOUDS" ) ? weather_state.cover : 0.0f;
+    const float storminess = visual_effect_enabled( "RENDER3D_CLOUDS" ) ? weather_state.storm : 0.0f;
+    const float fog_strength = visual_effect_enabled( "RENDER3D_FOG" ) ? weather_state.fog : 0.0f;
     // cloud drift in noise space, following the wind
     const rl_vec2d wind_dir = convert_wind_to_coord( weather.winddirection );
     const float drift_scale = weather.windspeed * 0.01f * now_seconds;
@@ -9307,6 +9321,16 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     post_ub.shadow_color = { 0.92f, 0.97f, 1.08f, 0.42f };
     post_ub.highlight_color = { 1.04f, 1.00f, 0.94f, 0.32f };
     post_ub.presentation = { 0.07f, 0.65f, 0.0f, 0.0f };
+    if( !visual_effect_enabled( "RENDER3D_COLOR_GRADING" ) ) {
+        post_ub.look[0] = 1.0f;
+        post_ub.look[1] = 1.0f;
+        post_ub.look[2] = 1.0f;
+        post_ub.shadow_color[3] = 0.0f;
+        post_ub.highlight_color[3] = 0.0f;
+    }
+    if( !visual_effect_enabled( "RENDER3D_VIGNETTE" ) ) {
+        post_ub.presentation[0] = 0.0f;
+    }
 
     struct gtao_uniforms {
         std::array<float, 4> cam_right;
@@ -9449,23 +9473,28 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             write_status( "terrain grid upload failed; grid ground skipped" );
         }
     }
-    const bool scene_light_ready = upload_scene_light( cmd, slot, here );
+    const bool sky_ready = visual_effect_enabled( "RENDER3D_SKY" ) && g_ctx.sky_pipeline;
+    const bool scene_light_ready = visual_effect_enabled( "RENDER3D_LOCAL_LIGHTING" ) &&
+                                   upload_scene_light( cmd, slot, here );
     frag_ub.light_params[0] = scene_light_ready ? 1.0f : 0.0f;
     const float precipitation_strength = weather_state.rain + weather_state.snow;
-    const bool precipitation_requested = !nv_tint && center.z() >= 0 &&
+    const bool precipitation_requested = visual_effect_enabled( "RENDER3D_PRECIPITATION" ) &&
+                                         !nv_tint && center.z() >= 0 &&
                                          precipitation_strength > 0.001f &&
                                          slot.depth_tex && g_ctx.precipitation_pipeline;
     const bool shadows_ready = caster_frustum && slot.shadow_tex && g_ctx.shadow_pipeline &&
                                g_ctx.shadow_sampler;
     frag_ub.shadow_params[0] = shadows_ready ? 1.0f : 0.0f;
-    const bool ao_ready = slot.depth_tex && slot.ao_raw_tex && slot.ao_tex &&
+    const bool ao_ready = visual_effect_enabled( "RENDER3D_GTAO" ) && slot.depth_tex &&
+                          slot.ao_raw_tex && slot.ao_tex &&
                           g_ctx.prepass_pipeline && g_ctx.gtao_pipeline &&
                           g_ctx.ao_blur_pipeline && g_ctx.linear_sampler;
     frag_ub.ao_params[0] = ao_ready ? 1.0f : 0.0f;
     const bool mrt_ready = slot.emissive_tex && g_ctx.pipeline_mrt &&
                            g_ctx.pipeline_decal_mrt &&
-                           ( !g_ctx.sky_pipeline || g_ctx.sky_mrt_pipeline );
-    const bool bounce_resources_ready = day_key && !nv_tint && mrt_ready && shadows_ready &&
+                           ( !sky_ready || g_ctx.sky_mrt_pipeline );
+    const bool bounce_resources_ready = visual_effect_enabled( "RENDER3D_BOUNCE" ) && day_key &&
+                                        !nv_tint && mrt_ready && shadows_ready &&
                                         slot.depth_tex && slot.bounce_raw_tex && slot.bounce_blur_tex[0] &&
                                         slot.bounce_blur_tex[1] && g_ctx.bounce_extract_pipeline &&
                                         g_ctx.bounce_blur_pipeline && g_ctx.bounce_apply_pipeline &&
@@ -9480,16 +9509,18 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     for( const auto &level : slot.bloom_tex ) {
         bloom_targets_ready = bloom_targets_ready && level[0] && level[1];
     }
-    const bool bloom_ready = !nv_tint_active() && mrt_ready && bloom_targets_ready &&
+    const bool bloom_ready = visual_effect_enabled( "RENDER3D_BLOOM" ) && !nv_tint_active() &&
+                             mrt_ready && bloom_targets_ready &&
                              g_ctx.bloom_extract_pipeline && g_ctx.bloom_blur_pipeline &&
                              g_ctx.post_bloom_pipeline && g_ctx.linear_sampler;
     const bool water_present = g_water_instances > 0;
-    const bool water_resources_ready = !nv_tint_active() && mrt_ready && slot.water_tex &&
+    const bool water_resources_ready = visual_effect_enabled( "RENDER3D_WATER" ) &&
+                                       !nv_tint_active() && mrt_ready && slot.water_tex &&
                                        slot.depth_tex && g_ctx.water_pipeline &&
                                        g_ctx.sampler && g_ctx.linear_sampler;
     const bool water_ready = water_present && water_resources_ready;
     const bool mrt_active = bloom_ready || water_ready || bounce_ready;
-    uniforms.water_vertex[3] = water_present
+    uniforms.water_vertex[3] = water_present && visual_effect_enabled( "RENDER3D_WATER" )
                                ? std::clamp( 0.035f + weather.windspeed * 0.0015f, 0.035f, 0.065f )
                                : 0.0f;
     shadow_uniforms.water_vertex = uniforms.water_vertex;
@@ -9780,7 +9811,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     SDL_GPUDepthStencilTargetInfo depth_target{};
     depth_target.texture = slot.depth_tex;
     depth_target.load_op = ao_ready ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
-    depth_target.store_op = g_ctx.sky_pipeline || water_ready || precipitation_ready || bounce_ready ?
+    depth_target.store_op = sky_ready || water_ready || precipitation_ready || bounce_ready ?
                             SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
     depth_target.clear_depth = 1.0f;
 
@@ -9896,7 +9927,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
 
     // pass 2: sky only where the world left depth at 1. The color and depth
     // contents are loaded, and the far-depth sky shader never writes depth.
-    if( g_ctx.sky_pipeline ) {
+    if( sky_ready ) {
         SDL_GPUColorTargetInfo sky_target{};
         sky_target.texture = slot.hdr_tex;
         sky_target.load_op = SDL_GPU_LOADOP_LOAD;
