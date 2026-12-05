@@ -2528,6 +2528,15 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
         return !halo_bridges.empty() &&
                halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].elevated_underpass;
     };
+    const auto bridge_blocks_local = [&]( const tripoint_om_omt & p, om_direction::type dir ) {
+        if( halo_bridges.empty() ) {
+            return false;
+        }
+        const north_america::wide_bridge_cell &c =
+            halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1];
+        return ( dir == om_direction::type::north || dir == om_direction::type::south ) ?
+               c.block_local_ns : c.block_local_ew;
+    };
     const auto atlas_water_at = [&]( const tripoint_om_omt & p ) {
         const int index = ( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1;
         return coast[index] != north_america::terrain::land;
@@ -2607,6 +2616,11 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                         continue;
                     }
                     const tripoint_om_omt next = p + om_direction::displace( direction );
+                    if( !arterial_arm &&
+                        ( bridge_blocks_local( p, direction ) ||
+                          bridge_blocks_local( next, direction ) ) ) {
+                        continue;
+                    }
                     const bool elevated_pass = has_grade_separation( next ) || has_grade_separation( p ) ||
                                                viaduct_underpass( next ) || viaduct_underpass( p );
                     if( on_highway( next ) && !viaduct_underpass( next ) &&

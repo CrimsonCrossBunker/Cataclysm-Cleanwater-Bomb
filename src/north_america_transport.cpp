@@ -1363,6 +1363,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
     };
     std::vector<crossing_path> paths;
     std::vector<wide_route> junction_roads;
+    std::vector<bool> junction_is_local;
     if( mapped ) {
         visit_roads( origin.raw(), origin.raw() + point( side - 1, side - 1 ),
         [&]( const road_segment & road ) {
@@ -1371,6 +1372,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             wide_route route{ road.begin *road_span + offset, road.end *road_span + offset,
                               road.lanes, road.lanes >= 4, road.lanes < 4 ? 8 : 0 };
             junction_roads.push_back( route );
+            junction_is_local.push_back( false );
             const auto clipped = clip_highway_stroke( route, make_highway_stroke( route ),
                                  origin.raw() * road_span,
                                  ( origin.raw() + point( side, side ) ) * road_span - point::south_east );
@@ -1400,6 +1402,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
                     const point step = om_direction::displace( dir ).raw() * road_span;
                     junction_roads.push_back( { center, center + step,
                                                 arterial ? 4U : 2U, false, arterial ? 0 : 8 } );
+                    junction_is_local.push_back( !arterial );
                 }
             }
         }
@@ -1493,6 +1496,7 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
         if( stroke.length < 1.0 ) {
             continue;
         }
+        const std::set<std::size_t> path_junctions = junctions.crossing_candidates( path.route, stroke );
         const double half_width = stroke.half_width + highway_shoulder;
         const auto wet = [&]( point p, double east, double south, bool check_shore ) {
             for( double across = -half_width; across <= half_width; across += 2.0 ) {
@@ -1564,58 +1568,140 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             const double center = span.across( path.route.begin );
             span.across_low = center - half_width;
             span.across_high = center + half_width;
-            const auto clear_portal = [&]( double along, bool low_end ) {
+            struct cross_junction {
+                double lo;
+                double hi;
+                bool local;
+            };
+            std::vector<cross_junction> cross_juncs;
+            const auto on_land = [&]( point p ) {
+                const point c = project_to<coords::omt>( point_abs_ms( p ) ).raw() - origin.raw();
+                return c.x >= 0 && c.y >= 0 && c.x < side && c.y < side &&
+                       water[c.y * side + c.x] == terrain::land;
+            };
+            for( const std::size_t index : path_junctions ) {
+                const highway_stroke &other = junctions.strokes[index];
+                if( std::abs( other.east * span.east + other.south * span.south ) >= 0.7 ) {
+                    continue;
+                }
+                const wide_route &jr = junction_roads[index];
+                const double j_ac_lo = std::min( span.across( jr.begin ), span.across( jr.end ) ) -
+                                       other.half_width - highway_shoulder;
+                const double j_ac_hi = std::max( span.across( jr.begin ), span.across( jr.end ) ) +
+                                       other.half_width + highway_shoulder;
+                if( j_ac_hi < span.across_low || j_ac_lo > span.across_high ||
+                    ( !on_land( jr.begin ) && !on_land( jr.end ) ) ) {
+                    continue;
+                }
+                const double s0 = span.station( jr.begin );
+                const double s1 = span.station( jr.end );
+                const double pad = other.half_width + highway_shoulder + 2.0;
+                cross_juncs.push_back( { std::min( s0, s1 ) - pad, std::max( s0, s1 ) + pad,
+                                         junction_is_local[index] } );
+            }
+            const auto clear_portal = [&]( double along, bool low_end, bool include_local ) {
                 const double portal_dir = low_end ? 1.0 : -1.0;
                 for( const double probe_s : { along, along + portal_dir * 4.0, along + portal_dir * 12.0 } ) {
                     const point c = span.at( probe_s );
                     if( std::abs( probe_s - along ) < 5.0 && wet( c, span.east, span.south, true ) ) {
                         return false;
                     }
-                    for( const double off : { -half_width + 2.0, 0.0, half_width - 2.0 } ) {
-                        const point sample = c + point( std::lround( -off * span.south ),
-                                                        std::lround( off * span.east ) );
-                        for( const std::size_t index : junctions.nearby_routes( sample ) ) {
-                            const highway_stroke &other = junctions.strokes[index];
-                            if( std::abs( other.east * span.east + other.south * span.south ) < 0.7 ) {
-                                const point offset = sample - junction_roads[index].begin;
-                                if( highway_distance( other, offset.x, offset.y ) <
-                                    other.half_width + highway_shoulder + 8.0 ) {
-                                    return false;
-                                }
-                            }
+                    for( const cross_junction &cj : cross_juncs ) {
+                        if( !include_local && cj.local ) {
+                            continue;
+                        }
+                        if( probe_s >= cj.lo - 6.0 && probe_s <= cj.hi + 6.0 ) {
+                            return false;
                         }
                     }
                 }
                 return true;
             };
-            // Put the layer transition between junctions on dry bank; cross streets stay below the deck.
-            for( int step = 0; step < 64 && !clear_portal( span.low, true ); ++step ) {
+            // Put the layer transition between major intersections on dry bank.
+            for( int step = 0; step < 64 && !clear_portal( span.low, true, false ); ++step ) {
                 span.low -= 6.0;
             }
-            for( int step = 0; step < 64 && !clear_portal( span.high, false ); ++step ) {
+            for( int step = 0; step < 64 && !clear_portal( span.high, false, false ); ++step ) {
                 span.high += 6.0;
             }
-            if( !clear_portal( span.low, true ) || !clear_portal( span.high, false ) ) {
+            if( !clear_portal( span.low, true, false ) || !clear_portal( span.high, false, false ) ) {
                 continue;
             }
-            // Step back onto dry bank slightly when clear so abutment slopes stay gentle to water level.
-            if( clear_portal( span.low - 12.0, true ) && !wet( span.at( span.low - 12.0 ), span.east,
-                    span.south, true ) ) {
-                span.low -= 12.0;
-            }
-            if( clear_portal( span.high + 12.0, false ) && !wet( span.at( span.high + 12.0 ), span.east,
-                    span.south, true ) ) {
-                span.high += 12.0;
-            }
-            span.deck_height = std::max( surface_elevation( point_abs_ms( span.at( span.low ) ) ),
-                                         surface_elevation( point_abs_ms( span.at( span.high ) ) ) );
-            for( double t = span.low; t <= span.high; t += 6.0 ) {
-                const point_abs_ms p( span.at( t ) );
-                const auto level = generated_water_surface( p );
-                if( level ) {
-                    span.deck_height = std::max( span.deck_height, level->metres + span.clearance );
+            const auto compute_deck_height = [&]() {
+                double h = std::max( surface_elevation( point_abs_ms( span.at( span.low ) ) ),
+                                     surface_elevation( point_abs_ms( span.at( span.high ) ) ) );
+                for( double t = span.low; t <= span.high; t += 6.0 ) {
+                    const point_abs_ms p( span.at( t ) );
+                    if( const auto level = generated_water_surface( p ) ) {
+                        h = std::max( h, level->metres + span.clearance );
+                    }
+                }
+                return h;
+            };
+            span.deck_height = compute_deck_height();
+            constexpr double max_delayed_approach_grade = 0.25;
+            const auto min_safe_run = [&]( double portal ) {
+                const double g = surface_elevation( point_abs_ms( span.at( portal ) ) );
+                const double rise = std::max( 0.0, span.deck_height - g );
+                return std::max<double>( road_span, 1.5 * rise / max_delayed_approach_grade );
+            };
+            const auto crowds_major = [&]( double portal, bool low_end ) {
+                const double mr = min_safe_run( portal );
+                return std::any_of( cross_juncs.begin(), cross_juncs.end(),
+                [&]( const cross_junction & cj ) {
+                    if( cj.local ) {
+                        return false;
+                    }
+                    return low_end ? ( cj.hi <= portal && portal - cj.hi < mr ) :
+                           ( cj.lo >= portal && cj.lo - portal < mr );
+                } );
+            };
+            if( crowds_major( span.low, true ) ) {
+                double cand = span.low;
+                for( int step = 0; step < 16; ++step ) {
+                    cand -= 6.0;
+                    if( !wet( span.at( cand ), span.east, span.south, true ) &&
+                        clear_portal( cand, true, false ) && !crowds_major( cand, true ) &&
+                        ( path.mapped || ( span.high - cand ) <= 40 * road_span ) ) {
+                        span.low = cand;
+                        break;
+                    }
                 }
             }
+            if( crowds_major( span.high, false ) ) {
+                double cand = span.high;
+                for( int step = 0; step < 16; ++step ) {
+                    cand += 6.0;
+                    if( !wet( span.at( cand ), span.east, span.south, true ) &&
+                        clear_portal( cand, false, false ) && !crowds_major( cand, false ) &&
+                        ( path.mapped || ( cand - span.low ) <= 40 * road_span ) ) {
+                        span.high = cand;
+                        break;
+                    }
+                }
+            }
+            const auto setback_ok = [&]( double next_portal, bool low_end ) {
+                if( !clear_portal( next_portal, low_end, true ) ||
+                    wet( span.at( next_portal ), span.east, span.south, true ) ) {
+                    return false;
+                }
+                const double cur_portal = low_end ? span.low : span.high;
+                const double mr = min_safe_run( next_portal );
+                return std::none_of( cross_juncs.begin(), cross_juncs.end(),
+                [&]( const cross_junction & cj ) {
+                    const double cur_gap = low_end ? ( cur_portal - cj.hi ) : ( cj.lo - cur_portal );
+                    const double next_gap = low_end ? ( next_portal - cj.hi ) : ( cj.lo - next_portal );
+                    return cur_gap >= mr && next_gap < mr;
+                } );
+            };
+            // Step back onto dry bank slightly when clear without crowding nearby intersections.
+            if( setback_ok( span.low - 12.0, true ) ) {
+                span.low -= 12.0;
+            }
+            if( setback_ok( span.high + 12.0, false ) ) {
+                span.high += 12.0;
+            }
+            span.deck_height = compute_deck_height();
             for( int pass = 0; pass < 3; ++pass ) {
                 span.low_height = surface_elevation( point_abs_ms( span.at( span.low - span.low_approach ) ) );
                 span.high_height = surface_elevation( point_abs_ms( span.at( span.high + span.high_approach ) ) );
@@ -1624,6 +1710,31 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
                 span.high_approach = std::max( span.high_approach,
                                                1.5 * std::abs( span.deck_height - span.high_height ) / 0.08 );
             }
+            // Start rising only after passing junctions that leave sufficient room to climb smoothly.
+            const double mr_low = min_safe_run( span.low );
+            for( const cross_junction &cj : cross_juncs ) {
+                if( cj.hi <= span.low ) {
+                    const double gap = span.low - cj.hi;
+                    if( !cj.local && gap >= 8.0 ) {
+                        span.low_approach = std::min( span.low_approach, gap );
+                    } else if( cj.local && gap >= mr_low ) {
+                        span.low_approach = std::min( span.low_approach, gap );
+                    }
+                }
+            }
+            const double mr_high = min_safe_run( span.high );
+            for( const cross_junction &cj : cross_juncs ) {
+                if( cj.lo >= span.high ) {
+                    const double gap = cj.lo - span.high;
+                    if( !cj.local && gap >= 8.0 ) {
+                        span.high_approach = std::min( span.high_approach, gap );
+                    } else if( cj.local && gap >= mr_high ) {
+                        span.high_approach = std::min( span.high_approach, gap );
+                    }
+                }
+            }
+            span.low_height = surface_elevation( point_abs_ms( span.at( span.low - span.low_approach ) ) );
+            span.high_height = surface_elevation( point_abs_ms( span.at( span.high + span.high_approach ) ) );
             wide_route crossing = path.route;
             crossing.begin = span.at( span.low - span.low_approach );
             crossing.end = span.at( span.high + span.high_approach );
@@ -3246,7 +3357,8 @@ struct embankment_sample {
         const point projected = route.begin + point( std::lround( along * stroke.east ),
                                 std::lround( along * stroke.south ) );
         const point_abs_ms proj_ms( projected );
-        const double h = wide_road_height( proj_ms, point_abs_ms( absolute ),
+        // Sample the bridge height on the route centerline so lateral falloff works outside the deck.
+        const double h = wide_road_height( proj_ms, proj_ms,
                                            mapped, arterials, &route, query );
         const double lift = h - surface_elevation( proj_ms );
         const double lateral_excess = std::max( 0.0, distance - corridor );
@@ -3396,10 +3508,48 @@ std::vector<wide_bridge_cell> wide_bridge_footprint( point_abs_omt origin, int w
                     max_across = std::max( max_across, span.across( c ) );
                 }
                 const double side_margin = 0.0;
-                if( max_station >= span.low + 2.0 && min_station <= span.high - 2.0 &&
-                    max_across >= span.across_low - road_span && min_across <= span.across_high + road_span &&
-                    span.ramp_distance( center ) >= 4.0 ) {
+                const bool span_underpass = max_station >= span.low + 2.0 && min_station <= span.high - 2.0 &&
+                                            max_across >= span.across_low - road_span &&
+                                            min_across <= span.across_high + road_span &&
+                                            span.ramp_distance( center ) >= 4.0;
+                if( span_underpass ) {
                     result[y * width + x].elevated_underpass = true;
+                }
+                if( !span.overpass && !span_underpass &&
+                    max_across >= span.across_low - 1.0 && min_across <= span.across_high + 1.0 ) {
+                    const bool span_vertical = std::abs( span.south ) > std::abs( span.east );
+                    const double mid_st = 0.5 * ( min_station + max_station );
+                    const double ext_lo = span.low - ( span.has_low_ramp ? span.low_approach : 0.0 );
+                    const double ext_hi = span.high + ( span.has_high_ramp ? span.high_approach : 0.0 );
+                    bool steep_approach = false;
+                    for( const double s_probe : {
+                             std::clamp( mid_st - 6.0, min_station, max_station ),
+                             mid_st,
+                             std::clamp( mid_st + 6.0, min_station, max_station )
+                         } ) {
+                        if( s_probe < ext_lo || s_probe > ext_hi ) {
+                            continue;
+                        }
+                        if( s_probe >= span.low - 2.0 && s_probe <= span.high + 2.0 ) {
+                            steep_approach = true;
+                            break;
+                        }
+                        if( elevation_active() ) {
+                            const point sp = span.at( s_probe );
+                            const double g = surface_elevation( point_abs_ms( sp ) );
+                            if( std::abs( span.height_at( sp, g ) - g ) > 0.40 ) {
+                                steep_approach = true;
+                                break;
+                            }
+                        }
+                    }
+                    if( steep_approach ) {
+                        if( span_vertical ) {
+                            result[y * width + x].block_local_ew = true;
+                        } else {
+                            result[y * width + x].block_local_ns = true;
+                        }
+                    }
                 }
                 const bool deck_touches_tile = max_station >= span.low - 1.0 && min_station <= span.high + 1.0 &&
                                                max_across >= span.across_low - side_margin &&
@@ -3420,7 +3570,10 @@ std::vector<wide_bridge_cell> wide_bridge_footprint( point_abs_omt origin, int w
                 if( score > best_score ) {
                     best_score = score;
                     const bool keep_underpass = result[y * width + x].elevated_underpass;
-                    result[y * width + x] = { true, approach, vertical, lower_end, keep_underpass };
+                    const bool keep_block_ns = result[y * width + x].block_local_ns;
+                    const bool keep_block_ew = result[y * width + x].block_local_ew;
+                    result[y * width + x] = { true, approach, vertical, lower_end, keep_underpass,
+                                              keep_block_ns, keep_block_ew };
                 }
             }
         }
@@ -3960,7 +4113,7 @@ void place_wide_highway_surface( mapgendata &dat )
         if( links == 0 || ( links & ( links - 1 ) ) != 0 ) {
             return false;
         }
-        if( near_shore ) {
+        if( near_shore || ( bridge_grades && !bridge_grades->candidates.empty() ) ) {
             return true;
         }
         for( const om_direction::type dir : om_direction::all ) {
