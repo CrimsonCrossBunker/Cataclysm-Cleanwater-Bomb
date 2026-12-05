@@ -4578,8 +4578,12 @@ region_cull_mask build_region_cull_mask( map &here, const avatar &you,
                 continue;
             }
 
-            bool potentially_visible = false;
-            if( !stale_lower ) {
+            // Upper structures must remain shadow candidates even when the
+            // player cannot see or remember them.  Their instances are marked
+            // shadow-only later, so this does not reveal live map information.
+            const bool needs_shadow_casters = dz > 0 && caster_frustum != nullptr;
+            bool potentially_visible = needs_shadow_casters;
+            if( !stale_lower && !potentially_visible ) {
                 if( dz > 0 && ( vis_vars.u_clairvoyance > 0 || vis_vars.clairvoyance_field ) ) {
                     potentially_visible = true;
                 } else {
@@ -5894,7 +5898,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     continue;
                 }
                 // Other levels keep their original detailed region. Above the
-                // view level, only wall faces may extend into the 60-tile ring.
+                // view level, the 60-tile ring includes every structure that can
+                // cast into the sun shadow map, not just player-visible walls.
                 const bool outside_region = dz != 0 &&
                                             ( std::abs( dx ) > REGION_RADIUS || std::abs( dy ) > REGION_RADIUS );
                 if( ( dz < 0 && outside_region ) ||
@@ -5908,7 +5913,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 const bool wall_extension = dz > 0 && outside_region;
                 const bool wall_candidate = dz > 0 &&
                                             cache.floor_blocked_seen_cache[p.x()][p.y()] > 0.0f;
-                if( wall_extension && !wall_candidate ) {
+                if( wall_extension && !wall_candidate && caster_frustum == nullptr ) {
                     continue;
                 }
                 const uint8_t cull_state = cull_mask.state[p.x() / SEEX + p.y() / SEEY * MAPSIZE];
@@ -5945,13 +5950,20 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // its detail is drawn (roof mode) when a camera or clairvoyance
                 // made it visible
                 const bool seen = cache.seen_cache[p.x()][p.y()] > 0.0f;
+                // An unseen upper tile still has a physical roof and walls.
+                // Gather those from the live map for the sun pass only; neither
+                // its colour nor camera depth may expose what the player cannot see.
+                const bool unseen_shadow_caster = dz > 0 && caster_frustum != nullptr && !visible;
+                const bool shadow_only_tile = dz > 0 &&
+                                              ( g_same_level_only || unseen_shadow_caster );
+                g_shadow_only_gather = shadow_only_tile;
                 // do not reveal what the player cannot see (visual = mechanics):
                 // an invisible tile draws the avatar's memory of it, on every
                 // level, so previously explored floors stay readable across
                 // z-levels. the view level keeps a featureless near-black
                 // ground slab (fog of war) where nothing was ever seen; other
                 // levels draw memory only, nothing where there is none.
-                if( !visible && !wall_candidate ) {
+                if( !visible && !wall_candidate && !unseen_shadow_caster ) {
                     if( dz == 0 ) {
                         if( !gather_memory_tile( p, point( dx, dy ), wz, true ) &&
                             std::max( std::abs( dx ), std::abs( dy ) ) <= REGION_RADIUS ) {
@@ -5970,7 +5982,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // levels above an indoor column the player can see into are drawn
                 // translucent (ghost) instead of being cut out entirely, so the
                 // roof stays perceptible from inside
-                bool ghost = dz > 0 && !wall_extension &&
+                bool ghost = !shadow_only_tile && dz > 0 && !wall_extension &&
                              dollhouse[( dy + REGION_RADIUS ) * REGION_SIZE + ( dx + REGION_RADIUS )];
                 // roof mode: an upper tile made visible by a camera or
                 // clairvoyance but not by direct line of sight draws only its
@@ -5992,8 +6004,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // A floor-blocked cell exposes only its wall face. The shared
                 // classifier and wall-specific light query must both pass;
                 // nothing else in this cell becomes visible through this path.
-                bool wall_only = wall_candidate && ( !visible || wall_extension ) &&
-                                 here.has_wall_surface( p );
+                bool wall_only = !shadow_only_tile && wall_candidate &&
+                                 ( !visible || wall_extension ) && here.has_wall_surface( p );
                 if( wall_only ) {
                     ll = here.apparent_light_on_wall_at( p, vis_vars );
                     wall_only = ll == lit_level::LOW || ll == lit_level::LIT ||
@@ -6002,10 +6014,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         ghost = false;
                     }
                 }
-                if( wall_extension && !wall_only ) {
+                if( wall_extension && !wall_only && !shadow_only_tile ) {
                     continue;
                 }
-                if( !visible && !wall_only ) {
+                if( !visible && !wall_only && !unseen_shadow_caster ) {
                     if( !( dz > 0 && !wall_extension &&
                            dollhouse[( dy + REGION_RADIUS ) * REGION_SIZE + ( dx + REGION_RADIUS )] ) ) {
                         gather_memory_tile( p, point( dx, dy ), wz, dz < 0 );
@@ -6204,7 +6216,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // hash-colored floor in the sky. Horizontal utilities likewise
                 // get no hash-colored base when their tile has no real bg.
                 if( !wall_only && !open_air && !is_empty_frame &&
-                    ( ( dz <= 0 && !is_flat_utility ) || ground_tex ) &&
+                    ( ( !is_flat_utility && ( dz <= 0 || shadow_only_tile ) ) || ground_tex ) &&
                     ( ground_tex || !skip_untextured_terrain_surface( *t ) ) ) {
                     // the base-id / wood-floor fallbacks have no connection
                     // rotation: only a shaped fg sprite carries one
@@ -6550,6 +6562,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 }
 
                 if( wall_only ) {
+                    continue;
+                }
+                if( unseen_shadow_caster ) {
+                    // The complete structural silhouette is enough. Fields,
+                    // furniture and items cannot add useful building occlusion.
                     continue;
                 }
 
