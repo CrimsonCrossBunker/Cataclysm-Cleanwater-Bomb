@@ -42,7 +42,7 @@ layout(location = 3) out vec3 v_normal;
 layout(location = 4) out vec3 v_world;
 layout(location = 5) out vec2 v_screen;
 layout(location = 6) out float v_wrap;
-layout(location = 7) out vec3 v_tile;
+layout(location = 7) out vec4 v_tile; // xy = tile, z = logical level, w = local wall height
 layout(location = 8) out vec4 v_emission;
 layout(location = 9) out float v_grid;
 
@@ -173,7 +173,14 @@ void main()
         world.z += water_surface_wave_height( world.xy + water_vertex.xy, water_flow.xy,
                                               water_vertex.z, water_vertex.w, water_flow.z, water_depth );
     }
-    v_tile = vec3( a_inst_pos.xy, a_inst_logical_z );
+    float wall_ground_z = a_inst_logical_z;
+    if( ( terrain_flags & 1024 ) != 0 && height_mapping.w > 0.5 &&
+        a_inst_logical_z - height_mapping.z >= 0.0 ) {
+        vec2 anchor_xy = a_inst_pos.xy + 0.5 * a_inst_scale.xy;
+        ivec2 owner_tile = ivec2( floor( anchor_xy - height_mapping.xy ) );
+        wall_ground_z += terrain_tile_corner_height( owner_tile, anchor_xy );
+    }
+    v_tile = vec4( a_inst_pos.xy, a_inst_logical_z, world.z - wall_ground_z );
     v_normal = normal;
     v_wrap = wrap;
     v_world = world;

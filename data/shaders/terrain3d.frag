@@ -64,7 +64,7 @@ layout(location = 3) in vec3 v_normal;
 layout(location = 4) in vec3 v_world;
 layout(location = 5) in vec2 v_screen;
 layout(location = 6) in float v_wrap;
-layout(location = 7) in vec3 v_tile;
+layout(location = 7) in vec4 v_tile; // xy = tile, z = logical level, w = local wall height
 layout(location = 8) in vec4 v_emission;
 layout(location = 9) in float v_grid;
 
@@ -320,7 +320,7 @@ void main()
     // Same-level walls keep their full geometry, but only the lower third is
     // solid. A stable dither fades the next sixth; the entire upper half is gone.
     if( same_level_wall ) {
-        float wall_h = clamp( v_tile.z * effect_params.z, 0.0, 1.0 );
+        float wall_h = clamp( v_tile.w * effect_params.z, 0.0, 1.0 );
         if( wall_h >= 0.5 ) {
             discard;
         }

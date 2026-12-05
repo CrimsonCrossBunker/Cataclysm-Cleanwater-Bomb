@@ -3390,6 +3390,15 @@ bool wall_terrain( const ter_t &t )
            !t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE );
 }
 
+// The same-level cutaway is for building wall assemblies, not natural earth,
+// floors or freestanding fences. Doors/windows include their sill and lintel.
+bool building_wall_assembly( const ter_t &t )
+{
+    return !t.has_flag( ter_furn_flag::TFLAG_NATURAL_UNDERGROUND ) &&
+           !t.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE ) &&
+           ( wall_terrain( t ) || door_or_window( t ) || wall_opening( t ) );
+}
+
 // ground-level utility runs are horizontal surfaces, not standing barriers.
 // Match the terrain's own id, never looks_like: downspouts borrow the metal-post
 // sprite, and real posts must remain vertical.
@@ -4113,10 +4122,11 @@ void mark_water_surface( std::vector<float> &out )
     }
 }
 
-void mark_same_level_wall( std::vector<float> &out, const bool current_level )
+void mark_same_level_wall( std::vector<float> &out, const bool current_level, const ter_t &t )
 {
     constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
-    if( !g_same_level_only || !current_level || out.size() < stride ) {
+    if( !g_same_level_only || !current_level || !building_wall_assembly( t ) ||
+        out.size() < stride ) {
         return;
     }
     // Keep full-height geometry. The fragment shader fades the wall assembly
@@ -5239,7 +5249,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                1.0f, 1.0f, WALL_HEIGHT, traits.object_sprite,
                                color[0], color[1], color[2], true );
             mark_sun_transparent( v, traits.sun_transparent, traits.sun_portal );
-            mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+            mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
             ++count;
             drew = true;
         }
@@ -5707,7 +5717,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( v, px, py, wz + SILL_H, psx, psy, SILL_H, facespr,
                                    pr, pg, pb, false, 0, false, -1.0f, false, 1.0f, true );
                     mark_sun_transparent( v, sun_transparent, is_panel );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -5724,7 +5734,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( vo, opx, opy, wz + SILL_H, osx, osy, SILL_H, fspr,
                                    1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( wok && count + 2 <= MAX_DRAW_INSTANCES ) {
@@ -5737,12 +5747,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz, 1.0f, 1.0f, SILL_H, sill,
                                    1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, t );
                     push_instance( vb, static_cast<float>( dx ), static_cast<float>( dy ),
                                    wz + SILL_H * 2.0f, 1.0f, 1.0f, WALL_HEIGHT - SILL_H * 2.0f,
                                    lintel, 1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, t );
                     count += 2;
                 }
             } else {
@@ -5750,7 +5760,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( v, px, py, wz, psx, psy, PANEL_HEIGHT, facespr,
                                    pr, pg, pb, false, 0, false, -1.0f, false, 1.0f, true );
                     mark_sun_transparent( v, sun_transparent, is_panel );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -5767,7 +5777,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     const float opy = ew_line ? py - grow * 0.5f : py;
                     push_instance( vo, opx, opy, wz, osx, osy, PANEL_HEIGHT, fspr,
                                    1.0f, 1.0f, 1.0f, false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( wok && count + 1 <= MAX_DRAW_INSTANCES ) {
@@ -5777,7 +5787,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz + PANEL_HEIGHT, 1.0f, 1.0f, WALL_HEIGHT - PANEL_HEIGHT,
                                    lintel, 1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
             }
@@ -5813,7 +5823,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 push_instance( v, dx + 0.5f, dy + 0.5f, wz, 1.0f, fh, 1.0f,
                                fspr, or_, og, ob, false, 0, false, run_ns ? 1.0f : 0.0f,
                                false, 1.0f, true );
-                mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                 ++count;
             } else {
                 sprite_info hspr = fspr;
@@ -5823,25 +5833,25 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( cn ) {
                     push_instance( v, fcx, fcy - 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( cs ) {
                     push_instance( v, fcx, fcy + 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( ce ) {
                     push_instance( v, fcx + 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 0.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
                 if( cw ) {
                     push_instance( v, fcx - 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 0.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
                     ++count;
                 }
             }
@@ -5852,7 +5862,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                            1.0f, 1.0f, WALL_HEIGHT, fspr, or_, og, ob,
                            false, 0, false, -1.0f, false, 1.0f, true );
             mark_sun_transparent( v, sun_transparent, is_panel );
-            mark_same_level_wall( v, g_emit_logical_z == 0.0f );
+            mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
             ++count;
         }
 
@@ -6401,7 +6411,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
                             mark_sun_transparent( v, sun_transparent, is_panel );
-                            mark_same_level_wall( v, dz == 0 );
+                            mark_same_level_wall( v, dz == 0, *t );
                             ++count;
                         }
                         if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -6419,7 +6429,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( vo, opx, opy, wz + SILL_H, osx, osy, SILL_H, fspr,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vo, dz == 0 );
+                            mark_same_level_wall( vo, dz == 0, *t );
                             ++count;
                         }
                         if( wok && count + 2 <= MAX_DRAW_INSTANCES ) {
@@ -6430,12 +6440,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            wz, 1.0f, 1.0f, SILL_H, sill,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0 );
+                            mark_same_level_wall( vb, dz == 0, *t );
                             push_instance( vb, static_cast<float>( dx ), static_cast<float>( dy ),
                                            wz + SILL_H * 2.0f, 1.0f, 1.0f, WALL_HEIGHT - SILL_H * 2.0f,
                                            lintel, tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0 );
+                            mark_same_level_wall( vb, dz == 0, *t );
                             count += 2;
                         }
                     } else {
@@ -6445,7 +6455,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
                             mark_sun_transparent( v, sun_transparent, is_panel );
-                            mark_same_level_wall( v, dz == 0 );
+                            mark_same_level_wall( v, dz == 0, *t );
                             ++count;
                         }
                         if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -6463,7 +6473,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( vo, opx, opy, wz, osx, osy, PANEL_HEIGHT, fspr,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vo, dz == 0 );
+                            mark_same_level_wall( vo, dz == 0, *t );
                             ++count;
                         }
                         if( wok && count + 1 <= MAX_DRAW_INSTANCES ) {
@@ -6473,7 +6483,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            wz + PANEL_HEIGHT, 1.0f, 1.0f, WALL_HEIGHT - PANEL_HEIGHT,
                                            lintel, tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0 );
+                            mark_same_level_wall( vb, dz == 0, *t );
                             ++count;
                         }
                     }
@@ -6511,7 +6521,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         push_instance( v, dx + 0.5f, dy + 0.5f, wz, 1.0f, fh, 1.0f,
                                        fspr, or_, og, ob, false, 0, false, ew_line ? 0.0f : 1.0f,
                                        ghost, tone.sat, false, false, false, 0, terrain_emission );
-                        mark_same_level_wall( v, dz == 0 );
+                        mark_same_level_wall( v, dz == 0, *t );
                         ++count;
                     } else {
                         // half quads sample half the sprite width so the texel
@@ -6524,28 +6534,28 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( v, fcx, fcy - 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0 );
+                            mark_same_level_wall( v, dz == 0, *t );
                             ++count;
                         }
                         if( cs ) {
                             push_instance( v, fcx, fcy + 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0 );
+                            mark_same_level_wall( v, dz == 0, *t );
                             ++count;
                         }
                         if( ce ) {
                             push_instance( v, fcx + 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0 );
+                            mark_same_level_wall( v, dz == 0, *t );
                             ++count;
                         }
                         if( cw ) {
                             push_instance( v, fcx - 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0 );
+                            mark_same_level_wall( v, dz == 0, *t );
                             ++count;
                         }
                     }
@@ -6557,7 +6567,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    false, 0, false, -1.0f, ghost, tone.sat,
                                    false, false, false, 0, terrain_emission );
                     mark_sun_transparent( v, sun_transparent, is_panel );
-                    mark_same_level_wall( v, dz == 0 );
+                    mark_same_level_wall( v, dz == 0, *t );
                     ++count;
                 }
 

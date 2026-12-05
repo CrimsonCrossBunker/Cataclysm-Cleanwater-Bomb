@@ -24,7 +24,7 @@ layout(location = 3) out vec3 v_normal;
 layout(location = 4) out vec3 v_world;
 layout(location = 5) out vec2 v_screen;
 layout(location = 6) out float v_wrap;
-layout(location = 7) out vec3 v_tile;
+layout(location = 7) out vec4 v_tile;
 layout(location = 8) out vec4 v_emission;
 layout(location = 9) out float v_grid;
 
@@ -38,7 +38,7 @@ void main()
     v_normal = vertex.normal;
     v_world = world;
     v_wrap = 0.0;
-    v_tile = vec3( world.xy, height_mapping.z );
+    v_tile = vec4( world.xy, height_mapping.z, 0.0 );
     v_emission = vec4( 0.0 );
     v_grid = vertex.kind;
     gl_Position = mvp * vec4( world, 1.0 );
