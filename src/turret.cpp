@@ -37,8 +37,6 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 
-static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
-
 static const efftype_id effect_on_roof( "on_roof" );
 
 static const itype_id fuel_type_battery( "battery" );
@@ -527,11 +525,12 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
     }
 
     prepare_fire( c, limit );
-    if( sweep && automatic ) {
+    if( automatic && mode.full_auto() ) {
         mode.start_firing( calendar::turn );
     }
     const int shots = sweep ? c.fire_gun_sweep( *here, *sweep, mode, limit, automatic ) :
-                      c.fire_gun( *here, target, mode );
+                      c.fire_gun( *here, target, mode, item_location(),
+                                  automatic && mode.full_auto() ? short_firearm_burst_rounds : 0 );
     post_fire( here, c, shots );
     return shots;
 }
@@ -639,7 +638,6 @@ int vehicle::automatic_fire_turret( vehicle_part &pt )
     const bool u_hear = !player_character.is_deaf();
     // The current target of the turret.
     auto &target = pt.target;
-    const bool automatic_target = target.first == target.second;
     if( target.first == target.second ) {
         // Manual target not set, find one automatically.
         // BEWARE: Calling turret_data.fire on tripoint min coordinates starts a crash
@@ -686,12 +684,7 @@ int vehicle::automatic_fire_turret( vehicle_part &pt )
     tripoint_bub_ms targ( here.get_bub( target.second ) );
     pt.reset_target( here.get_abs( pos ) );
 
-    const gun_mode mode = gun.base()->gun_current_mode();
-    const auto sweep = automatic_target && mode && mode.full_auto() && area == 0 &&
-                       !gun.ammo_effects().count( ammo_effect_BOUNCE )
-                       ? find_firearm_sweep( cpu, here, targ, gun.range(), mode.rpm,
-                               mode.shots_available( calendar::turn ) ) : std::nullopt;
-    shots = gun.fire( cpu, &here, targ, sweep ? &*sweep : nullptr, true );
+    shots = gun.fire( cpu, &here, targ, nullptr, true );
 
     if( shots && u_see ) {
         add_msg_if_player_sees( targ, _( "The %1$s fires its %2$s!" ), name, pt.name() );

@@ -1632,9 +1632,10 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
             z.set_value( firing_turn_key, second );
         }
         const gun_mode active_mode = tmp.get_wielded_item()->gun_current_mode();
-        const int fired = tmp.fire_gun( get_map(), target, active_mode );
+        const int fired = tmp.fire_gun( get_map(), target, active_mode, item_location(),
+                                        active_mode.full_auto() ? short_firearm_burst_rounds : 0 );
         z.ammo[ammo_type] -= fired;
-        if( active_mode.fixed_burst() ) {
+        if( active_mode.fixed_burst() || active_mode.full_auto() ) {
             z.mod_moves( -firearm_burst_move_cost( std::max( 1, fired ), active_mode.rpm, z.get_speed() ) );
         }
     }

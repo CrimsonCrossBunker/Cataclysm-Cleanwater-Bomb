@@ -1361,9 +1361,49 @@ std::uint32_t shore_plant_seed( point_abs_ms position )
 }
 } // namespace
 
+bool dry_building_site( point_abs_omt position )
+{
+    static thread_local lru_cache<point_abs_omt, int> cache;
+    const int found = cache.get( position, -1 );
+    if( found >= 0 ) {
+        return found != 0;
+    }
+    const auto coast = raster( position - point::south_east, 3, 3 );
+    bool dry = std::all_of( coast.begin(), coast.end(), []( terrain t ) {
+        return t == terrain::land;
+    } );
+    if( !dry ) {
+        const auto plan = shore_plan_at( position );
+        dry = std::all_of( plan->squares.begin(), plan->squares.end(), []( const shore_square & square ) {
+            return square.kind == terrain::land && square.distance >= 4.0;
+        } );
+    }
+    cache.insert( 4096, position, dry ? 1 : 0 );
+    return dry;
+}
+
+bool shoreline_water_tiles( point_abs_omt position,
+                            std::array<terrain, 2 * SEEX * 2 * SEEY> &kinds,
+                            std::array<double, 2 * SEEX * 2 * SEEY> *distances )
+{
+    const auto plan = shore_plan_at( position );
+    if( !plan->near_water ) {
+        return false;
+    }
+    for( std::size_t i = 0; i < plan->squares.size(); ++i ) {
+        kinds[i] = plan->squares[i].kind;
+        if( distances ) {
+            ( *distances )[i] = plan->squares[i].distance;
+        }
+    }
+    return true;
+}
+
 void shape_shoreline( mapgendata &dat )
 {
-    if( dat.zlevel() != 0 || !active() || dat.terrain_type()->has_flag( oter_flags::bridge ) ||
+    const bool bridgehead = dat.terrain_type()->get_type_id().str() == "bridgehead_ground";
+    if( dat.zlevel() != 0 || !active() ||
+        ( dat.terrain_type()->has_flag( oter_flags::bridge ) && !bridgehead ) ||
         dat.terrain_type()->is_highway_special() ) {
         return;
     }
@@ -1382,6 +1422,9 @@ void shape_shoreline( mapgendata &dat )
         }
     }
     static const ter_str_id grass( "t_grass" );
+    static const ter_str_id sidewalk( "t_sidewalk" );
+    static const ter_str_id guardrail( "t_guardrail" );
+    static const furn_str_id street_light( "f_street_light" );
     static const ter_str_id water_shallow( "t_water_sh" );
     static const ter_str_id water_deep( "t_water_dp" );
     static const ter_str_id river_shallow( "t_water_moving_sh" );
@@ -1398,16 +1441,27 @@ void shape_shoreline( mapgendata &dat )
                                  current->has_flag( ter_furn_flag::TFLAG_TREE ) ||
                                  current->has_flag( ter_furn_flag::TFLAG_YOUNG ) ||
                                  current->has_flag( ter_furn_flag::TFLAG_SHRUB );
+            const bool road_apron = !bridgehead &&
+                                    ( current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+                                      current == sidewalk.id() || current == guardrail.id() );
             const terrain target = square.kind;
             const graded_surface *grade = dat.m.get_surface_grade( p );
             const furn_id furniture = dat.m.furn( p );
+            const bool clear_furn = !furniture || natural_shore_furniture( furniture ) ||
+                                    ( road_apron && furniture == street_light.id() );
+            const bool reclaim_water = target != terrain::land && ( natural || road_apron );
+            const bool shape_bank = target == terrain::land && natural;
             if( saved[y / SEEY * 2 + x / SEEX] ||
-                !natural || current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
+                ( !reclaim_water && !shape_bank ) ||
+                ( !road_apron && current->has_flag( ter_furn_flag::TFLAG_ROAD ) ) ||
+                current->has_flag( ter_furn_flag::TFLAG_RAMP ) ||
+                current->has_flag( ter_furn_flag::TFLAG_RAMP_UP ) ||
+                current->has_flag( ter_furn_flag::TFLAG_RAMP_DOWN ) ||
                 current->has_flag( ter_furn_flag::TFLAG_RAIL ) ||
                 current->has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
                 current->has_flag( ter_furn_flag::TFLAG_WALL ) ||
                 ( grade && ( grade->built_at > 0 || target == terrain::land ) ) ||
-                dat.m.veh_at( p ) || ( furniture && !natural_shore_furniture( furniture ) ) ) {
+                dat.m.veh_at( p ) || !clear_furn ) {
                 continue;
             }
             if( target == terrain::land ) {
