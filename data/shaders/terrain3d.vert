@@ -89,7 +89,20 @@ void main()
         wrap = 0.40;
     } else if( mode == 5 ) {
         // Flat horizontal quad (floor overlays, cutout floor tiles).
-        world = a_inst_pos + vec3( a_pos.x * a_inst_scale.x, a_pos.y * a_inst_scale.y, 0.0 );
+        vec2 p = vec2( a_pos.x * a_inst_scale.x, a_pos.y * a_inst_scale.y );
+        // Sub-tile vehicle skins carry their continuous facing in a_inst_pad
+        // (radians, 0 = axis aligned, i.e. the previous behaviour). The quad
+        // rotates about its own centre; the CPU side already placed that centre
+        // where 2D's anchor_to_tile_center puts it. World +y points south, the
+        // same way as screen +y, so this is SDL's clockwise positive angle.
+        if( a_inst_pad != 0.0 ) {
+            vec2 centre = 0.5 * a_inst_scale.xy;
+            float sn = sin( a_inst_pad );
+            float cs = cos( a_inst_pad );
+            vec2 d = p - centre;
+            p = centre + vec2( d.x * cs - d.y * sn, d.x * sn + d.y * cs );
+        }
+        world = a_inst_pos + vec3( p, 0.0 );
         int iflags = int( a_inst_flags + 0.5 );
         int rota = ( iflags >> 2 ) & 3;
         vec2 q = a_pos.xy;

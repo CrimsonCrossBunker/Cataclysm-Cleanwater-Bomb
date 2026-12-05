@@ -84,6 +84,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vehicle.h"
+#include "vehicle_part_sprite.h"
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "weather.h"
@@ -3577,6 +3578,12 @@ struct sprite_lookup_3d {
     int bg_count = 0;
     int bg_index = -1;
     int fg_rot4 = 0;
+    // picked tileset sprite indices + the tile's sub-tile scale opt-in, needed
+    // by the sub-tile vehicle skin (paint recolor and per-part scaling)
+    int fg_sprite = -1;
+    int bg_sprite = -1;
+    bool subtile_scale = true;
+    std::optional<int> vehicle_z_order;
     point offset; // sheet sprite offset of the resolved tile (sprite pixels)
     std::string resolved_id;
 };
@@ -3668,6 +3675,10 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
     out.bg_count = layers.bg_count;
     out.bg_index = layers.bg_index;
     out.fg_rot4 = layers.rot4;
+    out.fg_sprite = layers.fg_sprite;
+    out.bg_sprite = layers.bg_sprite;
+    out.subtile_scale = layers.subtile_scale;
+    out.vehicle_z_order = layers.vehicle_z_order;
     out.offset = layers.offset;
     if( layers.resolved_id ) {
         out.resolved_id = *layers.resolved_id;
@@ -3958,6 +3969,20 @@ struct decal_instance {
     float sort_key = 0.0f;
 };
 
+// One sub-tile vehicle skin decal plus the ordering keys of 2D's deferred
+// sub-tile pass (cata_tiles::draw): non-roof parts first, then roof parts;
+// z_order groups, each drawn as a background pass followed by a foreground
+// pass, sort_y deciding inside a group.
+struct subtile_skin_instance {
+    decal_instance decal;
+    int z_order = 0;
+    float sort_y = 0.0f;
+    bool roof = false;
+    bool background = false;
+};
+
+std::vector<subtile_skin_instance> g_subtile_skins;
+
 struct instance_sink {
     float *data;
     // Intentional implicit conversions keep the instance emission call sites small.
@@ -4003,7 +4028,7 @@ void push_instance( instance_sink out, const float dx, const float dy,
                     const bool memory = false, const bool soft_alpha = false,
                     const bool edge_skirt = false, const int creature_relation = 0,
                     const std::array<float, 4> &emission = {}, const bool water = false,
-                    const bool shadow_only = false )
+                    const bool shadow_only = false, const float flat_angle_rad = 0.0f )
 {
     if( water ) {
         ++g_water_instances;
@@ -4043,14 +4068,17 @@ void push_instance( instance_sink out, const float dx, const float dy,
     // bit16: light-transmitting structure, visible everywhere except shadow depth
     // bit17: light-transmitting door/window opening, used as a sun-portal source
     // bit18: terrain-height deformation, bit19: cursor overlay excluded from occlusion holes
-    // pad: side-strip v, or the run direction for MODE_LINEQUAD (0 = E-W)
+    // pad: side-strip v, or the run direction for MODE_LINEQUAD (0 = E-W).
+    // Flat decals instead pass flat_angle_rad (radians about the quad centre)
+    // through the same slot; every other quad leaves it 0 = axis aligned.
     out.data[14] = ( spr.atlas ? 1.0f : 0.0f ) + ( no_discard ? 2.0f : 0.0f ) +
                    static_cast<float>( ( rota4 & 3 ) << 2 ) + ( side_strip ? 16.0f : 0.0f ) +
                    ( ghost ? 32.0f : 0.0f ) + ( memory ? 64.0f : 0.0f ) +
                    ( soft_alpha ? 128.0f : 0.0f ) + ( edge_skirt ? 256.0f : 0.0f ) +
                    static_cast<float>( creature_relation ) + ( water ? WATER_FLAG : 0 ) +
                    ( shadow_only || g_shadow_only_gather ? SHADOW_ONLY_FLAG : 0 );
-    out.data[15] = pad_value >= 0.0f ? pad_value
+    out.data[15] = flat_angle_rad != 0.0f ? flat_angle_rad
+                   : pad_value >= 0.0f ? pad_value
                    : ( side_strip ? spr.v1 - 0.02f * ( spr.v1 - spr.v0 ) : 0.0f );
     out.data[16] = emission[0];
     out.data[17] = emission[1];
@@ -4711,6 +4739,185 @@ uint8_t terrain_connections_cached( map &here, const avatar &you,
     } ).connections;
 }
 
+// Sub-tile (0.125 m) vehicles: 2D draws a whole SET of parts per tile through
+// vehicle::get_subtile_sprites, each with its own sub-tile offset, scale and
+// continuous facing. The one-display-part-per-tile vehicle shell below cannot
+// express that, so these vehicles draw their 2D sprite set as flat ground
+// decals at every distance. This mirrors cata_tiles::draw_subtile_vpart_entry
+// and the geometry draw_sprite_at prepares for it; the 2D path is untouched.
+// Returns a sprite for the compact shadow proxy, when anything was drawn.
+std::optional<sprite_info> gather_subtile_vehicle_skin( cata_tiles *tiles, const vehicle &veh,
+        const optional_vpart_position &ovp, const tripoint_bub_ms &p,
+        const int dx, const int dy, const float wz, const bool ghost,
+        const float shade, const float saturation, int &count )
+{
+    // the identical inputs 2D's live-vehicle branch uses
+    const tripoint_rel_ms &world_rel = veh.part( ovp->part_index() ).precalc[0];
+    const std::vector<vehicle_part_sprite> parts =
+        veh.get_subtile_sprites( world_rel, !veh.is_passenger( get_player_character() ) );
+    if( parts.empty() ) {
+        return std::nullopt;
+    }
+    // vehicle lights: the same scan the classic shell performs
+    std::array<float, 4> emission{};
+    const bool odd_turn = calendar::once_every( 2_turns );
+    for( const int pi : veh.parts_at_world_tile( world_rel ) ) {
+        const vehicle_part &part = veh.part( pi );
+        if( !part.enabled || !part.is_available() || !part.is_light() ) {
+            continue;
+        }
+        const vpart_info &info = part.info();
+        if( info.has_flag( VPFLAG_CIRCLE_LIGHT ) &&
+            ( ( odd_turn && !info.has_flag( VPFLAG_ODDTURN ) &&
+                info.has_flag( VPFLAG_EVENTURN ) ) ||
+              ( !odd_turn && !info.has_flag( VPFLAG_EVENTURN ) &&
+                info.has_flag( VPFLAG_ODDTURN ) ) ) ) {
+            continue;
+        }
+        emission = emission_from_light( info.bonus, info.light_color );
+        break;
+    }
+    std::optional<sprite_info> shadow_sprite;
+    const auto emit_skin = [&]( const subtile_skin_instance & skin ) {
+        g_subtile_skins.push_back( skin );
+        ++count;
+    };
+    const auto push_layer = [&]( const vehicle_part_sprite & entry, const sprite_lookup_3d & vl,
+                                 const sprite_info & base, const bool foreground ) {
+        if( count >= MAX_DRAW_INSTANCES ) {
+            return;
+        }
+        sprite_info spr = base;
+        if( entry.tint ) {
+            // 2D recolors painted parts through tileset::get_tinted_tile; keep
+            // the untinted sprite when that recolor is unavailable
+            const int sprite_index = foreground ? vl.fg_sprite : vl.bg_sprite;
+            std::shared_ptr<SDL_Texture> owner;
+            if( const auto painted_data = tiles->resolve_tinted_sprite_3d( sprite_index, *entry.tint,
+                                          owner ) ) {
+                sprite_info painted;
+                if( fill_sprite_info( *painted_data, painted ) ) {
+                    retain_frame_texture( owner );
+                    painted.offset = spr.offset;
+                    spr = painted;
+                }
+            }
+        }
+        const int frames = foreground ? vl.fg_count : vl.bg_count;
+        const int frame = std::max( 0, foreground ? vl.fg_index : vl.bg_index );
+        // draw_sprite_at: the axes swap on odd frames of a multi-frame tile,
+        // and tiles opting out of subtile_scale never scale
+        float scale_x = entry.scale_x;
+        float scale_y = entry.scale_y;
+        if( !vl.subtile_scale ) {
+            scale_x = 1.0f;
+            scale_y = 1.0f;
+        } else if( frames >= 2 && ( frame % 2 ) == 1 ) {
+            std::swap( scale_x, scale_y );
+        }
+        // draw_sprite_at: the full angle for a single sprite, the residual
+        // around the picked orientation frame otherwise
+        double angle_deg = entry.exact_angle_deg;
+        if( frames > 1 ) {
+            const double snapped = frames == 2 ? ( ( frame % 2 ) == 1 ? 90.0 : 0.0 )
+                                   : static_cast<double>( frame ) * 90.0;
+            double residual = std::fmod( angle_deg - snapped + 540.0, 360.0 ) - 180.0;
+            if( frames == 2 && std::abs( residual ) > 90.0 ) {
+                residual = residual > 0.0 ? residual - 180.0 : residual + 180.0;
+            }
+            angle_deg = residual;
+        }
+        // 32 tileset pixels = one tile, as everywhere else in this renderer
+        const float raw_w = spr.px_w / 32.0f;
+        const float raw_h = spr.px_h / 32.0f;
+        if( raw_w <= 0.0f || raw_h <= 0.0f ) {
+            return;
+        }
+        const float quad_w = raw_w * scale_x;
+        const float quad_h = raw_h * scale_y;
+        // anchor_to_tile_center (sprite_geometry.h): the scaled sprite centre
+        // orbits the tile centre + the sub-tile offset, and the quad itself
+        // carries the spin (terrain3d.vert mode 5, a_inst_pad)
+        const float anchor_x = static_cast<float>( dx ) + 0.5f + entry.offset_x;
+        const float anchor_y = static_cast<float>( dy ) + 0.5f + entry.offset_y;
+        const float vx = ( vl.offset.x / 32.0f + raw_w * 0.5f - 0.5f ) * scale_x;
+        const float vy = ( vl.offset.y / 32.0f + raw_h * 0.5f - 0.5f ) * scale_y;
+        constexpr double deg_to_rad = 0.017453292519943295;
+        const double rad = angle_deg * deg_to_rad;
+        const float cs = static_cast<float>( std::cos( rad ) );
+        const float sn = static_cast<float>( std::sin( rad ) );
+        const float cx = anchor_x + vx * cs - vy * sn;
+        const float cy = anchor_y + vx * sn + vy * cs;
+        subtile_skin_instance skin;
+        skin.decal.atlas = spr.atlas;
+        // rota4 stays 0: the continuous angle already carries the facing, just
+        // like 2D's exact_angle_deg path, which sets no quarter-turn code
+        push_instance( skin.decal.f, cx - quad_w * 0.5f, cy - quad_h * 0.5f,
+                       wz + VEH_DECAL_Z, quad_w, quad_h, 1.0f, spr,
+                       shade, shade, shade, false, 0, false, -1.0f, ghost, saturation,
+                       false, false, false, 0, emission, false, false,
+                       static_cast<float>( rad ) );
+        skin.z_order = vl.vehicle_z_order.value_or( entry.z_order );
+        skin.sort_y = static_cast<float>( p.y() ) + entry.offset_y;
+        skin.roof = entry.is_roof;
+        skin.background = !foreground;
+        emit_skin( skin );
+        if( foreground && !shadow_sprite ) {
+            shadow_sprite = spr;
+        }
+    };
+    // a decal at the bare tile origin: 2D draws the cargo marker and tied-down
+    // furniture without the part's offset/scale/rotation
+    const auto push_tile_decal = [&]( const vehicle_part_sprite & entry, const sprite_info & spr,
+                                      const float z, const float sx, const float sy,
+                                      const point & sheet_offset, const int rot4 ) {
+        if( count >= MAX_DRAW_INSTANCES ) {
+            return;
+        }
+        subtile_skin_instance skin;
+        skin.decal.atlas = spr.atlas;
+        push_instance( skin.decal.f, static_cast<float>( dx ) + sheet_offset.x / 32.0f,
+                       static_cast<float>( dy ) + sheet_offset.y / 32.0f, z, sx, sy, 1.0f, spr,
+                       shade, shade, shade, false, rot4, false, -1.0f, ghost, saturation,
+                       false, false, false, 0, emission );
+        skin.z_order = entry.z_order;
+        skin.sort_y = static_cast<float>( p.y() ) + entry.offset_y;
+        skin.roof = entry.is_roof;
+        skin.background = false;
+        emit_skin( skin );
+    };
+    for( const vehicle_part_sprite &entry : parts ) {
+        sprite_lookup_3d vl;
+        lookup_sprite_layers_3d( tiles, "vp_" + entry.id.str(), TILE_CATEGORY::VEHICLE_PART, p,
+                                 entry.subtile, entry.rotation, false, vl, entry.variant );
+        if( vl.bg_tex ) {
+            push_layer( entry, vl, vl.bg, false );
+        }
+        if( vl.fg_tex ) {
+            push_layer( entry, vl, vl.fg, true );
+        }
+        if( !shadow_sprite && ( vl.fg_tex || vl.bg_tex ) ) {
+            shadow_sprite = vl.fg_tex ? vl.fg : vl.bg;
+        }
+        if( entry.has_cargo && count < MAX_DRAW_INSTANCES ) {
+            sprite_info hspr;
+            if( lookup_sprite( tiles, "highlight_item", TILE_CATEGORY::NONE, p, hspr ) ) {
+                push_tile_decal( entry, hspr, wz + VEH_DECAL_Z, 1.0f, 1.0f, point::zero, 0 );
+            }
+        }
+        if( !entry.carried_furn.empty() && count < MAX_DRAW_INSTANCES ) {
+            sprite_lookup_3d fl;
+            lookup_sprite_layers_3d( tiles, entry.carried_furn, TILE_CATEGORY::FURNITURE, p, 0, 0,
+                                     false, fl );
+            if( fl.fg_tex ) {
+                push_tile_decal( entry, fl.fg, wz + VEH_DECAL_Z, fl.fg.px_w / 32.0f,
+                                 fl.fg.px_h / 32.0f, fl.offset, fl.fg_rot4 );
+            }
+        }
+    }
+    return shadow_sprite;
+}
+
 // The scene is gathered in one pass to preserve tile and layer ordering.
 // NOLINTNEXTLINE(readability-function-size)
 int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
@@ -4743,6 +4950,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     bucket_count = 0;
     decals.clear();
     panels.clear();
+    g_subtile_skins.clear();
     static bucket_index_map bucket_index;
     bucket_index.clear();
     bucket_key last_bucket_key{ -1, nullptr };
@@ -6663,11 +6871,35 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( !roof_unseen && count < MAX_DRAW_INSTANCES ) {
                     if( ovp ) {
                         const vehicle &veh = ovp->vehicle();
+                        if( veh.is_subtile() ) {
+                            // Sub-tile vehicles carry many parts per tile with
+                            // their own offsets, scales and continuous facings;
+                            // the one-part-per-tile shell below cannot express
+                            // them, so they draw their 2D sprite set instead.
+                            const std::optional<sprite_info> skin = gather_subtile_vehicle_skin(
+                                    tiles, veh, ovp, p, dx, dy, wz, ghost, tone.shade, tone.sat, count );
+                            if( skin && count < MAX_DRAW_INSTANCES ) {
+                                // Compact shadow proxy, the same stand-in the
+                                // classic shell's near-field skin uses: keeps a
+                                // directional vehicle shadow without adding
+                                // visible geometry or camera-depth occluders.
+                                std::vector<float> &v = bucket_for( MODE_BOX, skin->atlas );
+                                push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
+                                               wz + VEH_BODY_BASE, 1.0f, 1.0f,
+                                               VEH_ROOF_Z - VEH_BODY_BASE, *skin,
+                                               1.0f, 1.0f, 1.0f, true, 0, false, -1.0f,
+                                               false, 1.0f, false, false, false, 0,
+                                               {}, false, true );
+                                ++count;
+                            }
+                        }
                         const point_rel_ms mount = ovp->mount_pos();
                         // the identical call 2D makes: part stacking, hidden
                         // parts, fake parts and the passenger roof rule all
-                        // live inside it
-                        const vpart_display vd = veh.get_display_of_tile( mount );
+                        // live inside it. A sub-tile vehicle gets a null
+                        // display instead, skipping the whole classic shell.
+                        const vpart_display vd = veh.is_subtile() ? vpart_display()
+                                                 : veh.get_display_of_tile( mount );
                         if( !vd.id.is_null() ) {
                             std::array<float, 4> vehicle_emission{};
                             const bool odd_turn = calendar::once_every( 2_turns );
@@ -8629,6 +8861,30 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     // consecutive same-(mode, atlas) instances — the stream's push order is the
     // gather's row order, so cross-atlas overlaps resolve in exactly 2D's
     // painter order (rows north->south, west->east)
+    // Sub-tile vehicle skins join the stream in 2D's deferred-pass order
+    // (cata_tiles::draw): non-roof parts, then roof parts; z_order groups drawn
+    // as a background pass then a foreground pass, sort_y inside a group. They
+    // append after the row-ordered decals so co-tile parts overdraw the ground,
+    // exactly like 2D's post-row flush. 2D interleaves critters between the
+    // non-roof and roof layers; creatures are separate batches here, so that
+    // one interleaving is not reproduced.
+    std::stable_sort( g_subtile_skins.begin(), g_subtile_skins.end(),
+    []( const subtile_skin_instance & a, const subtile_skin_instance & b ) {
+        if( a.roof != b.roof ) {
+            return !a.roof;
+        }
+        if( a.z_order != b.z_order ) {
+            return a.z_order < b.z_order;
+        }
+        if( a.background != b.background ) {
+            return a.background;
+        }
+        return a.sort_y < b.sort_y;
+    } );
+    decals.reserve( decals.size() + g_subtile_skins.size() );
+    for( const subtile_skin_instance &skin : g_subtile_skins ) {
+        decals.push_back( skin.decal );
+    }
     constexpr size_t stride_floats = INSTANCE_STRIDE / sizeof( float );
     for( size_t i = 0; i < decals.size(); ) {
         size_t j = i + 1;

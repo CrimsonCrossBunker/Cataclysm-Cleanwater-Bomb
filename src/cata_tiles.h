@@ -732,6 +732,16 @@ struct sprite_layers_3d {
     int fg_index = -1;
     int bg_count = 0;
     int bg_index = -1;
+    // Picked tileset sprite indices (the list entries above point at), for
+    // accessors that need the sprite itself rather than its texture.
+    int fg_sprite = -1;
+    int bg_sprite = -1;
+    // tile_type::subtile_scale: sub-tile vehicle part scaling only applies when
+    // the resolved tile opts in (2D checks this in draw_sprite_at).
+    bool subtile_scale = true;
+    // tile_type::vehicle_z_order: 2D's subtile_vpart_z_order lets the tileset
+    // override a vehicle part's stacking order.
+    std::optional<int> vehicle_z_order;
     // Weighted-list sizes decide whether a position seed is used. They are not
     // the picked list sizes above (several weighted rows can each hold one id).
     int fg_variant_count = 0;
@@ -840,6 +850,14 @@ class cata_tiles
                                        const tripoint_bub_ms &p, int subtile, int rota,
                                        bool force_rota, sprite_layers_3d &out,
                                        const std::string &variant = "" );
+
+        // 3D-only: the same HSV recolor 2D applies to a painted vehicle part
+        // (draw_sprite_at -> tileset::get_tinted_tile), as a standalone texture
+        // the 3D decal stream can bind. Returns nullopt when the recolor is
+        // unavailable, in which case the caller keeps the untinted sprite.
+        // The 2D draw path never calls this, so 2D rendering is unaffected.
+        std::optional<texture_draw_data> resolve_tinted_sprite_3d( int sprite_index,
+                const RGBColor &tint, std::shared_ptr<SDL_Texture> &owner );
 
         // 3D-only: the paper-doll overlay lookup 2D's draw_entity_with_overlays
         // performs through find_overlay_looks_like (gender prefix, `_var_`

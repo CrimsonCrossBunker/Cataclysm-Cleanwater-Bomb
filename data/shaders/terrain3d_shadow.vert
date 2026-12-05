@@ -61,7 +61,17 @@ void main()
         int iflags = int( a_inst_flags + 0.5 );
         uv_local = ( iflags & 256 ) != 0 ? vec2( a_aux.y, a_aux.x ) : a_aux.xy;
     } else if( mode == 5 ) {
-        world = a_inst_pos + vec3( a_pos.x * a_inst_scale.x, a_pos.y * a_inst_scale.y, 0.0 );
+        // Same continuous-angle flat quad as terrain3d.vert: a_inst_pad is the
+        // rotation in radians about the quad centre (0 = axis aligned).
+        vec2 p = vec2( a_pos.x * a_inst_scale.x, a_pos.y * a_inst_scale.y );
+        if( a_inst_pad != 0.0 ) {
+            vec2 centre = 0.5 * a_inst_scale.xy;
+            float sn = sin( a_inst_pad );
+            float cs = cos( a_inst_pad );
+            vec2 d = p - centre;
+            p = centre + vec2( d.x * cs - d.y * sn, d.x * sn + d.y * cs );
+        }
+        world = a_inst_pos + vec3( p, 0.0 );
         int iflags = int( a_inst_flags + 0.5 );
         int rota = ( iflags >> 2 ) & 3;
         vec2 q = a_pos.xy;
