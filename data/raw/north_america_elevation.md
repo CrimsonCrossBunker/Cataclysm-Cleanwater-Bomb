@@ -57,6 +57,22 @@ cleans newly generated water again after queued changes and Lua callbacks;
 saved submaps remain excluded. Source coastlines, lake outlines and river
 alignments are retained; the filter cannot restore missing vector detail.
 
+Natural furniture does not shield an underlying land square from shoreline
+classification. Wild flowers, organic vegetation and natural boulder/rock
+mounds are removed from newly generated water; constructed furniture remains
+protected. Fresh shallow-water vegetation is selected from the region's
+existing water-plant mapping using absolute coordinates and smooth patches,
+so its distribution follows the final shallow band rather than original
+overmap rectangles. Deep water and salt water do not receive freshwater
+shore plants. Repeated generation stages select the same plants without
+consuming additional world-generation random numbers.
+
+The tile renderer stops collecting submerged layers beneath a deep-water
+surface when the observer is above water. Diving restores submerged layer
+collection and invalidates the view cache. This changes render collection,
+not the simulation's floor, transparency or movement rules. Snow queries are
+also skipped on water. No frame-time improvement has been measured.
+
 ## Hydrology supplement and underwater strata
 
 `north_america.hydrology` supplements the unchanged terrain atlas with USGS

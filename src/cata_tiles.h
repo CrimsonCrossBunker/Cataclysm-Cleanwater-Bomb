@@ -1430,6 +1430,7 @@ class cata_tiles
         point_rel_ms prev_top_left_;
         point_rel_ms prev_bottom_right_;
         point prev_o_;
+        bool prev_underwater_ = false;
         std::multimap<point, formatted_text> overlay_strings_cache_;
         color_block_overlay_container color_blocks_cache_;
         // Platform-owned sprite descriptors are populated during mod loading.

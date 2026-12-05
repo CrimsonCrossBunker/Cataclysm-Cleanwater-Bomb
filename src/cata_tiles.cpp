@@ -830,12 +830,15 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     // Invalidate this view when its viewport changes.
     point_rel_ms top_left( min_col, min_row );
     point_rel_ms bottom_right( max_col, max_row );
-    if( top_left != prev_top_left_ || bottom_right != prev_bottom_right_ || o != prev_o_ ) {
+    const bool underwater_view = you.is_underwater();
+    if( top_left != prev_top_left_ || bottom_right != prev_bottom_right_ || o != prev_o_ ||
+        underwater_view != prev_underwater_ ) {
         set_draw_cache_dirty();
     }
     prev_top_left_ = top_left;
     prev_bottom_right_ = bottom_right;
     prev_o_ = o;
+    prev_underwater_ = underwater_view;
 
     {
         CATA_PROFILE_SCOPE_NAMED( "tiles.map_memory_prepare" );
@@ -1251,8 +1254,13 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                     draw_points_cache_.tiles[zlevel][row].emplace_back( tile_render_info::tile_view_data{ pos },
                             tile_render_info::tile_render_scratch{},
                             sprite_var );
-                    // Stop building draw points below when floor reached
-                    if( here.dont_draw_lower_floor( pos ) ) {
+                    const ter_t &surface = here.ter( pos ).obj();
+                    const bool opaque_water = !underwater_view &&
+                                              surface.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) &&
+                                              surface.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+                                              !surface.has_flag( ter_furn_flag::TFLAG_WATER_CUBE );
+                    // Deep water hides its submerged column from an above-water observer.
+                    if( opaque_water || here.dont_draw_lower_floor( pos ) ) {
                         break;
                     }
                 }
@@ -1677,7 +1685,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         std::unordered_map<tripoint_abs_omt, snow_cover> snow_cover_for_cell;
         const weather_manager &weather = get_weather_const();
         const auto ground_snow = [&]( const tripoint_bub_ms & pos ) {
-            if( !here.inbounds( pos ) ) {
+            if( !here.inbounds( pos ) || here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
+                here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
                 return snow_cover::none;
             }
             const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( here.get_abs( pos ) ) );
@@ -1685,9 +1694,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
             if( inserted ) {
                 entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
             }
-            if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ||
-                here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
-                here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
+            if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ) {
                 return snow_cover::none;
             }
             return entry->second;

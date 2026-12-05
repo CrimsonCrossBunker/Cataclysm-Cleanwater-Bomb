@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <limits>
@@ -34,6 +35,7 @@
 #include "path_info.h"
 #include "point.h"
 #include "regional_climate.h"
+#include "regional_settings.h"
 #include "submap.h"
 #include "type_id.h"
 #include "vpart_position.h"
@@ -1325,6 +1327,38 @@ std::optional<water_level> shore_water_level( point_abs_ms position, terrain kin
     }
     return level;
 }
+
+bool natural_shore_furniture( const furn_id &id )
+{
+    if( !id ) {
+        return false;
+    }
+    const furn_t &furniture = id.obj();
+    if( !furniture.base_item.is_null() ) {
+        return false;
+    }
+    const std::string &name = id.id().str();
+    const bool harvestable = std::any_of( furniture.harvest_by_season.begin(),
+    furniture.harvest_by_season.end(), []( const harvest_id & harvest ) {
+        return !harvest.is_null();
+    } );
+    return furniture.has_flag( ter_furn_flag::TFLAG_FLOWER ) ||
+           ( furniture.has_flag( ter_furn_flag::TFLAG_ORGANIC ) &&
+             furniture.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) ) ||
+           ( furniture.has_flag( ter_furn_flag::TFLAG_NOCOLLIDE ) && harvestable ) ||
+           name.compare( 0, 10, "f_boulder_" ) == 0 || name.compare( 0, 7, "f_rock_" ) == 0;
+}
+
+std::uint32_t shore_plant_seed( point_abs_ms position )
+{
+    std::uint32_t seed = static_cast<std::uint32_t>( position.x() ) * 3619419497U ^
+                         static_cast<std::uint32_t>( position.y() ) * 19349663U ^
+                         static_cast<std::uint32_t>( g->get_seed() );
+    seed ^= seed >> 16;
+    seed *= 0x7feb352dU;
+    seed ^= seed >> 15;
+    return seed;
+}
 } // namespace
 
 void shape_shoreline( mapgendata &dat )
@@ -1339,6 +1373,14 @@ void shape_shoreline( mapgendata &dat )
     }
     const auto saved = saved_submaps( dat );
     const point_abs_ms origin = project_to<coords::ms>( dat.pos().xy() );
+    static const furn_str_id water_plant( "f_region_water_plant" );
+    const weighted_int_list<furn_id> *water_plants = nullptr;
+    for( const auto &mapping : dat.region.get_settings_terrain_furniture().ter_furn ) {
+        if( mapping->replaced_furn_id == water_plant.id() ) {
+            water_plants = &mapping->furniture;
+            break;
+        }
+    }
     static const ter_str_id grass( "t_grass" );
     static const ter_str_id water_shallow( "t_water_sh" );
     static const ter_str_id water_deep( "t_water_dp" );
@@ -1358,13 +1400,14 @@ void shape_shoreline( mapgendata &dat )
                                  current->has_flag( ter_furn_flag::TFLAG_SHRUB );
             const terrain target = square.kind;
             const graded_surface *grade = dat.m.get_surface_grade( p );
+            const furn_id furniture = dat.m.furn( p );
             if( saved[y / SEEY * 2 + x / SEEX] ||
                 !natural || current->has_flag( ter_furn_flag::TFLAG_ROAD ) ||
                 current->has_flag( ter_furn_flag::TFLAG_RAIL ) ||
                 current->has_flag( ter_furn_flag::TFLAG_INDOORS ) ||
                 current->has_flag( ter_furn_flag::TFLAG_WALL ) ||
                 ( grade && ( grade->built_at > 0 || target == terrain::land ) ) ||
-                dat.m.veh_at( p ) || dat.m.has_furn( p ) ) {
+                dat.m.veh_at( p ) || ( furniture && !natural_shore_furniture( furniture ) ) ) {
                 continue;
             }
             if( target == terrain::land ) {
@@ -1402,6 +1445,19 @@ void shape_shoreline( mapgendata &dat )
                                    ( shallow ? water_shallow : water_deep );
             dat.m.ter_set( p, id );
             dat.m.furn_set( p, furn_str_id::NULL_ID() );
+            if( shallow && target != terrain::ocean && water_plants ) {
+                const point_abs_ms absolute = origin + point( x, y );
+                const std::uint32_t seed = shore_plant_seed( absolute );
+                const double px = absolute.x();
+                const double py = absolute.y();
+                const double patch = std::sin( px / 19.0 ) * std::cos( py / 23.0 ) +
+                                     0.5 * std::sin( ( px + py ) / 37.0 );
+                if( patch > 0.0 && seed % 4 == 0 ) {
+                    if( const furn_id *plant = water_plants->pick( seed >> 2 ) ) {
+                        dat.m.furn_set( p, *plant );
+                    }
+                }
+            }
             if( elevation_active() ) {
                 const point_abs_ms absolute = origin + point( x, y );
                 const auto level = shore_water_level( absolute, target );
