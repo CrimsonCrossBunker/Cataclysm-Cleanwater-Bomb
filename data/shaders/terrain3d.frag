@@ -127,7 +127,9 @@ float sun_visibility( vec3 normal, vec3 light_dir )
     float world_gap = max( ( ndc.z - blocker_depth ) * shadow_pcss.y, 0.0 );
     float penumbra_scale = 1.0;
     if( bounce_params.x > 0.5 ) {
-        float indoor = 1.0 - weather_roof_exposure( vec3( v_world.xy, v_tile.z ) );
+        vec3 mask_position = vec3( v_world.xy, v_tile.z );
+        float indoor = weather_roof_mask_contains( mask_position )
+                       ? 1.0 - weather_roof_exposure( mask_position ) : 0.0;
         penumbra_scale = mix( 1.0, bounce_params.y, indoor );
     }
     float penumbra_world = world_gap * shadow_pcss.z * penumbra_scale;
@@ -488,13 +490,6 @@ void main()
                           portal_day * portal_tint;
     }
     vec3 lit = albedo * ( ambient + direct ) + emission;
-    if( sun_portal ) {
-        // Match an ordinary fully sunlit surface instead of adding the halo's
-        // HDR energy to the window itself. The separate emissive target keeps
-        // the surrounding spill at its existing strength.
-        vec3 portal_direct = sunlight_color.rgb * sunlight_color.w * cloud * portal_fade;
-        lit = albedo * ( ambient + portal_direct ) + emission;
-    }
     out_color = vec4( apply_air_perspective( lit ), composite_alpha );
     float material_alpha = sun_portal ? -2.0 : ( ( flags & 16384 ) != 0 ? 1.0 : 0.0 );
     out_emissive = vec4( emission + portal_emission, material_alpha );

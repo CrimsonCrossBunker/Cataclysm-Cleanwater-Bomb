@@ -2843,7 +2843,7 @@ bool probe( SDL_Renderer *renderer )
     SDL_GPUShader *ao_blur_fs = load_shader( device, "gtao3d_blur.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 0,
                                  1 );
     SDL_GPUShader *bloom_extract_fs = load_shader( device, "bloom3d_extract.frag",
-                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 3 );
+                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 2 );
     SDL_GPUShader *bloom_blur_fs = load_shader( device, "bloom3d_blur.frag",
                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
     SDL_GPUShader *bounce_extract_fs = load_shader( device, "bounce3d_extract.frag",
@@ -10101,20 +10101,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         extract_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
         SDL_GPURenderPass *extract_pass = SDL_BeginGPURenderPass( cmd, &extract_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( extract_pass, g_ctx.bloom_extract_pipeline );
-        std::array<SDL_GPUTextureSamplerBinding, 3> extract_samplers{};
+        std::array<SDL_GPUTextureSamplerBinding, 2> extract_samplers{};
         extract_samplers[0].texture = water_ready ? slot.water_tex : slot.hdr_tex;
         extract_samplers[0].sampler = g_ctx.linear_sampler;
         extract_samplers[1].texture = slot.emissive_tex;
         extract_samplers[1].sampler = g_ctx.linear_sampler;
-        extract_samplers[2].texture = bounce_ready ? slot.bounce_blur_tex[0] : g_ctx.fallback_tex;
-        extract_samplers[2].sampler = g_ctx.linear_sampler;
         SDL_BindGPUFragmentSamplers( extract_pass, 0, extract_samplers.data(),
                                      extract_samplers.size() );
-        const std::array<float, 4> sun_spill_params = {
-            bounce_ready ? 1.0f : 0.0f, 1.0f, 0.0f, 0.0f
-        };
-        SDL_PushGPUFragmentUniformData( cmd, 0, sun_spill_params.data(),
-                                        sizeof( sun_spill_params ) );
         SDL_DrawGPUPrimitives( extract_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( extract_pass );
 

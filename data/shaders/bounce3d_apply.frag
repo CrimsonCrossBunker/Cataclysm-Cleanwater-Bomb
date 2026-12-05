@@ -56,7 +56,12 @@ void main()
     float view_depth = linear_depth( depth );
     vec3 world = world_position( v_uv, depth );
     float ground_offset = height_mapping.w > 0.5 ? terrain_height_at( world.xy ) : 0.0;
-    float indoor = 1.0 - weather_roof_exposure( vec3( world.xy, world.z - ground_offset ) );
+    vec3 mask_position = vec3( world.xy, world.z - ground_offset );
+    if( !weather_roof_mask_contains( mask_position ) ) {
+        out_color = vec4( 0.0 );
+        return;
+    }
+    float indoor = 1.0 - weather_roof_exposure( mask_position );
     float distance_fade = 1.0 - smoothstep( bounce_params.y, bounce_params.z, view_depth );
     if( indoor <= 0.0 || distance_fade <= 0.0 ) {
         out_color = vec4( 0.0 );
