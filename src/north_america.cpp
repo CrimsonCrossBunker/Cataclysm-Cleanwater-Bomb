@@ -1330,10 +1330,13 @@ std::optional<water_level> shore_water_level( point_abs_ms position, terrain kin
 
 bool natural_shore_furniture( const furn_id &id )
 {
-    if( id.is_null() ) {
+    if( !id ) {
         return false;
     }
     const furn_t &furniture = id.obj();
+    if( !furniture.base_item.is_null() ) {
+        return false;
+    }
     const std::string &name = id.id().str();
     const bool harvestable = std::any_of( furniture.harvest_by_season.begin(),
     furniture.harvest_by_season.end(), []( const harvest_id & harvest ) {
