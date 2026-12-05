@@ -31,7 +31,6 @@
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -187,12 +186,6 @@ player_id partner_identity( const ccb::sim::WorldRuntime &rt, character_id actor
     return {};
 }
 
-// WAVE2-CROSS-SHARD
-player_id partner_identity( character_id actor )
-{
-    return g != nullptr ? partner_identity( g->runtime(), actor ) : player_id();
-}
-
 std::string client_partner_action( ccb::sim::WorldRuntime &rt,
                                    const std::string &action, character_id target )
 {
@@ -211,33 +204,15 @@ bool is_host_waiting_for_client( const world_session &session )
     return session.host_waiting_for_clients;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool is_host_waiting_for_client()
-{
-    return is_host_waiting_for_client( mp_session() );
-}
-
 bool client_acted_this_turn( const world_session &session )
 {
     return !remote_turns_pending( session );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_acted_this_turn()
-{
-    return client_acted_this_turn( mp_session() );
 }
 
 bool partner_in_interactive_activity( const ccb::sim::WorldRuntime &rt )
 {
     const peer_observation &obs = mp_partner_observation( rt );
     return !obs.partner_activity.empty() && !is_passive_activity( obs.partner_activity );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool partner_in_interactive_activity()
-{
-    return g != nullptr && partner_in_interactive_activity( g->runtime() );
 }
 
 bool is_partner_in_wait_activity( const ccb::sim::WorldRuntime &rt, character_id target )
@@ -270,12 +245,6 @@ bool is_partner_helping( const ccb::sim::WorldRuntime &rt, character_id helper,
            observation.partner_help_target == target.str();
 }
 
-// WAVE2-CROSS-SHARD
-bool is_partner_helping( character_id helper, character_id worker )
-{
-    return g != nullptr && is_partner_helping( g->runtime(), helper, worker );
-}
-
 bool start_helping_partner( ccb::sim::WorldRuntime &rt, character_id target )
 {
     const npc *partner = get_partner_npc( rt, target );
@@ -290,12 +259,6 @@ bool start_helping_partner( ccb::sim::WorldRuntime &rt, character_id target )
     help.str_values.push_back( identity.str() );
     helper.assign_activity( help );
     return true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool start_helping_partner( character_id target )
-{
-    return g != nullptr && start_helping_partner( g->runtime(), target );
 }
 
 bool partner_activity_accepts_help( const ccb::sim::WorldRuntime &rt, character_id target )
@@ -321,21 +284,9 @@ bool partner_activity_accepts_help( const ccb::sim::WorldRuntime &rt, character_
     return eligible.count( mp_partner_observation( rt, target ).partner_activity ) > 0;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool partner_activity_accepts_help( character_id target )
-{
-    return g != nullptr && partner_activity_accepts_help( g->runtime(), target );
-}
-
 int partner_activity_moves_total( const ccb::sim::WorldRuntime &rt, character_id target )
 {
     return mp_partner_observation( rt, target ).partner_activity_moves_total;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-int partner_activity_moves_total( character_id target )
-{
-    return g != nullptr ? partner_activity_moves_total( g->runtime(), target ) : 0;
 }
 
 int partner_activity_pct( const ccb::sim::WorldRuntime &rt )
@@ -346,12 +297,6 @@ int partner_activity_pct( const ccb::sim::WorldRuntime &rt )
         return target ? mp_partner_observation( rt, target->getID() ).partner_activity_pct : 0;
     }
     return mp_partner_observation( rt ).partner_activity_pct;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-int partner_activity_pct()
-{
-    return g != nullptr ? partner_activity_pct( g->runtime() ) : 0;
 }
 
 bool mp_in_burst_mode( const ccb::sim::WorldRuntime &rt )
@@ -456,12 +401,6 @@ npc *get_partner_npc( const ccb::sim::WorldRuntime &rt, character_id target )
     return nearest;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-npc *get_partner_npc( character_id target )
-{
-    return g != nullptr ? get_partner_npc( g->runtime(), target ) : nullptr;
-}
-
 bool is_partner_npc( const ccb::sim::WorldRuntime &rt, character_id id )
 {
     if( !id.is_valid() || rt.creatures() == nullptr ) {
@@ -491,12 +430,6 @@ bool is_partner_npc( const ccb::sim::WorldRuntime &rt, character_id id )
                             actor->world()->controls()->controlled( *actor ) : actor->has_native_player_control();
     return recipient && controlled &&
            recipient->actor.owns_instance( actor, *rt.npc_lifetimes() );
-}
-
-// WAVE2-CROSS-SHARD
-bool is_partner_npc( character_id id )
-{
-    return g != nullptr && is_partner_npc( g->runtime(), id );
 }
 
 bool is_client_host_at( const ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &abs )

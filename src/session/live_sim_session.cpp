@@ -8,7 +8,6 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "memory_fast.h"
 #include "npc.h"
 #include "overmapbuffer.h"
@@ -239,12 +238,6 @@ protocol::ui_panel_state live_sim_session::read_ui_state() const
 std::vector<protocol::world_event> live_sim_session::drain_events()
 {
     return core_.drain_events();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void live_sim_session::sync()
-{
-    sync( runtime_ != nullptr ? runtime_ : ( g != nullptr ? &g->runtime() : nullptr ) );
 }
 
 live_sim_session &shared_live_sim_session()

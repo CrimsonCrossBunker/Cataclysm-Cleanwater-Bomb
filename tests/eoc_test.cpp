@@ -123,7 +123,7 @@ TEST_CASE( "marloss_refusal_prevents_consumption", "[marloss][can_eat]" )
 
     // The restriction is on Marloss, not Mycus food.
     CHECK( ccb::domains::character::can_eat( you,  item( itype_mycus_fruit ) ).success() );
-    standard_npc other;
+    standard_npc other( &g->runtime() );
     CHECK_FALSE( ccb::domains::character::can_eat( other,  food ).success() );
 }
 

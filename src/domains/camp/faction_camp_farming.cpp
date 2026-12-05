@@ -13,7 +13,6 @@
 
 #include "calendar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "debug.h"
 #include "event.h"
 #include "event_bus.h"

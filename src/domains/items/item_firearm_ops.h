@@ -65,7 +65,6 @@ std::pair<int, int> current_reach_range( const item &item_self, const Character 
 bool is_magazine_full( const item &item_self );
 bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops );
 bool detonate( item &item_self, const tripoint_bub_ms &p, std::vector<item> &drops, const ccb::sim::WorldRuntime *world );
-int ammo_capacity( const item &item_self, const ammotype &ammo, bool include_linked, const ccb::sim::WorldRuntime *world );
 float damage_adjusted_gun_damage( const item &item_self, float value );
 bool link_has_state( const item &item_self, link_state state );
 bool link_has_states( const item &item_self, link_state source, link_state target );
@@ -103,6 +102,7 @@ units::energy energy_per_second( const item &item_self );
 item &first_ammo( item &item_self );
 const item &first_ammo( const item &item_self );
 int ammo_consume( item &item_self, int qty, const tripoint_bub_ms &pos, Character *carrier );
+int ammo_consume( item &item_self, int qty, map *here, const tripoint_bub_ms &pos, Character *carrier );
 int ammo_consume( item &item_self, int qty, map &here, const tripoint_bub_ms &pos, Character *carrier );
 units::energy energy_consume( item &item_self, units::energy qty, const tripoint_bub_ms &pos, Character *carrier, float fuel_efficiency = -1.0 );
 units::energy energy_consume( item &item_self, units::energy qty, map *here, const tripoint_bub_ms &pos, Character *carrier, float fuel_efficiency = -1.0 );

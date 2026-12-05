@@ -8,7 +8,6 @@
 #include <system_error>
 #include <utility>
 
-#include "character.h"
 #include "clzones.h"
 #include "creature_tracker.h"
 #include "faction.h"
@@ -1491,7 +1490,8 @@ bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,
     choice.operation = "siphon";
     choice.tank = part.get_base().uid().get_value();
     choice.liquid = contents.uid().get_value();
-    choice.destination = query_liquid_destination( contents, &part.get_base(), choice.liquid, true );
+    choice.destination = query_liquid_destination( who, contents, &part.get_base(),
+                         choice.liquid, true );
     if( choice.destination->kind == LD_NULL || !current() ) {
         return true;
     }

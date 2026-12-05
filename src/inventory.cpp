@@ -12,7 +12,6 @@
 
 #include "avatar.h"
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "craft_reservation.h"
 #include "debug.h"
@@ -38,7 +37,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
-#include "game.h"
 #include "init.h"
 #include "sim/world/world_runtime.h"
 
@@ -820,11 +818,6 @@ void inventory::rust_iron_items()
 {
     if( world_.get() != nullptr && world_->primary_character() != nullptr ) {
         rust_iron_items( world_->player() );
-        return;
-    }
-    // WAVE2-CROSS-SHARD
-    if( g != nullptr ) {
-        rust_iron_items( g->runtime().player() );
     }
 }
 
@@ -1052,7 +1045,7 @@ void inventory::update_invlet( item &newit, bool assign_invlet,
     Character *const player_character =
         ( inv_wr != nullptr && inv_wr->primary_character() != nullptr )
         ? &inv_wr->player()
-        : ( g != nullptr ? &g->runtime().player() : nullptr ); // WAVE2-CROSS-SHARD
+        : nullptr;
     // Remove letters that have been assigned to other items in the inventory
     if( newit.invlet && player_character != nullptr ) {
         char tmp_invlet = newit.invlet;

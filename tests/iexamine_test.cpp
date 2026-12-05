@@ -41,6 +41,7 @@ TEST_CASE( "mapdata_examine" )
 
 TEST_CASE( "examine_bush" )
 {
+    restore_on_out_of_scope restore_turn( calendar::turn );
     clear_map_without_vision();
     map &m = get_map();
     const tripoint_bub_ms &pine_loc = tripoint_bub_ms::zero;
@@ -54,18 +55,18 @@ TEST_CASE( "examine_bush" )
 
     // In spring, pine is harvestable but elderberry is not
     calendar::turn = calendar::turn_zero;
-    CHECK( m.ter( pine_loc )->can_examine( pine_loc ) );
-    CHECK_FALSE( m.ter( elderberry_loc )->can_examine( elderberry_loc ) );
+    CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
+    CHECK_FALSE( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) );
 
     // In summer, both are harvestable
-    calendar::turn = calendar::turn_zero + calendar::season_length() + 1_days;
-    CHECK( m.ter( pine_loc )->can_examine( pine_loc ) );
-    CHECK( m.ter( elderberry_loc )->can_examine( elderberry_loc ) );
+    calendar::turn = calendar::turn_zero + calendar::season_length() + 50_days;
+    CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
+    CHECK( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) );
 
     // In fall, just pine again
     calendar::turn = calendar::turn_zero + calendar::season_length() * 2 + 1_days;
-    CHECK( m.ter( pine_loc )->can_examine( pine_loc ) );
-    CHECK_FALSE( m.ter( elderberry_loc )->can_examine( elderberry_loc ) );
+    CHECK( m.ter( pine_loc )->can_examine( m, pine_loc ) );
+    CHECK_FALSE( m.ter( elderberry_loc )->can_examine( m, elderberry_loc ) );
 }
 
 TEST_CASE( "mill_finalize_counts_stackable_food_by_charges", "[iexamine][mill][stackable]" )
@@ -137,10 +138,13 @@ TEST_CASE( "empty_compost_tank_recovers_after_liquid_removal", "[iexamine][compo
     clear_map_without_vision();
     map &here = get_map();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
+    Character &you = get_player_character();
+    you.setpos( here, pos );
+    you.set_moves( 100 );
     here.furn_set( pos, furn_id( "f_compost_full" ) );
     REQUIRE( here.i_at( pos ).empty() );
     const std::string debug_message = capture_debugmsg_during( [&] {
-        iexamine::compost_full( get_player_character(), pos );
+        iexamine::compost_full( you, pos );
     } );
     CHECK( debug_message.empty() );
     CHECK( here.furn( pos ) == furn_id( "f_compost_empty" ) );
@@ -153,6 +157,9 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     clear_map_without_vision();
     map &here = get_map();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
+    Character &you = get_player_character();
+    you.setpos( here, pos );
+    you.set_moves( 100 );
     here.furn_set( pos, furn_id( "f_compost_full" ) );
     item biomass( itype_fermentable_liquid_mixture, calendar::turn );
     biomass.charges = 10;
@@ -161,7 +168,7 @@ TEST_CASE( "compost_fermentation_preserves_biomass_age", "[iexamine][compost]" )
     here.add_item( pos, biomass );
     REQUIRE( here.i_at( pos ).size() == 1 );
     const std::string debug_message = capture_debugmsg_during( [&] {
-        iexamine::compost_full( get_player_character(), pos );
+        iexamine::compost_full( you, pos );
     } );
     CHECK( debug_message.empty() );
     REQUIRE( here.i_at( pos ).size() == 1 );
@@ -176,6 +183,8 @@ TEST_CASE( "stook_preserves_grain_quantity_and_nutrients", "[iexamine][stook][st
     map &here = get_map();
     Character &you = get_player_character();
     const tripoint_bub_ms pos = tripoint_bub_ms::zero;
+    you.setpos( here, pos );
+    you.set_moves( 100 );
     const int count = GENERATE( 1, 10 );
     here.furn_set( pos, furn_id( "f_stook_full" ) );
     item grain( itype_wheat_stalks, calendar::turn - 336_hours, count );

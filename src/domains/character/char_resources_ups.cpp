@@ -226,16 +226,20 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
 
     // UPS from inventory
     if( qty != 0_kJ ) {
-        ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&char_self, &qty]( item_location & it ) {
+        map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                          ? &char_self.world()->current_map()
+                          : nullptr;
+        ccb::domains::character::cache_visit_items_with( char_self,  flag_IS_UPS, [&char_self, &qty, here]( item_location & it ) {
             if( it->is_tool() && it->type->tool->fuel_efficiency >= 0 ) {
-                qty -= ccb::domains::items::energy_consume( *(it),  qty, tripoint_bub_ms::zero, nullptr,
+                qty -= ccb::domains::items::energy_consume( *(it),  qty, here, tripoint_bub_ms::zero, nullptr,
                                            it->type->tool->fuel_efficiency );
             } else if( !ccb::domains::items::uses_energy( *(it) ) ) {
                 const int charges = divide_round_up( units::to_millijoule( qty ),
                                                      units::to_millijoule( 1_kJ ) );
-                qty -= std::min( qty, ccb::domains::items::ammo_consume( *(it),  charges, char_self.pos_bub(), nullptr ) * 1_kJ );
+                const tripoint_bub_ms pos = here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub();
+                qty -= std::min( qty, ccb::domains::items::ammo_consume( *(it),  charges, here, pos, nullptr ) * 1_kJ );
             } else {
-                qty -= ccb::domains::items::energy_consume( *(it),  qty, tripoint_bub_ms::zero, nullptr );
+                qty -= ccb::domains::items::energy_consume( *(it),  qty, here, tripoint_bub_ms::zero, nullptr );
             }
         } );
     }

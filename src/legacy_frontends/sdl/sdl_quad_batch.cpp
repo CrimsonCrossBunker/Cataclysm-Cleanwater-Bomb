@@ -1,6 +1,7 @@
 #if defined(TILES)
 
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <algorithm>
 #include <cstddef>

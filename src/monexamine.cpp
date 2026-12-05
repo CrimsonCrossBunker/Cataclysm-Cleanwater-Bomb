@@ -655,7 +655,7 @@ void milk_source( monster &source_mon )
         bool temp_tie = !source_mon.has_effect( effect_tied );
 
         item milk( milked_item, calendar::now( source_mon.world() ), milkable_ammo->second );
-        liquid_dest_opt liquid_target = liquid_handler::select_liquid_target( milk, 1 );
+        liquid_dest_opt liquid_target = liquid_handler::select_liquid_target( player_character, milk, 1 );
 
         if( liquid_target.dest_opt == LD_NULL ) {
             return;

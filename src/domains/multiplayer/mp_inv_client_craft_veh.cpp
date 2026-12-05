@@ -26,7 +26,6 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -83,14 +82,6 @@ void client_start_construction( ccb::sim::WorldRuntime &rt, const construction_s
     } );
 }
 
-// WAVE2-CROSS-SHARD
-void client_start_construction( const construction_selection &selected )
-{
-    if( g != nullptr ) {
-        client_start_construction( g->runtime(), selected );
-    }
-}
-
 bool client_start_blueprint_construction( ccb::sim::WorldRuntime &rt, const construction_str_id &id,
         const tripoint_abs_ms &position )
 {
@@ -103,13 +94,6 @@ bool client_start_blueprint_construction( ccb::sim::WorldRuntime &rt, const cons
         out.member( "position", position );
     } );
     return true;
-}
-
-// WAVE2-CROSS-SHARD
-bool client_start_blueprint_construction( const construction_str_id &id,
-        const tripoint_abs_ms &position )
-{
-    return g != nullptr && client_start_blueprint_construction( g->runtime(), id, position );
 }
 
 bool client_change_construction( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &position,
@@ -126,12 +110,6 @@ bool client_change_construction( ccb::sim::WorldRuntime &rt, const tripoint_abs_
     return true;
 }
 
-// WAVE2-CROSS-SHARD
-bool client_change_construction( const tripoint_abs_ms &position, int64_t uid, bool remove )
-{
-    return g != nullptr && client_change_construction( g->runtime(), position, uid, remove );
-}
-
 void client_start_craft( ccb::sim::WorldRuntime &rt, const craft_command &command )
 {
     inventory_activity_client_state &view = rt.multiplayer_session()->client_inventory_activity;
@@ -144,14 +122,6 @@ void client_start_craft( ccb::sim::WorldRuntime &rt, const craft_command &comman
         out.member( "selection" );
         command.serialize_selection( out );
     } );
-}
-
-// WAVE2-CROSS-SHARD
-void client_start_craft( const craft_command &command )
-{
-    if( g != nullptr ) {
-        client_start_craft( g->runtime(), command );
-    }
 }
 
 void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &source )
@@ -209,14 +179,6 @@ void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &sourc
     } );
 }
 
-// WAVE2-CROSS-SHARD
-void client_resume_craft( const item_location &source )
-{
-    if( g != nullptr ) {
-        client_resume_craft( g->runtime(), source );
-    }
-}
-
 void client_start_mending( ccb::sim::WorldRuntime &rt, const item_location &target,
                            item_repair::mending_selection selection )
 {
@@ -257,13 +219,6 @@ bool client_start_selected_repair( ccb::sim::WorldRuntime &rt, const item_locati
     return true;
 }
 
-// WAVE2-CROSS-SHARD
-bool client_start_selected_repair( const item_location &tool, const std::string &method,
-                                   const item_repair::repair_target &target )
-{
-    return g != nullptr && client_start_selected_repair( g->runtime(), tool, method, target );
-}
-
 void client_start_item_move( ccb::sim::WorldRuntime &rt, const item_move_selection &selection )
 {
     player_activity view{ move_items_activity_actor( {}, {}, false, tripoint_rel_ms::zero ) };
@@ -273,14 +228,6 @@ void client_start_item_move( ccb::sim::WorldRuntime &rt, const item_move_selecti
             out.member( "kind", "item_move" );
             out.member( "move", selection );
         } );
-    }
-}
-
-// WAVE2-CROSS-SHARD
-void client_start_item_move( const item_move_selection &selection )
-{
-    if( g != nullptr ) {
-        client_start_item_move( g->runtime(), selection );
     }
 }
 
@@ -463,14 +410,6 @@ void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &posi
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_start_smash( const tripoint_bub_ms &position )
-{
-    if( g != nullptr ) {
-        client_start_smash( g->runtime(), position );
-    }
-}
-
 void client_start_owned_wear( ccb::sim::WorldRuntime &rt,
                               const std::vector<equipment_intent> &selection )
 {
@@ -505,12 +444,6 @@ bool client_drive_radio_car( ccb::sim::WorldRuntime &rt, const point_rel_ms &dir
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_drive_radio_car( const point_rel_ms &direction )
-{
-    return g != nullptr && client_drive_radio_car( g->runtime(), direction );
-}
-
 void client_plug_appliance( ccb::sim::WorldRuntime &rt,
                             const appliance_connection_selection &selection )
 {
@@ -521,14 +454,6 @@ void client_plug_appliance( ccb::sim::WorldRuntime &rt,
             out.member( "kind", "plug_appliance" );
             out.member( "connection", selection );
         } );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_plug_appliance( const appliance_connection_selection &selection )
-{
-    if( g != nullptr ) {
-        client_plug_appliance( g->runtime(), selection );
     }
 }
 
@@ -557,12 +482,6 @@ bool client_vehicle_control( ccb::sim::WorldRuntime &rt, const vehicle_control_s
     return true;
 }
 
-// WAVE2-CROSS-SHARD
-bool client_vehicle_control( const vehicle_control_selection &choice )
-{
-    return g != nullptr && client_vehicle_control( g->runtime(), choice );
-}
-
 void client_query_vehicle_control( ccb::sim::WorldRuntime &rt )
 {
     avatar &who = rt.u();
@@ -586,14 +505,6 @@ void client_query_vehicle_control( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_query_vehicle_control()
-{
-    if( g != nullptr ) {
-        client_query_vehicle_control( g->runtime() );
-    }
-}
-
 bool client_select_martial_style( ccb::sim::WorldRuntime &rt, const martial_style_choice &choice )
 {
     avatar &who = rt.u();
@@ -610,12 +521,6 @@ bool client_select_martial_style( ccb::sim::WorldRuntime &rt, const martial_styl
         out.member( "martial_style", choice );
     } );
     return true;
-}
-
-// WAVE2-CROSS-SHARD
-bool client_select_martial_style( const martial_style_choice &choice )
-{
-    return g != nullptr && client_select_martial_style( g->runtime(), choice );
 }
 } // namespace cata_mp
 

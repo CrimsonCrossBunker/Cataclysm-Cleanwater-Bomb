@@ -52,7 +52,6 @@
 #include "player_control.h"
 #include "monster.h"
 #include "mtype.h"
-#include "npc.h"
 #include "options.h"
 #include "pimpl.h"
 #include "point.h"

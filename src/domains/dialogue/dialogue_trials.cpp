@@ -377,7 +377,8 @@ int calc_spell_training_cost( const Character &teacher, const Character &student
     const spell &temp_spell = teacher.progression().magic->get_spell( id );
     const bool knows = student.progression().magic->knows_spell( id );
     return calc_spell_training_cost_gen( knows, temp_spell.get_difficulty( student ),
-                                         temp_spell.get_level() );
+                                         temp_spell.get_level( teacher.world() != nullptr ? teacher.world() :
+                                                 student.world() ) );
 }
 
 int ccb::domains::character::calc_spell_training_cost( const Character &char_self,  const bool knows, int difficulty, int level )

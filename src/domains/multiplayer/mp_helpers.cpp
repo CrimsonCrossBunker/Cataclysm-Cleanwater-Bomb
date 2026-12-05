@@ -20,11 +20,8 @@
 #include "activity_type.h"
 #include "avatar.h"
 #include "bodypart.h"
-#include "character.h"
 #include "color.h"
 #include "creature_tracker.h"
-#include "game.h"
-#include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
 #include "map.h"
@@ -83,10 +80,13 @@ void mp_log_impl( const std::string &msg, log_role role )
     const std::string line = std::string( tbuf ) + "[+" +
                              std::to_string( delta_ms ) + "ms] " + msg;
 
-    // Also append to /tmp/cdda-mp-{server,client}.log so log capture doesn't
-    // require launching via start-mp.sh's stdout-tee.
     static std::ofstream log_file;
     static std::string current_path;
+    static log_role active_role = log_role::none;
+    if( role != log_role::none ) {
+        active_role = role;
+    }
+    const log_role effective_role = active_role;
     // Log directory: /tmp on unix (the stable path our tooling reads). Windows
     // has no /tmp — an ofstream open on a nonexistent C:\tmp\ silently fails, so
     // the client never wrote a log there. Use %USERPROFILE% (always present and
@@ -102,9 +102,9 @@ void mp_log_impl( const std::string &msg, log_role role )
     }
 #endif
     std::string desired_path;
-    if( role == log_role::client ) {
+    if( effective_role == log_role::client ) {
         desired_path = log_dir + "cdda-mp-client.log";
-    } else if( role == log_role::host ) {
+    } else if( effective_role == log_role::host ) {
         desired_path = log_dir + "cdda-mp-server.log";
     }
     if( !desired_path.empty() && desired_path != current_path ) {
@@ -128,7 +128,7 @@ void mp_log_impl( const std::string &msg, log_role role )
         log_file << "\n[cdda-mp] ===================== LOG OPENED ====================="
                  << std::endl;
     }
-    if( log_file.is_open() ) {
+    if( !msg.empty() && log_file.is_open() ) {
         log_file << line << '\n';
         log_file.flush();
     }
@@ -155,12 +155,6 @@ mp_apply_step::~mp_apply_step()
             std::chrono::steady_clock::now() - t0_ ).count();
     watchdog_.end( token_ );
     cata_mp::mp_log( "[cdda-mp] STATE-APPLY: " + label_ + " done dur=" + std::to_string( ms ) + "ms" );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-cata_mp::world_session &mp_session()
-{
-    return g->multiplayer_session();
 }
 
 npc *mp_loaded_actor( const ccb::sim::WorldRuntime &rt, cata_mp::actor_binding &binding )
@@ -224,25 +218,9 @@ const cata_mp::peer_observation &mp_partner_observation( const ccb::sim::WorldRu
     return empty;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-const cata_mp::peer_observation &mp_partner_observation( character_id target )
-{
-    if( g == nullptr ) {
-        static const cata_mp::peer_observation empty;
-        return empty;
-    }
-    return mp_partner_observation( g->runtime(), target );
-}
-
 npc *mp_host_view_actor( const ccb::sim::WorldRuntime &rt )
 {
     return mp_loaded_actor( rt, rt.multiplayer_session()->client_host_actor );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-npc *mp_host_view_actor()
-{
-    return g != nullptr ? mp_host_view_actor( g->runtime() ) : nullptr;
 }
 
 int64_t mp_mono_ms()
@@ -408,14 +386,6 @@ void mp_chat_display( ccb::sim::WorldRuntime &rt, const std::string &from, const
     cata_mp::mp_log( "[cdda-mp] chat: " + formatted );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_chat_display( const std::string &from, const std::string &text, bool from_host )
-{
-    if( g != nullptr ) {
-        mp_chat_display( g->runtime(), from, text, from_host );
-    }
-}
-
 void mp_handle_chat_msg( ccb::sim::WorldRuntime &rt, const std::string &msg )
 {
     try {
@@ -467,12 +437,6 @@ const client_connection *current_client_connection( const world_session &session
     return &session.client;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-client_connection *current_client_connection()
-{
-    return g ? &ccb::internal::mp_split::mp_session().client : nullptr;
-}
-
 bool is_client_mode( const world_session &session )
 {
     return session.client.enabled();
@@ -481,6 +445,9 @@ bool is_client_mode( const world_session &session )
 void set_client_mode( world_session &session, bool enabled )
 {
     session.client.set_enabled( enabled );
+    if( enabled ) {
+        mp_log_impl( std::string(), log_role::client );
+    }
 }
 
 std::string client_identity_scope( const world_session &session )
@@ -513,27 +480,14 @@ std::shared_ptr<server> get_active_server( const world_session &session )
     return session.hosting.active_server();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::shared_ptr<server> get_active_server()
-{
-    return g ? ccb::internal::mp_split::mp_session().hosting.active_server() : nullptr;
-}
-
 event_queue &get_mp_queue( world_session &session )
 {
     return session.hosting.events();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-event_queue &get_mp_queue()
-{
-    return ccb::internal::mp_split::mp_session().hosting.events();
-}
-
 void mp_log( const std::string &msg )
 {
-    mp_log_impl( msg, is_client_mode() ? log_role::client :
-                 ( is_host_mode() || is_server_mode() ? log_role::host : log_role::none ) );
+    mp_log_impl( msg, log_role::none );
 }
 
 bool is_server_mode( const world_session &session )
@@ -541,21 +495,12 @@ bool is_server_mode( const world_session &session )
     return session.server_mode;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool is_server_mode()
-{
-    return g && ccb::internal::mp_split::mp_session().server_mode;
-}
-
 void set_server_mode( world_session &session, bool enabled )
 {
     session.server_mode = enabled;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void set_server_mode( bool enabled )
-{
-    ccb::internal::mp_split::mp_session().server_mode = enabled;
+    if( enabled ) {
+        mp_log_impl( std::string(), log_role::host );
+    }
 }
 
 bool is_host_mode( const world_session &session )
@@ -563,21 +508,12 @@ bool is_host_mode( const world_session &session )
     return session.host_mode;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool is_host_mode()
-{
-    return g && ccb::internal::mp_split::mp_session().host_mode;
-}
-
 void set_host_mode( world_session &session, bool enabled )
 {
     session.host_mode = enabled;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void set_host_mode( bool enabled )
-{
-    ccb::internal::mp_split::mp_session().host_mode = enabled;
+    if( enabled ) {
+        mp_log_impl( std::string(), log_role::host );
+    }
 }
 
 bool is_mp_mode( const world_session &session )
@@ -590,21 +526,9 @@ bool is_session_active( const world_session &session )
     return is_client_mode( session ) || is_mp_mode( session );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool is_session_active()
-{
-    return g != nullptr && is_session_active( ccb::internal::mp_split::mp_session() );
-}
-
 bool is_hosting( const world_session &session )
 {
     return cata_mp::get_active_server( session ) != nullptr;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool is_hosting()
-{
-    return g != nullptr && is_hosting( ccb::internal::mp_split::mp_session() );
 }
 
 void host_queue_sfx( ccb::sim::WorldRuntime &rt, const std::string &id,
@@ -620,14 +544,6 @@ void host_queue_sfx( ccb::sim::WorldRuntime &rt, const std::string &id,
             recipient.turn.host_sfx_queue.size() < 32 ) {
             recipient.turn.host_sfx_queue.push_back( { id, variant, vol } );
         }
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void host_queue_sfx( const std::string &id, const std::string &variant, int vol )
-{
-    if( g != nullptr ) {
-        host_queue_sfx( g->runtime(), id, variant, vol );
     }
 }
 

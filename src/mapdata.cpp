@@ -26,7 +26,6 @@
 #include "enum_conversions.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "harvest.h"
 #include "iexamine.h"
@@ -45,6 +44,7 @@
 #include "skill.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "worldfactory.h"
 #include "trap.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -649,13 +649,6 @@ std::string map_common_deconstruct_info::potential_deconstruct_items( const map_
     return potential_deconstruct_items_for( *this, ter_furn, who );
 }
 
-// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_{checks,selection}.cpp (Shard B)
-std::string map_common_deconstruct_info::potential_deconstruct_items( const map_data_common_t
-        &ter_furn ) const
-{
-    const Character *const who = g != nullptr ? &g->runtime().u() : nullptr;
-    return potential_deconstruct_items( ter_furn, who );
-}
 
 bool map_shoot_info::load( const JsonObject &jsobj, std::string_view member, bool was_loaded )
 {
@@ -844,9 +837,7 @@ bool map_data_common_t::can_examine( const map &here, const tripoint_bub_ms &exa
     }
 
     for( const iexamine_functions &func : examine_func ) {
-        const bool ok = func.can_examine_on_map != nullptr ?
-                        func.can_examine_on_map( here, examp ) :
-                        func.can_examine( examp );
+        const bool ok = func.can_examine != nullptr && func.can_examine( here, examp );
         if( ok ) {
             return true;
         }
@@ -854,20 +845,6 @@ bool map_data_common_t::can_examine( const map &here, const tripoint_bub_ms &exa
     return false;
 }
 
-// WAVE2-CROSS-SHARD: pending src/action.cpp:701,707 (Shard D), tests/iexamine_test.cpp
-bool map_data_common_t::can_examine( const tripoint_bub_ms &examp ) const
-{
-    if( !examine_actor.empty() ) {
-        return true;
-    }
-
-    for( const iexamine_functions &func : examine_func ) {
-        if( func.can_examine( examp ) ) {
-            return true;
-        }
-    }
-    return false;
-}
 
 bool map_data_common_t::has_examine( iexamine_examine_function func ) const
 {
@@ -933,9 +910,8 @@ void map_data_common_t::examine( Character &you, const tripoint_bub_ms &examp ) 
     const map *const here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                             &you.world()->current_map() : nullptr;
     for( const iexamine_functions &func : examine_func ) {
-        const bool allowed = ( here != nullptr && func.can_examine_on_map != nullptr ) ?
-                             func.can_examine_on_map( *here, examp ) :
-                             func.can_examine( examp );
+        const bool allowed = here != nullptr && func.can_examine != nullptr &&
+                             func.can_examine( *here, examp );
         menu_opts.push_back( {
             static_cast<int>( menu_opts.size() ), std::to_string( menu_opts.size() ),
             func.get_name(), allowed, -1
@@ -1022,20 +998,6 @@ const std::set<std::string> &map_data_common_t::get_harvest_names( const time_po
     return hid.is_null() ? null_names : hid->names();
 }
 
-namespace
-{
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-const Character *legacy_extended_desc_player()
-{
-    return g != nullptr ? &g->runtime().player() : nullptr;
-}
-} // namespace
-
-std::vector<std::string> ter_t::extended_description( const time_point &now ) const
-{
-    return extended_description( now, legacy_extended_desc_player() );
-}
-
 std::vector<std::string> ter_t::extended_description( const time_point &now,
         const Character *who ) const
 {
@@ -1043,7 +1005,10 @@ std::vector<std::string> ter_t::extended_description( const time_point &now,
 
     if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        ret.emplace_back( get_origin( src ) );
+        const mod_manager *const mman =
+            ( who != nullptr && who->world() != nullptr && who->world()->worlds() != nullptr ) ?
+            &who->world()->worlds()->get_mod_manager() : nullptr;
+        ret.emplace_back( get_origin( src, mman ) );
         ret.emplace_back( "--" );
     }
 
@@ -1068,11 +1033,6 @@ std::vector<std::string> ter_t::extended_description( const time_point &now,
     return ret;
 }
 
-std::vector<std::string> furn_t::extended_description( const time_point &now ) const
-{
-    return extended_description( now, legacy_extended_desc_player() );
-}
-
 std::vector<std::string> furn_t::extended_description( const time_point &now,
         const Character *who ) const
 {
@@ -1080,7 +1040,10 @@ std::vector<std::string> furn_t::extended_description( const time_point &now,
 
     if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        ret.emplace_back( get_origin( src ) );
+        const mod_manager *const mman =
+            ( who != nullptr && who->world() != nullptr && who->world()->worlds() != nullptr ) ?
+            &who->world()->worlds()->get_mod_manager() : nullptr;
+        ret.emplace_back( get_origin( src, mman ) );
         ret.emplace_back( "--" );
     }
 
@@ -1093,7 +1056,8 @@ std::vector<std::string> furn_t::extended_description( const time_point &now,
         std::vector<iteminfo_parts> quality_part = { iteminfo_parts::QUALITIES };
         const iteminfo_query quality_query( quality_part );
         std::vector<iteminfo> info_vec;
-        ccb::domains::items::qualities_info( pseudo,  info_vec, &quality_query, 1, false );
+        ccb::domains::items::qualities_info( pseudo, info_vec, &quality_query, 1, false,
+                                             who != nullptr ? who->world() : nullptr );
         // A bit of cargo-culting here, pre-imgui printing code was adapted
         // to split string with line breaks into single-line strings
         std::string quality_string = format_item_info( info_vec, {} );
@@ -1173,11 +1137,6 @@ void append_harvest_description( const HarvestArray &harvest_by_season, const ti
     }
 }
 } // namespace
-
-std::vector<std::string> map_data_common_t::extended_description( const time_point &now ) const
-{
-    return extended_description( now, legacy_extended_desc_player() );
-}
 
 std::vector<std::string> map_data_common_t::extended_description( const time_point &now,
         const Character *who ) const

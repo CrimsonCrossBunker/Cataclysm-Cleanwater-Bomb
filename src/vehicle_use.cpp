@@ -480,20 +480,22 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     const double dmg = vp.damage_percent();
     const time_duration start_time = ccb::domains::vehicles::fuel::engine_start_time( *this,  here, vp );
     const tripoint_bub_ms pos = bub_part_pos( here, vp );
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+                                       ( world() != nullptr ? world() : player_character.world() );
 
     if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) &&
         ( 1 - dmg ) < vpi.engine_info->backfire_threshold &&
         ccb::sim::random::chance( player_character.world(),  vpi.engine_info->backfire_freq ) ) {
         ccb::domains::vehicles::fuel::backfire( *this,  &here, vp );
     } else {
-        sounds::sound( pos, to_seconds<int>( start_time ) * 10, sounds::sound_t::movement,
+        sounds::sound( wr, pos, to_seconds<int>( start_time ) * 10, sounds::sound_t::movement,
                        string_format( _( "the %s bang as it starts!" ), vp.name() ), true, "vehicle",
                        "engine_bangs_start" );
     }
 
     // Immobilizers need removing before the vehicle can be started
     if( vp.has_fault_flag( "IMMOBILIZER" ) ) {
-        sounds::sound( pos, 5, sounds::sound_t::alarm,
+        sounds::sound( wr, pos, 5, sounds::sound_t::alarm,
                        string_format( _( "the %s making a long beep." ), vp.name() ), true, "vehicle",
                        "fault_immobiliser_beep" );
         return false;
@@ -502,7 +504,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     // Engine with starter motors can fail on both battery and starter motor
     if( vp.faults_potential().count( fault_engine_starter ) ) {
         if( vp.has_fault_flag( "BAD_STARTER" ) ) {
-            sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::alarm,
+            sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::alarm,
                            string_format( _( "the %s clicking once." ), vp.name() ), true, "vehicle",
                            "engine_single_click_fail" );
             return false;
@@ -512,7 +514,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
         const units::power start_power = -ccb::domains::vehicles::power_grid::part_epower( *this,  vp ) * ( dmg * 5 + cold_factor * 2 + 10 );
         const int start_bat = ccb::domains::vehicles::power_grid::power_to_energy_bat( *this,  start_power, start_time );
         if( ccb::domains::vehicles::power_grid::discharge_battery( *this,  here, start_bat ) != 0 ) {
-            sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::alarm,
+            sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::alarm,
                            string_format( _( "the %s rapidly clicking." ), vp.name() ), true, "vehicle",
                            "engine_multi_click_fail" );
             return false;
@@ -521,7 +523,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
 
     // Engines always fail to start with faulty fuel pumps
     if( vp.has_fault_flag( "BAD_FUEL_PUMP" ) ) {
-        sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
+        sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
                        string_format( _( "the %s quickly stuttering out." ), vp.name() ), true, "vehicle",
                        "engine_stutter_fail" );
         return false;
@@ -530,17 +532,17 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     // Damaged non-electric engines have a chance of failing to start
     if( !ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) && vpi.fuel_type != fuel_type_muscle &&
         ccb::sim::random::ratio( player_character.world(),  dmg * 100, 120 ) ) {
-        sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
+        sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
                        string_format( _( "the %s clanking and grinding." ), vp.name() ), true, "vehicle",
                        "engine_clanking_fail" );
         return false;
     }
-    sounds::sound( pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
+    sounds::sound( wr, pos, vpi.engine_info->noise_factor, sounds::sound_t::movement,
                    string_format( _( "the %s starting." ), vp.name() ) );
 
     std::string variant = vpi.id.str();
 
-    if( sfx::has_variant_sound( "engine_start", variant ) ) {
+    if( sfx::has_variant_sound( wr, "engine_start", variant ) ) {
         // has special sound variant for this vpart id
     } else if( vpi.fuel_type == fuel_type_muscle ) {
         variant = "muscle";
@@ -551,7 +553,7 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
     } else {
         variant = "combustion";
     }
-    sfx::play_variant_sound( "engine_start", variant, vpi.engine_info->noise_factor );
+    sfx::play_variant_sound( wr, "engine_start", variant, vpi.engine_info->noise_factor );
     return true;
 }
 
@@ -559,18 +561,19 @@ void vehicle::stop_engines( map &here )
 {
     vehicle_noise = 0;
     engine_on = false;
+    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : world();
     for( const int p : engines ) {
         const vehicle_part &vp = parts[p];
         if( !ccb::domains::vehicles::fuel::is_engine_on( *this,  vp ) ) {
             continue;
         }
 
-        sounds::sound( bub_part_pos( here, vp ), 2, sounds::sound_t::movement,
+        sounds::sound( wr, bub_part_pos( here, vp ), 2, sounds::sound_t::movement,
                        _( "the engine go silent" ) );
 
         std::string variant = vp.info().id.str();
 
-        if( sfx::has_variant_sound( "engine_stop", variant ) ) {
+        if( sfx::has_variant_sound( wr, "engine_stop", variant ) ) {
             // has special sound variant for this vpart id
         } else if( ccb::domains::vehicles::fuel::is_engine_type( *this,  vp, fuel_type_battery ) ) {
             variant = "electric";
@@ -582,9 +585,9 @@ void vehicle::stop_engines( map &here )
             variant = "combustion";
         }
 
-        sfx::play_variant_sound( "engine_stop", variant, vp.info().engine_info->noise_factor );
+        sfx::play_variant_sound( wr, "engine_stop", variant, vp.info().engine_info->noise_factor );
     }
-    sfx::do_vehicle_engine_sfx();
+    sfx::do_vehicle_engine_sfx( wr );
     refresh( );
 }
 
@@ -662,6 +665,8 @@ void ccb::domains::vehicles::interaction::honk_horn( const vehicle &veh_self,  m
 {
     const bool no_power = !veh_self.fuel_left( here, fuel_type_battery );
     bool honked = false;
+    const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+            ( veh_self.world() != nullptr ? veh_self.world() : who.world() );
 
     for( const vpart_reference &vp : veh_self.get_avail_parts( "HORN" ) ) {
         //Only bicycle horn doesn't need electricity to work
@@ -678,16 +683,16 @@ void ccb::domains::vehicles::interaction::honk_horn( const vehicle &veh_self,  m
         //Determine sound
         if( horn_type.bonus >= 110 ) {
             //~ Loud horn sound
-            sounds::sound( horn_pos, horn_type.bonus, sounds::sound_t::alarm, _( "HOOOOORNK!" ), false,
-                           "vehicle", "horn_loud" );
+            sounds::sound( wr, horn_pos, horn_type.bonus, sounds::sound_t::alarm,
+                           _( "HOOOOORNK!" ), false, "vehicle", "horn_loud" );
         } else if( horn_type.bonus >= 80 ) {
             //~ Moderate horn sound
-            sounds::sound( horn_pos, horn_type.bonus, sounds::sound_t::alarm, _( "BEEEP!" ), false, "vehicle",
-                           "horn_medium" );
+            sounds::sound( wr, horn_pos, horn_type.bonus, sounds::sound_t::alarm,
+                           _( "BEEEP!" ), false, "vehicle", "horn_medium" );
         } else {
             //~ Weak horn sound
-            sounds::sound( horn_pos, horn_type.bonus, sounds::sound_t::alarm, _( "honk." ), false, "vehicle",
-                           "horn_low" );
+            sounds::sound( wr, horn_pos, horn_type.bonus, sounds::sound_t::alarm,
+                           _( "honk." ), false, "vehicle", "horn_low" );
         }
     }
 
@@ -745,7 +750,9 @@ void ccb::domains::vehicles::interaction::beeper_sound( const vehicle &veh_self,
         return;
     }
 
-    const bool odd_turn = calendar::once_every( veh_self.world(), 2_turns );
+    const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() :
+            here.world();
+    const bool odd_turn = calendar::once_every( wr, 2_turns );
     for( const vpart_reference &vp : veh_self.get_avail_parts( "BEEPER" ) ) {
         if( ( odd_turn && vp.has_feature( VPFLAG_EVENTURN ) ) ||
             ( !odd_turn && vp.has_feature( VPFLAG_ODDTURN ) ) ) {
@@ -753,9 +760,8 @@ void ccb::domains::vehicles::interaction::beeper_sound( const vehicle &veh_self,
         }
 
         //~ Beeper sound
-        sounds::sound( vp.pos_bub( here ), vp.info().bonus, sounds::sound_t::alarm, _( "beep!" ), false,
-                       "vehicle",
-                       "rear_beeper" );
+        sounds::sound( wr, vp.pos_bub( here ), vp.info().bonus, sounds::sound_t::alarm,
+                       _( "beep!" ), false, "vehicle", "rear_beeper" );
     }
 }
 
@@ -780,7 +786,8 @@ void ccb::domains::vehicles::interaction::play_chimes( const vehicle &veh_self, 
 
     for( const vpart_reference &vp : veh_self.get_enabled_parts( "CHIMES" ) ) {
         if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware
-            sounds::sound( vp.pos_bub( here ), 40, sounds::sound_t::music,
+            sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
+                           vp.pos_bub( here ), 40, sounds::sound_t::music,
                            _( "a simple melody blaring from the loudspeakers." ), false, "vehicle", "chimes" );
         }
     }
@@ -815,8 +822,9 @@ void ccb::domains::vehicles::collision::crash_terrain_around( vehicle &veh_self,
             veh_self.cruise_velocity = 0;
             ccb::domains::maps::destroy( here,  crush_target );
             if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware
-                sounds::sound( crush_target, 500, sounds::sound_t::combat, _( "Clanggggg!" ), false,
-                               "smash_success", "hit_vehicle" );
+                sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
+                               crush_target, 500, sounds::sound_t::combat, _( "Clanggggg!" ),
+                               false, "smash_success", "hit_vehicle" );
             }
         }
     }
@@ -849,8 +857,9 @@ void ccb::domains::vehicles::interaction::transform_terrain( vehicle &veh_self, 
             int v_damage = ccb::sim::random::range( here.world(),  3, speed );
             ccb::domains::vehicles::collision::damage( veh_self,  here, vp.part_index(), v_damage, damage_bash, false );
             if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
-                sounds::sound( start_pos, v_damage, sounds::sound_t::combat, _( "Clanggggg!" ), false,
-                               "smash_success", "hit_vehicle" );
+                sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
+                               start_pos, v_damage, sounds::sound_t::combat, _( "Clanggggg!" ),
+                               false, "smash_success", "hit_vehicle" );
             }
         }
     }
@@ -1010,8 +1019,9 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
             return;
         }
         if( here.is_reality_bubble() ) {
-            sounds::sound( position, ccb::sim::random::range( here.world(), 10, 25 ), sounds::sound_t::combat,
-                           _( "Swish" ), false, "vehicle", "reaper" );
+            sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(), position,
+                           ccb::sim::random::range( here.world(), 10, 25 ),
+                           sounds::sound_t::combat, _( "Swish" ), false, "vehicle", "reaper" );
         }
         // Only collect this harvest, never a new crop placed by a callback.
         for( item_location product : products ) {
@@ -1123,8 +1133,10 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
                 return;
             }
             if( here.is_reality_bubble() ) {
-                sounds::sound( position, ccb::sim::random::range( here.world(),  10, 20 ), sounds::sound_t::combat,
-                               _( "Clink" ), false, "smash_success", "hit_vehicle" );
+                sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(), position,
+                               ccb::sim::random::range( here.world(),  10, 20 ),
+                               sounds::sound_t::combat, _( "Clink" ), false,
+                               "smash_success", "hit_vehicle" );
             }
         }
         if( !plant || !planted_seed ) {
@@ -1171,9 +1183,11 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
             }
         };
         if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
-            sounds::sound( veh_self.bub_part_pos( here, scoop ), ccb::sim::random::range( here.world(),  20,
-                           35 ), sounds::sound_t::combat,
-                           random_entry_ref( here.world(),  sound_msgs ), false, "vehicle", "scoop" );
+            sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
+                           veh_self.bub_part_pos( here, scoop ),
+                           ccb::sim::random::range( here.world(),  20, 35 ),
+                           sounds::sound_t::combat, random_entry_ref( here.world(),  sound_msgs ),
+                           false, "vehicle", "scoop" );
         }
         std::vector<tripoint_bub_ms> parts_points;
         parts_points.reserve( 8 );
@@ -1207,9 +1221,11 @@ void ccb::domains::vehicles::interaction::operate_scoop( vehicle &veh_self,  map
                 ccb::domains::items::inc_damage( *(that_item_there) );
                 //The scoop gets a lot louder when breaking an item.
                 if( here.is_reality_bubble() ) { // TODO: Make sound handling map aware.
-                    sounds::sound( position, ccb::sim::random::range( here.world(),  10,
-                                                  that_item_there->volume() * 2 / 250_ml + 10 ),
-                                   sounds::sound_t::combat, _( "BEEEThump" ), false, "vehicle", "scoop_thump" );
+                    sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
+                                   position, ccb::sim::random::range( here.world(),  10,
+                                           that_item_there->volume() * 2 / 250_ml + 10 ),
+                                   sounds::sound_t::combat, _( "BEEEThump" ), false,
+                                   "vehicle", "scoop_thump" );
                 }
             }
             //This attempts to add the item to the scoop inventory and if successful, removes it from the map.
@@ -1235,10 +1251,11 @@ void ccb::domains::vehicles::interaction::alarm( vehicle &veh_self,  map &here )
                         _( "WHOOP WHOOP" ), _( "NEEeu NEEeu NEEeu" ), _( "BLEEEEEEP" ), _( "WREEP" )
                     }
                 };
-                sounds::sound( veh_self.pos_bub( here ), static_cast<int>( ccb::sim::random::range( here.world(),
-                               45, 80 ) ),
-                               sounds::sound_t::alarm, random_entry_ref( here.world(),  sound_msgs ), false, "vehicle",
-                               "car_alarm" );
+                sounds::sound( here.world() != nullptr ? here.world() : veh_self.world(),
+                               veh_self.pos_bub( here ),
+                               static_cast<int>( ccb::sim::random::range( here.world(), 45, 80 ) ),
+                               sounds::sound_t::alarm, random_entry_ref( here.world(),  sound_msgs ),
+                               false, "vehicle", "car_alarm" );
             }
             if( ccb::sim::random::chance( here.world(),  1000 ) ) {
                 veh_self.is_alarm_on = false;
@@ -1388,7 +1405,7 @@ void ccb::domains::vehicles::interaction::open_or_close( vehicle &veh_self,  map
     const ccb::sim::WorldRuntime *const wr = veh_self.world() != nullptr ? veh_self.world() : here.world();
     const int dist = wr != nullptr ? rl_dist( wr->player().pos_abs(), part_location ) : 20;
     if( dist < 20 ) {
-        sfx::play_variant_sound( opening ? "vehicle_open" : "vehicle_close",
+        sfx::play_variant_sound( wr, opening ? "vehicle_open" : "vehicle_close",
                                  veh_self.parts[ part_index ].info().id.str(), 100 - dist * 3 );
     }
     for( const std::vector<int> &vec : ccb::domains::vehicles::topology::find_lines_of_parts( veh_self,  part_index, "OPENABLE" ) ) {
@@ -1763,7 +1780,7 @@ void prepare_multimag_battery_pocket( vehicle &veh, map &here, item &tool,
         }
         item mag( mag_type );
         ccb::domains::items::clear_items( mag );
-        const int cap = ccb::domains::items::ammo_capacity( mag,  ammo_battery );
+        const int cap = ccb::domains::items::ammo_capacity( mag, ammo_battery, false, here.world() );
         const int set_qty = std::min( batt_avail, cap );
         mag.ammo_set( itype_battery, set_qty );
         if( pkt->insert_item( mag ).success() ) {
@@ -2056,7 +2073,8 @@ int ccb::domains::vehicles::interaction::prepare_tool( const vehicle &veh_self, 
         return 0;
     }
 
-    const int ammo_capacity = ccb::domains::items::ammo_capacity( tool,  ammo_itype_id->ammo->type );
+    const int ammo_capacity = ccb::domains::items::ammo_capacity( tool, ammo_itype_id->ammo->type,
+                              false, here.world() );
     const int ammo_count = std::min( ammo_amount, ammo_capacity );
 
     tool.ammo_set( ammo_itype_id, ammo_count );

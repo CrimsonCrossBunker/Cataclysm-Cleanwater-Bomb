@@ -648,9 +648,9 @@ TEST_CASE( "lua_platform_location_revert_survives_native_save_and_actualizes",
         const time_point due = events.get_all().front().when;
         std::ostringstream saved;
         JsonOut output( saved );
-        timed_event_manager::serialize_all( output );
+        events.serialize_all( output );
         events = timed_event_manager();
-        timed_event_manager::unserialize_all( json_loader::from_string( saved.str() ).get_array() );
+        events.unserialize_all( json_loader::from_string( saved.str() ).get_array() );
         REQUIRE( events.get_all().size() == 4 );
         std::size_t index = 0;
         for( const timed_event &event : events.get_all() ) {
@@ -743,7 +743,7 @@ TEST_CASE( "lua_platform_location_revert_loads_legacy_snapshots_without_metadata
         }
         writer.end_object();
         writer.end_array();
-        timed_event_manager::unserialize_all( json_loader::from_string( legacy.str() ).get_array() );
+        events.unserialize_all( json_loader::from_string( legacy.str() ).get_array() );
         REQUIRE( events.get_all().size() == 1 );
         const timed_event &event = events.get_all().front();
         CHECK( event.map_square == absolute );

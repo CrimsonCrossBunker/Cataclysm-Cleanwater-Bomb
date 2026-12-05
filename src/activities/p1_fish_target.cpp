@@ -465,7 +465,8 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
     item_location ammo_loc = ammo_locs.front();
     item *ammo = ammo_loc.get_item();
 
-    int quantity_to_reload = ccb::domains::items::ammo_capacity( *(reload_target),  ammo->ammo_type() );
+    int quantity_to_reload = ccb::domains::items::ammo_capacity( *reload_target, ammo->ammo_type(), false,
+                             who.world() );
 
     if( !ccb::domains::items::reload( *(reload_target),  who, ammo_loc, quantity_to_reload ) ) {
         who.add_msg_if_player( m_bad, _( "Failed to reload." ) );

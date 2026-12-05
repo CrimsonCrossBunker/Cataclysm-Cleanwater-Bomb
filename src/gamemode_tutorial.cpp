@@ -9,10 +9,8 @@
 #include "action.h"
 #include "avatar.h"
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -202,13 +200,6 @@ bool tutorial_game::init( ccb::sim::WorldRuntime *const rt )
     return true;
 }
 
-bool tutorial_game::init()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/main_menu.cpp tutorial_game::init lacks WorldRuntime*
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    return init( rt );
-}
 
 void tutorial_game::per_turn( ccb::sim::WorldRuntime *const rt )
 {
@@ -298,22 +289,10 @@ void tutorial_game::per_turn( ccb::sim::WorldRuntime *const rt )
     }
 }
 
-void tutorial_game::per_turn()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): tutorial_game::per_turn fallback for unbound caller
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    per_turn( rt );
-}
 
 void tutorial_game::pre_action( action_id &act, ccb::sim::WorldRuntime *const rt )
 {
     bind_world( rt );
-    pre_action( act );
-}
-
-void tutorial_game::pre_action( action_id &act )
-{
     switch( act ) {
         case ACTION_SAVE:
         case ACTION_QUICKSAVE:
@@ -378,7 +357,8 @@ void tutorial_game::post_action( action_id act, ccb::sim::WorldRuntime *const rt
             } else if( it.is_armor() ) {
                 if( ccb::domains::items::get_env_resist( it ) >= 2 ) {
                     add_message( rt, tut_lesson::LESSON_WORE_MASK );
-                } else if( ccb::domains::items::get_avg_coverage( it ) >= 2 || ccb::domains::items::get_thickness( it ) >= 2 ) {
+                } else if( ccb::domains::items::get_avg_coverage( it, rt ) >= 2 ||
+                           ccb::domains::items::get_thickness( it ) >= 2 ) {
                     add_message( rt, tut_lesson::LESSON_WORE_ARMOR );
                 }
 
@@ -420,13 +400,6 @@ void tutorial_game::post_action( action_id act, ccb::sim::WorldRuntime *const rt
     }
 }
 
-void tutorial_game::post_action( action_id act )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/input/handle_action.cpp post_action lacks WorldRuntime*
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       ( g != nullptr ? &g->runtime() : nullptr );
-    post_action( act, rt );
-}
 
 void tutorial_game::add_message( ccb::sim::WorldRuntime *const rt, tut_lesson lesson )
 {

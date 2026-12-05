@@ -57,7 +57,7 @@ item *corresponding_item( const item &original, item &copy, const item *wanted, 
     return nullptr;
 }
 
-bool store_directly( item &container, const item &payload )
+bool store_directly( const ccb::sim::WorldRuntime *world, item &container, const item &payload )
 {
     auto pockets = ccb::domains::items::get_container_pockets( container );
     std::stable_sort( pockets.begin(), pockets.end(), []( const item_pocket * a,
@@ -65,7 +65,7 @@ bool store_directly( item &container, const item &payload )
         return a->settings.priority() > b->settings.priority();
     } );
     for( item_pocket *p : pockets ) {
-        if( !p->sealed() && !p->settings.is_disabled() && p->settings.accepts_item( payload ) &&
+        if( !p->sealed() && !p->settings.is_disabled( world ) && p->settings.accepts_item( payload ) &&
             p->can_contain( payload ).success() && p->insert_item( payload ).success() ) {
             container.on_contents_changed();
             return true;
@@ -126,7 +126,8 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
     }
     for( const item *it : cargo ) {
         const int insertion_cost = ccb::domains::items::insert_cost( prepared,  *it );
-        if( ccb::domains::items::is_dangerous( *(it) ) || ccb::domains::items::has_link_data( *(it) ) || !store_directly( prepared, *it ) ) {
+        if( ccb::domains::items::is_dangerous( *(it) ) || ccb::domains::items::has_link_data( *(it) ) ||
+            !store_directly( who.world(), prepared, *it ) ) {
             return false;
         }
         cost += ccb::domains::character::item_handling_cost( who,  *it, true, ccb::domains::items::obtain_cost( retired,  *it ) ) +
@@ -137,7 +138,7 @@ bool pack_retired( npc &who, item &prepared, item &retired, const item *avoid,
     } );
     retired.on_contents_changed();
     const int storage_cost = ccb::domains::items::insert_cost( prepared,  retired );
-    retired_inside = store_directly( prepared, retired );
+    retired_inside = store_directly( who.world(), prepared, retired );
     cost += ccb::domains::character::item_handling_cost( who,  retired, true, retired_inside ? storage_cost : 100 );
     return retired_inside || ccb::domains::character::best_pocket( who,  retired, avoid ).second;
 }

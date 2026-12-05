@@ -14,7 +14,6 @@
 #include "body_part_set.h"
 #include "bodypart.h"
 #include "catacharset.h"
-#include "character.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/character_ui.h"
 #include "character_attire.h"
@@ -1043,7 +1042,8 @@ void outfit::sort_armor( Character &guy )
                 if( &player_character == &get_avatar() &&
                     query_yn( _( "Swap side for %s?" ),
                               colorize( tmp_worn[leftListIndex]->tname(),
-                                        ccb::domains::items::color_in_inventory( *(tmp_worn[leftListIndex]) ) ) ) ) {
+                                        ccb::domains::items::color_in_inventory( *( tmp_worn[leftListIndex] ),
+                                                &player_character ) ) ) ) {
                     ccb::domains::character::change_side( guy,  *tmp_worn[leftListIndex] );
                 }
             }

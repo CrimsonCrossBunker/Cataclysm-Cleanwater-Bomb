@@ -19,7 +19,6 @@
 #include "dialogue_helpers.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
@@ -365,12 +364,6 @@ bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
     return condition( d );
 }
 
-bool widget_clause::meets_condition( const std::string &opt_var ) const
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/widget.cpp meets_condition lacks WorldRuntime*
-    return meets_condition( g != nullptr ? &g->runtime() : nullptr, opt_var );
-}
-
 bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
                                      const std::set<bodypart_id> &bps ) const
 {
@@ -383,12 +376,6 @@ bool widget_clause::meets_condition( ccb::sim::WorldRuntime *const rt,
         }
     }
     return false;
-}
-
-bool widget_clause::meets_condition( const std::set<bodypart_id> &bps ) const
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/widget.cpp meets_condition lacks WorldRuntime*
-    return meets_condition( g != nullptr ? &g->runtime() : nullptr, bps );
 }
 
 const widget_clause *widget_clause::get_clause_for_id( ccb::sim::WorldRuntime *const rt,

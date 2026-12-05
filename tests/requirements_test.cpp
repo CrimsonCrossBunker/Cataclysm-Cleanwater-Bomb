@@ -12,6 +12,7 @@
 #include "cata_utility.h"
 #include "color.h"
 #include "creature.h"
+#include "game.h"
 #include "harvest.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -374,7 +375,7 @@ TEST_CASE( "requirement_checks_follow_their_actor_mode", "[requirement]" )
 
         WHEN( "an NPC without the trait stands beside a hammerspace avatar" ) {
             u.set_mutation( trait_DEBUG_HS );
-            standard_npc guy( "ModeTester" );
+            standard_npc guy( &g->runtime(), "ModeTester" );
 
             THEN( "the NPC is not granted the avatar's hammerspace" ) {
                 CHECK_FALSE( req.can_make_with_inventory( &guy, empty_inv,
@@ -403,7 +404,7 @@ TEST_CASE( "requirement_checks_follow_their_actor_mode", "[requirement]" )
 
     GIVEN( "the default butchery ladder, whose tiers differ in speed" ) {
         u.set_mutation( trait_DEBUG_HS );
-        standard_npc guy( "ModeTester" );
+        standard_npc guy( &g->runtime(), "ModeTester" );
 
         THEN( "the actor decides which tier is reachable" ) {
             // The hammerspace avatar satisfies the first tier; the bare NPC falls

@@ -674,7 +674,7 @@ TEST_CASE( "vehicle_refill_activity_rechecks_transfer_at_completion",
     REQUIRE( ccb::domains::items::fill_with( container,  gasoline, 100 ) == 100 );
     REQUIRE( ccb::domains::items::get_container_pockets( container ).front()->seal() );
     const tripoint_bub_ms source_pos = you.pos_bub();
-    item_location source( map_cursor( source_pos ),
+    item_location source( map_cursor( here, source_pos ),
                           &here.add_item_or_charges( source_pos, container ) );
     REQUIRE( tank.can_reload( source->only_item() ) );
     vehicle_activity_actor actor( VEHICLE_REFILL, 1_seconds, veh, here.get_abs( pos ),

@@ -553,7 +553,8 @@ bool execute_farming_command( Character &who, const farming_command &command )
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     const tripoint_abs_ms position = command.target.position;
-    if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
+    if( cata_mp::is_client_mode( *wr->multiplayer_session() ) || who.mind().activity ||
+        who.get_moves() <= 0 || who.is_dead_state() ||
         !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ||
         !command.target.matches( here ) ) {
@@ -589,7 +590,7 @@ bool execute_farming_command( Character &who, const farming_command &command )
             who.add_msg_if_player( _( "The %s crumbles into spores!" ), here.furnname( tile ) );
             here.furn_set( tile, furn_str_id::NULL_ID() );
             who.mod_moves( -to_moves<int>( 1_seconds ) / 2 );
-            fungal_effects().create_spores( tile, &who );
+            fungal_effects().create_spores( here, tile, &who );
             return true;
         case farming_action::marloss:
         case farming_action::hickory_roots:

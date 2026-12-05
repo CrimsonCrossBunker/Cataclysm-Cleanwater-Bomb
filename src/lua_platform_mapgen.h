@@ -89,8 +89,6 @@ class script_mapgen_context
         // Native-only publication after the map transaction commits. Never exposed to Lua.
         bool publish_deferred( const platform_mapgen_transaction_report &report,
                                ccb::sim::WorldRuntime *world );
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        bool publish_deferred( const platform_mapgen_transaction_report &report );
         std::size_t operations_used() const;
         std::size_t operations_remaining() const;
 

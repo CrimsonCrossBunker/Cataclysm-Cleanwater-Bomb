@@ -2,7 +2,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 
@@ -130,7 +129,7 @@ static void move_to_parent_pocket_recursive( map &here, const tripoint_bub_ms &p
     } else {
         // TODO: Make operation map aware.
         const map &bubble_map = here.world() ? here.bubble_map() : here;
-        add_msg_if_player_sees( bubble_map.get_bub( here.get_abs( pos ) ), m_bad,
+        add_msg_if_player_sees( here.world(), bubble_map.get_bub( here.get_abs( pos ) ), m_bad,
                                 _( "The %s falls to the ground." ),
                                 it.display_name() );
     }
@@ -272,12 +271,12 @@ bool item_pocket::spill_contents( const tripoint_bub_ms &pos )
             break;
         }
     }
-    return item_pocket::spill_contents( here != nullptr ? here : &g->runtime().current_map(), pos ); // WAVE2-CROSS-SHARD
+    return item_pocket::spill_contents( here, pos );
 }
 
 bool item_pocket::spill_contents( map *here, const tripoint_bub_ms &pos )
 {
-    if( is_type( pocket_type::E_FILE_STORAGE ) ||
+    if( here == nullptr || is_type( pocket_type::E_FILE_STORAGE ) ||
         is_type( pocket_type::CORPSE ) || is_type( pocket_type::CABLE ) ) {
         return false;
     }

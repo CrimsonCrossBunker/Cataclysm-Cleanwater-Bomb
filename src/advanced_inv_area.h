@@ -35,6 +35,7 @@ enum aim_location : char {
     AIM_AROUND_END = AIM_NORTHEAST
 };
 
+class Character;
 class item;
 class vehicle;
 class vehicle_stack;
@@ -91,16 +92,16 @@ class advanced_inv_area
             const std::string &shortname, std::string minimapname, std::string actionname,
             aim_location relative_location );
 
-        void init();
+        void init( Character &player_character );
 
         template <typename T>
         advanced_inv_area::itemstack i_stacked( T items );
-        int get_item_count() const;
+        int get_item_count( const Character &player_character ) const;
         // Other area is actually the same item source, e.g. dragged vehicle to the south and AIM_SOUTH
         bool is_same( const advanced_inv_area &other ) const;
         // does _not_ check vehicle storage, do that with `can_store_in_vehicle()' below
         bool canputitems( const item_location &container = item_location::nowhere ) const;
-        void set_container_position();
+        void set_container_position( Character &player_character );
         aim_location offset_to_location() const;
         bool can_store_in_vehicle() const;
         // @return vehicle_stack for this area, call only if can_store_in_vehicle is true

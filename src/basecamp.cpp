@@ -17,7 +17,6 @@
 #include "avatar.h"
 #include "build_reqs.h"
 #include "calendar.h"
-#include "character.h"
 #include "crafting.h"
 #include "debug.h"
 #include "domains/camp/camp_internal.h"
@@ -26,7 +25,6 @@
 #include "event_bus.h"
 #include "faction.h"
 #include "faction_camp.h"
-#include "game.h" // WAVE2-CROSS-SHARD
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 #include "game_constants.h"
@@ -186,12 +184,6 @@ basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_,
         Character &who = world()->player();
         parse_tags( name, who, who );
     }
-}
-
-// WAVE2-CROSS-SHARD: callers bind world after construction (e.g. map::add_camp).
-basecamp::basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_ ):
-    basecamp( name_, omt_pos_, g != nullptr ? &g->runtime() : nullptr )
-{
 }
 
 std::string basecamp::board_name() const

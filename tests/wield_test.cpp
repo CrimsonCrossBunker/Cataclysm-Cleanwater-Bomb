@@ -77,7 +77,7 @@ static void wield_check_from_ground( avatar &guy, const itype_id &item_name,
 {
     item &spawned_item = get_map().add_item_or_charges( guy.pos_bub(), item( item_name, calendar::turn,
                          1 ) );
-    item_location item_loc( map_cursor( guy.pos_abs() ), &spawned_item );
+    item_location item_loc( map_cursor( get_map(), guy.pos_abs() ), &spawned_item );
     CHECK( item_loc.obtain_cost( guy ) == Approx( expected_moves ).epsilon( 0.1f ) );
 }
 
@@ -126,7 +126,7 @@ TEST_CASE( "Wield_test", "[wield]" )
 
         GIVEN( "with an item is on the ground" ) {
             item &spawned_item = here.add_item_or_charges( pos, knife_hunting );
-            item_location item_loc( map_cursor( pos ), &spawned_item );
+            item_location item_loc( map_cursor( here, pos ), &spawned_item );
 
             REQUIRE_FALSE( here.i_at( pos ).empty() );
 
@@ -249,7 +249,7 @@ TEST_CASE( "Wield_test", "[wield]" )
             ammo_9mm.charges = charges;
             ammo_9mm.set_owner( player );
             item &spawned_item = here.add_item_or_charges( pos, ammo_9mm );
-            item_location item_loc( map_cursor( pos ), &spawned_item );
+            item_location item_loc( map_cursor( here, pos ), &spawned_item );
             REQUIRE( item_loc );
             REQUIRE( player.wield( ammo_9mm ) );
             item_location wielded = player.get_wielded_item();
@@ -296,7 +296,7 @@ TEST_CASE( "Wield_test", "[wield]" )
             item &spawned_item = here.add_item_or_charges( guy.pos_bub(), item( itype_knife_hunting,
                                  calendar::turn,
                                  1 ) );
-            item_location item_loc( map_cursor( guy.pos_bub() ), &spawned_item );
+            item_location item_loc( map_cursor( here, guy.pos_bub() ), &spawned_item );
 
             REQUIRE_FALSE( here.i_at( guy.pos_bub() ).empty() );
 

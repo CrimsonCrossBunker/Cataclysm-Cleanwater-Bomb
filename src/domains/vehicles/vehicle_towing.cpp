@@ -449,7 +449,8 @@ void ccb::domains::vehicles::topology::shed_loose_parts( vehicle &veh_self,  con
             const int max_dist = ccb::domains::items::max_link_length( vp_loose.get_base() );
 
             if( distance > max_dist || shed_cables == trinary::ALL ) {
-                add_msg_if_player_sees( veh_self.bub_part_pos( *here, vp_loose ), m_warning,
+                add_msg_if_player_sees( here != nullptr && here->world() != nullptr ? here->world() : veh_self.world(),
+                                        veh_self.bub_part_pos( *here, vp_loose ), m_warning,
                                         _( "The %1$s's %2$s was detached!" ), veh_self.name, vp_loose.name( false ) );
                 remove_remote = true;
             } else {

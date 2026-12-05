@@ -231,7 +231,7 @@ std::optional<game_handle_error> game_handle::validation_error(
                                     : ( current_runtime.world_runtime() != nullptr &&
                                         current_runtime.world_runtime()->npc_lifetimes() != nullptr )
                                     ? current_runtime.world_runtime()->npc_lifetimes()
-                                    : current_npc_lifetimes();
+                                    : nullptr;
                 if( !owner || npc_identity_.resolve( *owner ) != creature_.get() ) {
                     return stale_npc_identity_error();
                 }

@@ -17,7 +17,6 @@
 #include "item_healing.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"

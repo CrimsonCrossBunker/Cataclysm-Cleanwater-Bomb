@@ -42,7 +42,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const std::string CLOTHING_MOD_VAR_PREFIX( "clothing_mod_" );
@@ -346,14 +345,6 @@ bool ccb::domains::items::has_noisy_pockets( const item &item_self )
 bool ccb::domains::items::is_worn_only_with( const item &item_self,  const item &it )
 {
     return ccb::domains::items::is_power_armor( item_self ) && ccb::domains::items::is_power_armor( it ) && ccb::domains::items::covers( it,  bodypart_id( "torso" ) );
-}
-bool ccb::domains::items::is_worn_by_player( const item &item_self )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return world != nullptr && world->primary_avatar() != nullptr &&
-           world->player().is_worn( item_self );
 }
 
 item::sizing ccb::domains::items::get_sizing( const item &item_self,  const Character &p )
@@ -777,14 +768,6 @@ item::cover_type ccb::domains::items::get_cover_type(  const damage_type_id &typ
         }
     }
     return ctype;
-}
-
-int ccb::domains::items::get_avg_coverage( const item &item_self,  const item::cover_type &type )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD: pending clothing_mod.cpp:109, gamemode_tutorial.cpp:381
-    return ccb::domains::items::get_avg_coverage( item_self, world, type );
 }
 
 int ccb::domains::items::get_avg_coverage( const item &item_self,
@@ -1605,13 +1588,14 @@ float ccb::domains::items::get_clothing_mod_val( const item &item_self,  clothin
     return item_self.get_var( get_clothing_mod_val_key( type ), 0.0f );
 }
 
-void ccb::domains::items::update_clothing_mod_val( item &item_self )
+void ccb::domains::items::update_clothing_mod_val( item &item_self,
+        const Character *const viewer )
 {
     for( const clothing_mod_type &type : clothing_mods::all_clothing_mod_types ) {
         float tmp = 0.0f;
         for( const clothing_mod &cm : clothing_mods::get_all_with( type ) ) {
             if( item_self.has_own_flag( cm.flag ) ) {
-                tmp += cm.get_mod_val( type, item_self );
+                tmp += cm.get_mod_val( type, item_self, viewer );
             }
         }
         item_self.set_var( get_clothing_mod_val_key( type ), tmp );

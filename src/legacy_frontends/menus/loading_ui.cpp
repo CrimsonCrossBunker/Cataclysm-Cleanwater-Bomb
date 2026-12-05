@@ -171,17 +171,17 @@ static void update_state( const std::string &context, const std::string &step )
         for( mod_id &some_mod : active_mod_list ) {
             // We haven't migrated mods yet
             // TODO: Move mod migration before this function?
-            if( !some_mod.is_valid() ) {
+            const MOD_INFORMATION *const mod = world_generator->get_mod_manager().find_mod( some_mod );
+            if( mod == nullptr ) {
                 continue;
             }
-            const MOD_INFORMATION &mod = *some_mod;
-            if( mod.disable_other_loading_screens ) {  // Clear any already loaded screens, use only from the mod that has asked for this behaviour in the modinfo.
+            if( mod->disable_other_loading_screens ) {  // Clear any already loaded screens, use only from the mod that has asked for this behaviour in the modinfo.
                 only_mod_loading_screens = true;
                 imgs.clear();
             }
-            for( const std::string &img_name : mod.loading_images ) {
+            for( const std::string &img_name : mod->loading_images ) {
                 // There may be more than one file matching the name, so we need to get all of them
-                for( cata_path &img_path : get_files_from_path( img_name, mod.path, true ) ) {
+                for( cata_path &img_path : get_files_from_path( img_name, mod->path, true ) ) {
                     imgs.emplace_back( img_path );
                 }
             }

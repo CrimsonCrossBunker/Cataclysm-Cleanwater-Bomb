@@ -11,6 +11,7 @@
 #include "character.h"
 #include "coordinates.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "magic_enchantment.h"
@@ -94,7 +95,7 @@ static void create_bird_char( Character &dude )
 
 TEST_CASE( "Gaining_losing_limbs", "[limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     clear_character( dude, true );
     static std::vector<bodypart_id> base_parts = dude.get_all_body_parts();
     REQUIRE( base_parts.size() == 12 );
@@ -122,7 +123,7 @@ TEST_CASE( "Gaining_losing_limbs", "[limb]" )
 
 TEST_CASE( "limb_conditional_flags", "[character][encumbrance][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     item wing_cover_left( itype_test_winglets_left );
     create_bird_char( dude );
     // Flags are recognized and counted correctly
@@ -152,8 +153,8 @@ TEST_CASE( "limb_conditional_flags", "[character][encumbrance][limb]" )
 
 TEST_CASE( "Limb_ugliness_calculations", "[character][npc][limb]" )
 {
-    standard_npc dude( "Test NPC" );
-    standard_npc beholder( "Beholder" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
+    standard_npc beholder( &g->runtime(), "Beholder" );
     item wing_covers( itype_test_winglets );
     // We start at +/- 3 because of being unarmed
     REQUIRE( beholder.get_opinion_values( dude ).fear == -3 );
@@ -170,7 +171,7 @@ TEST_CASE( "Limb_ugliness_calculations", "[character][npc][limb]" )
 
 TEST_CASE( "Healing/mending_bonuses", "[character][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     clear_character( dude, true );
     dude.enchantment_cache->force_add( *enchantment_ENCH_TEST_LIZARD_TAIL, dude );
     dude.recalculate_bodyparts();
@@ -197,7 +198,7 @@ TEST_CASE( "drying_rate", "[character][limb]" )
 {
     clear_map_without_vision();
     map &here = get_map();
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     clear_character( dude, true );
 
     set_time_to_day();
@@ -263,7 +264,7 @@ TEST_CASE( "drying_rate", "[character][limb]" )
 
 TEST_CASE( "Limb_consumption", "[limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     const item solid( itype_test_pine_nuts );
     const item liquid( itype_test_liquid );
     clear_character( dude, true );
@@ -281,7 +282,7 @@ TEST_CASE( "Limb_consumption", "[limb]" )
 }
 TEST_CASE( "Limb_armor_coverage", "[character][limb][armor]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     item test_shackles( itype_test_shackles );
     item test_jumpsuit_cotton( itype_test_jumpsuit_cotton );
     item wing_covers( itype_test_winglets );
@@ -335,14 +336,14 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
     SECTION( "default human sees only own body parts" ) {
         clear_avatar();
         // Default filters by player character (human) - only arm_l/r match
-        CHECK( ccb::domains::items::get_avg_coverage( test_shackles ) == 100 );
+        CHECK( ccb::domains::items::get_avg_coverage( test_shackles, &g->runtime() ) == 100 );
 
         item longshirt( itype_test_longshirt );
-        CHECK( ccb::domains::items::get_avg_coverage( longshirt ) == 90 );
+        CHECK( ccb::domains::items::get_avg_coverage( longshirt, &g->runtime() ) == 90 );
     }
 
     SECTION( "bird character with explicit body_part_set" ) {
-        standard_npc dude( "Test NPC" );
+        standard_npc dude( &g->runtime(), "Test NPC" );
         create_bird_char( dude );
         body_part_set bird_parts;
         bird_parts.fill( dude.get_all_body_parts() );
@@ -360,6 +361,6 @@ TEST_CASE( "get_avg_coverage_filters_phantom_limbs", "[character][limb][armor]" 
 
         item longshirt( itype_test_longshirt );
         // Default uses player character which now has alt arms
-        CHECK( ccb::domains::items::get_avg_coverage( longshirt ) == 90 );
+        CHECK( ccb::domains::items::get_avg_coverage( longshirt, &g->runtime() ) == 90 );
     }
 }

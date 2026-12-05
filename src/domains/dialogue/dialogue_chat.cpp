@@ -441,7 +441,9 @@ void start_seminar_for_selection( Character &player_character, const std::vector
     if( sp.is_valid() ) {
         selected = npcs_select_menu( clist, query_str, [&]( const Character * n ) {
             return !n || ( n->progression().magic->knows_spell( sp ) &&
-                           n->progression().magic->get_spell( sp ).get_level() >= player_character.progression().magic->get_spell( sp ).get_level() );
+                           n->progression().magic->get_spell( sp ).get_level( n->world() ) >=
+                           player_character.progression().magic->get_spell( sp ).get_level(
+                               player_character.world() ) );
         } );
         id_type = 3;
     }

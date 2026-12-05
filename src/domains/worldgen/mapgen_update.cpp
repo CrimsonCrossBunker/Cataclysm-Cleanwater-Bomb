@@ -13,7 +13,6 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "field_type.h"
-#include "game.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgen_functions.h"
@@ -434,13 +433,6 @@ ret_val<void> mapgen_patch::run( ccb::sim::WorldRuntime *const rt, const tripoin
     return result;
 }
 
-ret_val<void> mapgen_patch::run( const tripoint_abs_omt &position, mission *const active_mission,
-                                 const bool cancel_on_collision ) const
-{
-    // WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:555 (Shard A)
-    return run( g != nullptr ? &g->runtime() : nullptr, position, active_mission,
-                cancel_on_collision );
-}
 
 mapgen_update_func add_mapgen_update_func( const JsonObject &jo, bool &defer )
 {
@@ -487,16 +479,6 @@ ret_val<void> run_mapgen_update_func(
                mirror_horizontal, mirror_vertical, rotation );
 }
 
-// WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:556 (Shard A), src/domains/dialogue/dialogue_actions.cpp:311, tests/
-ret_val<void> run_mapgen_update_func(
-    const update_mapgen_id &update_mapgen_id, const tripoint_abs_omt &omt_pos,
-    const mapgen_arguments &args, mission *miss, bool cancel_on_collision, bool mirror_horizontal,
-    bool mirror_vertical, int rotation )
-{
-    return run_mapgen_update_func(
-               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, omt_pos, args, miss,
-               cancel_on_collision, mirror_horizontal, mirror_vertical, rotation );
-}
 
 ret_val<void> run_mapgen_update_func( const update_mapgen_id &update_mapgen_id, mapgendata &dat,
                                       const bool cancel_on_collision )
@@ -646,11 +628,3 @@ std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_up
     return get_changed_ids_from_update_in( rt, update_mapgen_id, mapgen_args, base_ter );
 }
 
-std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
-    const update_mapgen_id &update_mapgen_id,
-    const mapgen_arguments &mapgen_args, ter_id const &base_ter )
-{
-    // WAVE2-CROSS-SHARD: pending src/recipe.cpp:945,2180 (Shard B)
-    return get_changed_ids_from_update_in(
-               g != nullptr ? &g->runtime() : nullptr, update_mapgen_id, mapgen_args, base_ter );
-}

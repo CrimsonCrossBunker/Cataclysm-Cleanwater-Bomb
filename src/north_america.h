@@ -30,7 +30,7 @@ struct place {
 
 bool available();
 bool active( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD: pending src/domains/iuse/iuse_actor_deploy.cpp:583 (Shard B), legacy_frontends/, tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/overmap_ui.cpp, tests/north_america_test.cpp
 bool active();
 bool offer_starting_city( const ccb::sim::WorldRuntime *world );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
@@ -57,8 +57,6 @@ class scoped_regional_loot
 {
     public:
         explicit scoped_regional_loot( const ccb::sim::WorldRuntime *world, point_abs_ms position );
-        // WAVE2-CROSS-SHARD: pending src/domains/creatures/mon_pets_items.cpp:366, mon_turns_death.cpp:465 (Shard D), tests/
-        explicit scoped_regional_loot( point_abs_ms position );
         ~scoped_regional_loot();
         scoped_regional_loot( const scoped_regional_loot & ) = delete;
         scoped_regional_loot &operator=( const scoped_regional_loot & ) = delete;

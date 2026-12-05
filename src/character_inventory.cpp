@@ -91,7 +91,6 @@
 #include "type_id.h"
 #include "units.h"
 #include "value_ptr.h"
-#include "vehicle.h"
 #include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
@@ -608,8 +607,8 @@ void ccb::domains::character::toolmod_add( Character &char_self,  item_location 
         if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_inventory::toolmod_add",
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
-                               colorize( mod->tname(), ccb::domains::items::color_in_inventory( *(mod) ) ),
-                               colorize( tool->tname(), ccb::domains::items::color_in_inventory( *(tool) ) ) ) ) ) {
+                               colorize( mod->tname(), ccb::domains::items::color_in_inventory( *(mod), &char_self ) ),
+                               colorize( tool->tname(), ccb::domains::items::color_in_inventory( *(tool), &char_self ) ) ) ) ) {
             char_self.add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }

@@ -223,7 +223,7 @@ std::vector<sew_mod_entry> build_sew_mod_entries(
         } else {
             temp_item.unset_flag( obj.flag );
         }
-        ccb::domains::items::update_clothing_mod_val( temp_item );
+        ccb::domains::items::update_clothing_mod_val( temp_item, p );
 
         bool enab = false;
         std::string prompt;
@@ -297,7 +297,7 @@ int apply_sew_mod_roll( Character *p, item &mod, const skill_id &used_skill,
                               mod.tname() );
         p->consume_items( comps, 1, is_crafting_component );
         mod.set_flag( the_mod );
-        ccb::domains::items::update_clothing_mod_val( mod );
+        ccb::domains::items::update_clothing_mod_val( mod, p );
         p->calc_encumbrance();
         ccb::domains::character::calc_discomfort( *( p ) );
         return thread_needed;
@@ -305,7 +305,7 @@ int apply_sew_mod_roll( Character *p, item &mod, const skill_id &used_skill,
 
     p->add_msg_if_player( m_good, _( "You modify your %s!" ), mod.tname() );
     mod.set_flag( the_mod );
-    ccb::domains::items::update_clothing_mod_val( mod );
+    ccb::domains::items::update_clothing_mod_val( mod, p );
     p->consume_items( comps, 1, is_crafting_component );
     p->calc_encumbrance();
     ccb::domains::character::calc_discomfort( *( p ) );
@@ -408,7 +408,7 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         if( destroy_ans && !destroy_ans->cancelled && destroy_ans->confirmed ) {
             mod.unset_flag( the_mod );
         }
-        ccb::domains::items::update_clothing_mod_val( mod );
+        ccb::domains::items::update_clothing_mod_val( mod, p );
         return 0;
     }
 

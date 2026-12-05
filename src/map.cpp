@@ -14,16 +14,6 @@ bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const trip
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-tripoint_bub_ms drawsq_params::center() const
-{
-    if( view_center.raw() == tripoint::min ) {
-        avatar &player_character = g->runtime().u();
-        return player_character.pos_bub() + player_character.mind().view_offset;
-    } else {
-        return view_center;
-    }
-}
 
 
 const ter_str_id &drawsq_params::terrain_override() const

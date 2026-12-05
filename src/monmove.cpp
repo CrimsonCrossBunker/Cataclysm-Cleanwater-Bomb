@@ -87,7 +87,6 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 namespace
 {

@@ -79,7 +79,7 @@ TEST_CASE( "vehicle_collision_bleeding_handles_missing_driver",
         const effect &bleeding = entry.get();
         if( bleeding.get_id() == effect_bleed ) {
             has_bleeding = true;
-            CHECK( bleeding.get_source().resolve_creature() == ( with_driver ? &you : nullptr ) );
+            CHECK( bleeding.get_source().resolve_creature( you.world() ) == ( with_driver ? &you : nullptr ) );
         }
     }
     REQUIRE( has_bleeding );

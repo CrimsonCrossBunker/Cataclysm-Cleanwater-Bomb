@@ -143,7 +143,6 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_bile_irritant( "bile_irritant" );

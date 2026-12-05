@@ -14,7 +14,6 @@
 #include "output.h"
 #include "units.h"
 #include "domains/items/item_combat_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 size_t item_stack::size() const
@@ -164,9 +163,6 @@ std::list<item> item_stack::use_charges( const itype_id &type, int &quantity,
             const ccb::sim::WorldRuntime *const item_world = a->runtime_state().world;
             if( item_world != nullptr && item_world->active_map_context() != nullptr ) {
                 liquid_map = &item_world->current_map();
-            } else if( g != nullptr ) {
-                // WAVE2-CROSS-SHARD
-                liquid_map = &g->runtime().current_map();
             }
         }
         if( ( !a->made_of( phase_id::LIQUID ) ||

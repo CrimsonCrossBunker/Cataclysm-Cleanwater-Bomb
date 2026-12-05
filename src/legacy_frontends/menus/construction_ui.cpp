@@ -24,7 +24,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "color.h"
 #include "construction_category.h"
 #include "construction_group.h"
@@ -48,14 +47,12 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "item.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_content.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
@@ -65,7 +62,6 @@
 #include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "north_america_soil.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
@@ -86,7 +82,6 @@
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "visitable.h"
 #include "vpart_position.h"
 
@@ -278,7 +273,7 @@ construction_id construction_menu( const bool blueprint )
     // only display constructions the player can theoretically perform
     std::vector<construction_group_str_id> available;
     std::map<construction_category_id, std::vector<construction_group_str_id>> cat_available;
-    load_available_constructions( available, cat_available, filter_mode );
+    load_available_constructions( get_avatar(), available, cat_available, filter_mode );
 
     if( available.empty() ) {
         ccb::legacy_frontends::menus::notify_popup(
@@ -680,7 +675,7 @@ construction_id construction_menu( const bool blueprint )
             // cycle through filter modes: 0 -> 1 -> 2 -> 0
             filter_mode = ( filter_mode + 1 ) % 3;
             offset = 0;
-            load_available_constructions( available, cat_available, filter_mode );
+            load_available_constructions( player_character, available, cat_available, filter_mode );
             // force main UI to refresh so the notes update immediately
             g->invalidate_main_ui_adaptor();
         } else if( action == "CONFIRM" ) {
@@ -783,7 +778,7 @@ void place_construction( std::vector<construction_group_str_id> const &groups )
         return;
     }
     const tripoint_bub_ms &pnt = *pnt_;
-    finish_place_construction( pnt, valid, cons );
+    finish_place_construction( player_character, pnt, valid, cons );
 }
 
 namespace
@@ -793,7 +788,7 @@ namespace
     const construction &c, const catacurses::window &w, const point &p,
     const int width, const nc_color col )
 {
-    std::string text = c.get_time_string();
+    std::string text = c.get_time_string( get_player_character() );
     return fold_and_print( w, p, width, col, text );
 }
 

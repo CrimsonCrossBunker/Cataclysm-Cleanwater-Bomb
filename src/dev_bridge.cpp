@@ -39,7 +39,6 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_id.h"
 #include "coordinates.h"
 #include "core/arch_layer.h"

@@ -1922,12 +1922,12 @@ TEST_CASE( "spore_exposure_uses_each_players_body_with_the_same_native_random_se
     } );
     rng_set_engine_seed( 713 );
     for( int repeat = 0; repeat < 8; ++repeat ) {
-        fungal_effects().fungalize( host.pos_bub() );
+        fungal_effects().fungalize( here, host.pos_bub() );
     }
     const auto host_rng = rng_get_engine();
     rng_set_engine_seed( 713 );
     for( int repeat = 0; repeat < 8; ++repeat ) {
-        fungal_effects().fungalize( remote.pos_bub() );
+        fungal_effects().fungalize( here, remote.pos_bub() );
     }
     CHECK( rng_get_engine() == host_rng );
     int exposed_parts = 0;
@@ -2347,7 +2347,7 @@ TEST_CASE( "harvest_self_care_callbacks_cannot_erase_new_work_or_the_remaining_y
     worker.set_committed_goal( "eat_food" );
     const tripoint_bub_ms tree = origin + tripoint::east;
     here.ter_set( tree, ter_str_id( "t_tree_apple" ) );
-    worker.assign_activity( harvest_activity_actor( tree ) );
+    worker.assign_activity( harvest_activity_actor( here, tree ) );
     REQUIRE( worker.mind().activity.actor );
     class observer : public event_subscriber
     {
@@ -2694,7 +2694,7 @@ TEST_CASE( "maple_tapping_uses_owned_supplies_and_removes_only_installed_items",
     host.i_add( item( itype_id( "hammer" ) ) );
     item_location tap = remote.i_add( item( itype_id( "tree_spile" ) ) );
     item &bottle = ccb::domains::maps::add_item_unprocessed( here,  origin, item( itype_id( "bottle_plastic" ) ) );
-    item_location container( map_cursor( origin ), &bottle );
+    item_location container( map_cursor( here, origin ), &bottle );
     auto choice = capture_farming_command( remote, here, here.get_abs( tree ),
                                            farming_action::maple_tap );
     choice.tap = capture_item_source( remote, tap );
@@ -2722,7 +2722,7 @@ TEST_CASE( "maple_tapping_uses_owned_supplies_and_removes_only_installed_items",
     CHECK_FALSE( execute_farming_command( remote, choice ) );
 
     item &unrelated = ccb::domains::maps::add_item_unprocessed( here,  tree, item( itype_id( "rock" ) ) );
-    const item_location unrelated_location( map_cursor( tree ), &unrelated );
+    const item_location unrelated_location( map_cursor( here, tree ), &unrelated );
     auto remove = capture_farming_command( remote, here, here.get_abs( tree ),
                                            farming_action::maple_untap );
     remove.tap = capture_item_source( remote, installed.tap );

@@ -380,8 +380,8 @@ void training_activity_actor::train_spell( Character &who, spell_id trained_spel
         int expert_multiplier = 0;
         if( teacher_valid ) {
             const spell &temp_spell = teacher_valid->progression().magic->get_spell( sp_id );
-            expert_multiplier = knows ? temp_spell.get_level() -
-                                who.progression().magic->get_spell( sp_id ).get_level() : 1;
+            expert_multiplier = knows ? temp_spell.get_level( who.world() ) -
+                                who.progression().magic->get_spell( sp_id ).get_level( who.world() ) : 1;
         }
         const int xp = roll_remainder( who.world(),  studying.exp_modifier( who ) * expert_multiplier );
         studying.gain_exp( who, xp );

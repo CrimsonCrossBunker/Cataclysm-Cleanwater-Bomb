@@ -286,7 +286,7 @@ TEST_CASE( "lua_platform_persistent_task_monster_actor_reacquires_persistent_ide
 
     const tripoint_bub_ms monster_position( 5, 5, get_avatar().pos_bub().z() );
     const shared_ptr_fast<monster> actor_monster =
-        make_shared_fast<monster>( mon_zombie, monster_position );
+        make_shared_fast<monster>( get_map(), mon_zombie, monster_position );
     REQUIRE( get_creature_tracker().add( actor_monster ) );
     on_out_of_scope monster_cleanup( [&actor_monster]() {
         if( actor_monster &&
@@ -389,7 +389,7 @@ TEST_CASE( "lua_platform_persistent_task_participants_snapshot_and_dispatch_exac
 
     const tripoint_bub_ms monster_position( 5, 5, get_avatar().pos_bub().z() );
     const shared_ptr_fast<monster> actor_monster =
-        make_shared_fast<monster>( mon_zombie, monster_position );
+        make_shared_fast<monster>( get_map(), mon_zombie, monster_position );
     REQUIRE( get_creature_tracker().add( actor_monster ) );
     on_out_of_scope monster_cleanup( [&actor_monster]() {
         if( actor_monster &&

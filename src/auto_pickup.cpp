@@ -15,7 +15,6 @@
 
 #include "cata_path.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "craft_reservation.h"
 #include "color.h"
 #include "coordinates.h"
@@ -23,7 +22,6 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "init.h"
 #include "item.h"
 #include "item_factory.h"
@@ -277,10 +275,9 @@ static drop_locations select_items_on_map(
 }
 
 drop_locations auto_pickup::select_items(
-    const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
+    map &here, const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return select_items_on_map( g->runtime().current_map(), from, location );
+    return select_items_on_map( here, from, location );
 }
 
 void rule::test_pattern() const
@@ -506,11 +503,6 @@ bool player_settings::save_character( const ccb::sim::WorldRuntime *const world 
     return save( world, true );
 }
 
-bool player_settings::save_character() // WAVE2-CROSS-SHARD
-{
-    return save_character( g != nullptr ? &g->runtime() : nullptr );
-}
-
 bool player_settings::save_global()
 {
     return save( nullptr, false );
@@ -540,11 +532,6 @@ bool player_settings::save( const ccb::sim::WorldRuntime *const world, const boo
 void player_settings::load_character( const ccb::sim::WorldRuntime *const world )
 {
     load( world, true );
-}
-
-void player_settings::load_character() // WAVE2-CROSS-SHARD
-{
-    load_character( g != nullptr ? &g->runtime() : nullptr );
 }
 
 void player_settings::load_global()

@@ -284,31 +284,22 @@ void client_start_mending( ccb::sim::WorldRuntime &rt, const item_location &targ
 bool client_start_selected_repair( ccb::sim::WorldRuntime &rt, const item_location &tool,
                                    const std::string &method,
                                    const item_repair::repair_target &target );
-bool client_start_selected_repair( const item_location &tool, const std::string &method,
-                                   const item_repair::repair_target &target );
 void client_start_item_move( ccb::sim::WorldRuntime &rt, const item_move_selection &selection );
-void client_start_item_move( const item_move_selection &selection );
 void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target );
 void client_start_smash( const tripoint_bub_ms &target );
 void client_start_owned_wear( ccb::sim::WorldRuntime &rt,
                               const std::vector<equipment_intent> &selection );
 bool client_start_read( ccb::sim::WorldRuntime &rt, const item_location &book,
                         const item_location &ereader, bool continuous = false, int learner_id = -1 );
-bool client_start_read( const item_location &book, const item_location &ereader,
-                        bool continuous = false, int learner_id = -1 );
 void client_start_reload( ccb::sim::WorldRuntime &rt, const item_location &selected,
                           const item_location &target, const item_location &ammo, int quantity,
                           int pocket, bool allow_theft, bool allow_hammer );
 void client_start_unload( ccb::sim::WorldRuntime &rt, const unload_intent &intent );
 void client_start_insert( ccb::sim::WorldRuntime &rt, const insert_selection &selection );
-void client_start_insert( const insert_selection &selection );
 void client_start_consume( ccb::sim::WorldRuntime &rt, const item_location &source,
                            bool allow_consequences, bool allow_theft, bool reprompt = false );
-void client_start_consume( const item_location &source, bool allow_consequences, bool allow_theft,
-                           bool reprompt = false );
 void client_start_consume_ground( ccb::sim::WorldRuntime &rt, const ground_food_target &target,
                                   bool allow_consequences );
-void client_start_consume_ground( const ground_food_target &target, bool allow_consequences );
 // Returns true when the client request was handled. Unsupported native methods
 // remain on their existing path until their additional choices are migrated.
 bool client_activate_item( ccb::sim::WorldRuntime &rt, const item_location &source,
@@ -358,7 +349,6 @@ bool client_start_butchery( ccb::sim::WorldRuntime &rt,
 bool client_start_butchery( const std::vector<butchery_selection> &selected );
 bool client_start_disassembly( ccb::sim::WorldRuntime &rt,
                                const std::vector<disassembly_selection> &selected, bool recursive );
-bool client_start_disassembly( const std::vector<disassembly_selection> &selected, bool recursive );
 bool client_submit_zone_edits( ccb::sim::WorldRuntime &rt, const zone_edit_batch &batch );
 bool client_submit_zone_edits( const zone_edit_batch &batch );
 void client_query_vehicle_control( ccb::sim::WorldRuntime &rt );
@@ -368,22 +358,16 @@ bool client_examine_pry( ccb::sim::WorldRuntime &rt, const item_location &tool,
 void client_start_firstaid( ccb::sim::WorldRuntime &rt, const item_location &source,
                             Character &patient, const bodypart_str_id &part, bool allow_theft,
                             bool reprompt = false );
-void client_start_firstaid( const item_location &source, Character &patient,
-                            const bodypart_str_id &part, bool allow_theft, bool reprompt = false );
 void client_start_craft( ccb::sim::WorldRuntime &rt, const craft_command &command );
-void client_start_craft( const craft_command &command );
 void client_start_construction( ccb::sim::WorldRuntime &rt,
                                 const construction_selection &selected );
-void client_start_construction( const construction_selection &selected );
 bool client_start_blueprint_construction( ccb::sim::WorldRuntime &rt,
         const construction_str_id &id, const tripoint_abs_ms &position );
 bool client_start_blueprint_construction( const construction_str_id &id,
         const tripoint_abs_ms &position );
 bool client_change_construction( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &position,
                                  int64_t uid, bool remove );
-bool client_change_construction( const tripoint_abs_ms &position, int64_t uid, bool remove );
 void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &source );
-void client_resume_craft( const item_location &source );
 std::optional<bool> client_start_dialogue( ccb::sim::WorldRuntime &rt, const talker &target,
         bool radio_contact = false, bool is_computer = false, bool is_not_conversation = false,
         const std::string &remote_name = {} );
@@ -398,9 +382,7 @@ bool client_dialogue_special_action( ccb::sim::WorldRuntime &rt, uint64_t sessio
 bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revision,
                                      const std::string &action );
 void client_step_inventory_activity( ccb::sim::WorldRuntime &rt );
-void client_step_inventory_activity();
 void client_cancel_inventory_activity( ccb::sim::WorldRuntime &rt );
-void client_cancel_inventory_activity();
 void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt );
 void client_update_inventory_activity_view();
 } // namespace cata_mp

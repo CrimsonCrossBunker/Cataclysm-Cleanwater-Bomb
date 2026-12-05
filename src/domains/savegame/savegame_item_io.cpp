@@ -531,9 +531,11 @@ void item::deserialize( const JsonObject &data, item_load_context context )
         put_in( item( itype_ksg_aux_shotgun, ccb::domains::items::birthday( *this ) ), pocket_type::MOD );
         item *second_tube = ccb::domains::items::gunmod_find( *this,  itype_ksg_aux_shotgun );
         if( second_tube && ammo_remaining() > 0 &&
-            ammo_remaining() > ccb::domains::items::ammo_capacity( *this,  ccb::domains::items::first_ammo( *this ).ammo_type() ) ) {
+            ammo_remaining() > ccb::domains::items::ammo_capacity( *this,
+                    ccb::domains::items::first_ammo( *this ).ammo_type(), false, runtime_state_.world ) ) {
             // Preserve rounds loaded into the former 14-round combined magazine.
-            const int excess = ammo_remaining() - ccb::domains::items::ammo_capacity( *this,  ccb::domains::items::first_ammo( *this ).ammo_type() );
+            const int excess = ammo_remaining() - ccb::domains::items::ammo_capacity( *this,
+                               ccb::domains::items::first_ammo( *this ).ammo_type(), false, runtime_state_.world );
             const int transfer = std::min( excess, ccb::domains::items::remaining_ammo_capacity( *(second_tube) ) );
             item rounds = ccb::domains::items::first_ammo( *this );
             rounds.charges = transfer;

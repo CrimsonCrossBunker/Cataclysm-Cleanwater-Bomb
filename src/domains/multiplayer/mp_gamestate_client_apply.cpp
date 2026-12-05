@@ -31,7 +31,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -651,7 +650,7 @@ void apply_world_and_turn_state( ccb::sim::WorldRuntime &rt, JsonObject &jo, ava
             JsonObject so = sv.get_object();
             so.allow_omitted_members();
             if( so.has_string( "id" ) && so.has_string( "v" ) && so.has_int( "vol" ) ) {
-                sfx::play_variant_sound( so.get_string( "id" ), so.get_string( "v" ),
+                sfx::play_variant_sound( &rt, so.get_string( "id" ), so.get_string( "v" ),
                                          so.get_int( "vol" ) );
             }
         }
@@ -734,12 +733,6 @@ bool client_apply_message( ccb::sim::WorldRuntime &rt, const std::string &msg )
     }
     apply_state_packet( rt, msg, you );
     return true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_apply_message( const std::string &msg )
-{
-    return g != nullptr && client_apply_message( g->runtime(), msg );
 }
 } // namespace cata_mp
 

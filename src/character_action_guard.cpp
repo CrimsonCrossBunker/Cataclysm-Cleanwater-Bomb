@@ -1,6 +1,5 @@
 #include "character_action_guard.h"
 
-#include "character.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "npc.h"

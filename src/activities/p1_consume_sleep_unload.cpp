@@ -443,7 +443,8 @@ void unload_activity_actor::unload( Character &who, item_location &target,
     item &it = *target.get_item();
     bool actually_unloaded = false;
     const bool can_hold_legacy_plutonium = ( it.is_tool() || it.is_gun() || it.is_magazine() ) &&
-                                           ccb::domains::items::ammo_capacity( it,  ammo_plutonium ) > 0;
+                                           ccb::domains::items::ammo_capacity( it, ammo_plutonium, false,
+                                                   who.world() ) > 0;
 
     if( it.is_container() ) {
         contents_change_handler handler;

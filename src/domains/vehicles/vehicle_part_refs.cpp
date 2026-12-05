@@ -110,6 +110,7 @@
 #include "weather_type.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/world/world_runtime.h"
+#include "worldfactory.h"
 
 
 item_location vehicle::part_base( int p )
@@ -355,7 +356,10 @@ std::vector<std::string> optional_vpart_position::extended_description() const
                                            nullptr, "SHOW_OVERMAP_MOD_SOURCE" ) &&
         v.type.is_valid() &&
         !v.type->src.empty() ) {
-        ret.emplace_back( get_origin( v.type->src ) );
+        const mod_manager *const mman =
+            ( v.world() != nullptr && v.world()->worlds() != nullptr ) ?
+            &v.world()->worlds()->get_mod_manager() : nullptr;
+        ret.emplace_back( get_origin( v.type->src, mman ) );
         ret.emplace_back( "--" );
     }
 

@@ -107,7 +107,6 @@ struct construction {
         // NPC assistance adjusted
         int adjusted_time( const Character &builder ) const;
         std::vector<std::string> get_folded_time_string( int width, const Character &builder ) const;
-        std::string get_time_string() const;
         std::string get_time_string( const Character &builder ) const;
         // Result of construction scaling option
         float time_scale( const ccb::sim::WorldRuntime *world ) const;

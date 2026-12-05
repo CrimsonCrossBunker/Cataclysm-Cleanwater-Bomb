@@ -704,9 +704,10 @@ bool ccb::domains::items::spill_contents( item &item_self,  Character &c )
     ccb::sim::WorldRuntime *const wr = c.world();
     if( wr == nullptr || wr->primary_avatar() == nullptr || &c != &wr->u() ) {
         if( wr != nullptr && wr->active_map_context() != nullptr ) {
-            return ccb::domains::items::spill_contents( item_self, &wr->current_map(), c.pos_bub() );
+            map &here = wr->current_map();
+            return ccb::domains::items::spill_contents( item_self, &here, c.pos_bub( here ) );
         }
-        return ccb::domains::items::spill_contents( item_self,  c.pos_bub() );
+        return false;
     }
 
     item_self.get_contents().handle_liquid_or_spill( c, /*avoid=*/(&item_self) );
@@ -721,7 +722,20 @@ bool ccb::domains::items::spill_contents( item &item_self,  const tripoint_bub_m
         ccb::domains::items::is_container_empty( item_self ) ) {
         return true;
     }
-    return item_self.get_contents().spill_contents( pos );
+    map *here = nullptr;
+    if( item_self.runtime_state().world != nullptr &&
+        item_self.runtime_state().world->active_map_context() != nullptr ) {
+        here = &item_self.runtime_state().world->current_map();
+    } else {
+        for( const item *contained : item_self.all_items_top() ) {
+            if( contained != nullptr && contained->runtime_state().world != nullptr &&
+                contained->runtime_state().world->active_map_context() != nullptr ) {
+                here = &contained->runtime_state().world->current_map();
+                break;
+            }
+        }
+    }
+    return item_self.get_contents().spill_contents( here, pos );
 }
 
 bool ccb::domains::items::spill_contents( item &item_self,  map *here, const tripoint_bub_ms &pos )

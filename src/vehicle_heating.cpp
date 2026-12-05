@@ -307,7 +307,8 @@ class vehicle_heating_activity_actor : public activity_actor
                 }
                 const auto generation = who.mind().activity.identity_generation();
                 const item liquid = *preview;
-                const auto choice = query_liquid_destination( liquid, nullptr, liquid.uid().get_value(), true );
+                const auto choice = query_liquid_destination( who, liquid, nullptr,
+                                    liquid.uid().get_value(), true );
                 if( !lifetime || who.mind().activity.identity_generation() != generation ) {
                     break;
                 }

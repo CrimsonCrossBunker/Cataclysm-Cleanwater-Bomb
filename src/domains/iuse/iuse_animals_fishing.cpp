@@ -444,7 +444,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
         }
 
         if( fishes == 0 ) {
-            ccb::domains::items::ammo_consume( *( it ), it->ammo_remaining( ), pos, nullptr );
+            ccb::domains::items::ammo_consume( *it, it->ammo_remaining(), here, pos, nullptr );
             player.practice( skill_survival, ccb::sim::random::range( world,
                              5, 15 ) );
 
@@ -492,7 +492,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
                 }
             }
         }
-        ccb::domains::items::ammo_consume( *(it),  bait_consumed, pos, nullptr );
+        ccb::domains::items::ammo_consume( *it, bait_consumed, here, pos, nullptr );
     }
     return 0;
 }

@@ -12,7 +12,6 @@
 
 #include "basecamp.h"
 #include "catacharset.h"
-#include "character.h"
 #include "color.h"
 #include "cursesdef.h"
 #include "domains/camp/camp_internal.h"

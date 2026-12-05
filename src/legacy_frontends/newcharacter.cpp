@@ -1083,7 +1083,8 @@ void draw_profession_header( const avatar &u )
     const profession &selected_profession = sorted_profs[selected_profession_index].obj();
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        draw_colored_text_wrap( get_origin( selected_profession.src ), COL_NOTE_MINOR );
+        const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() : nullptr;
+        draw_colored_text_wrap( get_origin( selected_profession.src, mman ), COL_NOTE_MINOR );
         draw_spacer();
     }
     draw_colored_text_wrap( _( "Profession story:" ), COL_HEADER );
@@ -1471,7 +1472,8 @@ void draw_scenario_details( const avatar &u )
     std::string assembled;
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        draw_colored_text_wrap( get_origin( current_scenario->src ), COL_NOTE_MINOR );
+        const mod_manager *const mman = world_generator != nullptr ? &world_generator->get_mod_manager() : nullptr;
+        draw_colored_text_wrap( get_origin( current_scenario->src, mman ), COL_NOTE_MINOR );
         draw_spacer();
     }
 
@@ -4228,7 +4230,7 @@ void ma_details_ui_impl::init_data()
                 for( const auto &buff : buffs ) {
                     buffs_total++;
                     std::vector<std::string> buff_lines =
-                        string_split( replace_colors( buff->get_description( passive ) ), '\n' );
+                        string_split( replace_colors( buff->get_description( nullptr, passive ) ), '\n' );
                     buffs_text[title].insert( buffs_text[title].end(), buff_lines.begin(), buff_lines.end() );
                 }
             }

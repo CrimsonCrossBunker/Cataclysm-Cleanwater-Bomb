@@ -11,7 +11,6 @@
 
 #include "calendar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "color.h"
 #include "faction.h"
 #include "localized_comparator.h"

@@ -81,11 +81,6 @@ Creature *field_entry::get_causer( const ccb::sim::WorldRuntime *world ) const
     return causer.resolve_creature( world );
 }
 
-Creature *field_entry::get_causer() const
-{
-    return causer.resolve_creature();
-}
-
 void field_entry::set_causer( effect_source source )
 {
     causer = source;

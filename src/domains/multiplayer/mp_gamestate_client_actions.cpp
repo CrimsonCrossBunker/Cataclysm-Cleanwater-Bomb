@@ -30,7 +30,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -103,12 +102,6 @@ character_id get_host_npc_character_id( const world_session &session )
     return session.client_host_actor.id();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-character_id get_host_npc_character_id()
-{
-    return g != nullptr ? get_host_npc_character_id( g->multiplayer_session() ) : character_id();
-}
-
 std::vector<player_light> player_lights( const ccb::sim::WorldRuntime &rt )
 {
     std::vector<player_light> result;
@@ -136,12 +129,6 @@ bool client_uses_firearm_intents( const ccb::sim::WorldRuntime &rt, const item &
            supports_firearm_intents( weapon );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_uses_firearm_intents( const item &weapon )
-{
-    return g != nullptr && client_uses_firearm_intents( g->runtime(), weapon );
-}
-
 void client_start_firearm_activity( ccb::sim::WorldRuntime &rt, unsigned int bionic_uid )
 {
     const item_location weapon = client_firearm_weapon( rt );
@@ -159,28 +146,12 @@ void client_start_firearm_activity( ccb::sim::WorldRuntime &rt, unsigned int bio
     }
 }
 
-// WAVE2-CROSS-SHARD
-void client_start_firearm_activity( unsigned int bionic_uid )
-{
-    if( g != nullptr ) {
-        client_start_firearm_activity( g->runtime(), bionic_uid );
-    }
-}
-
 void client_finish_firearm_activity( ccb::sim::WorldRuntime &rt )
 {
     world_session &session = *rt.multiplayer_session();
     const int64_t next_request = session.client_firearm.next_request;
     session.client_firearm = {};
     session.client_firearm.next_request = next_request;
-}
-
-// WAVE2-CROSS-SHARD
-void client_finish_firearm_activity()
-{
-    if( g != nullptr ) {
-        client_finish_firearm_activity( g->runtime() );
-    }
 }
 
 void client_apply_firearm_preview( ccb::sim::WorldRuntime &rt, aim_activity_actor &aim )
@@ -193,24 +164,9 @@ void client_apply_firearm_preview( ccb::sim::WorldRuntime &rt, aim_activity_acto
     }
 }
 
-// WAVE2-CROSS-SHARD
-void client_apply_firearm_preview( aim_activity_actor &aim )
-{
-    if( g != nullptr ) {
-        client_apply_firearm_preview( g->runtime(), aim );
-    }
-}
-
 firearm_view_phase client_firearm_phase( const world_session &session )
 {
     return session.client_firearm.phase;
-}
-
-// WAVE2-CROSS-SHARD
-firearm_view_phase client_firearm_phase()
-{
-    return g != nullptr ? client_firearm_phase( g->multiplayer_session() ) :
-           firearm_view_phase::inactive;
 }
 
 void client_finish_ready_firearm_activity( ccb::sim::WorldRuntime &rt )
@@ -252,26 +208,10 @@ void client_finish_ready_firearm_activity( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_finish_ready_firearm_activity()
-{
-    if( g != nullptr ) {
-        client_finish_ready_firearm_activity( g->runtime() );
-    }
-}
-
 void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
                              const std::string &action )
 {
     client_request_firearm( rt, target, action, item_location() );
-}
-
-// WAVE2-CROSS-SHARD
-void client_request_firearm( const tripoint_bub_ms &target, const std::string &action )
-{
-    if( g != nullptr ) {
-        client_request_firearm( g->runtime(), target, action );
-    }
 }
 
 void client_cancel_firearm_activity( ccb::sim::WorldRuntime &rt, bool unload_ras )
@@ -295,14 +235,6 @@ void client_cancel_firearm_activity( ccb::sim::WorldRuntime &rt, bool unload_ras
     client_send( session, encoded.str() );
     rt.u().set_moves( 0 );
     client_mark_action_sent( session );
-}
-
-// WAVE2-CROSS-SHARD
-void client_cancel_firearm_activity( bool unload_ras )
-{
-    if( g != nullptr ) {
-        client_cancel_firearm_activity( g->runtime(), unload_ras );
-    }
 }
 
 void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
@@ -349,15 +281,6 @@ void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &
     client_send( session, encoded.str() );
     who.set_moves( 0 );
     client_mark_action_sent( session );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_request_firearm( const tripoint_bub_ms &target, const std::string &action,
-                             const item_location &ammo, int burst_rounds )
-{
-    if( g != nullptr ) {
-        client_request_firearm( g->runtime(), target, action, ammo, burst_rounds );
-    }
 }
 
 void client_close_peek( ccb::sim::WorldRuntime &rt, int64_t request )
@@ -448,14 +371,6 @@ void client_request_throw( ccb::sim::WorldRuntime &rt, const throw_intent &inten
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_request_throw( const throw_intent &intent )
-{
-    if( g != nullptr ) {
-        client_request_throw( g->runtime(), intent );
-    }
-}
-
 void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
                            melee_action action, const matec_id &technique )
 {
@@ -522,15 +437,6 @@ void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &ta
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_request_melee( const tripoint_bub_ms &target, melee_action action,
-                           const matec_id &technique )
-{
-    if( g != nullptr ) {
-        client_request_melee( g->runtime(), target, action, technique );
-    }
-}
-
 void client_request_pickup( ccb::sim::WorldRuntime &rt, const Pickup::selection &selection )
 {
     world_session &session = *rt.multiplayer_session();
@@ -552,14 +458,6 @@ void client_request_pickup( ccb::sim::WorldRuntime &rt, const Pickup::selection 
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_request_pickup( const Pickup::selection &selection )
-{
-    if( g != nullptr ) {
-        client_request_pickup( g->runtime(), selection );
-    }
-}
-
 void client_mark_action_sent( world_session &session )
 {
     mp_log( "[cdda-mp] CLI-ACK-SET: ack guard SET, was=" + std::to_string(
@@ -569,23 +467,9 @@ void client_mark_action_sent( world_session &session )
     session.client_turn.ack_set_time = std::chrono::steady_clock::now();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_mark_action_sent()
-{
-    if( g != nullptr ) {
-        client_mark_action_sent( g->multiplayer_session() );
-    }
-}
-
 bool is_client_waiting_for_ack( const world_session &session )
 {
     return session.client_turn.client_waiting_for_ack;
-}
-
-// WAVE2-CROSS-SHARD
-bool is_client_waiting_for_ack()
-{
-    return g != nullptr && is_client_waiting_for_ack( g->multiplayer_session() );
 }
 
 void mp_client_post_action( ccb::sim::WorldRuntime &rt, int pre_moves )
@@ -606,14 +490,6 @@ void mp_client_post_action( ccb::sim::WorldRuntime &rt, int pre_moves )
     client_mark_action_sent( session );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_client_post_action( int pre_moves )
-{
-    if( g != nullptr ) {
-        mp_client_post_action( g->runtime(), pre_moves );
-    }
-}
-
 int ms_since_last_grant( const world_session &session )
 {
     using namespace std::chrono;
@@ -631,12 +507,6 @@ bool client_render_can_throttle( const ccb::sim::WorldRuntime &rt )
 bool client_ctrl_veh( const world_session &session )
 {
     return session.client_turn.client_ctrl_veh;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_ctrl_veh()
-{
-    return g != nullptr && client_ctrl_veh( g->multiplayer_session() );
 }
 
 void set_client_ctrl_veh( world_session &session, bool b )
@@ -676,14 +546,6 @@ void client_dispatch_wait_for_activity( ccb::sim::WorldRuntime &rt,
     mp_log( "[cdda-mp] dispatch_wait: SEND wait for act=" + ( id ? id.str() : "idle" ) );
     client_send( session, client_enrich_action( rt, R"({"type":"action","action":"wait"})" ) );
     client_mark_action_sent( session );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_dispatch_wait_for_activity( const activity_id &pre_id, bool force_idle )
-{
-    if( g != nullptr ) {
-        client_dispatch_wait_for_activity( g->runtime(), pre_id, force_idle );
-    }
 }
 
 // Signal-only lifecycle markers.  Bypass enrich (no stat blob needed) and do

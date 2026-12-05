@@ -486,7 +486,7 @@ std::optional<vehicle_control_selection> query_vehicle_water( Character &who, ma
     choice.tank = target.part( tank ).get_base().uid().get_value();
     choice.liquid = liquid.uid().get_value();
     if( choice.operation == "fill" ) {
-        choice.destination = query_liquid_destination( liquid, &target.part( tank ).get_base(),
+        choice.destination = query_liquid_destination( who, liquid, &target.part( tank ).get_base(),
                              choice.liquid );
         if( choice.destination->kind == LD_NULL ) {
             return std::nullopt;

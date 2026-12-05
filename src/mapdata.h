@@ -132,8 +132,6 @@ struct map_common_deconstruct_info {
         // todo: move it to map_data_common_t
         std::string potential_deconstruct_items( const map_data_common_t &ter_furn,
                 const Character *who ) const;
-        // WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_{checks,selection}.cpp (Shard B)
-        std::string potential_deconstruct_items( const map_data_common_t &ter_furn ) const;
 };
 struct map_ter_deconstruct_info : map_common_deconstruct_info {
     ter_str_id ter_set = ter_str_id::NULL_ID();
@@ -600,8 +598,6 @@ struct map_data_common_t {
         std::array<int, NUM_SEASONS> symbol_;
 
         bool can_examine( const map &here, const tripoint_bub_ms &examp ) const;
-        // WAVE2-CROSS-SHARD: pending src/action.cpp:701,707 (Shard D), tests/iexamine_test.cpp
-        bool can_examine( const tripoint_bub_ms &examp ) const;
         // checks if it has corresponding examine_func
         bool has_examine( iexamine_examine_function func ) const;
         // checks if it has corresponding examine_actor
@@ -717,8 +713,6 @@ struct map_data_common_t {
 
         virtual std::vector<std::string> extended_description( const time_point &now,
                 const Character *who ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        virtual std::vector<std::string> extended_description( const time_point &now ) const;
 
         bool was_loaded = false;
         virtual bool is_smashable() const {
@@ -799,8 +793,6 @@ struct ter_t : map_data_common_t {
 
     std::vector<std::string> extended_description( const time_point &now,
             const Character *who ) const override;
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    std::vector<std::string> extended_description( const time_point &now ) const override;
     bool is_smashable() const override;
 
     void load( const JsonObject &jo, const std::string &src ) override;
@@ -865,8 +857,6 @@ struct furn_t : map_data_common_t {
 
     std::vector<std::string> extended_description( const time_point &now,
             const Character *who ) const override;
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    std::vector<std::string> extended_description( const time_point &now ) const override;
     bool is_smashable() const override;
 
     void load( const JsonObject &jo, const std::string &src ) override;

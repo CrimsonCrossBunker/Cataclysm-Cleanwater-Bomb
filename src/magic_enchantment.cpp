@@ -34,7 +34,6 @@
 #include "sim/stats/modifier_stack.h"
 #include "talker.h"
 #include "units.h"
-#include "vehicle.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "game.h"

@@ -26,7 +26,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -36,7 +35,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "handle_liquid.h"
 #include "harvest.h"
@@ -1595,13 +1593,6 @@ static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
 }
 
 // Butchery sub-menu and time calculation
-std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterator> &corpses,
-        int index )
-{
-    // WAVE2-CROSS-SHARD
-    return butcher_submenu( g->runtime().u(), corpses, index );
-}
-
 std::optional<butcher_type> butcher_submenu( avatar &player_character,
         const std::vector<map_stack::iterator> &corpses, int index )
 {

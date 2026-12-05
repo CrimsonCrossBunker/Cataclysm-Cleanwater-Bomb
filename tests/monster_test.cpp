@@ -167,7 +167,7 @@ TEST_CASE( "creature_tracker_find_monster_by_uid", "[monster][creature_tracker]"
     tracker.remove( *live_monster );
     CHECK( tracker.find_by_uid( live_uid ) == nullptr );
 
-    const auto dead_monster = make_shared_fast<monster>( mon_test_zombie,
+    const auto dead_monster = make_shared_fast<monster>( get_map(), mon_test_zombie,
         tripoint_bub_ms( 1, 0, 0 ) );
     REQUIRE( tracker.add( dead_monster ) );
     REQUIRE( dead_monster->uid().is_valid() );
@@ -1835,6 +1835,7 @@ TEST_CASE( "dormant_zombie_places_corpse_and_trap", "[monster][map]" )
     // Arbitrary point away from the player.
     tripoint_bub_ms spawn_point{ 6, 6, 0 };
     monster dormant_monster( pseudo_dormant_mon_zombie_fat );
+    dormant_monster.bind_world( here.world() );
     REQUIRE( dormant_monster.can_move_to( spawn_point ) );
     monster *const placed_monster = g->place_critter_at( make_shared_fast<monster>( dormant_monster ),
         spawn_point );

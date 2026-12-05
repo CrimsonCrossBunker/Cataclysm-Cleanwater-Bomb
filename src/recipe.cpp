@@ -21,7 +21,6 @@
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "cata_variant.h"
-#include "character.h"
 #include "color.h"
 #include "debug.h"
 #include "enum_traits.h"
@@ -1298,7 +1297,9 @@ std::vector<item> recipe::create_result( bool set_components, bool is_food,
     // If the recipe has a `FULL_MAGAZINE` flag, fill it with ammo
     if( newit.is_magazine() && has_flag( flag_FULL_MAGAZINE ) ) {
         if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( newit.ammo_default() ) ) {
-            newit.ammo_set( newit.ammo_default(), ccb::domains::items::ammo_capacity( newit,  *at ) );
+            newit.ammo_set( newit.ammo_default(),
+                            ccb::domains::items::ammo_capacity( newit, *at, false,
+                                    newit.runtime_state().world ) );
         }
     }
 
@@ -2030,7 +2031,9 @@ std::function<bool( const item & )> recipe::get_component_filter(
             if( component.ammo_remaining( ) == 0 ) {
                 return false;
             }
-            return component.ammo_remaining() >= ccb::domains::items::ammo_capacity( component,  ccb::domains::items::ammo_data( component )->ammo->type );
+            return component.ammo_remaining() >= ccb::domains::items::ammo_capacity( component,
+                    ccb::domains::items::ammo_data( component )->ammo->type, false,
+                    component.runtime_state().world );
         };
     }
 

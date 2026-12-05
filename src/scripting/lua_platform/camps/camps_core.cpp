@@ -322,7 +322,7 @@ static sol::table create_camp( sol::this_state lua,
     // it to the overmap.  No caller-visible camp identity exists until the
     // final add, so an exception or failed postcondition leaves no partial
     // Platform camp record behind.
-    basecamp candidate( name, position );
+    basecamp candidate( name, position, runtime.world_runtime() );
     candidate.set_owner( owner );
     candidate.define_camp( position, create_options.type, false );
     const std::uint64_t candidate_id = candidate.platform_id();

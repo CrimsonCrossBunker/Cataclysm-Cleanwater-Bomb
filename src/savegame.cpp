@@ -32,7 +32,6 @@
 #include "json.h"
 #include "json_loader.h"
 #include "kill_tracker.h"
-#include "map.h"
 #include "mapgen_post_process.h"
 #include "messages.h"
 #include "mission.h"
@@ -2073,8 +2072,7 @@ static void unserialize_timed_events( timed_event_manager &events_mgr, const Jso
 
 void timed_event_manager::unserialize_all( const JsonArray &ja )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    unserialize_timed_events( *g->runtime().timed_events(), ja );
+    unserialize_timed_events( *this, ja );
 }
 
 void game::serialize_master( std::ostream &fout )
@@ -2238,10 +2236,9 @@ static void serialize_timed_events( const timed_event_manager &events_mgr, JsonO
     jsout.end_array();
 }
 
-void timed_event_manager::serialize_all( JsonOut &jsout )
+void timed_event_manager::serialize_all( JsonOut &jsout ) const
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    serialize_timed_events( *g->runtime().timed_events(), jsout );
+    serialize_timed_events( *this, jsout );
 }
 
 void faction_manager::deserialize( const JsonValue &jv )
@@ -2388,9 +2385,7 @@ void npc::import_and_clean( const cata_path &path )
 void npc::import_and_clean( const JsonObject &data )
 {
     ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
-                                       ( data.world() != nullptr ? const_cast<ccb::sim::WorldRuntime *>( data.world() ) :
-                                         // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                                         ( g != nullptr ? &g->runtime() : nullptr ) );
+                                       ( data.world() != nullptr ? const_cast<ccb::sim::WorldRuntime *>( data.world() ) : nullptr );
     if( world() == nullptr && wr != nullptr ) {
         bind_world( wr );
     }

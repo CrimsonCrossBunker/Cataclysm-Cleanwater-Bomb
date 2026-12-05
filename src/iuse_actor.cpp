@@ -345,7 +345,7 @@ void learn_spell_actor::info_for_character( const item &, std::vector<iteminfo> 
         if( who != nullptr && !who->has_trait( trait_ILLITERATE ) ) {
             if( who->progression().magic->knows_spell( sp_id ) ) {
                 const spell sp = who->progression().magic->get_spell( sp_id );
-                spell_text += ": " + string_format( _( "Level %u" ), sp.get_level() );
+                spell_text += ": " + string_format( _( "Level %u" ), sp.get_level( who->world() ) );
                 if( sp.is_max_level( *who ) ) {
                     spell_text = string_format( _( "<color_light_green>%1$s (Max)</color>" ), spell_text );
                 } else {
@@ -394,9 +394,9 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         opt.label = sp_id.obj().name.translated();
         if( p->progression().magic->knows_spell( sp_id ) ) {
             const spell sp = p->progression().magic->get_spell( sp_id );
-            opt.ctxt = string_format( _( "Level %u" ), sp.get_level() );
+            opt.ctxt = string_format( _( "Level %u" ), sp.get_level( p->world() ) );
             if( sp.is_max_level( *p ) || ( sp.max_book_level().has_value() &&
-                                           sp.get_level() >= sp.max_book_level() ) ) {
+                                           sp.get_level( p->world() ) >= sp.max_book_level() ) ) {
                 opt.ctxt += _( " (Max)" );
                 opt.enabled = false;
             } else {
@@ -447,7 +447,7 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         }
         if( ui_index == 5 ) {
             p->assign_activity( study_spell_activity_actor( selected_spell,
-                    p->progression().magic->get_spell( selected_spell ).get_level() + 1 ) );
+                    p->progression().magic->get_spell( selected_spell ).get_level( p->world() ) + 1 ) );
             return 0;
         }
         time_duration study_time = ui_times[ui_index];

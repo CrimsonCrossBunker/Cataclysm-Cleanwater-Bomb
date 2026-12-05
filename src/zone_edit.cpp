@@ -616,12 +616,14 @@ std::vector<zone_data> collect_redraw_zones( const std::vector<zone_data> &zones
 
 bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone_edit_batch &batch )
 {
-    if( cata_mp::is_client_mode() || who.is_dead_state() || who.mind().activity ||
+    ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : manager.world();
+    if( ( wr != nullptr && wr->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ||
+        who.is_dead_state() || who.mind().activity ||
         batch.changes.size() > maximum_zone_edits || batch.order.size() > maximum_zone_edits ||
         batch.expected_order.size() > maximum_zone_edits ) {
         return false;
     }
-    ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : manager.world();
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return false;
     }

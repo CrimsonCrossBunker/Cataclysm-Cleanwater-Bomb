@@ -12,7 +12,6 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "game.h"
 #include "rng.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
@@ -163,14 +162,13 @@ npc::npc()
     }
 }
 
-standard_npc::standard_npc( const std::string &name, const tripoint_bub_ms &pos,
+standard_npc::standard_npc( ccb::sim::WorldRuntime *const rt,
+                            const std::string &name, const tripoint_bub_ms &pos,
                             const std::vector<itype_id> &clothing,
                             int sk_lvl, int s_str, int s_dex, int s_int, int s_per )
 {
-    // WAVE2-CROSS-SHARD: pending mattack_actors.cpp:1610, faction_camp_overmap_missions.cpp:122,176 (+ detached tests)
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                        ( g != nullptr ? &g->runtime() : nullptr );
     cata_assert( rt != nullptr && rt->active_map_context() != nullptr );
+    bind_world( rt );
     map &here = rt->current_map();
 
     this->identity().name = name;

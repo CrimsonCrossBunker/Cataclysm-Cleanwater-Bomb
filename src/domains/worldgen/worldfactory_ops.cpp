@@ -272,10 +272,13 @@ WORLD *worldfactory::make_new_world( bool show_prompt, const std::string &world_
         std::optional<mod_id> conflict = mod_manager::find_mod_conflict( *mman, checked_mod,
                                          retworld->active_mod_order );
         if( conflict ) {
+            const MOD_INFORMATION *const checked_info = mman->find_mod( checked_mod );
+            const MOD_INFORMATION *const conflict_info = mman->find_mod( *conflict );
             ccb::sim::prompts::notify_gameplay_popup(
                 "worldfactory::make_new_world",
                 string_format( _( "Unable to create new world: %s conflicts with %s." ),
-                               checked_mod->name(), ( *conflict )->name() ) );
+                               checked_info ? checked_info->name() : checked_mod.c_str(),
+                               conflict_info ? conflict_info->name() : conflict->c_str() ) );
             return nullptr;
         }
     }

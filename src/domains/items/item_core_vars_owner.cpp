@@ -114,7 +114,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 #include "player_control.h"
@@ -370,9 +369,9 @@ namespace
 {
 
 std::optional<nc_color> color_for_spellbook(
-    const item &it, const Character &player_character, nc_color base )
+    const item &it, const Character *player_character, nc_color base )
 {
-    if( !it.type->can_use( "learn_spell" ) ) {
+    if( !it.type->can_use( "learn_spell" ) || player_character == nullptr ) {
         return std::nullopt;
     }
     nc_color ret = base;
@@ -382,14 +381,15 @@ std::optional<nc_color> color_for_spellbook(
     for( const std::string &spell_id_str : actor_ptr->spells ) {
         const spell_id sp_id( spell_id_str );
         std::optional<int> max_book_level = sp_id->get_max_book_level();
-        if( player_character.progression().magic->knows_spell( sp_id ) &&
-            !player_character.progression().magic->get_spell( sp_id ).is_max_level( player_character ) &&
+        if( player_character->progression().magic->knows_spell( sp_id ) &&
+            !player_character->progression().magic->get_spell( sp_id ).is_max_level( *player_character ) &&
             !( max_book_level.has_value() &&
-               player_character.progression().magic->get_spell( sp_id ).get_level() >= max_book_level.value() ) ) {
+               player_character->progression().magic->get_spell( sp_id ).get_level( player_character->world() ) >=
+               max_book_level.value() ) ) {
             ret = c_yellow;
         }
-        if( !player_character.progression().magic->knows_spell( sp_id ) &&
-            player_character.progression().magic->can_learn_spell( player_character, sp_id ) ) {
+        if( !player_character->progression().magic->knows_spell( sp_id ) &&
+            player_character->progression().magic->can_learn_spell( *player_character, sp_id ) ) {
             return c_light_blue;
         }
     }
@@ -397,7 +397,7 @@ std::optional<nc_color> color_for_spellbook(
 }
 
 std::optional<nc_color> color_for_status_flags(
-    const item &it, const Character &player_character )
+    const item &it, const Character *player_character )
 {
     if( it.has_flag( flag_WET ) ) {
         return c_cyan;
@@ -405,7 +405,8 @@ std::optional<nc_color> color_for_status_flags(
     if( it.has_flag( flag_LITCIG ) ) {
         return c_red;
     }
-    if( it.is_armor() && player_character.has_trait( trait_WOOLALLERGY ) &&
+    if( it.is_armor() && player_character != nullptr &&
+        player_character->has_trait( trait_WOOLALLERGY ) &&
         ( it.made_of( material_wool ) || it.has_own_flag( flag_wooled ) ) ) {
         return c_red;
     }
@@ -419,12 +420,13 @@ std::optional<nc_color> color_for_status_flags(
 }
 
 std::optional<nc_color> color_for_bionic_or_activity(
-    const item &it, const Character &player_character, nc_color base )
+    const item &it, const Character *player_character, nc_color base )
 {
     if( ccb::domains::items::is_bionic( it ) ) {
-        if( ccb::domains::character::is_installable( player_character, &it, false ).success() &&
-            ( !player_character.has_bionic( it.type->bionic->id ) || it.type->bionic->id->dupes_allowed ) ) {
-            return ccb::domains::character::bionic_installation_issues( player_character,
+        if( player_character != nullptr &&
+            ccb::domains::character::is_installable( *player_character, &it, false ).success() &&
+            ( !player_character->has_bionic( it.type->bionic->id ) || it.type->bionic->id->dupes_allowed ) ) {
+            return ccb::domains::character::bionic_installation_issues( *player_character,
                     it.type->bionic->id ).empty() ? c_green : c_red;
         }
         if( !it.has_flag( flag_NO_STERILE ) ) {
@@ -446,18 +448,30 @@ std::optional<nc_color> color_for_bionic_or_activity(
 }
 
 std::optional<nc_color> color_for_food_item(
-    const item &it, const Character &player_character, nc_color base )
+    const item &it, const Character *player_character, nc_color base )
 {
     if( !it.is_food() ) {
         return std::nullopt;
     }
+    if( player_character == nullptr ) {
+        if( ccb::domains::items::rotten( it ) ) {
+            return c_brown;
+        }
+        if( ccb::domains::items::is_going_bad( it ) ) {
+            return c_yellow;
+        }
+        if( ccb::domains::items::goes_bad( it ) ) {
+            return c_light_cyan;
+        }
+        return c_cyan;
+    }
     // Give color priority to allergy (allergy > inedible by freeze or other conditions)
     // TODO: refactor u.will_eat to let this section handle coloring priority without duplicating code.
-    if( ccb::domains::character::allergy_type( player_character, it ) != morale_type::NULL_ID() ) {
+    if( ccb::domains::character::allergy_type( *player_character, it ) != morale_type::NULL_ID() ) {
         return c_red;
     }
 
-    const ret_val<edible_rating> rating = ccb::domains::character::will_eat( player_character, it );
+    const ret_val<edible_rating> rating = ccb::domains::character::will_eat( *player_character, it );
     switch( rating.value() ) {
         case EDIBLE:
         case TOO_FULL:
@@ -487,14 +501,17 @@ std::optional<nc_color> color_for_food_item(
 }
 
 std::optional<nc_color> color_for_ranged_or_ammo_or_mag(
-    const item &it, const Character &player_character, nc_color base )
+    const item &it, const Character *player_character, nc_color base )
 {
+    if( player_character == nullptr ) {
+        return std::nullopt;
+    }
     if( it.is_gun() ) {
         for( const ammotype &at : it.ammo_types() ) {
-            bool has_ammo = !ccb::domains::character::get_ammo( player_character, at ).empty() ||
-                            !ccb::domains::character::find_ammo( player_character, it, false, -1, false ).empty();
+            bool has_ammo = !ccb::domains::character::get_ammo( *player_character, at ).empty() ||
+                            !ccb::domains::character::find_ammo( *player_character, it, false, -1, false ).empty();
             bool has_mag = ccb::domains::items::magazine_integral( it ) ||
-                           !ccb::domains::character::find_ammo( player_character, it, true, -1, false ).empty();
+                           !ccb::domains::character::find_ammo( *player_character, it, true, -1, false ).empty();
             if( has_ammo && has_mag ) {
                 return c_green;
             }
@@ -505,16 +522,16 @@ std::optional<nc_color> color_for_ranged_or_ammo_or_mag(
         return base;
     }
     if( it.is_ammo() ) {
-        bool has_gun = player_character.cache_has_item_with( "is_gun", &item::is_gun,
+        bool has_gun = player_character->cache_has_item_with( "is_gun", &item::is_gun,
         [&it]( const item & i ) {
             return i.ammo_types().count( it.ammo_type() );
         } );
-        bool has_mag = player_character.cache_has_item_with( "is_gun", &item::is_gun,
+        bool has_mag = player_character->cache_has_item_with( "is_gun", &item::is_gun,
         [&it]( const item & i ) {
             return ccb::domains::items::magazine_integral( i ) && i.ammo_types().count( it.ammo_type() );
         } );
         has_mag = has_mag ? true :
-                  player_character.cache_has_item_with( "is_magazine", &item::is_magazine,
+                  player_character->cache_has_item_with( "is_magazine", &item::is_magazine,
         [&it]( const item & i ) {
             return i.ammo_types().count( it.ammo_type() );
         } );
@@ -527,11 +544,11 @@ std::optional<nc_color> color_for_ranged_or_ammo_or_mag(
         return base;
     }
     if( it.is_magazine() ) {
-        bool has_gun = player_character.cache_has_item_with( "is_gun", &item::is_gun,
+        bool has_gun = player_character->cache_has_item_with( "is_gun", &item::is_gun,
         [&it]( const item & other ) {
             return ccb::domains::items::magazine_compatible( other ).count( it.typeId() ) > 0;
         } );
-        bool has_ammo = !ccb::domains::character::find_ammo( player_character, it, false, -1, false ).empty();
+        bool has_ammo = !ccb::domains::character::find_ammo( *player_character, it, false, -1, false ).empty();
         if( has_gun && has_ammo ) {
             return c_green;
         }
@@ -544,35 +561,35 @@ std::optional<nc_color> color_for_ranged_or_ammo_or_mag(
 }
 
 std::optional<nc_color> color_for_book_item(
-    const item &it, const Character &player_character, nc_color base )
+    const item &it, const Character *player_character, nc_color base )
 {
-    if( !it.is_book() ) {
+    if( !it.is_book() || player_character == nullptr ) {
         return std::nullopt;
     }
     const islot_book &tmp = *it.type->book;
-    if( !player_character.has_identified( it.typeId() ) ) {
+    if( !player_character->has_identified( it.typeId() ) ) {
         if( ( tmp.skill || it.type->can_use( "MA_MANUAL" ) ) ||
-            !ccb::domains::character::studied_all_recipes( player_character, *it.type ) ) {
+            !ccb::domains::character::studied_all_recipes( *player_character, *it.type ) ) {
             return c_red;
         }
         return c_light_red;
     }
     if( tmp.skill &&
-        player_character.get_skill_level_object( tmp.skill ).can_train() &&
-        player_character.get_knowledge_level( tmp.skill ) >= tmp.req &&
-        player_character.get_knowledge_level( tmp.skill ) < tmp.level ) {
+        player_character->get_skill_level_object( tmp.skill ).can_train() &&
+        player_character->get_knowledge_level( tmp.skill ) >= tmp.req &&
+        player_character->get_knowledge_level( tmp.skill ) < tmp.level ) {
         return c_light_blue;
     }
     if( it.type->can_use( "MA_MANUAL" ) &&
-        !player_character.progression().martial_arts_data->has_martialart( martial_art_learned_from( *it.type ) ) ) {
+        !player_character->progression().martial_arts_data->has_martialart( martial_art_learned_from( *it.type ) ) ) {
         return c_light_blue;
     }
     if( tmp.skill &&
-        player_character.get_skill_level_object( tmp.skill ).can_train() &&
-        player_character.get_knowledge_level( tmp.skill ) < tmp.level ) {
+        player_character->get_skill_level_object( tmp.skill ).can_train() &&
+        player_character->get_knowledge_level( tmp.skill ) < tmp.level ) {
         return c_pink;
     }
-    if( !ccb::domains::character::studied_all_recipes( player_character, *it.type ) ) {
+    if( !ccb::domains::character::studied_all_recipes( *player_character, *it.type ) ) {
         return c_yellow;
     }
     return base;
@@ -587,26 +604,25 @@ nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const 
         item_self.runtime_state().world->primary_avatar() != nullptr ) {
         resolved_ch = &item_self.runtime_state().world->player();
     }
-    const Character &player_character = resolved_ch ? *resolved_ch : g->runtime().player(); // WAVE2-CROSS-SHARD
 
     // Only item not otherwise colored gets colored as favorite
     const nc_color base = item_self.is_favorite ? c_white : c_light_gray;
-    if( const std::optional<nc_color> c = color_for_spellbook( item_self, player_character, base ) ) {
+    if( const std::optional<nc_color> c = color_for_spellbook( item_self, resolved_ch, base ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_status_flags( item_self, player_character ) ) {
+    if( const std::optional<nc_color> c = color_for_status_flags( item_self, resolved_ch ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_bionic_or_activity( item_self, player_character, base ) ) {
+    if( const std::optional<nc_color> c = color_for_bionic_or_activity( item_self, resolved_ch, base ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_food_item( item_self, player_character, base ) ) {
+    if( const std::optional<nc_color> c = color_for_food_item( item_self, resolved_ch, base ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_ranged_or_ammo_or_mag( item_self, player_character, base ) ) {
+    if( const std::optional<nc_color> c = color_for_ranged_or_ammo_or_mag( item_self, resolved_ch, base ) ) {
         return *c;
     }
-    if( const std::optional<nc_color> c = color_for_book_item( item_self, player_character, base ) ) {
+    if( const std::optional<nc_color> c = color_for_book_item( item_self, resolved_ch, base ) ) {
         return *c;
     }
     return base;

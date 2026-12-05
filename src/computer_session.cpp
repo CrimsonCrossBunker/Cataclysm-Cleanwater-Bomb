@@ -31,7 +31,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flood_fill.h"
-#include "game.h" // WAVE2-CROSS-SHARD
 #include "game_inventory.h"
 #include "input_enums.h"
 #include "item.h"
@@ -148,10 +147,6 @@ static const trap_str_id tr_portal( "tr_portal" );
 
 computer_session::computer_session( computer &comp, ccb::sim::WorldRuntime *const world ) :
     comp( comp ), world_( world ), left( 1 ), top( 1 ), width( 78 ), height( 22 ) {}
-
-// WAVE2-CROSS-SHARD
-computer_session::computer_session( computer &comp ) :
-    computer_session( comp, g != nullptr ? &g->runtime() : nullptr ) {}
 
 computer_session::~computer_session() = default;
 
@@ -701,7 +696,10 @@ void computer_session::action_cascade( map &here, avatar &you )
             cascade_points.push_back( dest );
         }
     }
-    explosion_handler::resonance_cascade( random_entry( you.world(),  cascade_points, player_pos ) );
+    if( ccb::sim::WorldRuntime *const wr = you.world() != nullptr ? you.world() : world_ ) {
+        explosion_handler::resonance_cascade(
+            *wr, random_entry( wr, cascade_points, player_pos ) );
+    }
 }
 
 void computer_session::action_research( map &here, avatar &you )
@@ -849,7 +847,7 @@ void computer_session::action_miss_launch( map &here, avatar &you )
     }
 
     //Only explode once. But make it large.
-    explosion_handler::explosion( &you, nuke_location, 2000, 0.7, true );
+    explosion_handler::explosion( &you, &here, nuke_location, 2000, 0.7, true );
 
     //...ERASE MISSILE, OPEN SILO, DISABLE COMPUTER
     // For each level between here and the surface, remove the missile
@@ -1264,13 +1262,13 @@ void computer_session::action_srcf_seal( map &here, avatar &you )
         const ter_id &t = here.ter( p );
         if( t == ter_t_elevator || t == ter_t_vat ) {
             here.make_rubble( p, furn_f_rubble_rock, true );
-            explosion_handler::explosion( &you, p, 40, 0.7, true );
+            explosion_handler::explosion( &you, &here, p, 40, 0.7, true );
         } else if( t == ter_t_wall_glass || t == ter_t_sewage_pipe ||
                    t == ter_t_sewage || t == ter_t_grate ) {
             here.make_rubble( p, furn_f_rubble_rock, true );
         } else if( t == ter_t_sewage_pump ) {
             here.make_rubble( p, furn_f_rubble_rock, true );
-            explosion_handler::explosion( &you, p, 50, 0.7, true );
+            explosion_handler::explosion( &you, &here, p, 50, 0.7, true );
         }
     }
     comp.options.clear(); // Disable the terminal.
@@ -1369,7 +1367,7 @@ void computer_session::action_irradiator( map &here, avatar &you )
                     // critical failure - radiation spike sets off electronic detonators
                     if( it->typeId() == itype_mininuke || it->typeId() == itype_mininuke_act ||
                         it->typeId() == itype_c4 ) {
-                        explosion_handler::explosion( &you, dest, 40 );
+                        explosion_handler::explosion( &you, &here, dest, 40 );
                         reset_terminal();
                         print_error( _( "WARNING [409]: Primary sensors offline!" ) );
                         print_error( _( "  >> Initialize secondary sensors: Geiger profiling…" ) );
@@ -1694,7 +1692,7 @@ void computer_session::failure_pump_explode( map &here, avatar &you )
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         if( here.ter( p ) == ter_t_sewage_pump ) {
             here.make_rubble( p );
-            explosion_handler::explosion( &you, p, 10 );
+            explosion_handler::explosion( &you, &here, p, 10 );
         }
     }
 }
@@ -1736,11 +1734,11 @@ void computer_session::failure_amigara( map &here, avatar &you )
             timed_event_type::AMIGARA, calendar::now( here.world() ) + 30_seconds );
     }
     you.add_effect( effect_amigara, 2_minutes );
-    explosion_handler::explosion( &you,
+    explosion_handler::explosion( &you, &here,
                                   tripoint_bub_ms( ccb::sim::random::range( you.world(),  0, MAPSIZE_X ),
                                           ccb::sim::random::range( you.world(),  0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
                                   10 );
-    explosion_handler::explosion( &you,
+    explosion_handler::explosion( &you, &here,
                                   tripoint_bub_ms( ccb::sim::random::range( you.world(),  0, MAPSIZE_X ),
                                           ccb::sim::random::range( you.world(),  0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
                                   10 );

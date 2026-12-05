@@ -57,7 +57,7 @@ TEST_CASE( "excavated_pits_have_a_floor_for_falling_items_and_monsters",
         here.ter_set( p, ter_t_rock );
     }
     here.ter_set( below, ter_str_id( material ) );
-    REQUIRE( can_construct( construction_constr_open_air.obj(), pit ) );
+    REQUIRE( can_construct( here, construction_constr_open_air.obj(), pit ) );
     complete_pit_excavation( pit );
     CHECK( here.ter( pit ) == ter_t_open_air );
     CHECK( here.ter( below ) == ter_str_id( material == "t_soil" ? "t_dirt" :
@@ -99,7 +99,7 @@ TEST_CASE( "pit_excavation_preserves_existing_lower_terrain",
     const ter_str_id original( terrain );
     here.ter_set( pit, ter_t_pit );
     here.ter_set( below, original );
-    REQUIRE( can_construct( construction_constr_open_air.obj(), pit ) );
+    REQUIRE( can_construct( here, construction_constr_open_air.obj(), pit ) );
     complete_pit_excavation( pit );
     CHECK( here.ter( pit ) == ter_t_open_air );
     CHECK( here.ter( below ) == original );
@@ -115,7 +115,7 @@ TEST_CASE( "pit_excavation_rejects_blocked_or_missing_lower_levels",
     const tripoint_bub_ms below = pit + tripoint::below;
     here.ter_set( pit, ter_t_pit );
     here.ter_set( below, ter_t_wall );
-    CHECK_FALSE( can_construct( construction_constr_open_air.obj(), pit ) );
+    CHECK_FALSE( can_construct( here, construction_constr_open_air.obj(), pit ) );
 
     // Also check completion: the terrain may have changed since work began.
     complete_pit_excavation( pit );
@@ -124,5 +124,5 @@ TEST_CASE( "pit_excavation_rejects_blocked_or_missing_lower_levels",
 
     const tripoint_bub_ms bottom( pit.xy(), -OVERMAP_DEPTH );
     here.ter_set( bottom, ter_t_pit );
-    CHECK_FALSE( can_construct( construction_constr_open_air.obj(), bottom ) );
+    CHECK_FALSE( can_construct( here, construction_constr_open_air.obj(), bottom ) );
 }

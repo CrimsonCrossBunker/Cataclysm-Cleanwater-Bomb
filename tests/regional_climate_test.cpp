@@ -1,5 +1,6 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
+#include "game.h"
 #include "regional_climate.h"
 #include "weather.h"
 #include "weather_gen.h"
@@ -71,10 +72,10 @@ TEST_CASE( "weather_generator_anchors_the_start_to_bedford", "[regional_climate]
     const restore_on_out_of_scope restore_origin( get_weather().climate_origin );
     get_weather().climate_origin = point_abs_ms( 20000, -90000 );
     const tripoint_abs_ms start( 20000, -90000, 0 );
-    CHECK_FALSE( generator.climate_at( start ) );
+    CHECK_FALSE( generator.climate_at( &g->runtime(), start ) );
     generator.climate_station = "bedford_hanscom";
-    const auto local = generator.climate_at( start );
-    const auto south = generator.climate_at( start + tripoint( 0, 1200000, 0 ) );
+    const auto local = generator.climate_at( &g->runtime(), start );
+    const auto south = generator.climate_at( &g->runtime(), start + tripoint( 0, 1200000, 0 ) );
     REQUIRE( local );
     REQUIRE( south );
     CHECK( local->annual_precipitation_mm() == Approx( 1082.05 ).margin( 0.05 ) );

@@ -103,7 +103,6 @@ class item_pocket
                 void set_collapse( bool );
 
                 // functions for setting if the pocket is completely disabled for normal pickup
-                bool is_disabled() const;
                 bool is_disabled( const ccb::sim::WorldRuntime *world ) const;
                 void set_disabled( bool );
 
@@ -422,13 +421,10 @@ class item_pocket
         VisitResponse visit_contents( const std::function<VisitResponse( item *, item * )> &func,
                                       item *parent = nullptr );
 
-        void general_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number ) const;
         void general_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number,
                            const Character *viewer ) const;
-        void contents_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number ) const;
         void contents_info( std::vector<iteminfo> &info, int pocket_number, bool disp_pocket_number,
                             const Character *viewer ) const;
-        void favorite_info( std::vector<iteminfo> &info ) const;
         void favorite_info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const;
 
         void serialize( JsonOut &json ) const;

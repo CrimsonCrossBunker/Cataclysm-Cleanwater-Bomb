@@ -87,7 +87,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -282,7 +281,12 @@ bool ccb::domains::items::reset_link( item &item_self,  bool unspool_if_too_long
         if( p != nullptr ) {
             p->add_msg_if_player( m_warning, _( "Your %s has come loose." ), ccb::domains::items::link_name( item_self ) );
         } else {
-            add_msg_if_player_sees( cable_position, m_warning, _( "The %s has come loose." ),
+            const vehicle *const linked_veh = ccb::domains::items::link( item_self ).t_veh.get();
+            const ccb::sim::WorldRuntime *const link_world =
+                item_self.runtime_state().world != nullptr
+                ? item_self.runtime_state().world
+                : ( linked_veh != nullptr ? linked_veh->world() : nullptr );
+            add_msg_if_player_sees( link_world, cable_position, m_warning, _( "The %s has come loose." ),
                                     ccb::domains::items::link_name( item_self ) );
         }
     }
@@ -551,14 +555,6 @@ int ccb::domains::items::get_to_hit( const item &item_self )
     }
 
     return to_hit;
-}
-
-int ccb::domains::items::get_min_str( const item &item_self )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return ccb::domains::items::get_min_str( item_self, world );
 }
 
 int ccb::domains::items::get_min_str( const item &item_self,

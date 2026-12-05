@@ -74,11 +74,13 @@ int integer_option(
     const sol::object &value, const std::string_view api_name,
     const std::string_view field );
 void play_variant_sound(
-    const std::string_view id, const std::string_view variant,
-    const int volume, const sol::optional<sol::table> &requested );
+    ccb::sim::WorldRuntime *world,
+    std::string_view id, std::string_view variant,
+    int volume, const sol::optional<sol::table> &requested );
 void play_ambient_sound(
-    const std::string_view id, const std::string_view variant,
-    const int volume, const sol::optional<sol::table> &requested );
+    ccb::sim::WorldRuntime *world,
+    std::string_view id, std::string_view variant,
+    int volume, const sol::optional<sol::table> &requested );
 void require_target_prompt(
     const std::string_view value, const std::string_view field,
     const std::string_view api_name );

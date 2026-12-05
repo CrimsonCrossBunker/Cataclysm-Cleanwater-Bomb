@@ -2,6 +2,7 @@
 #include "cata_assert.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -106,8 +107,12 @@ monster::monster( const mtype_id &id ) : monster()
         const itype &type = *item::find_type( mech_bat );
         int max_charge = type.magazine->capacity;
         item mech_bat_item = item( mech_bat, calendar::turn_zero );
-        ccb::domains::items::ammo_consume( mech_bat_item,  ccb::sim::random::range( world(),  0,
-                                           max_charge ), tripoint_bub_ms::zero, nullptr );
+        ccb::domains::items::bind_item_world( mech_bat_item, world() );
+        map *const here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                          ? &world()->current_map()
+                          : nullptr;
+        ccb::domains::items::ammo_consume( mech_bat_item, ccb::sim::random::range( world(), 0,
+                                           max_charge ), here, tripoint_bub_ms::zero, nullptr );
         battery_item = cata::make_value<item>( mech_bat_item );
     }
     if( monster::has_flag( mon_flag_PET_MOUNTABLE ) ) {
@@ -139,10 +144,9 @@ monster::monster( const mtype_id &id ) : monster()
     aggro_character = type->aggro_character;
 }
 
-monster::monster( const mtype_id &id, const tripoint_bub_ms &p ) : monster( id )
+monster::monster( map &here, const mtype_id &id, const tripoint_bub_ms &p ) : monster( id )
 {
-    map &here = target_map( *this );
-
+    bind_world( here.world() );
     set_pos_bub_only( here, p );
     unset_dest();
 }
@@ -179,6 +183,9 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
 void monster::on_effect_int_change( const efftype_id &/*eid*/, int /*intensity*/,
                                     const bodypart_id &/*bp*/ )
 {
+    if( world() == nullptr || world()->active_map_context() == nullptr ) {
+        return;
+    }
     map &here = target_map( *this );
     if( here.inbounds( pos_bub() ) ) {
         ccb::domains::maps::set_lightmap_cache_dirty( here,  posz() );

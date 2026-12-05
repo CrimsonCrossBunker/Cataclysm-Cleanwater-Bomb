@@ -522,21 +522,25 @@ void register_sound_service(
     sol::table sound = state.create_table();
     sound.set_function(
         "play",
-        [require_actions, has_active_callback](
+        [require_actions, has_active_callback, world_runtime](
             const std::string_view id, const std::string_view variant,
     const int volume, const sol::optional<sol::table> &options ) {
         require_actions();
         require_active_callback( has_active_callback, "services.sound.play" );
-        play_variant_sound( id, variant, volume, options );
+        play_variant_sound(
+            world_runtime ? world_runtime() : nullptr,
+            id, variant, volume, options );
     } );
     sound.set_function(
         "play_ambient",
-        [require_actions, has_active_callback](
+        [require_actions, has_active_callback, world_runtime](
             const std::string_view id, const std::string_view variant,
     const int volume, const sol::optional<sol::table> &options ) {
         require_actions();
         require_active_callback( has_active_callback, "services.sound.play_ambient" );
-        play_ambient_sound( id, variant, volume, options );
+        play_ambient_sound(
+            world_runtime ? world_runtime() : nullptr,
+            id, variant, volume, options );
     } );
     sound.set_function(
         "emit",

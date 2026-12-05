@@ -227,7 +227,6 @@ class player_activity
         }
 
         std::map<distraction_type, std::string> get_distractions( const Character &who ) const;
-        std::map<distraction_type, std::string> get_distractions() const;
 };
 
 #endif // CATA_SRC_PLAYER_ACTIVITY_H

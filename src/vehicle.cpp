@@ -46,7 +46,6 @@
 #include "cata_assert.h"
 #include "cata_bitset.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -87,7 +86,6 @@
 #include "mod_manager.h"
 #include "monster.h"
 #include "move_mode.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
@@ -572,7 +570,9 @@ bool vehicle::decrement_summon_timer( map &here )
             }
             vp.items.clear();
         }
-        add_msg_if_player_sees( pos_bub( here ), m_info, _( "Your %s winks out of existence." ), name );
+        add_msg_if_player_sees( here.world() != nullptr ? here.world() : world(),
+                                pos_bub( here ), m_info, _( "Your %s winks out of existence." ),
+                                name );
         here.destroy_vehicle( this );
         return true;
     } else {

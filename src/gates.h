@@ -74,8 +74,6 @@ void reset();
 void open_gate( const tripoint_bub_ms &pos, Character &p );
 /** opens the gate immediately */
 void open_gate( map &here, const tripoint_bub_ms &pos );
-// WAVE2-CROSS-SHARD: pending src/activities/p1_gates_tiles_safe.cpp:116 (Shard B)
-void open_gate( const tripoint_bub_ms &pos );
 
 } // namespace gates
 

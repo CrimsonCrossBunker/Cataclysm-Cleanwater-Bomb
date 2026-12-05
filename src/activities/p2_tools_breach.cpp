@@ -53,8 +53,8 @@ static void tool_out_of_charges( Character &who, const std::string &tool_name )
         who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         who.add_msg_if_player( m_bad, _( "Your %1$s ran out of charges." ), tool_name );
     } else { // who.is_npc()
-        add_msg_if_player_sees( who.pos_bub(), _( "%1$s %2$s ran out of charges." ), who.disp_name( false,
-                true ), tool_name );
+        add_msg_if_player_sees( who.world(), who.pos_bub(), _( "%1$s %2$s ran out of charges." ),
+                                who.disp_name( false, true ), tool_name );
     }
     who.cancel_activity();
 }
@@ -671,8 +671,8 @@ void hand_crank_activity_actor::do_turn( player_activity &act, Character &who )
     time_to_crank /= ccb::domains::character::exertion_adjusted_move_multiplier( who,
                      act.exertion_level() );
     if( calendar::once_every( who.world(), time_duration::from_seconds( time_to_crank ) ) ) {
-        if( ccb::domains::items::ammo_capacity( hand_crank_item,
-                                                ammo_battery ) > hand_crank_item.ammo_remaining() ) {
+        if( ccb::domains::items::ammo_capacity( hand_crank_item, ammo_battery, false,
+                                                who.world() ) > hand_crank_item.ammo_remaining() ) {
             hand_crank_item.ammo_set( itype_battery, hand_crank_item.ammo_remaining() + 1 );
         } else {
             act.set_to_null();

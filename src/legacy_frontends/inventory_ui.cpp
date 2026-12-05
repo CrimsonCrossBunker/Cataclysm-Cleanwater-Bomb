@@ -30,6 +30,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "legacy_frontends/input/input.h"
 #include "input_enums.h"
@@ -57,6 +58,7 @@
 #include "point.h"
 #include "ret_val.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "temp_crafting_inventory.h"
@@ -228,7 +230,9 @@ bool is_worn_ablative( item_location const &container, item_location const &chil
 {
     // if the item is in an ablative pocket then put it with the item it is in
     // first do a short circuit test if the parent has ablative pockets at all
-    return ccb::domains::items::is_ablative( *(container) ) && ccb::domains::items::is_worn_by_player( *(container) ) &&
+    return ccb::domains::items::is_ablative( *(container) ) &&
+           ( g != nullptr && g->runtime().primary_avatar() != nullptr &&
+             g->runtime().player().is_worn( *(container) ) ) &&
            child.parent_pocket()->get_pocket_data()->ablative;
 }
 
@@ -546,7 +550,12 @@ bool inventory_selector_preset::cat_sort_compare( const inventory_entry &lhs,
 
 nc_color inventory_selector_preset::get_color( const inventory_entry &entry ) const
 {
-    return entry.is_item() ? ccb::domains::items::color_in_inventory( *(entry.any_item()) ) : c_magenta;
+    if( !entry.is_item() ) {
+        return c_magenta;
+    }
+    const Character *const viewer =
+        ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ? &g->runtime().player() : nullptr;
+    return ccb::domains::items::color_in_inventory( *( entry.any_item() ), viewer );
 }
 
 std::function<bool( const inventory_entry & )> inventory_selector_preset::get_filter(
@@ -597,7 +606,8 @@ std::string inventory_selector_preset::get_cell_text( const inventory_entry &ent
             // if we want additional info for all items or it is worn then add the additional info
             if( info_display == "ALL" || ( info_display == "WORN" &&
                                            is_worn_id( entry.get_category_ptr()->get_id() ) &&
-                                           ccb::domains::items::is_worn_by_player( actual_item ) ) ) {
+                                           g != nullptr && g->runtime().primary_avatar() != nullptr &&
+                                           g->runtime().player().is_worn( actual_item ) ) ) {
                 if( cell_index == 0 && !text.empty() &&
                     actual_item.is_container() && ccb::domains::items::has_unrestricted_pockets( actual_item ) ) {
                     auto ok_unrestricted_container = []( const item_pocket & pocket ) {
@@ -2001,8 +2011,8 @@ void inventory_selector::add_map_items( const tripoint_bub_ms &target, bool add_
         map_stack items = here.i_at( target );
         const std::string name = to_upper_case( here.name( target ) );
         const item_category map_cat( name, no_translation( name ), translation(), 100 );
-        _add_map_items( target, map_cat, items, [target]( item & it ) {
-            return item_location( map_cursor( tripoint_bub_ms( target ) ), &it );
+        _add_map_items( target, map_cat, items, [&here, target]( item & it ) {
+            return item_location( map_cursor( here, tripoint_bub_ms( target ) ), &it );
         }, add_efiles );
     }
 }
@@ -2015,8 +2025,8 @@ void inventory_selector::add_inaccessible_map_items( const tripoint_bub_ms &targ
         map_stack items = here.i_at( target );
         const std::string name = to_upper_case( here.name( target ) );
         const item_category map_cat( name, no_translation( name ), translation(), 100 );
-        _add_map_items( target, map_cat, items, [target]( item & it ) {
-            return item_location( map_cursor( tripoint_bub_ms( target ) ), &it );
+        _add_map_items( target, map_cat, items, [&here, target]( item & it ) {
+            return item_location( map_cursor( here, tripoint_bub_ms( target ) ), &it );
         }, add_efiles );
     }
 }
@@ -2154,7 +2164,7 @@ void inventory_selector::add_remote_map_items( tinymap *remote_map, const tripoi
     const std::string name = to_upper_case( remote_map->name( target ) );
     const item_category map_cat( name, no_translation( name ), translation(), 100 );
     _add_map_items( rebase_bub( target ), map_cat, items, [target]( item & it ) {
-        return item_location( map_cursor( rebase_bub( target ) ), &it );
+        return item_location( map_cursor( get_map(), rebase_bub( target ) ), &it );
     } );
 }
 
@@ -2853,10 +2863,10 @@ inventory_selector::header_stats_line inventory_selector::build_pocket_stats_lin
 inventory_selector::header_stats inventory_selector::get_raw_stats() const
 {
     // pockets it's okay to insert items into
-    std::function<bool( const item_pocket & )> check_pocket_tree = []( const item_pocket & pocket ) {
+    std::function<bool( const item_pocket & )> check_pocket_tree = [this]( const item_pocket & pocket ) {
         return pocket.is_type( pocket_type::CONTAINER )
                && !pocket.is_forbidden()
-               && !pocket.settings.is_disabled();
+               && !pocket.settings.is_disabled( u.world() );
     };
 
     // general-purpose bulk pocket criteria
@@ -4212,7 +4222,7 @@ void inventory_selector::action_examine( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    ccb::domains::items::info( *(sitem),  true, vThisItem );
+    ccb::domains::items::info( *(sitem), true, vThisItem, u.world() );
     vThisItem.insert( vThisItem.begin(),
     { {}, string_format( _( "Location: %s" ), sitem.describe( &u ) ) } );
 
@@ -5098,7 +5108,7 @@ void inventory_examiner::draw_item_details( const item_location &sitem )
     std::vector<iteminfo> vThisItem;
     std::vector<iteminfo> vDummy;
 
-    ccb::domains::items::info( *(sitem),  true, vThisItem );
+    ccb::domains::items::info( *(sitem), true, vThisItem, u.world() );
 
     item_info_data data( sitem->tname( 1, tname::unprefixed_tname, true ), sitem->type_name(),
                          vThisItem, vDummy,

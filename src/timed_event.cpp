@@ -22,7 +22,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "explosion.h"
-#include "game.h"
 #include "magic.h"
 #include "map.h"
 #include "map_extras.h"
@@ -540,9 +539,7 @@ void timed_event_per_turn_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr 
 
 void timed_event_manager::process()
 {
-    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
-                                       // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                                       ( g != nullptr ? &g->runtime() : nullptr );
+    ccb::sim::WorldRuntime *const rt = world();
     if( rt == nullptr ) {
         return;
     }
@@ -644,10 +641,4 @@ bool you_know_where_you_are( const ccb::sim::WorldRuntime *world )
 {
     return world == nullptr || world->timed_events() == nullptr ||
            !world->timed_events()->get( timed_event_type::OVERRIDE_PLACE );
-}
-
-// WAVE2-CROSS-SHARD: pending src/avatar.cpp:253 (Shard D), legacy_frontends/
-bool you_know_where_you_are()
-{
-    return you_know_where_you_are( g != nullptr ? &g->runtime() : nullptr );
 }

@@ -190,7 +190,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
                                         _( "FABRICATOR COMPLIANT ITEM %s DETECTED, BUT NOT DAMAGED REMOVE WORKING ITEM FROM FABRICATOR" ),
                                         new_item.display_name() );
             ccb::sim::prompts::notify_iexamine_popup( "iexamine::nanofab_not_damaged", msg );
-            sounds::sound( spawn_point, 10, sounds::sound_t::speech,
+            sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
                            _( "REMOVE WORKING ITEM FROM FABRICATOR." ), true );
             return;
         }
@@ -200,12 +200,12 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
                                         _( "ITEM %s DETECTED, CONTENTS OF ITEM WILL BE DESTROYED BY FABRICATOR PLEASE EMPTY ITEM AND RETURN" ),
                                         new_item.display_name() );
             ccb::sim::prompts::notify_iexamine_popup( "iexamine::nanofab_not_empty", msg );
-            sounds::sound( spawn_point, 10, sounds::sound_t::speech,
+            sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
                            _( "PLEASE EMPTY ITEM AND RETURN." ), true );
             return;
         }
 
-        sounds::sound( spawn_point, 10, sounds::sound_t::speech,
+        sounds::sound( you.world(), spawn_point, 10, sounds::sound_t::speech,
                        _( "REPAIR INTEGRITY DAMAGE?" ), true );
         const std::string repair_prompt = string_format(
                                               _( "FABRICATOR COMPLIANT ITEM %s DETECTED, REPAIR INTEGRITY DAMAGE?" ),

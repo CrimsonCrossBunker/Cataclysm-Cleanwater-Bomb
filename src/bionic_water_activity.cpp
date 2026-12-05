@@ -13,7 +13,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "color.h"
-#include "game.h"
 #include "item_uid.h"
 #include "item_unload.h"
 #include "json.h"
@@ -80,7 +79,7 @@ std::optional<item_source> query_bionic_water_source( Character &who )
         if( target && ccb::sim::prompts::confirm_actor_yn_or_decline(
                 who, "bionic_water_activity::extract",
                 string_format( _( "Extract water from the %s" ),
-                               colorize( target->tname(), ccb::domains::items::color_in_inventory( *(target) ) ) ) ) ) {
+                               colorize( target->tname(), ccb::domains::items::color_in_inventory( *target, &who ) ) ) ) ) {
             return lifetime && resolve_bionic_water_source( who, source ) ?
                    std::make_optional( source ) : std::nullopt;
         }
@@ -242,7 +241,7 @@ bool run_local_bionic_water( Character &who )
             break;
         }
         const auto generation = who.mind().activity.identity_generation();
-        const auto choice = query_liquid_destination( *water, nullptr, water_source_uid, true );
+        const auto choice = query_liquid_destination( who, *water, nullptr, water_source_uid, true );
         if( !lifetime || who.mind().activity.identity_generation() != generation ) {
             break;
         }

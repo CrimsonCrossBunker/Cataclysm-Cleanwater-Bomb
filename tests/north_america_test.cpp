@@ -30,7 +30,7 @@ TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america]
 
     g->sim_world().north_america_world = true;
     {
-        const north_america::scoped_regional_loot canada( toronto );
+        const north_america::scoped_regional_loot canada( &g->runtime(), toronto );
         CHECK( north_america::civic_flag_variant() == "canadian_flag" );
         CHECK( north_america::regional_item_group( produce ) == item_group_id( "fresh_produce-CA-ON" ) );
         CHECK( north_america::regional_item_group( police ) ==
@@ -39,7 +39,7 @@ TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america]
         CHECK( north_america::regional_item_group( maps ) == item_group_id( "roadmap_stock-CA-ON" ) );
     }
     {
-        const north_america::scoped_regional_loot mexico( mexico_city );
+        const north_america::scoped_regional_loot mexico( &g->runtime(), mexico_city );
         CHECK( north_america::civic_flag_variant() == "mexican_flag" );
         CHECK( north_america::regional_item_group( produce ) == item_group_id( "fresh_produce-MX-CMX" ) );
         CHECK( north_america::regional_item_group( police ) ==
@@ -47,7 +47,7 @@ TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america]
         CHECK( north_america::regional_item_group( swat_drops ) == item_group_id( "guns_swat-MX" ) );
     }
     g->sim_world().north_america_world = false;
-    const north_america::scoped_regional_loot classic( toronto );
+    const north_america::scoped_regional_loot classic( &g->runtime(), toronto );
     CHECK( north_america::civic_flag_variant().empty() );
     CHECK( north_america::regional_item_group( produce ) == produce );
     CHECK( north_america::regional_item_group( police ) == police );
@@ -154,7 +154,7 @@ TEST_CASE( "reusing_climate_normals_preserves_water_freeze_temperature_samples",
     g->sim_world().north_america_world = true;
     const auto &generator = get_weather().get_cur_weather_gen();
     const tripoint_abs_ms water( -1825851, -1120910, 0 );
-    const auto climate = generator.climate_at( water );
+    const auto climate = generator.climate_at( &g->runtime(), water );
     REQUIRE( climate );
     const time_point start = calendar::turn_zero + calendar::year_length() + 8_hours;
     for( int day = 1; day <= 10; ++day ) {
@@ -209,18 +209,18 @@ TEST_CASE( "north_america_regional_loot_scope_uses_spawn_location",
 
     g->sim_world().north_america_world = false;
     {
-        const north_america::scoped_regional_loot classic( dallas );
+        const north_america::scoped_regional_loot classic( &g->runtime(), dallas );
         CHECK( north_america::regional_item_group( magazines ) == magazines );
         CHECK( north_america::regional_monster( swat, toronto ) == swat );
     }
 
     g->sim_world().north_america_world = true;
     {
-        const north_america::scoped_regional_loot texas( dallas );
+        const north_america::scoped_regional_loot texas( &g->runtime(), dallas );
         CHECK( north_america::regional_item_group( magazines ) == texas_magazines );
         CHECK( item_group::item_from( police_footwear ).typeId() == itype_id( "boots_western" ) );
         {
-            const north_america::scoped_regional_loot massachusetts( point_abs_ms::zero );
+            const north_america::scoped_regional_loot massachusetts( &g->runtime(), point_abs_ms::zero );
             CHECK( north_america::regional_item_group( magazines ) == magazines );
         }
         CHECK( north_america::regional_item_group( magazines ) == texas_magazines );

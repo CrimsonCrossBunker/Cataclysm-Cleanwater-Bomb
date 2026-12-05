@@ -3,10 +3,8 @@
 #include <vector>
 
 #include "basecamp.h"
-#include "character.h"
 #include "faction_camp.h"
 #include "line.h"
-#include "map.h"
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "sim/world/world_runtime.h"

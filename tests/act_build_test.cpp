@@ -345,7 +345,7 @@ TEST_CASE( "act_multiple_construction", "[zones][activities][construction]" )
 
 TEST_CASE( "npc_act_multiple_construction", "[npc][zones][activities][construction]" )
 {
-    standard_npc u( "Mr. Builderman" );
+    standard_npc u( &g->runtime(), "Mr. Builderman" );
     u.set_body();
     u.set_fac( faction_free_merchants );
     run_test_case( u );

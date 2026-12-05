@@ -10,6 +10,7 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "options_helpers.h"
 #include "pimpl.h"
 #include "type_id.h"
@@ -92,7 +93,7 @@ static year_of_weather_data collect_weather_data( unsigned seed )
         *get_weather().weather_precise = w;
         result.hourly_precip[hour] +=
             precip_mm_per_hour(
-                wgen.get_weather_conditions( w )->precip )
+                wgen.get_weather_conditions( &g->runtime(), w )->precip )
             / 60;
     }
 

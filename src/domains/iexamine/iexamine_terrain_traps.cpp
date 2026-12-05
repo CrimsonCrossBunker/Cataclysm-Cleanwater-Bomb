@@ -540,8 +540,8 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
                 }
             }
 
-            sounds::sound( examp, 80, sounds::sound_t::combat, _( "an ominous grinding noise…" ), true,
-                           "misc", "stones_grinding" );
+            sounds::sound( you.world(), examp, 80, sounds::sound_t::combat, _( "an ominous grinding noise…" ),
+                           true, "misc", "stones_grinding" );
             ccb::sim::messages::push( you.world(),  _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_rock_floor );
             if( you.world() != nullptr && you.world()->timed_events() != nullptr ) {

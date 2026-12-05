@@ -33,7 +33,6 @@
 #include "enums.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item.h"
@@ -967,14 +966,6 @@ static std::string required_skill_as_string( const skill_id &skill, const int re
                           player_skill, required_skill, difficulty_tag );
 }
 
-std::string ma_requirements::get_description( bool buff ) const
-{
-    // WAVE2-CROSS-SHARD
-    Character *u = ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ?
-                   &g->runtime().player() : nullptr;
-    return get_description( u, buff );
-}
-
 std::string ma_requirements::get_description( const Character *const u, bool buff ) const
 {
     std::string dump;
@@ -1184,7 +1175,7 @@ bool martial_grapple_blocks_movement( Creature &target )
         return false;
     }
     Creature *const source = target.get_effect(
-                                 effect_martial_grapple ).get_source().resolve_creature();
+                                 effect_martial_grapple ).get_source().resolve_creature( target.world() );
     Character *const holder = source ? source->as_character() : nullptr;
     if( holder && !holder->is_dead_state() && target.is_adjacent( holder, false ) &&
         !holder->is_mounted() && !holder->get_wielded_item() && holder->get_working_arm_count() >= 2 &&
@@ -1314,14 +1305,6 @@ bool ma_buff::has_flag( const json_character_flag &flag ) const
 bool ma_buff::can_melee() const
 {
     return melee_allowed;
-}
-
-std::string ma_buff::get_description( bool passive ) const
-{
-    // WAVE2-CROSS-SHARD
-    Character *u = ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ?
-                   &g->runtime().player() : nullptr;
-    return get_description( u, passive );
 }
 
 std::string ma_buff::get_description( const Character *const u, bool passive ) const
@@ -2349,7 +2332,7 @@ float ma_technique::armor_penetration( const Character &u, const damage_type_id 
     return bonuses.get_flat( u, affected_stat::ARMOR_PENETRATION, type );
 }
 
-std::string ma_technique::get_description() const
+std::string ma_technique::get_description( const Character *const u ) const
 {
     std::string dump;
     std::string type;
@@ -2392,7 +2375,7 @@ std::string ma_technique::get_description() const
         dump += _( "<bold>Bonus:</bold> " ) + std::string( "\n" ) + temp;
     }
 
-    dump += reqs.get_description();
+    dump += reqs.get_description( u );
 
     dump += string_format( _( condition_desc ) ) + "\n";
 

@@ -7,7 +7,6 @@
 #include "sim/world/world_runtime.h"
 
 #include "options.h"
-#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(
@@ -498,11 +497,6 @@ bool item_pocket::favorite_settings::is_collapsed() const
 void item_pocket::favorite_settings::set_collapse( bool flag )
 {
     collapsed = flag;
-}
-
-bool item_pocket::favorite_settings::is_disabled() const
-{
-    return is_disabled( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
 }
 
 bool item_pocket::favorite_settings::is_disabled( const ccb::sim::WorldRuntime *world ) const

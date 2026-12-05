@@ -21,6 +21,8 @@ class item_location;
 class options_manager;
 struct itype;
 
+class map;
+
 namespace ccb
 {
 namespace sim
@@ -31,6 +33,8 @@ class WorldRuntime;
 
 namespace auto_pickup
 {
+std::list<std::pair<item_location, int>> select_items(
+        map &here, const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location );
 std::list<std::pair<item_location, int>> select_items(
         const std::vector<item_stack::iterator> &from, const tripoint_bub_ms &location ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 /**
@@ -150,10 +154,8 @@ class player_settings : public base_settings
 
         void show();
         bool save_character( const ccb::sim::WorldRuntime *world );
-        bool save_character(); // WAVE2-CROSS-SHARD
         bool save_global();
         void load_character( const ccb::sim::WorldRuntime *world );
-        void load_character(); // WAVE2-CROSS-SHARD
         void load_global();
 
         bool empty() const;

@@ -120,6 +120,8 @@ static void run_spell_handler(
                                     << mod_id << ':' << handler_id << "'";
         return;
     }
+    const ccb::sim::WorldRuntime *const spell_world =
+        caster.world() != nullptr ? caster.world() : owner->world_runtime;
     sol::table payload = platform_callback_payload( *owner, {
         { "caster", static_cast<const Creature *>( &caster ) },
         { "target_creature", target_creature },
@@ -131,7 +133,7 @@ static void run_spell_handler(
             "target", cata::lua_platform::native_callback_point{
                 "bubble", tripoint_rel_ms( target.x(), target.y(), target.z() ) }
         },
-        { "level", static_cast<std::int64_t>( cast_spell.get_level() ) }
+        { "level", static_cast<std::int64_t>( cast_spell.get_level( spell_world ) ) }
     } );
     sol::protected_function callback = handler->second.callback;
     callback_scope callback_guard( *owner );

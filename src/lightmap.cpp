@@ -26,7 +26,6 @@
 #include "debug.h"
 #include "field.h"
 #include "fragment_cloud.h" // IWYU pragma: keep
-#include "game.h"
 #include "item.h"
 #include "item_stack.h"
 #include "level_cache.h"
@@ -40,7 +39,6 @@
 #include "mp_gamestate.h"
 #include "mp_client_conn.h"
 #include "mtype.h"
-#include "npc.h"
 #include "profiling.h"
 #include "point.h"
 #include "sim/world/world_runtime.h"
@@ -150,7 +148,7 @@ void ccb::domains::maps::add_item_light_recursive( map &map_self,  const tripoin
     float ilum = 0.0f; // brightness
     units::angle iwidth = 0_degrees; // 0-360 degrees. 0 is a circular light_source
     units::angle idir = 0_degrees;   // otherwise, it's a light_arc pointed in this direction
-    if( ccb::domains::items::getlight( it,  ilum, iwidth, idir ) ) {
+    if( ccb::domains::items::getlight( it, map_self, ilum, iwidth, idir ) ) {
         if( iwidth > 0_degrees ) {
             ccb::domains::maps::apply_light_arc( map_self,  p, idir, ilum, iwidth );
         } else {
@@ -1145,13 +1143,6 @@ ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helpe
     return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ) );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper( const level_cache &map_cache,
-        const tripoint_bub_ms &p )
-{
-    if( g == nullptr ) { return { true, true, 0.0f }; }
-    return ccb::domains::maps::apparent_light_helper( g->runtime().current_map(), map_cache, p );
-}
 
 lit_level ccb::domains::maps::apparent_light_at( const map &map_self,  const tripoint_bub_ms &p,
                                   const visibility_variables &cache )

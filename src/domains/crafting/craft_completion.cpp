@@ -364,6 +364,46 @@ void ccb::domains::character::complete_craft( Character &char_self,  item &craft
     } );
 }
 
+static void maybe_learn_craft_recipe( Character &char_self, const recipe &making )
+{
+    if( char_self.knows_recipe( &making ) ) {
+        if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
+            ccb::sim::messages::push( char_self.world(),  _( "You craft %s from memory." ),
+                                      making.result_name() );
+        } else {
+            ccb::sim::messages::push( char_self.world(),  _( "%1s crafts %2s from memory." ),
+                                      char_self.get_name(), making.result_name() );
+        }
+        return;
+    }
+    if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
+        ccb::sim::messages::push( char_self.world(),  _( "You craft %s using a reference." ),
+                                  making.result_name() );
+    } else {
+        ccb::sim::messages::push( char_self.world(),  _( "%1s crafts %2s using a reference." ),
+                                  char_self.get_name(), making.result_name() );
+    }
+    int difficulty = making.difficulty;
+    ///\EFFECT_INT increases chance to learn recipe when crafting from a book
+    const double learning_speed =
+        std::max( char_self.get_skill_level( making.skill_used ), 1.0f ) *
+        std::max( char_self.get_int(), 1 );
+    const double time_to_learn = 1000 * 8 * std::pow( difficulty, 4 ) / learning_speed;
+    const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( char_self ), {} };
+    if( ccb::sim::random::ratio( char_self.world(),  making.time_to_craft_moves( char_self, ctx ),
+                                 time_to_learn ) ) {
+        char_self.learn_recipe( &making );
+        if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
+            ccb::sim::messages::push( char_self.world(),  m_good, _( "You memorized the recipe for %s!" ),
+                                      making.result_name() );
+        } else {
+            add_msg_if_player_sees( char_self.world(), char_self.pos_bub(), m_good,
+                                    _( "%1s memorized the recipe for %2s!" ),
+                                    char_self.get_name(), making.result_name() );
+        }
+    }
+}
+
 bool ccb::domains::character::advance_craft_completion( Character &char_self,  item &craft,
         const std::function < bool( std::vector < item> &, bool ) > &deliver )
 {
@@ -451,49 +491,7 @@ bool ccb::domains::character::advance_craft_completion( Character &char_self,  i
         // messages, learning of recipe
         if( !making.is_practice() && ( completion.primary_had_results || !making.result_eocs.empty() ||
                                        making.lua_platform_scripted_output ) ) {
-            // TODO: reconsider recipe memorization
-            if( char_self.knows_recipe( &making ) ) {
-                if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
-                    ccb::sim::messages::push( char_self.world(),  _( "You craft %s from memory." ),
-                                              making.result_name() );
-                } else {
-                    ccb::sim::messages::push( char_self.world(),  _( "%1s crafts %2s from memory." ),
-                                              char_self.get_name(), making.result_name() );
-                }
-            } else {
-                if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
-                    ccb::sim::messages::push( char_self.world(),  _( "You craft %s using a reference." ),
-                                              making.result_name() );
-                } else {
-                    ccb::sim::messages::push( char_self.world(),  _( "%1s crafts %2s using a reference." ),
-                                              char_self.get_name(), making.result_name() );
-                }
-                // If we made it, but we don't know it, we're using a book, device or NPC
-                // as a reference and have a chance to learn it.
-                // Base expected time to learn is 1000*(difficulty^4)/skill/int moves.
-                // This means time to learn is greatly decreased with higher skill level,
-                // but also keeps going up as difficulty goes up.
-                // Worst case is lvl 10, which will typically take
-                // 10^4/10 (1,000) minutes, or about 16 hours of crafting it to learn.
-                int difficulty = making.difficulty;
-                ///\EFFECT_INT increases chance to learn recipe when crafting from a book
-                const double learning_speed =
-                    std::max( char_self.get_skill_level( making.skill_used ), 1.0f ) *
-                    std::max( char_self.get_int(), 1 );
-                const double time_to_learn = 1000 * 8 * std::pow( difficulty, 4 ) / learning_speed;
-                const crafting_cost_context ctx{ ccb::domains::character::book_bonuses_nearby( char_self ), {} };
-                if( ccb::sim::random::ratio( char_self.world(),  making.time_to_craft_moves( char_self, ctx ),
-                                             time_to_learn ) ) {
-                    char_self.learn_recipe( &making );
-                    if( char_self.world() != nullptr && &char_self == &char_self.world()->player() ) {
-                        ccb::sim::messages::push( char_self.world(),  m_good, _( "You memorized the recipe for %s!" ),
-                                 making.result_name() );
-                    } else {
-                        add_msg_if_player_sees( char_self.pos_bub(), m_good, _( "%1s memorized the recipe for %2s!" ),
-                                                char_self.get_name(), making.result_name() );
-                    }
-                }
-            }
+            maybe_learn_craft_recipe( char_self, making );
         }
 
         if( making.has_byproducts() ) {

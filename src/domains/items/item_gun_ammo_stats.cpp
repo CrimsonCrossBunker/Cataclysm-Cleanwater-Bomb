@@ -86,7 +86,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "game.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
@@ -491,14 +490,6 @@ int ccb::domains::items::min_cycle_recoil( const item &item_self )
         }
     }
     return to_cycle;
-}
-
-int ccb::domains::items::gun_dispersion( const item &item_self,  bool with_ammo, bool with_scaling )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return ccb::domains::items::gun_dispersion( item_self, world, with_ammo, with_scaling );
 }
 
 int ccb::domains::items::gun_dispersion( const item &item_self,

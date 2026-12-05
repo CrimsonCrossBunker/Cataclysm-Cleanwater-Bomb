@@ -22,6 +22,7 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
+#include "calendar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -51,7 +52,6 @@
 #include "creature.h"
 #include "event_bus.h"
 #include "event.h"
-#include "game.h"
 #include "help.h"
 #include "item_consumption.h"
 #include "item_disposition.h"
@@ -423,14 +423,6 @@ void notify_craft_owner( world_session &session, character_id owner, const std::
     }
 }
 
-// WAVE2-CROSS-SHARD
-void notify_craft_owner( character_id owner, const std::string &message, bool alarm )
-{
-    if( g != nullptr ) {
-        notify_craft_owner( g->multiplayer_session(), owner, message, alarm );
-    }
-}
-
 std::string take_craft_notifications( inventory_activity_host_state &state )
 {
     std::ostringstream encoded;
@@ -446,16 +438,6 @@ void apply_craft_notifications( ccb::sim::WorldRuntime &rt, const JsonObject &st
     state.read( "craft_notices", notices );
     auto &pending = rt.multiplayer_session()->client_inventory_activity.notices;
     pending.insert( pending.end(), notices.begin(), notices.end() );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void apply_craft_notifications( const JsonObject &state )
-{
-    ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
-                                          ( g != nullptr ? &g->runtime() : nullptr );
-    if( world != nullptr ) {
-        apply_craft_notifications( *world, state );
-    }
 }
 
 bool owns_inventory_activity( const Character &who )

@@ -18,6 +18,7 @@
 #include "city.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "faction.h"
 #include "line.h"
 #include "map.h"
 #include "mapgen_functions.h"
@@ -136,7 +137,7 @@ void fixed_overmap_special_data::check( const std::string &context ) const
         }
 
         if( elem.camp_owner.has_value() ) {
-            if( !elem.camp_owner.value().is_valid() ) {
+            if( !npc_factions::is_valid( elem.camp_owner.value() ) ) {
                 debugmsg( "In %s, camp at %s has invalid owner %s", context, pos.to_string(),
                           elem.camp_owner.value().c_str() );
             }

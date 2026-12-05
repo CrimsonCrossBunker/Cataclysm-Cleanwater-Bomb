@@ -149,7 +149,7 @@ TEST_CASE( "authoritative_throw_matches_native_damage_cost_and_rng", "[multiplay
     prepare_thrower( reference, tripoint_bub_ms( 60, 80, 0 ) );
     REQUIRE( ccb::domains::character::get_cardiofit( who ) == ccb::domains::character::get_cardiofit( reference ) );
     REQUIRE( who.get_stamina_max() == reference.get_stamina_max() );
-    auto victim = make_shared_fast<monster>( mon_test_zombie,
+    auto victim = make_shared_fast<monster>( get_map(), mon_test_zombie,
                   tripoint_bub_ms( 65, 60, 0 ) );
     victim->set_hp( 1000 );
     auto expected_victim = make_shared_fast<monster>( *victim );
@@ -403,7 +403,7 @@ TEST_CASE( "authoritative_sling_matches_native_ignition_damage_cost_and_rng",
     REQUIRE( can_launch_sling( reference, reference_ammo ).success() );
     who.set_moves( 1000 );
     reference.set_moves( 1000 );
-    auto victim = make_shared_fast<monster>( mon_test_zombie,
+    auto victim = make_shared_fast<monster>( get_map(), mon_test_zombie,
                   tripoint_bub_ms( 65, 60, 0 ) );
     victim->set_hp( 1000 );
     auto expected_victim = make_shared_fast<monster>( *victim );

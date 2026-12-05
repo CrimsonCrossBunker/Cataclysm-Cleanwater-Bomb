@@ -225,7 +225,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     std::string scen_ident = "(null)";
     if( ccb::sim::WorldRuntime *const wr = world() ) {
         if( data.read( "scenario", scen_ident ) && string_id<scenario>( scen_ident ).is_valid() ) {
-            wr->set_scenario( &string_id<scenario>( scen_ident ).obj() );
+            wr->assign_scenario( &string_id<scenario>( scen_ident ).obj() );
 
             if( wr->scenario() != nullptr && !wr->scenario()->allowed_start( identity_.start_location ) ) {
                 identity_.start_location = wr->scenario()->random_start_location( wr );
@@ -235,7 +235,7 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
 
             debugmsg( "Tried to use non-existent scenario '%s'. Setting to generic '%s'.",
                       scen_ident.c_str(), generic_scenario->ident().c_str() );
-            wr->set_scenario( generic_scenario );
+            wr->assign_scenario( generic_scenario );
         }
     } else {
         static_cast<void>( data.read( "scenario", scen_ident ) );

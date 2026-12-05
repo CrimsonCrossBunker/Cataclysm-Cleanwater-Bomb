@@ -14,14 +14,12 @@
 #include "bodygraph.h"
 #include "calendar.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "creature.h"
 #include "debug.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "effect.h"
 #include "faction.h"
-#include "game.h"
 #include "game_constants.h"
 #include "init.h"
 #include "map.h"
@@ -1731,22 +1729,4 @@ std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
     return std::make_pair( wind_text, get_wind_color( windpower ) );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::pair<std::string, nc_color> display::safe_mode_text_color( const bool classic_mode )
-{
-    return display::safe_mode_text_color( g->runtime(), classic_mode );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string display::colorized_compass_text( const cardinal_direction dir, const int width )
-{
-    return display::colorized_compass_text( g->runtime(), dir, width );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string display::colorized_compass_legend_text( const int width, const int max_height,
-        int &height )
-{
-    return display::colorized_compass_legend_text( g->runtime(), width, max_height, height );
-}
 

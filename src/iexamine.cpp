@@ -63,7 +63,6 @@
 #include "flat_set.h" // IWYU pragma: keep
 #include "fungal_effects.h"
 #include "furniture_reload.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -71,7 +70,6 @@
 #include "iexamine.h"
 #include "input_enums.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_components.h"
 #include "item_consumption.h"
 #include "item_location.h"
@@ -100,7 +98,6 @@
 #include "mp_inventory_activity.h"
 #include "mtype.h"
 #include "mutation.h"
-#include "npc.h"
 #include "npc_class.h"
 #include "omdata.h"
 #include "options.h"
@@ -158,11 +155,6 @@ bool iexamine::always_false( const map &/*here*/, const tripoint_bub_ms &/*examp
     return false;
 }
 
-bool iexamine::always_false( const tripoint_bub_ms &/*examp*/ )
-{
-    return false;
-}
-
 bool iexamine::false_and_debugmsg( const map &here, const tripoint_bub_ms &examp )
 {
     debugmsg( "Called false_and_debugmsg on %s - was a terrain with an actor configured incorrectly?",
@@ -170,18 +162,7 @@ bool iexamine::false_and_debugmsg( const map &here, const tripoint_bub_ms &examp
     return false;
 }
 
-// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
-bool iexamine::false_and_debugmsg( const tripoint_bub_ms &examp )
-{
-    return false_and_debugmsg( g->runtime().current_map(), examp );
-}
-
 bool iexamine::always_true( const map &/*here*/, const tripoint_bub_ms &/*examp*/ )
-{
-    return true;
-}
-
-bool iexamine::always_true( const tripoint_bub_ms &/*examp*/ )
 {
     return true;
 }
@@ -198,12 +179,6 @@ bool harvestable_now_at( const map &here, const tripoint_bub_ms &examp )
 bool iexamine::harvestable_now( const map &here, const tripoint_bub_ms &examp )
 {
     return harvestable_now_at( here, examp );
-}
-
-// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
-bool iexamine::harvestable_now( const tripoint_bub_ms &examp )
-{
-    return harvestable_now_at( g->runtime().current_map(), examp );
 }
 
 static void examine_vending_machine( Character &you, const tripoint_bub_ms &examp )
@@ -328,13 +303,13 @@ std::optional<iexamine_functions> find_iexamine_functions( const std::string &fu
     if( iter != function_map.end() ) {
         function_data func = iter->second;
         if( function_name == "none" ) {
-            return iexamine_functions{&iexamine::always_false, func.function, func.name, &iexamine::always_false};
+            return iexamine_functions{&iexamine::always_false, func.function, func.name};
         } else if( function_name == "invalid" ) {
-            return iexamine_functions{&iexamine::false_and_debugmsg, func.function, func.name, &iexamine::false_and_debugmsg};
+            return iexamine_functions{&iexamine::false_and_debugmsg, func.function, func.name};
         } else if( harvestable_functions.find( function_name ) != harvestable_functions.end() ) {
-            return iexamine_functions{&iexamine::harvestable_now, func.function, func.name, &iexamine::harvestable_now};
+            return iexamine_functions{&iexamine::harvestable_now, func.function, func.name};
         } else {
-            return iexamine_functions{&iexamine::always_true, func.function, func.name, &iexamine::always_true};
+            return iexamine_functions{&iexamine::always_true, func.function, func.name};
         }
     }
 
@@ -347,5 +322,5 @@ iexamine_functions iexamine_functions_from_string( const std::string &function_n
         return *functions;
     }
     debugmsg( "Could not find an iexamine function matching '%s'!", function_name );
-    return iexamine_functions{&iexamine::always_false, &iexamine::none, no_translation( "invalid" ), &iexamine::always_false };
+    return iexamine_functions{&iexamine::always_false, &iexamine::none, no_translation( "invalid" ) };
 }

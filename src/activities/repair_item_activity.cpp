@@ -94,7 +94,7 @@ struct weldrig_hack {
             return null_item_reference();
         }
         pseudo.ammo_set( itype_battery, ccb::domains::vehicles::fuel::drain( part->vehicle(),  here, itype_battery,
-                ccb::domains::items::ammo_capacity( pseudo,  ammo_battery ),
+                ccb::domains::items::ammo_capacity( pseudo, ammo_battery, false, here.world() ),
                 return_true<vehicle_part &>, false ) );
         return pseudo;
     }

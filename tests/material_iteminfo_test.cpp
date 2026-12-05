@@ -12,6 +12,7 @@
 #include "cata_utility.h"
 #include "coordinates.h"
 #include "crafting.h"
+#include "game.h"
 #include "item.h"
 #include "iteminfo_query.h"
 #include "localized_comparator.h"
@@ -68,7 +69,7 @@ static std::string material_recipe_info( const itype_id &type )
 {
     std::vector<iteminfo> info;
     const iteminfo_query query( { iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES } );
-    ccb::domains::items::info( item( type ),  info, &query );
+    ccb::domains::items::info( item( type ),  info, &query, 1, &g->runtime() );
     return format_item_info( info, {} );
 }
 

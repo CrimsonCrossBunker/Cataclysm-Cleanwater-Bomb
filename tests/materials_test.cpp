@@ -7,8 +7,10 @@
 #include "coordinates.h"
 #include "damage.h"
 #include "fire.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "map_scale_constants.h"
 #include "material.h"
@@ -96,7 +98,7 @@ TEST_CASE( "Portioned_material_flammability", "[material]" )
 TEST_CASE( "Glass_portion_breakability", "[material] [slow]" )
 {
     clear_creatures();
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     item mostly_glass( itype_test_glass_pipe_mostly_glass );
     item mostly_steel( itype_test_glass_pipe_mostly_steel );
 

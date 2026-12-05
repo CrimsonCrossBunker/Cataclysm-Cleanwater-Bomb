@@ -75,7 +75,6 @@ void handle_all_or_npc_liquid( Character &p, item &newit, int radius = 0,
  * `true` indicates some charges have been transferred (but not necessarily all of them).
  */
 bool consume_liquid( Character &who, item &liquid, int radius = 0, const item *avoid = nullptr );
-bool consume_liquid( item &liquid, int radius = 0, const item *avoid = nullptr ); // WAVE2-CROSS-SHARD
 
 /**
  * Handle liquids from inside a container item. The function also handles consuming move points.
@@ -132,7 +131,6 @@ bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target );
 
 // Select destination to use, but don't actually do anything with it. Does not allow for spilling.
 liquid_dest_opt select_liquid_target( Character &who, item &liquid, int radius );
-liquid_dest_opt select_liquid_target( item &liquid, int radius ); // WAVE2-CROSS-SHARD
 // Destination selection only, including ground and vehicle choices. No transfer or activity.
 liquid_dest_opt query_liquid_target( const Character &who, item &liquid, const item *source,
                                      int radius, bool allow_consume = true );

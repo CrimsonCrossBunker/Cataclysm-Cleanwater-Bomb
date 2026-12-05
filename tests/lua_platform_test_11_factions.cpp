@@ -1,4 +1,5 @@
 #include "domains/character/char_progression_social_ops.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
 #include "cata_scope_helpers.h"

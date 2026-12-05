@@ -4,7 +4,6 @@
 #include "avatar.h"
 #include "character.h"
 #include "flag.h"
-#include "item.h"
 #include "item_pocket.h"
 #include "json.h"
 #include "mp_client_conn.h"

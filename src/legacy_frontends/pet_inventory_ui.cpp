@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "avatar.h"
-#include "character.h"
 #include "color.h"
 #include "cursesdef.h"
 #include "enums.h"

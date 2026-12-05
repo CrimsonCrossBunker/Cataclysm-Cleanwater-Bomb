@@ -135,7 +135,6 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -232,7 +231,7 @@ void drain_fermentation_liquids( Character &who, map &here, const tripoint_bub_m
         return;
     }
     auto command = fermentation_vessel::capture( who, here, pos, operation::drain, &*source );
-    const auto choice = query_liquid_destination( *source, &*source, command.batch, true );
+    const auto choice = query_liquid_destination( who, *source, &*source, command.batch, true );
     if( !still_there() || !source || choice.kind == LD_NULL ||
         ( choice.kind == LD_CONSUME && !ccb::domains::character::will_eat( who, *source, true ).success() ) ||
         !still_there() ) {
@@ -447,12 +446,6 @@ bool iexamine::has_keg( const map &here, const tripoint_bub_ms &pos )
     return ::keg::capacity( here, pos ) > 0_ml;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool iexamine::has_keg( const tripoint_bub_ms &pos )
-{
-    return has_keg( g->runtime().current_map(), pos );
-}
-
 void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
 {
     map &here = target_map( you );
@@ -543,7 +536,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         case 0:
             if( batch ) {
                 choice.action = ::keg::operation::dispense;
-                choice.destination = query_liquid_destination( *batch, batch.get_item(), choice.batch, false );
+                choice.destination = query_liquid_destination( you, *batch, batch.get_item(), choice.batch, false );
                 if( choice.destination->kind != LD_NULL ) {
                     submit();
                 }
@@ -591,10 +584,4 @@ bool iexamine::pour_into_keg( map &here, const tripoint_bub_ms &pos, item &liqui
                                   here.name( pos ) );
     }
     return true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent )
-{
-    return pour_into_keg( g->runtime().current_map(), pos, liquid, silent );
 }

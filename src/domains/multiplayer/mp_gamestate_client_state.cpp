@@ -31,7 +31,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
@@ -470,14 +469,6 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_process_incoming()
-{
-    if( g != nullptr ) {
-        client_process_incoming( g->runtime() );
-    }
-}
-
 std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::string &json )
 {
     const avatar &av = rt.u();
@@ -531,12 +522,6 @@ std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::s
         enriched += '}';
     }
     return enriched;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string client_enrich_action( const std::string &json )
-{
-    return g != nullptr ? client_enrich_action( g->runtime(), json ) : json;
 }
 
 void client_wait_for_initial_position( ccb::sim::WorldRuntime &rt )

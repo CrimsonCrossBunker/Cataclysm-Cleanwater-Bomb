@@ -20,7 +20,6 @@
 #include "inventory.h"
 #include "itype.h"
 #include "json.h"
-#include "map.h"
 #include "mp_actor_binding.h"
 #include "npc.h"
 #include "point.h"

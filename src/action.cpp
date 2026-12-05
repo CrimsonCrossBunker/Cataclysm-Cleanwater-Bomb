@@ -44,7 +44,6 @@
 #include "sling.h"
 #include "translations.h"
 #include "type_id.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"

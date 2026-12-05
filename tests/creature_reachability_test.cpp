@@ -377,7 +377,7 @@ TEST_CASE( "creature_registration_filter_survives_moves_swaps_and_repeated_rebui
     creature_tracker tracker;
     std::vector<shared_ptr_fast<monster>> members;
     const auto add_at = [&]( const tripoint_abs_ms & pos ) {
-        auto who = make_shared_fast<monster>( mon_zombie, tripoint_bub_ms::zero );
+        auto who = make_shared_fast<monster>( get_map(), mon_zombie, tripoint_bub_ms::zero );
         who->spawn( pos );
         REQUIRE( tracker.add( who ) );
         members.push_back( who );
@@ -447,7 +447,7 @@ TEST_CASE( "creature_registration_filter_collisions_preserve_authoritative_looku
     creature_tracker tracker;
     std::vector<shared_ptr_fast<monster>> members;
     for( int i = 0; i < 80; ++i ) {
-        auto who = make_shared_fast<monster>( mon_zombie, tripoint_bub_ms::zero );
+        auto who = make_shared_fast<monster>( get_map(), mon_zombie, tripoint_bub_ms::zero );
         who->spawn( tripoint_abs_ms{ 10000 + i, 20000, 0 } );
         REQUIRE( tracker.add( who ) );
         members.push_back( who );
@@ -463,7 +463,7 @@ TEST_CASE( "creature_registration_filter_collisions_preserve_authoritative_looku
     }
     REQUIRE( hash( collision ) % 8192 == bucket );
     REQUIRE_FALSE( tracker.find( collision ) );
-    auto other = make_shared_fast<monster>( mon_zombie, tripoint_bub_ms::zero );
+    auto other = make_shared_fast<monster>( get_map(), mon_zombie, tripoint_bub_ms::zero );
     other->spawn( collision );
     REQUIRE( tracker.add( other ) );
     CHECK( tracker.find( collision ) == other );

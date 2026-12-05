@@ -1301,8 +1301,8 @@ TEST_CASE( "lua_platform_pickup_at_schedules_native_batch_for_exact_character",
         item &first = *entry++;
         item &second = *entry;
         drop_locations selected;
-        selected.emplace_back( item_location( map_cursor( absolute ), &first ), 1 );
-        selected.emplace_back( item_location( map_cursor( absolute ), &second ), 1 );
+        selected.emplace_back( item_location( map_cursor( here, absolute ), &first ), 1 );
+        selected.emplace_back( item_location( map_cursor( here, absolute ), &second ), 1 );
         bool got_native_target = false;
         bool got_native_limits = false;
         cata::lua_platform::activity_pickup_selector picker =

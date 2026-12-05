@@ -16,7 +16,6 @@
 #include "color.h"
 #include "debug.h"
 #include "enums.h"
-#include "game.h"
 #include "item.h"
 #include "localized_comparator.h"
 #include "messages.h"
@@ -530,20 +529,6 @@ int player_morale::get_level() const
     return level;
 }
 
-void player_morale::decay( const time_duration &ticks ) // WAVE2-CROSS-SHARD
-{
-    const Character *const guy = ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ?
-                                 &g->runtime().player() : nullptr;
-    const auto do_decay = [ &ticks ]( morale_point & m ) {
-        m.decay( ticks );
-    };
-
-    std::for_each( points.begin(), points.end(), do_decay );
-    remove_expired();
-    update_bodytemp_penalty( guy, ticks );
-    invalidate();
-}
-
 void player_morale::decay( const Character &guy, const time_duration &ticks )
 {
     const auto do_decay = [ &ticks ]( morale_point & m ) {
@@ -659,12 +644,6 @@ bool player_morale::has_flag( const Character *const guy, const json_character_f
     return guy != nullptr && guy->has_flag( flag );
 }
 
-bool player_morale::has_flag( const json_character_flag &flag )
-{
-    // WAVE2-CROSS-SHARD
-    return has_flag( g != nullptr ? &g->runtime().player() : nullptr, flag );
-}
-
 void player_morale::set_mutation( const trait_id &mid, bool active )
 {
     const auto &mutation = mutations.find( mid );
@@ -700,19 +679,9 @@ void player_morale::on_item_wear( const Character &guy, const item &it )
     set_worn( &guy, it, true );
 }
 
-void player_morale::on_item_wear( const item &it ) // WAVE2-CROSS-SHARD
-{
-    set_worn( g != nullptr ? &g->runtime().player() : nullptr, it, true );
-}
-
 void player_morale::on_item_takeoff( const Character &guy, const item &it )
 {
     set_worn( &guy, it, false );
-}
-
-void player_morale::on_item_takeoff( const item &it ) // WAVE2-CROSS-SHARD
-{
-    set_worn( g != nullptr ? &g->runtime().player() : nullptr, it, false );
 }
 
 void player_morale::on_worn_item_transform( const Character &guy, const item &old_it,
@@ -720,13 +689,6 @@ void player_morale::on_worn_item_transform( const Character &guy, const item &ol
 {
     set_worn( &guy, old_it, false );
     set_worn( &guy, new_it, true );
-}
-
-void player_morale::on_worn_item_transform( const item &old_it, const item &new_it ) // WAVE2-CROSS-SHARD
-{
-    const Character *const guy = g != nullptr ? &g->runtime().player() : nullptr;
-    set_worn( guy, old_it, false );
-    set_worn( guy, new_it, true );
 }
 
 void player_morale::on_worn_item_washed( const Character &guy, const item &it )
@@ -748,14 +710,6 @@ void player_morale::on_worn_item_washed( const Character &guy, const item &it )
     }
 
     update_squeamish_penalty();
-}
-
-void player_morale::on_worn_item_washed( const item &it ) // WAVE2-CROSS-SHARD
-{
-    if( g == nullptr ) {
-        return;
-    }
-    on_worn_item_washed( g->runtime().player(), it );
 }
 
 void player_morale::on_effect_int_change( const efftype_id &eid, int intensity,
@@ -806,12 +760,6 @@ void player_morale::set_worn( const Character *const guy, const item &it, bool w
         update_squeamish_penalty();
     }
     update_constrained_penalty();
-}
-
-void player_morale::set_worn( const item &it, bool worn )
-{
-    // WAVE2-CROSS-SHARD
-    set_worn( g != nullptr ? &g->runtime().player() : nullptr, it, worn );
 }
 
 void player_morale::set_prozac( bool new_took_prozac )
@@ -882,12 +830,6 @@ void player_morale::update_bodytemp_penalty( const Character *const guy,
         add( morale_hot, -2 * to_turns<int>( ticks ), -std::abs( max_hot_penalty ), 1_minutes, 30_seconds,
              true );
     }
-}
-
-void player_morale::update_bodytemp_penalty( const time_duration &ticks )
-{
-    // WAVE2-CROSS-SHARD
-    update_bodytemp_penalty( g != nullptr ? &g->runtime().player() : nullptr, ticks );
 }
 
 void player_morale::update_constrained_penalty()

@@ -104,16 +104,9 @@ void emit_debug( const WorldRuntime *world, debugmode::debug_filter type,
 
 } // namespace ccb::sim::messages
 
-void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg );
 void add_msg_if_player_sees( const Creature &target, std::string msg );
 void add_msg_if_player_sees( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &target,
                              std::string msg );
-template<typename ...Args>
-inline void add_msg_if_player_sees( const tripoint_bub_ms &target, const std::string &msg,
-                                    Args &&... args )
-{
-    return add_msg_if_player_sees( target, string_format( msg, std::forward<Args>( args )... ) );
-}
 template<typename ...Args>
 inline void add_msg_if_player_sees( const Creature &target, const std::string &msg,
                                     Args &&... args )
@@ -129,12 +122,6 @@ inline void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
                                    string_format( msg, std::forward<Args>( args )... ) );
 }
 template<typename ...Args>
-inline void add_msg_if_player_sees( const tripoint_bub_ms &target, const char *const msg,
-                                    Args &&... args )
-{
-    return add_msg_if_player_sees( target, string_format( msg, std::forward<Args>( args )... ) );
-}
-template<typename ...Args>
 inline void add_msg_if_player_sees( const Creature &target, const char *const msg, Args &&... args )
 {
     return add_msg_if_player_sees( target, string_format( msg, std::forward<Args>( args )... ) );
@@ -146,12 +133,6 @@ inline void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
 {
     return add_msg_if_player_sees( world, target,
                                    string_format( msg, std::forward<Args>( args )... ) );
-}
-template<typename ...Args>
-inline void add_msg_if_player_sees( const tripoint_bub_ms &target, const translation &msg,
-                                    Args &&... args )
-{
-    return add_msg_if_player_sees( target, string_format( msg, std::forward<Args>( args )... ) );
 }
 template<typename ...Args>
 inline void add_msg_if_player_sees( const Creature &target, const translation &msg,
@@ -168,23 +149,10 @@ inline void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
                                    string_format( msg, std::forward<Args>( args )... ) );
 }
 
-void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_params &params,
-                             std::string msg );
 void add_msg_if_player_sees( const Creature &target, const game_message_params &params,
                              std::string msg );
 void add_msg_if_player_sees( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &target,
                              const game_message_params &params, std::string msg );
-template<typename ...Args>
-inline void add_msg_if_player_sees( const tripoint_bub_ms &target,
-                                    const game_message_params &params,
-                                    const std::string &msg, Args &&... args )
-{
-    if( params.type == m_debug && !debug_mode ) {
-        return;
-    }
-    return add_msg_if_player_sees( target, params, string_format( msg,
-                                   std::forward<Args>( args )... ) );
-}
 template<typename ...Args>
 inline void add_msg_if_player_sees( const Creature &target, const game_message_params &params,
                                     const std::string &msg, Args &&... args )
@@ -205,17 +173,6 @@ inline void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
         return;
     }
     return add_msg_if_player_sees( world, target, params, string_format( msg,
-                                   std::forward<Args>( args )... ) );
-}
-template<typename ...Args>
-inline void add_msg_if_player_sees( const tripoint_bub_ms &target,
-                                    const game_message_params &params,
-                                    const char *const msg, Args &&... args )
-{
-    if( params.type == m_debug && !debug_mode ) {
-        return;
-    }
-    return add_msg_if_player_sees( target, params, string_format( msg,
                                    std::forward<Args>( args )... ) );
 }
 template<typename ...Args>

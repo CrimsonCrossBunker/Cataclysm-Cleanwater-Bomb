@@ -58123,7 +58123,7 @@
         "lua_name": "ComputerAccessContext",
         "registration": {
           "installer": "platform_v1.install_runtime_api",
-          "line": 677,
+          "line": 680,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
         },
@@ -58515,7 +58515,7 @@
         "lua_name": "GameHandle",
         "registration": {
           "installer": "shared.install_game_handle_api",
-          "line": 660,
+          "line": 683,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_handle.cpp"
         },
@@ -58529,7 +58529,7 @@
         "lua_name": "GameId",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 604,
+          "line": 642,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_bindings_values.cpp"
         },
@@ -58613,7 +58613,7 @@
         "lua_name": "HordeEntityToken",
         "registration": {
           "installer": "shared.install_horde_api",
-          "line": 249,
+          "line": 251,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_hordes.cpp"
         },
@@ -58697,7 +58697,7 @@
         "lua_name": "ItemUseContext",
         "registration": {
           "installer": "platform_v1.install_runtime_api",
-          "line": 662,
+          "line": 665,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
         },
@@ -58725,7 +58725,7 @@
         "lua_name": "LegacyHordeToken",
         "registration": {
           "installer": "shared.install_horde_api",
-          "line": 289,
+          "line": 291,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_hordes.cpp"
         },
@@ -58823,7 +58823,7 @@
         "lua_name": "MapgenPatch",
         "registration": {
           "installer": "shared.install_mapgen_service_api",
-          "line": 372,
+          "line": 378,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp"
         },
@@ -58837,7 +58837,7 @@
         "lua_name": "MapgenUpdateToken",
         "registration": {
           "installer": "shared.install_mapgen_service_api",
-          "line": 345,
+          "line": 351,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp"
         },
@@ -58921,7 +58921,7 @@
         "lua_name": "MissionToken",
         "registration": {
           "installer": "shared.install_mission_api",
-          "line": 688,
+          "line": 699,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_missions.cpp"
         },
@@ -59173,7 +59173,7 @@
         "lua_name": "NullValue",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 600,
+          "line": 638,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_bindings_values.cpp"
         },
@@ -59299,7 +59299,7 @@
         "lua_name": "OvermapTileToken",
         "registration": {
           "installer": "shared.install_overmap_api",
-          "line": 367,
+          "line": 398,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_overmap.cpp"
         },
@@ -59341,7 +59341,7 @@
         "lua_name": "PlatformCanvasContext",
         "registration": {
           "installer": "platform_v1.install_runtime_dialogue_presentation_api",
-          "line": 273,
+          "line": 274,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp"
         },
@@ -59355,7 +59355,7 @@
         "lua_name": "PlatformDialogueContext",
         "registration": {
           "installer": "platform_v1.install_runtime_dialogue_presentation_api",
-          "line": 290,
+          "line": 291,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp"
         },
@@ -59803,7 +59803,7 @@
         "lua_name": "ScriptMapgenContext",
         "registration": {
           "installer": "shared.install_script_mapgen_context_api",
-          "line": 397,
+          "line": 409,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_mapgen.cpp"
         },
@@ -60041,7 +60041,7 @@
         "lua_name": "TimeDuration",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 633,
+          "line": 673,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_bindings_values.cpp"
         },
@@ -60055,7 +60055,7 @@
         "lua_name": "TimePoint",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 651,
+          "line": 691,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_bindings_values.cpp"
         },
@@ -60139,7 +60139,7 @@
         "lua_name": "UnitValue",
         "registration": {
           "installer": "shared.install_value_type_api",
-          "line": 613,
+          "line": 653,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_bindings_values.cpp"
         },

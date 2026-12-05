@@ -443,13 +443,6 @@ void on_world_ready( bool, ccb::sim::WorldRuntime *,
     }
 }
 
-void on_world_ready( bool, const std::function<void()> &finish_native_load )
-{
-    if( finish_native_load ) {
-        finish_native_load();
-    }
-}
-
 void on_restored_avatar_event( const cata::event & )
 {
 }
@@ -459,12 +452,6 @@ void before_save()
 }
 
 bool save_persistent_state( ccb::sim::WorldRuntime *, std::string &error )
-{
-    error.clear();
-    return true;
-}
-
-bool save_persistent_state( std::string &error )
 {
     error.clear();
     return true;

@@ -336,7 +336,8 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
             } else if( creature_hit_chance < 100 ) {
                 hit_part = creature_below->get_random_body_part_of_type( bp_type::leg );
             } else {
-                add_msg_if_player_sees( creature_below->pos_bub(), _( "Falling %1$s misses %2$s!" ), i.tname(),
+                add_msg_if_player_sees( map_self.world(), creature_below->pos_bub(),
+                                        _( "Falling %1$s misses %2$s!" ), i.tname(),
                                         creature_below->disp_name() );
             }
             // Did we hit at all? Then run the message.
@@ -344,10 +345,11 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
                 if( hit_part.is_valid() && creature_below->has_multi_part_anatomy() ) {
                     //~First positional argument: Item name. Second: Name of a person (e.g. "Jane") or player (e.g. "you"). Third: Body part name, accusative.
                     const std::string msg = _( "Falling %1$s hits %2$s on the %3$s for %4$i damage!" );
-                    add_msg_if_player_sees( creature_below->pos_bub(), msg,
+                    add_msg_if_player_sees( map_self.world(), creature_below->pos_bub(), msg,
                                             i.tname(), creature_below->disp_name(), hit_part->accusative, static_cast<int>( damage ) );
                 } else {
-                    add_msg_if_player_sees( creature_below->pos_bub(), _( "Falling %1$s hits %2$s for %3$i damage!" ),
+                    add_msg_if_player_sees( map_self.world(), creature_below->pos_bub(),
+                                            _( "Falling %1$s hits %2$s for %3$i damage!" ),
                                             i.tname(), creature_below->disp_name(), static_cast<int>( damage ) );
                 }
                 // FIXME: Hardcoded damage type!

@@ -31,7 +31,6 @@
 #include "cata_utility.h"
 #include "cata_variant.h"
 #include "catacharset.h"
-#include "character.h"
 #include "city.h"
 #include "color.h"
 #include "coordinates.h"
@@ -84,6 +83,7 @@
 #include "regional_settings.h"
 #include "rng.h"
 #include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
+#include "sim/world/world_runtime.h"
 #include "simple_pathfinding.h"
 #include "sounds.h"
 #include "string_formatter.h"
@@ -224,7 +224,9 @@ void overmap_sidebar::draw_tile_info()
         const auto sm_pos = project_to<coords::sm>( cursor_pos );
 
         if( ter.blends_adjacent( center_vision ) ) {
-            oter_vision::blended_omt info = oter_vision::get_blended_omt_info( cursor_pos, center_vision );
+            overmapbuffer &omb = ( g != nullptr && g->runtime().overmaps() != nullptr ) ?
+                                 *g->runtime().overmaps() : overmap_buffer;
+            oter_vision::blended_omt info = oter_vision::get_blended_omt_info( omb, cursor_pos, center_vision );
             draw_sidebar_text( info.sym, info.color );
         } else {
             draw_sidebar_text( ter.get_symbol( center_vision ), ter.get_color( center_vision ) );

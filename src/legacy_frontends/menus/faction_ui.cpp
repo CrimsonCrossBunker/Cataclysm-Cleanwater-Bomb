@@ -20,7 +20,6 @@
 #include "basecamp.h"
 #include "calendar.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "character.h"
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
@@ -35,7 +34,6 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "localized_comparator.h"
-#include "map.h"
 #include "mission_companion.h"
 #include "mod_manager.h"
 #include "mp_client_conn.h"
@@ -60,6 +58,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "vitamin.h"
+#include "worldfactory.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 
@@ -814,10 +813,13 @@ void faction_ui::creature_display() const
     cataimgui::draw_colored_text( string_format( "%s: %s", _( "Difficulty" ), diff_str ), col_width );
 
     // Origin
+    const mod_manager *const mman = g != nullptr && g->runtime().worlds() != nullptr ?
+                                    &g->runtime().worlds()->get_mod_manager() : nullptr;
     const std::string origin_list = string_format( "%s: %s", _( "Origin" ),
         enumerate_as_string( cr.src.begin(), cr.src.end(),
-    []( const std::pair<mtype_id, mod_id> &source ) {
-        return string_format( "'%s'", source.second->name() );
+    [mman]( const std::pair<mtype_id, mod_id> &source ) {
+        const MOD_INFORMATION *const mod = mman != nullptr ? mman->find_mod( source.second ) : nullptr;
+        return string_format( "'%s'", mod != nullptr ? mod->name() : source.second.c_str() );
     }, enumeration_conjunction::arrow ) );
     cataimgui::draw_colored_text( origin_list, c_light_gray, col_width );
 

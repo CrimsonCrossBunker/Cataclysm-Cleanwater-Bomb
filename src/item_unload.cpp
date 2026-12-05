@@ -13,7 +13,6 @@
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "vpart_position.h"
 #include "flag.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "game_constants.h"
 #include "item_insert.h"
@@ -242,13 +241,6 @@ unload_liquid_choice query_liquid_destination( const Character &who, const item 
         choice.position = here.get_abs( selected.pos );
     }
     return choice;
-}
-
-unload_liquid_choice query_liquid_destination( const item &liquid, const item *target,
-        int64_t identity, bool allow_consume )
-{
-    // WAVE2-CROSS-SHARD
-    return query_liquid_destination( g->runtime().u(), liquid, target, identity, allow_consume );
 }
 
 void unload_liquid_choice::serialize( JsonOut &out ) const

@@ -132,6 +132,8 @@ bool is_chargeable( const item &item_self );
 units::energy energy_remaining( const item &item_self, const Character *carrier = nullptr );
 units::energy energy_remaining( const item &item_self, const Character *carrier, bool ignoreExternalSources );
 int ammo_capacity( const item &item_self, const ammotype &ammo, bool include_linked = false );
+int ammo_capacity( const item &item_self, const ammotype &ammo, bool include_linked,
+                   const ccb::sim::WorldRuntime *world );
 int remaining_ammo_capacity( const item &item_self );
 int ammo_capacity( const item &item_self, int well_idx );
 int remaining_ammo_capacity( const item &item_self, int well_idx );

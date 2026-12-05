@@ -31,7 +31,6 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
-#include "item.h"
 #include "line.h"
 #include "game.h"
 #include "options.h"

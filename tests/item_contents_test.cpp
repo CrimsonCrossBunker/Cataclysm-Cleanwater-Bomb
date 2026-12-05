@@ -251,7 +251,7 @@ TEST_CASE( "item_contents" )
     } );
     // check to see that removing an item works
     CHECK( ccb::domains::items::num_item_stacks( tool_belt ) == 3 );
-    ccb::domains::items::spill_contents( tool_belt,  tripoint_bub_ms::zero );
+    ccb::domains::items::spill_contents( tool_belt, &here, tripoint_bub_ms::zero );
     CHECK( tool_belt.empty() );
 }
 
@@ -300,7 +300,7 @@ TEST_CASE( "overflow_test_into_parent_item", "[item]" )
     }
     REQUIRE( contents_pre == 1 );
 
-    item_location jar_loc( map_cursor( origin ), &jar );
+    item_location jar_loc( map_cursor( here, origin ), &jar );
     jar_loc.overflow( here );
     CHECK( here.i_at( origin ).empty() );
 

@@ -276,7 +276,8 @@ int fuel_capacity( const furn_id &furniture )
 {
     const itype *pseudo = furniture->crafting_pseudo_item_type();
     const itype *fuel = item::find_type( charcoal );
-    return pseudo && fuel->ammo ? ccb::domains::items::ammo_capacity( item( pseudo ),  fuel->ammo->type ) : 0;
+    return pseudo && fuel->ammo ? ccb::domains::items::ammo_capacity( item( pseudo ), fuel->ammo->type,
+            false, nullptr ) : 0;
 }
 
 int fuel_required( units::volume food )

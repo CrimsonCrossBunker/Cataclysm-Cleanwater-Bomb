@@ -61,7 +61,6 @@ class player_morale
         int get_level() const;
         /** Ticks down morale counters and removes them */
         void decay( const Character &guy, const time_duration &ticks = 1_turns );
-        void decay( const time_duration &ticks = 1_turns ); // WAVE2-CROSS-SHARD
         /** Displays morale screen */
         void display( int focus_eq, int pain_penalty, int sleepiness_penalty );
         // dumps the containment of all points into string, for debug purposes
@@ -86,13 +85,9 @@ class player_morale
         void on_mutation_loss( const trait_id &mid );
         void on_stat_change( const std::string &stat, int value );
         void on_item_wear( const Character &guy, const item &it );
-        void on_item_wear( const item &it ); // WAVE2-CROSS-SHARD
         void on_item_takeoff( const Character &guy, const item &it );
-        void on_item_takeoff( const item &it ); // WAVE2-CROSS-SHARD
         void on_worn_item_transform( const Character &guy, const item &old_it, const item &new_it );
-        void on_worn_item_transform( const item &old_it, const item &new_it ); // WAVE2-CROSS-SHARD
         void on_worn_item_washed( const Character &guy, const item &it );
-        void on_worn_item_washed( const item &it ); // WAVE2-CROSS-SHARD
         void on_effect_int_change( const efftype_id &eid, int intensity,
                                    const bodypart_id &bp = bodypart_str_id::NULL_ID().id() );
 
@@ -169,11 +164,9 @@ class player_morale
         void set_prozac( bool new_took_prozac );
         void set_prozac_bad( bool new_took_prozac_bad );
         void set_worn( const Character *guy, const item &it, bool worn );
-        void set_worn( const item &it, bool worn );
         void set_mutation( const trait_id &mid, bool active );
         bool has_mutation( const trait_id &mid );
         bool has_flag( const Character *guy, const json_character_flag &flag );
-        bool has_flag( const json_character_flag &flag );
 
         void remove_if( const std::function<bool( const morale_point & )> &func );
         void remove_expired();
@@ -183,7 +176,6 @@ class player_morale
         void update_masochist_bonus();
         void update_radiophile_bonus();
         void update_bodytemp_penalty( const Character *guy, const time_duration &ticks );
-        void update_bodytemp_penalty( const time_duration &ticks );
         void update_constrained_penalty();
 
     private:

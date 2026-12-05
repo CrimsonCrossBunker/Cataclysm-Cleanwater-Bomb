@@ -97,12 +97,6 @@ bool start_owned_unload( Character &who, map &here, const JsonObject &request )
     return start_item_unload( who, root, selection, false, destination, choices );
 }
 
-unload_liquid_choice query_owned_liquid_destination( const item &liquid, const item *target,
-        int64_t identity )
-{
-    return query_liquid_destination( liquid, target, identity );
-}
-
 void client_select_unload( const item_location &root, const item_location &new_container )
 {
     ccb::sim::WorldRuntime *const world = root.world() != nullptr ? root.world() :
@@ -133,7 +127,7 @@ void client_select_unload( const item_location &root, const item_location &new_c
         if( !selection->target->is_container() && selection->target->is_filthy() ) {
             preview.set_flag( flag_FILTHY );
         }
-        choices.push_back( query_owned_liquid_destination( preview, &*selection->target, identity ) );
+        choices.push_back( query_liquid_destination( u, preview, &*selection->target, identity ) );
     } );
     client_start_unload( *world, make_unload_intent( u, root, *selection, choices ) );
 }

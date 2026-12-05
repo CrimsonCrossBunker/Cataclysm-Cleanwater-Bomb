@@ -62,17 +62,12 @@ struct tutorial_game : public special_game {
             return special_game_type::TUTORIAL;
         }
         bool init( ccb::sim::WorldRuntime *rt ) override;
-        bool init() override;
         void per_turn( ccb::sim::WorldRuntime *rt ) override;
-        void per_turn() override;
         void pre_action( action_id &act, ccb::sim::WorldRuntime *rt ) override;
-        void pre_action( action_id &act ) override;
         void post_action( action_id act, ccb::sim::WorldRuntime *rt ) override;
-        void post_action( action_id act ) override;
         void game_over( ccb::sim::WorldRuntime *rt ) override {
             bind_world( rt );
         }
-        void game_over() override { }
 
     private:
         void add_message( ccb::sim::WorldRuntime *rt, tut_lesson lesson );

@@ -28,7 +28,6 @@
 #include "kill_tracker.h"
 #include "monster.h"
 #include "mtype.h"
-#include "npc.h"
 #include "point.h"
 #include "recipe.h"
 #include "recipe_dictionary.h"

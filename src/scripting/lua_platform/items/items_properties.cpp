@@ -180,7 +180,8 @@ sol::table modify_item_battery_charges(
     item &entry = *resolved.value;
     const int before = entry.ammo_remaining();
     const auto amount = std::clamp<std::int64_t>( before + delta, 0,
-        ccb::domains::items::ammo_capacity( entry,  battery_ammo ) );
+        ccb::domains::items::ammo_capacity( entry, battery_ammo, false,
+                                            runtime_generation.world_runtime() ) );
     entry.ammo_set( battery, static_cast<int>( amount ) );
     sol::table value = state.create_table();
     value["before"] = before;

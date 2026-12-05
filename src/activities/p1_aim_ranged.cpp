@@ -31,7 +31,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "gun_mode.h"
@@ -442,11 +441,6 @@ std::unique_ptr<activity_actor> aim_activity_actor::deserialize( JsonValue &jsin
     data.read( "should_unload_RAS", actor.should_unload_RAS );
 
     return actor.clone();
-}
-
-item_location aim_activity_actor::get_weapon() // STEP3-LEGACY-WRAPPER (LF-ONLY)
-{
-    return get_weapon( g->runtime().player() ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 item_location aim_activity_actor::get_weapon( Character &who )

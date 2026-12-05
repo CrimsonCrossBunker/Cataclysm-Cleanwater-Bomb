@@ -1,4 +1,5 @@
 #include "auto_note.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 #include <cstddef>
@@ -37,10 +38,10 @@ void auto_note_settings::show_gui()
     gui.show();
 
     if( gui.was_changed( true ) ) {
-        save( true );
+        save( true, g != nullptr ? &g->runtime() : nullptr );
     }
     if( gui.was_changed( false ) ) {
-        save( false );
+        save( false, nullptr );
     }
 }
 

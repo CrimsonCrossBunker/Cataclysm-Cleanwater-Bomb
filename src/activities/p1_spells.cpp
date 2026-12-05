@@ -88,14 +88,14 @@ void study_spell_activity_actor::do_turn( player_activity &act, Character &who )
         spell &studying = who.progression().magic->get_spell( selected_spell );
         // If we are studying to gain a level, keep studying until level changes
         if( until_level_gained ) {
-            if( studying.get_level() < next_spell_level ) {
+            if( studying.get_level( who.world() ) < next_spell_level ) {
                 act.moves_left = calendar::INDEFINITELY_LONG;
             } else {
                 act.moves_left = 0;
                 return;
             }
         }
-        const int old_level = studying.get_level();
+        const int old_level = studying.get_level( who.world() );
         // Gain some experience from studying
         const float base_xp_per_tick = studying.exp_modifier( who ) / to_turns<float>( 6_seconds );
 
@@ -117,7 +117,7 @@ void study_spell_activity_actor::do_turn( player_activity &act, Character &who )
                                       true ); // show the skill warning on level up, since we suppress it in practice() above
         }
         // Notify player if the spell leveled up
-        if( studying.get_level() > old_level ) {
+        if( studying.get_level( who.world() ) > old_level ) {
             who.add_msg_if_player( m_good, _( "You gained a level in %s!" ), studying.name() );
         }
     }
@@ -209,7 +209,7 @@ spell casting_spell_snapshot( Character &who, const spell_id &id, const std::opt
     }
     spell result( id );
     const int capped = std::max( 0, std::min( *level, result.get_max_level( who ) ) );
-    result.set_exp( result.exp_for_level( capped ) );
+    result.set_exp( result.exp_for_level( capped, who.world() ) );
     return result;
 }
 } // namespace
@@ -351,7 +351,7 @@ void award_spellcasting_exp_and_event( Character &who, const character_action_gu
     if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
         spell &learned = who.progression().magic->get_spell( sp );
         if( !learned.is_max_level( who ) ) {
-            const int old_level = learned.get_level();
+            const int old_level = learned.get_level( who.world() );
             if( old_level == 0 ) {
                 learned.gain_level( who );
                 if( !lifetime ) {
@@ -366,7 +366,7 @@ void award_spellcasting_exp_and_event( Character &who, const character_action_gu
                 return;
             }
             if( who.progression().magic->knows_spell( sp ) &&
-                who.progression().magic->get_spell( sp ).get_level() != old_level ) {
+                who.progression().magic->get_spell( sp ).get_level( who.world() ) != old_level ) {
                 if( old_level > 0 ) {
                     who.add_msg_if_player( m_good, _( "You gained a level in %s!" ), spell_being_cast.name() );
                 }

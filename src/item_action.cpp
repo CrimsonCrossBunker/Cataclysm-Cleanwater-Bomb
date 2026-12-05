@@ -30,7 +30,6 @@
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
-#include "map.h"
 #include "output.h"
 #include "pimpl.h"
 #include "pocket_type.h"

@@ -24,9 +24,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "json.h"
-#include "map.h"
 #include "options.h"
 #include "output.h"
 #include "point.h"
@@ -714,12 +712,6 @@ void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
     }
 }
 
-void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg )
-{
-    // WAVE2-CROSS-SHARD
-    add_msg_if_player_sees( g != nullptr ? &g->runtime() : nullptr, target, std::move( msg ) );
-}
-
 void add_msg_if_player_sees( const Creature &target, std::string msg )
 {
     const ccb::sim::WorldRuntime *const world = target.world();
@@ -745,14 +737,6 @@ void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
     if( world->player_view()->sees( here, target ) ) {
         ccb::sim::messages::push( world, params, std::move( msg ) );
     }
-}
-
-void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_params &params,
-                             std::string msg )
-{
-    // WAVE2-CROSS-SHARD
-    add_msg_if_player_sees( g != nullptr ? &g->runtime() : nullptr, target, params,
-                            std::move( msg ) );
 }
 
 void add_msg_if_player_sees( const Creature &target, const game_message_params &params,

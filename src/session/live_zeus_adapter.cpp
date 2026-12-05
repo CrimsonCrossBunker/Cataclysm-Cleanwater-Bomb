@@ -661,7 +661,8 @@ core::status live_zeus_adapter::set_ai_order( const protocol::set_ai_order_cmd &
     } else if( npc *guy = rc.character ? rc.character->as_npc() : nullptr ) {
         if( !cmd.faction_id.empty() ) {
             const faction_id fid( cmd.faction_id );
-            if( !fid.is_valid() ) {
+            if( guy->world() == nullptr || guy->world()->factions() == nullptr ||
+                !guy->world()->factions()->is_valid( fid ) ) {
                 return fail_st( core::status_code::invalid_argument,
                                 "Invalid NPC faction_id: " + cmd.faction_id );
             }

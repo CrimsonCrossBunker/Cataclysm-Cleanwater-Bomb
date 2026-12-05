@@ -80,7 +80,7 @@ TEST_CASE( "ordinary_container_pour_preserves_partial_ownership_and_charges",
     REQUIRE( ccb::domains::items::fill_with( source,  incoming, incoming.charges ) == incoming.charges );
     item &source_on_map = here.add_item_or_charges( you.pos_bub() + tripoint::west, source );
     item &target_on_map = here.add_item_or_charges( you.pos_bub() + tripoint::east, target );
-    item_location destination( map_cursor( you.pos_bub() + tripoint::east ), &target_on_map );
+    item_location destination( map_cursor( here, you.pos_bub() + tripoint::east ), &target_on_map );
     item &remaining = ccb::domains::items::legacy_front( source_on_map );
     const faction_id original_owner = remaining.get_owner();
     const faction_id original_old_owner = remaining.get_old_owner();
@@ -116,7 +116,7 @@ TEST_CASE( "ordinary_container_pour_reports_no_transfer_when_parent_is_full",
     REQUIRE( outer.put_in( filler, pocket_type::CONTAINER ).success() );
     const tripoint_bub_ms position = you.pos_bub() + tripoint::east;
     item &on_map = here.add_item_or_charges( position, outer );
-    item_location parent( map_cursor( position ), &on_map );
+    item_location parent( map_cursor( here, position ), &on_map );
     item *inner_on_map = nullptr;
     for( item *contained : on_map.all_items_top() ) {
         if( contained->typeId() == itype_test_waterskin ) {

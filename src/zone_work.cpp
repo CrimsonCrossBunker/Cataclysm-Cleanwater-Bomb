@@ -7,7 +7,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "clzones.h"
-#include "map.h"
 #include "mp_client_conn.h"
 #include "player_activity.h"
 
@@ -31,7 +30,10 @@ zone_query_context active_zone_query( const Character &who )
 
 bool start_owned_zone_work( Character &who, const std::string &action )
 {
-    if( cata_mp::is_client_mode() || who.is_dead_state() || who.mind().activity || who.get_moves() <= 0 ) {
+    ccb::sim::WorldRuntime *const wr = who.world();
+    if( ( wr != nullptr && wr->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ||
+        who.is_dead_state() || who.mind().activity || who.get_moves() <= 0 ) {
         return false;
     }
     if( action == "sort" || action == "sort_static" || action == "sort_personal" ) {
@@ -80,7 +82,6 @@ bool start_owned_zone_work( Character &who, const std::string &action )
         return false;
     }
     const auto query = zone_query_context::for_character( who, who.pos_abs() );
-    ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->zones() != nullptr );
     zone_manager &manager = *wr->zones();
     const faction_id faction = who.get_faction_id();

@@ -1,4 +1,3 @@
-#include "character.h" // IWYU pragma: associated
 
 #include <algorithm> //std::min
 #include <cmath>
@@ -837,7 +836,7 @@ void spellcasting_callback::display_spell_info( size_t index )
 
         ImGui::TableNextColumn();
         ImGui::Text( "%s: %d%s%s", is_psi ? _( "Power Level" ) : _( "Spell Level" ),
-                     sp.get_effective_level(),
+                     sp.get_effective_level( pc.world() ),
                      sp.is_max_level( pc ) ? _( " (MAX)" ) : "", temp_level_adjust_string.c_str() );
         ImGui::TableNextColumn();
         ImGui::Text( "%s: %d", _( "Max Level" ), sp.get_max_level( pc ) );
@@ -859,7 +858,7 @@ void spellcasting_callback::display_spell_info( size_t index )
         ImGui::TableNextColumn();
         ImGui::Text( "%s: ", _( "to Next Level" ) );
         ImGui::SameLine( 0, 0 );
-        ImGui::TextColored( c_light_green, "%d", sp.exp_to_next_level() );
+        ImGui::TextColored( c_light_green, "%d", sp.exp_to_next_level( pc.world() ) );
 
         ImGui::EndTable();
     }

@@ -12,7 +12,6 @@
 #include "character_action_guard.h"
 #include "contents_change_handler.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -396,13 +395,5 @@ void client_request_equipment( ccb::sim::WorldRuntime &rt, const equipment_inten
     client_send( session, encoded.str() );
     who.set_moves( 0 );
     client_mark_action_sent( session );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_request_equipment( const equipment_intent &intent )
-{
-    if( g != nullptr ) {
-        client_request_equipment( g->runtime(), intent );
-    }
 }
 } // namespace cata_mp

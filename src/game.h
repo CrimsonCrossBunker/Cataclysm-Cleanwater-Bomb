@@ -37,7 +37,6 @@ class options_manager;
 class overmapbuffer;
 class worldfactory;
 class zone_manager;
-extern std::unique_ptr<game> g;
 extern const int savegame_version;
 extern int savegame_loading_version;
 
@@ -565,12 +564,6 @@ class game
         std::unique_ptr<render_backend> render_backend_ptr; // NOLINT(cata-serialize)
         std::unique_ptr<game_frontend_windows, void ( * )( game_frontend_windows * )> frontend_windows_; // NOLINT(cata-serialize)
 };
-
-units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
-        const tripoint_bub_ms &location );
-int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location );
-units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
-        const tripoint_bub_ms &location );
 
 namespace cata_event_dispatch
 {

@@ -335,7 +335,7 @@ TEST_CASE( "host_wait_activity_keeps_monsters_advancing",
     REQUIRE( cata_mp::is_hosting() );
     fixture.local.assign_activity( wait_activity_actor( 100_seconds ) );
     REQUIRE( cata_mp::host_is_in_wait_activity() );
-    auto zombie = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto zombie = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
         tripoint_bub_ms( 65, 60, 0 ) );
     const efftype_id stunned( "stunned" );
     zombie->add_effect( stunned, 10_turns );

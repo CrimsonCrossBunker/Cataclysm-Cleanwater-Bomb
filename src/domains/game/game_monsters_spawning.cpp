@@ -96,7 +96,8 @@ static bool can_place_monster( const ccb::sim::WorldRuntime &wr, const monster &
                    mon.mounted_player_id != rider->getID() ) ) {
         return false;
     }
-    return mon.will_move_to( p ) && mon.know_danger_at( p );
+    map &here = wr.current_map();
+    return mon.will_move_to( &here, p ) && mon.know_danger_at( &here, p );
 }
 
 static bool can_place_monster( const ccb::sim::WorldRuntime &wr, const monster &mon, map *here,

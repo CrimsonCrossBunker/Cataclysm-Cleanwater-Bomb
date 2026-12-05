@@ -257,7 +257,10 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
     // Preserve item temporarily for component breakdown
     item temp = *shield;
 
-    shield->get_contents().spill_contents( char_self.pos_bub() );
+    map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                      ? &char_self.world()->current_map()
+                      : nullptr;
+    shield->get_contents().spill_contents( here, here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub() );
 
     shield.remove_item();
 

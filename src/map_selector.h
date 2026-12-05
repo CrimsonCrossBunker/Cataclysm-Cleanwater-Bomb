@@ -20,11 +20,9 @@ class map_cursor : public visitable
         ccb::sim::WorldBinding world_;
 
     public:
-        explicit map_cursor( const tripoint_bub_ms &pos );
         explicit map_cursor( map *here, const tripoint_bub_ms &pos );
         explicit map_cursor( map &here, const tripoint_bub_ms &pos );
         // Marginally faster than the previous operation if you have the absolute coordinates at hand.
-        explicit map_cursor( const tripoint_abs_ms &pos );
         explicit map_cursor( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &pos );
         explicit map_cursor( const map &here, const tripoint_abs_ms &pos );
         ccb::sim::WorldRuntime *world() const noexcept {
@@ -61,7 +59,6 @@ class map_selector : public visitable
          *  @param radius number of adjacent tiles to include (searching from pos outwards)
          *  @param accessible whether found items must be accessible from pos to be considered
          */
-        explicit map_selector( const tripoint_bub_ms &pos, int radius = 0, bool accessible = true );
         explicit map_selector( map &here, const tripoint_bub_ms &pos, int radius = 0,
                                bool accessible = true );
 

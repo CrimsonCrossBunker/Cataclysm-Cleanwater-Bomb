@@ -44,6 +44,7 @@
 #include "map.h"
 #include "map_helpers.h"
 #include "map_scale_constants.h"
+#include "map_selector.h"
 #include "npc.h"
 #include "player_activity.h"
 #include "player_helpers.h"
@@ -57,6 +58,7 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "pickup.h"
+#include "domains/crafting/crafting_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -304,7 +306,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
         }
     }
     REQUIRE( edited != nullptr );
-    edited->set_enabled( false );
+    edited->set_enabled( zm, false );
     CHECK_FALSE( edited->get_enabled() );
 
     ccb::domains::vehicles::topology::shift_parts( *(cart),  here, point_rel_ms( 1, 0 ) );
@@ -361,7 +363,7 @@ TEST_CASE( "vehicle_zone_remove_uses_non_global_map_context", "[zones][vehicle]"
     zone_data *created = zm.create_vehicle_loot_zone( *cart, cargo->mount_pos3(), new_zone,
         other_map.cast_to_map() );
     REQUIRE( created != nullptr );
-    created->set_enabled( false );
+    created->set_enabled( zm, false );
     CHECK_FALSE( created->get_enabled() );
 
     REQUIRE( zm.remove( *created, other_map.cast_to_map() ) );
@@ -381,8 +383,8 @@ TEST_CASE( "vehicle_zone_edit_snapshot_failure_is_fail_closed", "[zones][vehicle
     detached_zone.set_is_vehicle( true );
     const std::string diagnostics = capture_debugmsg_during( [&]() {
         CHECK_FALSE( zm.zone_edited( detached_zone ) );
-        CHECK_FALSE( detached_zone.set_name( "Must stay detached" ) );
-        detached_zone.set_enabled( false );
+        CHECK_FALSE( detached_zone.set_name( zm, "Must stay detached" ) );
+        detached_zone.set_enabled( zm, false );
     } );
     const std::string diagnostic = "Could not snapshot vehicle zone before editing";
     CHECK( diagnostics == diagnostic + diagnostic + diagnostic );
@@ -777,7 +779,7 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
 
     bool pickup_failure = false;
     bool spillable_skipped = false;
-    zone_sorting::zone_items items = zone_sorting::populate_items( src_pos );
+    zone_sorting::zone_items items = ccb::internal::crafting_split::zone_populate_items( here, src_pos );
     zone_sorting::unload_sort_options opts = zone_sorting::set_unload_options( dummy, src_abs,
         false );
     std::vector<item_location> other_activity;
@@ -3302,7 +3304,8 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
     REQUIRE( ccb::domains::items::is_bucket_nonempty( container ) );
     here.add_item_or_charges( start_pos, container );
 
-    zone_sorting::zone_items items = zone_sorting::populate_items( start_pos );
+    zone_sorting::zone_items items =
+        ccb::internal::crafting_split::zone_populate_items( here, start_pos );
     REQUIRE( !items.empty() );
 
     zone_sorting::unload_sort_options zone_unload_options =
@@ -3437,7 +3440,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     here.ter_set( personal_dest_pos, ter_t_floor );
 
     // NPC worker at camp source
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
     worker.set_pos_abs_only( camp_abs );
     worker.wear_item( item( itype_backpack ) );
@@ -3495,7 +3498,7 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     zm.cache_avatar_location();
 
     // NPC worker at camp source
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
     worker.set_pos_abs_only( camp_abs );
     worker.wear_item( item( itype_backpack ) );
@@ -3542,7 +3545,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_unsorted_source",
     create_tile_zone( "Food Dest", zone_type_LOOT_FOOD, here.get_abs( dest_pos ) );
 
     // NPC at avatar's position (near the personal UNSORTED zone)
-    standard_npc worker( "Worker", avatar_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", avatar_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
     worker.set_pos_abs_only( avatar_abs );
     worker.wear_item( item( itype_backpack ) );
@@ -3602,7 +3605,7 @@ TEST_CASE( "npc_zone_sorting_from_vehicle_unsorted_source",
     create_tile_zone( "Camp Food", zone_type_LOOT_FOOD, camp_dest_abs );
 
     // NPC worker at the camp source.
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
     worker.set_pos_abs_only( camp_abs );
     worker.wear_item( item( itype_backpack ) );
@@ -3666,7 +3669,7 @@ TEST_CASE( "npc_zone_sorting_to_vehicle_destination",
     REQUIRE( zm.has_vehicle( zone_type_LOOT_FOOD, camp_dest_abs, faction_your_followers ) );
 
     // NPC worker at the camp source.
-    standard_npc worker( "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
     worker.set_pos_abs_only( camp_abs );
     worker.wear_item( item( itype_backpack ) );
@@ -4627,12 +4630,13 @@ TEST_CASE( "pickup_releases_legacy_own_reservation", "[activities][zones][reserv
     const tripoint_bub_ms pos = you.pos_bub( here );
     item &target = here.add_item_or_charges( pos, item( itype_id( "hammer" ) ) );
     target.set_var( "activity_var", you.identity().name );
-    std::vector<item_location> targets{ item_location( map_cursor( pos ), &target ) };
+    std::vector<item_location> targets{ item_location( map_cursor( here, pos ), &target ) };
     std::vector<int> quantities{ 0 };
     bool stashed = true;
     Pickup::pick_info info;
     you.set_moves( 1000 );
-    REQUIRE( Pickup::do_pickup( targets, quantities, true, stashed, info ) );
+    REQUIRE( Pickup::do_pickup( you, targets, quantities, true, stashed, info,
+                                Pickup::interaction::interactive ) );
     const auto hammers = ccb::domains::character::cache_get_items_with( you,  itype_id( "hammer" ) );
     REQUIRE( hammers.size() == 1 );
     CHECK_FALSE( hammers.front()->has_var( "activity_var" ) );

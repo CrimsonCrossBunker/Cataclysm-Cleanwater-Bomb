@@ -366,8 +366,9 @@ static void process_vehicle_recharger( vehicle &cur_veh, int part, vehicle_part 
         if( ccb::domains::items::is_vehicle_battery( n ) ) {
             chargeable = std::ceil( units::to_kilojoule<double>( n.type->battery->max_capacity -
                                     ccb::domains::items::energy_remaining( n, nullptr ) ) );
-        } else if( ccb::domains::items::ammo_capacity( n, ammo_battery ) ) {
-            chargeable = ccb::domains::items::ammo_capacity( n, ammo_battery ) - n.ammo_remaining();
+        } else if( ccb::domains::items::ammo_capacity( n, ammo_battery, false, here.world() ) ) {
+            chargeable = ccb::domains::items::ammo_capacity( n, ammo_battery, false,
+                         here.world() ) - n.ammo_remaining();
         }
 
         if( !is_running && chargeable > 0 ) {

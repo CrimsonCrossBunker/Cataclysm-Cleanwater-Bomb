@@ -69,7 +69,6 @@
 #include <unordered_map>
 #include "lua_platform_sol.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 
@@ -590,13 +589,6 @@ void clear_character_turn_tasks( Character &actor )
     if( tasks != nullptr ) {
         tasks->clear();
     }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void runtime_world_ready( bool new_game, const std::function<void()> &finish_native_load )
-{
-    runtime_world_ready( new_game, g != nullptr ? &g->runtime() : nullptr,
-                         finish_native_load ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 } // namespace cata::lua_platform

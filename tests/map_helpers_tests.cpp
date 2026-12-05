@@ -45,8 +45,8 @@ monster &spawn_test_monster( const std::string &monster_type, const tripoint_bub
     CAPTURE( here.furn( start ) );
     CAPTURE( here.tr_at( start ) );
     CAPTURE( here.move_cost( start ) );
-    REQUIRE( mon.will_move_to( start ) );
-    REQUIRE( mon.know_danger_at( start ) );
+    REQUIRE( mon.will_move_to( &here, start ) );
+    REQUIRE( mon.know_danger_at( &here, start ) );
 
     monster *const test_monster_ptr = g->place_critter_at( type, start );
     REQUIRE( test_monster_ptr );

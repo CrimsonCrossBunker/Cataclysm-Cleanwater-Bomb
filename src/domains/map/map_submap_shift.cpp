@@ -282,7 +282,9 @@ void map::actualize( const tripoint_rel_sm &grid, const map_simulation_regions *
     // check spoiled stuff, and fill up funnels while we're at it
     ccb::domains::maps::process_items_in_vehicles( *this,  *tmpsub );
     ccb::domains::maps::process_items_in_submap( *this,  *tmpsub, grid );
-    explosion_handler::process_explosions();
+    if( world() != nullptr ) {
+        explosion_handler::process_explosions( *world() );
+    }
     for( int x = 0; x < SEEX; x++ ) {
         for( int y = 0; y < SEEY; y++ ) {
             const point_sm_ms local( x, y );

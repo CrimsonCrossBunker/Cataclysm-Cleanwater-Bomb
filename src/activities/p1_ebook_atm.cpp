@@ -22,7 +22,6 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
-#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "omdata.h"
@@ -291,8 +290,8 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
         // immediately convert bill to e-money
         int value = units::to_cent( cash_item->type->price );
         value *= 0.99;  // subtract fee
-        if( value > ccb::domains::items::ammo_capacity( *(destination_cash_card),  ammo_money ) -
-            destination_cash_card->ammo_remaining() ) {
+        if( value > ccb::domains::items::ammo_capacity( *destination_cash_card, ammo_money, false,
+                who.world() ) - destination_cash_card->ammo_remaining() ) {
             const std::string msg = _( "Destination card is full." );
             if( ccb::sim::prompts::notify_item_popup(
                     "p1_ebook_atm::card_full", msg ) ) {
@@ -334,7 +333,8 @@ void atm_activity_actor::do_turn( player_activity &act, Character &who )
             }
             // should we check for max capacity here?
             if( cash_card_withdraw->ammo_remaining() >
-                ccb::domains::items::ammo_capacity( *(destination_cash_card),  ammo_money ) - destination_cash_card->ammo_remaining() ) {
+                ccb::domains::items::ammo_capacity( *destination_cash_card, ammo_money, false,
+                        who.world() ) - destination_cash_card->ammo_remaining() ) {
                 ccb::sim::messages::push( who.world(),  m_info,
                          _( "Your highest-value cash card is full; remove from inventory and try another cash card." ) );
                 act.set_to_null();
@@ -391,7 +391,8 @@ void atm_activity_actor::finish( player_activity &act, Character &who )
             if( inserted == cash_amount ) {
                 break;
             }
-            int max_cap = ccb::domains::items::ammo_capacity( *(cc),  ammo_money ) - cc->ammo_remaining();
+            int max_cap = ccb::domains::items::ammo_capacity( *cc, ammo_money, false,
+                          who.world() ) - cc->ammo_remaining();
             int to_insert = std::min( max_cap, remaining );
             // insert whatever there's room for + the old balance.
             cc->ammo_set( cc->ammo_default(), to_insert + cc->ammo_remaining() );

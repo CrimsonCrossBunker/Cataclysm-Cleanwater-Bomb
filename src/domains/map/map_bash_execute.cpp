@@ -134,8 +134,8 @@ bool try_damage_bash_target( map &map_self, const tripoint_bub_ms &p, bash_param
         const int sound_volume = sound_fail_vol == -1 ? 12 : sound_fail_vol;
         params.did_bash = true;
         if( !params.silent ) {
-            sounds::sound( p, sound_volume, sounds::sound_t::combat, state.bash->sound_fail, false,
-                           "smash_fail", soundfxvariant );
+            sounds::sound( map_self.world(), p, sound_volume, sounds::sound_t::combat,
+                           state.bash->sound_fail, false, "smash_fail", soundfxvariant );
         }
 
         // add here because early return, otherwise they're added at the end
@@ -277,7 +277,7 @@ void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
     bash_target_state state = resolve_bash_target( map_self, p, params );
 
     if( map_self.has_flag( ter_furn_flag::TFLAG_ALARMED, p ) ) {
-        sounds::sound( p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
+        sounds::sound( map_self.world(), p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
                        false, "environment", "alarm" );
     }
 
@@ -285,7 +285,7 @@ void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
         // Nothing bashable here
         if( map_self.impassable( p ) ) {
             if( !params.silent ) {
-                sounds::sound( p, 18, sounds::sound_t::combat, _( "thump!" ),
+                sounds::sound( map_self.world(), p, 18, sounds::sound_t::combat, _( "thump!" ),
                                false, "smash_fail", "default" );
             }
 
@@ -310,7 +310,7 @@ void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
     if( ( ( state.smash_furn && map_self.has_flag_furn( ter_furn_flag::TFLAG_FUNGUS, p ) ) ||
           ( state.smash_ter && map_self.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p ) ) ) &&
         map_self.field_at( p ).find_field( fd_fire ) == nullptr ) {
-        fungal_effects().create_spores( p );
+        fungal_effects().create_spores( map_self, p );
     }
 
     const int sound_vol = state.bash->sound_vol;
@@ -353,7 +353,7 @@ void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
     }
 
     if( state.bash->explosive > 0 ) {
-        explosion_handler::explosion( nullptr, p, state.bash->explosive, 0.8, false );
+        explosion_handler::explosion( nullptr, &map_self, p, state.bash->explosive, 0.8, false );
     }
 
     if( will_collapse && !map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) ) {
@@ -372,7 +372,7 @@ void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p,
     params.success |= success; // Not always true, so that we can tell when to stop destroying
     params.bashed_solid = true;
     if( !sound.empty() && !params.silent ) {
-        sounds::sound( p, sound_volume, sounds::sound_t::combat, sound, false,
+        sounds::sound( map_self.world(), p, sound_volume, sounds::sound_t::combat, sound, false,
                        soundfxid, soundfxvariant );
     }
 }
@@ -463,8 +463,8 @@ void ccb::domains::maps::bash_items( map &map_self,  const tripoint_bub_ms &p, b
 
     // Add a glass sound even when something else also breaks
     if( smashed_glass && !params.silent ) {
-        sounds::sound( p, 12, sounds::sound_t::combat, _( "glass shattering." ), false,
-                       "smash_success", "smash_glass_contents" );
+        sounds::sound( map_self.world(), p, 12, sounds::sound_t::combat,
+                       _( "glass shattering." ), false, "smash_success", "smash_glass_contents" );
     }
 }
 
@@ -477,7 +477,7 @@ void ccb::domains::maps::bash_vehicle( map &map_self,  const tripoint_bub_ms &p,
             ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam.second, dam.first );
         }
         if( !params.silent ) {
-            sounds::sound( p, 18, sounds::sound_t::combat, _( "crash!" ), false,
+            sounds::sound( map_self.world(), p, 18, sounds::sound_t::combat, _( "crash!" ), false,
                            "smash_success", "hit_vehicle" );
         }
 

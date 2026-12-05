@@ -13,7 +13,6 @@
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "item.h"
 #include "lua_platform_content.h"
 #include "requirements.h"
 

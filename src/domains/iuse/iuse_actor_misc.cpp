@@ -507,7 +507,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         // bomb) already draws emp_blast via that explosion's light_effect above; a
         // pure-EMP item like the EMP grenade has no explosion block (power < 0), so
         // draw the overlay here instead — otherwise its detonation is invisible.
-        if( explosion.power < 0.0f && options_manager::get_option<bool>(
+        if( explosion.power < 0.0f && here != nullptr && options_manager::get_option<bool>(
                 world->options(), "ANIMATIONS" ) &&
             bubble_map != nullptr && bubble_map->inbounds( here->get_abs( pos ) ) ) {
             vfx_emit e;
@@ -516,7 +516,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
             e.target = e.origin;
             e.radius = std::max( 1, emp_blast_radius );
             e.light = explosion_lights::emp_blast;
-            explosion_handler::play_vfx( e );
+            explosion_handler::play_vfx( e, *here );
         }
         for( const tripoint_bub_ms &dest : here->points_in_radius( pos, emp_blast_radius ) ) {
             // TODO: Use map aware 'emp_blast' when available.

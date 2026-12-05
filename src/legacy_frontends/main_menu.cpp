@@ -1213,7 +1213,7 @@ bool main_menu::start_tutorial()
         debugmsg( "Error: %s", err.what() );
         return false;
     }
-    if( !g->sim_world().gamemode->init() ) {
+    if( !g->sim_world().gamemode->init( &g->runtime() ) ) {
         return false;
     }
     cleanup.cancel();

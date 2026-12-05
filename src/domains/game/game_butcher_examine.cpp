@@ -471,7 +471,8 @@ void execute_butcher_choice(
                 }
                 salvage_selected( targets, true );
             } else if( choice.index == MULTIBUTCHER ) {
-                if( const std::optional<butcher_type> bt = butcher_submenu( cand.corpses ); bt.has_value() ) {
+                if( const std::optional<butcher_type> bt = butcher_submenu( u, cand.corpses );
+                    bt.has_value() ) {
                     std::vector<item_location> targets;
                     targets.reserve( cand.corpses.size() );
                     for( const map_stack::iterator &it : cand.corpses ) {
@@ -488,7 +489,7 @@ void execute_butcher_choice(
             }
             break;
         case butcher_menu_kind::corpse:
-            if( const std::optional<butcher_type> bt = butcher_submenu( cand.corpses, choice.index );
+            if( const std::optional<butcher_type> bt = butcher_submenu( u, cand.corpses, choice.index );
                 bt.has_value() ) {
                 butcher_selected( { item_location( map_cursor( here, pos ), &*cand.corpses[choice.index] ) }, *bt );
             }

@@ -11,7 +11,6 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
-#include "game.h"
 #include "game_constants.h"
 #include "map.h"
 #include "mapgen_functions.h"
@@ -525,16 +524,6 @@ std::string talk_function::name_mission_tabs(
     }
     return bcp->expansion_tab( base_camps::base_dir );
 }
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string talk_function::name_mission_tabs(
-    const tripoint_abs_omt &omt_pos, const std::string &role_id,
-    const std::string &cur_title, base_camps::tab_mode cur_tab )
-{
-    return talk_function::name_mission_tabs(
-               g != nullptr ? &g->runtime() : nullptr, omt_pos, role_id, cur_title, cur_tab );
-}
-
 
 std::string basecamp::name_display_of( const mission_id &miss_id )
 {

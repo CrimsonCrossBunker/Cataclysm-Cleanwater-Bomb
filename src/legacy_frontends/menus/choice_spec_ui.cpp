@@ -87,7 +87,7 @@ protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &sp
         if( spec.choice_id == "ranged::mode_fire" && you.mind().activity &&
             you.mind().activity.actor ) {
             if( auto *aim = dynamic_cast<aim_activity_actor *>( you.mind().activity.actor.get() ) ) {
-                item_location weap = aim->get_weapon();
+                item_location weap = aim->get_weapon( you );
                 if( weap ) {
                     gun_mode gmode = ccb::domains::items::gun_current_mode( *weap );
                     ui.mode = ccb::internal::combat_split::target_ui::TargetMode::Fire;

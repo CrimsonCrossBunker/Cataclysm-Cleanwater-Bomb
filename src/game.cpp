@@ -25,7 +25,6 @@
 #include "cata_path.h"
 #include "char_validity_check.h"
 #include "craft_reservation.h"
-#include "character.h"
 #include "clzones.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -49,7 +48,6 @@
 #include "lua_platform_loader.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_memory.h"
 #include "map_viewpoint.h"
 #include "mapbuffer.h"
@@ -83,7 +81,6 @@
 #include "translations.h"
 #include "uistate.h"
 #include "units.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
 

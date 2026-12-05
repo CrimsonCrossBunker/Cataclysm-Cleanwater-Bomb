@@ -146,8 +146,6 @@ struct comfort_data {
                              const time_point &now ) const;
     response get_comfort_at( map &here, const tripoint_bub_ms &p,
                              const time_point &now ) const;
-    response get_comfort_at( const tripoint_bub_ms &p,
-                             const time_point &now ) const; // WAVE2-CROSS-SHARD
 
     void deserialize( const JsonObject &jo );
     bool was_loaded = false;

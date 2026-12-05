@@ -185,7 +185,7 @@ bool mattack::absorb_items( monster *z )
         // check if the item being removed is a corpse so that the items are dropped.
         // only do this if the monster is selectively eating flesh
         if( it->is_container() && !absorb_material.empty() ) {
-            ccb::domains::items::spill_contents( *(it),  z->pos_bub() );
+            ccb::domains::items::spill_contents( *(it), &here, z->pos_bub() );
         }
         here.i_rem( z->pos_bub(), it );
     }

@@ -39,7 +39,6 @@
 #include "cata_path.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_id.h"
 #include "color.h"
 #include "creature.h"

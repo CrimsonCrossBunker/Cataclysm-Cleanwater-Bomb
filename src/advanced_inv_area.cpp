@@ -14,7 +14,6 @@
 #include "enums.h"
 #include "field.h"
 #include "field_type.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item.h"
@@ -34,10 +33,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_world_ops.h"
 
-int advanced_inv_area::get_item_count() const
+int advanced_inv_area::get_item_count( const Character &player_character ) const
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    Character &player_character = g->runtime().player();
     if( id == AIM_INVENTORY ) {
         return player_character.inventory_state().inv->size();
     } else if( id == AIM_WORN ) {
@@ -47,7 +44,11 @@ int advanced_inv_area::get_item_count() const
     } else if( id == AIM_DRAGGED ) {
         return can_store_in_vehicle() ? get_vehicle_stack().size() : 0;
     } else {
-        map &here = player_character.world()->current_map();
+        ccb::sim::WorldRuntime *const rt = player_character.world();
+        if( rt == nullptr || rt->active_map_context() == nullptr ) {
+            return 0;
+        }
+        map &here = rt->current_map();
         return here.i_at( pos ).size();
     }
 }
@@ -64,10 +65,8 @@ advanced_inv_area::advanced_inv_area( aim_location id, const point &h, tripoint 
 {
 }
 
-void advanced_inv_area::init()
+void advanced_inv_area::init( Character &player_character )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    avatar &player_character = g->runtime().u();
     pos = player_character.pos_bub() + off;
     veh = nullptr;
     vstor = -1;
@@ -77,7 +76,12 @@ void advanced_inv_area::init()
     // must update in main function
     weight = 0_gram;
     weight_veh = 0_gram;
-    map &here = player_character.world()->current_map();
+    ccb::sim::WorldRuntime *const rt = player_character.world();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        canputitemsloc = ( id == AIM_INVENTORY || id == AIM_WORN || id == AIM_ALL );
+        return;
+    }
+    map &here = rt->current_map();
     switch( id ) {
         case AIM_INVENTORY:
         case AIM_WORN:
@@ -106,7 +110,7 @@ void advanced_inv_area::init()
             break;
         case AIM_CONTAINER:
             // set container position based on location
-            set_container_position();
+            set_container_position( player_character );
             // location always valid, actual check is done in canputitems()
             // and depends on selected item in pane (if it is valid container)
             canputitemsloc = true;
@@ -226,10 +230,8 @@ static tripoint_rel_ms aim_vector( aim_location id )
     }
 }
 
-void advanced_inv_area::set_container_position()
+void advanced_inv_area::set_container_position( Character &player_character )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    avatar &player_character = g->runtime().u();
     // update the offset of the container based on location
     if( uistate.adv_inv_container_location == AIM_DRAGGED ) {
         off = player_character.body_state().grab_point;
@@ -239,7 +241,13 @@ void advanced_inv_area::set_container_position()
     // update the absolute position
     pos = player_character.pos_bub() + off;
     // update vehicle information
-    const map &here = player_character.world()->current_map();
+    ccb::sim::WorldRuntime *const rt = player_character.world();
+    if( rt == nullptr || rt->active_map_context() == nullptr ) {
+        veh = nullptr;
+        vstor = -1;
+        return;
+    }
+    const map &here = rt->current_map();
     if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
         veh = &vp->vehicle();
         vstor = vp->part_index();

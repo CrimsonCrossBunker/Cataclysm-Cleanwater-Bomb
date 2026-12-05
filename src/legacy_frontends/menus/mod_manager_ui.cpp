@@ -63,8 +63,8 @@ std::string mod_ui::get_information( const MOD_INFORMATION *mod )
     if( !mod->dependencies.empty() ) {
         const auto &deps = mod->dependencies;
         std::string str = enumerate_as_string( deps.begin(), deps.end(), [&]( const mod_id & e ) {
-            if( e.is_valid() ) {
-                return string_format( "[%s]", e->name() );
+            if( const MOD_INFORMATION *const dep = active_manager.find_mod( e ) ) {
+                return string_format( "[%s]", dep->name() );
             } else {
                 return string_format( "[<color_red>%s</color>]", e.c_str() );
             }
@@ -93,7 +93,7 @@ std::string mod_ui::get_information( const MOD_INFORMATION *mod )
 std::optional<mod_id> mod_ui::find_mod_conflict( const mod_id &checked_mod,
         const std::vector<mod_id> &active_list )
 {
-    return mod_manager::find_mod_conflict( checked_mod, active_list );
+    return mod_manager::find_mod_conflict( active_manager, checked_mod, active_list );
 }
 
 void mod_ui::try_add( const mod_id &mod_to_add,
@@ -104,18 +104,21 @@ void mod_ui::try_add( const mod_id &mod_to_add,
         // The same mod can not be added twice. That makes no sense.
         return;
     }
-    if( !mod_to_add.is_valid() ) {
+    const MOD_INFORMATION *const mod_ptr = active_manager.find_mod( mod_to_add );
+    if( mod_ptr == nullptr ) {
         debugmsg( "Unable to load mod \"%s\".", mod_to_add.c_str() );
         return;
     }
     std::optional<mod_id> conflict = find_mod_conflict( mod_to_add, active_list );
     if( conflict ) {
+        const MOD_INFORMATION *const conflict_mod = active_manager.find_mod( *conflict );
+        const std::string conflict_name = conflict_mod != nullptr ? conflict_mod->name() : conflict->str();
         popup( _( "Unable to add %s.  It conflicts with %s." ),
-               mod_to_add->name(), ( *conflict )->name() );
+               mod_ptr->name(), conflict_name );
         return;
     }
 
-    const MOD_INFORMATION &mod = *mod_to_add;
+    const MOD_INFORMATION &mod = *mod_ptr;
     if( mod.lua_platform_version != 0 && !mod.lua_platform_error.empty() ) {
         popup( _( "Unable to add %1$s: %2$s" ), mod.name(), mod.lua_platform_error );
         return;
@@ -138,10 +141,11 @@ void mod_ui::try_add( const mod_id &mod_to_add,
     // get dependencies of selection in the order that they would appear from the top of the active list
     std::vector<mod_id> dependencies = mm_tree.get_dependencies_of_X_as_strings( mod.ident );
     for( const mod_id &dependency : dependencies ) {
-        if( dependency->lua_platform_version != 0 &&
-            !dependency->lua_platform_error.empty() ) {
+        const MOD_INFORMATION *const dep_mod = active_manager.find_mod( dependency );
+        if( dep_mod != nullptr && dep_mod->lua_platform_version != 0 &&
+            !dep_mod->lua_platform_error.empty() ) {
             popup( _( "Unable to add %1$s because trusted Lua dependency %2$s is unavailable: %3$s" ),
-                   mod.name(), dependency->name(), dependency->lua_platform_error );
+                   mod.name(), dep_mod->name(), dep_mod->lua_platform_error );
             return;
         }
     }
@@ -149,9 +153,10 @@ void mod_ui::try_add( const mod_id &mod_to_add,
     if( confirm_trusted_lua ) {
         std::vector<std::string> trusted_names;
         for( const mod_id &candidate : dependencies ) {
+            const MOD_INFORMATION *const cand_mod = active_manager.find_mod( candidate );
             if( std::find( active_list.begin(), active_list.end(), candidate ) ==
-                active_list.end() && candidate->lua_platform_version != 0 ) {
-                trusted_names.push_back( candidate->name() );
+                active_list.end() && cand_mod != nullptr && cand_mod->lua_platform_version != 0 ) {
+                trusted_names.push_back( cand_mod->name() );
             }
         }
         if( mod.lua_platform_version != 0 ) {
@@ -170,7 +175,10 @@ void mod_ui::try_add( const mod_id &mod_to_add,
     // check to see if mod is a core, and if so check to see if there is already a core in the mod list
     if( mod.core ) {
         //  (more than 0 active elements) && (active[0] is a CORE) && active[0] is not the add candidate
-        if( !active_list.empty() && active_list[0]->core && active_list[0] != mod_to_add ) {
+        const MOD_INFORMATION *const first_mod = !active_list.empty() ?
+                active_manager.find_mod( active_list[0] ) : nullptr;
+        if( !active_list.empty() && first_mod != nullptr && first_mod->core &&
+            active_list[0] != mod_to_add ) {
             // remove existing core
             try_rem( 0, active_list );
         }
@@ -183,7 +191,8 @@ void mod_ui::try_add( const mod_id &mod_to_add,
         bool new_core = false;
         for( auto &i : dependencies ) {
             if( std::find( active_list.begin(), active_list.end(), i ) == active_list.end() ) {
-                if( i->core ) {
+                const MOD_INFORMATION *const dep_mod = active_manager.find_mod( i );
+                if( dep_mod != nullptr && dep_mod->core ) {
                     mods_to_add.insert( mods_to_add.begin(), i );
                     new_core = true;
                 } else {
@@ -215,9 +224,10 @@ void mod_ui::try_rem( size_t selection, std::vector<mod_id> &active_list )
     }
     const mod_id sel_string = active_list[selection];
 
-    const MOD_INFORMATION &mod = *active_list[selection];
+    const MOD_INFORMATION *const mod = active_manager.find_mod( sel_string );
+    const mod_id &target_id = mod != nullptr ? mod->ident : sel_string;
 
-    std::vector<mod_id> dependents = mm_tree.get_dependents_of_X_as_strings( mod.ident );
+    std::vector<mod_id> dependents = mm_tree.get_dependents_of_X_as_strings( target_id );
 
     // search through the rest of the active list for mods that depend on this one
     for( auto &i : dependents ) {
@@ -295,8 +305,9 @@ bool mod_ui::can_shift_up( size_t selection, const std::vector<mod_id> &active_l
     mod_id newsel_id = active_list[newsel];
     bool newsel_is_dependency =
         std::find( dependencies.begin(), dependencies.end(), newsel_id ) != dependencies.end();
+    const MOD_INFORMATION *const newsel_mod = active_manager.find_mod( newsel_id );
 
-    return !newsel_id->core && !newsel_is_dependency;
+    return ( newsel_mod == nullptr || !newsel_mod->core ) && !newsel_is_dependency;
 }
 
 bool mod_ui::can_shift_down( size_t selection, const std::vector<mod_id> &active_list )
@@ -320,6 +331,7 @@ bool mod_ui::can_shift_down( size_t selection, const std::vector<mod_id> &active
     mod_id selstring = active_list[oldsel];
     bool sel_is_dependency =
         std::find( dependents.begin(), dependents.end(), selstring ) != dependents.end();
+    const MOD_INFORMATION *const mod_ptr = active_manager.find_mod( modstring );
 
-    return !modstring->core && !sel_is_dependency;
+    return ( mod_ptr == nullptr || !mod_ptr->core ) && !sel_is_dependency;
 }

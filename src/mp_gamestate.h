@@ -225,25 +225,19 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
 bool client_uses_firearm_intents( const ccb::sim::WorldRuntime &rt, const item &weapon );
 bool client_uses_firearm_intents( const item &weapon );
 void client_start_firearm_activity( ccb::sim::WorldRuntime &rt, unsigned int bionic_uid = 0 );
-void client_start_firearm_activity( unsigned int bionic_uid = 0 );
 void client_finish_firearm_activity( ccb::sim::WorldRuntime &rt );
-void client_finish_firearm_activity();
 void client_apply_firearm_preview( ccb::sim::WorldRuntime &rt, aim_activity_actor &aim );
-void client_apply_firearm_preview( aim_activity_actor &aim );
 void client_finish_ready_firearm_activity( ccb::sim::WorldRuntime &rt );
-void client_finish_ready_firearm_activity();
 firearm_view_phase client_firearm_phase( const world_session &session );
 firearm_view_phase client_firearm_phase();
 void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
                              const std::string &action );
-void client_request_firearm( const tripoint_bub_ms &target, const std::string &action );
 void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &target,
                              const std::string &action, const item_location &ammo,
                              int burst_rounds = 0 );
 void client_request_firearm( const tripoint_bub_ms &target, const std::string &action,
                              const item_location &ammo, int burst_rounds = 0 );
 void client_cancel_firearm_activity( ccb::sim::WorldRuntime &rt, bool unload_ras );
-void client_cancel_firearm_activity( bool unload_ras );
 void client_request_throw( ccb::sim::WorldRuntime &rt, const throw_intent &intent );
 void client_request_throw( const throw_intent &intent );
 
@@ -305,7 +299,7 @@ void mp_on_world_exit();
 void mp_cleanup_stale_npcs_after_load( ccb::sim::WorldRuntime &rt );
 void mp_cleanup_stale_npcs_after_load();
 
-// Host: the world's overmap seed (g->get_seed()), captured on the game thread.
+// Host: the world's overmap seed, captured on the game thread.
 // Sent to the client in the join 'welcome' so it can match the host's terrain.
 unsigned int mp_host_world_seed();
 void mp_set_host_world_name( world_session &session, const std::string &name );
@@ -443,7 +437,6 @@ void mp_open_session_menu();
 
 // Co-op block appended to the debug "Generate game report" output (debug.cpp).
 std::string mp_game_report_section( const world_session &session );
-std::string mp_game_report_section();
 
 // Client-only: ensure a minimal scratch world exists so the client's
 // character-creation flow doesn't force the user into worldgen when they

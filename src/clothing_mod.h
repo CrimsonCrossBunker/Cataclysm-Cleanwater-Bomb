@@ -13,6 +13,7 @@
 #include "translation.h"
 #include "type_id.h"
 
+class Character;
 class JsonObject;
 class item;
 template<typename T> struct enum_traits;
@@ -50,7 +51,8 @@ struct mod_value {
 struct clothing_mod {
     void load( const JsonObject &jo, std::string_view src );
     static void finalize_all();
-    float get_mod_val( const clothing_mod_type &type, const item &it ) const;
+    float get_mod_val( const clothing_mod_type &type, const item &it,
+                       const Character *viewer = nullptr ) const;
     bool has_mod_type( const clothing_mod_type &type ) const;
 
     clothing_mod_id id;

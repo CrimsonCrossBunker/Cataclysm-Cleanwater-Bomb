@@ -38,7 +38,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -121,13 +120,6 @@ bool has_pre_terrain( const map &here, const Character &you, const construction 
         }
     }
     return false;
-}
-
-void load_available_constructions( std::vector<construction_group_str_id> &available,
-                                   std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
-                                   int filter_mode )
-{
-    load_available_constructions( g->runtime().u(), available, cat_available, filter_mode ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 void load_available_constructions( avatar &player_character,

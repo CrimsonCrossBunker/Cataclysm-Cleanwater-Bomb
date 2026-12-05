@@ -32,7 +32,6 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
-#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "mp_client_conn.h"

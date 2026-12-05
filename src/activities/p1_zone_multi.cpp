@@ -457,11 +457,11 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
                 what_we_need, you, act_id, tool_pickup, src_loc ) ) {
             const tripoint_bub_ms you_pos_bub = you.pos_bub();
             if( zone ) {
-                add_msg_if_player_sees( you_pos_bub, m_info, string_format(
+                add_msg_if_player_sees( you.world(), you_pos_bub, m_info, string_format(
                                             _( "The required items are not available to complete the %s task at zone %s." ),
                                             act_id.c_str(), zone->get_name() ) );
             } else {
-                add_msg_if_player_sees( you_pos_bub, m_info, string_format(
+                add_msg_if_player_sees( you.world(), you_pos_bub, m_info, string_format(
                                             _( "The required items are not available to complete the %s task." ),
                                             act_id.c_str() ) );
             }

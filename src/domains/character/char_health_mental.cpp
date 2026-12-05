@@ -76,7 +76,6 @@
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
-#include "vehicle.h"
 #include "viewer.h"
 #include "vitamin.h"
 #include "vpart_position.h"

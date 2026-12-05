@@ -16,7 +16,6 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"
@@ -70,11 +69,6 @@ bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world )
     }
     options_manager::options_container &wopts = cur->WORLD_OPTIONS;
     return wopts["CITY_SIZE"].getValue() != "0";
-}
-
-bool chargen_cities_enabled() // STEP3-LEGACY-WRAPPER (LF-ONLY)
-{
-    return chargen_cities_enabled( g != nullptr ? &g->runtime() : nullptr );
 }
 
 } // namespace ccb::domains::character
@@ -449,7 +443,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
         }
         const scenario *selected_scenario = random_entry( world(),  scenarios );
         if( selected_scenario && world() != nullptr ) {
-            world()->set_scenario( selected_scenario );
+            world()->assign_scenario( selected_scenario );
         } else {
             debugmsg( "Failed randomizing scenario - no entries matching requirements." );
         }

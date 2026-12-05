@@ -17,9 +17,6 @@
 namespace cata_mp
 {
 void mp_log( const std::string &msg ); // NOLINT(cata-static-declarations)
-void mp_set_client_host_world_name( const std::string &name ); // NOLINT(cata-static-declarations)
-void mp_set_client_host_player_name( const std::string &name ); // NOLINT(cata-static-declarations)
-void mp_store_pending_welcome( const std::string &msg ); // NOLINT(cata-static-declarations)
 
 struct client_connection::impl {
     renet_context transport;
@@ -285,86 +282,5 @@ void client_connection::send( const std::string &json )
 bool client_connection::recv_pop( std::string &out )
 {
     return impl_ && impl_->client_recv_pop( out );
-}
-
-// WAVE2-CROSS-SHARD
-bool is_client_mode()
-{
-    const auto *client = current_client_connection();
-    return client && client->enabled();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void set_client_mode( bool enabled )
-{
-    if( auto *client = current_client_connection() ) {
-        client->set_enabled( enabled );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_connect( const std::string &host, uint16_t port, const std::string &name,
-                     const std::string &password, const std::string &version )
-{
-    auto *client = current_client_connection();
-    if( !client || get_active_server() || !client->connect( host, port, name, password, version ) ) {
-        return false;
-    }
-    // Metadata is published only by the current owner adapter. A reusable
-    // connection component cannot modify another world's pending welcome.
-    const std::string welcome = client->welcome();
-    std::map<std::string, std::string> fields;
-    read_handshake( welcome, fields );
-    mp_set_client_host_world_name( fields["world"] );
-    mp_set_client_host_player_name( fields["host_name"] );
-    mp_store_pending_welcome( welcome );
-    return true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string client_connect_error()
-{
-    const auto *client = current_client_connection();
-    if( get_active_server() ) {
-        return "Stop hosting before joining another world";
-    }
-    return client ? client->error() : "No active application session";
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string client_identity_scope()
-{
-    const auto *client = current_client_connection();
-    return client ? client->identity_scope() : std::string();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_send_join( const player_credentials &player )
-{
-    if( auto *client = current_client_connection() ) {
-        client->send_join( player );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_join_is_sent()
-{
-    const auto *client = current_client_connection();
-    return client && client->join_is_sent();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_send( const std::string &json )
-{
-    if( auto *client = current_client_connection() ) {
-        client->send( json );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_recv_pop( std::string &out )
-{
-    auto *client = current_client_connection();
-    return client && client->recv_pop( out );
 }
 } // namespace cata_mp

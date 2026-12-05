@@ -11,7 +11,6 @@
 
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "creature.h"

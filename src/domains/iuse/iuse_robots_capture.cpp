@@ -178,6 +178,32 @@ bool iuse::robotcontrol_can_target( Character &p, const monster &m )
            && rl_dist( p.pos_bub(), m.pos_bub() ) <= 10;
 }
 
+static std::optional<int> set_robot_fleet_mode( Character *p, creature_tracker &creatures,
+        const bool passive )
+{
+    p->mod_moves( -to_moves<int>( 1_seconds ) );
+    int f = 0; //flag to check if you have robotic allies
+    for( monster &critter : creatures.all_monsters() ) {
+        if( critter.friendly == 0 ) {
+            continue;
+        }
+        if( passive && critter.type->in_species( species_ROBOT ) ) {
+            p->add_msg_if_player( _( "A following %s goes into passive mode." ), critter.name() );
+            critter.add_effect( effect_docile, 1_turns, true );
+            f = 1;
+        } else if( !passive && critter.has_flag( mon_flag_ELECTRONIC ) ) {
+            p->add_msg_if_player( _( "A following %s goes into combat mode." ), critter.name() );
+            critter.remove_effect( effect_docile );
+            f = 1;
+        }
+    }
+    if( f == 0 ) {
+        p->add_msg_if_player( _( "You aren't commanding any robots." ) );
+        return std::nullopt;
+    }
+    return 1;
+}
+
 std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( p == nullptr ) {
@@ -298,40 +324,10 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
 
             return 1;
         }
-        case 1: { //make all friendly robots stop their purposeless extermination of (un)life.
-            p->mod_moves( -to_moves<int>( 1_seconds ) );
-            int f = 0; //flag to check if you have robotic allies
-            for( monster &critter : creatures.all_monsters() ) {
-                if( critter.friendly != 0 && critter.type->in_species( species_ROBOT ) ) {
-                    p->add_msg_if_player( _( "A following %s goes into passive mode." ),
-                                          critter.name() );
-                    critter.add_effect( effect_docile, 1_turns, true );
-                    f = 1;
-                }
-            }
-            if( f == 0 ) {
-                p->add_msg_if_player( _( "You aren't commanding any robots." ) );
-                return std::nullopt;
-            }
-            return 1;
-        }
-        case 2: { //make all friendly robots terminate (un)life with extreme prejudice
-            p->mod_moves( -to_moves<int>( 1_seconds ) );
-            int f = 0; //flag to check if you have robotic allies
-            for( monster &critter : creatures.all_monsters() ) {
-                if( critter.friendly != 0 && critter.has_flag( mon_flag_ELECTRONIC ) ) {
-                    p->add_msg_if_player( _( "A following %s goes into combat mode." ),
-                                          critter.name() );
-                    critter.remove_effect( effect_docile );
-                    f = 1;
-                }
-            }
-            if( f == 0 ) {
-                p->add_msg_if_player( _( "You aren't commanding any robots." ) );
-                return std::nullopt;
-            }
-            return 1;
-        }
+        case 1:
+            return set_robot_fleet_mode( p, creatures, true );
+        case 2:
+            return set_robot_fleet_mode( p, creatures, false );
     }
     return 0;
 }

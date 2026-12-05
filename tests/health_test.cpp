@@ -3,6 +3,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "character.h"
+#include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "npc.h"
 #include "type_id.h"
@@ -58,7 +59,7 @@ static void daily_routine( npc &dude, int numb_stam_burn, int vitamin_amount,
 // Healthy lifetyle makes health go up
 TEST_CASE( "healthy_lifestyle", "[health]" )
 {
-    standard_npc dude( "healthy lifestyle" );
+    standard_npc dude( &g->runtime(), "healthy lifestyle" );
     dude.set_stored_kcal( dude.get_healthy_kcal() );
 
     int init_lifestyle = dude.get_lifestyle();
@@ -74,7 +75,7 @@ TEST_CASE( "healthy_lifestyle", "[health]" )
 // Unhealthy lifestyle makes health go down
 TEST_CASE( "unhealthy_lifestyle", "[health]" )
 {
-    standard_npc dude( "unhealthy lifestyle" );
+    standard_npc dude( &g->runtime(), "unhealthy lifestyle" );
     dude.set_stored_kcal( dude.get_healthy_kcal() );
 
     int init_lifestyle = dude.get_lifestyle();
@@ -90,7 +91,7 @@ TEST_CASE( "unhealthy_lifestyle", "[health]" )
 
 TEST_CASE( "no_radiation_flag_blocks_only_radiation_gain", "[health][radiation]" )
 {
-    standard_npc dude( "radiation immunity" );
+    standard_npc dude( &g->runtime(), "radiation immunity" );
     dude.set_rad( 10 );
     dude.add_effect( effect_test_no_radiation, 1_hours );
 

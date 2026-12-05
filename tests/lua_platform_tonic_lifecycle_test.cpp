@@ -80,8 +80,10 @@ TEST_CASE( "lua_platform_tonic_survives_character_and_runtime_reload",
     // test world never registers the bundled example twice.
     mod_manager &manager = world_generator->get_mod_manager();
     manager.refresh_mod_list();
-    REQUIRE( MOD_INFORMATION_Lua_First_Example.is_valid() );
-    const MOD_INFORMATION &info = MOD_INFORMATION_Lua_First_Example.obj();
+    REQUIRE( manager.has_mod( MOD_INFORMATION_Lua_First_Example ) );
+    const MOD_INFORMATION *info_ptr = manager.find_mod( MOD_INFORMATION_Lua_First_Example );
+    REQUIRE( info_ptr != nullptr );
+    const MOD_INFORMATION &info = *info_ptr;
     REQUIRE( info.lua_platform_version == platform::platform_version );
     REQUIRE( info.lua_platform_error.empty() );
     REQUIRE( info.version == "0.1.0" );

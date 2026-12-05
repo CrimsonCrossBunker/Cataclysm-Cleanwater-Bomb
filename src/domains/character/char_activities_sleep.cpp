@@ -742,6 +742,6 @@ const comfort_data::response &ccb::domains::character::get_comfort_at( Character
         return char_self.metabolism().comfort_cache;
     }
     return char_self.metabolism().comfort_cache = ccb::domains::character::get_comfort_data_for(
-                char_self,  p ).get_comfort_at( p,
+                char_self,  p ).get_comfort_at( char_self, p,
                         calendar::now( char_self.world() ) );
 }

@@ -479,8 +479,8 @@ void ccb::domains::character::gunmod_add( Character &char_self,  item &gun, item
         if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "character_guns::gunmod_add",
                 string_format( _( "Permanently install your %1$s in your %2$s?" ),
-                               colorize( moved_mod.tname(), ccb::domains::items::color_in_inventory( moved_mod ) ),
-                               colorize( wielded_gun->tname(), ccb::domains::items::color_in_inventory( *(wielded_gun) ) ) ) ) ) {
+                               colorize( moved_mod.tname(), ccb::domains::items::color_in_inventory( moved_mod, &char_self ) ),
+                               colorize( wielded_gun->tname(), ccb::domains::items::color_in_inventory( *wielded_gun, &char_self ) ) ) ) ) {
             char_self.add_msg_if_player( _( "Never mind." ) );
             return; // player canceled installation
         }

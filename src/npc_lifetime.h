@@ -60,8 +60,7 @@ class npc_lifetime_registry
 };
 
 // Owner-thread adapters for existing native lifecycle and Platform callers.
-// No fallback registry is manufactured without an owning game.
-npc_lifetime_registry *current_npc_lifetimes();
+// No fallback registry is manufactured without an owning WorldRuntime.
 void activate_npc_lifetime( npc &value );
 void retire_npc_lifetime( npc &value );
 

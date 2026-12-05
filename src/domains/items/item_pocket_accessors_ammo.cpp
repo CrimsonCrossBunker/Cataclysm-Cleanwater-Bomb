@@ -491,7 +491,8 @@ void item_pocket::set_item_defaults()
         if( contained_item.is_magazine() ) {
             if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( contained_item.ammo_default() ) ) {
                 contained_item.ammo_set( contained_item.ammo_default(),
-                                         ccb::domains::items::ammo_capacity( contained_item,  *at ) / 2 );
+                                         ccb::domains::items::ammo_capacity( contained_item, *at, false,
+                                                 contained_item.runtime_state().world ) / 2 );
             }
         } else { //Contents are batteries or food
             contained_item.charges =

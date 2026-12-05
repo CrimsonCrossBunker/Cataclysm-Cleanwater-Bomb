@@ -16,7 +16,6 @@
 #include "character_id.h"
 #include "color.h"
 #include "dialogue.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "sim/world/choice_session.h"
@@ -122,25 +121,9 @@ void client_step_inventory_activity( ccb::sim::WorldRuntime &rt )
     }
 }
 
-// WAVE2-CROSS-SHARD
-void client_step_inventory_activity()
-{
-    if( g != nullptr ) {
-        client_step_inventory_activity( g->runtime() );
-    }
-}
-
 void client_cancel_inventory_activity( ccb::sim::WorldRuntime &rt )
 {
     rt.multiplayer_session()->client_inventory_activity.cancel_requested = true;
-}
-
-// WAVE2-CROSS-SHARD
-void client_cancel_inventory_activity()
-{
-    if( g != nullptr ) {
-        client_cancel_inventory_activity( g->runtime() );
-    }
 }
 
 void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt )
@@ -283,14 +266,6 @@ void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt )
         } );
     } else {
         handle_client_post_construction_prompts( rt, view );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_update_inventory_activity_view()
-{
-    if( g != nullptr ) {
-        client_update_inventory_activity_view( g->runtime() );
     }
 }
 } // namespace cata_mp

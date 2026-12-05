@@ -15,6 +15,11 @@
 class time_duration;
 class time_point;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 
@@ -28,6 +33,7 @@ class script_game_id
         const std::string &value() const noexcept;
         bool is_null() const noexcept;
         bool is_valid() const;
+        bool is_valid( const ccb::sim::WorldRuntime *world ) const;
         std::string to_string() const;
 
         friend bool operator==( const script_game_id &lhs, const script_game_id &rhs ) {
@@ -154,7 +160,8 @@ class script_time_point
 // authorization callback enforces the runtime's read boundary.
 void install_value_type_api(
     sol::state &lua, sol::table &services, std::function<void()> require_values,
-    std::function<::time_point()> current_time = {} );
+    std::function<::time_point()> current_time = {},
+    std::function<ccb::sim::WorldRuntime *()> world_runtime = {} );
 
 } // namespace cata::lua_platform
 

@@ -48,7 +48,6 @@
 #include "itype.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
 #include "melee.h"
 #include "messages.h"
 #include "mutation.h"

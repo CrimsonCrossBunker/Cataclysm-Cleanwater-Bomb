@@ -663,9 +663,6 @@ class mapgen_patch final : private update_mapgen_function_json
         std::unique_ptr<update_mapgen_function_json> freeze_update( const std::string &context ) const;
         ret_val<void> run( ccb::sim::WorldRuntime *rt, const tripoint_abs_omt &position,
                            mission *active_mission, bool cancel_on_collision ) const;
-        // WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:555 (Shard A)
-        ret_val<void> run( const tripoint_abs_omt &position, mission *active_mission,
-                           bool cancel_on_collision ) const;
 
     private:
         void add_piece( const jmapgen_place &where,
@@ -765,8 +762,6 @@ bool has_update_mapgen_for( const update_mapgen_id & );
 void calculate_mapgen_weights(); // throws
 
 void check_mapgen_definitions( const ccb::sim::WorldRuntime *rt );
-// WAVE2-CROSS-SHARD: pending src/init.cpp:1396
-void check_mapgen_definitions();
 
 /// move to building_generation
 enum room_type {

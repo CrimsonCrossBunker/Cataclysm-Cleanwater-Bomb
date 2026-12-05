@@ -93,5 +93,3 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
 
 std::optional<butcher_type> butcher_submenu( avatar &player_character,
         const std::vector<map_stack::iterator> &corpses, int index = -1 );
-std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterator> &corpses,
-        int index = -1 ); // WAVE2-CROSS-SHARD

@@ -25,7 +25,7 @@ namespace finite_water
 // its four neighbors.
 water_source_kind check_connection( const map &here, const tripoint_abs_ms &p,
                                     bool connect_target );
-// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_checks.cpp:113 (Shard B), tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/
 water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_target );
 
 // Return a temporary liquid item representing the shared amount in the
@@ -35,7 +35,7 @@ water_source_kind check_connection( const tripoint_abs_ms &p, bool connect_targe
 // twice.
 item finite_liquid_from( map &here, const tripoint_abs_ms &p,
                          std::vector<tripoint_abs_ms> *body_tiles = nullptr );
-// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:92,168, craft_consume_items.cpp:162 (Shard B), temp_crafting_inventory.cpp:414, npcmove_needs_search.cpp:259 (Shard D), tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/
 item finite_liquid_from( const tripoint_abs_ms &p,
                          std::vector<tripoint_abs_ms> *body_tiles = nullptr );
 
@@ -46,7 +46,7 @@ item finite_liquid_from( const tripoint_abs_ms &p,
 int withdraw_finite_liquid( map &here, const tripoint_abs_ms &p, int amount,
                             bool *source_has_liquid = nullptr,
                             const std::vector<tripoint_abs_ms> *body_tiles = nullptr );
-// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:316 (Shard B), npcmove_needs_search.cpp:261 (Shard D), tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/
 int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,
                             bool *source_has_liquid = nullptr,
                             const std::vector<tripoint_abs_ms> *body_tiles = nullptr );
@@ -54,14 +54,10 @@ int withdraw_finite_liquid( const tripoint_abs_ms &p, int amount,
 // Pour matching liquid into a connected finite body at p.  Excavated channels
 // accept fresh or salt water.  Excess remains in its original container.
 int pour_into_finite_water( map &here, const tripoint_abs_ms &p, item &liquid );
-// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:238 (Shard B), src/liquid_transfer.cpp:339 (Shard D), tests/
-int pour_into_finite_water( const tripoint_abs_ms &p, item &liquid );
 
 // True when liquid poured onto p should be stored in a finite body or
 // excavated channel instead of becoming a loose ground item.
 bool can_pour_into( const map &here, const tripoint_abs_ms &p );
-// WAVE2-CROSS-SHARD: pending src/activities/fill_liquid_activity.cpp:237, activity_liquid_handling.cpp:85 (Shard B), src/liquid_transfer.cpp:117,338 (Shard D)
-bool can_pour_into( const tripoint_abs_ms &p );
 
 // Core lake/river/ocean tiles and finite bodies have source behavior decided
 // by this module.  Item-backed sources such as toilets and puddles retain
@@ -72,18 +68,14 @@ bool manages_liquid_source( const map &here, const tripoint_abs_ms &p );
 // connected channels; finite bodies redistribute their existing amount
 // without creating water.
 void refresh_connected_water( map &here, const tripoint_abs_ms &p );
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void refresh_connected_water( const tripoint_abs_ms &p );
 
 // Complete a newly dug connector and refresh every open channel it reaches.
 void fill_channel_at( map &here, const tripoint_abs_ms &p );
-// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_complete.cpp:577 (Shard B), tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/
 void fill_channel_at( const tripoint_abs_ms &p );
 
 // Re-evaluate each water route adjoining a tile that has just been filled in
 // or otherwise closed.
 void refresh_adjacent_waterways( map &here, const tripoint_abs_ms &p );
-// WAVE2-CROSS-SHARD: pending src/domains/crafting/construction_complete.cpp:586 (Shard B)
-void refresh_adjacent_waterways( const tripoint_abs_ms &p );
 
 } // namespace finite_water

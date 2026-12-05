@@ -18,6 +18,7 @@
 #include "craft_command.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -2271,7 +2272,7 @@ TEST_CASE( "compute_tool_speeds_charged_quality_npc_crafter", "[recipe][steps][t
     const tripoint_bub_ms npc_pos( 60, 60, 0 );
 
     // Create an NPC at the test position
-    standard_npc crafter_npc( "TestCrafter", npc_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc crafter_npc( &g->runtime(), "TestCrafter", npc_pos, {}, 0, 8, 8, 8, 8 );
     crafter_npc.setpos( here, npc_pos );
 
     // Place charged fast cutter (charged_qualities CUT level 2 speed 0.3) on ground

@@ -15,6 +15,7 @@
 #include "character.h"
 #include "character_attire.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "iteminfo_query.h"
@@ -206,7 +207,7 @@ static std::string item_info_str( const item &it, const std::vector<iteminfo_par
 
     std::vector<iteminfo> info_v;
     const iteminfo_query query_v( part_flags );
-    ccb::domains::items::info( it,  info_v, &query_v, 1 );
+    ccb::domains::items::info( it, info_v, &query_v, 1, &g->runtime() );
     return format_item_info( info_v, {} );
 }
 
@@ -898,7 +899,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
         std::vector<iteminfo_parts> cov_warm_shirt = {
             iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH
         };
-        int shirt_cov = ccb::domains::items::get_avg_coverage( longshirt );
+        int shirt_cov = ccb::domains::items::get_avg_coverage( longshirt, &g->runtime() );
         int shirt_warmth = ccb::domains::items::get_warmth( longshirt );
         REQUIRE( shirt_cov > 0 );
         REQUIRE( shirt_warmth > 0 );
@@ -961,7 +962,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>torso</color>.\n" );
 
         std::vector<iteminfo_parts> cov_warm_swat = { iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH };
-        int swat_armor_cov = ccb::domains::items::get_avg_coverage( swat_armor );
+        int swat_armor_cov = ccb::domains::items::get_avg_coverage( swat_armor, &g->runtime() );
         int swat_armor_warmth = ccb::domains::items::get_warmth( swat_armor );
         REQUIRE( swat_armor_cov > 0 );
         REQUIRE( swat_armor_warmth > 0 );
@@ -1044,7 +1045,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>legs</color>.\n" );
 
         std::vector<iteminfo_parts> cov_warm_pants = { iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH };
-        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_pants ) == 95 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_pants, &g->runtime() ) == 95 );
         REQUIRE( ccb::domains::items::get_warmth( faux_fur_pants ) == 70 );
         CHECK( item_info_str( faux_fur_pants, cov_warm_pants )
                ==
@@ -1116,7 +1117,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
         std::vector<iteminfo_parts> cov_warm_suit = {
             iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH
         };
-        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_suit ) == 75 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_suit, &g->runtime() ) == 75 );
         REQUIRE( ccb::domains::items::get_warmth( faux_fur_suit ) == 5 );
         verify_item_warmth_by_bodypart( faux_fur_suit );
         CHECK( item_info_str( faux_fur_suit, cov_warm_suit )
@@ -1128,7 +1129,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                "<color_c_white>Warmth</color>"
                "  <color_c_yellow>5</color>: The <color_c_cyan>arms</color>. The <color_c_cyan>head</color>. The <color_c_cyan>legs</color>. The <color_c_cyan>torso</color>.\n" );
 
-        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_suit ) == 75 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( faux_fur_suit, &g->runtime() ) == 75 );
         verify_item_coverage(
         faux_fur_suit, {
             { bodypart_id( "torso" ), 100 },
@@ -1202,7 +1203,7 @@ TEST_CASE( "armor_coverage_warmth_and_encumbrance", "[iteminfo][armor][coverage]
                " The <color_c_cyan>torso</color>.\n" );
 
         std::vector<iteminfo_parts> cov_warm_super_tank = { iteminfo_parts::ARMOR_COVERAGE, iteminfo_parts::ARMOR_WARMTH };
-        REQUIRE( ccb::domains::items::get_avg_coverage( super_tank_top ) == 100 );
+        REQUIRE( ccb::domains::items::get_avg_coverage( super_tank_top, &g->runtime() ) == 100 );
         REQUIRE( ccb::domains::items::get_warmth( super_tank_top ) == 20 );
         verify_item_warmth_by_bodypart( super_tank_top );
         CHECK( item_info_str( super_tank_top, cov_warm_super_tank )
@@ -3238,7 +3239,7 @@ TEST_CASE( "item_debug_info", "[iteminfo][debug][!mayfail][.]" )
         // Invoke item::debug_info directly, so we can pass debug = true
         // (instead of relying on item::info to use the debug_mode global setting)
         std::vector<iteminfo> info_vec;
-        ccb::domains::items::debug_info( nuts,  info_vec, &debug_query, 1, true );
+        ccb::domains::items::debug_info( nuts, info_vec, &debug_query, 1, true, &g->runtime() );
 
         // FIXME: "last rot" and "last temp" are expected to be 0, but may have values (ex. 43200)
         // Need to figure out what processing to do before this check to make them predictable

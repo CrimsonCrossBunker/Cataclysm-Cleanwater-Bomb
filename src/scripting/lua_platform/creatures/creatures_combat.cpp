@@ -609,7 +609,7 @@ sol::table explosion_character(
                         options.casing_mass,
                         static_cast<float>( options.fragment_mass ),
                         options.recovery, drop );
-    explosion_handler::explosion( character, target, data );
+    explosion_handler::explosion( character, &here, target, data );
     if( options.emp_blast ) {
         explosion_handler::emp_blast( *rt, target );
     }
@@ -618,7 +618,8 @@ sol::table explosion_character(
     }
     if( options.flashbang ) {
         explosion_handler::flashbang(
-            target, options.flashbang_avatar_is_immune && rt->primary_character() != nullptr ?
+            *rt, target,
+            options.flashbang_avatar_is_immune && rt->primary_character() != nullptr ?
             &rt->player() : nullptr,
             options.flashbang_radius );
     }

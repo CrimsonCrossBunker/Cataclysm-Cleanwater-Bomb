@@ -24,7 +24,6 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "catacharset.h"
-#include "character.h"
 #include "color.h"
 #include "creature_tracker.h"
 #include "debug.h"
@@ -155,7 +154,7 @@ input_context game::get_player_input( std::string &action )
     // Mark cata_tiles draw caches as dirty
     ccb::legacy_frontends::mark_tileset_draw_cache_dirty_bridge();
 
-    ccb::internal::combat_split::user_turn current_turn;
+    ccb::internal::combat_split::user_turn current_turn( g != nullptr ? &g->runtime() : nullptr );
 
     if( get_option<bool>( "ANIMATIONS" ) ) {
         const int TOTAL_VIEW = MAX_VIEW_DISTANCE * 2 + 1;
@@ -446,7 +445,7 @@ bool game::handle_action()
     std::string action;
     input_context ctxt;
     action_id act = ACTION_NULL;
-    ccb::internal::combat_split::user_turn current_turn;
+    ccb::internal::combat_split::user_turn current_turn( &runtime() );
     avatar &player_character = sim_world().u;
     if( runtime().activity_choices().has_pending_choice() ) {
         if( std::optional<ccb::protocol::ChoiceSpec> spec =
@@ -716,7 +715,7 @@ bool game::handle_action()
     CATA_PROFILE_PLOT( "game.action_id", static_cast<int64_t>( act ) );
 
     // This has no action unless we're in a special game mode.
-    sim_world().gamemode->pre_action( act );
+    sim_world().gamemode->pre_action( act, &runtime() );
 
     int before_action_moves = player_character.get_moves();
 
@@ -738,7 +737,7 @@ bool game::handle_action()
         player_character.progression().magic->break_channeling( player_character );
     }
 
-    sim_world().gamemode->post_action( act );
+    sim_world().gamemode->post_action( act, &runtime() );
 
     player_character.movecounter = ( !player_character.is_dead_state() ? ( before_action_moves -
         player_character.get_moves() ) : 0 );

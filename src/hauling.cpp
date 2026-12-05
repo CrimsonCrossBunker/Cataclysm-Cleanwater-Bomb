@@ -7,7 +7,6 @@
 #include "activities/activity_helpers.h"
 #include "character.h"
 #include "flag.h"
-#include "item.h"
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"

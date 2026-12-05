@@ -433,12 +433,8 @@ class spell_type
 
         // returns the exp required for the given level of the spell.
         int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending magic_learning.cpp:677 (+ spell::exp_for_level)
-        int exp_for_level( int level ) const;
         // returns the level of this spell type if the spell has the given experience.
         int get_level( int experience, const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending cross-shard spell::get_level() callers
-        int get_level( int experience ) const;
         // the maximum level of this spell that can be learned from a book.
         std::optional<int> get_max_book_level() const;
         // the base difficulty of the spell, unmodified by character specific spell adjustments
@@ -565,16 +561,10 @@ class spell
         double bash_scaling( const Creature &caster ) const;
 
         int exp_for_level( int level, const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending p1_spells.cpp:213 (+ legacy_frontends/debug_menu.cpp)
-        int exp_for_level( int level ) const;
         // how much exp you need for the spell to gain a level
         int exp_to_next_level( const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending magic_learning.cpp:72 (+ tests/magic_spell_test.cpp, legacy_frontends/)
-        int exp_to_next_level() const;
         // progress to the next level, expressed as a percent
         std::string exp_progress( const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending magic_learning.cpp:74
-        std::string exp_progress() const;
         // how much xp you have total
         int xp() const;
         // gain some exp
@@ -721,12 +711,8 @@ class spell
         std::string damage_type_string() const;
         // your level in this spell
         int get_level( const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending cross-shard callers (+ tests/ + legacy_frontends/)
-        int get_level() const;
         // your level in this spell adjusted by context
         int get_effective_level( const ccb::sim::WorldRuntime *world ) const;
-        // WAVE2-CROSS-SHARD: pending talker_character.cpp, magic_learning.cpp (+ legacy_frontends/)
-        int get_effective_level() const;
         // difficulty of the level
         int get_difficulty( const Creature &caster ) const;
         mod_id get_src() const;
@@ -755,8 +741,6 @@ class spell
         void cast_spell_effect( Creature &source, const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
         void cast_all_effects( ccb::sim::WorldRuntime *world, const tripoint_bub_ms &target ) const;
-        // WAVE2-CROSS-SHARD: pending peer caller iuse_actor_equipment.cpp:545
-        void cast_all_effects( const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
         void cast_all_effects( Creature &source, const tripoint_bub_ms &target ) const;
         // goes through the spell effect and all of its internal spells
@@ -923,11 +907,13 @@ void directed_push( const spell &sp, Creature &caster, const tripoint_bub_ms &ta
 
 std::set<tripoint_bub_ms> spell_effect_blast( const map &here, const override_parameters &params,
         const tripoint_bub_ms &, const tripoint_bub_ms &target );
+std::set<tripoint_bub_ms> spell_effect_blast( const map *here, const override_parameters &params,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target );
 std::set<tripoint_bub_ms> spell_effect_cone( const map *here, const override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target );
 std::set<tripoint_bub_ms> spell_effect_line( const map *here, const override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target );
-// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp
 std::set<tripoint_bub_ms> spell_effect_blast( const override_parameters &params,
         const tripoint_bub_ms &, const tripoint_bub_ms &target );
 std::set<tripoint_bub_ms> spell_effect_cone( const override_parameters &params,
@@ -978,9 +964,24 @@ void slime_split_on_death( const spell &sp, Creature &, const tripoint_bub_ms &t
 
 inline const std::map<spell_shape, std::function<std::set<tripoint_bub_ms>
 ( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & ) >> shape_map = {
-    { spell_shape::blast, static_cast<std::set<tripoint_bub_ms>( * )( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & )>( spell_effect_blast ) },
-    { spell_shape::line, static_cast<std::set<tripoint_bub_ms>( * )( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & )>( spell_effect_line ) },
-    { spell_shape::cone, static_cast<std::set<tripoint_bub_ms>( * )( const override_parameters &, const tripoint_bub_ms &, const tripoint_bub_ms & )>( spell_effect_cone ) }
+    {
+        spell_shape::blast, []( const override_parameters & params, const tripoint_bub_ms & source,
+        const tripoint_bub_ms & target ) {
+            return spell_effect_blast( nullptr, params, source, target );
+        }
+    },
+    {
+        spell_shape::line, []( const override_parameters & params, const tripoint_bub_ms & source,
+        const tripoint_bub_ms & target ) {
+            return spell_effect_line( nullptr, params, source, target );
+        }
+    },
+    {
+        spell_shape::cone, []( const override_parameters & params, const tripoint_bub_ms & source,
+        const tripoint_bub_ms & target ) {
+            return spell_effect_cone( nullptr, params, source, target );
+        }
+    }
 };
 
 inline const

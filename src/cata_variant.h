@@ -276,7 +276,9 @@ template<>
 struct convert<cata_variant_type::efftype_id> : convert_string_id<efftype_id> {};
 
 template<>
-struct convert<cata_variant_type::faction_id> : convert_string_id<faction_id> {};
+struct convert<cata_variant_type::faction_id> : convert_string_id<faction_id> {
+    static bool is_valid( const std::string &v );
+};
 
 template<>
 struct convert<cata_variant_type::field_type_id> : convert_int_id<field_type_id> {};

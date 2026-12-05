@@ -75,15 +75,9 @@ void egg_sack_generic( Character &you, const tripoint_bub_ms &examp, const mtype
 void none( Character &you, const tripoint_bub_ms &examp );
 
 bool always_false( const map &here, const tripoint_bub_ms &examp );
-bool always_false( const tripoint_bub_ms &examp );
 bool false_and_debugmsg( const map &here, const tripoint_bub_ms &examp );
-// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
-bool false_and_debugmsg( const tripoint_bub_ms &examp );
 bool always_true( const map &here, const tripoint_bub_ms &examp );
-bool always_true( const tripoint_bub_ms &examp );
 bool harvestable_now( const map &here, const tripoint_bub_ms &examp );
-// WAVE2-CROSS-SHARD: pending src/mapdata.cpp:849,865,938 / src/action.cpp:701,707 (Shard D)
-bool harvestable_now( const tripoint_bub_ms &examp );
 
 void gaspump( Character &you, const tripoint_bub_ms &examp );
 void atm( Character &you, const tripoint_bub_ms &examp );
@@ -293,13 +287,11 @@ void handle_harvest( Character &you, item_location source, bool force_drop );
 } // namespace iexamine_helper
 
 using iexamine_examine_function = void ( * )( Character &, const tripoint_bub_ms & );
-using iexamine_can_examine_function = bool ( * )( const tripoint_bub_ms & );
 using iexamine_can_examine_map_function = bool ( * )( const map &, const tripoint_bub_ms & );
 struct iexamine_functions {
-    iexamine_can_examine_function can_examine = nullptr;
+    iexamine_can_examine_map_function can_examine = nullptr;
     iexamine_examine_function examine = nullptr;
     translation examine_name;
-    iexamine_can_examine_map_function can_examine_on_map = nullptr;
 
     std::string get_name() const {
         return examine_name.translated();

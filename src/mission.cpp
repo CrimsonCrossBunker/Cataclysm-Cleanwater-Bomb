@@ -20,7 +20,6 @@
 
 #include "avatar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -33,7 +32,6 @@
 #include "item_group.h"
 #include "kill_tracker.h"
 #include "lua_platform_hooks.h"
-#include "map.h"
 #include "monster.h"
 #include "npc.h"
 #include "npc_lifetime.h"

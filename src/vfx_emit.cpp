@@ -10,7 +10,6 @@
 #include "color.h"
 #include "enums.h"
 #include "explosion.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "sim/world/world_runtime.h"
@@ -129,10 +128,4 @@ void play_vfx_impl( const vfx_emit &e, const map &here )
 void explosion_handler::play_vfx( const vfx_emit &e, const map &here )
 {
     play_vfx_impl( e, here );
-}
-
-void explosion_handler::play_vfx( const vfx_emit &e )
-{
-    // WAVE2-CROSS-SHARD: pending iuse_actor_misc.cpp:522 (+ legacy_frontends/debug_menu.cpp)
-    play_vfx_impl( e, g->runtime().current_map() );
 }

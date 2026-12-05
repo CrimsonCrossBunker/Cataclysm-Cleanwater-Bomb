@@ -32,7 +32,6 @@
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "cata_scope_helpers.h"
 #include "catacharset.h"
-#include "character.h"
 #include "color.h"
 #include "coordinates.h"
 #include "debug.h"
@@ -56,7 +55,6 @@
 #include "item_tname.h"
 #include "itype.h"
 #include "localized_comparator.h"
-#include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_equipment.h"
@@ -80,7 +78,6 @@
 #include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
-#include "vehicle.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -259,8 +256,9 @@ inline std::string advanced_inventory::get_location_key( aim_location area )
 
 void advanced_inventory::init()
 {
+    Character &player_character = get_player_character();
     for( advanced_inv_area &square : squares ) {
-        square.init();
+        square.init( player_character );
     }
 
     panes[left].save_state = &save_state->pane;
@@ -426,9 +424,9 @@ void advanced_inventory::print_items( side p, bool active )
         if( !active ) {
             thiscolor = norm;
         } else if( ccb::domains::items::is_food_container( it ) && !it.is_craft() && ccb::domains::items::num_item_stacks( it ) == 1 ) {
-            thiscolor = ccb::domains::items::color_in_inventory( *(it.all_items_top().front()) );
+            thiscolor = ccb::domains::items::color_in_inventory( *( it.all_items_top().front() ), &player_character );
         } else {
-            thiscolor = ccb::domains::items::color_in_inventory( it );
+            thiscolor = ccb::domains::items::color_in_inventory( it, &player_character );
         }
         nc_color thiscolordark = c_dark_gray;
         nc_color print_color;
@@ -534,7 +532,8 @@ void advanced_inventory::print_items( side p, bool active )
         mvwprintz( window, point( vol_startpos, 6 + item_line ), print_color, it_vol );
 
         if( active && sitem.autopickup ) {
-            mvwprintz( window, point( 1, 6 + item_line ), magenta_background( ccb::domains::items::color_in_inventory( it ) ),
+            mvwprintz( window, point( 1, 6 + item_line ),
+                       magenta_background( ccb::domains::items::color_in_inventory( it, &player_character ) ),
                        compact ? it.tname().substr( 0, 1 ) : ">" );
         }
 
@@ -870,7 +869,7 @@ void advanced_inventory::redraw_pane( side p )
                get_sortname( pane.sortby ) );
     int max = square.max_size;
     if( max > 0 ) {
-        int itemcount = square.get_item_count();
+        int itemcount = square.get_item_count( get_player_character() );
         int fmtw = 7 + ( itemcount > 99 ? 3 : itemcount > 9 ? 2 : 1 ) +
                    ( max > 99 ? 3 : max > 9 ? 2 : 1 );
         mvwprintz( w, point( w_width / 2 - fmtw, 0 ), active ? c_white : c_dark_gray, "< %d/%d >",
@@ -1878,7 +1877,7 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         item &it = *sitem->items.front();
         std::vector<iteminfo> vThisItem;
         std::vector<iteminfo> vDummy;
-        ccb::domains::items::info( it,  true, vThisItem );
+        ccb::domains::items::info( it, true, vThisItem, player_character.world() );
 
         item_info_data data( it.tname( 1, tname::unprefixed_tname, true ), it.type_name(), vThisItem,
                              vDummy );
@@ -2274,9 +2273,10 @@ bool advanced_inventory::query_destination( aim_location &def )
         for( int i = AIM_SOUTHWEST; i <= AIM_NORTHEAST; i++ ) {
             ordered_locs.push_back( screen_relative_location( static_cast <aim_location>( i ) ) );
         }
+        Character &player_character = get_player_character();
         for( aim_location &ordered_loc : ordered_locs ) {
             advanced_inv_area &s = squares[ordered_loc];
-            const int size = s.get_item_count();
+            const int size = s.get_item_count( player_character );
             std::string prefix = string_format( "%2d/%d", size, max_item_in_square );
             if( size >= max_item_in_square ) {
                 prefix += _( " (FULL)" );
@@ -2364,7 +2364,7 @@ bool advanced_inventory::query_charges( aim_location destarea, const advanced_in
         destarea != AIM_CONTAINER
       ) {
         advanced_inv_area &p = squares[destarea];
-        const int cntmax = p.max_size - p.get_item_count();
+        const int cntmax = p.max_size - p.get_item_count( player_character );
         // For items counted by charges, adding it adds 0 items if something there stacks with it.
         const bool adds0 = by_charges && std::any_of( panes[dest].items.begin(), panes[dest].items.end(),
         [&it]( const advanced_inv_listitem & li ) {

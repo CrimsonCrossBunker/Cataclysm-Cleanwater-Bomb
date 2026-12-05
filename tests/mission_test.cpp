@@ -839,20 +839,20 @@ TEST_CASE( "nemesis_hordes_persist_and_follow_their_own_quest_owner",
         const mongroup &group = entry.second;
         const bool is_remote = group.nemesis_mission_id == remote_task->get_id();
         CHECK( group.nemesis_target == ( is_remote ? remote_position.xy() : host_position.xy() ) );
-        CHECK( group.nemesis_targets( remote.getID() ) == is_remote );
-        CHECK( group.nemesis_targets( host.getID() ) == !is_remote );
+        CHECK( group.nemesis_targets( remote.getID(), &g->runtime() ) == is_remote );
+        CHECK( group.nemesis_targets( host.getID(), &g->runtime() ) == !is_remote );
         std::ostringstream saved;
         JsonOut out( saved );
         group.serialize( out );
         mongroup loaded;
         loaded.deserialize( json_loader::from_string( saved.str() ).get_object() );
         CHECK( loaded.nemesis_mission_id == group.nemesis_mission_id );
-        CHECK( loaded.nemesis_targets( remote.getID() ) == is_remote );
+        CHECK( loaded.nemesis_targets( remote.getID(), &g->runtime() ) == is_remote );
         loaded.deserialize( json_loader::from_string(
                                 R"({ "type": "GROUP_NEMESIS", "horde_behaviour": "nemesis" })" ).get_object() );
         CHECK( loaded.nemesis_mission_id == -1 );
-        CHECK( loaded.nemesis_targets( host.getID() ) );
-        CHECK_FALSE( loaded.nemesis_targets( remote.getID() ) );
+        CHECK( loaded.nemesis_targets( host.getID(), &g->runtime() ) );
+        CHECK_FALSE( loaded.nemesis_targets( remote.getID(), &g->runtime() ) );
     }
 
     // Guarantee each native movement decision succeeds, so this detects the
@@ -878,8 +878,8 @@ TEST_CASE( "nemesis_hordes_persist_and_follow_their_own_quest_owner",
     CHECK( overmap_test_helper::remove_nemesis( *region, remote.getID() ) );
     REQUIRE( overmap_test_helper::groups( *region ).size() == 2 );
     for( const auto &entry : overmap_test_helper::groups( *region ) ) {
-        CHECK_FALSE( entry.second.nemesis_targets( remote.getID() ) );
-        CHECK( entry.second.nemesis_targets( host.getID() ) );
+        CHECK_FALSE( entry.second.nemesis_targets( remote.getID(), &g->runtime() ) );
+        CHECK( entry.second.nemesis_targets( host.getID(), &g->runtime() ) );
     }
     host_task->set_assigned_player_id( character_id() );
     overmap_test_helper::move_nemesis( *region );
@@ -938,8 +938,8 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
     for( const mongroup *stored : overmap_buffer.groups_at( stored_at ) ) {
         if( stored->nemesis_mission_id == remote_id ) {
             found_stored = true;
-            CHECK( stored->nemesis_targets( remote.getID() ) );
-            CHECK_FALSE( stored->nemesis_targets( host.getID() ) );
+            CHECK( stored->nemesis_targets( remote.getID(), &g->runtime() ) );
+            CHECK_FALSE( stored->nemesis_targets( host.getID(), &g->runtime() ) );
         }
     }
     REQUIRE( found_stored );

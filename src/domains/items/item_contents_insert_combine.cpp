@@ -127,6 +127,51 @@ void item_contents::combine( const item_contents &read_input, const bool convert
     combine( std::move( copied_input ), convert, into_bottom, restack_charges, ignore_contents );
 }
 
+static void process_mismatched_pockets(
+    item_contents &self,
+    const std::vector<item_pocket *> &mismatched_pockets,
+    std::vector<item> &uninserted_items,
+    const bool convert,
+    const bool ignore_contents,
+    const bool restack_charges,
+    const std::function<bool( item & )> &migrate_integral_ammo )
+{
+    for( item_pocket *pocket : mismatched_pockets ) {
+        const pocket_type mismatched_type = convert ? pocket->get_pocket_data()->type :
+                                            pocket->saved_type();
+        // Item definitions can remove integral magazines or magazine wells between
+        // saves (for example, gas masks converted to SCBA).  Preserve their old
+        // contents for overflow instead of treating the missing slot as an error.
+        if( !convert && ( mismatched_type == pocket_type::MAGAZINE ||
+                          mismatched_type == pocket_type::MAGAZINE_WELL ) &&
+            !self.has_pocket_type( mismatched_type ) ) {
+            for( item &it : pocket->edit_contents() ) {
+                // Integral battery charge cannot be dropped as an item.  If the
+                // item now uses detachable magazines, retain it in a fitting one.
+                if( mismatched_type == pocket_type::MAGAZINE && migrate_integral_ammo( it ) ) {
+                    continue;
+                }
+                uninserted_items.push_back( std::move( it ) );
+            }
+            pocket->clear_items();
+            continue;
+        }
+        for( item &it : pocket->edit_contents() ) {
+            const ret_val<item *> inserted = self.insert_item( std::move( it ), mismatched_type,
+                                             ignore_contents, false, restack_charges );
+            if( !inserted.success() ) {
+                // Failed pocket lookup or containment leaves the item available for migration.
+                // NOLINTNEXTLINE(bugprone-use-after-move)
+                uninserted_items.push_back( std::move( it ) );
+                DebugLog( D_WARNING, D_GAME ) << "Preserving item " <<
+                                              uninserted_items.back().typeId().str() <<
+                " in a migration pocket: " << inserted.str();
+            }
+        }
+        pocket->clear_items();
+    }
+}
+
 void item_contents::combine( item_contents &&read_input, const bool convert,
                              const bool into_bottom, bool restack_charges, bool ignore_contents )
 {
@@ -246,40 +291,8 @@ void item_contents::combine( item_contents &&read_input, const bool convert,
         return false;
     };
 
-    for( item_pocket *pocket : mismatched_pockets ) {
-        const pocket_type mismatched_type = convert ? pocket->get_pocket_data()->type :
-                                            pocket->saved_type();
-        // Item definitions can remove integral magazines or magazine wells between
-        // saves (for example, gas masks converted to SCBA).  Preserve their old
-        // contents for overflow instead of treating the missing slot as an error.
-        if( !convert && ( mismatched_type == pocket_type::MAGAZINE ||
-                          mismatched_type == pocket_type::MAGAZINE_WELL ) &&
-            !has_pocket_type( mismatched_type ) ) {
-            for( item &it : pocket->edit_contents() ) {
-                // Integral battery charge cannot be dropped as an item.  If the
-                // item now uses detachable magazines, retain it in a fitting one.
-                if( mismatched_type == pocket_type::MAGAZINE && migrate_integral_ammo( it ) ) {
-                    continue;
-                }
-                uninserted_items.push_back( std::move( it ) );
-            }
-            pocket->clear_items();
-            continue;
-        }
-        for( item &it : pocket->edit_contents() ) {
-            const ret_val<item *> inserted = insert_item( std::move( it ), mismatched_type,
-                ignore_contents, false, restack_charges );
-            if( !inserted.success() ) {
-                // Failed pocket lookup or containment leaves the item available for migration.
-                // NOLINTNEXTLINE(bugprone-use-after-move)
-                uninserted_items.push_back( std::move( it ) );
-                DebugLog( D_WARNING, D_GAME ) << "Preserving item " <<
-                                              uninserted_items.back().typeId().str() <<
-                " in a migration pocket: " << inserted.str();
-            }
-        }
-        pocket->clear_items();
-    }
+    process_mismatched_pockets( *this, mismatched_pockets, uninserted_items, convert,
+                                ignore_contents, restack_charges, migrate_integral_ammo );
 
     for( item &uninserted_item : uninserted_items ) {
         insert_item( std::move( uninserted_item ), pocket_type::MIGRATION, ignore_contents, false,

@@ -196,8 +196,8 @@ bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_
             }
         }
         if( !destroyed && data.has_flag( ter_furn_flag::TFLAG_ALARMED ) ) {
-            sounds::sound( p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
-                           false, "environment", "alarm" );
+            sounds::sound( map_self.world(), p, 40, sounds::sound_t::alarm,
+                           _( "an alarm go off!" ), false, "environment", "alarm" );
         }
         return true;
     }
@@ -335,7 +335,7 @@ bool ccb::domains::maps::hit_with_acid( map &map_self,  const tripoint_bub_ms &p
                t == ter_t_bars ||
                t == ter_t_reb_cage ) {
         map_self.ter_set( p, ter_t_floor );
-        add_msg_if_player_sees( p, m_warning, _( "The metal bars melt!" ) );
+        add_msg_if_player_sees( map_self.world(), p, m_warning, _( "The metal bars melt!" ) );
     } else if( t == ter_t_door_b ) {
         if( ccb::sim::random::chance( map_self.world(),  4 ) ) {
             map_self.ter_set( p, ter_t_door_frame );

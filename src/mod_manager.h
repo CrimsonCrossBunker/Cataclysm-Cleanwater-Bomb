@@ -97,14 +97,6 @@ struct MOD_INFORMATION {
         std::pair<int, translation> category = { -1, translation() };
 };
 
-/** @relates string_id */
-template<>
-const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const;
-
-/** @relates string_id */
-template<>
-bool string_id<MOD_INFORMATION>::is_valid() const;
-
 /**
  * Returns true when a mod is installed below the built-in mod directory but
  * its ID was not present in the manifest generated from the distributed mods.
@@ -119,18 +111,12 @@ std::string get_mod_error_source( std::string_view src, const mod_manager *mman 
 
 // Enumerates and formats the mod origin
 template<typename src_id>
-std::string get_origin( const std::vector<std::pair<src_id, mod_id>> &src )
-{
-    std::string origin_str = enumerate_as_string( src.begin(),
-    src.end(), []( const std::pair<src_id, mod_id> &source ) {
-        return string_format( "'%s'", source.second->name() );
-    }, enumeration_conjunction::arrow );
-    return string_format( _( "Origin: %s" ), origin_str );
-}
+std::string get_origin( const std::vector<std::pair<src_id, mod_id>> &src,
+                        const mod_manager *mman );
 
 struct mod_migrations {
     static void load( const JsonObject &jo );
-    static void check();
+    static void check( const mod_manager *mman = nullptr );
     static void reset();
 };
 
@@ -249,9 +235,19 @@ class mod_manager
     public:
         static std::optional<mod_id> find_mod_conflict( const mod_manager &mman,
                 const mod_id &checked_mod, const std::vector<mod_id> &active_list );
-        static std::optional<mod_id> find_mod_conflict( const mod_id &checked_mod,
-                const std::vector<mod_id> &active_list );
 };
+
+template<typename src_id>
+std::string get_origin( const std::vector<std::pair<src_id, mod_id>> &src,
+                        const mod_manager *const mman )
+{
+    std::string origin_str = enumerate_as_string( src.begin(),
+    src.end(), [mman]( const std::pair<src_id, mod_id> &source ) {
+        const MOD_INFORMATION *const mod = mman != nullptr ? mman->find_mod( source.second ) : nullptr;
+        return string_format( "'%s'", mod != nullptr ? mod->name() : source.second.str() );
+    }, enumeration_conjunction::arrow );
+    return string_format( _( "Origin: %s" ), origin_str );
+}
 
 class mod_ui
 {

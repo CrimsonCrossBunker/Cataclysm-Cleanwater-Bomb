@@ -41,7 +41,7 @@ TEST_CASE( "toolmod_pocket_visibility_survives_save_load", "[item][pocket][toolm
     const bool collapsed = GENERATE( false, true );
     inventory_selector_preset preset;
     inventory_column column( preset );
-    inventory_entry entry( std::vector<item_location> {item_location( map_cursor( pos ), &lamp )} );
+    inventory_entry entry( std::vector<item_location> {item_location( map_cursor( here, pos ), &lamp )} );
     column.set_collapsed( entry, collapsed );
     REQUIRE( ccb::domains::items::is_collapsed( lamp ) == collapsed );
 

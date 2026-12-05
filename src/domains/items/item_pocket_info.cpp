@@ -186,14 +186,6 @@ void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodyp
 } // namespace
 
 void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
-                                bool disp_pocket_number ) const
-{
-    const Character *const viewer = ( g != nullptr && g->runtime().primary_avatar() != nullptr )
-                                    ? &g->runtime().player() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    general_info( info, pocket_number, disp_pocket_number, viewer );
-}
-
-void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
                                 bool disp_pocket_number, const Character *viewer ) const
 {
     if( disp_pocket_number ) {
@@ -219,14 +211,6 @@ void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
                                          base_type_str );
     pocket_traits_and_multipliers_info( *this, *data, info );
     pocket_restrictions_info( *data, no_rigid, info, viewer );
-}
-
-void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
-                                 bool disp_pocket_number ) const
-{
-    const Character *const viewer = ( g != nullptr && g->runtime().primary_avatar() != nullptr )
-                                    ? &g->runtime().player() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    contents_info( info, pocket_number, disp_pocket_number, viewer );
 }
 
 void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
@@ -378,12 +362,6 @@ void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,
             }
         }
     }
-}
-
-void item_pocket::favorite_info( std::vector<iteminfo> &info ) const
-{
-    const ccb::sim::WorldRuntime *const world = g != nullptr ? &g->runtime() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    favorite_info( info, world );
 }
 
 void item_pocket::favorite_info( std::vector<iteminfo> &info, const ccb::sim::WorldRuntime *world ) const

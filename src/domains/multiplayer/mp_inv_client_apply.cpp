@@ -26,7 +26,6 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -464,12 +463,6 @@ bool client_start_radio_dialogue( ccb::sim::WorldRuntime &rt, const character_id
     } );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_start_radio_dialogue( const character_id target )
-{
-    return g != nullptr && client_start_radio_dialogue( g->runtime(), target );
-}
-
 std::optional<bool> client_start_dialogue( ccb::sim::WorldRuntime &rt, const talker &target,
         bool radio_contact, bool is_computer, bool is_not_conversation,
         const std::string &remote_name )
@@ -527,14 +520,6 @@ bool client_choose_dialogue_response( ccb::sim::WorldRuntime &rt, uint64_t sessi
     return view.pending_request != 0;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_choose_dialogue_response( uint64_t session_id, uint64_t response_revision,
-                                      std::size_t index )
-{
-    return g != nullptr && client_choose_dialogue_response( g->runtime(), session_id,
-            response_revision, index );
-}
-
 bool client_dialogue_special_action( ccb::sim::WorldRuntime &rt, uint64_t session_id,
                                      uint64_t response_revision, const std::string &action )
 {
@@ -553,14 +538,6 @@ bool client_dialogue_special_action( ccb::sim::WorldRuntime &rt, uint64_t sessio
         out.member( "special_action", action );
     } );
     return view.pending_request != 0;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_dialogue_special_action( uint64_t session_id, uint64_t response_revision,
-                                     const std::string &action )
-{
-    return g != nullptr && client_dialogue_special_action( g->runtime(), session_id,
-            response_revision, action );
 }
 } // namespace cata_mp
 

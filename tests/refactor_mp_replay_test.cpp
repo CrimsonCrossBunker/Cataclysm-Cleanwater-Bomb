@@ -225,11 +225,11 @@ TEST_CASE( "mp_scripted_replay_covers_core_gameplay_loop_and_invariants",
                                                 item( itype_id( "knife_combat" ) ) );
 
         Pickup::selection sel;
-        sel.targets.emplace_back( map_cursor( fx.remote.pos_bub() ), &nails );
+        sel.targets.emplace_back( map_cursor( here, fx.remote.pos_bub() ), &nails );
         sel.quantities.push_back( 10 );
-        sel.targets.emplace_back( map_cursor( fx.remote.pos_bub() ), &shirt );
+        sel.targets.emplace_back( map_cursor( here, fx.remote.pos_bub() ), &shirt );
         sel.quantities.push_back( 0 );
-        sel.targets.emplace_back( map_cursor( fx.remote.pos_bub() ), &knife );
+        sel.targets.emplace_back( map_cursor( here, fx.remote.pos_bub() ), &knife );
         sel.quantities.push_back( 0 );
 
         const std::optional<std::string> pickup_wire =
@@ -307,7 +307,7 @@ for( const item_location & loc : who.all_items_loc() )
     // 4. Melee attack via mp_queue + entity_ids validation.
     {
         fx.advance_turn();
-        auto zombie = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+        auto zombie = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
             fx.remote.pos_bub() + tripoint::east );
         zombie->set_hp( 200 );
         REQUIRE( get_creature_tracker().add( zombie ) );
@@ -353,7 +353,7 @@ for( const item_location & loc : who.all_items_loc() )
         fx.sync_client_inventory( client_mirror );
         const int64_t gun_uid = fx.remote.get_wielded_item()->uid().get_value();
 
-        auto target_mon = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+        auto target_mon = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
             fx.remote.pos_bub() + tripoint( 3, 0, 0 ) );
         target_mon->set_hp( 200 );
         REQUIRE( get_creature_tracker().add( target_mon ) );

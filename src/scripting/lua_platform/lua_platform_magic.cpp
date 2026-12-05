@@ -269,9 +269,11 @@ void install_spell_stats_and_adjustments_api(
     } );
     spells.set_function(
         "experience_for_level",
-    [require_read]( const script_game_id & id, const int level ) {
+        [current_runtime_generation, require_read](
+    const script_game_id & id, const int level ) {
         require_read();
-        return spell_experience_for_level( id, level );
+        return spell_experience_for_level(
+                   id, level, current_runtime_generation().world_runtime() );
     } );
     spells.set_function(
         "level_adjustment",

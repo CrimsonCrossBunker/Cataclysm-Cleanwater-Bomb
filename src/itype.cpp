@@ -20,7 +20,6 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "debug.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "init.h"
 #include "item.h"
@@ -282,17 +281,22 @@ int itype::tick( Character *p, item &it, map *here, const tripoint_bub_ms &pos )
     return charges_to_use;
 }
 
+static map *resolve_invoke_map( const Character *p, const item &it )
+{
+    if( p != nullptr && p->world() != nullptr &&
+        p->world()->active_map_context() != nullptr ) {
+        return &p->world()->current_map();
+    }
+    if( it.runtime_state().world != nullptr &&
+        it.runtime_state().world->active_map_context() != nullptr ) {
+        return &it.runtime_state().world->current_map();
+    }
+    return nullptr;
+}
+
 std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms &pos ) const
 {
-    map &here = ( p != nullptr && p->world() != nullptr &&
-                  p->world()->active_map_context() != nullptr ) ?
-                p->world()->current_map() :
-                ( ( it.runtime_state().world != nullptr &&
-                    it.runtime_state().world->active_map_context() != nullptr ) ?
-                  it.runtime_state().world->current_map() :
-                  // WAVE2-CROSS-SHARD
-                  g->runtime().current_map() );
-    return itype::invoke( p, it, &here, pos );
+    return itype::invoke( p, it, resolve_invoke_map( p, it ), pos );
 }
 
 const use_function *itype::get_default_use() const
@@ -328,15 +332,7 @@ std::optional<int> itype::invoke( Character *p, item &it, map *here,
 std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms &pos,
                                   const std::string &iuse_name ) const
 {
-    map &here = ( p != nullptr && p->world() != nullptr &&
-                  p->world()->active_map_context() != nullptr ) ?
-                p->world()->current_map() :
-                ( ( it.runtime_state().world != nullptr &&
-                    it.runtime_state().world->active_map_context() != nullptr ) ?
-                  it.runtime_state().world->current_map() :
-                  // WAVE2-CROSS-SHARD
-                  g->runtime().current_map() );
-    return itype::invoke( p, it, &here, pos, iuse_name );
+    return itype::invoke( p, it, resolve_invoke_map( p, it ), pos, iuse_name );
 }
 
 std::optional<int> itype::invoke( Character *p, item &it, map *here, const tripoint_bub_ms &pos,

@@ -211,107 +211,121 @@ void ccb::domains::character::try_remove_crushed( Character &char_self )
     }
 }
 
+static bool try_remove_mounted_grab( Character &char_self )
+{
+    auto *mon = char_self.body_state().mounted_creature.get();
+    if( mon->has_effect_with_flag( json_flag_GRAB ) ) {
+        for( const effect &grab : mon->get_effects_with_flag( json_flag_GRAB ) ) {
+            const efftype_id effid = grab.get_effect_type()->id;
+            if( !ccb::sim::random::ratio( char_self.world(),
+                                          mon->type->melee_skill + mon->type->melee_damage.total_damage(),
+                                          mon->get_effect_int( effid ) ) ) {
+                ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s tries to break free, but fails!" ),
+                                          mon->get_name() );
+                return false;
+            } else {
+                ccb::sim::messages::push( char_self.world(),  m_good, _( "Your %s breaks free from the grab!" ),
+                                          mon->get_name() );
+                mon->remove_effect( effid );
+            }
+        }
+    } else if( ccb::sim::random::chance( char_self.world(), 4 ) ) {
+        // No chivalrous zombies letting you go after pulling you off your horse
+        ccb::sim::messages::push( char_self.world(),  m_bad, _( "You are pulled from your %s!" ),
+                                  mon->get_name() );
+        ccb::domains::character::forced_dismount( char_self );
+    }
+    return true;
+}
+
+static bool try_tear_pocket_in_grab( Character &char_self, map &here, ccb::sim::WorldRuntime *wr,
+                                     const effect &eff )
+{
+    std::vector<item_pocket *> pd = char_self.inventory_state().worn.grab_drop_pockets( eff.get_bp() );
+    if( pd.empty() ) {
+        return false;
+    }
+    // choose an item to be ripped off
+    int index = ccb::sim::random::range( char_self.world(),  0, pd.size() - 1 );
+    int chance = ccb::sim::random::range( char_self.world(),  0, char_self.get_effect_int( eff.get_id(),
+                                          eff.get_bp() ) );
+    int sturdiness = ccb::sim::random::range( char_self.world(),  0,
+                     pd[index]->get_pocket_data()->ripoff * 10 );
+    add_msg_debug( debugmode::DF_MATTACK, "Tearoff pocket %s chosen, sturdiness %d, tearing chance %d",
+                   pd[index]->get_name(), sturdiness, chance );
+    // the item is ripped off your character
+    if( sturdiness < chance ) {
+        pd[index]->spill_contents( &here, ccb::domains::character::adjacent_tile( char_self ) );
+        char_self.add_msg_player_or_npc( m_bad,
+                               _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
+                               _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
+        if( wr->primary_character() != nullptr && &char_self == &wr->player() ) {
+            ccb::sim::prompts::notify_gameplay_popup(
+                "character_escape::torn_pocket",
+                _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
+        }
+        return true;
+    }
+    return false;
+}
+
 bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attacking )
 {
     if( char_self.is_mounted() ) {
         // Use the same calc as monster::move_effect
-        auto *mon = char_self.body_state().mounted_creature.get();
-        if( mon->has_effect_with_flag( json_flag_GRAB ) ) {
-            for( const effect &grab : mon->get_effects_with_flag( json_flag_GRAB ) ) {
-                const efftype_id effid = grab.get_effect_type()->id;
-                if( !ccb::sim::random::ratio( char_self.world(),
-                                              mon->type->melee_skill + mon->type->melee_damage.total_damage(),
-                                              mon->get_effect_int( effid ) ) ) {
-                    ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s tries to break free, but fails!" ),
-                                              mon->get_name() );
-                    return false;
-                } else {
-                    ccb::sim::messages::push( char_self.world(),  m_good, _( "Your %s breaks free from the grab!" ),
-                                              mon->get_name() );
-                    mon->remove_effect( effid );
-                }
-            }
-        } else {
-            // No chivalrous zombies letting you go after pulling you off your horse
-            if( ccb::sim::random::chance( char_self.world(),  4 ) ) {
-                ccb::sim::messages::push( char_self.world(),  m_bad, _( "You are pulled from your %s!" ),
-                                          mon->get_name() );
-                ccb::domains::character::forced_dismount( char_self );
+        return try_remove_mounted_grab( char_self );
+    }
+    if( !char_self.has_effect_with_flag( json_flag_GRAB ) ) {
+        return true;
+    }
+    // Need to know who's around for targeted removal
+    ccb::sim::WorldRuntime *const wr = char_self.world();
+    cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
+                 wr->creatures() != nullptr );
+    map &here = wr->current_map();
+    creature_tracker &creatures = *wr->creatures();
+
+    // No need to recalculate it in-loop, breaking previous grabs doesn't change skills
+    float skill_factor = std::min( 0.8f,
+    std::max( {
+        static_cast<float>( char_self.get_skill_level( skill_melee ) ) / 10,
+        0.1f,
+        static_cast<float>( char_self.get_skill_level( skill_unarmed ) ) / 8
+    } ) );
+    int grab_break_factor = char_self.has_grab_break_tec() ? 10 : 0;
+    const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( char_self.pos_bub(), 1, 0 );
+
+    // Iterate through all our grabs and attempt to break them one by one
+    for( const effect &eff : char_self.get_effects_with_flag( json_flag_GRAB ) ) {
+        float escape_chance = 1.0f;
+        float grabber_roll = static_cast<float>( eff.get_intensity() );
+        // We need to figure out which monster is responsible for this grab early for good messaging
+        // For now, one grabber per limb TODO: handle multiple grabbers and decrement intensity
+        monster *grabber = nullptr;
+        for( const tripoint_bub_ms loc : surrounding ) {
+            monster *mon = creatures.creature_at<monster>( loc );
+            if( mon && mon->is_grabbing( eff.get_bp().id() ) ) {
+                add_msg_debug( debugmode::DF_MATTACK, "Grabber %s found", mon->name() );
+                grabber = mon;
+                break;
             }
         }
-    } else if( char_self.has_effect_with_flag( json_flag_GRAB ) ) {
-        // Need to know who's around for targeted removal
-        ccb::sim::WorldRuntime *const wr = char_self.world();
-        cata_assert( wr != nullptr && wr->active_map_context() != nullptr &&
-                     wr->creatures() != nullptr );
-        map &here = wr->current_map();
-        creature_tracker &creatures = *wr->creatures();
 
-        // No need to recalculate it in-loop, breaking previous grabs doesn't change skills
-        float skill_factor = std::min( 0.8f,
-        std::max( {
-            static_cast<float>( char_self.get_skill_level( skill_melee ) ) / 10,
-            0.1f,
-            static_cast<float>( char_self.get_skill_level( skill_unarmed ) ) / 8
-        } ) );
-        int grab_break_factor = char_self.has_grab_break_tec() ? 10 : 0;
-        const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( char_self.pos_bub(), 1, 0 );
+        // Something went wrong, remove grab to be sure and throw an error
+        if( grabber == nullptr ) {
+            char_self.remove_effect( eff.get_id(), eff.get_bp() );
+            add_msg_debug( debugmode::DF_MATTACK, "Orphan grab found and removed" );
+            continue;
+        }
 
-        // Iterate through all our grabs and attempt to break them one by one
-        for( const effect &eff : char_self.get_effects_with_flag( json_flag_GRAB ) ) {
-            float escape_chance = 1.0f;
-            float grabber_roll = static_cast<float>( eff.get_intensity() );
-            // We need to figure out which monster is responsible for this grab early for good messaging
-            // For now, one grabber per limb TODO: handle multiple grabbers and decrement intensity
-            monster *grabber = nullptr;
-            for( const tripoint_bub_ms loc : surrounding ) {
-                monster *mon = creatures.creature_at<monster>( loc );
-                if( mon && mon->is_grabbing( eff.get_bp().id() ) ) {
-                    add_msg_debug( debugmode::DF_MATTACK, "Grabber %s found", mon->name() );
-                    grabber = mon;
-                    break;
-                }
-            }
+        // Short out the check when attacking after removing any orphan grabs
+        if( attacking ) {
+            add_msg_debug( debugmode::DF_MATTACK,
+                           "Grab break check triggered by an attack, only removing orphan grabs allowed" );
+            continue;
+        }
 
-            // Something went wrong, remove grab to be sure and throw an error
-            if( grabber == nullptr ) {
-                char_self.remove_effect( eff.get_id(), eff.get_bp() );
-                add_msg_debug( debugmode::DF_MATTACK, "Orphan grab found and removed" );
-                continue;
-            }
-
-            // Short out the check when attacking after removing any orphan grabs
-            if( attacking ) {
-                add_msg_debug( debugmode::DF_MATTACK,
-                               "Grab break check triggered by an attack, only removing orphan grabs allowed" );
-                continue;
-            }
-
-            bool torn_pocket = false;
-            std::vector<item_pocket *> pd = char_self.inventory_state().worn.grab_drop_pockets( eff.get_bp() );
-            if( !pd.empty() ) {
-                // choose an item to be ripped off
-                int index = ccb::sim::random::range( char_self.world(),  0, pd.size() - 1 );
-                int chance = ccb::sim::random::range( char_self.world(),  0, char_self.get_effect_int( eff.get_id(),
-                                                      eff.get_bp() ) );
-                int sturdiness = ccb::sim::random::range( char_self.world(),  0,
-                                 pd[index]->get_pocket_data()->ripoff * 10 );
-                add_msg_debug( debugmode::DF_MATTACK, "Tearoff pocket %s chosen, sturdiness %d, tearing chance %d",
-                               pd[index]->get_name(), sturdiness, chance );
-                // the item is ripped off your character
-                if( sturdiness < chance ) {
-                    pd[index]->spill_contents( ccb::domains::character::adjacent_tile( char_self ) );
-                    char_self.add_msg_player_or_npc( m_bad,
-                                           _( "As you struggle to escape the grab something comes loose and falls to the ground!" ),
-                                           _( "As <npcname> struggles to escape the grab something comes loose and falls to the ground!" ) );
-                    if( wr->primary_character() != nullptr && &char_self == &wr->player() ) {
-                        ccb::sim::prompts::notify_gameplay_popup(
-                            "character_escape::torn_pocket",
-                            _( "As you struggle to escape the grab something comes loose and falls to the ground!" ) );
-                    }
-                    torn_pocket = true;
-                }
-            }
+        const bool torn_pocket = try_tear_pocket_in_grab( char_self, here, wr, eff );
 
             // Limb factor we check directly
             // Stats might get modified by certain grabby effects, check them to be safe
@@ -367,11 +381,10 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
             }
         }
 
-        // We have attempted to break every grab but have failed to break at least one
-        // Attacks only get the abbreviated grab check, grabs don't prevent attacking
-        if( char_self.has_effect_with_flag( json_flag_GRAB ) && !attacking ) {
-            return false;
-        }
+    // We have attempted to break every grab but have failed to break at least one
+    // Attacks only get the abbreviated grab check, grabs don't prevent attacking
+    if( char_self.has_effect_with_flag( json_flag_GRAB ) && !attacking ) {
+        return false;
     }
     return true;
 }

@@ -367,7 +367,7 @@ void Character::update_body( const time_point &from, const time_point &to )
         float sleepiness_regen_mod = enchantment_cache->modify_value( enchant_vals::mod::SLEEPINESS_REGEN,
                                      1 );
         metabolism_.activity_history.try_reduce_weariness( ccb::domains::character::base_bmr( *this ),
-                sleepiness_mod, sleepiness_regen_mod, calendar::now( world() ) );
+                sleepiness_mod, sleepiness_regen_mod, calendar::now( world() ), world() );
 
         ccb::domains::character::check_needs_extremes( *this );
         ccb::domains::character::update_needs( *this,  five_mins );

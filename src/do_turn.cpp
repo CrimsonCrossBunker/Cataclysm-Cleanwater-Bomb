@@ -1500,12 +1500,3 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
         last_memorized_pos = mem_pos;
     }
 }
-
-namespace turn_handler
-{
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool cleanup_at_end()
-{
-    return g != nullptr ? cleanup_at_end_for_runtime( g->runtime() ) : true;
-}
-} // namespace turn_handler

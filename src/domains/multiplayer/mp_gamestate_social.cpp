@@ -45,7 +45,6 @@
 #include "translations.h"
 #include "effect.h"
 #include "filesystem.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -276,7 +275,8 @@ void mp_handle_shout_recv( const ccb::sim::WorldRuntime &rt,
         // The "<name> yells" line this produces on the host is suppressed from
         // the host->client relay (mp_forward_*), so the client doesn't double it
         // against its own local "You yell ...".
-        sounds::sound( remote->pos_bub(), vol,
+        sounds::sound( remote->world() != nullptr ? remote->world() : &rt,
+                       remote->pos_bub(), vol,
                        order ? sounds::sound_t::order : sounds::sound_t::alert,
                        string_format( _( "%s yells" ), remote->disp_name() ),
                        false, "shout", "default" );
@@ -423,14 +423,6 @@ void mp_handle_pass_item( ccb::sim::WorldRuntime &rt, character_id target )
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_handle_pass_item( character_id target )
-{
-    if( g != nullptr ) {
-        mp_handle_pass_item( g->runtime(), target );
-    }
-}
-
 void mp_high_five( ccb::sim::WorldRuntime &rt, character_id target )
 {
     world_session &session = *rt.multiplayer_session();
@@ -500,14 +492,6 @@ void mp_high_five( ccb::sim::WorldRuntime &rt, character_id target )
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_high_five( character_id target )
-{
-    if( g != nullptr ) {
-        mp_high_five( g->runtime(), target );
-    }
-}
-
 void mp_relay_shout( world_session &session, int vol, bool order )
 {
     // The host's own yell already created authoritative noise locally when it
@@ -554,12 +538,6 @@ void mp_sync_note_add( world_session &session, const tripoint_abs_omt &pos, std:
             + std::to_string( pos.y() ) );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_sync_note_add( const tripoint_abs_omt &pos, std::string_view text )
-{
-    mp_sync_note_add( mp_session(), pos, text );
-}
-
 void mp_sync_note_delete( world_session &session, const tripoint_abs_omt &pos )
 {
     if( session.replication.applying_remote_note ) {
@@ -574,12 +552,6 @@ void mp_sync_note_delete( world_session &session, const tripoint_abs_omt &pos )
     mp_send_note_msg( session, payload );
     mp_log( "[cdda-mp] note_sync send: delete at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_sync_note_delete( const tripoint_abs_omt &pos )
-{
-    mp_sync_note_delete( mp_session(), pos );
 }
 
 void mp_sync_note_danger( world_session &session, const tripoint_abs_omt &pos, int radius,
@@ -599,12 +571,6 @@ void mp_sync_note_danger( world_session &session, const tripoint_abs_omt &pos, i
     mp_send_note_msg( session, payload );
     mp_log( "[cdda-mp] note_sync send: danger at " + std::to_string( pos.x() ) + ","
             + std::to_string( pos.y() ) + " r=" + std::to_string( radius ) );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_sync_note_danger( const tripoint_abs_omt &pos, int radius, bool dangerous )
-{
-    mp_sync_note_danger( mp_session(), pos, radius, dangerous );
 }
 } // namespace cata_mp
 

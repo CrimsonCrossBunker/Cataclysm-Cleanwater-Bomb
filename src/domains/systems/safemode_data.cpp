@@ -202,12 +202,6 @@ bool safemode::save_character( const ccb::sim::WorldRuntime *const world )
     return save( true, world );
 }
 
-bool safemode::save_character()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/safemode_ui.cpp
-    return save( true, nullptr );
-}
-
 bool safemode::save_global()
 {
     return save( false, nullptr );
@@ -219,9 +213,10 @@ bool safemode::save( const bool is_character_in, const ccb::sim::WorldRuntime *c
     cata_path file = PATH_INFO::safemode();
 
     if( is_character ) {
-        const cata_path base = world != nullptr ? PATH_INFO::player_base_save_path( world ) :
-                               // STEP3-LEGACY-WRAPPER (LF-ONLY): safemode::save_character() lacks WorldRuntime*
-                               PATH_INFO::player_base_save_path();
+        if( world == nullptr ) {
+            return false;
+        }
+        const cata_path base = PATH_INFO::player_base_save_path( world );
         file = base + ".sfm.json";
         if( !file_exist( base + ".sav" ) ||
             !file_exist( base + ".sav" + zzip_suffix ) ) {

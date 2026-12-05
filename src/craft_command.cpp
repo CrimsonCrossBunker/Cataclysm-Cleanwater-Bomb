@@ -403,11 +403,12 @@ bool craft_command::validate_owned_start() const
 void craft_command::execute( bool only_cache_comps )
 {
     ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
-    if( crafter && cata_mp::is_client_mode() &&
-        wr != nullptr && wr->primary_avatar() != nullptr && crafter == &wr->u() ) {
+    if( crafter && wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() != nullptr && crafter == &wr->u() ) {
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( wr ) );
         if( select_components( only_cache_comps ) && !only_cache_comps && prepare_owned_start() ) {
-            cata_mp::client_start_craft( *this );
+            cata_mp::client_start_craft( *wr, *this );
             record_selection();
         }
         return;

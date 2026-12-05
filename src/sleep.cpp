@@ -11,7 +11,6 @@
 #include "debug.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "item_stack.h"
@@ -644,13 +643,6 @@ comfort_data::response comfort_data::get_comfort_at( map &here, const tripoint_b
     result.last_position = p;
     result.last_time = now;
     return result;
-}
-
-comfort_data::response comfort_data::get_comfort_at( const tripoint_bub_ms &p,
-        const time_point &now ) const
-{
-    // WAVE2-CROSS-SHARD
-    return get_comfort_at( g->runtime().current_map(), p, now );
 }
 
 void comfort_data::deserialize( const JsonObject &jo )

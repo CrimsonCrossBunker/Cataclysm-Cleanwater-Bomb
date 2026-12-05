@@ -57,8 +57,6 @@ class live_sim_session
         }
 
         void sync( sim::WorldRuntime *world );
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        void sync();
         void reset();
 
         sim::sim_session &core() noexcept {

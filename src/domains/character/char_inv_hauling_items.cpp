@@ -174,9 +174,10 @@ std::string ccb::domains::character::weapname_ammo( const Character &char_self )
                     cur = mag->ammo_remaining( );
                     const itype *adata = ccb::domains::items::ammo_data( *(mag) );
                     if( adata ) {
-                        max = ccb::domains::items::ammo_capacity( *(mag),  adata->ammo->type );
+                        max = ccb::domains::items::ammo_capacity( *mag, adata->ammo->type, false,
+                                char_self.world() );
                     } else if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( mag->ammo_default() ) ) {
-                        max = ccb::domains::items::ammo_capacity( *(mag),  *at );
+                        max = ccb::domains::items::ammo_capacity( *mag, *at, false, char_self.world() );
                     }
                 } else {
                     const pocket_data *pd = p->get_pocket_data();
@@ -238,9 +239,11 @@ std::string ccb::domains::character::weapname_ammo( const Character &char_self )
                 int cur_ammo = current_mode->ammo_remaining( );
                 int max_ammo;
                 if( cur_ammo == 0 ) {
-                    max_ammo = ccb::domains::items::ammo_capacity( *(current_mode),  item( current_mode->ammo_default() ).ammo_type() );
+                    max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
+                               item( current_mode->ammo_default() ).ammo_type(), false, char_self.world() );
                 } else {
-                    max_ammo = ccb::domains::items::ammo_capacity( *(current_mode),  ccb::domains::items::loaded_ammo( *(current_mode) ).ammo_type() );
+                    max_ammo = ccb::domains::items::ammo_capacity( *current_mode,
+                               ccb::domains::items::loaded_ammo( *current_mode ).ammo_type(), false, char_self.world() );
                 }
 
                 const double ratio = static_cast<double>( cur_ammo ) / static_cast<double>( max_ammo );
@@ -458,7 +461,7 @@ bool ccb::domains::character::add_or_drop_with_msg( Character &char_self,  item 
                                       const item *original_inventory_item )
 {
     if( it.made_of( phase_id::LIQUID ) ) {
-        liquid_handler::consume_liquid( it, 1, avoid );
+        liquid_handler::consume_liquid( char_self, it, 1, avoid );
         return it.charges <= 0;
     }
     if( !char_self.can_pickVolume( it, false, avoid ) ) {
@@ -514,7 +517,7 @@ void ccb::domains::character::invalidate_pseudo_items( Character &char_self )
 
 void ccb::domains::character::on_worn_item_transform( Character &char_self,  const item &old_it, const item &new_it )
 {
-    char_self.mind().morale->on_worn_item_transform( old_it, new_it );
+    char_self.mind().morale->on_worn_item_transform( char_self, old_it, new_it );
 }
 
 void ccb::domains::character::leak_items( Character &char_self )
@@ -524,7 +527,7 @@ void ccb::domains::character::leak_items( Character &char_self )
     std::vector<item_location> removed_items;
     if( char_self.inventory_state().weapon.is_container() ) {
         if( ccb::domains::items::leak( char_self.inventory_state().weapon,  here, (&char_self), char_self.pos_bub() ) ) {
-            ccb::domains::items::spill_contents( char_self.inventory_state().weapon,  char_self.pos_bub() );
+            ccb::domains::items::spill_contents( char_self.inventory_state().weapon, &here, char_self.pos_bub( here ) );
         }
     } else if( char_self.inventory_state().weapon.made_of( phase_id::LIQUID ) ) {
         if( ccb::domains::items::leak( char_self.inventory_state().weapon,  here, (&char_self), char_self.pos_bub() ) ) {
@@ -539,7 +542,7 @@ void ccb::domains::character::leak_items( Character &char_self )
             continue;
         }
         if( ccb::domains::items::leak( *(it),  here, (&char_self), char_self.pos_bub() ) ) {
-            ccb::domains::items::spill_contents( *(it),  char_self.pos_bub() );
+            ccb::domains::items::spill_contents( *(it), &here, char_self.pos_bub( here ) );
             removed_items.push_back( it );
         }
     }
@@ -577,9 +580,12 @@ void ccb::domains::character::process_items( Character &char_self,  map *here )
 
     // Load all items that use the UPS and have their own battery to their minimal functional charge,
     // The tool is not really useful if its charges are below charges_to_use
-    std::vector<item_location> inv_use_ups = ccb::domains::character::cache_get_items_with( char_self,  flag_USE_UPS, [&here](
+    const ccb::sim::WorldRuntime *const wr =
+        here != nullptr ? here->world() : char_self.world();
+    std::vector<item_location> inv_use_ups = ccb::domains::character::cache_get_items_with( char_self,  flag_USE_UPS, [&here, wr](
     item_location & it ) {
-        return ( ccb::domains::items::ammo_capacity( *(it),  ammo_battery ) > ccb::domains::items::ammo_remaining_linked( *(it),  *here, nullptr ) ||
+        return ( ccb::domains::items::ammo_capacity( *it, ammo_battery, false, wr ) >
+                 ccb::domains::items::ammo_remaining_linked( *it, *here, nullptr ) ||
                  ( it->type->battery && it->type->battery->max_capacity > ccb::domains::items::energy_remaining( *(it),  nullptr ) ) );
     } );
     if( !inv_use_ups.empty() ) {
@@ -594,7 +600,8 @@ void ccb::domains::character::process_items( Character &char_self,  map *here )
                 it->deactivate();
                 char_self.add_msg_if_player( _( "Your %s shut down due to lack of power." ), it->tname() );
             } else if( available_charges - ups_used >= 1_kJ &&
-                       ccb::domains::items::ammo_remaining_linked( *(it),  *here, nullptr ) < ccb::domains::items::ammo_capacity( *(it),  ammo_battery ) ) {
+                       ccb::domains::items::ammo_remaining_linked( *it, *here, nullptr ) <
+                       ccb::domains::items::ammo_capacity( *it, ammo_battery, false, wr ) ) {
                 // Charge the battery in the UPS modded tool
                 ups_used += 1_kJ;
                 it->ammo_set( itype_battery, ccb::domains::items::ammo_remaining_linked( *(it),  *here, nullptr ) + 1 );

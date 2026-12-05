@@ -327,7 +327,9 @@ units::energy monster::use_mech_power( units::energy amt )
     }
     const int max_drain = battery_item->ammo_remaining( );
     const int consumption = std::min( static_cast<int>( units::to_kilojoule( amt ) ), max_drain );
-    ccb::domains::items::ammo_consume( *(battery_item),  consumption, pos_bub(), nullptr );
+    map *const here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      &world()->current_map() : nullptr;
+    ccb::domains::items::ammo_consume( *(battery_item), consumption, here, pos_bub(), nullptr );
     return units::from_kilojoule( static_cast<std::int64_t>( consumption ) );
 }
 
@@ -363,7 +365,7 @@ void monster::generate_inventory( bool disableDrops )
         return;
     }
 
-    const north_america::scoped_regional_loot loot( pos_abs().xy() );
+    const north_america::scoped_regional_loot loot( world(), pos_abs().xy() );
     std::vector<item> new_items = item_group::items_from( type->death_drops,
                                   calendar::start_of_cataclysm,
                                   spawn_flags::use_spawn_rate, world() );

@@ -42,7 +42,6 @@
 #include "iexamine.h"
 #include "sim/world/world_runtime.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_activation.h"
 #include "item_contents.h"
 #include "item_disposition.h"

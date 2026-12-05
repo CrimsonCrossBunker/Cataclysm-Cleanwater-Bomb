@@ -88,7 +88,7 @@ class monster : public Creature
     public:
         monster();
         explicit monster( const mtype_id &id );
-        monster( const mtype_id &id, const tripoint_bub_ms &pos );
+        monster( map &here, const mtype_id &id, const tripoint_bub_ms &pos );
         monster( const monster & );
         monster( monster && ) noexcept( map_is_noexcept );
         ~monster() override;
@@ -171,7 +171,8 @@ class monster : public Creature
 
         float get_mountable_weight_ratio() const;
 
-        static std::string speed_description( float mon_speed_rating,
+        static std::string speed_description( const Character &ply,
+                                              float mon_speed_rating,
                                               bool immobile = false,
                                               const speed_description_id &speed_desc = speed_description_id::NULL_ID() );
 

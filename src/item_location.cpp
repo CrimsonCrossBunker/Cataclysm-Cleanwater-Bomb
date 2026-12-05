@@ -15,7 +15,6 @@
 #include <vector>
 
 #include "cached_options.h"
-#include "character.h"
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
@@ -25,7 +24,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item.h"
@@ -370,11 +368,13 @@ class item_location::impl::item_on_map : public item_location::impl
         std::string describe( const Character *ch ) const override {
             const ccb::sim::WorldRuntime *const w =
                 cur.world() != nullptr ? cur.world() : ( ch != nullptr ? ch->world() : nullptr );
-            map &here = ( w != nullptr && w->active_map_context() != nullptr )
-                        ? w->current_map()
-                        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                        : g->runtime().current_map();
-            std::string res = here.name( cur.pos_bub() );
+            map *here = ( w != nullptr && w->active_map_context() != nullptr )
+                        ? &w->current_map()
+                        : nullptr;
+            if( here == nullptr ) {
+                return std::string();
+            }
+            std::string res = here->name( cur.pos_bub() );
             if( ch ) {
                 res += std::string( " " ) += direction_suffix( ch->pos_bub(), cur.pos_bub() );
             }
@@ -408,10 +408,10 @@ class item_location::impl::item_on_map : public item_location::impl
             if( obj.is_null() ) {
                 return item_location();
             }
-            map &here = ( cur.world() != nullptr && cur.world()->active_map_context() != nullptr )
-                        ? cur.world()->current_map()
-                        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                        : g->runtime().current_map();
+            if( cur.world() == nullptr || cur.world()->active_map_context() == nullptr ) {
+                return item_location();
+            }
+            map &here = cur.world()->current_map();
             item &split = here.add_item( cur.pos_bub(), std::move( obj ) );
             if( split.is_null() ) {
                 target()->charges += qty;
@@ -444,10 +444,10 @@ class item_location::impl::item_on_map : public item_location::impl
         }
 
         units::volume volume_capacity() const override {
-            map &here = ( cur.world() != nullptr && cur.world()->active_map_context() != nullptr )
-                        ? cur.world()->current_map()
-                        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                        : g->runtime().current_map();
+            if( cur.world() == nullptr || cur.world()->active_map_context() == nullptr ) {
+                return units::volume::max();
+            }
+            map &here = cur.world()->current_map();
             map_stack stack = here.i_at( cur.pos_bub() );
             return stack.free_volume();
         }
@@ -472,9 +472,6 @@ class item_location::impl::item_on_person : public item_location::impl
             if( !who ) {
                 if( world_.get() != nullptr && world_->creatures() != nullptr ) {
                     who = world_->creatures()->critter_by_id<Character>( who_id );
-                    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                } else if( g != nullptr ) {
-                    who = g->critter_by_id<Character>( who_id );
                 }
                 if( !who ) {
                     // If we failed to find it throw a debug message cause we're probably going to crash soon
@@ -700,11 +697,12 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             impl( idx, make_vehicle_ref( cur, uid, idx < 0 ) ), cur( cur ) {}
 
         void serialize( JsonOut &js ) const override {
-            map &here = ( cur.veh.world() != nullptr &&
-                          cur.veh.world()->active_map_context() != nullptr )
-                        ? cur.veh.world()->current_map()
-                        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                        : g->runtime().current_map();
+            if( cur.veh.world() == nullptr || cur.veh.world()->active_map_context() == nullptr ) {
+                debugmsg( "Could not find world context for item_location on vehicle" );
+                item_location::nowhere.serialize( js );
+                return;
+            }
+            map &here = cur.veh.world()->current_map();
             const std::vector<wrapped_vehicle> &vehicles = here.get_vehicles();
             const auto same_veh = [this]( const wrapped_vehicle & wv ) {
                 return wv.v == &cur.veh;
@@ -830,13 +828,16 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             const ccb::sim::WorldRuntime *const w =
                 ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr )
                 ? ch.world() : cur.veh.world();
-            map &here = ( w != nullptr && w->active_map_context() != nullptr )
-                        ? w->current_map()
-                        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                        : g->runtime().current_map();
+            map *here = ( w != nullptr && w->active_map_context() != nullptr )
+                        ? &w->current_map()
+                        : nullptr;
             item *obj = target();
             int mv = ccb::domains::character::item_handling_cost( ch,  *obj, true, VEHICLE_HANDLING_PENALTY, qty );
-            mv += 100 * rl_dist( ch.pos_bub( here ), cur.veh.bub_part_pos( here, cur.part ) );
+            if( here != nullptr ) {
+                mv += 100 * rl_dist( ch.pos_bub( *here ), cur.veh.bub_part_pos( *here, cur.part ) );
+            } else {
+                mv += 100 * rl_dist( ch.pos_abs(), cur.veh.abs_part_pos( cur.part ) );
+            }
 
             // TODO: handle unpacking costs
 
@@ -1194,15 +1195,12 @@ void item_location::deserialize( const JsonObject &obj )
 void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *world )
 {
     ccb::sim::WorldRuntime *const resolved_world =
-        world != nullptr ? world
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        : ( obj.world() != nullptr ? obj.world() : ( g != nullptr ? &g->runtime() : nullptr ) );
+        world != nullptr ? world : obj.world();
     if( resolved_world != nullptr && obj.world() == nullptr ) {
         obj.bind_world( resolved_world );
     }
-    map &here = ( resolved_world != nullptr && resolved_world->active_map_context() != nullptr )
-                // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                ? resolved_world->current_map() : g->runtime().current_map();
+    map *here = ( resolved_world != nullptr && resolved_world->active_map_context() != nullptr )
+                ? &resolved_world->current_map() : nullptr;
 
     std::string type = obj.get_string( "type" );
 
@@ -1216,7 +1214,9 @@ void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *
     if( !obj.read( "position", position ) ) {
         // Save compatibility for change made 2025-02-19
         obj.read( "pos", pos_ );
-        position = here.get_abs( pos_ );
+        if( here != nullptr ) {
+            position = here->get_abs( pos_ );
+        }
     }
 
     if( type == "character" ) {
@@ -1226,10 +1226,9 @@ void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *
         } else {
             // This is for migrating saves before npc item locations were supported and all
             // character item locations were assumed to be on player
-            who_id = ( resolved_world != nullptr && resolved_world->primary_character() != nullptr )
-                     ? resolved_world->player().getID()
-                     // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                     : g->runtime().player().getID();
+            if( resolved_world != nullptr && resolved_world->primary_character() != nullptr ) {
+                who_id = resolved_world->player().getID();
+            }
         }
         ptr = std::make_shared<impl::item_on_person>( who_id, idx, uid, resolved_world );
 
@@ -1243,23 +1242,25 @@ void item_location::deserialize( const JsonObject &obj, ccb::sim::WorldRuntime *
         const bool identified = obj.has_member( "vehicle_uid" );
         obj.read( "vehicle_uid", vehicle_id );
         obj.read( "part_uid", part_id );
-        vehicle *const veh = identified ? vehicle::find_vehicle_by_uid( here, vehicle_id ) :
-                             veh_pointer_or_null( here.veh_at( position ) );
-        int part = obj.get_int( "part" );
-        if( identified ) {
-            part = -1;
-            if( veh && part_id > 0 ) {
-                for( int candidate = 0; candidate < veh->part_count(); ++candidate ) {
-                    if( !veh->part( candidate ).removed &&
-                        veh->part( candidate ).get_base().uid().get_value() == part_id ) {
-                        part = candidate;
-                        break;
+        if( here != nullptr ) {
+            vehicle *const veh = identified ? vehicle::find_vehicle_by_uid( *here, vehicle_id ) :
+                                 veh_pointer_or_null( here->veh_at( position ) );
+            int part = obj.get_int( "part" );
+            if( identified ) {
+                part = -1;
+                if( veh && part_id > 0 ) {
+                    for( int candidate = 0; candidate < veh->part_count(); ++candidate ) {
+                        if( !veh->part( candidate ).removed &&
+                            veh->part( candidate ).get_base().uid().get_value() == part_id ) {
+                            part = candidate;
+                            break;
+                        }
                     }
                 }
             }
-        }
-        if( veh && part >= 0 && part < veh->part_count() && !veh->part( part ).removed ) {
-            ptr = std::make_shared<impl::item_on_vehicle>( vehicle_cursor( *veh, part ), idx, uid );
+            if( veh && part >= 0 && part < veh->part_count() && !veh->part( part ).removed ) {
+                ptr = std::make_shared<impl::item_on_vehicle>( vehicle_cursor( *veh, part ), idx, uid );
+            }
         }
     } else if( type == "in_container" ) {
         item_location parent;
@@ -1788,12 +1789,6 @@ item_location scan_map_view_for_uid( map &here, map &terrain,
 
 // Hint-driven uid resolution with bounded fallback.  No world-wide scan.
 // Returns invalid for items in monster stomachs, portals, or off-bubble.
-item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return find_item_by_uid( g != nullptr ? &g->runtime() : nullptr, uid, hint );
-}
-
 item_location find_item_by_uid( const ccb::sim::WorldRuntime *world, int64_t uid,
                                 const item_locator_hint &hint )
 {

@@ -9,7 +9,6 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "debug.h"
@@ -137,7 +136,7 @@ int turret_data::ammo_capacity( const ammotype &ammo ) const
     if( !veh || !part || uses_vehicle_tanks_or_batteries() ) {
         return 0;
     }
-    return ccb::domains::items::ammo_capacity( part->base,  ammo );
+    return ccb::domains::items::ammo_capacity( part->base, ammo, false, veh->world() );
 }
 
 const itype *turret_data::ammo_data() const

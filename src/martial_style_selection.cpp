@@ -10,7 +10,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "character_martial_arts.h"
-#include "game.h"
 #include "json.h"
 #include "martialarts.h"
 #include "mp_client_conn.h"
@@ -130,9 +129,10 @@ bool character_martial_arts::pick_style( Character &you )
         return false;
     }
     ccb::sim::WorldRuntime *const wr = you.world();
-    if( cata_mp::is_client_mode() &&
-        wr != nullptr && wr->primary_avatar() != nullptr && &you == &wr->u() ) {
-        return cata_mp::client_select_martial_style( *choice );
+    if( wr != nullptr && wr->multiplayer_session() != nullptr &&
+        cata_mp::is_client_mode( *wr->multiplayer_session() ) &&
+        wr->primary_avatar() != nullptr && &you == &wr->u() ) {
+        return cata_mp::client_select_martial_style( *wr, *choice );
     }
     return execute_martial_style_choice( you, *choice );
 }

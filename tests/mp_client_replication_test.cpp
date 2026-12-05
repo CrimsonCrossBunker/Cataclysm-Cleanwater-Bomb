@@ -227,9 +227,9 @@ TEST_CASE( "mp_client_new_admission_does_not_import_retained_monster_ids",
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111"})" );
     session.host_observation.mp_remote_pos = get_avatar().pos_abs();
-    auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto first = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                                             tripoint_bub_ms( 62, 60, 0 ) );
-    auto second = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto second = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                   tripoint_bub_ms( 66, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
@@ -276,7 +276,7 @@ TEST_CASE( "mp_monster_replica_uses_host_hp_and_despawns_without_death_effects",
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111"})" );
     session.host_observation.mp_remote_pos = get_avatar().pos_abs();
-    auto original = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto original = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                     tripoint_bub_ms( 62, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( original ) );
     REQUIRE( cata_mp::client_apply_message( state_message( {{ 17, original.get(), 70 }} ) ) );
@@ -324,7 +324,7 @@ TEST_CASE( "mp_client_duplicate_wire_ids_do_not_rebind_another_monster",
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111"})" );
     session.host_observation.mp_remote_pos = get_avatar().pos_abs();
-    auto original = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto original = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                     tripoint_bub_ms( 62, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( original ) );
     REQUIRE( cata_mp::client_apply_message( state_message( {{ 17, original.get(), 70 }} ) ) );

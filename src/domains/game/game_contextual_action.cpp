@@ -8,7 +8,6 @@
 #include "coordinates.h"
 #include "enums.h"
 #include "line.h"
-#include "map.h"
 #include "messages.h"
 #include "monster.h"
 #include "mp_inventory_activity.h"

@@ -90,10 +90,6 @@ inline std::vector<queued_explosion> _explosions;
     If factor <= 0, no blast is produced
     The explosion won't actually occur until process_explosions() */
 void explosion(
-    const Creature *source, const tripoint_bub_ms &p, float power, float factor = 0.8f,
-    bool fire = false, int casing_mass = 0, float frag_mass = 0.05
-); // WAVE2-CROSS-SHARD
-void explosion(
     const Creature *source, map *here, const tripoint_bub_ms &p, float power, float factor = 0.8f,
     bool fire = false, int casing_mass = 0, float frag_mass = 0.05
 );
@@ -102,8 +98,6 @@ void explosion(
 // would potentially set off additional explosions should not be performed. They should wait
 // until triggered normally.
 bool explosion_processing_active();
-void explosion( const Creature *source, const tripoint_bub_ms &p,
-                const explosion_data &ex ); // WAVE2-CROSS-SHARD
 void explosion( const Creature *source, map *here, const tripoint_bub_ms &p,
                 const explosion_data &ex );
 void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
@@ -112,11 +106,8 @@ void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
 /** Triggers a flashbang at p, optionally sparing one explicit creature. */
 void flashbang( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p,
                 const Creature *immune = nullptr, int radius = 8 );
-void flashbang( const tripoint_bub_ms &p, const Creature *immune = nullptr,
-                int radius = 8 ); // WAVE2-CROSS-SHARD
 /** Triggers a resonance cascade at p. */
 void resonance_cascade( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p );
-void resonance_cascade( const tripoint_bub_ms &p ); // WAVE2-CROSS-SHARD
 /** Triggers a scrambler blast at p. */
 void scrambler_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p );
 /** Triggers an EMP blast at p. */
@@ -126,8 +117,9 @@ void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p );
 // immune identifies the protected activator, independently of the local view.
 void shockwave( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p, int radius, int force,
                 int stun, int dam_mult, const Creature *immune = nullptr );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/mp_inventory_activity_test.cpp
 void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int dam_mult,
-                const Creature *immune = nullptr ); // WAVE2-CROSS-SHARD
+                const Creature *immune = nullptr );
 
 void draw_explosion( const tripoint_bub_ms &p, int radius, const nc_color &col );
 // \p epicenter, when provided, is the true blast origin (reality-bubble coords);
@@ -148,7 +140,8 @@ void draw_custom_explosion( const std::map<tripoint_bub_ms, nc_color> &area,
 int ballistic_damage( float velocity, float mass );
 float gurney_spherical( double charge, double mass );
 void process_explosions( ccb::sim::WorldRuntime &rt );
-void process_explosions(); // WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{vehicle_turrets,staff_sling,explosion_balance}_test.cpp
+void process_explosions();
 } // namespace explosion_handler
 
 shrapnel_data load_shrapnel_data( const JsonObject &jo );

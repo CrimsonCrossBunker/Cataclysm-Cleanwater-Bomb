@@ -30,7 +30,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -665,14 +664,6 @@ void mp_cleanup_stale_npcs_after_load( ccb::sim::WorldRuntime &rt )
     mp_cleanup_stale_npcs( rt );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_cleanup_stale_npcs_after_load()
-{
-    if( g != nullptr ) {
-        mp_cleanup_stale_npcs_after_load( g->runtime() );
-    }
-}
-
 void mp_on_world_exit( ccb::sim::WorldRuntime &rt )
 {
     world_session &session = *rt.multiplayer_session();
@@ -686,14 +677,6 @@ void mp_on_world_exit( ccb::sim::WorldRuntime &rt )
     u.use_local_map_memory();
     // One owner stops/joins producers before discarding simulation and UI state.
     session.reset();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void mp_on_world_exit()
-{
-    if( g != nullptr ) {
-        mp_on_world_exit( g->runtime() );
-    }
 }
 
 bool mp_save_remote_player( ccb::sim::WorldRuntime &rt )
@@ -710,12 +693,6 @@ bool mp_save_remote_player( ccb::sim::WorldRuntime &rt )
         }
     }
     return saved;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool mp_save_remote_player()
-{
-    return g != nullptr && mp_save_remote_player( g->runtime() );
 }
 } // namespace cata_mp
 

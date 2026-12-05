@@ -87,7 +87,7 @@ const scenario *get_scenario()
 void set_scenario( const scenario *new_scenario )
 {
     g->sim_world().scen = new_scenario;
-    g->runtime().set_scenario( new_scenario );
+    g->runtime().assign_scenario( new_scenario );
 }
 
 scent_map &get_scent()

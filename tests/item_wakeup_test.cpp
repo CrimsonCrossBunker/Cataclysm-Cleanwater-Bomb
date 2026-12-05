@@ -16,6 +16,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_uid.h"
@@ -302,7 +303,7 @@ TEST_CASE( "item_wakeup_rebuild_schedules_from_item", "[item_wakeup][rebuild]" )
                             hint_for_map( here.get_abs( origin ) ) );
     REQUIRE( mgr.is_scheduled( uid, item_wakeup_kind::ready_check ) );
 
-    mgr.rebuild_for_item( item_location( map_cursor( here.get_abs( origin ) ), &on_map ) );
+    mgr.rebuild_for_item( item_location( map_cursor( here, here.get_abs( origin ) ), &on_map ) );
     CHECK_FALSE( mgr.is_scheduled( uid, item_wakeup_kind::ready_check ) );
 }
 
@@ -317,7 +318,7 @@ TEST_CASE( "item_wakeup_resolve_on_map", "[item_wakeup][resolve]" )
     item &on_map = here.add_item( origin, item( itype_test_wakeup_dummy, calendar::turn ) );
     const int64_t uid = on_map.uid().get_value();
 
-    item_location loc = find_item_by_uid( uid, hint_for_map( here.get_abs( origin ) ) );
+    item_location loc = find_item_by_uid( &g->runtime(), uid, hint_for_map( here.get_abs( origin ) ) );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
 }
@@ -335,7 +336,7 @@ TEST_CASE( "item_wakeup_resolve_on_character", "[item_wakeup][resolve]" )
     hint.where = item_locator_hint::place::character;
     hint.location = u.getID();
 
-    item_location loc = find_item_by_uid( uid, hint );
+    item_location loc = find_item_by_uid( &g->runtime(), uid, hint );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
 }
@@ -343,13 +344,13 @@ TEST_CASE( "item_wakeup_resolve_on_character", "[item_wakeup][resolve]" )
 TEST_CASE( "item_wakeup_resolve_destroyed_item_returns_invalid", "[item_wakeup][resolve]" )
 {
     clear_map();
-    item_location loc = find_item_by_uid( 999999999, hint_unknown() );
+    item_location loc = find_item_by_uid( &g->runtime(), 999999999, hint_unknown() );
     CHECK_FALSE( loc );
 }
 
 TEST_CASE( "item_wakeup_resolve_invalid_uid_returns_invalid", "[item_wakeup][resolve]" )
 {
-    item_location loc = find_item_by_uid( 0, hint_unknown() );
+    item_location loc = find_item_by_uid( &g->runtime(), 0, hint_unknown() );
     CHECK_FALSE( loc );
 }
 
@@ -367,7 +368,7 @@ TEST_CASE( "item_wakeup_resolve_falls_back_to_loaded_map", "[item_wakeup][resolv
 
     // Hint is wrong (points to origin, item is at elsewhere).  Map fallback
     // should still resolve via reality-bubble scan.
-    item_location loc = find_item_by_uid( uid, hint_for_map( here.get_abs( origin ) ) );
+    item_location loc = find_item_by_uid( &g->runtime(), uid, hint_for_map( here.get_abs( origin ) ) );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
 }
@@ -382,7 +383,7 @@ TEST_CASE( "item_wakeup_wrong_hint_falls_back_to_avatar", "[item_wakeup][resolve
     const int64_t uid = placed->uid().get_value();
 
     // Hint says map, but item is in inventory.  Fallback should find it.
-    item_location loc = find_item_by_uid( uid,
+    item_location loc = find_item_by_uid( &g->runtime(), uid,
                                           hint_for_map( tripoint_abs_ms{ 1, 1, 0 } ) );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
@@ -678,7 +679,7 @@ TEST_CASE( "item_wakeup_rebuild_schedules_from_producer", "[item_wakeup][rebuild
     const int64_t uid = on_map.uid().get_value();
 
     item_wakeup_manager mgr;
-    mgr.rebuild_for_item( item_location( map_cursor( here.get_abs( origin ) ), &on_map ) );
+    mgr.rebuild_for_item( item_location( map_cursor( here, here.get_abs( origin ) ), &on_map ) );
 
     CHECK( mgr.is_scheduled( uid, item_wakeup_kind::ready_check ) );
     CHECK( mgr.is_scheduled( uid, item_wakeup_kind::fail_check ) );
@@ -707,7 +708,7 @@ TEST_CASE( "item_wakeup_rebuild_updates_existing_when", "[item_wakeup][rebuild]"
                             item_wakeup_kind::ready_check,
                             hint_for_map( here.get_abs( origin ) ) );
 
-    mgr.rebuild_for_item( item_location( map_cursor( here.get_abs( origin ) ), &on_map ) );
+    mgr.rebuild_for_item( item_location( map_cursor( here, here.get_abs( origin ) ), &on_map ) );
 
     CHECK( mgr.get( uid, item_wakeup_kind::ready_check ).value()
            == calendar::turn_zero + 5_minutes );
@@ -751,7 +752,7 @@ TEST_CASE( "item_wakeup_resolve_on_vehicle_cargo", "[item_wakeup][resolve][vehic
     hint.where = item_locator_hint::place::vehicle;
     hint.location = vh;
 
-    item_location loc = find_item_by_uid( uid, hint );
+    item_location loc = find_item_by_uid( &g->runtime(), uid, hint );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
 }
@@ -796,7 +797,7 @@ TEST_CASE( "item_wakeup_resolve_vehicle_stale_part_index_uses_mount",
     hint.where = item_locator_hint::place::vehicle;
     hint.location = vh;
 
-    item_location loc = find_item_by_uid( uid, hint );
+    item_location loc = find_item_by_uid( &g->runtime(), uid, hint );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
 }
@@ -844,7 +845,7 @@ TEST_CASE( "item_wakeup_resolve_vehicle_moved_uses_loaded_scan",
     hint.where = item_locator_hint::place::vehicle;
     hint.location = vh;
 
-    item_location loc = find_item_by_uid( uid, hint );
+    item_location loc = find_item_by_uid( &g->runtime(), uid, hint );
     REQUIRE( loc );
     CHECK( loc.get_item()->uid().get_value() == uid );
 }
@@ -857,7 +858,7 @@ TEST_CASE( "item_wakeup_resolve_off_bubble_returns_invalid",
     // tripoint_abs_ms far from the reality bubble origin.  inbounds() must
     // reject it; resolution returns invalid without crashing.
     const tripoint_abs_ms far_away{ 1000000, 1000000, 0 };
-    item_location loc = find_item_by_uid( 12345, hint_for_map( far_away ) );
+    item_location loc = find_item_by_uid( &g->runtime(), 12345, hint_for_map( far_away ) );
     CHECK_FALSE( loc );
 }
 
@@ -1073,7 +1074,7 @@ TEST_CASE( "item_wakeup_enumerator_observes_resolved_location",
     const tripoint_abs_ms expected_abs = here.get_abs( origin );
 
     item_wakeup_manager mgr;
-    mgr.rebuild_for_item( item_location( map_cursor( expected_abs ), &on_map ) );
+    mgr.rebuild_for_item( item_location( map_cursor( here, expected_abs ), &on_map ) );
 
     REQUIRE( seen_locs.size() == 1 );
     CHECK( seen_locs[0] == expected_abs );

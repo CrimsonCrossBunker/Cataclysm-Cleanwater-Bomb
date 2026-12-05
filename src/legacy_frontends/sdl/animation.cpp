@@ -14,7 +14,6 @@
 #include "animation.h"
 #include "avatar.h"
 #include "cached_options.h"
-#include "character.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"

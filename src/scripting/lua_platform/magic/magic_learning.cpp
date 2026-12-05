@@ -57,9 +57,9 @@ sol::table snapshot_known_spell(
     result["name"] = known.name();
     result["description"] = known.description();
     result["experience"] = known.xp();
-    result["level"] = known.get_level();
+    result["level"] = known.get_level( character.world() );
     result["effective_level"] =
-        known.get_effective_level();
+        known.get_effective_level( character.world() );
     result["temporary_level_adjustment"] =
         known.get_temp_level_adjustment();
     result["maximum_level"] =
@@ -69,9 +69,9 @@ sol::table snapshot_known_spell(
     result["baseline_difficulty"] =
         id->get_difficulty( character );
     result["experience_to_next_level"] =
-        known.exp_to_next_level();
+        known.exp_to_next_level( character.world() );
     result["experience_progress"] =
-        known.exp_progress();
+        known.exp_progress( character.world() );
     result["maximum_book_level"] =
         known.max_book_level().value_or( 0 );
     result["favorite"] = magic.is_favorite( id );
@@ -232,10 +232,11 @@ sol::table effective_spell_level(
     int level = -1;
     if( id == spell_id::NULL_ID() ) {
         for( const spell *known : character->progression().magic->get_spells() ) {
-            level = std::max( known->get_effective_level(), level );
+            level = std::max( known->get_effective_level( character->world() ), level );
         }
     } else if( character->progression().magic->knows_spell( id ) ) {
-        level = character->progression().magic->get_spell( id ).get_effective_level();
+        level = character->progression().magic->get_spell( id ).get_effective_level(
+                    character->world() );
     }
     return make_game_value_result(
                state, sol::make_object( state, level ) );
@@ -538,7 +539,8 @@ sol::table adjust_school_levels(
             break;
         }
         if( id->spell_class == school ) {
-            const int current = magic.knows_spell( id ) ? magic.get_spell( id ).get_effective_level() : -1;
+            const int current = magic.knows_spell( id ) ?
+                                magic.get_spell( id ).get_effective_level( character->world() ) : -1;
             const std::int64_t target = static_cast<std::int64_t>( current ) + amount;
             const int level = static_cast<int>( std::clamp<std::int64_t>( target,
                 std::numeric_limits<int>::min(), std::numeric_limits<int>::max() ) );
@@ -603,7 +605,7 @@ sol::table spell_level_sum(
     }
     std::int64_t sum = 0;
     for( const spell *known : character->progression().magic->get_spells() ) {
-        const int level = known->get_effective_level();
+        const int level = known->get_effective_level( character->world() );
         if( ( !school || known->spell_class() == *school ) &&
             level >= minimum_level ) {
             sum += level;
@@ -634,7 +636,7 @@ sol::table school_level(
     for( const spell *known : character->progression().magic->get_spells() ) {
         if( known->spell_class() == school ) {
             level = std::max(
-                        level, known->get_effective_level() );
+                        level, known->get_effective_level( character->world() ) );
         }
     }
     return make_game_value_result(
@@ -670,11 +672,12 @@ sol::table spell_difficulty(
 }
 
 int spell_experience_for_level(
-    const script_game_id &requested_id, const int level )
+    const script_game_id &requested_id, const int level,
+    const ccb::sim::WorldRuntime *const world )
 {
     require_spell_id(
         requested_id, "services.spells.experience_for_level" );
-    return spell_id( requested_id.value() )->exp_for_level( level );
+    return spell_id( requested_id.value() )->exp_for_level( level, world );
 }
 
 } // namespace cata::lua_platform::magic_detail

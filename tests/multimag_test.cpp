@@ -22,6 +22,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "gun_mode.h"
 #include "item.h"
 #include "item_group.h"
@@ -369,7 +370,7 @@ TEST_CASE( "iteminfo_magazine_label_pluralization", "[multimag][display]" )
             iteminfo_parts::TOOL_MAGAZINE_CURRENT
         };
         const iteminfo_query query_v( parts );
-        ccb::domains::items::info( it,  info_v, &query_v, 1 );
+        ccb::domains::items::info( it,  info_v, &query_v, 1, &g->runtime() );
         return format_item_info( info_v, {} );
     };
 
@@ -1364,8 +1365,8 @@ TEST_CASE( "multimag_energy_consumption_reaches_the_battery_well", "[multimag][b
     const int requested = GENERATE( 3, 10, 15 );
     const int consumed = std::min( requested, 10 );
     REQUIRE( ccb::domains::items::energy_remaining( gun,  nullptr ) == 10_kJ );
-    CHECK( ccb::domains::items::energy_consume( gun,  requested * 1_kJ, tripoint_bub_ms::zero,
-                               nullptr ) == consumed * 1_kJ );
+    CHECK( ccb::domains::items::energy_consume( gun,  requested * 1_kJ, &get_map(),
+                               tripoint_bub_ms::zero, nullptr ) == consumed * 1_kJ );
     CHECK( ccb::domains::items::energy_remaining( gun,  nullptr ) == ( 10 - consumed ) * 1_kJ );
     CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "ammo" ) == 15 );
     CHECK( ccb::domains::items::ammo_remaining_in_pocket( gun,  "power" ) == 10 - consumed );
@@ -2149,7 +2150,7 @@ TEST_CASE( "raw_ammo_tool_drains_paper_count_via_ammo_consume",
     REQUIRE( binder.put_in( paper_pile, pocket_type::MAGAZINE ).success() );
     REQUIRE( binder.ammo_remaining() == 50 );
 
-    const int consumed = ccb::domains::items::ammo_consume( binder,  7, pos, nullptr );
+    const int consumed = ccb::domains::items::ammo_consume( binder,  7, get_map(), pos, nullptr );
     CHECK( consumed == 7 );
     CHECK( binder.ammo_remaining() == 43 );
 }
@@ -2168,7 +2169,7 @@ TEST_CASE( "ammo_consume_on_item_without_charges_per_use_drains_raw_count",
     item legacy( itype_glock_19 );
     REQUIRE( legacy.put_in( bb_mag, pocket_type::MAGAZINE_WELL ).success() );
 
-    const int consumed = ccb::domains::items::ammo_consume( legacy,  4, pos, nullptr );
+    const int consumed = ccb::domains::items::ammo_consume( legacy,  4, get_map(), pos, nullptr );
     CHECK( consumed == 4 );
     CHECK( legacy.ammo_remaining() == 11 );
 }

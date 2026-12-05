@@ -2,7 +2,6 @@
 
 #include "auto_pickup.h"
 #include "cata_assert.h"
-#include "item.h"
 #include "item_tname.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"

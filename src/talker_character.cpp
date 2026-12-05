@@ -31,7 +31,6 @@
 #include "debug.h"
 #include "effect.h"
 #include "faction.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
 
@@ -477,8 +476,9 @@ void talker_character::set_skill_exp( const skill_id &skill, int value, bool raw
 int talker_character_const::get_spell_level( const trait_id &spell_school ) const
 {
     int spell_level = -1;
+    const ccb::sim::WorldRuntime *const world = me_chr_const->world();
     for( const spell &sp : ccb::domains::character::spells_known_of_class( *(me_chr_const),  spell_school ) ) {
-        spell_level = std::max( sp.get_effective_level(), spell_level );
+        spell_level = std::max( sp.get_effective_level( world ), spell_level );
     }
     return spell_level;
 }
@@ -488,14 +488,16 @@ int talker_character_const::get_spell_level( const spell_id &spell_name ) const
     if( !me_chr_const->progression().magic->knows_spell( spell_name ) ) {
         return -1;
     }
-    return me_chr_const->progression().magic->get_spell( spell_name ).get_effective_level();
+    return me_chr_const->progression().magic->get_spell( spell_name ).get_effective_level(
+               me_chr_const->world() );
 }
 
 int talker_character_const::get_highest_spell_level() const
 {
     int spell_level = -1;
+    const ccb::sim::WorldRuntime *const world = me_chr_const->world();
     for( const spell *sp : me_chr_const->progression().magic->get_spells() ) {
-        spell_level = std::max( sp->get_effective_level(), spell_level );
+        spell_level = std::max( sp->get_effective_level( world ), spell_level );
     }
     return spell_level;
 }
@@ -531,11 +533,12 @@ int talker_character_const::get_spell_count( const trait_id &school ) const
 int talker_character_const::get_spell_sum( const trait_id &school, int min_level ) const
 {
     int count = 0;
+    const ccb::sim::WorldRuntime *const world = me_chr_const->world();
 
     for( const spell *sp : me_chr_const->progression().magic->get_spells() ) {
         if( school.is_null() || ( sp->spell_class() == school &&
-                                  sp->get_effective_level() >= min_level ) ) {
-            count = count + sp->get_effective_level() ;
+                                  sp->get_effective_level( world ) >= min_level ) ) {
+            count = count + sp->get_effective_level( world );
         }
     }
     return count;
@@ -1417,7 +1420,7 @@ std::string talker_character_const::spell_training_text( const_talker const &stu
     const spell &temp_spell = me_chr_const->progression().magic->get_spell( sp );
     const bool knows = pupil->progression().magic->knows_spell( sp );
     const int cost = ccb::domains::character::calc_spell_training_cost( *(me_chr_const),  knows, temp_spell.get_difficulty( *pupil ),
-                     temp_spell.get_level() );
+                     temp_spell.get_level( me_chr_const->world() ) );
     const npc *me_npc = me_chr_const->as_npc();
     std::string text;
     if( cost == 0 && ( me_npc == nullptr || me_npc->is_ally( *pupil ) ) ) {

@@ -38,7 +38,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -197,11 +196,6 @@ int construction::adjusted_time( const Character &builder ) const
     final_time *= time_scale( builder.world() );
 
     return final_time;
-}
-
-std::string construction::get_time_string() const
-{
-    return get_time_string( g->runtime().u() ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 std::string construction::get_time_string( const Character &builder ) const
@@ -518,14 +512,6 @@ void build_construction_info_buffer(
         }
     }
     total_project_breakpoints = static_cast<int>( construct_buffer_breakpoints.size() );
-}
-
-void finish_place_construction(
-    const tripoint_bub_ms &pnt,
-    const std::map<tripoint_bub_ms, const construction *> &valid,
-    const std::vector<const construction *> &cons )
-{
-    finish_place_construction( g->runtime().u(), pnt, valid, cons ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 void finish_place_construction(

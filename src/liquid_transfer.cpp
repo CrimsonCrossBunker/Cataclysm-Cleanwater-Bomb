@@ -114,7 +114,7 @@ void dispense_furniture_liquid( player_activity &activity, Character &who,
     portion.charges = amount;
     int unpoured;
     if( destination.dest_opt == LD_GROUND &&
-        !finite_water::can_pour_into( here.get_abs( destination.pos ) ) ) {
+        !finite_water::can_pour_into( here, here.get_abs( destination.pos ) ) ) {
         const tripoint_bub_ms tile = here.get_bub( position );
         const bool sealed = here.furn( tile )->has_flag( ter_furn_flag::TFLAG_SEALED );
         const int moved = sealed ?
@@ -335,8 +335,8 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
             }
             if( target.dest_opt == LD_KEG ) {
                 iexamine::pour_into_keg( here, target.pos, liquid, silent );
-            } else if( finite_water::can_pour_into( here.get_abs( target.pos ) ) ) {
-                finite_water::pour_into_finite_water( here.get_abs( target.pos ), liquid );
+            } else if( finite_water::can_pour_into( here, here.get_abs( target.pos ) ) ) {
+                finite_water::pour_into_finite_water( here, here.get_abs( target.pos ), liquid );
             } else {
                 here.add_item_or_charges( target.pos, liquid, true, &who );
                 liquid.charges = 0;

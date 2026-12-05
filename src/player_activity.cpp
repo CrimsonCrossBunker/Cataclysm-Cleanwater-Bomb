@@ -32,7 +32,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "field.h"
-#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "lua_platform_runtime.h"
@@ -761,12 +760,6 @@ std::map<distraction_type, std::string> player_activity::get_distractions(
         }
     }
     return res;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::map<distraction_type, std::string> player_activity::get_distractions() const
-{
-    return get_distractions( g->runtime().u() );
 }
 
 namespace activity_helpers

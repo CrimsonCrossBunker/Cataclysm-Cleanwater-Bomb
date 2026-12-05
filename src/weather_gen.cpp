@@ -21,7 +21,6 @@
 #include "dialogue.h"
 #include "domains/game/sim_world.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
@@ -149,9 +148,7 @@ static weather_gen_common get_common_data( const weather_generator &generator,
     result.cyf = std::cos( tau * ( year_fraction - offset ) ); // [-1, 1]
     result.season = fixed_season_of_year( t.t );
     result.annual_mean_c = generator.base_temperature;
-    const auto climate = known_climate ? *known_climate :
-                         ( world != nullptr ? generator.climate_at( world, location ) :
-                           generator.climate_at( location ) );
+    const auto climate = known_climate ? *known_climate : generator.climate_at( world, location );
     if( climate ) {
         if( ground ) {
             result.annual_mean_c = 0;
@@ -178,13 +175,6 @@ std::optional<regional_climate::normals> weather_generator::climate_at(
 {
     const auto coordinates = climate_location( world, location );
     return coordinates ? regional_climate::at( *coordinates ) : std::nullopt;
-}
-
-// WAVE2-CROSS-SHARD: pending src/plant_climate.cpp:98 (Shard D), src/item_degrade.cpp:1621 (Shard B), tests/
-std::optional<regional_climate::normals> weather_generator::climate_at(
-    const tripoint_abs_ms &location ) const
-{
-    return climate_at( g != nullptr ? &g->runtime() : nullptr, location );
 }
 
 std::optional<regional_climate::coordinates> weather_generator::climate_location(
@@ -434,12 +424,6 @@ weather_type_id weather_generator::get_weather_conditions( ccb::sim::WorldRuntim
     return current_conditions;
 }
 
-// WAVE2-CROSS-SHARD: pending src/plant_climate.cpp:133 (Shard D), tests/weather_test.cpp:95
-weather_type_id weather_generator::get_weather_conditions( const w_point &w ) const
-{
-    return get_weather_conditions( g != nullptr ? &g->runtime() : nullptr, w );
-}
-
 int weather_generator::get_wind_direction( const season_type season,
         const ccb::sim::WorldRuntime *world ) const
 {
@@ -500,7 +484,8 @@ units::temperature weather_generator::get_water_temperature( const time_point &n
     return units::from_fahrenheit( water_temperature );
 }
 
-void weather_generator::test_weather( unsigned seed, const time_point &now ) const
+void weather_generator::test_weather( unsigned seed, const time_point &now,
+                                      ccb::sim::WorldRuntime *const world ) const
 {
     // Outputs a Cata year's worth of weather data to a CSV file.
     // Usage:
@@ -514,8 +499,8 @@ void weather_generator::test_weather( unsigned seed, const time_point &now ) con
         const time_point begin = now;
         const time_point end = begin + 2 * calendar::year_length();
         for( time_point i = begin; i < end; i += 20_minutes ) {
-            w_point w = sample_weather( tripoint_abs_ms::zero, i, seed );
-            weather_type_id conditions = get_weather_conditions( w );
+            w_point w = sample_weather( tripoint_abs_ms::zero, i, seed, true, nullptr, world );
+            weather_type_id conditions = get_weather_conditions( world, w );
 
             int year = to_turns<int>( i - calendar::turn_zero ) / to_turns<int>
                        ( calendar::year_length() ) + 1;

@@ -425,7 +425,7 @@ item_location prepare_item( avatar &guy, map &here, item &it,
         }
         case container_location::ground: {
             item &added = here.add_item( guy.pos_bub(), it );
-            return item_location( map_cursor( guy.pos_abs() ), &added );
+            return item_location( map_cursor( here, guy.pos_abs() ), &added );
         }
         default: {
             FAIL( "unknown container_location" );
@@ -709,7 +709,7 @@ void test_scenario::run()
         REQUIRE( !it_loc );
     }
     INFO( "checking ground items" );
-    match( map_cursor( guy.pos_abs() ), here.i_at( guy.pos_bub() ), ground );
+    match( map_cursor( here, guy.pos_abs() ), here.i_at( guy.pos_bub() ), ground );
     INFO( "checking vehicle items" );
     std::optional<vpart_reference> vp = here.veh_at( guy.pos_bub() )
                                         .part_with_feature( vpart_bitflags::VPFLAG_CARGO, true );

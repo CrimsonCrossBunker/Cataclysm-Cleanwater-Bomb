@@ -7,6 +7,7 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "fault.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -65,7 +66,7 @@ TEST_CASE( "fault_message_substitution_and_gating", "[fault][item][degrade]" )
     }
 
     SECTION( "npc-held item does not spam avatar log" ) {
-        standard_npc dude( "TestDude" );
+        standard_npc dude( &g->runtime(), "TestDude" );
         item_location npc_jacket = dude.i_add( item( itype_jacket_leather ) );
         REQUIRE( npc_jacket );
         Messages::clear_messages();

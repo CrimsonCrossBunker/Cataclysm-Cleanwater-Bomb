@@ -45,9 +45,9 @@ TEST_CASE( "gangways_have_working_deconstruction_recipes", "[construction][gangw
     CHECK( con.time == 180000 );
     CHECK( con.requirements.is_valid() );
     here.ter_set( bridge, ter_t_floor );
-    CHECK_FALSE( can_construct( con, bridge ) );
+    CHECK_FALSE( can_construct( here, con, bridge ) );
     here.ter_set( bridge, ter_str_id( metal ? "t_floor_metal_gangway" : "t_floor_wooden_gangway" ) );
-    REQUIRE( can_construct( con, bridge ) );
+    REQUIRE( can_construct( here, con, bridge ) );
     partial_con partial;
     partial.id = id.id();
     ccb::domains::maps::partial_con_set( here,  bridge, partial );
@@ -58,7 +58,7 @@ TEST_CASE( "gangways_have_working_deconstruction_recipes", "[construction][gangw
     CHECK( ccb::domains::maps::partial_con_at( here,  bridge ) == nullptr );
     CHECK( here.ter( standing ) == ter_t_floor );
     CHECK( you.pos_bub() == standing );
-    CHECK_FALSE( can_construct( con, bridge ) );
+    CHECK_FALSE( can_construct( here, con, bridge ) );
 
     std::map<itype_id, int> salvage;
     for( const item &it : here.i_at( standing ) ) {

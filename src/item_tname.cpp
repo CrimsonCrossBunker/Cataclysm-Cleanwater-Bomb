@@ -26,7 +26,6 @@
 #include "fault.h"
 #include "flag.h"
 #include "flat_set.h"
-#include "game.h"
 #include "init.h"
 #include "item.h"
 #include "item_category.h"
@@ -73,10 +72,7 @@ namespace
 
 const ccb::sim::WorldRuntime *tname_world_or_legacy( const item &it )
 {
-    if( it.runtime_state().world != nullptr ) {
-        return it.runtime_state().world;
-    }
-    return g != nullptr ? &g->runtime() : nullptr; // STEP3-LEGACY-WRAPPER (LF-ONLY)
+    return it.runtime_state().world;
 }
 
 std::string noop( item const & /* it */, unsigned int /* quantity */,

@@ -149,8 +149,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "character.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace
@@ -259,11 +259,6 @@ heater find_vehicle_heater( map &here, const tripoint_bub_ms &position, const it
     }
     const auto &[fuel_type, available] = ccb::domains::vehicles::interaction::tool_ammo_available( vp->vehicle(),  here, tool.typeId() );
     return {{}, true, available, tool.type->charges_to_use(), here.get_abs( position ), true, fuel_type};
-}
-
-heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool ) // STEP3-LEGACY-WRAPPER (LF-ONLY)
-{
-    return find_vehicle_heater( g->runtime().current_map(), position, tool ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_selector( Character *p )

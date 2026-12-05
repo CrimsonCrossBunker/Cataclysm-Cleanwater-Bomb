@@ -10,7 +10,6 @@
 #include "creature_tracker.h"
 #include "dialogue.h"
 #include "line.h"
-#include "map.h"
 #include "memory_fast.h"
 #include "npc.h"
 #include "overmapbuffer.h"

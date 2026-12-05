@@ -67,7 +67,6 @@
 #include "hauling.h"
 #include "help.h"
 #include "input_enums.h"
-#include "item.h"
 #include "itype.h"
 #include "iuse.h"
 #include "level_cache.h"

@@ -8,7 +8,9 @@
 
 #include "calendar.h"
 #include "coords_fwd.h"
+#include "creature.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "message_routing.h"
 #include "messages.h"
 #include "sim/world/message_sink.h"
@@ -190,14 +192,9 @@ void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
     ccb::sim::messages::push( world, std::move( m ) );
 }
 
-void add_msg_if_player_sees( const tripoint_bub_ms &, std::string m )
+void add_msg_if_player_sees( const Creature &target, std::string m )
 {
-    ccb::sim::messages::push( g != nullptr ? &g->runtime() : nullptr, std::move( m ) );
-}
-
-void add_msg_if_player_sees( const Creature &, std::string m )
-{
-    ccb::sim::messages::push( g != nullptr ? &g->runtime() : nullptr, std::move( m ) );
+    ccb::sim::messages::push( target.world(), std::move( m ) );
 }
 
 void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
@@ -206,12 +203,7 @@ void add_msg_if_player_sees( const ccb::sim::WorldRuntime *const world,
     ccb::sim::messages::push( world, std::move( m ) );
 }
 
-void add_msg_if_player_sees( const tripoint_bub_ms &, const game_message_params &, std::string m )
+void add_msg_if_player_sees( const Creature &target, const game_message_params &, std::string m )
 {
-    ccb::sim::messages::push( g != nullptr ? &g->runtime() : nullptr, std::move( m ) );
-}
-
-void add_msg_if_player_sees( const Creature &, const game_message_params &, std::string m )
-{
-    ccb::sim::messages::push( g != nullptr ? &g->runtime() : nullptr, std::move( m ) );
+    ccb::sim::messages::push( target.world(), std::move( m ) );
 }

@@ -29,7 +29,6 @@
 #include "domains/game/world_ops.h"
 #include "enums.h"
 #include "filesystem.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "item.h"
 #include "map_iterator.h"
@@ -356,22 +355,10 @@ bool is_debug_character( const ccb::sim::WorldRuntime *const rt )
     return ops::is_debug_character( rt );
 }
 
-bool is_debug_character()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp
-    return is_debug_character( g != nullptr ? &g->runtime() : nullptr );
-}
-
 void map_reveal( ccb::sim::WorldRuntime *const rt, int reveal_level_int,
                  const std::optional<tripoint_abs_omt> &p )
 {
     ops::map_reveal( rt, reveal_level_int, p );
-}
-
-void map_reveal( int reveal_level_int, const std::optional<tripoint_abs_omt> &p )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp map_reveal lacks WorldRuntime*
-    map_reveal( g != nullptr ? &g->runtime() : nullptr, reveal_level_int, p );
 }
 
 void normalize_body( Character &u )
@@ -416,12 +403,6 @@ void show_game_report( const ccb::sim::WorldRuntime *const rt )
         }
     }
     ccb::sim::prompts::notify_gameplay_popup( "debug_menu::game_report", popup_msg );
-}
-
-void show_game_report()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp show_game_report lacks WorldRuntime*
-    show_game_report( g != nullptr ? &g->runtime() : nullptr );
 }
 
 namespace
@@ -472,21 +453,9 @@ void export_save_archive_and_game_report( ccb::sim::WorldRuntime *const rt )
     ops::export_save_archive_and_game_report( rt );
 }
 
-void export_save_archive_and_game_report()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp + action_toggles.cpp
-    export_save_archive_and_game_report( g != nullptr ? &g->runtime() : nullptr );
-}
-
 void do_debug_quick_setup( ccb::sim::WorldRuntime *const rt )
 {
     ops::do_debug_quick_setup( rt );
-}
-
-void do_debug_quick_setup()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp
-    do_debug_quick_setup( g != nullptr ? &g->runtime() : nullptr );
 }
 
 } // namespace debug_menu

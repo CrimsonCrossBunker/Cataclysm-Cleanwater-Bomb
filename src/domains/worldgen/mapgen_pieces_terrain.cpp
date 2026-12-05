@@ -14,7 +14,6 @@
 #include "debug.h"
 #include "item_group.h"
 #include "magic_ter_furn_transform.h"
-#include "map.h"
 #include "mapdata.h"
 #include "rng.h"
 #include "string_formatter.h"

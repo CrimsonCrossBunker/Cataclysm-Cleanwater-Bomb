@@ -241,7 +241,7 @@ void overmap::move_nemesis()
             continue;
         }
 
-        if( mg.nemesis_orphaned() ) {
+        if( mg.nemesis_orphaned( world() ) ) {
             it = zg.erase( it );
             continue;
         }
@@ -303,7 +303,7 @@ bool overmap::remove_nemesis( const character_id who )
 {
     bool removed = false;
     for( auto it = zg.begin(); it != zg.end(); ) {
-        if( it->second.nemesis_targets( who ) || it->second.nemesis_orphaned() ) {
+        if( it->second.nemesis_targets( who, world() ) || it->second.nemesis_orphaned( world() ) ) {
             it = zg.erase( it );
             removed = true;
         } else {
@@ -379,7 +379,7 @@ void overmap::signal_nemesis( const tripoint_abs_sm &p_abs_sm, const character_i
     for( std::pair<const tripoint_om_sm, mongroup> &elem : zg ) {
         mongroup &mg = elem.second;
 
-        if( mg.nemesis_targets( who ) ) {
+        if( mg.nemesis_targets( who, world() ) ) {
             // A player's signal must not redirect another player's pursuer.
             mg.set_target( p_abs_sm.xy() );
             mg.set_nemesis_target( p_abs_sm.xy() );

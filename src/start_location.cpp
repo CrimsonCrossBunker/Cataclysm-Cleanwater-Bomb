@@ -12,7 +12,6 @@
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_variant.h"
-#include "character.h"
 #include "city.h"
 #include "clzones.h"
 #include "coordinates.h"
@@ -23,7 +22,6 @@
 #include "enums.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "lua_platform_content.h"
@@ -340,13 +338,6 @@ void start_location::prepare_map( tinymap &m ) const
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
-        start_location::find_player_initial_location( const point_abs_om &origin, bool outskirts ) const
-{
-    return find_player_initial_location( g != nullptr ? &g->runtime() : nullptr, origin, outskirts );
-}
-
 std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
         start_location::find_player_initial_location( const ccb::sim::WorldRuntime *world,
                 const point_abs_om &origin, bool outskirts ) const
@@ -481,12 +472,6 @@ void start_location::set_parameters( overmapbuffer &omb, const tripoint_abs_omt 
             *maybe_args = args;
         }
     }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void start_location::prepare_map( const tripoint_abs_omt &omtstart ) const
-{
-    prepare_map( g != nullptr ? &g->runtime() : nullptr, omtstart );
 }
 
 void start_location::prepare_map( ccb::sim::WorldRuntime *world,

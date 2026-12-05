@@ -60,7 +60,7 @@ ret_val<void> run_mapgen_update_func(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
     mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
     bool mirror_vertical = false, int rotation = 0 );
-// WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:556 (Shard A), src/domains/dialogue/dialogue_actions.cpp:311, tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/
 ret_val<void> run_mapgen_update_func(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
     mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
@@ -130,7 +130,7 @@ bool platform_transaction_safe(
     const ccb::sim::WorldRuntime *rt,
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos,
     platform_mapgen_transaction_footprint &, std::string &error );
-// WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:340 (Shard A), tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_test_20_camp_upgrade.cpp
 bool platform_transaction_safe(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos,
     platform_mapgen_transaction_footprint &, std::string &error );
@@ -152,7 +152,7 @@ ret_val<void> run_mapgen_update_func_transactional(
     const std::optional<oter_id> &expected_terrain = std::nullopt,
     const std::optional<oter_id> &terrain_publication = std::nullopt,
     platform_mapgen_transaction_report *report = nullptr );
-// WAVE2-CROSS-SHARD: pending src/scripting/lua_platform/mapgen/mapgen_service.cpp:351 (Shard A), tests/
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_test_20_camp_upgrade.cpp
 ret_val<void> run_mapgen_update_func_transactional(
     const update_mapgen_id &, const tripoint_abs_omt &omt_pos, const mapgen_arguments &,
     mission *miss = nullptr, bool cancel_on_collision = true, bool mirror_horizontal = false,
@@ -173,10 +173,6 @@ bool apply_construction_marker( ccb::sim::WorldRuntime *rt,
                                 bool mirror_vertical, int rotation, bool apply );
 std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
             ccb::sim::WorldRuntime *rt, const update_mapgen_id &, const mapgen_arguments &,
-            ter_id const &base_ter = ter_str_id( "t_dirt" ).id() );
-// WAVE2-CROSS-SHARD: pending src/recipe.cpp:945,2180 (Shard B)
-std::pair<std::map<ter_id, int>, std::map<furn_id, int>> get_changed_ids_from_update(
-            const update_mapgen_id &, const mapgen_arguments &,
             ter_id const &base_ter = ter_str_id( "t_dirt" ).id() );
 mapgen_parameters get_map_special_params( const std::string &mapgen_id );
 

@@ -5,7 +5,6 @@
 #include "behavior.h"
 #include "cata_assert.h"
 #include "coordinates.h"
-#include "item.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"

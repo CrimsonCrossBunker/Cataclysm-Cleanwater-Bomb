@@ -370,8 +370,7 @@ monster *adopt_or_spawn_monster_mirror( ccb::sim::WorldRuntime &rt, JsonObject &
         if( !id_str.empty() ) {
             const mtype_id mid( id_str );
             const tripoint_bub_ms bub = m.get_bub( target );
-            auto new_mon = make_shared_fast<monster>( mid, bub );
-            new_mon->bind_world( &rt );
+            auto new_mon = make_shared_fast<monster>( m, mid, bub );
             new_mon->set_hp( server_hp );
             best = ccb::domains::game::place_critter_at( rt, new_mon, bub );
             if( best != nullptr && !mirrors.bind( nid, *best ) ) {

@@ -15,7 +15,6 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "effect.h"
-#include "item.h"
 #include "item_pocket.h"
 #include "map_iterator.h"
 #include "messages.h"
@@ -52,7 +51,7 @@ static const trait_id trait_THRESH_SPECIES_RAVENFOLK( "THRESH_SPECIES_RAVENFOLK"
 
 void ccb::domains::character::update_morale( Character &char_self )
 {
-    char_self.mind().morale->decay( 1_minutes );
+    char_self.mind().morale->decay( char_self, 1_minutes );
     ccb::domains::character::apply_persistent_morale( char_self );
 }
 
@@ -196,10 +195,10 @@ bool ccb::domains::character::has_morale_to_read( const Character &char_self )
     return char_self.get_morale_level() >= -40;
 }
 
-void outfit::check_and_recover_morale( player_morale &test_morale ) const
+void outfit::check_and_recover_morale( player_morale &test_morale, const Character &guy ) const
 {
     for( const item &wit : worn ) {
-        test_morale.on_item_wear( wit );
+        test_morale.on_item_wear( guy, wit );
     }
 }
 
@@ -207,7 +206,7 @@ void Character::check_and_recover_morale()
 {
     player_morale test_morale;
 
-    inventory_.worn.check_and_recover_morale( test_morale );
+    inventory_.worn.check_and_recover_morale( test_morale, *this );
 
     for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
         test_morale.on_mutation_gain( mut );

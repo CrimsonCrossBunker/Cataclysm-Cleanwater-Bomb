@@ -15,9 +15,7 @@
 #include "dialogue_chatbin.h"
 #include "enums.h"
 #include "faction.h"
-#include "game.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_location.h"
 #include "json.h"
 #include "json_loader.h"
@@ -108,14 +106,6 @@ void remove_player_view( ccb::sim::WorldRuntime &rt, player_view &view )
         }
     }
     view.actor.reset();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void remove_player_view( player_view &view )
-{
-    if( g != nullptr ) {
-        remove_player_view( g->runtime(), view );
-    }
 }
 
 void apply_player_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, player_view &view )
@@ -318,14 +308,6 @@ void remove_npc_view( ccb::sim::WorldRuntime &rt, npc_view &view )
     view.host_id = character_id();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void remove_npc_view( npc_view &view )
-{
-    if( g != nullptr ) {
-        remove_npc_view( g->runtime(), view );
-    }
-}
-
 void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_view &view )
 {
     message.bind_world( &rt );
@@ -467,16 +449,6 @@ void apply_npc_view( ccb::sim::WorldRuntime &rt, const JsonObject &message, npc_
         }
     }
     applied = true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void apply_npc_view( const JsonObject &message, npc_view &view )
-{
-    ccb::sim::WorldRuntime *const world = message.world() != nullptr ? message.world() :
-                                          ( g != nullptr ? &g->runtime() : nullptr );
-    if( world != nullptr ) {
-        apply_npc_view( *world, message, view );
-    }
 }
 
 void write_mission_view( JsonOut &out, const Character &who )

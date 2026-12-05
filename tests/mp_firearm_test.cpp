@@ -228,8 +228,8 @@ TEST_CASE( "authoritative_bow_matches_avatar_loading_damage_stamina_and_rng",
     arm_firearm_shooter( reference, tripoint_bub_ms( 60, 80, 0 ) );
     item_location ammo = equip_bow( actor );
     item_location reference_ammo = equip_bow( reference );
-    auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 65, 60,
-                                            0 ) );
+    auto first = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
+                                            tripoint_bub_ms( 65, 60, 0 ) );
     first->set_hp( 1000 );
     auto second = make_shared_fast<monster>( *first );
     second->spawn( tripoint_bub_ms( 65, 80, 0 ) );
@@ -367,7 +367,7 @@ TEST_CASE( "firearm_intent_matches_native_aim_ammo_damage_and_rng", "[multiplaye
     const auto control = g->player_controls().claim(
                              cata_mp::player_id( std::string( 32, '8' ) ), reference );
     reference.set_stamina( reference.get_stamina_max() );
-    auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto first = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                                             tripoint_bub_ms( 65, 60, 0 ) );
     first->set_hp( 1000 );
     auto second = make_shared_fast<monster>( *first );

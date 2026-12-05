@@ -129,7 +129,7 @@ void iterate_covered_sub_body_parts_internal( const item &item_self, side s, con
 ItemSizing get_sizing( const item &item_self, const Character & );
 bool has_clothing_mod( const item &item_self );
 float get_clothing_mod_val( const item &item_self, clothing_mod_type type );
-void update_clothing_mod_val( item &item_self );
+void update_clothing_mod_val( item &item_self, const Character *viewer = nullptr );
 } // namespace ccb::domains::items
 
 #endif // CATA_SRC_DOMAINS_ITEMS_ITEM_ARMOR_OPS_H

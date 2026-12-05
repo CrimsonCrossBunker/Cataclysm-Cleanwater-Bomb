@@ -64,7 +64,6 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "visitable.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
@@ -515,24 +514,19 @@ unload_options::query_unload_result unload_options::query_unload()
     return changed;
 }
 
-plot_options::query_seed_result plot_options::query_seed()
+plot_options::query_seed_result plot_options::query_seed( zone_manager &mgr,
+        Character &player_character )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    Character &player_character = g->runtime().player();
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with(
             player_character,  "is_seed",
             &item::is_seed );
-    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr ) {
-        return {};
-    }
-    map *const here = zone_map( *mgr );
+    map *const here = zone_map( mgr );
     if( here == nullptr ) {
         return {};
     }
     const std::unordered_set<tripoint_abs_ms> zone_src_set =
-        mgr->get_near( zone_type_LOOT_SEEDS, here->get_abs( player_character.pos_bub() ),
-                       MAX_VIEW_DISTANCE );
+        mgr.get_near( zone_type_LOOT_SEEDS, here->get_abs( player_character.pos_bub() ),
+                      MAX_VIEW_DISTANCE );
     for( const tripoint_abs_ms &elem : zone_src_set ) {
         tripoint_bub_ms elem_loc = here->get_bub( elem );
         for( item &it : here->i_at( elem_loc ) ) {
@@ -579,11 +573,10 @@ plot_options::query_seed_result plot_options::query_seed()
     }
 }
 
-bool plot_options::query_fertilizer()
+bool plot_options::query_fertilizer( Character &player_character )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
     std::optional<itype_id> selected_fertilizer =
-        multi_farm_activity_actor::query_fertilizer( g->runtime().player() );
+        multi_farm_activity_actor::query_fertilizer( player_character );
     itype_id previous_fertilizer = fertilizer;
     if( !selected_fertilizer ) {
         fertilizer = itype_id();
@@ -593,56 +586,56 @@ bool plot_options::query_fertilizer()
     return previous_fertilizer != fertilizer;
 }
 
-bool blueprint_options::query_at_creation()
+bool blueprint_options::query_at_creation( zone_manager &, Character & )
 {
     return query_con() != canceled;
 }
 
-bool ignorable_options::query_at_creation()
+bool ignorable_options::query_at_creation( zone_manager &, Character & )
 {
     return query_ignorable() != canceled;
 }
 
-bool loot_options::query_at_creation()
+bool loot_options::query_at_creation( zone_manager &, Character & )
 {
     return query_loot() != canceled;
 }
 
-bool plot_options::query_at_creation()
+bool plot_options::query_at_creation( zone_manager &mgr, Character &player_character )
 {
-    bool query_seed_result = query_seed() != canceled;
-    query_fertilizer();
+    bool query_seed_result = query_seed( mgr, player_character ) != canceled;
+    query_fertilizer( player_character );
     return query_seed_result;
 }
 
-bool unload_options::query_at_creation()
+bool unload_options::query_at_creation( zone_manager &, Character & )
 {
     return query_unload() != canceled;
 }
 
-bool blueprint_options::query()
+bool blueprint_options::query( zone_manager &, Character & )
 {
     return query_con() == changed;
 }
 
-bool ignorable_options::query()
+bool ignorable_options::query( zone_manager &, Character & )
 {
     return query_ignorable() == changed;
 }
 
-bool loot_options::query()
+bool loot_options::query( zone_manager &, Character & )
 {
     return query_loot() == changed;
 }
 
-bool plot_options::query()
+bool plot_options::query( zone_manager &mgr, Character &player_character )
 {
-    plot_options::query_seed_result query_seed_result = query_seed();
-    bool query_fertilizer_result = query_fertilizer();
+    plot_options::query_seed_result query_seed_result = query_seed( mgr, player_character );
+    bool query_fertilizer_result = query_fertilizer( player_character );
     return query_seed_result == changed || query_fertilizer_result;
 }
 
-bool unload_options::query()
+bool unload_options::query( zone_manager &, Character & )
 {
     return query_unload() == changed;
 }
@@ -827,12 +820,12 @@ study_zone_options::query_study_result study_zone_options::query_study_skills()
     }
 }
 
-bool study_zone_options::query_at_creation()
+bool study_zone_options::query_at_creation( zone_manager &, Character & )
 {
     return query_study_skills() != query_study_result::canceled;
 }
 
-bool study_zone_options::query()
+bool study_zone_options::query( zone_manager &, Character & )
 {
     return query_study_skills() == query_study_result::changed;
 }
@@ -977,20 +970,15 @@ zone_data zone_data::make_edit_draft() const
     return result;
 }
 
-bool zone_data::set_name()
+bool zone_data::set_name( zone_manager &mgr )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr ) {
-        return false;
-    }
-    const auto maybe_name = mgr->query_name( name );
+    const auto maybe_name = mgr.query_name( name );
     if( maybe_name.has_value() ) {
         auto new_name = maybe_name.value();
         if( new_name.empty() ) {
             new_name = _( "<no name>" );
         }
-        return set_name( new_name );
+        return set_name( mgr, new_name );
     }
     return false;
 }
@@ -1007,37 +995,19 @@ bool zone_data::set_name( zone_manager &mgr, const std::string &new_name )
     return true;
 }
 
-bool zone_data::set_name( const std::string &new_name )
+bool zone_data::set_type( zone_manager &mgr, Character &player_character )
 {
-    if( name == new_name ) {
-        return false;
-    }
-    // WAVE2-CROSS-SHARD: pending game_npcs_followers.cpp:415, apply_world.cpp:57, faction.cpp:595
-    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr ) {
-        return false;
-    }
-    return set_name( *mgr, new_name );
-}
-
-bool zone_data::set_type()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr ) {
-        return false;
-    }
-    const auto maybe_type = mgr->query_type( is_personal );
+    const auto maybe_type = mgr.query_type( is_personal );
     if( maybe_type.has_value() && maybe_type.value() != type ) {
         shared_ptr_fast<zone_options> new_options = zone_options::create( maybe_type.value() );
-        if( new_options->query_at_creation() ) {
-            if( !mgr->zone_edited( *this ) ) {
+        if( new_options->query_at_creation( mgr, player_character ) ) {
+            if( !mgr.zone_edited( *this ) ) {
                 return false;
             }
             type = maybe_type.value();
             options_ = new_options;
             if( !editing_draft ) {
-                mgr->cache_data();
+                mgr.cache_data();
             }
             return true;
         }
@@ -1080,15 +1050,6 @@ void zone_data::set_position( zone_manager &mgr,
     }
 }
 
-void zone_data::set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position,
-                              const bool manual, bool update_avatar, bool skip_cache_update, bool suppress_display_update )
-{
-    // WAVE2-CROSS-SHARD: pending teleport.cpp:577, vehicle_cargo_tanks.cpp:569, zone_mutations.cpp:263,316
-    if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-        set_position( *mgr, position, manual, update_avatar, skip_cache_update, suppress_display_update );
-    }
-}
-
 void zone_data::set_position( zone_manager &mgr,
                               const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
                               const bool manual, bool update_avatar, bool skip_cache_update,
@@ -1122,15 +1083,6 @@ void zone_data::set_position( zone_manager &mgr,
     }
 }
 
-void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
-                              const bool manual, bool update_avatar, bool skip_cache_update, bool suppress_display_update )
-{
-    // WAVE2-CROSS-SHARD: pending zone_mutations.cpp:263,316
-    if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-        set_position( *mgr, position, manual, update_avatar, skip_cache_update, suppress_display_update );
-    }
-}
-
 void zone_data::set_enabled( zone_manager &mgr, const bool enabled_arg )
 {
     if( !mgr.zone_edited( *this ) ) {
@@ -1139,31 +1091,10 @@ void zone_data::set_enabled( zone_manager &mgr, const bool enabled_arg )
     enabled = enabled_arg;
 }
 
-void zone_data::set_enabled( const bool enabled_arg )
-{
-    // WAVE2-CROSS-SHARD: pending zone_mutations.cpp:115,172
-    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
-    if( mgr == nullptr ) {
-        return;
-    }
-    set_enabled( *mgr, enabled_arg );
-}
-
 void zone_data::set_temporary_disabled( zone_manager &mgr, const bool enabled_arg )
 {
     if( temporarily_disabled != enabled_arg && !editing_draft ) {
         mgr.invalidate_zone_queries();
-    }
-    temporarily_disabled = enabled_arg;
-}
-
-void zone_data::set_temporary_disabled( const bool enabled_arg )
-{
-    if( temporarily_disabled != enabled_arg && !editing_draft ) {
-        // WAVE2-CROSS-SHARD: pending zone_mutations.cpp:116,173
-        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-            mgr->invalidate_zone_queries();
-        }
     }
     temporarily_disabled = enabled_arg;
 }
@@ -1298,14 +1229,6 @@ void zone_data::toggle_display( zone_manager &mgr )
                 }
             }
         }
-    }
-}
-
-void zone_data::toggle_display()
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
-        toggle_display( *mgr );
     }
 }
 
@@ -2274,7 +2197,7 @@ bool zone_manager::remove( zone_data &zone, map *pmap )
         }
     }
 
-    if( !ccb::domains::maps::deregister_vehicle_zone( here,  *current_zone ) ) {
+    if( here == nullptr || !ccb::domains::maps::deregister_vehicle_zone( *here, *current_zone ) ) {
         debugmsg( "Tried to remove a zone from an unloaded vehicle" );
         return false;
     }
@@ -2818,9 +2741,7 @@ void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end
                         faction_id const &fac, std::string const &name, std::string const &filter,
                         map *pmap )
 {
-    zone_manager *const mgr = ( pmap != nullptr && pmap->world() != nullptr ) ? pmap->world()->zones() :
-                              // STEP3-LEGACY-WRAPPER (LF-ONLY)
-                              ( g != nullptr ? g->runtime().zones() : nullptr );
+    zone_manager *const mgr = ( pmap != nullptr && pmap->world() != nullptr ) ? pmap->world()->zones() : nullptr;
     if( mgr == nullptr ) {
         return;
     }

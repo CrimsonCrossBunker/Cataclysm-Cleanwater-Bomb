@@ -4,8 +4,9 @@
 #include "talker_monster.h"
 #include "domains/items/item_armor_ops.h"
 #include "sim/world/world_runtime.h"
+#include "mod_manager.h"
 #include "options.h"
-#include "game.h"
+#include "worldfactory.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -197,13 +198,12 @@ std::string speed_description_for_character( const Character &ply, float mon_spe
 }
 } // namespace
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string monster::speed_description( float mon_speed_rating,
+std::string monster::speed_description( const Character &ply,
+                                        float mon_speed_rating,
                                         bool immobile,
                                         const speed_description_id &speed_desc )
 {
-    return speed_description_for_character( g->runtime().player(), mon_speed_rating, immobile,
-                                            speed_desc );
+    return speed_description_for_character( ply, mon_speed_rating, immobile, speed_desc );
 }
 
 namespace
@@ -226,7 +226,9 @@ void append_monster_status_description( const monster &mon, const map &here, Cha
         ( here.world() != nullptr ? here.world() : pc.world() );
     if( options_manager::get_option<bool>( wr != nullptr ? wr->options() : nullptr,
                                            "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        tmp.emplace_back( get_origin( mon.type->src ) );
+        const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
+                                        &wr->worlds()->get_mod_manager() : nullptr;
+        tmp.emplace_back( get_origin( mon.type->src, mman ) );
         tmp.emplace_back( "--" );
     }
     if( debug_mode ) {

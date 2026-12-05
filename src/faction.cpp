@@ -19,7 +19,6 @@
 #include "character.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h" // WAVE2-CROSS-SHARD
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 #include "lua_platform_content.h"
@@ -621,11 +620,4 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
 bool faction_manager::is_valid( const faction_id &id )
 {
     return get( id, false ) != nullptr;
-}
-
-// WAVE2-CROSS-SHARD: pending src/session/live_zeus_adapter.cpp:664 (+ tests)
-template<>
-bool string_id<faction>::is_valid() const
-{
-    return g != nullptr && g->sim_world().faction_manager_ptr->is_valid( *this );
 }

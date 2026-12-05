@@ -10,7 +10,9 @@
 #include <dialogue.h>
 #include <dialogue_helpers.h>
 #include <enums.h>
+#include <faction.h>
 #include "flexbuffer_json.h"
+#include <game.h>
 #include <inventory.h>
 #include <item.h>
 #include <item_location.h>
@@ -32,6 +34,7 @@
 #include <point.h>
 #include <recipe.h>
 #include <ret_val.h>
+#include <sim/world/world_runtime.h>
 #include <talker.h>
 #include <type_id.h>
 #include <units.h>
@@ -1273,7 +1276,7 @@ TEST_CASE( "lua_platform_inventory_has_items_sum_matches_native_condition",
                                      unrelated_vehicle_pos,
                                      0_degrees, 0, veh_spawn_status::UNDAMAGED );
     REQUIRE( unrelated_vehicle != nullptr );
-    REQUIRE( faction_tacoma_commune.is_valid() );
+    REQUIRE( g->runtime().factions()->is_valid( faction_tacoma_commune ) );
     REQUIRE( faction_tacoma_commune != alpha.get_faction_id() );
     REQUIRE( faction_tacoma_commune != beta.get_faction_id() );
     unrelated_vehicle->set_owner( faction_tacoma_commune );
@@ -1610,7 +1613,7 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
         here.ter_set( pos, ter_t_floor.id() );
     }
     const tripoint_bub_ms foreign_decoy_pos( 62, 60, 0 );
-    REQUIRE( faction_free_merchants.is_valid() );
+    REQUIRE( g->runtime().factions()->is_valid( faction_free_merchants ) );
     REQUIRE( faction_free_merchants != alpha.get_faction_id() );
     REQUIRE( faction_free_merchants != beta.get_faction_id() );
     here.ter_set( foreign_decoy_pos, ter_t_floor.id() );
@@ -1657,8 +1660,8 @@ TEST_CASE( "lua_platform_consume_item_sum_matches_native_inventory_mutations",
     };
     const faction_id alpha_faction = alpha.get_faction_id();
     const faction_id beta_faction = beta.get_faction_id();
-    REQUIRE( alpha_faction.is_valid() );
-    REQUIRE( beta_faction.is_valid() );
+    REQUIRE( g->runtime().factions()->is_valid( alpha_faction ) );
+    REQUIRE( g->runtime().factions()->is_valid( beta_faction ) );
     REQUIRE( alpha_faction != beta_faction );
     stock_target( alpha, alpha_faction, alpha_map_pos, *alpha_cargo );
     stock_target( beta, beta_faction, beta_map_pos, *beta_cargo );
@@ -2158,9 +2161,9 @@ TEST_CASE( "lua_platform_item_conditions_match_native_alpha_beta_and_item_talker
     item &empty_on_map = here.add_item(
                              empty_tool_pos, item( itype_test_charged_fast_cutter ) );
     item_location loaded_location(
-        map_cursor( here.get_abs( loaded_tool_pos ) ), &loaded_on_map );
+        map_cursor( here, here.get_abs( loaded_tool_pos ) ), &loaded_on_map );
     item_location empty_location(
-        map_cursor( here.get_abs( empty_tool_pos ) ), &empty_on_map );
+        map_cursor( here, here.get_abs( empty_tool_pos ) ), &empty_on_map );
     REQUIRE( loaded_location );
     REQUIRE( empty_location );
     const cata::lua_platform::game_handle loaded_handle =

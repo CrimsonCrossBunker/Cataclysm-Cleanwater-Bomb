@@ -96,9 +96,6 @@ class start_location
         std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
                 find_player_initial_location( const ccb::sim::WorldRuntime *world,
                         const point_abs_om &origin, bool outskirts = false ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        std::pair<tripoint_abs_omt, std::unordered_map<std::string, std::string>>
-                find_player_initial_location( const point_abs_om &origin, bool outskirts = false ) const;
         /**
          * Find a suitable start location on the overmap in specific city.
          * @return Global, absolute overmap terrain coordinates where the player should spawn.
@@ -118,8 +115,6 @@ class start_location
          * @param omtstart Global overmap terrain coordinates where the player is to be spawned.
          */
         void prepare_map( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omtstart ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        void prepare_map( const tripoint_abs_omt &omtstart ) const;
         /**
          * Place the player somewhere in the reality bubble.
          */

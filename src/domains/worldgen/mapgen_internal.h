@@ -189,6 +189,8 @@ inline bool is_valid_helper( const string_id<T> &id )
     return id.is_valid();
 }
 
+bool is_valid_helper( const faction_id &id );
+
 template<typename T>
 inline bool is_valid_helper( const int_id<T> & )
 {

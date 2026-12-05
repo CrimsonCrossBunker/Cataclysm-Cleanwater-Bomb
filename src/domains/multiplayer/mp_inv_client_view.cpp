@@ -359,7 +359,7 @@ bool handle_client_pre_construction_prompts( ccb::sim::WorldRuntime &rt,
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
         const item water = *view.preview;
         const unload_liquid_choice choice = query_liquid_destination(
-                                                water, nullptr, view.liquid_source_uid, true );
+                                                who, water, nullptr, view.liquid_source_uid, true );
         if( choice.kind == LD_NULL ) {
             view.cancel_requested = true;
             send_inventory_activity( rt, "cancel" );
@@ -488,7 +488,7 @@ void handle_client_post_construction_prompts( ccb::sim::WorldRuntime &rt,
             bool canceled = false;
             const auto select = [&]( const item & result, const item * excluded ) {
                 if( result.made_of( phase_id::LIQUID ) ) {
-                    unload_liquid_choice selected = query_owned_liquid_destination( result, excluded,
+                    unload_liquid_choice selected = query_liquid_destination( who, result, excluded,
                         result.uid().get_value() );
                     if( selected.kind == LD_NULL ) {
                         canceled = true;

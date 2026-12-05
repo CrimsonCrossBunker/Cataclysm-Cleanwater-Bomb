@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 
 
@@ -244,6 +245,9 @@ static void use_charges_from_furn( const furn_t &f, const itype_id &type, int &q
                     return;
                 }
                 item furn_item( itt, calendar::turn_zero );
+                if( m != nullptr ) {
+                    ccb::domains::items::bind_item_world( furn_item, m->world() );
+                }
                 furn_item.ammo_set( iter->typeId(), std::max( iter->charges, 0 ) );
 
                 if( !filter( furn_item ) ) {
@@ -319,7 +323,7 @@ std::list<item> map::use_charges( const std::vector<tripoint_bub_ms> &reachable_
 
     for( const tripoint_bub_ms &p : reachable_pts ) {
         if( ccb::domains::maps::accessible_items( *this,  p ) ) {
-            std::list<item> tmp = i_at( p ).use_charges( type, quantity, p, filter, in_tools );
+            std::list<item> tmp = i_at( p ).use_charges( *this, type, quantity, p, filter, in_tools );
             ret.splice( ret.end(), tmp );
             if( quantity <= 0 ) {
                 return ret;
@@ -371,7 +375,7 @@ units::energy ccb::domains::maps::consume_ups( map &map_self,  const std::vector
             map_stack items = map_self.i_at( p );
             for( item &elem : items ) {
                 if( elem.has_flag( flag_IS_UPS ) ) {
-                    qty -= ccb::domains::items::energy_consume( elem,  qty, p, nullptr );
+                    qty -= ccb::domains::items::energy_consume( elem, qty, &map_self, p, nullptr );
                     if( qty <= 0_J ) {
                         break;
                     }

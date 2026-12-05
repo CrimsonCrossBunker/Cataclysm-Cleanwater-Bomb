@@ -534,7 +534,7 @@ std::list < item > vehicle::use_charges( map &here, const vpart_position &vp, co
     }
 
     if( const std::optional < vpart_reference > cargo_vp = vp.cargo() ) {
-        std::list < item > tmp = cargo_vp->items().use_charges( type, quantity, vp.pos_bub( here ), filter,
+        std::list < item > tmp = cargo_vp->items().use_charges( here, type, quantity, vp.pos_bub( here ), filter,
             in_tools );
         ret.splice( ret.end(), tmp );
         if( quantity <= 0 ) {
@@ -565,9 +565,10 @@ bool vehicle::refresh_zones()
             }
             tripoint_abs_ms zone_pos = abs_part_pos( part_idx );
             //Set the position of the zone to that part
-            zone.set_position( std::pair < tripoint_abs_ms, tripoint_abs_ms > ( zone_pos, zone_pos ), false,
-                               false,
-                               true );
+            if( zone_manager *const zm = world() != nullptr ? world()->zones() : nullptr ) {
+                zone.set_position( *zm, std::pair < tripoint_abs_ms, tripoint_abs_ms > ( zone_pos, zone_pos ),
+                                   false, false, true );
+            }
             new_zones.emplace( z.first, zone );
         }
         loot_zones = new_zones;

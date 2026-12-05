@@ -20,6 +20,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "game.h"
 #include "global_vars.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "math_parser.h"
@@ -358,7 +359,7 @@ TEST_CASE( "math_parser_parsing", "[math_parser]" )
 TEST_CASE( "math_parser_hunger_and_daily_health", "[math_parser]" )
 {
     avatar you;
-    standard_npc other;
+    standard_npc other( &g->runtime() );
     dialogue d( get_talker_for( you ), get_talker_for( &other ) );
     const bool beta = GENERATE( false, true );
     Character &target = beta ? static_cast<Character &>( other ) : you;
@@ -436,7 +437,7 @@ TEST_CASE( "math_parser_hunger_and_daily_health", "[math_parser]" )
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): false positive
 TEST_CASE( "math_parser_dialogue_integration", "[math_parser]" )
 {
-    standard_npc dude;
+    standard_npc dude( &g->runtime() );
     dialogue d( get_talker_for( get_avatar() ), get_talker_for( &dude ) );
     math_exp testexp;
     global_variables &globvars = get_globals();

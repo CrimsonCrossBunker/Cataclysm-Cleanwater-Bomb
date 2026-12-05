@@ -10,7 +10,6 @@
 #include "behavior.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "item.h"
 #include "itype.h"

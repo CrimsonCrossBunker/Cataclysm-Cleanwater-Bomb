@@ -9,7 +9,6 @@
 
 #include "avatar.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "color.h"
 #include "cursesdef.h"
 #include "debug.h"
@@ -39,7 +38,6 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "enums.h"
-#include "item.h"
 #include "item_uid.h"
 #include "messages.h"
 #include "vehicle_uid.h"
@@ -582,7 +580,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 const zone_type_id &id = maybe_id.value();
                 auto options = zone_options::create( id );
 
-                if( !options->query_at_creation() ) {
+                if( !options->query_at_creation( mgr, u ) ) {
                     break;
                 }
 
@@ -652,7 +650,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 const zone_type_id &id = maybe_id.value();
                 auto options = zone_options::create( id );
 
-                if( !options->query_at_creation() ) {
+                if( !options->query_at_creation( mgr, u ) ) {
                     break;
                 }
 
@@ -755,17 +753,17 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
 
                 switch( as_m.ret ) {
                     case 1:
-                        if( zone.set_name() ) {
+                        if( zone.set_name( mgr ) ) {
                             stuff_changed = true;
                         }
                         break;
                     case 2:
-                        if( zone.set_type() ) {
+                        if( zone.set_type( mgr, u ) ) {
                             stuff_changed = true;
                         }
                         break;
                     case 3:
-                        if( zone.options().query() ) {
+                        if( zone.options().query( mgr, u ) ) {
                             stuff_changed = true;
                         }
                         break;
@@ -774,7 +772,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                             const std::optional<std::pair<tripoint_rel_ms, tripoint_rel_ms>> pos = query_personal_position();
                             if( pos && ( u.pos_abs() + pos->first != zone.get_start_point() ||
                                          u.pos_abs() + pos->second != zone.get_end_point() ) ) {
-                                zone.set_position( { pos->first, pos->second } );
+                                zone.set_position( mgr, { pos->first, pos->second } );
                                 stuff_changed = true;
 
                             }
@@ -782,7 +780,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                             const std::optional<std::pair<tripoint_abs_ms, tripoint_abs_ms>> pos = query_position();
                             if( pos && ( pos->first != zone.get_start_point() ||
                                          pos->second != zone.get_end_point() ) ) {
-                                zone.set_position( { pos->first, pos->second } );
+                                zone.set_position( mgr, { pos->first, pos->second } );
                                 stuff_changed = true;
                             }
                         }
@@ -820,9 +818,9 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                             if( zone.get_is_personal() ) {
                                 const tripoint_rel_ms new_start_point_rl = new_start_point - u.pos_abs();
                                 const tripoint_rel_ms new_end_point_rl = new_end_point - u.pos_abs();
-                                zone.set_position( std::make_pair( new_start_point_rl, new_end_point_rl ) );
+                                zone.set_position( mgr, std::make_pair( new_start_point_rl, new_end_point_rl ) );
                             } else {
-                                zone.set_position( std::make_pair( new_start_point, new_end_point ) );
+                                zone.set_position( mgr, std::make_pair( new_start_point, new_end_point ) );
                             }
                             stuff_changed = true;
                         }
@@ -860,17 +858,17 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 ui::omap::display_zones( player_overmap_position, zone_overmap,
                                          zones[active_index].get().get_name() );
             } else if( action == "ENABLE_ZONE" ) {
-                zones[active_index].get().set_enabled( true );
+                zones[active_index].get().set_enabled( mgr, true );
 
                 stuff_changed = true;
 
             } else if( action == "DISABLE_ZONE" ) {
-                zones[active_index].get().set_enabled( false );
+                zones[active_index].get().set_enabled( mgr, false );
 
                 stuff_changed = true;
 
             } else if( action == "TOGGLE_ZONE_DISPLAY" ) {
-                zones[active_index].get().toggle_display();
+                zones[active_index].get().toggle_display( mgr );
                 stuff_changed = true;
 
             } else if( action == "ENABLE_PERSONAL_ZONES" ) {
@@ -882,7 +880,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                         continue;
                     }
                     if( zone.get_is_personal() ) {
-                        zone.set_enabled( true );
+                        zone.set_enabled( mgr, true );
                         zones_changed = true;
                     }
                 }
@@ -897,7 +895,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                         continue;
                     }
                     if( zone.get_is_personal() ) {
-                        zone.set_enabled( false );
+                        zone.set_enabled( mgr, false );
                         zones_changed = true;
                     }
                 }
@@ -912,7 +910,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                         continue;
                     }
                     if( zone.get_is_vehicle() ) {
-                        zone.set_enabled( true );
+                        zone.set_enabled( mgr, true );
                         zones_changed = true;
                     }
                 }
@@ -927,7 +925,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                         continue;
                     }
                     if( zone.get_is_vehicle() ) {
-                        zone.set_enabled( false );
+                        zone.set_enabled( mgr, false );
                         zones_changed = true;
                     }
                 }

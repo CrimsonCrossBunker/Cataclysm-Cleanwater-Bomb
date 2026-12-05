@@ -56,7 +56,6 @@
 #include "iuse_actor.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "material.h"
 #include "math_defines.h"
@@ -148,7 +147,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
         // completely fill an integral or existing magazine
         //if( magazine_current() ) then we need capacity of the magazine instead of the item maybe?
         if( ccb::domains::items::magazine_integral( *this ) || ccb::domains::items::magazine_current( *this ) ) {
-            qty = ccb::domains::items::ammo_capacity( *this,  ammo_type );
+            qty = ccb::domains::items::ammo_capacity( *this, ammo_type, false, runtime_state_.world );
 
             // else try to add a magazine using default ammo count property if set
         } else if( !ccb::domains::items::magazine_default( *this,  true ).is_null() ) {
@@ -156,7 +155,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
             if( mag.type->magazine->count > 0 ) {
                 qty = mag.type->magazine->count;
             } else {
-                qty = ccb::domains::items::ammo_capacity( mag,  ammo_type );
+                qty = ccb::domains::items::ammo_capacity( mag, ammo_type, false, runtime_state_.world );
             }
         }
     }
@@ -170,10 +169,12 @@ item &item::ammo_set( const itype_id &ammo, int qty )
     if( ammo.is_null() && ammo_types().empty() ) {
         if( ccb::domains::items::magazine_integral( *this ) ) {
             if( is_tool() ) {
-                charges = std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) );
+                charges = std::min( qty, ccb::domains::items::ammo_capacity( *this, ammo_type, false,
+                                    runtime_state_.world ) );
             } else if( is_gun() ) {
                 const item temp_ammo( ammo_default(), ccb::domains::items::birthday( *this ),
-                                      std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
+                                      std::min( qty, ccb::domains::items::ammo_capacity( *this, ammo_type, false,
+                                                runtime_state_.world ) ) );
                 put_in( temp_ammo, pocket_type::MAGAZINE );
             }
         }
@@ -194,7 +195,8 @@ item &item::ammo_set( const itype_id &ammo, int qty )
     if( is_magazine() ) {
         ccb::domains::items::ammo_unset( *this );
         item set_ammo( ammo, ccb::domains::items::birthday( *this ),
-                       std::min( qty, ccb::domains::items::ammo_capacity( *this,  ammo_type ) ) );
+                       std::min( qty, ccb::domains::items::ammo_capacity( *this, ammo_type, false,
+                                 runtime_state_.world ) ) );
         if( has_flag( flag_NO_UNLOAD ) ) {
             set_ammo.set_flag( flag_NO_DROP );
             set_ammo.set_flag( flag_IRREMOVABLE );
@@ -212,7 +214,7 @@ item &item::ammo_set( const itype_id &ammo, int qty )
 
             item mag_item( mag );
             // if default magazine too small fetch instead closest available match
-            if( ccb::domains::items::ammo_capacity( mag_item,  ammo_type ) < qty ) {
+            if( ccb::domains::items::ammo_capacity( mag_item, ammo_type, false, runtime_state_.world ) < qty ) {
                 std::vector<item> opts;
                 for( const itype_id &mag_type : mags ) {
                     if( mag_type->magazine->type.count( ammo_type ) ) {
@@ -233,11 +235,13 @@ item &item::ammo_set( const itype_id &ammo, int qty )
                               typeId().str(), ammo.str(), ammo_type.str(), magazines_str );
                     return *this;
                 }
-                std::sort( opts.begin(), opts.end(), [&ammo_type]( const item & lhs, const item & rhs ) {
-                    return ccb::domains::items::ammo_capacity( lhs,  ammo_type ) < ccb::domains::items::ammo_capacity( rhs,  ammo_type );
+                std::sort( opts.begin(), opts.end(), [this, &ammo_type]( const item & lhs, const item & rhs ) {
+                    return ccb::domains::items::ammo_capacity( lhs, ammo_type, false, runtime_state_.world ) <
+                           ccb::domains::items::ammo_capacity( rhs, ammo_type, false, runtime_state_.world );
                 } );
-                auto iter = std::find_if( opts.begin(), opts.end(), [&qty, &ammo_type]( const item & mag ) {
-                    return ccb::domains::items::ammo_capacity( mag,  ammo_type ) >= qty;
+                auto iter = std::find_if( opts.begin(), opts.end(),
+                [this, &qty, &ammo_type]( const item & mag ) {
+                    return ccb::domains::items::ammo_capacity( mag, ammo_type, false, runtime_state_.world ) >= qty;
                 } );
                 if( iter != opts.end() ) {
                     mag = iter->typeId();

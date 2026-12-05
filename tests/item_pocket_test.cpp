@@ -24,6 +24,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "handle_liquid.h"
 #include "item.h"
 #include "item_category.h"
@@ -1673,12 +1674,12 @@ TEST_CASE( "pocket_automatic_insertion_defaults", "[pocket][favorite][item]" )
 
     SECTION( "unconfigured pockets follow the current global default" ) {
         CHECK( settings.is_null() );
-        CHECK( settings.is_disabled() == disabled_by_default );
+        CHECK( settings.is_disabled( &g->runtime() ) == disabled_by_default );
         CHECK( settings.accepts_item( rock ) );
 
         const override_option change_default( "AUTO_INSERT_POCKETS_DISABLED",
                                               disabled_by_default ? "false" : "true" );
-        CHECK( settings.is_disabled() == !disabled_by_default );
+        CHECK( settings.is_disabled( &g->runtime() ) == !disabled_by_default );
         CHECK( settings.accepts_item( rock ) );
     }
 
@@ -1686,19 +1687,19 @@ TEST_CASE( "pocket_automatic_insertion_defaults", "[pocket][favorite][item]" )
         const bool disabled = GENERATE( false, true );
         settings.set_disabled( disabled );
         CHECK_FALSE( settings.is_null() );
-        CHECK( settings.is_disabled() == disabled );
+        CHECK( settings.is_disabled( &g->runtime() ) == disabled );
         CHECK( settings.accepts_item( rock ) == !disabled );
 
         const override_option change_default( "AUTO_INSERT_POCKETS_DISABLED",
                                               disabled_by_default ? "false" : "true" );
-        CHECK( settings.is_disabled() == disabled );
+        CHECK( settings.is_disabled( &g->runtime() ) == disabled );
         CHECK( settings.accepts_item( rock ) == !disabled );
     }
 
     SECTION( "explicitly enabled pockets still respect item filters" ) {
         settings.set_disabled( false );
         settings.blacklist_item( rock.typeId() );
-        CHECK_FALSE( settings.is_disabled() );
+        CHECK_FALSE( settings.is_disabled( &g->runtime() ) );
         CHECK_FALSE( settings.accepts_item( rock ) );
     }
 }
@@ -1718,11 +1719,11 @@ TEST_CASE( "pocket_automatic_insertion_settings_round_trip", "[pocket][favorite]
     item_pocket::favorite_settings restored;
     deserialize_from_string( restored, serialize( settings ) );
     CHECK( restored.priority() == 5 );
-    CHECK( restored.is_disabled() == disabled.value_or( disabled_by_default ) );
+    CHECK( restored.is_disabled( &g->runtime() ) == disabled.value_or( disabled_by_default ) );
 
     const override_option change_default( "AUTO_INSERT_POCKETS_DISABLED",
                                           disabled_by_default ? "false" : "true" );
-    CHECK( restored.is_disabled() == disabled.value_or( !disabled_by_default ) );
+    CHECK( restored.is_disabled( &g->runtime() ) == disabled.value_or( !disabled_by_default ) );
 }
 
 TEST_CASE( "pocket_automatic_insertion_legacy_settings", "[pocket][favorite][item][save]" )
@@ -1732,18 +1733,18 @@ TEST_CASE( "pocket_automatic_insertion_legacy_settings", "[pocket][favorite][ite
 
     SECTION( "missing setting follows the default" ) {
         deserialize_from_string( settings, "{}" );
-        CHECK( settings.is_disabled() );
+        CHECK( settings.is_disabled( &g->runtime() ) );
     }
 
     SECTION( "saved enabled setting overrides the default" ) {
         deserialize_from_string( settings, R"({"disabled":false})" );
-        CHECK_FALSE( settings.is_disabled() );
+        CHECK_FALSE( settings.is_disabled( &g->runtime() ) );
         CHECK_FALSE( settings.is_null() );
     }
 
     SECTION( "saved disabled setting remains disabled" ) {
         deserialize_from_string( settings, R"({"disabled":true})" );
-        CHECK( settings.is_disabled() );
+        CHECK( settings.is_disabled( &g->runtime() ) );
     }
 }
 
@@ -1754,19 +1755,19 @@ TEST_CASE( "pocket_automatic_insertion_container_round_trip", "[pocket][favorite
     item other_backpack( itype_test_backpack );
     const item rock( itype_test_rock );
     item_pocket *pocket = backpack.get_contents().get_standard_pockets().front();
-    REQUIRE( pocket->settings.is_disabled() );
-    REQUIRE( other_backpack.get_contents().get_standard_pockets().front()->settings.is_disabled() );
+    REQUIRE( pocket->settings.is_disabled( &g->runtime() ) );
+    REQUIRE( other_backpack.get_contents().get_standard_pockets().front()->settings.is_disabled( &g->runtime() ) );
     CHECK( has_best_pocket( backpack, rock ) );
     CHECK( has_best_pocket( other_backpack, rock ) );
 
     pocket->settings.set_disabled( false );
-    CHECK_FALSE( pocket->settings.is_disabled() );
+    CHECK_FALSE( pocket->settings.is_disabled( &g->runtime() ) );
     CHECK( has_best_pocket( backpack, rock ) );
-    CHECK( other_backpack.get_contents().get_standard_pockets().front()->settings.is_disabled() );
+    CHECK( other_backpack.get_contents().get_standard_pockets().front()->settings.is_disabled( &g->runtime() ) );
 
     item restored;
     deserialize_from_string( restored, serialize( backpack ) );
-    CHECK_FALSE( restored.get_contents().get_standard_pockets().front()->settings.is_disabled() );
+    CHECK_FALSE( restored.get_contents().get_standard_pockets().front()->settings.is_disabled( &g->runtime() ) );
     CHECK( has_best_pocket( restored, rock ) );
 
     REQUIRE( other_backpack.put_in( rock, pocket_type::CONTAINER ).success() );
@@ -1778,7 +1779,7 @@ TEST_CASE( "pocket_default_disabling_only_affects_player_inventory", "[pocket][f
     clear_avatar();
     const override_option default_insertion( "AUTO_INSERT_POCKETS_DISABLED", "true" );
     avatar &player = get_avatar();
-    standard_npc follower( "Follower", player.pos_bub() + tripoint::east, {}, 0, 8, 8, 8, 8 );
+    standard_npc follower( &g->runtime(), "Follower", player.pos_bub() + tripoint::east, {}, 0, 8, 8, 8, 8 );
     const item rock( itype_test_rock );
     REQUIRE( player.wear_item( item( itype_test_backpack ), false, false ) );
     REQUIRE( follower.wear_item( item( itype_test_backpack ), false, false ) );
@@ -1810,7 +1811,7 @@ TEST_CASE( "stacked_pickup_respects_default_pocket_disabling", "[pocket][favorit
         ( **disabled_pack ).get_contents().get_standard_pockets().front();
     item_pocket *const enabled_pocket =
         ( **enabled_pack ).get_contents().get_standard_pockets().front();
-    REQUIRE( disabled_pocket->settings.is_disabled() );
+    REQUIRE( disabled_pocket->settings.is_disabled( &g->runtime() ) );
     disabled_pocket->settings.set_priority( 10 );
     enabled_pocket->settings.set_disabled( false );
 
@@ -1828,11 +1829,11 @@ TEST_CASE( "pocket_charge_filling_only_applies_default_to_player", "[pocket][fav
     clear_avatar();
     const override_option default_insertion( "AUTO_INSERT_POCKETS_DISABLED", "true" );
     avatar &player = get_avatar();
-    standard_npc follower( "Follower", player.pos_bub() + tripoint::east, {}, 0, 8, 8, 8, 8 );
+    standard_npc follower( &g->runtime(), "Follower", player.pos_bub() + tripoint::east, {}, 0, 8, 8, 8, 8 );
     item backpack( itype_test_backpack );
     item_pocket *const pocket = backpack.get_contents().get_standard_pockets().front();
     const item ammo( itype_test_9mm_ammo, calendar::turn_zero, 10 );
-    REQUIRE( pocket->settings.is_disabled() );
+    REQUIRE( pocket->settings.is_disabled( &g->runtime() ) );
 
     SECTION( "player_default_disabled" ) {
         CHECK( pocket->fill_with( ammo, player, 10, false, false ) == 0 );
@@ -1901,7 +1902,7 @@ TEST_CASE( "nested_pocket_defaults_only_affect_player_carriers", "[pocket][favor
     clear_avatar();
     const override_option default_insertion( "AUTO_INSERT_POCKETS_DISABLED", "true" );
     avatar &player = get_avatar();
-    standard_npc follower( "Follower", player.pos_bub() + tripoint::east, {}, 0, 8, 8, 8, 8 );
+    standard_npc follower( &g->runtime(), "Follower", player.pos_bub() + tripoint::east, {}, 0, 8, 8, 8, 8 );
     const bool inner_explicitly_enabled = GENERATE( false, true );
     CAPTURE( inner_explicitly_enabled );
     item backpack( itype_test_backpack );
@@ -2519,13 +2520,13 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
     Character &u = get_player_character();
     clear_map_without_vision();
     clear_character( u, true );
-    item_location cont1( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
+    item_location cont1( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
                          cont_nest_rigid ) );
-    item_location cont2( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
+    item_location cont2( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
                          cont_nest_soft ) );
-    item_location obj1( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
+    item_location obj1( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
                         rigid_obj ) );
-    item_location obj2( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
+    item_location obj2( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
                         soft_obj ) );
     pickup_activity_actor act_actor( { obj1, obj2 }, { 1, 1 }, u.pos_bub(), autopickup );
     u.assign_activity( act_actor );
@@ -2753,7 +2754,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
         item_location c = give_item_to_char( u, soft_nested ? cont2 : cont1 );
         WHEN( "item stack too large to fit in top-level container" ) {
             stack.charges = 300;
-            item_location obj3( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(), stack ) );
+            item_location obj3( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(), stack ) );
             REQUIRE( obj3->charges == 300 );
             u.cancel_activity();
             pickup_activity_actor new_actor( { obj3 }, { 300 }, u.pos_bub(), autopickup );
@@ -2784,7 +2785,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
         }
         WHEN( "item stack too large to fit in top-level container" ) {
             stack.charges = 300;
-            item_location obj3( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(), stack ) );
+            item_location obj3( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(), stack ) );
             REQUIRE( obj3->charges == 300 );
             u.cancel_activity();
             pickup_activity_actor new_actor( { obj3 }, { 300 }, u.pos_bub(), autopickup );
@@ -2816,7 +2817,7 @@ static void test_pickup_autoinsert_sub_sub( bool autopickup, bool wear, bool sof
         obj2.remove_item();
         WHEN( "item stack too large to fit in top-level container" ) {
             stack.charges = 300;
-            item_location obj3( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(), stack ) );
+            item_location obj3( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(), stack ) );
             REQUIRE( obj3->charges == 300 );
             u.cancel_activity();
             pickup_activity_actor new_actor( { obj3 }, { 300 }, u.pos_bub(), autopickup );
@@ -2948,7 +2949,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
     item cont_suit( itype_test_robofac_armor_rig );
 
     // Place a container at the character's feet
-    item_location jug_w_water( map_cursor( u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
+    item_location jug_w_water( map_cursor( m, u.pos_abs() ), &m.add_item_or_charges( u.pos_bub(),
                                cont_jug ) );
 
     GIVEN( "character wearing a multipocket liquid container" ) {
@@ -2965,8 +2966,8 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             liquid_target.dest_opt = LD_ITEM;
             liquid_target.item_loc = suit;
             u.set_moves( 100 );
-            liquid_handler::perform_liquid_transfer( *jug_w_water->all_items_top().front(), nullptr,
-                    nullptr, -1, nullptr, liquid_target, false );
+            liquid_handler::perform_liquid_transfer( g->runtime(), *jug_w_water->all_items_top().front(),
+                    nullptr, nullptr, -1, liquid_target, false );
             THEN( "liquid fills the worn container's pockets, some left over" ) {
                 CHECK( u.get_moves() == 0 );
                 CHECK( !jug_w_water->only_item().is_null() );
@@ -2993,8 +2994,8 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             liquid_target.dest_opt = LD_ITEM;
             liquid_target.item_loc = suit;
             u.set_moves( 100 );
-            liquid_handler::perform_liquid_transfer( *jug_w_water->all_items_top().front(), nullptr,
-                    nullptr, -1, nullptr, liquid_target, false );
+            liquid_handler::perform_liquid_transfer( g->runtime(), *jug_w_water->all_items_top().front(),
+                    nullptr, nullptr, -1, liquid_target, false );
             THEN( "liquid fills the worn container's pockets, some left over" ) {
                 CHECK( u.get_moves() == 0 );
                 CHECK( !jug_w_water->only_item().is_null() );
@@ -3019,8 +3020,8 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             liquid_target.dest_opt = LD_ITEM;
             liquid_target.item_loc = suit;
             u.set_moves( 100 );
-            liquid_handler::perform_liquid_transfer( *jug_w_water->all_items_top().front(), nullptr,
-                    nullptr, -1, nullptr, liquid_target, false );
+            liquid_handler::perform_liquid_transfer( g->runtime(), *jug_w_water->all_items_top().front(),
+                    nullptr, nullptr, -1, liquid_target, false );
             ccb::domains::maps::make_active( m,  jug_w_water );
             CHECK( jug_w_water->only_item().charges == 0 );
             jug_w_water->remove_item( jug_w_water->only_item() );
@@ -3043,8 +3044,8 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             liquid_target.dest_opt = LD_ITEM;
             liquid_target.item_loc = suit;
             u.set_moves( 100 );
-            liquid_handler::perform_liquid_transfer( *jug_w_water->all_items_top().front(), nullptr,
-                    nullptr, -1, nullptr, liquid_target, false );
+            liquid_handler::perform_liquid_transfer( g->runtime(), *jug_w_water->all_items_top().front(),
+                    nullptr, nullptr, -1, liquid_target, false );
             ccb::domains::maps::make_active( m,  jug_w_water );
             CHECK( jug_w_water->only_item().charges == 0 );
             jug_w_water->remove_item( jug_w_water->only_item() );
@@ -3073,7 +3074,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             for( item *&it : suit->all_items_top() ) {
                 u.set_moves( 100 );
                 REQUIRE( it->charges == 6 );
-                liquid_handler::perform_liquid_transfer( *it, nullptr, nullptr, -1, nullptr, liquid_target, false );
+                liquid_handler::perform_liquid_transfer( g->runtime(), *it, nullptr, nullptr, -1, liquid_target, false );
                 CHECK( u.get_moves() == 0 );
                 CHECK( it->charges == 0 );
                 suit->remove_item( *it );
@@ -3098,7 +3099,7 @@ TEST_CASE( "multipocket_liquid_transfer_test", "[pocket][item][liquid]" )
             for( item *&it : suit->all_items_top() ) {
                 u.set_moves( 100 );
                 REQUIRE( it->charges == 6 );
-                liquid_handler::perform_liquid_transfer( *it, nullptr, nullptr, -1, nullptr, liquid_target, false );
+                liquid_handler::perform_liquid_transfer( g->runtime(), *it, nullptr, nullptr, -1, liquid_target, false );
                 if( u.get_moves() == 0 && it->charges == 0 ) {
                     suit->remove_item( *it );
                 }
@@ -3318,7 +3319,7 @@ TEST_CASE( "item_cannot_contain_contents_it_already_has", "[item][pocket]" )
     map &m = get_map();
     clear_map_without_vision();
 
-    item_location backpack_loc( map_cursor( tripoint_bub_ms( ipos ) ), &m.add_item( ipos, backpack ) );
+    item_location backpack_loc( map_cursor( m, tripoint_bub_ms( ipos ) ), &m.add_item( ipos, backpack ) );
     item_location bottle_loc( backpack_loc, &backpack_loc->only_item() );
     item_location water_loc( bottle_loc, &bottle_loc->only_item() );
 
@@ -3465,11 +3466,11 @@ TEST_CASE( "auto_whitelist", "[item][pocket][item_spawn]" )
     REQUIRE( !get_map().i_at( this_bub + tripoint::zero ).empty() );
     REQUIRE( !get_map().i_at( this_bub + tripoint::east ).empty() );
     REQUIRE( !get_map().i_at( this_bub + tripoint::south ).empty() );
-    item_location spawned_in_def_container( map_cursor{ this_bub + tripoint::zero },
+    item_location spawned_in_def_container( map_cursor{ here, this_bub + tripoint::zero },
                                             &get_map().i_at( this_bub + tripoint::zero ).only_item() );
-    item_location spawned_w_modifier( map_cursor{ this_bub + tripoint::east },
+    item_location spawned_w_modifier( map_cursor{ here, this_bub + tripoint::east },
                                       &get_map().i_at( this_bub + tripoint::east ).only_item() );
-    item_location spawned_w_custom_container( map_cursor{ this_bub + tripoint::south },
+    item_location spawned_w_custom_container( map_cursor{ here, this_bub + tripoint::south },
             &get_map().i_at( this_bub + tripoint::south ).only_item() );
     check_whitelist( *spawned_in_def_container, true,
                      spawned_in_def_container->get_contents().first_item().typeId() );

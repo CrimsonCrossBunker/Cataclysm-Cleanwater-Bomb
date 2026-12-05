@@ -32,6 +32,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "domains/game/sim_world.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -798,7 +799,7 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
         if( is_safemode_in ) {
             save_global();
             if( !player_character.identity().name.empty() ) {
-                save_character();
+                save_character( g != nullptr ? &g->runtime() : nullptr );
             }
         } else {
             create_rules();
@@ -1058,7 +1059,7 @@ void safemode::show_imgui( const std::string &custom_name, bool is_safemode )
         if( is_safemode ) {
             save_global();
             if( character_available ) {
-                save_character();
+                save_character( g != nullptr ? &g->runtime() : nullptr );
             }
         } else {
             create_rules();

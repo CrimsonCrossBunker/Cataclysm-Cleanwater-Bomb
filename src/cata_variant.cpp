@@ -1,6 +1,12 @@
 #include "cata_variant.h"
 #include "debug_menu.h" // IWYU pragma: keep
+#include "faction.h"
 #include "mutation.h" // IWYU pragma: keep
+
+bool cata_variant_detail::convert<cata_variant_type::faction_id>::is_valid( const std::string &v )
+{
+    return npc_factions::is_valid( faction_id( v ) );
+}
 
 template<size_t I>
 static bool is_valid_impl_2( const std::string &s )

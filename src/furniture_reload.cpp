@@ -119,7 +119,8 @@ int remaining_capacity( map &here, const tripoint_bub_ms &tile, const item &ammo
     if( !accepts( furniture, ammo ) ) {
         return 0;
     }
-    int remaining = ccb::domains::items::ammo_capacity( reload_tool( here, tile ),  ammo.ammo_type() );
+    int remaining = ccb::domains::items::ammo_capacity( reload_tool( here, tile ), ammo.ammo_type(),
+                    false, here.world() );
     for( const item &loaded : here.i_at( tile ) ) {
         if( loaded.charges <= 0 || !accepts( furniture, loaded ) ) {
             continue;

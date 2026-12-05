@@ -47,7 +47,6 @@
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "cached_options.h"
-#include "character.h"
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -688,7 +687,7 @@ void target_ui::panel_spell_info( int &text_y )
     mvwprintz( curses_state->w_target, point( 1, text_y++ ), c_light_green,
                _( "Casting: %s (Level %u)" ),
                casting->name(),
-               casting->get_level() );
+               casting->get_level( you != nullptr ? you->world() : nullptr ) );
     if( !no_mana || casting->energy_source() == magic_energy_type::none ) {
         if( casting->energy_source() == magic_energy_type::hp ) {
             text_y += fold_and_print( curses_state->w_target, point( 1, text_y ),
@@ -983,7 +982,7 @@ std::vector<aim_type_prediction> calculate_gun_aim_chances(
 
     return calculate_ranged_chances( ui, you, target_ui::TargetMode::Fire, ctxt, weapon,
                                      dispersion, confidence_config,
-                                     Target_attributes( you.pos_bub(), pos ), pos, load_loc );
+                                     Target_attributes( you.world(), you.pos_bub(), pos ), pos, load_loc );
 }
 
 std::vector<aim_type_prediction> calculate_throw_aim_chances(
@@ -1178,7 +1177,8 @@ std::vector<gun_info_line> build_target_ui_gun_info_lines( const target_ui &ui )
                                          rounds_left ? _( "Ammo: %s%s (%d/%d)" ) : _( "Ammo: %s%s" ),
                                          colorize( ui.ammo->nname( std::max( rounds_left, 1 ) ), ui.ammo->color ),
                                          colorize( is_favorite ? " *" : "", ui.ammo->color ), rounds_left,
-                                         ccb::domains::items::ammo_capacity( *(m),  ui.ammo->ammo->type ) );
+                                         ccb::domains::items::ammo_capacity( *(m), ui.ammo->ammo->type, false,
+                                                 ui.you != nullptr ? ui.you->world() : nullptr ) );
         out.push_back( { clr, ammo_str } );
     }
     return out;

@@ -323,4 +323,10 @@ bool step_headless_turn( ccb::sim::WorldRuntime &wr, bool process_avatar_activit
 
 } // namespace ccb::domains::game
 
+units::temperature_delta get_heat_radiation( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &location );
+int get_best_fire( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &location );
+units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &location );
+
 #endif // CATA_SRC_DOMAINS_GAME_WORLD_OPS_H

@@ -722,7 +722,7 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
         return owner ? owner->world_runtime : nullptr;
     };
     cata::lua_platform::install_value_type_api(
-        lua, services, make_require_values_guard( weak ), current_time );
+        lua, services, make_require_values_guard( weak ), current_time, world_runtime );
     cata::lua_platform::install_registry_api( lua, services, rd, rd );
     cata::lua_platform::install_time_api( services, rd, wr, world_runtime );
     cata::lua_platform::install_game_handle_api( lua, services, rt, wg, rd );

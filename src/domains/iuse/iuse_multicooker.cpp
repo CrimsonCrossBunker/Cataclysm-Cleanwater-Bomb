@@ -374,7 +374,7 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
     p->add_msg_if_player( m_good,
                           _( "The screen flashes blue symbols and scales as the multi-cooker begins to shake." ) );
     it->convert( itype_multi_cooker_filled, p ).active = true;
-    ccb::domains::items::ammo_consume( *( it ), charges_to_start - charge_buffer, pos, p );
+    ccb::domains::items::ammo_consume( *it, charges_to_start - charge_buffer, here, pos, p );
     p->practice( skill_cooking, meal->difficulty * 3 );
     return 0;
 }
@@ -571,7 +571,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         it->erase_var( "RECIPE" );
         it->convert( itype_multi_cooker, p );
         //drain the buffer amount given at activation
-        ccb::domains::items::ammo_consume( *(it),  charge_buffer, pos, p );
+        ccb::domains::items::ammo_consume( *it, charge_buffer, here, pos, p );
         if( p != nullptr ) {
             p->add_msg_if_player( m_info,
                                   _( "Batteries low, entering standby mode.  With a low buzzing sound the multi-cooker shuts down." ) );

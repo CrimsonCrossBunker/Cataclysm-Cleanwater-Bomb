@@ -30,7 +30,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -727,13 +726,6 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
     ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
     ",\"sfx\":" + take_sfx_json( recipient ) +
     ",\"map\":" + viewport + "}";
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::string serialize_remote_player_state( remote_player_session &recipient,
-        const std::vector<tripoint_abs_ms> &changed_tiles )
-{
-    return serialize_remote_player_state( g->runtime(), recipient, changed_tiles );
 }
 } // namespace cata_mp
 

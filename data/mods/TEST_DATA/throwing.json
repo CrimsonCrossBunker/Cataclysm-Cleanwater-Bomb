@@ -140,7 +140,7 @@
     "id": "test_throwing_holster",
     "name": "TEST throwing holster",
     "description": "A holster for testing disposal of an item before throwing.",
-    "weight": "100 g",
+    "weight": "50 g",
     "volume": "100 ml",
     "material": [ "cotton" ],
     "symbol": "[",

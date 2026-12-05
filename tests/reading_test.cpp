@@ -577,7 +577,8 @@ static void test_ebook_is_reading( avatar &dummy, item_location ereader, item_lo
             CHECK( ereader->ammo_remaining( ) == 98 );
 
             AND_THEN( "ereader runs out of battery" ) {
-                ccb::domains::items::ammo_consume( *(ereader),  ereader->ammo_remaining( ), dummy.pos_bub(), &dummy );
+                ccb::domains::items::ammo_consume( *(ereader),  ereader->ammo_remaining( ), get_map(),
+                                                   dummy.pos_bub(), &dummy );
                 dummy.mind().activity.do_turn( dummy );
 
                 THEN( "reading stops" ) {

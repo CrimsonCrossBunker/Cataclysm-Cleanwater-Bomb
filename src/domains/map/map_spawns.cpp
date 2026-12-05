@@ -7,89 +7,80 @@ static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );
 
 
-void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const tripoint_rel_sm &gp, mongroup &group,
-                                       bool ignore_sight )
+static std::vector<tripoint_bub_ms> collect_group_spawn_locations(
+    map &map_self, const tripoint_rel_sm &gp, const mongroup &group,
+    ccb::sim::WorldRuntime *rt, bool ignore_sight )
 {
-    if( group.nemesis_orphaned() ) {
-        group.clear();
-        return;
-    }
-    ccb::sim::WorldRuntime *const rt = map_self.world();
+    std::vector<tripoint_bub_ms> locations;
     Character *const player_character = rt != nullptr ? rt->primary_character() : nullptr;
     const int s_range = ( rt != nullptr && player_character != nullptr ) ?
                         std::min( HALF_MAPSIZE_X,
                                   player_character->sight_range( ccb::domains::game::light_level( *rt,
                                           player_character->posz() ) ) ) : 0;
-    int pop = group.population;
-    std::vector<tripoint_bub_ms> locations;
-    if( !ignore_sight ) {
-        // If the submap is one of the outermost submaps, assume that monsters are
-        // invisible there.
-        if( gp.x() == 0 || gp.y() == 0 || gp.x() + 1 == MAPSIZE || gp.y() + 1 == MAPSIZE ) {
-            ignore_sight = true;
-        }
-    }
-
-    if( player_character == nullptr || gp.z() != player_character->posz() ) {
-        // Note: this is only OK because 3D vision isn't a thing yet. 3D vision is a thing! Is this still OK?
+    if( !ignore_sight &&
+        ( gp.x() == 0 || gp.y() == 0 || gp.x() + 1 == MAPSIZE || gp.y() + 1 == MAPSIZE ) ) {
         ignore_sight = true;
     }
-
+    if( player_character == nullptr || gp.z() != player_character->posz() ) {
+        ignore_sight = true;
+    }
     const auto allow_on_terrain = [&]( const tripoint_bub_ms & p ) {
-        // TODO: flying creatures should be allowed to spawn without a floor,
-        // but the new creature is created *after* determining the terrain, so
-        // we can't check for it here.
-        return map_self.passable( p ) && ccb::domains::maps::has_floor_or_water( map_self,  p );
+        return map_self.passable( p ) && ccb::domains::maps::has_floor_or_water( map_self, p );
     };
-
-    // If the submap is uniform, we can skip many checks
     const submap *current_submap = map_self.get_submap_at_grid( gp );
     if( current_submap == nullptr ) {
         debugmsg( "Tried spawn monster group at (%d,%d,%d) but the submap is not loaded", gp.x(), gp.y(),
                   gp.z() );
-        return;
+        return locations;
     }
     bool ignore_terrain_checks = false;
     bool ignore_inside_checks = gp.z() < 0;
     if( current_submap->is_uniform() ) {
-        const tripoint_bub_ms upper_left{ SEEX * gp.x(), SEEY * gp.y(), gp.z()};
+        const tripoint_bub_ms upper_left{ SEEX * gp.x(), SEEY * gp.y(), gp.z() };
         if( !allow_on_terrain( upper_left ) ||
             ( !ignore_inside_checks && map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, upper_left ) ) ) {
-            const tripoint_abs_ms glp = map_self.get_abs( tripoint_bub_ms( gp.x() * SEEX, gp.y() * SEEY, gp.z() ) );
+            const tripoint_abs_ms glp = map_self.get_abs( upper_left );
             dbg( D_WARNING ) << "Empty locations for group " << group.type.str() <<
                                 " at uniform submap " << gp.x() << "," << gp.y() << "," << gp.z() <<
                                 " global " << glp.x() << "," << glp.y() << "," << glp.z();
-            return;
+            return locations;
         }
-
         ignore_terrain_checks = true;
         ignore_inside_checks = true;
     }
-
     creature_tracker *const creatures = rt != nullptr ? rt->creatures() : nullptr;
     for( int x = 0; x < SEEX; ++x ) {
         for( int y = 0; y < SEEY; ++y ) {
-            point_bub_ms f( x + SEEX * gp.x(), y + SEEY * gp.y() );
-            tripoint_bub_ms fp{ f, gp.z()};
+            const tripoint_bub_ms fp{ x + SEEX * gp.x(), y + SEEY * gp.y(), gp.z() };
             if( creatures != nullptr && creatures->creature_at( fp ) != nullptr ) {
-                continue; // there is already some creature
+                continue;
             }
-
             if( !ignore_terrain_checks && !allow_on_terrain( fp ) ) {
-                continue; // solid area, impassable
+                continue;
             }
-
             if( !ignore_sight && map_self.sees( player_character->pos_bub(), fp, s_range ) ) {
-                continue; // monster must spawn outside the viewing range of the player
+                continue;
             }
-
             if( !ignore_inside_checks && map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, fp ) ) {
-                continue; // monster must spawn outside.
+                continue;
             }
-
             locations.push_back( fp );
         }
     }
+    return locations;
+}
+
+void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const tripoint_rel_sm &gp, mongroup &group,
+                                       bool ignore_sight )
+{
+    ccb::sim::WorldRuntime *const rt = map_self.world();
+    if( group.nemesis_orphaned( rt ) ) {
+        group.clear();
+        return;
+    }
+    int pop = group.population;
+    std::vector<tripoint_bub_ms> locations =
+        collect_group_spawn_locations( map_self, gp, group, rt, ignore_sight );
 
     if( locations.empty() ) {
         // TODO: what now? there is no possible place to spawn monsters, most

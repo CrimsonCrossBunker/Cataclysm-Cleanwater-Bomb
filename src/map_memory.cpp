@@ -19,7 +19,6 @@
 #include "debug.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "json_loader.h"
 #include "map_memory.h"
@@ -64,11 +63,6 @@ static bool world_compression_enabled( const ccb::sim::WorldRuntime *world )
     return cur != nullptr && cur->has_compression_enabled();
 }
 
-// WAVE2-CROSS-SHARD: pending src/avatar.cpp:261,266,291 (Shard D), tests/map_memory_test.cpp
-static const ccb::sim::WorldRuntime *legacy_world_runtime()
-{
-    return g != nullptr ? &g->runtime() : nullptr;
-}
 
 namespace
 {
@@ -328,11 +322,6 @@ void map_memory::clear_tile_decoration( const tripoint_abs_ms &pos, std::string_
     sm.set_tile( p.loc, mt );
 }
 
-bool map_memory::prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2 )
-{
-    return prepare_region( p1, p2, legacy_world_runtime() );
-}
-
 bool map_memory::prepare_region( const tripoint_abs_ms &p1, const tripoint_abs_ms &p2,
                                  const ccb::sim::WorldRuntime *world )
 {
@@ -530,11 +519,6 @@ bool map_memory::is_valid() const
     return cache_pos != invalid_cache_pos;
 }
 
-void map_memory::load( const tripoint_abs_ms &pos )
-{
-    load( pos, legacy_world_runtime() );
-}
-
 void map_memory::load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )
 {
     CATA_PROFILE_SCOPE_NAMED( "map_memory.load" );
@@ -550,11 +534,6 @@ void map_memory::load( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime 
         }
     }
     dbg( D_INFO ) << "[LOAD] Done.";
-}
-
-bool map_memory::save( const tripoint_abs_ms &pos )
-{
-    return save( pos, legacy_world_runtime() );
 }
 
 bool map_memory::save( const tripoint_abs_ms &pos, const ccb::sim::WorldRuntime *world )

@@ -59,9 +59,9 @@ TEST_CASE( "ksg_tubes_reload_and_fire_independently", "[gun][reload][shotgun_tub
 
     item buckshot( itype_shot_00, calendar::turn_zero, 20 );
     item slugs( itype_shot_slug, calendar::turn_zero, 20 );
-    item_location buckshot_loc( map_cursor( you.pos_bub() ),
+    item_location buckshot_loc( map_cursor( here, you.pos_bub() ),
                                 &here.add_item_or_charges( you.pos_bub(), buckshot ) );
-    item_location slugs_loc( map_cursor( you.pos_bub() ),
+    item_location slugs_loc( map_cursor( here, you.pos_bub() ),
                              &here.add_item_or_charges( you.pos_bub(), slugs ) );
     for( int i = 0; i < 7; ++i ) {
         REQUIRE( ccb::domains::items::reload( gun,  you, buckshot_loc, 1 ) );

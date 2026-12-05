@@ -35,8 +35,8 @@
 #include "farming.h"
 #include "field_type.h"
 #include "flag.h"
+#include "character.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "harvest.h"
 #include "iexamine.h"
@@ -296,12 +296,6 @@ bool validate_crop_target( player_activity &act, Character &who,
 harvest_activity_actor::harvest_activity_actor( const map &here,
         const tripoint_bub_ms &position, bool automatic ) : target( here.get_abs( position ) ),
     auto_forage( automatic )
-{
-}
-
-harvest_activity_actor::harvest_activity_actor( const tripoint_bub_ms &position,
-        bool automatic ) : // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    harvest_activity_actor( g->runtime().current_map(), position, automatic ) // STEP3-LEGACY-WRAPPER (LF-ONLY)
 {
 }
 

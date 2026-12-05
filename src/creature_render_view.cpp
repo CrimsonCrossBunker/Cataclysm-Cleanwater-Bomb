@@ -1,7 +1,6 @@
 #include "creature_render_view.h"
 
 #include "avatar.h"
-#include "character.h"
 #include "creature_tracker.h"
 #include "dialogue.h"
 #include "effect.h"

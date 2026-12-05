@@ -338,7 +338,7 @@ TEST_CASE( "inactive_container_with_active_contents", "[active_item][map]" )
 
     item &bp = here.add_item( test_loc, bottle_plastic );
     ccb::domains::maps::update_submaps_with_active_items( here );
-    item_location bp_loc( map_cursor( test_loc ), &bp );
+    item_location bp_loc( map_cursor( here, test_loc ), &bp );
     item_location dis_loc( bp_loc, &bp.only_item() );
 
     REQUIRE( here.get_submaps_with_active_items().count( test_loc_sm ) != 0 );

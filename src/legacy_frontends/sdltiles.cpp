@@ -89,6 +89,7 @@
 #include "legacy_frontends/sdl/sdl_font.h"
 #include "screen_shake.h"
 #include "shockwave.h"
+#include "sim/world/world_runtime.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "legacy_frontends/sdl/tileset_loader.h"
 #include "legacy_frontends/sdl/sdl_gamepad.h"
@@ -3747,7 +3748,9 @@ std::pair<std::string, bool> cata_tiles::get_omt_id_rotation_and_subtile(
         oter_id cur_ter = overmap_buffer.ter( p );
         om_vision_level vision = overmap_buffer.seen( p );
         if( cur_ter->blends_adjacent( vision ) ) {
-            oter_vision::blended_omt info = oter_vision::get_blended_omt_info( p, vision );
+            overmapbuffer &omb = ( g != nullptr && g->runtime().overmaps() != nullptr ) ?
+                                 *g->runtime().overmaps() : overmap_buffer;
+            oter_vision::blended_omt info = oter_vision::get_blended_omt_info( omb, p, vision );
             cur_ter = info.id;
         }
 

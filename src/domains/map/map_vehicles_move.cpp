@@ -592,8 +592,8 @@ void apply_vehicle_wheel_ground_effects( map &map_self, vehicle &veh )
         const tripoint_bub_ms wheel_p = veh.bub_part_pos( map_self, vp_wheel );
         if( ccb::sim::random::chance( map_self.world(),  2 ) &&
             ccb::domains::maps::displace_water( map_self, wheel_p ) ) {
-            sounds::sound( wheel_p, 4, sounds::sound_t::movement, _( "splash!" ), false,
-                           "environment", "splash" );
+            sounds::sound( map_self.world(), wheel_p, 4, sounds::sound_t::movement, _( "splash!" ),
+                           false, "environment", "splash" );
         }
 
         ccb::domains::vehicles::collision::handle_trap( veh, &map_self, wheel_p, vp_wheel );
@@ -736,8 +736,8 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self, vehicle &veh, const tr
         ccb::domains::vehicles::autopilot::stop_autodriving( veh );
         const int volume = std::min<int>( 100, std::sqrt( impulse ) );
         // TODO: Center the sound at weighted (by impulse) average of collisions
-        sounds::sound( veh.pos_bub( map_self ), volume, sounds::sound_t::combat, _( "crash!" ),
-                       false, "smash_success", "hit_vehicle" );
+        sounds::sound( map_self.world(), veh.pos_bub( map_self ), volume, sounds::sound_t::combat,
+                       _( "crash!" ), false, "smash_success", "hit_vehicle" );
     }
 
     if( veh_veh_coll_flag ) {

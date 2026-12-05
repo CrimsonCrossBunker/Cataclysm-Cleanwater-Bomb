@@ -129,7 +129,7 @@ class equipment_events : public event_subscriber
 item_location ground_item( Character &who, const itype_id &type )
 {
     item &placed = get_map().add_item_or_charges( who.pos_bub(), item( type ) );
-    return item_location( map_cursor( who.pos_bub() ), &placed );
+    return item_location( map_cursor( get_map(), who.pos_bub() ), &placed );
 }
 
 item_location bag_item( Character &who, const itype_id &type )

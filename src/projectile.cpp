@@ -25,7 +25,6 @@
 #include "explosion.h"
 #include "field.h"
 #include "field_type.h"
-#include "game.h"
 #include "item.h"
 #include "sim/world/world_runtime.h"
 #include "line.h"
@@ -256,16 +255,6 @@ void apply_ammo_effects( const ccb::sim::WorldRuntime *const world, Creature *so
             }
         }
     }
-}
-
-void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
-                         const std::set<ammo_effect_str_id> &effects, const int dealt_damage )
-{
-    ccb::sim::WorldRuntime *const wr =
-        ( source != nullptr && source->world() != nullptr ) ? source->world() :
-        // WAVE2-CROSS-SHARD: pending item_gun_ammo_reload.cpp:598, iuse_actor_misc.cpp:478 (+ tests/projectile_test.cpp)
-        ( g != nullptr ? &g->runtime() : nullptr );
-    apply_ammo_effects( wr, source, p, effects, dealt_damage );
 }
 
 int max_aoe_size( const std::set<ammo_effect_str_id> &tags )

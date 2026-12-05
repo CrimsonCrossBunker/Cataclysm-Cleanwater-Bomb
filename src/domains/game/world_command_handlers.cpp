@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "coordinates.h"

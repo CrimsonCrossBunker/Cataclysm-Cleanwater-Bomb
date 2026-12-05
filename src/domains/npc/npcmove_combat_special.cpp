@@ -536,7 +536,11 @@ void npc::heal_self()
 
         if( treatment != nullptr ) {
             treatment->get_use( iusage )->call( this, *treatment, pos_bub() );
-            ccb::domains::items::ammo_consume( *(treatment),  ccb::domains::items::ammo_required( *(treatment) ), pos_bub(), this );
+            map *const here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                              ? &world()->current_map()
+                              : nullptr;
+            ccb::domains::items::ammo_consume( *treatment, ccb::domains::items::ammo_required( *treatment ),
+                                               here, here != nullptr ? pos_bub( *here ) : pos_bub(), this );
             return;
         }
     }

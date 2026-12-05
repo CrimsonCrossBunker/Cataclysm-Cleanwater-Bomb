@@ -71,7 +71,7 @@ TEST_CASE( "AIM_quantity_counts_items_not_internal_charges", "[items][advanced_i
         specimen.charges = 5000;
     }
     item &stored = here.add_item( pos, specimen );
-    const item_location loc( map_cursor( pos ), &stored );
+    const item_location loc( map_cursor( here, pos ), &stored );
     const int expected = specimen.count_by_charges() ? 5000 : 1;
     advanced_inv_listitem single( loc, 0, 1, AIM_CENTER, false );
     advanced_inv_listitem grouped( std::vector<item_location> {loc}, 0, AIM_CENTER, false );
@@ -89,7 +89,7 @@ TEST_CASE( "AIM_quantity_counts_items_not_internal_charges", "[items][advanced_i
                " (" + type->item_measure_prefix( expected ) + ")" );
         CHECK( ccb::domains::items::display_name_with_count( stored,  300000 ).find( "300000" ) != std::string::npos );
         item &extra = here.add_item( pos, item( type, calendar::turn, 7 ) );
-        const item_location extra_loc( map_cursor( pos ), &extra );
+        const item_location extra_loc( map_cursor( here, pos ), &extra );
         inventory_entry multiple( std::vector<item_location> {loc, extra_loc} );
         CHECK( preset.get_cell_text( multiple, 0 ) == ccb::domains::items::display_name_with_count( stored,  5007, true ) );
     }

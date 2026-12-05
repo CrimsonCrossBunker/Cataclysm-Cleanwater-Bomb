@@ -201,7 +201,7 @@ class WorldRuntime
             return services_;
         }
 
-        void set_scenario( const ::scenario *active_scenario ) noexcept {
+        void assign_scenario( const ::scenario *active_scenario ) noexcept {
             services_.active_scenario = active_scenario;
         }
         const ::scenario *scenario_ptr() const noexcept {

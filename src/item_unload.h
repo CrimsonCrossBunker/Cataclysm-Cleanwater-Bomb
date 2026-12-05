@@ -44,8 +44,6 @@ struct unload_liquid_choice {
 // Frontend-only selection; no transfer or activity is executed here.
 unload_liquid_choice query_liquid_destination( const Character &who, const item &liquid,
         const item *target, int64_t identity, bool allow_consume = false );
-unload_liquid_choice query_liquid_destination( const item &liquid, const item *target,
-        int64_t identity, bool allow_consume = false ); // WAVE2-CROSS-SHARD
 
 std::vector<item_location> unload_targets( const item_location &root );
 std::vector<unload_source_option> unload_sources( item &target );

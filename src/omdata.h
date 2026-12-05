@@ -414,8 +414,6 @@ class oter_vision
 
         static blended_omt get_blended_omt_info( overmapbuffer &omb, const tripoint_abs_omt &omp,
                 om_vision_level vision );
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        static blended_omt get_blended_omt_info( const tripoint_abs_omt &omp, om_vision_level vision );
 
     private:
         friend class generic_factory<oter_vision>;

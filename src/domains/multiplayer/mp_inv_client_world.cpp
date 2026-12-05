@@ -25,7 +25,6 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -146,14 +145,6 @@ void client_start_sleep( ccb::sim::WorldRuntime &rt, const sleep_selection &choi
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_start_sleep( const sleep_selection &choice )
-{
-    if( g != nullptr ) {
-        client_start_sleep( g->runtime(), choice );
-    }
-}
-
 void client_start_wait( ccb::sim::WorldRuntime &rt, const wait_selection &choice )
 {
     player_activity view{ wait_activity_actor( 0_turns ) };
@@ -163,14 +154,6 @@ void client_start_wait( ccb::sim::WorldRuntime &rt, const wait_selection &choice
             out.member( "kind", "wait" );
             out.member( "wait", choice );
         } );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_start_wait( const wait_selection &choice )
-{
-    if( g != nullptr ) {
-        client_start_wait( g->runtime(), choice );
     }
 }
 
@@ -212,14 +195,6 @@ void client_sync_rest_activity( ccb::sim::WorldRuntime &rt, const JsonObject &st
     view.item_use_progress = who.mind().activity.get_verb().translated();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void client_sync_rest_activity( const JsonObject &state )
-{
-    if( g != nullptr ) {
-        client_sync_rest_activity( g->runtime(), state );
-    }
-}
-
 bool client_walk( ccb::sim::WorldRuntime &rt, const tripoint_rel_ms &direction,
                   const walk_move_choices &choices )
 {
@@ -245,22 +220,10 @@ bool client_walk( ccb::sim::WorldRuntime &rt, const tripoint_rel_ms &direction,
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_walk( const tripoint_rel_ms &direction, const walk_move_choices &choices )
-{
-    return g != nullptr && client_walk( g->runtime(), direction, choices );
-}
-
 bool client_query_vertical_move( ccb::sim::WorldRuntime &rt, int direction,
                                  const std::optional<tripoint_abs_ms> &ledge )
 {
     return query_vertical_choices( rt, direction, ledge, false );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_query_vertical_move( int direction, const std::optional<tripoint_abs_ms> &ledge )
-{
-    return g != nullptr && client_query_vertical_move( g->runtime(), direction, ledge );
 }
 
 bool client_query_peek( ccb::sim::WorldRuntime &rt, int direction )
@@ -271,12 +234,6 @@ bool client_query_peek( ccb::sim::WorldRuntime &rt, int direction )
 bool client_query_ledge_move( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &ledge )
 {
     return query_vertical_choices( rt, -1, ledge, true );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_query_ledge_move( const tripoint_abs_ms &ledge )
-{
-    return g != nullptr && client_query_ledge_move( g->runtime(), ledge );
 }
 
 std::optional<peek_authorization> client_peek_authorization( const ccb::sim::WorldRuntime &rt )
@@ -301,12 +258,6 @@ bool client_peek_over_ledge( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &
         } );
     }
     return true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_peek_over_ledge( const tripoint_abs_ms &origin, const tripoint_abs_ms &ledge )
-{
-    return g != nullptr && client_peek_over_ledge( g->runtime(), origin, ledge );
 }
 
 bool client_peek( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &origin,
@@ -351,22 +302,10 @@ bool client_vertical_move( ccb::sim::WorldRuntime &rt, const vertical_move_selec
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_vertical_move( const vertical_move_selection &choice )
-{
-    return g != nullptr && client_vertical_move( g->runtime(), choice );
-}
-
 bool client_take_down_furniture( ccb::sim::WorldRuntime &rt,
                                  const deployed_furniture_selection &choice )
 {
     return start_world_command( rt, "take_down_furniture", "furniture", choice );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_take_down_furniture( const deployed_furniture_selection &choice )
-{
-    return g != nullptr && client_take_down_furniture( g->runtime(), choice );
 }
 
 bool client_terrain_examine( ccb::sim::WorldRuntime &rt, const terrain_examine_selection &choice )
@@ -415,32 +354,14 @@ bool client_grab( ccb::sim::WorldRuntime &rt, const grab_selection &choice )
     return start_world_command( rt, "grab", "grab", choice );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_grab( const grab_selection &choice )
-{
-    return g != nullptr && client_grab( g->runtime(), choice );
-}
-
 bool client_hauling( ccb::sim::WorldRuntime &rt, const hauling_selection &choice )
 {
     return start_world_command( rt, "haul", "haul", choice );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_hauling( const hauling_selection &choice )
-{
-    return g != nullptr && client_hauling( g->runtime(), choice );
-}
-
 bool client_query_zones( ccb::sim::WorldRuntime &rt, bool actions )
 {
     return start_world_command( rt, "zone_query", "zone_actions", actions );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_query_zones( bool actions )
-{
-    return g != nullptr && client_query_zones( g->runtime(), actions );
 }
 
 bool client_submit_zone_edits( ccb::sim::WorldRuntime &rt, const zone_edit_batch &batch )
@@ -460,12 +381,6 @@ bool client_submit_zone_edits( ccb::sim::WorldRuntime &rt, const zone_edit_batch
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_submit_zone_edits( const zone_edit_batch &batch )
-{
-    return g != nullptr && client_submit_zone_edits( g->runtime(), batch );
-}
-
 bool client_start_butchery( ccb::sim::WorldRuntime &rt,
                             const std::vector<butchery_selection> &selected )
 {
@@ -473,12 +388,6 @@ bool client_start_butchery( ccb::sim::WorldRuntime &rt,
         return is_client_mode( *rt.multiplayer_session() );
     }
     return start_world_command( rt, "butcher", "corpses", selected );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_start_butchery( const std::vector<butchery_selection> &selected )
-{
-    return g != nullptr && client_start_butchery( g->runtime(), selected );
 }
 
 bool client_start_disassembly( ccb::sim::WorldRuntime &rt,
@@ -496,12 +405,6 @@ bool client_start_disassembly( ccb::sim::WorldRuntime &rt,
     } );
 }
 
-// WAVE2-CROSS-SHARD
-bool client_start_disassembly( const std::vector<disassembly_selection> &selected, bool recursive )
-{
-    return g != nullptr && client_start_disassembly( g->runtime(), selected, recursive );
-}
-
 bool client_farming_command( ccb::sim::WorldRuntime &rt, const farming_command &command )
 {
     return start_world_command( rt, "farming", "farm", command );
@@ -510,12 +413,6 @@ bool client_farming_command( ccb::sim::WorldRuntime &rt, const farming_command &
 bool client_kiln_command( ccb::sim::WorldRuntime &rt, const charcoal_kiln::command &command )
 {
     return start_world_command( rt, "kiln", "kiln", command );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_kiln_command( const charcoal_kiln::command &command )
-{
-    return g != nullptr && client_kiln_command( g->runtime(), command );
 }
 
 bool client_smoking_rack_command( ccb::sim::WorldRuntime &rt, const smoking_rack::command &command )
@@ -542,12 +439,6 @@ bool client_furniture_reload( ccb::sim::WorldRuntime &rt, const furniture_reload
 bool client_start_zone_work( ccb::sim::WorldRuntime &rt, const std::string &action )
 {
     return start_world_command( rt, "zone_work", "zone_action", action );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_start_zone_work( const std::string &action )
-{
-    return g != nullptr && client_start_zone_work( g->runtime(), action );
 }
 
 bool client_zone_sort( ccb::sim::WorldRuntime &rt, zone_scope scope )

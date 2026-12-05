@@ -11,7 +11,6 @@
 #include "color.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "item.h"
 #include "item_location.h"
 #include "json.h"
 #include "martialarts.h"

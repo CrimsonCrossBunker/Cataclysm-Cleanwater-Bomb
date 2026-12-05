@@ -29,7 +29,6 @@
 #include "memory_fast.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
-#include "npc.h"
 #include "options.h"
 #include "player_activity.h"
 #include "ranged.h"

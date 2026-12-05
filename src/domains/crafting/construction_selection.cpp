@@ -36,9 +36,10 @@
 #include "event_bus.h"
 #include "finite_water.h"
 #include "flag.h"
+#include "character.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
+#include "map.h"
 #include "generic_factory.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
@@ -108,11 +109,6 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv, const
             craft_flags::none, false ) &&
            ( can_construct_skip || ( you.world() != nullptr && you.world()->active_map_context() &&
                                      can_construct( you.world()->current_map(), you, con ) ) );
-}
-
-bool can_construct( const construction &con, const tripoint_bub_ms &p )
-{
-    return can_construct( g->runtime().current_map(), con, p ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 bool can_construct( const map &here, const construction &con, const tripoint_bub_ms &p )

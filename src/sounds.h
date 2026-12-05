@@ -71,20 +71,13 @@ void sound( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &p, int v
 void sound( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &p, int vol,
             sound_t category, const translation &description, bool ambient = false,
             const std::string &id = "", const std::string &variant = "default" );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/debug_menu.cpp:3281, tests/map_storage_test.cpp:286
 void sound( const tripoint_bub_ms &p, int vol, sound_t category, const std::string &description,
-            bool ambient = false, const std::string &id = "",
-            const std::string &variant = "default" );
-// WAVE2-CROSS-SHARD
-void sound( const tripoint_bub_ms &p, int vol, sound_t category, const translation &description,
             bool ambient = false, const std::string &id = "",
             const std::string &variant = "default" );
 /** Functions identical to sound(..., true). */
 void ambient_sound( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &p, int vol,
                     sound_t category, const std::string &description );
-// WAVE2-CROSS-SHARD
-void ambient_sound( const tripoint_bub_ms &p, int vol, sound_t category,
-                    const std::string &description );
 /** Creates a list of coordinates at which to draw footsteps. */
 void add_footstep( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &p, int volume,
                    int distance, monster *source, const std::string &footstep );
@@ -206,25 +199,19 @@ void load_playlist( const JsonObject &jsobj );
 void play_variant_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                          std::string_view variant, int volume,
                          units::angle angle, double pitch_min = -1.0, double pitch_max = -1.0 );
-// WAVE2-CROSS-SHARD
-void play_variant_sound( std::string_view id, std::string_view variant, int volume,
-                         units::angle angle, double pitch_min = -1.0, double pitch_max = -1.0 );
 void play_variant_sound( std::string_view id, std::string_view variant,
                          std::string_view season, const std::optional<bool> &is_indoors,
                          const std::optional<bool> &is_night, int volume, units::angle angle,
                          double pitch_min = -1.0, double pitch_max = -1.0 );
 void play_variant_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                          std::string_view variant, int volume );
-// WAVE2-CROSS-SHARD
+// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/main_menu.cpp, legacy_frontends/music.cpp, tests/
 void play_variant_sound( std::string_view id, std::string_view variant, int volume );
 void play_variant_sound( std::string_view id, std::string_view variant,
                          std::string_view season, const std::optional<bool> &is_indoors,
                          const std::optional<bool> &is_night, int volume );
 void play_ambient_variant_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                                  std::string_view variant, int volume,
-                                 channel channel, int fade_in_duration, double pitch = -1.0, int loops = -1 );
-// WAVE2-CROSS-SHARD
-void play_ambient_variant_sound( std::string_view id, std::string_view variant, int volume,
                                  channel channel, int fade_in_duration, double pitch = -1.0, int loops = -1 );
 void play_ambient_variant_sound( std::string_view id, std::string_view variant,
                                  std::string_view season, const std::optional<bool> &is_indoors,
@@ -234,8 +221,6 @@ void play_activity_sound( const ccb::sim::WorldRuntime *world, std::string_view 
                           std::string_view variant, int volume );
 void play_activity_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                           std::string_view variant, std::string_view season, int volume );
-// WAVE2-CROSS-SHARD
-void play_activity_sound( std::string_view id, std::string_view variant, int volume );
 void end_activity_sounds();
 void generate_gun_sound( const ccb::sim::WorldRuntime *world, const Character &source_arg,
                          const item &firing, int rpm,
@@ -258,16 +243,12 @@ void do_footstep( const Character &ch );
 void do_danger_music( const ccb::sim::WorldRuntime *world );
 void do_ambient( const ccb::sim::WorldRuntime *world );
 void do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *world );
-// WAVE2-CROSS-SHARD
-void do_vehicle_engine_sfx();
 void do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *world );
 void fade_audio_group( group group, int duration );
 void fade_audio_channel( channel channel, int duration );
 bool is_channel_playing( channel channel );
 bool has_variant_sound( const ccb::sim::WorldRuntime *world, std::string_view id,
                         std::string_view variant );
-// WAVE2-CROSS-SHARD
-bool has_variant_sound( std::string_view id, std::string_view variant );
 bool has_variant_sound( std::string_view id, std::string_view variant,
                         std::string_view season, const std::optional<bool> &is_indoors,
                         const std::optional<bool> &is_night );

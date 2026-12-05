@@ -4,6 +4,7 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
+#include "game.h"
 #include "item.h"
 #include "flexbuffer_json.h"
 #include "json.h"
@@ -70,11 +71,11 @@ TEST_CASE( "first_read_of_artisan_sketches_sets_the_dialogue_flag", "[text_snipp
         ccb::domains::items::set_snippet( sketches,  id );
         reader.set_value( key, "unseen" );
         CHECK_FALSE( reader.has_seen_snippet( id ) );
-        ccb::domains::items::info( sketches,  true );
+        ccb::domains::items::info( sketches,  true, &g->runtime() );
         CHECK( reader.has_seen_snippet( id ) );
         CHECK( reader.get_value( key ).str() == "yes" );
         reader.set_value( key, "already read" );
-        ccb::domains::items::info( sketches,  true );
+        ccb::domains::items::info( sketches,  true, &g->runtime() );
         CHECK( reader.get_value( key ).str() == "already read" );
     }
     reader.remove_value( key );

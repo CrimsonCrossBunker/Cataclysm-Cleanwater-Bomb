@@ -242,7 +242,7 @@ void ccb::domains::vehicles::fuel::noise_and_smoke( vehicle &veh_self,  map &her
     }
     add_msg_debug( debugmode::DF_VEHICLE, "VEH NOISE final: %d", static_cast<int>( noise ) );
     veh_self.vehicle_noise = static_cast<unsigned char>( noise );
-    sounds::sound( veh_self.pos_bub( here ), noise, sounds::sound_t::movement,
+    sounds::sound( here.world(), veh_self.pos_bub( here ), noise, sounds::sound_t::movement,
                    _( veh_self.is_rotorcraft( here ) ? heli_noise : sounds[lvl].first ), true );
 }
 
@@ -260,7 +260,7 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
         if( ccb::domains::items::has_fault( vp.get_base(),  fault_punctured_tires ) ) {
             // Most tire leaks are actually silent or nearly silent! But we don't represent a range of possibilities, so this is a pretty random asspull number.
             const int leaking_sound_vol = 5;
-            sounds::sound( part_bub_pos, leaking_sound_vol,
+            sounds::sound( here.world(), part_bub_pos, leaking_sound_vol,
                            sounds::sound_t::sensory,
                            //~Sound of a vehicle's tire rapidly losing air.
                            string_format( _( "hissssssss!" ) ) );
@@ -273,7 +273,7 @@ void ccb::domains::vehicles::collision::check_flats_do_rim_damage_or_sounds( veh
             }
         } else if( ccb::domains::items::has_fault( vp.get_base(),  fault_flat_tire_riding_on_rims ) ) {
             const int arbitrary_sound_volume = 40;
-            sounds::sound( part_bub_pos, arbitrary_sound_volume,
+            sounds::sound( here.world(), part_bub_pos, arbitrary_sound_volume,
                            sounds::sound_t::destructive_activity,
                            //~Sound of a vehicle's wheel rim grinding against the ground after the rubber tire has gone entirely flat.
                            string_format( _( "sccchrrrrrk!" ) ) );
@@ -330,7 +330,9 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
         if( veh_self.engine_on &&
             ( ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_muscle, true ) && ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_animal, true ) &&
               ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_wind, true ) && ccb::domains::vehicles::fuel::has_engine_type_not( veh_self,  fuel_type_mana, true ) ) ) {
-            add_msg_if_player_sees( veh_self.pos_bub( here ), _( "The %s's engine dies!" ), veh_self.name );
+            add_msg_if_player_sees( veh_self.world() != nullptr ? veh_self.world() : here.world(),
+                                    veh_self.pos_bub( here ), _( "The %s's engine dies!" ),
+                                    veh_self.name );
         }
         veh_self.engine_on = false;
     }
@@ -349,7 +351,8 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
             for( int i : veh_self.planters ) {
                 vehicle_part &vp = veh_self.parts[ i ];
                 if( vp.enabled ) {
-                    add_msg_if_player_sees( veh_self.pos_bub( here ),
+                    add_msg_if_player_sees( veh_self.world() != nullptr ? veh_self.world() : here.world(),
+                                            veh_self.pos_bub( here ),
                                             _( "The %s's planter turns off due to unsuitable planting conditions." ),
                                             veh_self.name );
                     vp.enabled = false;

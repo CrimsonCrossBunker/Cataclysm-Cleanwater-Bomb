@@ -14,13 +14,11 @@
 #include <string>
 
 #include "ammo.h"
-#include "character.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
 #include "fault.h"
 #include "flag.h"
-#include "game.h"
 #include "hsv_color.h"
 #include "item.h"
 #include "itype.h"
@@ -359,7 +357,7 @@ int vehicle_part::ammo_capacity( const ammotype &ammo ) const
     }
 
     if( is_fuel_store( false ) || is_turret() ) {
-        return ccb::domains::items::ammo_capacity( base,  ammo );
+        return ccb::domains::items::ammo_capacity( base, ammo, false, base.runtime_state().world );
     }
 
     return 0;
@@ -697,12 +695,6 @@ npc *vehicle_part::crew( const ccb::sim::WorldRuntime *world ) const
         return nullptr;
     }
     return res->is_player_ally() ? res : nullptr;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-npc *vehicle_part::crew() const
-{
-    return crew( g != nullptr ? &g->runtime() : nullptr );
 }
 
 bool vehicle_part::set_crew( const npc &who )

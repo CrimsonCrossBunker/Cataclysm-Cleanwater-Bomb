@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "debug.h"
 #include "enums.h"

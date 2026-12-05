@@ -742,7 +742,7 @@ TEST_CASE( "recipe_info_known_by_helper", "[crafting][gui]" )
     REQUIRE_FALSE( guy.knows_recipe( &rec ) );
 
     // Create an NPC helper who knows the recipe
-    standard_npc helper( "TestHelper" );
+    standard_npc helper( &g->runtime(), "TestHelper" );
     helper.learn_recipe( &rec );
     REQUIRE( helper.knows_recipe( &rec ) );
 

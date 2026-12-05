@@ -1410,7 +1410,14 @@ void DynamicDataLoader::check_consistency()
             { _( "Climbing aid" ), &climbing_aid::check_consistency },
             { _( "Mutations" ), &mutation_branch::check_consistency },
             { _( "Mutation categories" ), &mutation_category_trait::check_consistency },
-            { _( "Mod migrations" ), &mod_migrations::check },
+            {
+                _( "Mod migrations" ), [this]()
+                {
+                    const mod_manager *const mman = bound_runtime_ != nullptr && bound_runtime_->worlds() != nullptr ?
+                                                    &bound_runtime_->worlds()->get_mod_manager() : nullptr;
+                    mod_migrations::check( mman );
+                }
+            },
             { _( "Overmap land use codes" ), &overmap_land_use_codes::check_consistency },
             { _( "Overmap connections" ), &overmap_connections::check_consistency },
             { _( "Overmap terrain" ), &overmap_terrains::check_consistency },

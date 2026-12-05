@@ -283,7 +283,7 @@ talk_effect_fun_t::func f_consume_item_sum( const JsonObject &jo, std::string_vi
                     percent += amount_to_remove / amount_desired;
 
                     if( amount_to_remove >= available ) {
-                        ccb::domains::items::spill_contents( *( it ), it.pos_bub( here ) );
+                        ccb::domains::items::spill_contents( *( it ), &here, it.pos_bub( here ) );
                         it.remove_item();
                         iter = all_items.erase( iter );
                     } else {

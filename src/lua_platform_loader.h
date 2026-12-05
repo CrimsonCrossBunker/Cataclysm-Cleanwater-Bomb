@@ -209,8 +209,6 @@ void before_save();
 
 /** Persist Platform character/world state and named tasks. */
 bool save_persistent_state( ccb::sim::WorldRuntime *world, std::string &error );
-// WAVE2-CROSS-SHARD
-bool save_persistent_state( std::string &error );
 
 /** Report the final save outcome to lifecycle subscribers. */
 void after_save( bool success, std::string_view error );

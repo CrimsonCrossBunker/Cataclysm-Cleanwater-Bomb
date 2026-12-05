@@ -8,7 +8,6 @@
 #include "cata_utility.h"
 #include "city.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
 #include "init.h"
 #include "mongroup.h"
@@ -421,12 +420,6 @@ bool active( const ccb::sim::WorldRuntime *world )
            world->sim_world()->dimension_prefix == earth;
 }
 
-// WAVE2-CROSS-SHARD: pending src/domains/iuse/iuse_actor_deploy.cpp:583 (Shard B), legacy_frontends/, tests/
-bool active()
-{
-    return active( g != nullptr ? &g->runtime() : nullptr );
-}
-
 std::string_view jurisdiction_at( point_abs_ms position )
 {
     const auto &index = jurisdictions();
@@ -460,12 +453,6 @@ scoped_regional_loot::scoped_regional_loot( const ccb::sim::WorldRuntime *const 
             current_loot_table = &found->second;
         }
     }
-}
-
-// WAVE2-CROSS-SHARD: pending src/domains/creatures/mon_pets_items.cpp:366, mon_turns_death.cpp:465 (Shard D), tests/
-scoped_regional_loot::scoped_regional_loot( point_abs_ms position ) :
-    scoped_regional_loot( g != nullptr ? &g->runtime() : nullptr, position )
-{
 }
 
 scoped_regional_loot::~scoped_regional_loot()
@@ -517,24 +504,12 @@ mtype_id regional_monster( const ccb::sim::WorldRuntime *const world, const mtyp
            variant : type;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-mtype_id regional_monster( const mtype_id &type, point_abs_ms position )
-{
-    return regional_monster( g != nullptr ? &g->runtime() : nullptr, type, position );
-}
-
 bool offer_starting_city( const ccb::sim::WorldRuntime *world )
 {
     const WORLD *cur = world != nullptr ? world->current_world() : nullptr;
     const cata_mp::world_session *mp_session = world != nullptr ? world->multiplayer_session() : nullptr;
     return ( mp_session == nullptr || !cata_mp::is_client_mode( *mp_session ) ) && cur != nullptr &&
            cur->world_saves.empty() && available();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool offer_starting_city()
-{
-    return offer_starting_city( g != nullptr ? &g->runtime() : nullptr );
 }
 
 const std::vector<place> &cities()

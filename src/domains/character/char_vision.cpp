@@ -571,8 +571,14 @@ float ccb::domains::character::active_light( const Character &char_self )
     float lumination = 0.0f;
 
     int maxlum = 0;
-    ccb::domains::character::cache_visit_items_with( char_self,  "is_emissive", &item::is_emissive, [&maxlum]( const item_location & it ) {
-        const int lumit = ccb::domains::items::getlight_emit( *(it) );
+    const map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                            ? &char_self.world()->current_map()
+                            : nullptr;
+    ccb::domains::character::cache_visit_items_with( char_self,  "is_emissive", &item::is_emissive,
+    [&maxlum, here]( const item_location & it ) {
+        const int lumit = here != nullptr
+                          ? ccb::domains::items::getlight_emit( *it, *here )
+                          : ccb::domains::items::getlight_emit( *it );
         if( maxlum < lumit ) {
             maxlum = lumit;
         }

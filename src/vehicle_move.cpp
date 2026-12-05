@@ -531,11 +531,11 @@ void ccb::domains::vehicles::power_grid::smart_controller_handle_turn( vehicle &
         if( !ctx.discharge_forbidden_soft && ctx.is_stationary && veh_self.engine_on && !veh_self.autopilot_on &&
             !vehicle_operator( veh_self, here ) && !veh_self.tags.count( "IN_CONTROL_OVERRIDE" ) ) {
             veh_self.stop_engines( here );
-            sfx::do_vehicle_engine_sfx();
+            sfx::do_vehicle_engine_sfx( here.world() != nullptr ? here.world() : veh_self.world() );
             // temporary solution
         } else if( ctx.discharge_forbidden_hard && !veh_self.engine_on && cur_battery_level > 0 ) {
             veh_self.engine_on = true;
-            sfx::do_vehicle_engine_sfx();
+            sfx::do_vehicle_engine_sfx( here.world() != nullptr ? here.world() : veh_self.world() );
         }
     }
 
@@ -1357,7 +1357,8 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
             if( vpi.has_flag( "SHARP" ) ) {
                 critter->bleed( here );
             } else {
-                sounds::sound( pos, 20, sounds::sound_t::combat, snd, false, "smash_success", "hit_vehicle" );
+                sounds::sound( here.world() != nullptr ? here.world() : veh.world(), pos, 20,
+                               sounds::sound_t::combat, snd, false, "smash_success", "hit_vehicle" );
             }
         }
     } else {
@@ -1374,7 +1375,8 @@ void apply_part_collision_aftermath( vehicle &veh, map &here, const tripoint_bub
             }
         }
 
-        sounds::sound( pos, smashed ? 80 : 50, sounds::sound_t::combat, snd, false, "smash_success",
+        sounds::sound( here.world() != nullptr ? here.world() : veh.world(), pos,
+                       smashed ? 80 : 50, sounds::sound_t::combat, snd, false, "smash_success",
                        "hit_vehicle" );
     }
 
@@ -1691,8 +1693,8 @@ void ccb::domains::vehicles::collision::handle_trap( vehicle &veh_self,  map *he
 
     if( veh_data.chance >= ccb::sim::random::range( player_character.world(),  1, 100 ) ) {
         if( veh_data.sound_volume > 0 ) {
-            sounds::sound( p, veh_data.sound_volume, sounds::sound_t::combat, veh_data.sound, false,
-                           veh_data.sound_type, veh_data.sound_variant );
+            sounds::sound( wr, p, veh_data.sound_volume, sounds::sound_t::combat, veh_data.sound,
+                           false, veh_data.sound_type, veh_data.sound_variant );
         }
         if( veh_data.do_explosion ) {
             explosion_handler::explosion( driver, here, p, veh_data.damage, 0.5f, false, veh_data.shrapnel );
@@ -2877,6 +2879,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
         }
 
         if( throw_from_seat ) {
+            ccb::sim::WorldRuntime *wr = here.world() != nullptr ? here.world() : map_self.world();
             if( psg ) {
                 psg->add_msg_player_or_npc( m_bad,
                                             _( "You are hurled from the %s's seat by "
@@ -2885,12 +2888,11 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
                                                "the power of the impact!" ), veh.name );
                 ccb::domains::maps::unboard_vehicle( map_self,  vpart_reference( veh, ps ), psg );
             } else {
-                add_msg_if_player_sees( part_pos, m_bad,
+                add_msg_if_player_sees( wr, part_pos, m_bad,
                                         _( "The %s is hurled from %s's by the power of the impact!" ),
                                         rider->disp_name(), veh.name );
             }
             ///\EFFECT_STR reduces distance thrown from seat in a vehicle impact
-            ccb::sim::WorldRuntime *wr = here.world() != nullptr ? here.world() : map_self.world();
             if( wr != nullptr ) {
                 ccb::domains::game::fling_creature( *wr, rider,
                         direction + rng_float( wr, -30_degrees, 30_degrees ),

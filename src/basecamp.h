@@ -443,8 +443,6 @@ class basecamp
 {
     public:
         basecamp();
-        // WAVE2-CROSS-SHARD
-        basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos );
         basecamp( const std::string &name_, const tripoint_abs_omt &omt_pos_,
                   ccb::sim::WorldRuntime *world );
         /** Stable identity used by the Lua Platform, persisted with a camp. */

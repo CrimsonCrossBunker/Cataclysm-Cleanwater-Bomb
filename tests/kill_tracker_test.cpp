@@ -8,6 +8,7 @@
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "event.h"
+#include "event_bus.h"
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "json.h"
@@ -22,6 +23,7 @@
 #include "npc.h"
 #include "player_helpers.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
 
@@ -55,6 +57,7 @@ TEST_CASE( "kill_credit_separates_remote_players_from_native_followers", "[missi
     const int remote_xp = remote.identity().kill_xp;
     const int follower_xp = follower.identity().kill_xp;
     kill_tracker collector;
+    g->runtime().events()->subscribe( &collector );
     for( Character *killer : std::array<Character *, 3> { &host, &remote, &follower } ) {
         collector.notify( cata::event::make<event_type::character_kills_monster>(
                               killer->getID(), mon_zombie, 17 ) );
@@ -114,6 +117,7 @@ TEST_CASE( "kill_mission_thresholds_and_progress_use_the_assigned_character",
     host_task->assign( host );
     remote_task->assign( remote );
     kill_tracker collector;
+    g->runtime().events()->subscribe( &collector );
     for( int i = 0; i < 2; ++i ) {
         collector.notify( cata::event::make<event_type::character_kills_monster>(
                               remote.getID(), mon_zombie, 0 ) );

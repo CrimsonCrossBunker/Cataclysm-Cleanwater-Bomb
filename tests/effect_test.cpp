@@ -659,7 +659,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
                 const effect &bleed = test_monster.get_effect( effect_bleed );
                 CHECK( test_monster.get_hp() < test_monster.get_hp_max() );
                 CHECK( !bleed.is_null() );
-                const Creature *bleed_source = bleed.get_source().resolve_creature();
+                const Creature *bleed_source = bleed.get_source().resolve_creature( &g->runtime() );
                 CHECK( bleed_source == player.as_character() );
             }
         }
@@ -673,7 +673,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
                 const effect &bleed = test_npc.get_effect( effect_bleed, body_part_torso );
                 CHECK( test_npc.get_hp() < test_npc.get_hp_max() );
                 CHECK( !bleed.is_null() );
-                const Creature *bleed_source = bleed.get_source().resolve_creature();
+                const Creature *bleed_source = bleed.get_source().resolve_creature( &g->runtime() );
                 CHECK( bleed_source == player.as_character() );
             }
         }
@@ -691,7 +691,7 @@ TEST_CASE( "bleed_effect_attribution", "[effect][bleed][monster]" )
                 const effect &bleed = npc_dst.get_effect( effect_bleed, body_part_torso );
                 CHECK( npc_dst.get_hp() < npc_dst.get_hp_max() );
                 CHECK( !bleed.is_null() );
-                const Creature *bleed_source = bleed.get_source().resolve_creature();
+                const Creature *bleed_source = bleed.get_source().resolve_creature( &g->runtime() );
                 CHECK( bleed_source == npc_src.as_character() );
             }
         }

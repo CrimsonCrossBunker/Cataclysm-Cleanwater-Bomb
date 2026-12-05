@@ -25,7 +25,6 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
-#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -333,6 +332,17 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
+std::optional<bool> client_activate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio,
+        const bionic_activation_choices *choices )
+{
+    return client_bionic_action( rt, bio, bionic_action::activate, choices );
+}
+
+std::optional<bool> client_deactivate_bionic( ccb::sim::WorldRuntime &rt, const bionic &bio )
+{
+    return client_bionic_action( rt, bio, bionic_action::deactivate, nullptr );
+}
+
 bool client_start_read( ccb::sim::WorldRuntime &rt, const item_location &book,
                         const item_location &ereader, bool continuous, int learner_id )
 {
@@ -355,13 +365,6 @@ bool client_start_read( ccb::sim::WorldRuntime &rt, const item_location &book,
         } );
     }
     return true;
-}
-
-// WAVE2-CROSS-SHARD
-bool client_start_read( const item_location &book, const item_location &ereader,
-                        bool continuous, int learner_id )
-{
-    return g != nullptr && client_start_read( g->runtime(), book, ereader, continuous, learner_id );
 }
 
 void client_start_reload( ccb::sim::WorldRuntime &rt, const item_location &selected,
@@ -412,14 +415,6 @@ void client_start_insert( ccb::sim::WorldRuntime &rt, const insert_selection &se
     } );
 }
 
-// WAVE2-CROSS-SHARD
-void client_start_insert( const insert_selection &selection )
-{
-    if( g != nullptr ) {
-        client_start_insert( g->runtime(), selection );
-    }
-}
-
 void client_start_consume( ccb::sim::WorldRuntime &rt, const item_location &source,
                            bool allow_consequences, bool allow_theft, bool reprompt )
 {
@@ -432,15 +427,6 @@ void client_start_consume( ccb::sim::WorldRuntime &rt, const item_location &sour
         out.member( "allow_consequences", allow_consequences );
         out.member( "allow_theft", allow_theft );
     } );
-}
-
-// WAVE2-CROSS-SHARD
-void client_start_consume( const item_location &source, bool allow_consequences, bool allow_theft,
-                           bool reprompt )
-{
-    if( g != nullptr ) {
-        client_start_consume( g->runtime(), source, allow_consequences, allow_theft, reprompt );
-    }
 }
 
 void client_start_consume_ground( ccb::sim::WorldRuntime &rt, const ground_food_target &target,
@@ -459,14 +445,6 @@ void client_start_consume_ground( ccb::sim::WorldRuntime &rt, const ground_food_
     } );
 }
 
-// WAVE2-CROSS-SHARD
-void client_start_consume_ground( const ground_food_target &target, bool allow_consequences )
-{
-    if( g != nullptr ) {
-        client_start_consume_ground( g->runtime(), target, allow_consequences );
-    }
-}
-
 bool client_query_spellbook( ccb::sim::WorldRuntime &rt, bool recast )
 {
     if( !is_client_mode( *rt.multiplayer_session() ) ) {
@@ -481,12 +459,6 @@ bool client_query_spellbook( ccb::sim::WorldRuntime &rt, bool recast )
         } );
     }
     return true;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_query_spellbook( bool recast )
-{
-    return g != nullptr && client_query_spellbook( g->runtime(), recast );
 }
 
 std::optional<bool> client_cast_spell( ccb::sim::WorldRuntime &rt, const spell_id &id,
@@ -512,13 +484,6 @@ bool client_activate_item( ccb::sim::WorldRuntime &rt, const item_location &sour
                            const item_activation_choices *choices )
 {
     return client_activate_item_impl( rt, source, method, target, "item_use", choices );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_activate_item( const item_location &source, std::string &method,
-                           std::optional<tripoint_abs_ms> target, const item_activation_choices *choices )
-{
-    return g != nullptr && client_activate_item( g->runtime(), source, method, target, choices );
 }
 
 bool client_examine_pry( ccb::sim::WorldRuntime &rt, const item_location &tool,
@@ -557,12 +522,6 @@ bool client_auto_mine( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &target
     return true;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-bool client_auto_mine( const tripoint_abs_ms &target )
-{
-    return g != nullptr && client_auto_mine( g->runtime(), target );
-}
-
 void client_start_firstaid( ccb::sim::WorldRuntime &rt, const item_location &source,
                             Character &patient, const bodypart_str_id &part, bool allow_theft,
                             bool reprompt )
@@ -581,15 +540,6 @@ void client_start_firstaid( ccb::sim::WorldRuntime &rt, const item_location &sou
         out.member( "bodypart", part.str() );
         out.member( "allow_theft", allow_theft );
     } );
-}
-
-// WAVE2-CROSS-SHARD
-void client_start_firstaid( const item_location &source, Character &patient,
-                            const bodypart_str_id &part, bool allow_theft, bool reprompt )
-{
-    if( g != nullptr ) {
-        client_start_firstaid( g->runtime(), source, patient, part, allow_theft, reprompt );
-    }
 }
 } // namespace cata_mp
 

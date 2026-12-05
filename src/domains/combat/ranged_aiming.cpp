@@ -96,7 +96,6 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 
@@ -283,11 +282,6 @@ Target_attributes::Target_attributes( const ccb::sim::WorldRuntime *const world,
     visible = shooter != nullptr ? shooter->sees( here, target ) : false;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp
-Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target )
-    : Target_attributes( g != nullptr ? &g->runtime() : nullptr, src, target )
-{
-}
 Target_attributes::Target_attributes( int rng, double target_size, float light_target,
                                       bool can_see )
 {

@@ -271,4 +271,7 @@ Tripoint rng_map_point( int border, int z )
     return ::rng_map_point<Tripoint>( legacy_rng_world(), border, z );
 }
 
+class game;
+extern std::unique_ptr<game> g;
+
 #endif // CATA_SRC_LEGACY_FRONTENDS_LEGACY_WORLD_GLOBALS_H

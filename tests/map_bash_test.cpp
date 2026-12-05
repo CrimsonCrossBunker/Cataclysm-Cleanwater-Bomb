@@ -11,6 +11,7 @@
 #include "coordinates.h"
 #include "creature_tracker.h"
 #include "field.h"
+#include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
@@ -464,7 +465,7 @@ TEST_CASE( "shooting_at_terrain", "[rng][map][bash][ranged]" )
     clear_map_without_vision();
 
     // Make a shooter
-    standard_npc shooter( "Shooter", { 30, 30, 0 } );
+    standard_npc shooter( &g->runtime(), "Shooter", { 30, 30, 0 } );
     shooter.set_body();
     shooter.inventory_state().worn.wear_item( shooter, item( itype_backpack ), false, false );
     SECTION( "birdshot vs brick wall near" ) {

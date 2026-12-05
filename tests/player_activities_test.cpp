@@ -2118,7 +2118,7 @@ static void cleanup( avatar &dummy )
     dummy.inventory_state().inv->clear();
     clear_map_without_vision();
 
-    REQUIRE( dummy.mind().activity.get_distractions().empty() );
+    REQUIRE( dummy.mind().activity.get_distractions( dummy ).empty() );
     REQUIRE( !dummy.mind().activity.is_distraction_ignored( distraction_type::hostile_spotted_near ) );
     REQUIRE( !dummy.mind().activity.is_distraction_ignored( distraction_type::dangerous_field ) );
 }
@@ -2170,7 +2170,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
             spawn_test_monster( mon_zombie.str(), zombie_pos_near );
             update_cache( m );
 
-            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.size() == 1 );
             CHECK( dists.find( distraction_type::hostile_spotted_near ) != dists.end() );
@@ -2184,7 +2184,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             REQUIRE( dummy.sees( m, zombie ) );
 
-            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.empty() );
 
@@ -2193,7 +2193,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
                 int turns = 0;
                 do {
                     move_monster_turn( zombie );
-                    dists = dummy.mind().activity.get_distractions();
+                    dists = dummy.mind().activity.get_distractions( dummy );
                     turns++;
                 } while( turns < 10 && dists.empty() );
 
@@ -2211,7 +2211,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             REQUIRE( !dummy.sees( m, zombie ) );
 
-            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.empty() );
 
@@ -2220,7 +2220,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
                 int turns = 0;
                 do {
                     move_monster_turn( zombie );
-                    dists = dummy.mind().activity.get_distractions();
+                    dists = dummy.mind().activity.get_distractions( dummy );
                     turns++;
                 } while( turns < 5 && dists.empty() );
 
@@ -2234,7 +2234,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             m.add_field( dummy.pos_bub(), field_fd_smoke );
 
-            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.size() == 1 );
             CHECK( dists.find( distraction_type::dangerous_field ) != dists.end() );
@@ -2245,7 +2245,7 @@ TEST_CASE( "activity_interruption_by_distractions", "[activity][interruption]" )
 
             spawn_test_monster( mon_zombie.str(), zombie_pos_near );
             m.add_field( dummy.pos_bub(), field_fd_smoke );
-            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions();
+            std::map<distraction_type, std::string> dists = dummy.mind().activity.get_distractions( dummy );
 
             CHECK( dists.size() == 2 );
             CHECK( dists.find( distraction_type::hostile_spotted_near ) != dists.end() );

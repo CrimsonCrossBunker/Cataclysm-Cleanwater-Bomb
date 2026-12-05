@@ -146,7 +146,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
                     ccb::sim::messages::push( char_self.world(),  m_info, _( "%s assists with crafting…" ),
                                               helper->get_name() );
                 } else {
-                    add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%s assists with crafting…" ), helper->get_name() );
+                    add_msg_if_player_sees( char_self.world(), char_self.pos_bub(), m_info,
+                                            _( "%s assists with crafting…" ), helper->get_name() );
                 }
             }
             if( batch_size == 1 && ccb::sim::random::chance( char_self.world(),  300 ) ) {
@@ -154,7 +155,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
                     ccb::sim::messages::push( char_self.world(),  m_info, _( "%s could assist you with a batch…" ),
                                               helper->get_name() );
                 } else {
-                    add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s could assist %2s with a batch…" ),
+                    add_msg_if_player_sees( char_self.world(), char_self.pos_bub(), m_info,
+                                            _( "%1s could assist %2s with a batch…" ),
                                             helper->get_name(), char_self.get_name() );
                 }
             }
@@ -167,7 +169,8 @@ bool ccb::domains::character::craft_skill_gain( Character &char_self,  const ite
                     ccb::sim::messages::push( char_self.world(),  m_info, _( "%s watches you craft…" ),
                                               helper->get_name() );
                 } else {
-                    add_msg_if_player_sees( char_self.pos_bub(), m_info, _( "%1s watches %2s crafts…" ), helper->get_name(),
+                    add_msg_if_player_sees( char_self.world(), char_self.pos_bub(), m_info,
+                                            _( "%1s watches %2s crafts…" ), helper->get_name(),
                                             char_self.get_name() );
                 }
             }

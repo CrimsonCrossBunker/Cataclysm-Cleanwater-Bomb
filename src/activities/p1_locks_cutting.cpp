@@ -94,8 +94,8 @@ static void tool_out_of_charges( Character &who, const std::string &tool_name )
         who.world()->controls()->controlled( who ) : who.has_native_player_control() ) {
         who.add_msg_if_player( m_bad, _( "Your %1$s ran out of charges." ), tool_name );
     } else { // who.is_npc()
-        add_msg_if_player_sees( who.pos_bub(), _( "%1$s %2$s ran out of charges." ), who.disp_name( false,
-                true ), tool_name );
+        add_msg_if_player_sees( who.world(), who.pos_bub(), _( "%1$s %2$s ran out of charges." ),
+                                who.disp_name( false, true ), tool_name );
     }
     who.cancel_activity();
 }

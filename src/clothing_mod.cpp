@@ -103,10 +103,13 @@ void clothing_mod::load( const JsonObject &jo, std::string_view )
     }
 }
 
-float clothing_mod::get_mod_val( const clothing_mod_type &type, const item &it ) const
+float clothing_mod::get_mod_val( const clothing_mod_type &type, const item &it,
+                                 const Character *const viewer ) const
 {
     const int thickness = ccb::domains::items::get_thickness( it );
-    const int coverage = ccb::domains::items::get_avg_coverage( it );
+    const int coverage = viewer != nullptr
+                         ? ccb::domains::items::get_avg_coverage( it, *viewer )
+                         : ccb::domains::items::get_avg_coverage( it, it.runtime_state().world );
     float result = 0.0f;
     for( const mod_value &mv : mod_values ) {
         if( mv.type == type ) {

@@ -9,6 +9,7 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodypart.h"

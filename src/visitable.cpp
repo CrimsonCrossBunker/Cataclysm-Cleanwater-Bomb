@@ -22,7 +22,6 @@
 #include "craft_reservation.h"
 #include "debug.h"
 #include "flag.h"
-#include "game.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_contents.h"
@@ -1295,9 +1294,6 @@ static int charges_of_internal( const T &self, const M &main, const ccb::sim::Wo
     std::vector<tool_stock_entry> entries;
     int raw_ups_charges = 0;
     scan_tool_charges( self, wr, id, filter, in_tools, entries, raw_ups_charges );
-    if( wr == nullptr && !entries.empty() && g != nullptr ) {
-        wr = &g->runtime(); // WAVE2-CROSS-SHARD
-    }
     return apply_external_pools( main, wr, entries, limit, visitor, raw_ups_charges );
 }
 
@@ -1407,9 +1403,6 @@ int inventory::charges_of( const itype_id &what, int limit,
     const ccb::sim::WorldRuntime *wr = world();
     for( const item *it : iter->second ) {
         scan_tool_charges( *it, wr, what, filter, in_tools, entries, raw_ups_charges );
-    }
-    if( wr == nullptr && !entries.empty() && g != nullptr ) {
-        wr = &g->runtime(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
     }
     return apply_external_pools( *this, wr, entries, limit, visitor, raw_ups_charges );
 }

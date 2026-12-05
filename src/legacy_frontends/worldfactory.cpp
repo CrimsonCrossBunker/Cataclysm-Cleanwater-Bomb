@@ -1275,8 +1275,8 @@ std::map<int, inclusive_rectangle<point>> worldfactory_ui::draw_mod_list(
 
         for( size_t i = 0; i < mods.size(); ++i ) {
             std::string category_name = _( "MISSING MODS" );
-            if( mods[i].is_valid() ) {
-                category_name = mods[i]->obsolete ? _( "OBSOLETE MODS" ) : mods[i]->category.second.translated();
+            if( const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mods[i] ) ) {
+                category_name = mod_info->obsolete ? _( "OBSOLETE MODS" ) : mod_info->category.second.translated();
             }
             if( sLastCategoryName != category_name ) {
                 sLastCategoryName = category_name;
@@ -1329,10 +1329,9 @@ std::map<int, inclusive_rectangle<point>> worldfactory_ui::draw_mod_list(
                     const mod_id &mod_entry_id = *iter;
                     std::string mod_entry_name;
                     nc_color mod_entry_color = c_white;
-                    if( mod_entry_id.is_valid() ) {
-                        const MOD_INFORMATION &mod = *mod_entry_id;
-                        mod_entry_name = mod.name();
-                        if( mod.obsolete ) {
+                    if( const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod_entry_id ) ) {
+                        mod_entry_name = mod_info->name();
+                        if( mod_info->obsolete ) {
                             mod_entry_color = c_dark_gray;
                         }
                     } else {
@@ -1344,8 +1343,9 @@ std::map<int, inclusive_rectangle<point>> worldfactory_ui::draw_mod_list(
                     std::optional<mod_id> conflict = make_mod_ui( wf ).find_mod_conflict( mod_entry_id,
                         potential_conflicts );
                     if( conflict ) {
+                        const MOD_INFORMATION *const conflict_info = wf.get_mod_manager().find_mod( *conflict );
                         mod_entry_name += string_format( _( " --- conflicts with %s" ),
-                                                         ( *conflict )->name() );
+                                                         conflict_info ? conflict_info->name() : conflict->c_str() );
                         mod_entry_color = c_pink;
                     }
                     trim_and_print( w, point( 4, iNum - start ), wwidth, mod_entry_color, mod_entry_name );
@@ -1419,15 +1419,19 @@ void worldfactory_ui::show_active_world_mods( worldfactory &wf,
             snapshot.selected_active = selected;
             for( const mod_id &mod : world_mods ) {
                 adaptive_mod_entry_snapshot entry;
-                entry.name = mod.is_valid() ? mod->name() : mod.c_str();
-                entry.category = mod.is_valid() ? mod->category.second.translated() :
+                const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+                entry.name = mod_info ? mod_info->name() : mod.c_str();
+                entry.category = mod_info ? mod_info->category.second.translated() :
                                  _( "Missing mod" );
-                entry.warning = !mod.is_valid();
+                entry.warning = mod_info == nullptr;
                 snapshot.active.push_back( std::move( entry ) );
             }
-            if( selected >= 0 && world_mods[selected].is_valid() ) {
-                snapshot.description = remove_color_tags(
-                                           make_mod_ui( wf ).get_information( &world_mods[selected].obj() ) );
+            if( selected >= 0 ) {
+                if( const MOD_INFORMATION *const selected_info =
+                        wf.get_mod_manager().find_mod( world_mods[selected] ) ) {
+                    snapshot.description = remove_color_tags(
+                                               make_mod_ui( wf ).get_information( selected_info ) );
+                }
             }
             viewer.set_snapshot( std::move( snapshot ) );
             ui_manager::redraw();
@@ -1542,7 +1546,11 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
         }
         const std::map<std::string, std::string> &category_tabs = get_mod_list_cat_tab();
         for( const mod_id &mod : wf.mman->get_usable_mods() ) {
-            const int category_index = mod->category.first;
+            const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+            if( mod_info == nullptr ) {
+                continue;
+            }
+            const int category_index = mod_info->category.first;
             if( category_index < 0 ||
                 static_cast<size_t>( category_index ) >= get_mod_list_categories().size() ) {
                 continue;
@@ -1579,7 +1587,8 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             selected_category = clamp( selected_category, 0,
                                        static_cast<int>( adaptive_tabs.size() ) - 1 );
             for( const mod_id &mod : adaptive_tabs[selected_category].mods ) {
-                if( filter.empty() || lcmatch( mod->name(), filter ) ) {
+                const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+                if( filter.empty() || ( mod_info != nullptr && lcmatch( mod_info->name(), filter ) ) ) {
                     result.push_back( mod );
                 }
             }
@@ -1621,8 +1630,9 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             }
             for( const mod_id &mod : visible_mods ) {
                 adaptive_mod_entry_snapshot entry;
-                entry.name = mod->name();
-                entry.category = mod->category.second.translated();
+                const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+                entry.name = mod_info ? mod_info->name() : mod.c_str();
+                entry.category = mod_info ? mod_info->category.second.translated() : _( "Missing mod" );
                 entry.active = std::find( active_mod_order.begin(), active_mod_order.end(), mod ) !=
                                active_mod_order.end();
                 entry.warning = make_mod_ui( wf ).find_mod_conflict( mod, active_mod_order ).has_value();
@@ -1631,9 +1641,10 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             for( size_t index = 0; index < active_mod_order.size(); ++index ) {
                 const mod_id &mod = active_mod_order[index];
                 adaptive_mod_entry_snapshot entry;
-                entry.name = mod.is_valid() ? mod->name() : mod.c_str();
-                entry.category = mod.is_valid() ? mod->category.second.translated() : _( "Missing mod" );
-                entry.warning = !mod.is_valid();
+                const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+                entry.name = mod_info ? mod_info->name() : mod.c_str();
+                entry.category = mod_info ? mod_info->category.second.translated() : _( "Missing mod" );
+                entry.warning = mod_info == nullptr;
                 entry.can_move_up = make_mod_ui( wf ).can_shift_up( index, active_mod_order );
                 entry.can_move_down = make_mod_ui( wf ).can_shift_down( index, active_mod_order );
                 snapshot.active.push_back( std::move( entry ) );
@@ -1641,11 +1652,9 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             const MOD_INFORMATION *selected_mod = nullptr;
             if( active_pane && selected_active >= 0 ) {
                 const mod_id &mod = active_mod_order[selected_active];
-                if( mod.is_valid() ) {
-                    selected_mod = &mod.obj();
-                }
+                selected_mod = wf.get_mod_manager().find_mod( mod );
             } else if( selected_available >= 0 ) {
-                selected_mod = &visible_mods[selected_available].obj();
+                selected_mod = wf.get_mod_manager().find_mod( visible_mods[selected_available] );
             }
             if( selected_mod ) {
                 snapshot.description = remove_color_tags( make_mod_ui( wf ).get_information( selected_mod ) );
@@ -1681,9 +1690,12 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
                         const std::optional<mod_id> conflict =
                             make_mod_ui( wf ).find_mod_conflict( selected, active_mod_order );
                         if( conflict ) {
+                            const MOD_INFORMATION *const sel_info = wf.get_mod_manager().find_mod( selected );
+                            const MOD_INFORMATION *const con_info = wf.get_mod_manager().find_mod( *conflict );
                             show_message( _( "Mod conflict" ),
                                           string_format( _( "Unable to add %s. It conflicts with %s." ),
-                                                         selected->name(), ( *conflict )->name() ) );
+                                                         sel_info ? sel_info->name() : selected.c_str(),
+                                                         con_info ? con_info->name() : conflict->c_str() ) );
                             break;
                         }
                         const size_t previous_size = active_mod_order.size();
@@ -1854,7 +1866,11 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
 
     const std::map<std::string, std::string> &cat_tab_map = get_mod_list_cat_tab();
     for( const mod_id &mod : wf.mman->get_usable_mods() ) {
-        int cat_idx = mod->category.first;
+        const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+        if( mod_info == nullptr ) {
+            continue;
+        }
+        int cat_idx = mod_info->category.first;
         const std::string &cat_id = get_mod_list_categories()[cat_idx].first;
 
         std::string dest_tab = "tab_default";
@@ -1880,12 +1896,12 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
         } else if( active_header == 0 )
         {
             if( !current_tab_mods.empty() ) {
-                return &current_tab_mods[cursel[0]].obj();
+                return wf.get_mod_manager().find_mod( current_tab_mods[cursel[0]] );
             }
             return nullptr;
         } else if( !active_mod_order.empty() )
         {
-            return &active_mod_order[cursel[1]].obj();
+            return wf.get_mod_manager().find_mod( active_mod_order[cursel[1]] );
         }
         return nullptr;
     };
@@ -1905,8 +1921,8 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
             } else {
                 tab.mods.clear();
                 for( const mod_id &mod : tab.mods_unfiltered ) {
-                    std::string name = ( *mod ).name();
-                    if( lcmatch( name, filter_str ) ) {
+                    const MOD_INFORMATION *const mod_info = wf.get_mod_manager().find_mod( mod );
+                    if( mod_info != nullptr && lcmatch( mod_info->name(), filter_str ) ) {
                         tab.mods.push_back( mod );
                     }
                 }
@@ -1917,7 +1933,7 @@ int worldfactory_ui::show_worldgen_tab_modselection( worldfactory &wf,
         // Try to restore cursor position
         const std::vector<mod_id> &curr_tab = all_tabs[iCurrentTab].mods;
         for( size_t i = 0; i < curr_tab.size(); i++ ) {
-            if( &*curr_tab[i] == selected_mod ) {
+            if( wf.get_mod_manager().find_mod( curr_tab[i] ) == selected_mod ) {
                 cursel[0] = i;
                 break;
             }

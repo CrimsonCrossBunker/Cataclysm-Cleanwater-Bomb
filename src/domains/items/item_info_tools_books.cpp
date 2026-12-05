@@ -85,7 +85,8 @@ void append_book_included_recipes_info( const islot_book &book, avatar &player_c
 }
 
 void append_tool_power_and_eport_info( const item &item_self, std::vector<iteminfo> &info,
-                                       const iteminfo_query *parts )
+                                       const iteminfo_query *parts,
+                                       const ccb::sim::WorldRuntime *const world )
 {
     // UPS, rechargeable power cells, and bionic power
     if( item_self.has_flag( flag_USE_UPS ) && parts->test( iteminfo_parts::DESCRIPTION_RECHARGE_UPSMODDED ) ) {
@@ -116,7 +117,7 @@ void append_tool_power_and_eport_info( const item &item_self, std::vector<itemin
             // Candle items that use ammo instead of charges
             // The capacity should never be zero but clang complains about it
             percent_left = 100 * item_self.ammo_remaining() / std::max( ccb::domains::items::ammo_capacity( item_self,
-                           ccb::domains::items::ammo_data( item_self )->ammo->type ), 1 );
+                           ccb::domains::items::ammo_data( item_self )->ammo->type, false, world ), 1 );
         } else if( item_self.type->maximum_charges() > 0 ) {
             // Candle items that use charges instead of ammo
             percent_left = 100 * item_self.ammo_remaining() / item_self.type->maximum_charges();
@@ -536,7 +537,7 @@ void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminf
         }
     }
 
-    append_tool_power_and_eport_info( item_self, info, parts );
+    append_tool_power_and_eport_info( item_self, info, parts, world );
     append_tool_saved_recipes_info( item_self, player_character, info, parts );
     append_tool_ebook_recipes_info( item_self, player_character, info, parts );
 }

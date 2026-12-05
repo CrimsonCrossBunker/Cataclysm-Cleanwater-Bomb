@@ -6,7 +6,6 @@
 #include <unordered_map>
 
 #include "creature.h"
-#include "game.h"
 #include "npc.h"
 #include "safe_reference.h"
 #include "sim/world/world_runtime.h"
@@ -148,17 +147,10 @@ void npc_lifetime_registry::reset()
     impl_->lookups_until_prune = 64;
 }
 
-npc_lifetime_registry *current_npc_lifetimes()
-{
-    // WAVE2-CROSS-SHARD: pending handle_identity.cpp, lua_platform_handle.cpp, activate/retire_npc_lifetime
-    return g ? &g->npc_lifetimes() : nullptr;
-}
-
 void activate_npc_lifetime( npc &value )
 {
     npc_lifetime_registry *const owner =
-        ( value.world() != nullptr && value.world()->npc_lifetimes() != nullptr ) ?
-        value.world()->npc_lifetimes() : current_npc_lifetimes();
+        value.world() != nullptr ? value.world()->npc_lifetimes() : nullptr;
     if( owner != nullptr ) {
         owner->activate( value );
     }
@@ -167,8 +159,7 @@ void activate_npc_lifetime( npc &value )
 void retire_npc_lifetime( npc &value )
 {
     npc_lifetime_registry *const owner =
-        ( value.world() != nullptr && value.world()->npc_lifetimes() != nullptr ) ?
-        value.world()->npc_lifetimes() : current_npc_lifetimes();
+        value.world() != nullptr ? value.world()->npc_lifetimes() : nullptr;
     if( owner != nullptr ) {
         owner->retire( value );
     }

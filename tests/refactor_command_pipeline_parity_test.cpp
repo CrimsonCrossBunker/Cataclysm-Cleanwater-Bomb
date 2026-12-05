@@ -146,7 +146,7 @@ TEST_CASE( "unified_command_dispatcher_parity_across_local_and_mcp",
     reset_parity_arena( you, here );
     ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
     session.reset();
-    session.sync();
+    session.sync( &rt );
     const ccb::protocol::actor_handle handle{ you.getID().get_value() };
 
     auto run_mcp = [&]( std::uint64_t seq, ccb::protocol::play_command_payload payload ) {

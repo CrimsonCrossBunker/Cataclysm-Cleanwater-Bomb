@@ -372,7 +372,7 @@ void install_environment_spatial( sol::table &environment,
         map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.marlossify" );
-        fungal_effects().marlossify( here.get_bub( absolute ) );
+        fungal_effects().marlossify( here, here.get_bub( absolute ) );
     } );
     environment.set_function( "line_of_sight",
                               [weak, require_read](

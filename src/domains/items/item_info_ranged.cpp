@@ -285,7 +285,8 @@ void append_gun_handling_info( const item *mod, const item *loaded_mod, const it
 }
 
 void append_gun_magazine_capacity_info( const item &item_self, const item *mod,
-                                        std::vector<iteminfo> &info, const iteminfo_query *parts )
+                                        std::vector<iteminfo> &info, const iteminfo_query *parts,
+                                        const ccb::sim::WorldRuntime *const world )
 {
     if( ccb::domains::items::magazine_integral( *( mod ) ) ||
         !ccb::domains::items::magazines_current( *( mod ) ).empty() ) {
@@ -320,10 +321,10 @@ void append_gun_magazine_capacity_info( const item &item_self, const item *mod,
                 }
                 const std::string fmt = string_format( n_gettext( "<num> round of %s",
                                                        "<num> rounds of %s",
-                                                       ccb::domains::items::ammo_capacity( *( mod ), at ) ),
+                                                       ccb::domains::items::ammo_capacity( *mod, at, false, world ) ),
                                                        at->name() );
                 info.emplace_back( "GUN", label, fmt, iteminfo::no_flags,
-                                   ccb::domains::items::ammo_capacity( *( mod ), at ) );
+                                   ccb::domains::items::ammo_capacity( *mod, at, false, world ) );
                 std::string ammo_details = ccb::domains::items::print_ammo( item_self, at );
                 if( !ammo_details.empty() && !ccb::domains::items::magazine_integral( item_self ) ) {
                     info.emplace_back( "GUN", _( "Variants: " ), ammo_details, iteminfo::no_flags );
@@ -656,7 +657,7 @@ void ccb::domains::items::gun_info( const item &item_self, const item *mod, std:
     avatar &player_character = world->u();
     append_gun_damage_and_range_info( mod, loaded_mod, gun, curammo, player_character, info, parts );
     append_gun_handling_info( mod, loaded_mod, tmp, skill, player_character, info, parts, world );
-    append_gun_magazine_capacity_info( item_self, mod, info, parts );
+    append_gun_magazine_capacity_info( item_self, mod, info, parts, world );
     append_gun_ammo_usage_info( mod, info, parts );
     append_gun_modes_and_mods_info( item_self, mod, loaded_mod, gun, player_character, info, parts, world );
 }

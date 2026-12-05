@@ -563,7 +563,7 @@ talk_effect_fun_t::func f_marlossify( bool is_npc,
         const tripoint_bub_ms target = target_var.has_value() ?
                                        here.get_bub( read_var_value( *target_var, d ).tripoint() ) :
                                        d.actor( is_npc )->pos_bub( here );
-        fungal_effects().marlossify( target );
+        fungal_effects().marlossify( here, target );
     };
 }
 

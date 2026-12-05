@@ -1281,7 +1281,7 @@ TEST_CASE( "npc_ground_gun_readiness_uses_real_carried_ammunition_without_consum
     item_location carried = guy.i_add( magazine );
     REQUIRE( carried );
     get_map().add_item_or_charges( guy.pos_bub(), item( itype_id( "glock_19" ) ) );
-    item_location gun( map_cursor( guy.pos_bub() ), &*get_map().i_at( guy.pos_bub() ).begin() );
+    item_location gun( map_cursor( get_map(), guy.pos_bub() ), &*get_map().i_at( guy.pos_bub() ).begin() );
     bool allowed = true;
     SECTION( "compatible loaded magazine enables the unloaded ground gun" ) {}
     SECTION( "reserved ammunition is not borrowed by planning" ) {
@@ -1336,7 +1336,7 @@ TEST_CASE( "npc_ground_weapon_reservations_expire_and_ignore_the_owner",
     npc &second = autonomy_test_follower( point_bub_ms( 49, 50 ) );
     get_map().add_item_or_charges( first.pos_bub(), item( itype_id( "glock_19" ) ) );
     item &gun = *get_map().i_at( first.pos_bub() ).begin();
-    first.autonomy.weapon_goal = item_location( map_cursor( first.pos_bub() ), &gun );
+    first.autonomy.weapon_goal = item_location( map_cursor( get_map(), first.pos_bub() ), &gun );
     first.autonomy.weapon_goal_until = calendar::turn + 3_seconds;
     REQUIRE( second.sees( get_map(), first ) );
     CHECK( second.autonomous_target_reserved( gun ) );

@@ -33,7 +33,7 @@ TEST_CASE( "Test_origin_offset" )
 
     tripoint_abs_omt omtstart = tripoint_abs_omt::invalid;
 
-    auto ret = beach.find_player_initial_location( origin );
+    auto ret = beach.find_player_initial_location( &g->runtime(), origin );
     omtstart = ret.first;
 
     CHECK( !omtstart.is_invalid() );
@@ -71,7 +71,7 @@ TEST_CASE( "start_location_prepare_map_spills_decayed_corpse_contents_onto_tinym
     swap_map swap_unloaded( unloaded_main_map );
 
     const std::string err = capture_debugmsg_during( [&]() {
-        start_location_sloc_ocean_shore.obj().prepare_map( omtstart );
+        start_location_sloc_ocean_shore.obj().prepare_map( &g->runtime(), omtstart );
     } );
     CHECK( err.empty() );
 

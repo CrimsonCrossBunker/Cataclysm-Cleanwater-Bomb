@@ -170,7 +170,7 @@ void iexamine::finite_water_source( Character &you, const tripoint_bub_ms &examp
     item endless = ccb::domains::maps::liquid_from( here,  examp );
     if( !endless.is_null() ) {
         liquid_dest_opt liquid_target;
-        liquid_handler::handle_liquid( endless, liquid_target, nullptr, 0, &examp );
+        liquid_handler::handle_liquid( you, endless, liquid_target, nullptr, 0, &examp );
         return;
     }
 
@@ -178,7 +178,7 @@ void iexamine::finite_water_source( Character &you, const tripoint_bub_ms &examp
     if( !finite.is_null() ) {
         const int before = finite.charges;
         liquid_dest_opt liquid_target;
-        liquid_handler::handle_liquid( finite, liquid_target, nullptr, 0, &examp );
+        liquid_handler::handle_liquid( you, finite, liquid_target, nullptr, 0, &examp );
         const int transferred = std::max( 0, before - finite.charges );
         if( transferred > 0 ) {
             finite_water::withdraw_finite_liquid( here, here.get_abs( examp ), transferred );
@@ -277,7 +277,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
             choice.type = source->typeId();
             choice.source = capture_item_source( you, source );
             if( source->made_of( phase_id::LIQUID ) ) {
-                choice.destination = query_liquid_destination( *source, source.get_item(),
+                choice.destination = query_liquid_destination( you, *source, source.get_item(),
                     source->uid().get_value(), false );
                 if( choice.destination->kind == LD_NULL ) {
                     return;

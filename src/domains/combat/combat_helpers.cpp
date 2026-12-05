@@ -39,7 +39,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 
@@ -578,11 +577,6 @@ const std::vector<action_id> &actions_move_mode()
         ACTION_OPEN_MOVEMENT,
     };
     return modes;
-}
-
-user_turn::user_turn() // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    : user_turn( g != nullptr ? &g->runtime() : nullptr )
-{
 }
 
 } // namespace ccb::internal::combat_split

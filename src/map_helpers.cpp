@@ -6,14 +6,12 @@
 #include <vector>
 
 #include "avatar.h"
-#include "character.h"
 #include "clzones.h"
 #include "coordinates.h"
 #include "craft_reservation.h"
 #include "creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "field.h"
-#include "game.h"
 #include "mapbuffer.h"
 #include "map.h"
 #include "map_scale_constants.h"
@@ -200,44 +198,30 @@ void clear_vehicles( map *target )
 {
     if( target != nullptr ) {
         clear_vehicles_impl( *target );
-        return;
     }
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    clear_vehicles_impl( g->runtime().current_map() );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_radiation()
+void clear_radiation( map &here )
 {
-    clear_radiation_impl( g->runtime().current_map() );
+    clear_radiation_impl( here );
 }
 
 void wipe_map_terrain( map *target )
 {
-    wipe_map_terrain_with_vision( target, true );
-}
-
-void wipe_map_terrain_with_vision( map *target, bool with_vision )
-{
     if( target != nullptr ) {
-        wipe_map_terrain_with_vision_impl( *target, with_vision );
-        return;
+        wipe_map_terrain_with_vision_impl( *target, true );
     }
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    wipe_map_terrain_with_vision_impl( g->runtime().current_map(), with_vision );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_creatures()
+void clear_creatures( ccb::sim::WorldRuntime &rt )
 {
     // Remove any interfering monsters.
-    clear_creatures_impl( g->runtime() );
+    clear_creatures_impl( rt );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_npcs()
+void clear_npcs( ccb::sim::WorldRuntime &rt )
 {
-    clear_npcs_impl( g->runtime() );
+    clear_npcs_impl( rt );
 }
 
 void clear_reservations()
@@ -247,42 +231,27 @@ void clear_reservations()
     get_craft_reservations().clear();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_items( const int zlevel )
+void clear_items( map &here, const int zlevel )
 {
-    clear_items_impl( g->runtime().current_map(), zlevel );
+    clear_items_impl( here, zlevel );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_zones()
+void clear_zones( ccb::sim::WorldRuntime &rt )
 {
-    clear_zones_impl( g->runtime() );
+    clear_zones_impl( rt );
 }
 
-void clear_map( int zmin, int zmax )
+void clear_map_with_vision( ccb::sim::WorldRuntime &rt, int zmin, int zmax, bool with_vision )
 {
-    clear_map_with_vision( zmin, zmax, true );
+    clear_map_with_vision_impl( rt, zmin, zmax, with_vision );
 }
 
-void clear_map_without_vision( int zmin, int zmax )
+void clear_map_and_put_player_underground( ccb::sim::WorldRuntime &rt )
 {
-    clear_map_with_vision( zmin, zmax, false );
+    clear_map_and_put_player_underground_impl( rt );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_map_with_vision( int zmin, int zmax, bool with_vision )
+void clear_overmaps( ccb::sim::WorldRuntime &rt )
 {
-    clear_map_with_vision_impl( g->runtime(), zmin, zmax, with_vision );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_map_and_put_player_underground()
-{
-    clear_map_and_put_player_underground_impl( g->runtime() );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void clear_overmaps()
-{
-    clear_overmaps_impl( g->runtime() );
+    clear_overmaps_impl( rt );
 }

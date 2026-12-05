@@ -469,7 +469,7 @@ TEST_CASE( "crafting_with_a_companion", "[.]" )
     REQUIRE( r->skill_used );
 
     GIVEN( "a companion who can help with crafting" ) {
-        standard_npc who( "helper" );
+        standard_npc who( &g->runtime(), "helper" );
 
         who.set_attitude( NPCATT_FOLLOW );
         who.spawn_at_omt( tripoint_abs_omt::zero );
@@ -954,7 +954,7 @@ TEST_CASE( "UPS_modded_tools", "[crafting][ups]" )
     if( ups_on_ground ) {
         item &ups_on_map = here.add_item( test_loc, ups );
         REQUIRE( !ups_on_map.is_null() );
-        ups_loc = item_location( map_cursor( tripoint_bub_ms( test_loc ) ), &ups_on_map );
+        ups_loc = item_location( map_cursor( here, tripoint_bub_ms( test_loc ) ), &ups_on_map );
     } else {
         ups_loc = dummy.i_add( ups );
         REQUIRE( dummy.has_item( *ups_loc ) );
@@ -1427,7 +1427,7 @@ TEST_CASE( "craft_step_charge_shortfall_rewinds_turn_progress",
     for( item *it : u.items_with( []( const item & i ) {
     return i.typeId() == itype_soldering_iron_portable;
     } ) ) {
-        ccb::domains::items::ammo_consume( *(it),  it->ammo_remaining(), u.pos_bub(), &u );
+        ccb::domains::items::ammo_consume( *(it), it->ammo_remaining(), get_map(), u.pos_bub(), &u );
     }
     u.invalidate_crafting_inventory();
 
@@ -4034,7 +4034,7 @@ TEST_CASE( "owned_craft_retains_partially_delivered_liquid_without_regenerating_
     unload_liquid_choice choice;
     choice.source = liquid_id;
     choice.kind = LD_ITEM;
-    choice.container = capture_item_source( crafter, item_location( map_cursor( crafter.pos_bub() ),
+    choice.container = capture_item_source( crafter, item_location( map_cursor( get_map(), crafter.pos_bub() ),
                                             &bottle ) );
     REQUIRE_FALSE( deliver_owned_craft( crafter, workpiece, { choice } ) );
     REQUIRE( workpiece );
@@ -4045,7 +4045,7 @@ TEST_CASE( "owned_craft_retains_partially_delivered_liquid_without_regenerating_
     CHECK( ccb::domains::items::get_craft_results( *(workpiece) ).pending.front().charges == 15 );
     CHECK( capture_rng_state() == after_partial );
     item &second = get_map().add_item_or_charges( crafter.pos_bub(), item( itype_bottle_plastic ) );
-    choice.container = capture_item_source( crafter, item_location( map_cursor( crafter.pos_bub() ),
+    choice.container = capture_item_source( crafter, item_location( map_cursor( get_map(), crafter.pos_bub() ),
                                             &second ) );
     REQUIRE( deliver_owned_craft( crafter, workpiece, { choice } ) );
     CHECK_FALSE( workpiece );

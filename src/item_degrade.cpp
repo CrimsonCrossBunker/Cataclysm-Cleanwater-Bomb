@@ -1526,6 +1526,27 @@ void ccb::domains::items::apply_freezerburn( item &item_self )
     item_self.set_flag( flag_MUSHY );
 }
 
+static units::temperature adjust_temperature_for_flag( units::temperature temp,
+        const temperature_flag flag, const units::temperature base_temp, const bool warn_unknown )
+{
+    switch( flag ) {
+        case temperature_flag::NORMAL:
+            return temp;
+        case temperature_flag::FRIDGE:
+            return std::min( temp, temperatures::fridge );
+        case temperature_flag::FREEZER:
+            return std::min( temp, temperatures::freezer );
+        case temperature_flag::HEATER:
+            return std::max( temp, temperatures::normal );
+        case temperature_flag::ROOT_CELLAR:
+            return base_temp;
+        default:
+            debugmsg( warn_unknown ? "Temperature flag enum not valid.  Using normal temperature." :
+                      "Temperature flag enum not valid.  Using current temperature." );
+            return temp;
+    }
+}
+
 bool ccb::domains::items::process_temperature_rot( item &item_self,  float insulation, const tripoint_bub_ms &pos, map &here,
                                     Character *carrier, const temperature_flag flag, float spoil_modifier, bool watertight_container )
 {
@@ -1548,28 +1569,9 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     ccb::sim::WorldRuntime *const wr = here.world();
     weather_manager *const wmgr = wr != nullptr ? wr->weather() : nullptr;
     units::temperature temp = wmgr != nullptr ? wmgr->get_temperature( pos ) : temperatures::normal;
-
-    switch( flag ) {
-        case temperature_flag::NORMAL:
-            // Just use the temperature normally
-            break;
-        case temperature_flag::FRIDGE:
-            temp = std::min( temp, temperatures::fridge );
-            break;
-        case temperature_flag::FREEZER:
-            temp = std::min( temp, temperatures::freezer );
-            break;
-        case temperature_flag::HEATER:
-            temp = std::max( temp, temperatures::normal );
-            break;
-        case temperature_flag::ROOT_CELLAR:
-            if( wmgr != nullptr ) {
-                temp = units::from_celsius( wmgr->get_cur_weather_gen().base_temperature );
-            }
-            break;
-        default:
-            debugmsg( "Temperature flag enum not valid.  Using current temperature." );
-    }
+    const units::temperature root_cellar_temp =
+        wmgr != nullptr ? units::from_celsius( wmgr->get_cur_weather_gen().base_temperature ) : temp;
+    temp = adjust_temperature_for_flag( temp, flag, root_cellar_temp, false );
 
     bool carried = carrier != nullptr;
     // body heat increases inventory temperature by 5 F (2.77 K) and insulation by 50%
@@ -1623,26 +1625,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
                 env_temperature = units::from_celsius( wgen.base_temperature );
             }
             env_temperature += temp_mod;
-
-            switch( flag ) {
-                case temperature_flag::NORMAL:
-                    // Just use the temperature normally
-                    break;
-                case temperature_flag::FRIDGE:
-                    env_temperature = std::min( env_temperature, temperatures::fridge );
-                    break;
-                case temperature_flag::FREEZER:
-                    env_temperature = std::min( env_temperature, temperatures::freezer );
-                    break;
-                case temperature_flag::HEATER:
-                    env_temperature = std::max( env_temperature, temperatures::normal );
-                    break;
-                case temperature_flag::ROOT_CELLAR:
-                    env_temperature = units::from_celsius( wgen.base_temperature );
-                    break;
-                default:
-                    debugmsg( "Temperature flag enum not valid.  Using normal temperature." );
-            }
+            env_temperature = adjust_temperature_for_flag(
+                env_temperature, flag, units::from_celsius( wgen.base_temperature ), true );
 
             // Calculate item temperature from environment temperature
             // If the time was more than 2 d ago we do not care about item temperature.

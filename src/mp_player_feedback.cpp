@@ -10,7 +10,6 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "event_bus.h"
-#include "game.h" // STEP3-LEGACY-WRAPPER (LF-ONLY)
 #include "game_constants.h"
 #include "json.h"
 #include "messages.h"
@@ -147,16 +146,6 @@ void apply_player_feedback( ccb::sim::WorldRuntime &rt, const JsonObject &state 
             ccb::sim::messages::push( session.world(), entry.params, entry.text );
             session.client_feedback_sequence = entry.sequence;
         }
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void apply_player_feedback( const JsonObject &state )
-{
-    ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
-                                          ( g != nullptr ? &g->runtime() : nullptr );
-    if( world != nullptr ) {
-        apply_player_feedback( *world, state );
     }
 }
 
@@ -381,16 +370,6 @@ void apply_observer_messages( ccb::sim::WorldRuntime &rt, const JsonObject &stat
                                       severity_to_msg_type( entry.spec.severity ), rendered );
         }
         session.client_observer_message_sequence = entry.sequence;
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void apply_observer_messages( const JsonObject &state )
-{
-    ccb::sim::WorldRuntime *const world = state.world() != nullptr ? state.world() :
-                                          ( g != nullptr ? &g->runtime() : nullptr );
-    if( world != nullptr ) {
-        apply_observer_messages( *world, state );
     }
 }
 } // namespace cata_mp

@@ -7,7 +7,6 @@
 #include "character.h"
 #include "coordinates.h"
 #include "debug.h"
-#include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "magic_enchantment.h"
@@ -118,7 +117,8 @@ units::energy talker_item_const::power_cur() const
 
 units::energy talker_item_const::power_max() const
 {
-    return 1_mJ * ccb::domains::items::ammo_capacity( *(me_it_const->get_item()),  ammo_battery );
+    return 1_mJ * ccb::domains::items::ammo_capacity( *( me_it_const->get_item() ), ammo_battery, false,
+           world() );
 }
 
 int talker_item_const::get_artifact_resonance() const
@@ -179,7 +179,8 @@ void talker_item::remove_value( const std::string &var_name )
 void talker_item::set_power_cur( units::energy value )
 {
     me_it->get_item()->ammo_set( itype_battery, clamp( static_cast<int>( value.value() ), 0,
-                                 ccb::domains::items::ammo_capacity( *(me_it->get_item()),  ammo_battery ) ) );
+                                 ccb::domains::items::ammo_capacity( *( me_it->get_item() ), ammo_battery, false,
+                                         world() ) ) );
 }
 
 void talker_item::set_all_parts_hp_cur( int set )

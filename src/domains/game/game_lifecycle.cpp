@@ -25,7 +25,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_attire.h"
 #include "clzones.h"
 #include "color.h"
@@ -50,7 +49,6 @@
 #include "iexamine.h"
 #include "init.h"
 #include "inventory.h"
-#include "item.h"
 #include "item_contents.h"
 #include "item_location.h"
 #include "item_pocket.h"
@@ -79,7 +77,6 @@
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
 #include "north_america.h"
-#include "npc.h"
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "omdata.h"
@@ -464,7 +461,7 @@ void game::bury_screen() const
 
 void game::death_screen()
 {
-    sim_world().gamemode->game_over();
+    sim_world().gamemode->game_over( &runtime() );
     ccb::sim::messages::display( &runtime() );
     sim_world().u.get_avatar_diary()->death_entry();
     ccb::sim::prompts::show_scores_ui();

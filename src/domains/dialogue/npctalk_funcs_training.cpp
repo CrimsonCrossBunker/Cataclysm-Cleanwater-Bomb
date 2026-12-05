@@ -120,8 +120,10 @@ void talk_function::start_training_seminar( npc &p )
             return !c->has_proficiency( d.prof );
         } else if( d.spell != spell_id() ) {
             const bool knows = c->progression().magic->knows_spell( d.spell );
-            return !knows || c->progression().magic->get_spell( d.spell ).get_level() <
-                   p.progression().magic->get_spell( d.spell ).get_level();
+            return !knows ||
+                   c->progression().magic->get_spell( d.spell ).get_level(
+                       c->world() != nullptr ? c->world() : p.world() ) <
+                   p.progression().magic->get_spell( d.spell ).get_level( p.world() );
         }
         return false;
     };

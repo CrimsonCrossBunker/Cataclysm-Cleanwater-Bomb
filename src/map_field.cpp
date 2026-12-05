@@ -52,7 +52,6 @@
 #include "mongroup.h"
 #include "monster.h"
 #include "mtype.h"
-#include "npc.h"
 #include "overmapbuffer.h"
 #include "player_control.h"
 #include "point.h"
@@ -652,7 +651,7 @@ static void field_processor_fd_fungal_haze( const tripoint_bub_ms &p, field_entr
     // if( cur_fd_type_id == fd_fungal_haze ) {
     if( ccb::sim::random::chance( pd.here.world(),  10 - 2 * cur.get_field_intensity() ) ) {
         // Haze'd terrain
-        fungal_effects().spread_fungus( p );
+        fungal_effects().spread_fungus( pd.here, p );
     }
 }
 
@@ -890,7 +889,8 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
                 } else if( monster *const mon = creatures.creature_at<monster>( impact ) ) {
                     mon->apply_damage( nullptr, bodypart_id( "torso" ),
                                        6 - mon->get_armor_type( damage_bash, bodypart_id( "torso" ) ) );
-                    add_msg_if_player_sees( newp, _( "A %1$s hits the %2$s!" ), tmp.tname(), mon->name() );
+                    add_msg_if_player_sees( pd.here.world(), newp, _( "A %1$s hits the %2$s!" ),
+                                            tmp.tname(), mon->name() );
                     mon->check_dead_state( &pd.here );
                 }
             } else {
@@ -1526,7 +1526,7 @@ void char_field_fire( map & here, Character & you, field_entry & cur, bool insid
 
     int total_damage = 0;
     for( const bodypart_id &part_burned : parts_burned ) {
-        const dealt_damage_instance dealt = you.deal_damage( cur.get_causer(), part_burned,
+        const dealt_damage_instance dealt = you.deal_damage( cur.get_causer( you.world() ), part_burned,
                                             damage_instance( damage_heat, ccb::sim::random::range( you.world(),  burn_min, burn_max ) ) );
         total_damage += dealt.type_damage( damage_heat );
     }
@@ -2111,7 +2111,7 @@ void ccb::domains::maps::monster_in_field( map &map_self,  monster &z )
             return;
         }
         if( ctx.dam > 0 ) {
-            z.apply_damage( cur.get_causer(), z.get_random_body_part_of_type( bp_type::torso ),
+            z.apply_damage( cur.get_causer( map_self.world() ), z.get_random_body_part_of_type( bp_type::torso ),
                             ctx.dam, true );
             z.check_dead_state( &map_self );
         }

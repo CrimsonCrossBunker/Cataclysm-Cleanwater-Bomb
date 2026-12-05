@@ -21,6 +21,7 @@
 #include "coordinates.h"
 #include "craft_reservation.h"
 #include "enums.h"
+#include "game.h"
 #include "item.h"
 #include "item_factory.h"
 #include "item_location.h"
@@ -201,7 +202,7 @@ static void add_autopickup_rules( const std::vector<unique_item *> &what, bool i
 // Simulate character moving over a tile that contains items.
 static void simulate_auto_pickup( const tripoint_bub_ms &pos, avatar &they )
 {
-    Pickup::autopickup( pos );
+    Pickup::autopickup( g->runtime(), pos );
     process_activity( they );
 }
 
@@ -392,7 +393,7 @@ TEST_CASE( "adjacent_auto_pickup_diverse_items_performance", "[.][performance][a
         for( int x = -1; x <= 1; ++x ) {
             for( int y = -1; y <= 1; ++y ) {
                 const tripoint_bub_ms point = start + tripoint_rel_ms{ x, y, 0 };
-                selected_item_count += auto_pickup::select_items( items_per_tile[tile_index], point ).size();
+                selected_item_count += auto_pickup::select_items( here, items_per_tile[tile_index], point ).size();
                 ++tile_index;
             }
         }
@@ -410,7 +411,7 @@ TEST_CASE( "auto_pickup_should_recognize_container_content", "[autopickup][item]
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -488,7 +489,7 @@ TEST_CASE( "auto_pickup_should_improve_your_life", "[autopickup][item]" )
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -529,7 +530,7 @@ TEST_CASE( "auto_pickup_should_consider_item_rigidness_and_seal", "[autopickup][
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -650,7 +651,7 @@ TEST_CASE( "auto_pickup_should_respect_volume_and_weight_limits", "[autopickup][
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -727,7 +728,7 @@ TEST_CASE( "auto_pickup_should_consider_item_ownership", "[autopickup][item]" )
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wear backpack and store item reference
     auto backpack_iter = *they.wear_item( item( itype_backpack ) );
@@ -853,7 +854,7 @@ TEST_CASE( "auto_pickup_should_not_implicitly_pickup_corpses", "[autopickup][ite
 
     // this is where items will be picked up from
     const tripoint_bub_ms ground = they.pos_bub();
-    const map_cursor location = map_cursor( ground );
+    const map_cursor location = map_cursor( get_map(), ground );
 
     // wield body bag and store item reference
     they.set_wielded_item( item( itype_bag_body_bag ) );

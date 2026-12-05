@@ -23,7 +23,6 @@
 #include "catacharset.h"
 #include "color.h"
 #include "game_constants.h"
-#include "item.h"
 #include "init.h"
 #include "line.h"
 #include "options.h"

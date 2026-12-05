@@ -500,7 +500,7 @@ sol::table forecast_weather(
         const w_point point =
             generator.sample_weather(
                 options.position,
-                at, seed );
+                at, seed, true, nullptr, &rt );
         weather_type_id condition =
             generator.get_weather_conditions(
                 const_cast<ccb::sim::WorldRuntime *>( &rt ),

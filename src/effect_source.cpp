@@ -2,12 +2,10 @@
 
 #include <memory>
 
-#include "character.h"
 #include "creature.h"
 #include "creature_tracker.h"
 #include "debug.h"
 #include "faction.h"
-#include "game.h"
 #include "monster.h"
 #include "npc.h"
 #include "sim/world/world_runtime.h"
@@ -102,10 +100,4 @@ Creature *effect_source::resolve_creature( const ccb::sim::WorldRuntime *world )
     }
 
     return source_creature;
-}
-
-Creature *effect_source::resolve_creature() const
-{
-    // WAVE2-CROSS-SHARD: pending field.cpp:86, martialarts.cpp:1187 (+ tests/{effect_test,vehicle_collision_source_test}.cpp)
-    return resolve_creature( g != nullptr ? &g->runtime() : nullptr );
 }

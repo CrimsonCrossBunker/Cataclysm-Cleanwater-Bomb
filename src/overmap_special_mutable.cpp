@@ -24,6 +24,7 @@
 #include "debug.h"
 #include "distribution.h"
 #include "enum_conversions.h"
+#include "faction.h"
 #include "generic_factory.h"
 #include "map.h"
 #include "mapgen_functions.h"
@@ -269,7 +270,7 @@ void mutable_overmap_terrain::check( const std::string &context ) const
                                        context ) );
     }
     if( camp_owner.has_value() ) {
-        if( !camp_owner.value().is_valid() ) {
+        if( !npc_factions::is_valid( camp_owner.value() ) ) {
             debugmsg( "In %s, camp at %s has invalid owner %s", context, terrain.str(),
                       camp_owner.value().c_str() );
         }

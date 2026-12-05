@@ -23,6 +23,7 @@
 #include <cstdint>
 
 #include "animation.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "calendar.h"
 #include "cata_small_literal_vector.h"
 #include "coordinates.h"

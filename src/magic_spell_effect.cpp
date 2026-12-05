@@ -19,7 +19,6 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_martial_arts.h"
 #include "color.h"
 #include "condition.h"
@@ -37,7 +36,6 @@
 #include "field.h"
 #include "field_type.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "init.h"
@@ -313,11 +311,23 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const class map &her
     return spell_effect_blast_on_map( here, params, source, target );
 }
 
-std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const override_parameters &params,
+std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const class map *here,
+        const override_parameters &params,
         const tripoint_bub_ms &source, const tripoint_bub_ms &target )
 {
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
-    return spell_effect_blast_on_map( g->runtime().current_map(), params, source, target );
+    if( here != nullptr ) {
+        return spell_effect_blast_on_map( *here, params, source, target );
+    }
+    if( !params.ignore_walls ) {
+        return {};
+    }
+    std::set<tripoint_bub_ms> targets;
+    for( const tripoint_bub_ms &potential_target : points_in_radius( target, params.aoe_radius ) ) {
+        if( rl_dist( target, potential_target ) <= params.aoe_radius ) {
+            targets.emplace( potential_target );
+        }
+    }
+    return targets;
 }
 
 static std::set<tripoint_bub_ms> spell_effect_cone_range_override(
@@ -364,16 +374,6 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_cone( const class map *here
 {
     return spell_effect_cone_range_override( params.ignore_walls ? nullptr : here,
             params, source, target );
-}
-
-std::set<tripoint_bub_ms> spell_effect::spell_effect_cone( const override_parameters &params,
-        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
-{
-    // cones go all the way to end (if they don't hit an obstacle)
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
-    return spell_effect_cone_range_override(
-               params.ignore_walls ? nullptr : &g->runtime().current_map(),
-               params, source, target );
 }
 
 static std::set<tripoint_bub_ms> spell_effect_line_on_map( const map *here,
@@ -516,15 +516,6 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const class map *here
                                      params, source, target );
 }
 
-std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parameters &params,
-        const tripoint_bub_ms &source, const tripoint_bub_ms &target )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): legacy_frontends/menus/ranged_target_ui.cpp (+ shape_map)
-    return spell_effect_line_on_map(
-               params.ignore_walls ? nullptr : &g->runtime().current_map(),
-               params, source, target );
-}
-
 // spells do not reduce in damage the further away from the epicenter the targets are
 // rather they do their full damage in the entire area of effect
 std::set<tripoint_bub_ms> calculate_spell_effect_area( const spell &sp,
@@ -644,6 +635,39 @@ static bool touch_required_hit( Creature &caster,
                                 Creature &target )
 {
     return caster.hit_roll() > target.dodge_roll();
+}
+
+static void apply_spell_dots_to_target( const spell &sp, Creature &caster, Creature *cr )
+{
+    if( !spell_target_has_limbs( *cr ) ) {
+        cr->add_damage_over_time( sp.damage_over_time( { bodypart_str_id::NULL_ID().id() }, caster ) );
+        return;
+    }
+    std::vector<bodypart_id> target_bdpts = cr->get_all_body_parts( get_body_part_flags::only_main );
+    if( sp.bps_affected() > 0 ) {
+        for( auto it = target_bdpts.begin(); it != target_bdpts.end(); ) {
+            if( !sp.bp_is_affected( it->id() ) ) {
+                it = target_bdpts.erase( it );
+            } else {
+                ++it;
+            }
+        }
+    }
+    if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
+        for( bodypart_id bpid : target_bdpts ) {
+            damage_over_time_data foo = sp.damage_over_time( { bpid }, caster );
+            foo.amount = cr->get_hp( bpid ) * foo.amount / 100.0;
+            cr->add_damage_over_time( foo );
+        }
+    } else if( sp.has_flag( spell_flag::SPLIT_DAMAGE ) ) {
+        damage_over_time_data dot_data = sp.damage_over_time( target_bdpts, caster );
+        dot_data.amount /= target_bdpts.size();
+        cr->add_damage_over_time( dot_data );
+    } else if( sp.bps_affected() > 0 ) {
+        cr->add_damage_over_time( sp.damage_over_time( target_bdpts, caster ) );
+    } else {
+        cr->add_damage_over_time( sp.damage_over_time( { cr->get_random_body_part() }, caster ) );
+    }
 }
 
 static void damage_targets( const spell &sp, Creature &caster,
@@ -772,37 +796,7 @@ static void damage_targets( const spell &sp, Creature &caster,
         }
 
         // handling DOTs here
-        if( spell_target_has_limbs( *cr ) ) {
-            std::vector<bodypart_id> target_bdpts = cr->get_all_body_parts( get_body_part_flags::only_main );
-
-            if( sp.bps_affected() > 0 ) {
-                for( auto it = target_bdpts.begin(); it != target_bdpts.end(); ) {
-                    if( !sp.bp_is_affected( it->id() ) ) {
-                        it = target_bdpts.erase( it );
-                    } else {
-                        ++it;
-                    }
-                }
-            }
-
-            if( sp.has_flag( spell_flag::PERCENTAGE_DAMAGE ) ) {
-                for( bodypart_id bpid : target_bdpts ) {
-                    damage_over_time_data foo = sp.damage_over_time( { bpid }, caster );
-                    foo.amount = cr->get_hp( bpid ) * foo.amount / 100.0;
-                    cr->add_damage_over_time( foo );
-                }
-            } else if( sp.has_flag( spell_flag::SPLIT_DAMAGE ) ) {
-                damage_over_time_data dot_data = sp.damage_over_time( target_bdpts, caster );
-                dot_data.amount /= target_bdpts.size();
-                cr->add_damage_over_time( dot_data );
-            } else if( sp.bps_affected() > 0 ) {
-                cr->add_damage_over_time( sp.damage_over_time( target_bdpts, caster ) );
-            } else {
-                cr->add_damage_over_time( sp.damage_over_time( { cr->get_random_body_part() }, caster ) );
-            }
-        } else {
-            cr->add_damage_over_time( sp.damage_over_time( { bodypart_str_id::NULL_ID().id() }, caster ) );
-        }
+        apply_spell_dots_to_target( sp, caster, cr );
     }
 }
 
@@ -2312,9 +2306,9 @@ void spell_effect::slime_split_on_death( const spell &sp, Creature &caster,
             }
 
             shared_ptr_fast<monster> mon = make_shared_fast<monster>( slime_id );
+            mon->bind_world( caster.world() );
             mon->ammo = mon->type->starting_ammo;
-            if( mon->will_move_to( dest ) && mon->know_danger_at( dest ) &&
-                caster.world() != nullptr ) {
+            if( caster.world() != nullptr && mon->will_move_to( dest ) && mon->know_danger_at( dest ) ) {
                 if( monster *const blob = ccb::domains::game::place_critter_around( *caster.world(), mon, dest,
                                           0 ) ) {
                     sp.make_sound( dest, caster );

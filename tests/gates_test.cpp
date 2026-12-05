@@ -302,7 +302,7 @@ TEST_CASE( "synchronous_door_close_uses_the_actual_actor", "[gates][network]" )
     clear_map_without_vision();
     map &here = get_map();
     avatar &you = get_avatar();
-    standard_npc remote;
+    standard_npc remote( &g->runtime() );
     remote.setpos( here, you.pos_bub() );
     remote.set_moves( 1000 );
     you.set_moves( 2000 );
@@ -340,7 +340,7 @@ TEST_CASE( "shared_open_uses_actual_actor_and_charges_only_success",
     map &here = get_map();
     avatar &you = get_avatar();
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    standard_npc remote;
+    standard_npc remote( &g->runtime() );
     remote.setpos( here, tripoint_bub_ms( 65, 60, 0 ) );
     Character &actor = GENERATE( false, true ) ? static_cast<Character &>( remote ) : you;
     const tripoint_bub_ms target = actor.pos_bub( here ) + point::east;
@@ -517,7 +517,7 @@ TEST_CASE( "close_activity_revalidates_vehicle_identity_and_parts",
     } );
     map &here = get_map();
     avatar &you = get_avatar();
-    standard_npc companion;
+    standard_npc companion( &g->runtime() );
     Character &actor = GENERATE( false, true ) ? static_cast<Character &>( companion ) : you;
     const tripoint_bub_ms target( 61, 60, 0 );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );

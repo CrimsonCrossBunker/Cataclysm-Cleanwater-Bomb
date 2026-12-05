@@ -11,7 +11,6 @@
 #include "legacy_frontends/menus/advanced_inv_pagination.h"
 #include "avatar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "character_attire.h"
 #include "enums.h"
 #include "flag.h"
@@ -25,8 +24,8 @@
 #include "pocket_type.h"
 #include "uistate.h"
 #include "units.h"
-#include "vehicle.h"
 #include "vehicle_selector.h"
+#include "vehicle.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -269,7 +268,7 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
             square.i_stacked( square.get_vehicle_stack() ) :
             square.i_stacked( m.i_at( square.pos ) );
 
-        map_cursor loc_cursor( square.pos );
+        map_cursor loc_cursor( m, square.pos );
         for( size_t x = 0; x < stacks.size(); ++x ) {
             std::vector<item_location> locs;
             locs.reserve( stacks[x].size() );

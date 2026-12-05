@@ -88,7 +88,6 @@
 #include "monster.h"
 #include "mp_world_session.h"
 #include "mtype.h"
-#include "npc.h"
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
@@ -102,6 +101,7 @@
 #include "rng.h"
 #include "scent_map.h"
 #include "legacy_frontends/sdl/sdltiles.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "speed_description.h"
 #include "string_formatter.h"
@@ -119,6 +119,7 @@
 #include "vehicle.h"
 #include "vehicle_control.h"
 #include "vpart_position.h"
+#include "worldfactory.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_display_ops.h"
@@ -430,7 +431,8 @@ void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
         const iteminfo_query quality_query( quality_part );
         // Render info into info_vec
         std::vector<iteminfo> info_vec;
-        ccb::domains::items::qualities_info( pseudo,  info_vec, &quality_query, 1, false );
+        ccb::domains::items::qualities_info( pseudo, info_vec, &quality_query, 1, false,
+                                             g != nullptr ? &g->runtime() : nullptr );
         // Get a newline-separated string of quality info, then parse and print each line
         std::string quality_string = format_item_info( info_vec, {} );
         size_t strpos = 0;
@@ -564,13 +566,13 @@ void game_tile_info_ui::print_vehicle_info( const vehicle *veh, int veh_part,
 }
 
 static void add_visible_items_recursive( std::map<std::string, std::pair<int, nc_color>>
-        &item_names, const item &it )
+        &item_names, const item &it, const Character *viewer )
 {
     ++item_names[it.tname()].first;
-    item_names[it.tname()].second = ccb::domains::items::color_in_inventory( it );
+    item_names[it.tname()].second = ccb::domains::items::color_in_inventory( it, viewer );
 
     for( const item *content : ccb::domains::items::all_known_contents( it ) ) {
-        add_visible_items_recursive( item_names, *content );
+        add_visible_items_recursive( item_names, *content, viewer );
     }
 }
 
@@ -593,7 +595,7 @@ void game_tile_info_ui::print_items_info( const game &g_inst, const tripoint_bub
         std::map<std::string, std::pair<int, nc_color>> item_names;
         // This should probably use a map_entity_stack!
         for( const item &it : here.i_at( lp ) ) {
-            add_visible_items_recursive( item_names, it );
+            add_visible_items_recursive( item_names, it, &g_inst.sim_world().u );
         }
 
         const int max_width = getmaxx( w_look ) - column - 1;
@@ -652,8 +654,9 @@ void game_tile_info_ui::print_debug_info( const tripoint_bub_ms &lp,
                        to_string( fd.second.get_field_age() ), to_seconds<int>( fd.second.get_field_age() ) );
             mvwprintz( w_look, point( column, ++line ), c_white, "intensity: %d",
                        fd.second.get_field_intensity() );
+            const Creature *const causer = fd.second.get_causer( here.world() );
             mvwprintz( w_look, point( column, ++line ), c_white, "causer: %s",
-                       fd.second.get_causer() == nullptr ? "none" : fd.second.get_causer()->disp_name() );
+                       causer == nullptr ? "none" : causer->disp_name() );
             mvwprintz( w_look, point( column, ++line ), c_white, "\n" );
         }
     }
@@ -1013,7 +1016,11 @@ void map_draw_ui::drawsq( const map &here, const catacurses::window &w, const tr
         return;
     }
 
-    const tripoint_bub_ms view_center = params.center();
+    const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+            ( g != nullptr ? &g->runtime() : nullptr );
+    const tripoint_bub_ms fallback_center = ( wr != nullptr && wr->primary_avatar() != nullptr ) ?
+                                            wr->u().pos_bub() : tripoint_bub_ms::zero;
+    const tripoint_bub_ms view_center = params.center_or( fallback_center );
     const int k = p.x() + getmaxx( w ) / 2 - view_center.x();
     const int j = p.y() + getmaxy( w ) / 2 - view_center.y();
     if( k < 0 || k >= getmaxx( w ) || j < 0 || j >= getmaxy( w ) ) {
@@ -1319,7 +1326,9 @@ int creature_ui::print_monster_info( const monster &m, const catacurses::window 
     mvwprintz( w, point( column, vStart++ ), c_light_blue, _( "-----CREATURE-----" ) );
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        oss << get_tag_from_color( c_white ) << get_origin( m.type->src ) << "</color>" << "\n";
+        const mod_manager *const mman = ( g != nullptr && g->runtime().worlds() != nullptr ) ?
+                                        &g->runtime().worlds()->get_mod_manager() : nullptr;
+        oss << get_tag_from_color( c_white ) << get_origin( m.type->src, mman ) << "</color>" << "\n";
     }
 
     if( debug_mode ) {
@@ -1360,6 +1369,7 @@ int creature_ui::print_monster_info( const monster &m, const catacurses::window 
     }
 
     const std::string speed_desc = monster::speed_description(
+                                       pc,
                                        m.speed_rating(),
                                        m.has_flag( mon_flag_IMMOBILE ) || m.has_flag( json_flag_CANNOT_MOVE_ui ),
                                        m.type->speed_desc );
@@ -1423,7 +1433,11 @@ void monster::print_info_imgui() const
     const map &here = get_map();
 
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        ImGui::TextUnformatted( get_origin( type->src ).c_str() );
+        const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
+                ( g != nullptr ? &g->runtime() : nullptr );
+        const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
+                                        &wr->worlds()->get_mod_manager() : nullptr;
+        ImGui::TextUnformatted( get_origin( type->src, mman ).c_str() );
     }
     if( debug_mode ) {
         ImGui::TextUnformatted( type->id.c_str() );
@@ -1466,6 +1480,7 @@ void monster::print_info_imgui() const
     }
 
     const std::string speed_desc = speed_description(
+                                       pc,
                                        speed_rating(),
                                        has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE_ui ),
                                        type->speed_desc );
@@ -2192,7 +2207,8 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
         auto &cur_item  = cur_items.back();
 
         std::vector<iteminfo> cur_item_info;
-        ccb::domains::items::info( *(cur_item),  true, cur_item_info );
+        ccb::domains::items::info( *(cur_item), true, cur_item_info,
+                                   g != nullptr ? &g->runtime() : nullptr );
 
         item_info_data data( cur_item->display_name(), "", cur_item_info, {}, item_info_scroll_pos );
         data.without_getch = true;

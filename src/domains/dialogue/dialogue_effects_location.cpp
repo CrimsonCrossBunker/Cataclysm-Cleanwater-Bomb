@@ -621,12 +621,11 @@ talk_effect_fun_t::func f_teleport( const JsonObject &jo, std::string_view membe
         }
         zone_data *zone = d.actor( is_npc )->get_zone();
         if( zone ) {
-            if( teleport::teleport_zone( *zone, target_pos ) ) {
-                ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),
-                                          success_message.evaluate( d ) );
+            zone_manager *const zm = d.world() != nullptr ? d.world()->zones() : nullptr;
+            if( zm != nullptr && teleport::teleport_zone( *zone, target_pos, *zm ) ) {
+                ccb::sim::messages::push( d.world(), success_message.evaluate( d ) );
             } else {
-                ccb::sim::messages::push( ( veh != nullptr ? veh->world() : nullptr ),
-                                          fail_message.evaluate( d ) );
+                ccb::sim::messages::push( d.world(), fail_message.evaluate( d ) );
             }
         }
     };

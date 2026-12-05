@@ -1,5 +1,6 @@
 ﻿#if defined( TILES )
 #include "legacy_frontends/sdl/sdl_font.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <optional>
 

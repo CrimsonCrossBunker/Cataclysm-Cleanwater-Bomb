@@ -36,7 +36,6 @@
 #include "move_mode.h"
 #include "mp_inventory_activity.h"
 #include "mutation.h"
-#include "npc.h"
 #include "output.h"
 #include "pimpl.h"
 #include "player_activity.h"

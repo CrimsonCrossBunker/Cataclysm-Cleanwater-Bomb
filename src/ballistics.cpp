@@ -22,7 +22,6 @@
 #include "enums.h"
 #include "explosion.h"
 #include "explosion_light.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -33,7 +32,6 @@
 #include "messages.h"
 #include "monster.h"
 #include "mtype.h"
-#include "npc.h"
 #include "options.h"
 #include "player_control.h"
 #include "point.h"
@@ -349,21 +347,6 @@ static void play_impact_spark_vfx( const map &here, const tripoint_bub_ms &impac
     e.target = impact;
     e.light = explosion_lights::impact_spark;
     explosion_handler::play_vfx( e, here );
-}
-
-void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_arg,
-                        const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
-                        const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
-                        const weakpoint_attack &wp_attack )
-{
-    map *const here =
-        ( origin != nullptr && origin->world() != nullptr &&
-          origin->world()->active_map_context() != nullptr ) ?
-        &origin->world()->current_map() :
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/{coverage,projectile,projectile_boundary}_test.cpp
-        ( g != nullptr ? &g->runtime().current_map() : nullptr );
-    projectile_attack( attack, proj_arg, here, source, target_arg, dispersion,
-                       origin, in_veh, wp_attack );
 }
 
 namespace
@@ -984,36 +967,29 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     creature_tracker &creatures = *here->world()->creatures();
     double initial_range = 0.0;
     double target_size = 1.0;
-    const projectile_attack_aim aim = compute_ballistics_aim(
-                                          proj_arg, *here, creatures, source, target_arg,
-                                          dispersion, origin, wp_attack, initial_range, target_size );
-
+    const projectile_attack_aim aim = compute_ballistics_aim( proj_arg, *here, creatures, source,
+                                      target_arg, dispersion, origin, wp_attack, initial_range, target_size );
     attack.proj = proj_arg;
     attack.last_hit_critter = nullptr;
     attack.dealt_dam = dealt_damage_instance();
     attack.end_point = source;
     attack.missed_by = aim.missed_by;
-
     if( source == target_arg ) {
         debugmsg( "Projectile_attack targeted own square." );
         return;
     }
-
-    const ballistics_shot_context ctx = build_ballistics_trace(
-                                            proj_arg, here, creatures, source, target_arg, aim,
-                                            initial_range, target_size, wp_attack );
-
+    const ballistics_shot_context ctx = build_ballistics_trace( proj_arg, here, creatures, source,
+                                        target_arg, aim, initial_range, target_size, wp_attack );
     bool first = true;
     bool print_messages = true;
     bool multishot = false;
     double point_blank_rescale = 1.0;
     const tripoint_bub_ms first_p = ctx.trajectory[1];
     for( int j = 0; j < attack.proj.count; ++j ) {
-        run_single_pellet_trace(
-            ctx, proj_arg, attack, here, creatures, source, target_arg, aim, origin, in_veh,
-            wp_attack, first_p, first, print_messages, multishot, point_blank_rescale );
+        run_single_pellet_trace( ctx, proj_arg, attack, here, creatures, source, target_arg, aim,
+                                 origin, in_veh, wp_attack, first_p, first, print_messages,
+                                 multishot, point_blank_rescale );
         first = false;
     }
-
     handle_projectile_bounce( attack, attack.proj, here, attack.end_point, dispersion, origin, in_veh );
 }

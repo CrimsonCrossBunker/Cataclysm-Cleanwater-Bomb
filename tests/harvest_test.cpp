@@ -70,12 +70,12 @@ static void butcher_mon( const mtype_id &monid, butcher_type butchery_type, int 
         u.set_skill_level( skill_firstaid, 10 );
         u.set_skill_level( skill_survival, 10 );
         u.wield( scalpel );
-        monster cow( monid, mon_pos );
+        monster cow( here, monid, mon_pos );
         const tripoint_bub_ms cow_loc = cow.pos_bub();
         cow.die( &here, nullptr );
         u.move_to( cow.pos_abs() );
 
-        item_location loc = item_location( map_cursor( u.pos_abs() ), &*here.i_at( cow_loc ).begin() );
+        item_location loc = item_location( map_cursor( here, u.pos_abs() ), &*here.i_at( cow_loc ).begin() );
         butchery_data bd( loc, butchery_type );
         butchery_activity_actor act( bd );
         act.calculate_butchery_data( u, bd );
@@ -205,7 +205,7 @@ static void do_butchery_timing( int expected_turns, butcher_type butchery_type,
     u.i_add( item( itype_knife_combat ) );
     u.i_add( item( itype_plastic_sheet ) );
     u.i_add( item( itype_rope_30 ) );
-    monster butcherable_animal( mon_type, mon_pos );
+    monster butcherable_animal( here, mon_type, mon_pos );
     const tripoint_bub_ms animal_loc = butcherable_animal.pos_bub();
     const tripoint_abs_ms animal_loc_abs = butcherable_animal.pos_abs();
     here.i_clear( animal_loc );
@@ -213,7 +213,7 @@ static void do_butchery_timing( int expected_turns, butcher_type butchery_type,
     u.move_to( animal_loc_abs );
     REQUIRE( u.pos_abs() == animal_loc_abs );
     CAPTURE( here.i_at( animal_loc ) );
-    item_location loc = item_location( map_cursor( u.pos_abs() ), &*here.i_at( animal_loc ).begin() );
+    item_location loc = item_location( map_cursor( here, u.pos_abs() ), &*here.i_at( animal_loc ).begin() );
     butchery_data bd( loc, butchery_type );
     butchery_activity_actor act( bd );
     player_activity p_act{ act };
@@ -250,13 +250,13 @@ TEST_CASE( "butchery_sub_gram_harvest_items", "[harvest]" )
     u.inventory_state().worn.wear_item( u, item( itype_debug_backpack ), false, false );
     u.i_add( item( itype_knife_combat ) );
 
-    monster bird( mon_chicken, mon_pos );
+    monster bird( here, mon_chicken, mon_pos );
     const tripoint_bub_ms bird_loc = bird.pos_bub();
     here.i_clear( bird_loc );
     bird.die( &here, nullptr );
     u.move_to( bird.pos_abs() );
 
-    item_location loc = item_location( map_cursor( u.pos_abs() ), &*here.i_at( bird_loc ).begin() );
+    item_location loc = item_location( map_cursor( here, u.pos_abs() ), &*here.i_at( bird_loc ).begin() );
     butchery_data bd( loc, butcher_type::FULL );
     butchery_activity_actor act( bd );
     act.calculate_butchery_data( u, bd );

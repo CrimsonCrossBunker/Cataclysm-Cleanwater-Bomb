@@ -220,6 +220,7 @@ item_location ccb::domains::character::try_add_impl( Character &char_self,  item
                                        bool ignore_pkt_settings, item_location *source )
 {
     const character_action_guard lifetime( char_self );
+    ccb::domains::items::bind_item_world( it, char_self.world() );
     char_self.invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
     itype_id item_type_id = it.typeId();
@@ -252,6 +253,10 @@ item_location ccb::domains::character::try_add_impl( Character &char_self,  item
             return ret;
         }
         if( !keep_invlet && ( !it.count_by_charges() || it.charges == newit->charges ) ) {
+            if( char_self.world() != nullptr ) {
+                char_self.inventory_state().inv->bind_world( char_self.world() );
+                ccb::domains::items::bind_item_world( *newit, char_self.world() );
+            }
             char_self.inventory_state().inv->update_invlet( *newit, true, original_inventory_item );
         }
         pocket.first.on_contents_changed();
@@ -338,6 +343,10 @@ item_location Character::try_add( item it, int &copies_remaining, const item *av
             }
         }
         if( !invlet ) {
+            if( world() != nullptr ) {
+                inventory_.inv->bind_world( world() );
+                ccb::domains::items::bind_item_world( *newits.front(), world() );
+            }
             inventory_.inv->update_invlet( *newits.front(), true, original_inventory_item );
         }
 
@@ -511,7 +520,10 @@ item Character::i_rem( const item *it )
 void ccb::domains::character::i_rem_keep_contents( Character &char_self,  const item *const it )
 {
     item removed = char_self.i_rem( it );
-    ccb::domains::items::spill_contents( removed, char_self.pos_bub() );
+    if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+        map &here = char_self.world()->current_map();
+        ccb::domains::items::spill_contents( removed, &here, char_self.pos_bub( here ) );
+    }
 }
 
 bool Character::i_add_or_drop( item &it, int qty, const item *avoid,

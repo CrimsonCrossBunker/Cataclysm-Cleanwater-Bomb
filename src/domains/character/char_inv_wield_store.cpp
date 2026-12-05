@@ -476,6 +476,10 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
         if( !lifetime || !wielded ) {
             return true;
         }
+        if( char_self.world() != nullptr ) {
+            char_self.inventory_state().inv->bind_world( char_self.world() );
+            ccb::domains::items::bind_item_world( *wielded, char_self.world() );
+        }
         char_self.inventory_state().inv->update_invlet( *wielded );
         char_self.inventory_state().inv->update_cache_with_item( *wielded );
         cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
@@ -602,6 +606,10 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
     container.remove_item( *internal_item );
     container.on_contents_changed();
 
+    if( char_self.world() != nullptr ) {
+        char_self.inventory_state().inv->bind_world( char_self.world() );
+        ccb::domains::items::bind_item_world( char_self.inventory_state().weapon, char_self.world() );
+    }
     char_self.inventory_state().inv->update_invlet( char_self.inventory_state().weapon );
     char_self.inventory_state().inv->update_cache_with_item( char_self.inventory_state().weapon );
     char_self.inventory_state().last_item = char_self.inventory_state().weapon.typeId();

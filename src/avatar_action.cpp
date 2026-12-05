@@ -91,7 +91,6 @@
 #include "type_id.h"
 #include "uistate.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vehicle_turret_control.h"
 #include "vehicle_uid.h"
 #include "vpart_position.h"
@@ -296,7 +295,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         ccb::domains::maps::board_vehicle( m,  you.pos_bub(), &you );
     }
     you.mod_moves( -( ( movecost > 200 ? 200 : movecost ) * ( trigdist && diagonal ? M_SQRT2 : 1 ) ) );
-    you.inventory_state().inv->rust_iron_items();
+    you.inventory_state().inv->rust_iron_items( you );
 
     if( !you.is_mounted() ) {
         ccb::domains::character::burn_move_stamina( you,  movecost );

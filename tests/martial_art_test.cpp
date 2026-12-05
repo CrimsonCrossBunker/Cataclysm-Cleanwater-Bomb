@@ -28,6 +28,7 @@
 #include "faction.h"
 // IWYU pragma: no_include <flexbuffer_json.h>
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "json.h"
 #include "json_loader.h"
@@ -305,7 +306,7 @@ TEST_CASE( "critical_only_techniques_are_automatic_not_manually_forced",
 TEST_CASE( "active_techniques_include_current_style_and_weapon_attacks",
            "[martial_arts][active_technique]" )
 {
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
     dude.set_wielded_item( item( itype_test_weapon1 ) );
     dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
@@ -360,7 +361,7 @@ TEST_CASE( "active_techniques_exclude_counters_and_passive_abilities",
            "[martial_arts][active_technique]" )
 {
     clear_map();
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
     ccb::domains::character::set_all_skills( dude,  10 );
     item weapon( itype_sword_metal_fencing );
@@ -752,7 +753,7 @@ TEST_CASE( "martial_arts", "[martial_arts]" )
 
 TEST_CASE( "martial_art_tech_effect_conditions", "[martial_arts][tech_effect]" )
 {
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     monster target( mon_zombie );
 
     const auto load_effect = []( const std::string & data ) {
@@ -815,7 +816,7 @@ TEST_CASE( "Martial_art_required_weapon_categories", "[martial_arts]" )
         const mabuff_id &buff2 = test_style_ma1->onmiss_buffs[1];
 
         REQUIRE( buff1->reqs.weapon_categories_allowed[0] == *test_style_ma1->weapon_category.begin() );
-        standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
         item weap2( itype_test_weapon2 );
         clear_character( dude, true );
         CHECK( !buff1->is_valid_character( dude ) );
@@ -832,7 +833,7 @@ TEST_CASE( "Martial_art_required_weapon_categories", "[martial_arts]" )
         const matec_id &tec = *test_style_ma1->techniques.find( test_technique );
 
         REQUIRE( tec->reqs.weapon_categories_allowed[0] == *test_style_ma1->weapon_category.begin() );
-        standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
         item weap2( itype_test_weapon2 );
         clear_character( dude, true );
         CHECK( !tec->is_valid_character( dude ) );
@@ -846,7 +847,7 @@ TEST_CASE( "Martial_art_required_weapon_categories", "[martial_arts]" )
 TEST_CASE( "Attack_vector_test", "[martial_arts][limb]" )
 {
     clear_map_without_vision();
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude );
     dude.progression().martial_arts_data->add_martialart( test_style_ma1 );
     dude.progression().martial_arts_data->set_style( test_style_ma1, false );
@@ -908,7 +909,7 @@ TEST_CASE( "Attack_vector_test", "[martial_arts][limb]" )
 TEST_CASE( "Martial_art_technique_conditionals", "[martial_arts]" )
 {
     clear_map_without_vision();
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     const tripoint_bub_ms target_1_pos = dude_pos + tripoint::east;
     const tripoint_bub_ms target_2_pos = dude_pos + tripoint::north;
     const tripoint_bub_ms target_3_pos = dude_pos + tripoint::west;
@@ -1001,7 +1002,7 @@ TEST_CASE( "Martial_art_technique_conditionals", "[martial_arts]" )
 
 TEST_CASE( "automatic_martial_style_weapon_preferences", "[martial_arts]" )
 {
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
     character_martial_arts &arts = *dude.progression().martial_arts_data;
     const matype_id none( style_none );

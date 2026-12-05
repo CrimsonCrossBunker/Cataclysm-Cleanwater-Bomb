@@ -10,7 +10,6 @@
 #include "string_formatter.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 int activity_tracker::weariness() const
 {
     if( intake > tracker ) {
@@ -20,13 +19,6 @@ int activity_tracker::weariness() const
 }
 
 // Called every 5 minutes, when activity level is logged
-void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
-        float sleepiness_regen_mod, const time_point &now ) // WAVE2-CROSS-SHARD
-{
-    try_reduce_weariness( bmr, sleepiness_mod, sleepiness_regen_mod, now,
-                          g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-}
-
 void activity_tracker::try_reduce_weariness( int bmr, float sleepiness_mod,
         float sleepiness_regen_mod, const time_point &now,
         const ccb::sim::WorldRuntime *world )

@@ -158,9 +158,9 @@ TEST_CASE( "mp_native_export_reassigns_retained_monsters_after_session_reset",
     } );
     npc &remote = bind_test_player( session );
     only_test_remote( session ).connected = true;
-    auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto first = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                                             tripoint_bub_ms( 62, 60, 0 ) );
-    auto second = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto second = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
         tripoint_bub_ms( 63, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( first ) );
     REQUIRE( get_creature_tracker().add( second ) );
@@ -186,7 +186,7 @@ TEST_CASE( "mp_native_export_reassigns_retained_monsters_after_session_reset",
     only_test_remote( session ).actor.bind_player( remote, test_player(), g->npc_lifetimes(),
             g->player_controls().claim( test_player(), remote ) );
     only_test_remote( session ).connected = true;
-    auto arrival = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto arrival = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
         tripoint_bub_ms( 64, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( arrival ) );
     const auto ids = exported_ids();
@@ -292,7 +292,7 @@ TEST_CASE( "mp_three_remote_players_keep_actions_baselines_and_reconnects_separa
     CHECK( second->turn.pending_partner_swap );
     CHECK_FALSE( third->turn.pending_partner_swap );
 
-    auto zed = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto zed = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                                           tripoint_bub_ms( 65, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( zed ) );
     const auto export_monsters = [&]( cata_mp::remote_player_session & peer ) {
@@ -362,6 +362,7 @@ TEST_CASE( "mp_player_view_rebuild_preserves_rng_and_does_not_create_a_controlle
     clear_avatar();
     clear_map_without_vision();
     npc source;
+    source.bind_world( &g->runtime() );
     source.normalize();
     source.identity().name = "other player";
     source.spawn_at_precise( get_map().get_abs( tripoint_bub_ms( 62, 62, 0 ) ) );
@@ -631,7 +632,7 @@ TEST_CASE( "mp_host_ignores_raw_monster_hp_for_stale_and_current_ids",
     bind_test_player( session );
     only_test_remote( session ).connected = true;
     set_test_admission( session, cata_mp::peer_admission::create( 701 ) );
-    auto original = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto original = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
         tripoint_bub_ms( 62, 60, 0 ) );
     REQUIRE( get_creature_tracker().add( original ) );
     cata_mp::serialize_remote_player_state( only_test_remote( session ) );
@@ -855,6 +856,7 @@ TEST_CASE( "mp_native_dispatch_rejoins_the_same_persistent_actor",
     connect( 303, impostor );
     CHECK( session.remote_players.empty() );
     monster retained_monster( mtype_id( "mon_test_zombie" ) );
+    retained_monster.bind_world( &g->runtime() );
     const auto retained_nid = session.replication.entity_ids.assign( retained_monster );
     session.grant_sequence = 88;
     connect( 404, profile );
@@ -1266,7 +1268,8 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     region.terrain->ter_set( region.terrain->get_bub( here.get_abs( isolated_tile +
             tripoint_rel_ms::above ) ), wall );
     auto &tracker = get_creature_tracker();
-    auto isolated_monster = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ), isolated_tile );
+    auto isolated_monster = make_shared_fast<monster>( here, mtype_id( "mon_test_zombie" ),
+            isolated_tile );
     REQUIRE( tracker.add( isolated_monster ) );
     const auto is_host = [&]( Creature * candidate ) {
         return candidate == &host;
@@ -1516,7 +1519,7 @@ TEST_CASE( "mp_failed_admission_metadata_cannot_leak_into_another_world",
     cata_mp::set_client_mode( true );
     cata_mp::mp_store_pending_welcome(
         R"({"type":"welcome","world_id":"11111111111111111111111111111111","world":"old world","host_name":"old host","seed":42,"host_omt":[3,4,0]})" );
-    REQUIRE( cata_mp::mp_client_spawn_omt() == tripoint_abs_omt( 3, 4, 0 ) );
+    REQUIRE( cata_mp::mp_client_spawn_omt( current ) == tripoint_abs_omt( 3, 4, 0 ) );
     // UI intent and a welcome string are insufficient: only a successful live
     // unjoined probe may retain its spawn metadata across production setup.
     REQUIRE_FALSE( current.client.pending_admission() );
@@ -1524,7 +1527,7 @@ TEST_CASE( "mp_failed_admission_metadata_cannot_leak_into_another_world",
     CHECK_FALSE( cata_mp::is_client_mode() );
     CHECK( cata_mp::mp_client_host_world_name().empty() );
     CHECK( cata_mp::mp_client_host_player_name().empty() );
-    CHECK( cata_mp::mp_client_spawn_omt() == tripoint_abs_omt::invalid );
+    CHECK( cata_mp::mp_client_spawn_omt( current ) == tripoint_abs_omt::invalid );
     CHECK( current.admission.pending_welcome.empty() );
 }
 
@@ -1535,6 +1538,7 @@ TEST_CASE( "activated_mutation_flags_belong_to_the_queried_player",
     clear_avatar();
     clear_map_without_vision();
     npc remote;
+    remote.bind_world( &g->runtime() );
     remote.normalize();
     remote.set_stored_kcal( remote.get_healthy_kcal() );
     const trait_id mutation( "WEB_RAPPEL" );
@@ -1783,7 +1787,7 @@ TEST_CASE( "authoritative_melee_uses_native_rng_damage_and_action_cost", "[multi
         }
     }
     const int distance = action == cata_mp::melee_action::reach ? 2 : 1;
-    auto first = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ),
+    auto first = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
                                             tripoint_bub_ms( 60 + distance, 60, 0 ) );
     first->set_hp( 1000 );
     auto second = make_shared_fast<monster>( *first );
@@ -1836,8 +1840,8 @@ TEST_CASE( "melee_intent_rejects_stale_targets_and_attached_mutation_payloads",
     actor.set_value( "mp_proxy", std::string( "1" ) );
     actor.set_value( "mp_player_id", test_player().str() );
     actor.set_wielded_item( item( itype_id( "spear_wood" ) ) );
-    auto target = make_shared_fast<monster>( mtype_id( "mon_test_zombie" ), tripoint_bub_ms( 61, 60,
-        0 ) );
+    auto target = make_shared_fast<monster>( get_map(), mtype_id( "mon_test_zombie" ),
+            tripoint_bub_ms( 61, 60, 0 ) );
     target->set_hp( 1000 );
     REQUIRE( get_creature_tracker().add( target ) );
     cata_mp::serialize_remote_player_state( peer );

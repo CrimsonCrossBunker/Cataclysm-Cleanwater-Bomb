@@ -26,7 +26,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
 #include "sim/world/world_runtime.h"
 #include "game_constants.h"
@@ -475,15 +474,6 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     return picked_up || !did_prompt;
 }
 
-bool Pickup::do_pickup( std::vector<item_location> &targets, std::vector<int> &quantities,
-                        bool autopickup,
-                        bool &stash_successful, Pickup::pick_info &info )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return do_pickup( g->runtime().player(), targets, quantities, autopickup,
-                      stash_successful, info, interaction::interactive );
-}
-
 bool Pickup::do_pickup( Character &player_character, std::vector<item_location> &targets,
                         std::vector<int> &quantities, bool autopickup, bool &stash_successful,
                         Pickup::pick_info &info, interaction prompts )
@@ -593,7 +583,7 @@ static void autopickup_on_world( ccb::sim::WorldRuntime &wr, const tripoint_bub_
         local.has_flag( ter_furn_flag::TFLAG_SEALED, p ) ) {
         return;
     }
-    drop_locations selected_items = auto_pickup::select_items( here, tripoint_bub_ms( p ) );
+    drop_locations selected_items = auto_pickup::select_items( local, here, tripoint_bub_ms( p ) );
     if( selected_items.empty() ) {
         return;
     }
@@ -624,15 +614,6 @@ static void autopickup_on_world( ccb::sim::WorldRuntime &wr, const tripoint_bub_
 void Pickup::autopickup( ccb::sim::WorldRuntime &world, const tripoint_bub_ms &p )
 {
     autopickup_on_world( world, p );
-}
-
-void Pickup::autopickup( const tripoint_bub_ms &p )
-{
-    // WAVE2-CROSS-SHARD
-    if( g == nullptr ) {
-        return;
-    }
-    autopickup_on_world( g->runtime(), p );
 }
 
 int Pickup::cost_to_move_item( const Character &who, const item &it )

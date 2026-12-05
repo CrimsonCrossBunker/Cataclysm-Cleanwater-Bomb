@@ -423,9 +423,11 @@ bool ccb::domains::items::process_corpse( item &item_self,  map &here, Character
         ccb::domains::game::revive_corpse( *here.world(), pos, item_self ) ) {
         if( carrier == nullptr ) {
             if( item_self.runtime_state().corpse_ptr()->in_species( species_ROBOT ) ) {
-                add_msg_if_player_sees( pos, m_warning, _( "A nearby robot has repaired itself and stands up!" ) );
+                add_msg_if_player_sees( here.world(), pos, m_warning,
+                                        _( "A nearby robot has repaired itself and stands up!" ) );
             } else {
-                add_msg_if_player_sees( pos, m_warning, _( "A nearby corpse rises and moves towards you!" ) );
+                add_msg_if_player_sees( here.world(), pos, m_warning,
+                                        _( "A nearby corpse rises and moves towards you!" ) );
             }
         } else {
             if( item_self.runtime_state().corpse_ptr()->in_species( species_ROBOT ) ) {

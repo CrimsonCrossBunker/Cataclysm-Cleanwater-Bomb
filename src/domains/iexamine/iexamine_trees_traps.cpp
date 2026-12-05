@@ -372,7 +372,7 @@ std::optional<farming_command> query_maple_work( Character &who,
                 !liquid_handler::can_handle_liquid( *items.sap, who.world() ) ) {
                 return std::nullopt;
             }
-            choice.sap_destination = query_liquid_destination( *items.sap, &*items.container,
+            choice.sap_destination = query_liquid_destination( who, *items.sap, &*items.container,
                 items.sap->uid().get_value(), true );
             if( !valid() || choice.sap_destination->kind == LD_NULL ) {
                 return std::nullopt;

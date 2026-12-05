@@ -15,6 +15,7 @@
 #include "coordinates.h"
 #include "damage.h"
 #include "dispersion.h"
+#include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
@@ -92,8 +93,8 @@ static float get_avg_melee_dmg( item cloth, bool infect_risk = false )
 {
     map &here = get_map();
 
-    monster zed( mon_manhack, mon_pos );
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    monster zed( here, mon_manhack, mon_pos );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     if( infect_risk ) {
         cloth.set_flag( json_flag_FILTHY );
     }
@@ -141,10 +142,10 @@ static float get_avg_bullet_dmg( const itype_id &clothing_id )
 {
     map &here = get_map();
     clear_map_without_vision();
-    std::unique_ptr<standard_npc> badguy = std::make_unique<standard_npc>( "TestBaddie",
-        badguy_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
-    std::unique_ptr<standard_npc> dude = std::make_unique<standard_npc>( "TestCharacter",
-        dude_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
+    std::unique_ptr<standard_npc> badguy = std::make_unique<standard_npc>( &g->runtime(),
+        "TestBaddie", badguy_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
+    std::unique_ptr<standard_npc> dude = std::make_unique<standard_npc>( &g->runtime(),
+        "TestCharacter", dude_pos, std::vector<itype_id>(), 0, 8, 8, 8, 8 );
     item cloth( clothing_id );
     projectile proj;
     proj.speed = 1000;
@@ -308,7 +309,7 @@ TEST_CASE( "Off_Limb_Ghost_ablative_vest", "[coverage]" )
         item full = item( itype_test_ghost_vest );
         ccb::domains::items::force_insert_item( full,  item( itype_test_plate_skirt_super ), pocket_type::CONTAINER );
 
-        standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+        standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
         dude.wear_item( full, false );
         damage_instance du_full = damage_instance( damage_bullet, 100.0f );
         dude.absorb_hit( weakpoint_attack(), bodypart_id( "leg_l" ), du_full );
@@ -318,7 +319,7 @@ TEST_CASE( "Off_Limb_Ghost_ablative_vest", "[coverage]" )
 
 TEST_CASE( "body_temperature_clothing_coverage_performance", "[.][performance][bodytemp]" )
 {
-    standard_npc dude( "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
+    standard_npc dude( &g->runtime(), "TestCharacter", dude_pos, {}, 0, 8, 8, 8, 8 );
     clear_character( dude, true );
 
     bool all_worn = true;

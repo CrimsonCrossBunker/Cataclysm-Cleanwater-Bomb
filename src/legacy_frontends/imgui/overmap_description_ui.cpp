@@ -6,13 +6,17 @@
 #include "city.h"
 #include "color.h"
 #include "coordinates.h"
+#include "game.h"
 #include "imgui/imgui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "mod_manager.h"
 #include "omdata.h"
 #include "output.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "worldfactory.h"
 
 void overmapbuffer::display_description_at( const tripoint_abs_sm &where, bool draw_origin )
 {
@@ -21,16 +25,20 @@ void overmapbuffer::display_description_at( const tripoint_abs_sm &where, bool d
     nc_color ter_color = oter->get_color( vision );
     std::string ter_name = colorize( oter->get_name( vision ), ter_color );
 
-    auto draw_origin_line = [&draw_origin, &oter]() {
+    auto draw_origin_line = [this, &draw_origin, &oter]() {
         if( draw_origin ) {
             ImGui::NewLine();
-            cataimgui::TextColoredParagraph( c_light_gray, get_origin( oter->get_type_id()->src ) );
+            const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
+                    ( g != nullptr ? &g->runtime() : nullptr );
+            const mod_manager *const mman = ( wr != nullptr && wr->worlds() != nullptr ) ?
+                                            &wr->worlds()->get_mod_manager() : nullptr;
+            cataimgui::TextColoredParagraph( c_light_gray, get_origin( oter->get_type_id()->src, mman ) );
         }
     };
 
     if( oter->blends_adjacent( vision ) ) {
         oter_vision::blended_omt blended = oter_vision::get_blended_omt_info(
-                                               project_to<coords::omt>( where ), vision );
+                                               *this, project_to<coords::omt>( where ), vision );
         ter_color = blended.color;
         ter_name = colorize( blended.name, ter_color );
     }

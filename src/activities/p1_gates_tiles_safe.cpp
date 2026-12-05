@@ -110,9 +110,9 @@ void open_gate_activity_actor::start( player_activity &act, Character & )
     act.moves_left = moves_total;
 }
 
-void open_gate_activity_actor::finish( player_activity &act, Character & )
+void open_gate_activity_actor::finish( player_activity &act, Character &who )
 {
-    gates::open_gate( placement );
+    gates::open_gate( target_map( who ), placement );
     act.set_to_null();
 }
 

@@ -1353,7 +1353,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
 
         SECTION( "liquid in container on floor" ) {
             ammo_jug.remove_item();
-            ammo_jug = item_location( map_cursor( near_point ), &here.add_item( near_point,
+            ammo_jug = item_location( map_cursor( here, near_point ), &here.add_item( near_point,
                                       item( itype_bottle_plastic ) ) );
             ccb::domains::items::fill_with( *(ammo_jug),  item( itype_water_clean ) );
             ammo_volume = ccb::domains::items::get_contents_volume( *(ammo_jug) );
@@ -1365,7 +1365,7 @@ TEST_CASE( "reload_liquid_container", "[reload] [liquid]" )
         }
 
         SECTION( "liquid spill on floor" ) {
-            REQUIRE( ccb::domains::items::spill_contents( *(ammo_jug),  near_point ) );
+            REQUIRE( ccb::domains::items::spill_contents( *(ammo_jug), &here, near_point ) );
             g->reload_wielded();
             if( !!dummy.mind().activity ) {
                 process_activity( dummy );

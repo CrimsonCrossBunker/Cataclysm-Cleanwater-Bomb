@@ -147,7 +147,7 @@ struct disassembly_roll_output {
 bool populate_default_disassembly_components(
     const recipe &dis, const requirement_data &dis_requirements,
     const item &dis_item, const int quantity, item_components &components,
-    const time_point &now )
+    const time_point &now, const ccb::sim::WorldRuntime *const world )
 {
     if( !components.empty() ) {
         return true;
@@ -166,7 +166,8 @@ bool populate_default_disassembly_components(
         ccb::domains::items::compress_charges_or_liquid( newit, compcount );
         if( newit.is_magazine() && dis.has_flag( flag_FULL_MAGAZINE ) ) {
             if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( newit.ammo_default() ) ) {
-                newit.ammo_set( newit.ammo_default(), ccb::domains::items::ammo_capacity( newit, *at ) );
+                newit.ammo_set( newit.ammo_default(),
+                                ccb::domains::items::ammo_capacity( newit, *at, false, world ) );
             }
         }
         for( ; compcount > 0; compcount-- ) {
@@ -330,7 +331,7 @@ std::vector<item_location> ccb::domains::character::complete_disassemble(
     item_components components = dis_item.components;
     const time_point now = calendar::now( char_self.world() );
     if( !populate_default_disassembly_components( dis, dis_requirements, dis_item, quantity,
-            components, now ) ) {
+            components, now, char_self.world() ) ) {
         return {};
     }
 

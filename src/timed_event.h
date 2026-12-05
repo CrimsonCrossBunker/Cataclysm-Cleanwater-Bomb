@@ -118,10 +118,8 @@ class timed_event_manager
         /// Process all queued events, potentially altering the game state and
         /// modifying the event queue.
         void process();
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        static void serialize_all( JsonOut &jsout );
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        static void unserialize_all( const JsonArray &ja );
+        void serialize_all( JsonOut &jsout ) const;
+        void unserialize_all( const JsonArray &ja );
 
         void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
             world_.bind( w );

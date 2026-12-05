@@ -20,6 +20,11 @@ class spell;
 class spell_type;
 enum class spell_adjustment : int;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace cata::lua_platform
 {
 class game_handle;
@@ -224,7 +229,8 @@ sol::table spell_difficulty(
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation );
 int spell_experience_for_level(
-    const script_game_id &requested_id, const int level );
+    const script_game_id &requested_id, int level,
+    const ccb::sim::WorldRuntime *world = nullptr );
 sol::table spell_level_adjustment(
     sol::this_state lua, const game_handle &handle,
     const sol::optional<script_game_id> &requested_id,

@@ -438,7 +438,8 @@ int ccb::domains::items::link_sort_key( const item &item_self )
 namespace
 {
 
-bool validate_link_supply_source( item &item_self, Character *carrier, const tripoint_bub_ms &pos,
+bool validate_link_supply_source( item &item_self, const ccb::sim::WorldRuntime *world,
+                                  Character *carrier, const tripoint_bub_ms &pos,
                                   bool &early_ret )
 {
     // Old cables without a device UID retain the original flag-based lookup.
@@ -454,7 +455,7 @@ bool validate_link_supply_source( item &item_self, Character *carrier, const tri
             return is_linked_supply( device ) && carrier->is_worn( device );
         } ) );
         if( !has_pack ) {
-            add_msg_if_player_sees( pos, m_bad, _( "The %s has come loose from the solar pack." ),
+            add_msg_if_player_sees( world, pos, m_bad, _( "The %s has come loose from the solar pack." ),
                                     ccb::domains::items::link_name( item_self ) );
             ccb::domains::items::reset_link( item_self, true, carrier );
             early_ret = false;
@@ -463,7 +464,7 @@ bool validate_link_supply_source( item &item_self, Character *carrier, const tri
     }
     if( ccb::domains::items::link( item_self ).source == link_state::ups &&
         ( !carrier || !carrier->cache_has_item_with( flag_IS_UPS, is_linked_supply ) ) ) {
-        add_msg_if_player_sees( pos, m_bad, _( "The %s has come loose from the UPS." ),
+        add_msg_if_player_sees( world, pos, m_bad, _( "The %s has come loose from the UPS." ),
                                 ccb::domains::items::link_name( item_self ) );
         ccb::domains::items::reset_link( item_self, true, carrier );
         early_ret = false;
@@ -480,7 +481,8 @@ bool validate_link_supply_source( item &item_self, Character *carrier, const tri
     return true;
 }
 
-bool check_link_length_limit( item &item_self, Character *carrier, const tripoint_bub_ms &pos,
+bool check_link_length_limit( item &item_self, const ccb::sim::WorldRuntime *world,
+                              Character *carrier, const tripoint_bub_ms &pos,
                               bool last_t_abs_pos_is_oob, bool is_cable_item )
 {
     if( debug_mode ) {
@@ -498,7 +500,7 @@ bool check_link_length_limit( item &item_self, Character *carrier, const tripoin
         if( carrier != nullptr ) {
             carrier->add_msg_if_player( m_bad, _( "Your %s breaks loose!" ), cable_name );
         } else {
-            add_msg_if_player_sees( pos, m_bad, _( "Your %s breaks loose!" ), cable_name );
+            add_msg_if_player_sees( world, pos, m_bad, _( "Your %s breaks loose!" ), cable_name );
         }
         return true;
     }
@@ -588,7 +590,7 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
 
     const bool is_cable_item = item_self.has_flag( flag_CABLE_SPOOL );
     bool early_ret = false;
-    if( !validate_link_supply_source( item_self, carrier, pos, early_ret ) ) {
+    if( !validate_link_supply_source( item_self, here.world(), carrier, pos, early_ret ) ) {
         return early_ret;
     }
 
@@ -662,7 +664,8 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
             ccb::domains::items::link( item_self ).t_mount.abs().x() +
             ccb::domains::items::link( item_self ).t_mount.abs().y() +
             ccb::domains::items::link( item_self ).t_mount.abs().z();
-        if( check_link_length_limit( item_self, carrier, pos, last_t_abs_pos_is_oob, is_cable_item ) ) {
+        if( check_link_length_limit( item_self, here.world(), carrier, pos, last_t_abs_pos_is_oob,
+                                     is_cable_item ) ) {
             return ccb::domains::items::reset_link( item_self, true, carrier );
         }
         return false;
@@ -676,7 +679,7 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
 
     if( ccb::domains::items::link( item_self ).last_processed <=
         t_veh->part( link_vp_index ).last_disconnected ) {
-        add_msg_if_player_sees( pos, m_warning, string_format( _( "You detached the %s." ),
+        add_msg_if_player_sees( here.world(), pos, m_warning, string_format( _( "You detached the %s." ),
                                 item_self.type_name() ) );
         return ccb::domains::items::reset_link( item_self, true, carrier, -2 );
     }
@@ -702,7 +705,8 @@ bool ccb::domains::items::process_link( item &item_self, map &here, Character *c
     if( length_check_needed ) {
         ccb::domains::items::link( item_self ).length =
             rl_dist( pos, t_veh_bub_pos + t_veh->part( link_vp_index ).precalc[0].raw() );
-        if( check_link_length_limit( item_self, carrier, pos, last_t_abs_pos_is_oob, is_cable_item ) ) {
+        if( check_link_length_limit( item_self, here.world(), carrier, pos, last_t_abs_pos_is_oob,
+                                     is_cable_item ) ) {
             return ccb::domains::items::reset_link( item_self, true, carrier, link_vp_index );
         }
     }

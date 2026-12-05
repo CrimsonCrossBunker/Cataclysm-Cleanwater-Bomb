@@ -8,7 +8,6 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
-#include "item.h"
 #include "item_location.h"
 #include "magic.h"
 #include "map.h"

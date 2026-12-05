@@ -15,7 +15,6 @@
 #include "condition.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
 #include "map_extras.h"
@@ -352,11 +351,6 @@ void check_mapgen_definitions( const ccb::sim::WorldRuntime *const rt )
     }
 }
 
-// WAVE2-CROSS-SHARD: pending src/init.cpp:1396
-void check_mapgen_definitions()
-{
-    check_mapgen_definitions( g != nullptr ? &g->runtime() : nullptr );
-}
 
 std::shared_ptr<mapgen_function>
 load_mapgen_function( const JsonObject &jio, const std::string &id_base,

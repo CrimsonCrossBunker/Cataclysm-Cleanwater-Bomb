@@ -8,14 +8,12 @@
 
 #include "cata_variant.h"
 #include "avatar.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "event.h"
 #include "event_bus.h"
-#include "game.h"
 #include "mtype.h"
 #include "mp_actor_binding.h"
 #include "mp_client_conn.h"
@@ -153,9 +151,7 @@ void kill_tracker::notify( const cata::event &event )
     }
     const character_id id = event.get<character_id>( "killer" );
     ccb::sim::WorldRuntime *const wr =
-        subscribed_bus() != nullptr ? subscribed_bus()->world() :
-        // STEP3-LEGACY-WRAPPER (LF-ONLY): tests/kill_tracker_test.cpp calls notify() on unsubscribed kill_tracker
-        ( g != nullptr ? &g->runtime() : nullptr );
+        subscribed_bus() != nullptr ? subscribed_bus()->world() : nullptr;
     if( wr == nullptr ||
         ( wr->multiplayer_session() != nullptr &&
           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ||

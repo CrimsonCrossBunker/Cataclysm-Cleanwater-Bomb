@@ -66,7 +66,7 @@ static item_location place_fuel_item( item obj, const bool carried, const tripoi
     if( carried ) {
         return get_avatar().i_add( std::move( obj ) );
     }
-    return item_location( map_cursor( pos ), &get_map().add_item_or_charges( pos, obj ) );
+    return item_location( map_cursor( get_map(), pos ), &get_map().add_item_or_charges( pos, obj ) );
 }
 
 TEST_CASE( "gasoline_pours_from_tool_into_filled_can_on_ground_or_in_inventory",
@@ -99,7 +99,7 @@ TEST_CASE( "gasoline_pours_from_tool_into_filled_can_on_ground_or_in_inventory",
     liquid_dest_opt target;
     target.dest_opt = LD_ITEM;
     target.item_loc = can_loc;
-    REQUIRE( liquid_handler::handle_liquid( ccb::domains::items::first_ammo( *(tool_loc) ), target, &*tool_loc, 0 ) );
+    REQUIRE( liquid_handler::handle_liquid( you, ccb::domains::items::first_ammo( *(tool_loc) ), target, &*tool_loc, 0 ) );
     CHECK( tool_loc->ammo_remaining() == 0 );
     CHECK( can_loc->only_item().charges == 6244 );
     CHECK( can_loc->only_item().volume() == 6244_ml );
@@ -160,7 +160,7 @@ TEST_CASE( "temporary_liquid_drinks_apply_each_serving", "[liquid][handler]" )
         target.dest_opt = LD_CONSUME;
         const units::volume before = you.metabolism().stomach.get_water();
         const int moves = you.get_moves();
-        REQUIRE( liquid_handler::handle_liquid( water, target, nullptr, 0 ) );
+        REQUIRE( liquid_handler::handle_liquid( you, water, target, nullptr, 0 ) );
         CHECK( water.charges == remaining );
         CHECK( you.metabolism().stomach.get_water() > before );
         CHECK( you.get_moves() < moves );
@@ -194,7 +194,7 @@ TEST_CASE( "handle_liquid_returns_false_when_target_container_is_full",
     here.add_item_or_charges( container_pos, container );
     map_stack items_at = here.i_at( container_pos );
     REQUIRE( !items_at.empty() );
-    item_location cont_loc( map_cursor( container_pos ), &items_at.only_item() );
+    item_location cont_loc( map_cursor( here, container_pos ), &items_at.only_item() );
     REQUIRE( cont_loc.get_item() != nullptr );
 
     // Create liquid to pour
@@ -209,7 +209,7 @@ TEST_CASE( "handle_liquid_returns_false_when_target_container_is_full",
     const int moves_before = dummy.get_moves();
     const int charges_before = liquid.charges;
 
-    bool result = liquid_handler::handle_liquid( liquid, target, nullptr, 0 );
+    bool result = liquid_handler::handle_liquid( dummy, liquid, target, nullptr, 0 );
 
     CHECK_FALSE( result );
     CHECK( liquid.charges == charges_before );
@@ -236,12 +236,12 @@ TEST_CASE( "no_reload_container_rejects_poured_liquid", "[liquid][handler]" )
     CHECK( ccb::domains::items::get_remaining_capacity_for_liquid( container,  liquid, true ) > 0 );
     container.unset_flag( flag_VEHICLE );
     here.add_item_or_charges( pos, container );
-    item_location target_loc( map_cursor( pos ), &here.i_at( pos ).only_item() );
+    item_location target_loc( map_cursor( here, pos ), &here.i_at( pos ).only_item() );
     liquid_dest_opt target;
     target.dest_opt = LD_ITEM;
     target.item_loc = target_loc;
 
-    CHECK_FALSE( liquid_handler::handle_liquid( liquid, target, nullptr, 0 ) );
+    CHECK_FALSE( liquid_handler::handle_liquid( you, liquid, target, nullptr, 0 ) );
     CHECK( liquid.charges == 10 );
     CHECK( target_loc->empty() );
 }
@@ -259,7 +259,7 @@ TEST_CASE( "pouring_only_fills_the_selected_container", "[liquid][handler]" )
     // The nested tube would win automatic pocket selection, despite NO_RELOAD.
     ccb::domains::items::get_container_pockets( inner ).front()->settings.set_priority( 100 );
     REQUIRE( outer.put_in( inner, pocket_type::CONTAINER ).success() );
-    item_location target( map_cursor( pos ), &here.add_item_or_charges( pos, outer ) );
+    item_location target( map_cursor( here, pos ), &here.add_item_or_charges( pos, outer ) );
     item *nested = &target->only_item();
     item liquid( itype_gasoline );
     liquid.charges = 10;
@@ -288,7 +288,7 @@ TEST_CASE( "pouring_requires_actual_liquid_transfer", "[liquid][handler]" )
     item gasoline( itype_gasoline );
     gasoline.charges = 100;
     REQUIRE( ccb::domains::items::fill_with( container,  gasoline, 1 ) == 1 );
-    item_location target( map_cursor( pos ), &here.add_item_or_charges( pos, container ) );
+    item_location target( map_cursor( here, pos ), &here.add_item_or_charges( pos, container ) );
 
     SECTION( "sealed_pocket_has_capacity_but_cannot_receive_liquid" ) {
         REQUIRE( ccb::domains::items::get_container_pockets( *(target) ).front()->seal() );
@@ -311,7 +311,7 @@ TEST_CASE( "frozen_fuel_cannot_be_poured_directly", "[liquid][handler]" )
     avatar &you = get_avatar();
     map &here = get_map();
     const tripoint_bub_ms pos = you.pos_bub() + tripoint::east;
-    item_location target( map_cursor( pos ), &here.add_item_or_charges( pos,
+    item_location target( map_cursor( here, pos ), &here.add_item_or_charges( pos,
                           item( itype_test_watertight_open_sealed_container_250ml ) ) );
     item gasoline( itype_gasoline );
     gasoline.charges = 100;
@@ -344,8 +344,8 @@ TEST_CASE( "cold_gasoline_can_be_split_between_containers", "[liquid][handler]" 
     const tripoint_bub_ms second_pos = you.pos_bub() + tripoint::west;
     here.add_item_or_charges( first_pos, first );
     here.add_item_or_charges( second_pos, item( itype_test_watertight_open_sealed_container_250ml ) );
-    item_location first_loc( map_cursor( first_pos ), &here.i_at( first_pos ).only_item() );
-    item_location second_loc( map_cursor( second_pos ), &here.i_at( second_pos ).only_item() );
+    item_location first_loc( map_cursor( here, first_pos ), &here.i_at( first_pos ).only_item() );
+    item_location second_loc( map_cursor( here, second_pos ), &here.i_at( second_pos ).only_item() );
 
     REQUIRE( ccb::domains::character::pour_into( you,  first_loc, gasoline, true, true ) );
     CHECK( first_loc->only_item().charges > first_fill );

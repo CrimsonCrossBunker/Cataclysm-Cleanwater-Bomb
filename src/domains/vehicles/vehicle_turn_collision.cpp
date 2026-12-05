@@ -281,7 +281,8 @@ void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self
     if( follow_protocol && ( !followed || followed->body_state().in_vehicle ||
                              !here->inbounds( followed->pos_abs() ) ) ) {
         if( here->is_reality_bubble() ) { // TODO: Make sound handling map aware
-            sounds::sound( veh_self.pos_bub( *here ), 30, sounds::sound_t::alert,
+            sounds::sound( here->world() != nullptr ? here->world() : veh_self.world(),
+                           veh_self.pos_bub( *here ), 30, sounds::sound_t::alert,
                            string_format( _( "the %s emitting a beep and saying \"Autonomous driving protocols suspended!\"" ),
                                           veh_self.name ) );
         }
@@ -296,7 +297,8 @@ void ccb::domains::vehicles::autopilot::drive_to_local_target( vehicle &veh_self
     if( stop ) {
         if( veh_self.autopilot_on ) {
             if( here->is_reality_bubble() ) { // TODO: Make sound handling map aware
-                sounds::sound( veh_self.pos_bub( *here ), 30, sounds::sound_t::alert,
+                sounds::sound( here->world() != nullptr ? here->world() : veh_self.world(),
+                               veh_self.pos_bub( *here ), 30, sounds::sound_t::alert,
                                string_format( _( "the %s emitting a beep and saying \"Obstacle detected!\"" ),
                                               veh_self.name ) );
             }

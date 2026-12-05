@@ -413,7 +413,8 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
                                   _( "You try to use your %s, but the handle detached, so you reattach it." ), it->tname() );
             return std::nullopt;
         }
-        if( ccb::domains::items::ammo_capacity( *(it),  ammo_battery ) > it->ammo_remaining( ) ) {
+        if( ccb::domains::items::ammo_capacity( *it, ammo_battery, false,
+                                                p->world() ) > it->ammo_remaining() ) {
             p->add_msg_if_player( _( "You start cranking the %s to charge its %s." ), it->tname(),
                                   ccb::domains::items::magazine_current( *(it) )->tname() );
             // 1 day is an upper bound; expectation is it runs until the player is too tired.

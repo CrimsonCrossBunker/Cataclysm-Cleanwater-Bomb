@@ -457,8 +457,6 @@ class overmap
         overmap( const overmap & ) = default;
         overmap( overmap && ) = default;
         explicit overmap( overmapbuffer &omb, const point_abs_om &p );
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        explicit overmap( const point_abs_om &p );
         ~overmap();
 
         overmap &operator=( const overmap & ) = default;

@@ -180,13 +180,13 @@ class zone_options
 
         /* query only necessary options at zone creation, one by one
          * returns true if successful, returns false if fails or canceled */
-        virtual bool query_at_creation() {
+        virtual bool query_at_creation( zone_manager &/*mgr*/, Character &/*player_character*/ ) {
             return true;
         }
 
         /* query options, first uilist should allow to pick an option to edit (if more than one)
          * returns true if something is changed, otherwise returns false */
-        virtual bool query() {
+        virtual bool query( zone_manager &/*mgr*/, Character &/*player_character*/ ) {
             return false;
         }
 
@@ -226,8 +226,8 @@ class plot_options : public zone_options, public mark_option
             changed,
         };
 
-        query_seed_result query_seed();
-        bool query_fertilizer();
+        query_seed_result query_seed( zone_manager &mgr, Character &player_character );
+        bool query_fertilizer( Character &player_character );
 
     public:
         zone_options_kind options_kind() const override {
@@ -257,8 +257,8 @@ class plot_options : public zone_options, public mark_option
             return true;
         }
 
-        bool query_at_creation() override;
-        bool query() override;
+        bool query_at_creation( zone_manager &mgr, Character &player_character ) override;
+        bool query( zone_manager &mgr, Character &player_character ) override;
 
         std::string get_zone_name_suggestion() const override;
 
@@ -318,8 +318,8 @@ class blueprint_options :
             const construction_id &idx,
             std::set<construction_id> &skip_index );
 
-        bool query_at_creation() override;
-        bool query() override;
+        bool query_at_creation( zone_manager &mgr, Character &player_character ) override;
+        bool query( zone_manager &mgr, Character &player_character ) override;
 
         std::string get_zone_name_suggestion() const override;
 
@@ -357,8 +357,8 @@ class ignorable_options : public zone_options
             return true;
         }
 
-        bool query_at_creation() override;
-        bool query() override;
+        bool query_at_creation( zone_manager &mgr, Character &player_character ) override;
+        bool query( zone_manager &mgr, Character &player_character ) override;
 
         std::vector<std::pair<std::string, std::string>> get_descriptions() const override;
 
@@ -407,8 +407,8 @@ class loot_options : public zone_options, public mark_option
             return true;
         }
 
-        bool query_at_creation() override;
-        bool query() override;
+        bool query_at_creation( zone_manager &mgr, Character &player_character ) override;
+        bool query( zone_manager &mgr, Character &player_character ) override;
 
         std::string get_zone_name_suggestion() const override;
 
@@ -477,8 +477,8 @@ class unload_options : public zone_options, public mark_option
             return true;
         }
 
-        bool query_at_creation() override;
-        bool query() override;
+        bool query_at_creation( zone_manager &mgr, Character &player_character ) override;
+        bool query( zone_manager &mgr, Character &player_character ) override;
 
         std::string get_zone_name_suggestion() const override;
 
@@ -520,8 +520,8 @@ class study_zone_options : public zone_options
             return true;
         }
 
-        bool query_at_creation() override;
-        bool query() override;
+        bool query_at_creation( zone_manager &mgr, Character &player_character ) override;
+        bool query( zone_manager &mgr, Character &player_character ) override;
 
         std::string get_zone_name_suggestion() const override;
 
@@ -661,11 +661,10 @@ class zone_data
         }
 
         // returns true if name is changed
-        bool set_name(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+        bool set_name( zone_manager &mgr );
         bool set_name( zone_manager &mgr, const std::string &new_name );
-        bool set_name( const std::string &new_name ); // WAVE2-CROSS-SHARD
         // returns true if type is changed
-        bool set_type(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
+        bool set_type( zone_manager &mgr, Character &player_character );
         // We need to be able to suppress the display of zones when the movement is part of a map rotation, as the underlying
         // field is automatically rotated by the map rotation itself.
         // One version for personal zones and one for the rest
@@ -673,26 +672,17 @@ class zone_data
                            const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position,
                            bool manual = true, bool update_avatar = true,
                            bool skip_cache_update = false, bool suppress_display_update = false );
-        void set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> &position, bool manual = true,
-                           bool update_avatar = true, bool skip_cache_update = false,
-                           bool suppress_display_update = false ); // WAVE2-CROSS-SHARD
         void set_position( zone_manager &mgr,
                            const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position,
                            bool manual = true, bool update_avatar = true,
                            bool skip_cache_update = false, bool suppress_display_update = false );
-        void set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> &position, bool manual = true,
-                           bool update_avatar = true, bool skip_cache_update = false,
-                           bool suppress_display_update = false ); // WAVE2-CROSS-SHARD
         void set_enabled( zone_manager &mgr, bool enabled_arg );
-        void set_enabled( bool enabled_arg ); // WAVE2-CROSS-SHARD
         void set_temporary_disabled( zone_manager &mgr, bool enabled_arg );
-        void set_temporary_disabled( bool enabled_arg ); // WAVE2-CROSS-SHARD
         // Displays/removes display fields based on the current is_displayed value.
         // Can be used to "repair" the display when an overlapping field has removed its
         // part of the shared area, as well as for the actual setting/removal of the fields.
         void refresh_display( ccb::sim::WorldRuntime *world ) const;
         void toggle_display( zone_manager &mgr );
-        void toggle_display(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
         void set_is_vehicle( bool is_vehicle_arg );
 
         static std::string make_type_hash( const zone_type_id &_type, const faction_id &_fac ) {
@@ -1047,6 +1037,11 @@ class zone_manager_ui
 
 void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end,
                         zone_type_id const &type,
+                        faction_id const &fac, std::string const &name,
+                        std::string const &filter, map *pmap );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ mapgen_place_zone callers without map*
+void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end,
+                        zone_type_id const &type,
                         faction_id const &fac = your_fac, std::string const &name = {},
-                        std::string const &filter = {}, map *pmap = nullptr );
+                        std::string const &filter = {} );
 #endif // CATA_SRC_CLZONES_H

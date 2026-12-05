@@ -18,6 +18,7 @@
 #include "explosion.h"
 #include "explosion_light.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/frontend_lifecycle.h"

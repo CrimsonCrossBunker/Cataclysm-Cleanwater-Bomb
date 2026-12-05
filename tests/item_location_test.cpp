@@ -13,6 +13,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_location.h"
@@ -58,7 +59,7 @@ TEST_CASE( "item_location_can_maintain_reference_despite_item_removal", "[item][
     m.add_item( pos, item( itype_tshirt ) );
     m.add_item( pos, item( itype_jeans ) );
     m.add_item( pos, item( itype_jeans ) );
-    map_cursor cursor( pos );
+    map_cursor cursor( m, pos );
     item *tshirt = nullptr;
     cursor.visit_items( [&tshirt]( item * i, item * ) {
         if( i->typeId() == itype_tshirt ) {
@@ -91,7 +92,7 @@ TEST_CASE( "item_location_doesnt_return_stale_map_item", "[item][item_location]"
     tripoint_bub_ms pos( 60, 60, 0 );
     m.i_clear( pos );
     m.add_item( pos, item( itype_tshirt ) );
-    item_location item_loc( map_cursor( pos ), &m.i_at( pos ).only_item() );
+    item_location item_loc( map_cursor( m, pos ), &m.i_at( pos ).only_item() );
     REQUIRE( item_loc->typeId() == itype_tshirt );
     m.i_rem( pos, &*item_loc );
     m.add_item( pos, item( itype_jeans ) );
@@ -139,7 +140,7 @@ static item_location deserialize_item_location( const std::string &json_str )
     item_location loc;
     JsonValue jv = json_loader::from_string( json_str );
     JsonObject jo = jv;
-    loc.deserialize( jo );
+    loc.deserialize( jo, &g->runtime() );
     return loc;
 }
 
@@ -292,7 +293,7 @@ TEST_CASE( "item_location_in_container_survives_restack", "[item][item_location]
     REQUIRE( tshirt_ptr != nullptr );
 
     // Create item_location pointing to tshirt inside backpack
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
     item_location tshirt_loc( backpack_loc, tshirt_ptr );
     REQUIRE( tshirt_loc->typeId() == itype_tshirt );
 
@@ -341,7 +342,7 @@ TEST_CASE( "item_location_in_container_survives_removal", "[item][item_location]
     REQUIRE( jeans_ptr != nullptr );
 
     // Create item_location pointing to tshirt
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
     item_location tshirt_loc( backpack_loc, tshirt_ptr );
 
     // Serialize
@@ -381,7 +382,7 @@ TEST_CASE( "item_location_in_container_uid_miss_becomes_nowhere",
     }
     REQUIRE( tshirt_ptr != nullptr );
 
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
     item_location tshirt_loc( backpack_loc, tshirt_ptr );
 
     // Serialize
@@ -431,7 +432,7 @@ TEST_CASE( "item_location_on_map_survives_removal", "[item][item_location][item_
     REQUIRE( tshirt_ptr != nullptr );
     REQUIRE( first_jeans != nullptr );
 
-    item_location tshirt_loc( map_cursor( pos ), tshirt_ptr );
+    item_location tshirt_loc( map_cursor( m, pos ), tshirt_ptr );
     REQUIRE( tshirt_loc->typeId() == itype_tshirt );
 
     // Serialize
@@ -604,7 +605,7 @@ TEST_CASE( "expired_item_location_serializes_as_nowhere", "[item][item_location]
     m.i_clear( pos );
 
     m.add_item( pos, item( itype_tshirt ) );
-    item_location loc( map_cursor( pos ), &m.i_at( pos ).only_item() );
+    item_location loc( map_cursor( m, pos ), &m.i_at( pos ).only_item() );
     REQUIRE( loc );
     REQUIRE( loc->typeId() == itype_tshirt );
 
@@ -693,7 +694,7 @@ TEST_CASE( "item_location_in_container_deserialize_without_uid_falls_back_to_ind
     item &placed_backpack = m.i_at( pos ).only_item();
 
     // First, serialize the parent (backpack on map) normally -- it has a UID
-    item_location backpack_loc( map_cursor( pos ), &placed_backpack );
+    item_location backpack_loc( map_cursor( m, pos ), &placed_backpack );
 
     // Find the actual index of the tshirt in the container
     int tshirt_idx = -1;

@@ -38,7 +38,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         }
 
         if( !check_only ) {
-            sounds::sound( p, 6, sounds::sound_t::movement, _( "swish" ), true,
+            sounds::sound( world(), p, 6, sounds::sound_t::movement, _( "swish" ), true,
                            "open_door", ter.id.str() );
             ter_set( p, ter.open );
 
@@ -58,7 +58,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         }
 
         if( !check_only ) {
-            sounds::sound( p, 6, sounds::sound_t::movement, _( "swish" ), true,
+            sounds::sound( world(), p, 6, sounds::sound_t::movement, _( "swish" ), true,
                            "open_door", furn.id.str() );
             furn_set( p, furn.open );
         }
@@ -98,14 +98,14 @@ bool map::close_door( const tripoint_bub_ms &p, const bool inside, const bool ch
     const furn_t &furn = this->furn( p ).obj();
     if( ter.close && !furn.id ) {
         if( !check_only ) {
-            sounds::sound( p, 10, sounds::sound_t::movement, _( "swish" ), true,
+            sounds::sound( world(), p, 10, sounds::sound_t::movement, _( "swish" ), true,
                            "close_door", ter.id.str() );
             ter_set( p, ter.close );
         }
         return true;
     } else if( furn.close ) {
         if( !check_only ) {
-            sounds::sound( p, 10, sounds::sound_t::movement, _( "swish" ), true,
+            sounds::sound( world(), p, 10, sounds::sound_t::movement, _( "swish" ), true,
                            "close_door", furn.id.str() );
             furn_set( p, furn.close );
         }

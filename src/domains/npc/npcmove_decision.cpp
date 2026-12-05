@@ -185,6 +185,61 @@ npc_action npc::method_of_fleeing()
     return npc_flee;
 }
 
+static npc_action choose_separated_follower_needs_action(
+    npc &who, const Character *leader, const map *here, npc_short_term_cache &cache )
+{
+    std::vector<std::pair<float, std::string>> choices;
+    behavior::character_oracle_t oracle( &who );
+    if( ccb::domains::character::needs_food( who ) &&
+        who.get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ) {
+        choices.emplace_back( who.current_need_urgency( npc::need_goal_id::drink_water ), "drink" );
+    }
+    if( ccb::domains::character::needs_food( who ) &&
+        ( who.get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ||
+          oracle.needs_food_badly( "" ) == behavior::status_t::running ) ) {
+        choices.emplace_back( who.current_need_urgency( npc::need_goal_id::eat_food ), "eat" );
+    }
+    if( oracle.needs_warmth_badly( "" ) == behavior::status_t::running ) {
+        choices.emplace_back( who.current_need_urgency( npc::need_goal_id::seek_warmth ), "warmth" );
+    }
+    const healing_options treatment = who.has_healing_options( who.patient_assessment( who ) );
+    if( treatment.any_true() ) {
+        const item &medical = who.get_healing_item( treatment );
+        if( !medical.is_null() && !medical.is_filthy() &&
+            medical.is_owned_by( who, true ) &&
+            craft_reservation::usable_by_automation( medical ) &&
+            ccb::domains::items::ammo_sufficient( medical, &who ) ) {
+            choices.emplace_back( who.autonomous_care_priority( who ) / 1000.0f, "heal" );
+        }
+    }
+    std::stable_sort( choices.begin(), choices.end(), []( const auto & a, const auto & b ) {
+        return a.first > b.first;
+    } );
+    for( const auto &choice : choices ) {
+        if( choice.second == "heal" ) {
+            cache.can_heal = treatment;
+            who.autonomy.reason = _( "Treating my injuries before rejoining the team." );
+            return npc_heal;
+        }
+        if( ( choice.second == "drink" && who.consume_food( npc::consume_filter::drink_only ) ) ||
+            ( choice.second == "eat" && who.consume_food( npc::consume_filter::food_only ) ) ||
+            ( choice.second == "warmth" && who.wear_warmest_item() ) ) {
+            who.autonomy.reason = _( "Using carried supplies before rejoining the team." );
+            return npc_noop;
+        }
+    }
+    if( leader && !who.rules.has_flag( ally_rule::hold_the_line ) &&
+        who.rules.engagement != combat_engagement::NO_MOVE &&
+        who.rules.engagement != combat_engagement::FREE_FIRE ) {
+        who.autonomy.reason = _( "Rejoining the team before searching for more supplies." );
+        if( !who.sees( *here, *leader ) ) {
+            return npc_look_for_player;
+        }
+        return leader->body_state().in_vehicle ? npc_follow_embarked : npc_follow_player;
+    }
+    return npc_undecided;
+}
+
 npc_action npc::autonomous_needs_action()
 {
     if( !is_player_ally() || attitude != NPCATT_FOLLOW || mind_.activity || in_sleep_state() ||
@@ -204,53 +259,7 @@ npc_action npc::autonomous_needs_action()
                           rl_dist( pos_bub(), leader->pos_bub() ) <= 6;
     // Separated followers may care for themselves, but must not start an external scavenging trip.
     if( !together ) {
-        std::vector<std::pair<float, std::string>> choices;
-        behavior::character_oracle_t oracle( this );
-        if( ccb::domains::character::needs_food( *this ) && get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ) {
-            choices.emplace_back( current_need_urgency( need_goal_id::drink_water ), "drink" );
-        }
-        if( ccb::domains::character::needs_food( *this ) && ( get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ||
-                              oracle.needs_food_badly( "" ) == behavior::status_t::running ) ) {
-            choices.emplace_back( current_need_urgency( need_goal_id::eat_food ), "eat" );
-        }
-        if( oracle.needs_warmth_badly( "" ) == behavior::status_t::running ) {
-            choices.emplace_back( current_need_urgency( need_goal_id::seek_warmth ), "warmth" );
-        }
-        const healing_options treatment = has_healing_options( patient_assessment( *this ) );
-        if( treatment.any_true() ) {
-            const item &medical = get_healing_item( treatment );
-            if( !medical.is_null() && !medical.is_filthy() &&
-                medical.is_owned_by( *this, true ) &&
-                craft_reservation::usable_by_automation( medical ) && ccb::domains::items::ammo_sufficient( medical,  this ) ) {
-                choices.emplace_back( autonomous_care_priority( *this ) / 1000.0f, "heal" );
-            }
-        }
-        std::stable_sort( choices.begin(), choices.end(), []( const auto & a, const auto & b ) {
-            return a.first > b.first;
-        } );
-        for( const auto &choice : choices ) {
-            if( choice.second == "heal" ) {
-                ai_cache.can_heal = treatment;
-                autonomy.reason = _( "Treating my injuries before rejoining the team." );
-                return npc_heal;
-            }
-            if( ( choice.second == "drink" && consume_food( consume_filter::drink_only ) ) ||
-                ( choice.second == "eat" && consume_food( consume_filter::food_only ) ) ||
-                ( choice.second == "warmth" && wear_warmest_item() ) ) {
-                autonomy.reason = _( "Using carried supplies before rejoining the team." );
-                return npc_noop;
-            }
-        }
-        if( leader && !rules.has_flag( ally_rule::hold_the_line ) &&
-            rules.engagement != combat_engagement::NO_MOVE &&
-            rules.engagement != combat_engagement::FREE_FIRE ) {
-            autonomy.reason = _( "Rejoining the team before searching for more supplies." );
-            if( !sees( *here, *leader ) ) {
-                return npc_look_for_player;
-            }
-            return leader->body_state().in_vehicle ? npc_follow_embarked : npc_follow_player;
-        }
-        return npc_undecided;
+        return choose_separated_follower_needs_action( *this, leader, here, ai_cache );
     }
     behavior::character_oracle_t oracle( this );
     std::vector<std::pair<float, std::string>> choices;

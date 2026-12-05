@@ -16,6 +16,7 @@
 #include "enums.h"
 #include "explosion.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -115,7 +116,7 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     }
     REQUIRE( ccb::domains::items::gunmods( *(turret.base()) ).empty() );
     std::vector<std::string> messages;
-    CHECK( ccb::domains::items::get_min_str( *(turret.base()) ) == 0 );
+    CHECK( ccb::domains::items::get_min_str( *(turret.base()), &g->runtime() ) == 0 );
     CHECK( gunmode_checks_common( you, here, messages, ccb::domains::items::gun_current_mode( *(turret.base()) ) ) );
 
     REQUIRE( part.ammo_set( itype_id( "33naval_ball" ) ) > 0 );
@@ -134,7 +135,7 @@ TEST_CASE( "vehicle_mount_supports_naval_rifle_strength", "[vehicle][gun][turret
     CHECK( target.get_hp() < original_hp );
 
     const item removed = ccb::domains::vehicles::topology::part_to_item( *(veh),  here, part );
-    CHECK( ccb::domains::items::get_min_str( removed ) == 90 );
+    CHECK( ccb::domains::items::get_min_str( removed, &g->runtime() ) == 90 );
     CHECK_FALSE( ccb::domains::character::meets_stat_requirements( you,  removed ) );
     here.destroy_vehicle( veh );
 }

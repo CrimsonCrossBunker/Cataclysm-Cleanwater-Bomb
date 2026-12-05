@@ -260,7 +260,7 @@ game_handle game_handle::from_creature(
                       : ( runtime.world_runtime() != nullptr &&
                           runtime.world_runtime()->npc_lifetimes() != nullptr )
                       ? runtime.world_runtime()->npc_lifetimes()
-                      : current_npc_lifetimes();
+                      : nullptr;
         if( owner != nullptr ) {
             result.npc_identity_ = owner->acquire( *npc_value );
         }

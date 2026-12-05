@@ -486,7 +486,10 @@ std::string ccb::domains::character::melee_special_effects( Character &char_self
         sounds::sound( char_self.world(), char_self.pos_bub(), 16, sounds::sound_t::combat, "Crack!", true,
                        "smash_success", "smash_glass_contents" );
         // Dump its contents on the ground
-        ccb::domains::items::spill_contents( weap,  char_self.pos_bub() );
+        if( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) {
+            ccb::domains::items::spill_contents( weap, &char_self.world()->current_map(),
+                                                 char_self.pos_bub() );
+        }
         // Take damage
         damage_instance di = damage_instance();
         di.add_damage( damage_cut, std::clamp( ccb::sim::random::range( char_self.world(),  0, vol * 2 ), 0,

@@ -429,7 +429,7 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         if( !lifetime || !context ) {
             return;
         }
-        fungal_effects().create_spores( examp, &you );
+        fungal_effects().create_spores( here, examp, &you );
         if( !marloss || !lifetime || !context || get_seed_at( here, examp ) ||
             here.has_furn( examp ) ) {
             return;

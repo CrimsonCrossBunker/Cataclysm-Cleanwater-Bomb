@@ -10,7 +10,6 @@
 
 #include "avatar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "city.h"
 #include "coordinates.h"

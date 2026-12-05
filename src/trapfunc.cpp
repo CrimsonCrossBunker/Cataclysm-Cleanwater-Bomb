@@ -10,7 +10,6 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "condition.h"
 #include "coordinates.h"
 #include "creature.h"

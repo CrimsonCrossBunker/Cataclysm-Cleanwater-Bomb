@@ -27,7 +27,6 @@
 #include "debug.h"
 #include "enums.h"
 #include "finite_water.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item.h"
@@ -223,12 +222,6 @@ bool consume_liquid( Character &who, item &liquid, const int radius, const item 
         // try again with the remaining charges
     }
     return original_charges != liquid.charges;
-}
-
-bool consume_liquid( item &liquid, const int radius, const item *const avoid )
-{
-    // WAVE2-CROSS-SHARD: pending src/domains/character/char_inv_hauling_items.cpp:462
-    return g != nullptr ? consume_liquid( g->runtime().player(), liquid, radius, avoid ) : false;
 }
 
 bool handle_all_liquids_from_container( item_location &container, int radius )
@@ -636,23 +629,6 @@ bool perform_liquid_transfer( ccb::sim::WorldRuntime &wr, item &liquid,
             silent );
 }
 
-// todo: Remove in favor of the item_location version.
-bool perform_liquid_transfer( item &liquid, const tripoint_bub_ms *const source_pos,
-                              const vehicle *const source_veh, const int part_num,
-                              const monster *const source_mon, liquid_dest_opt &target, bool silent )
-{
-    const ccb::sim::WorldRuntime *const rt =
-        source_veh != nullptr ? source_veh->world() :
-        ( source_mon != nullptr ? source_mon->world() : nullptr );
-    ccb::sim::WorldRuntime *const wr =
-        rt != nullptr ? const_cast<ccb::sim::WorldRuntime *>( rt ) :
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        ( g != nullptr ? &g->runtime() : nullptr );
-    return wr != nullptr
-           ? perform_liquid_transfer_for_world( *wr, liquid, source_pos, source_veh, part_num, target, silent )
-           : false;
-}
-
 bool can_handle_liquid( const item &liquid, const ccb::sim::WorldRuntime *const world )
 {
     if( !check_liquid( const_cast<item &>( liquid ) ) ) {
@@ -692,17 +668,6 @@ bool handle_liquid( Character &who, item &liquid, liquid_dest_opt &liquid_target
         liquid.unset_flag( flag_id( json_flag_FROM_FROZEN_LIQUID ) );
     }
     return success;
-}
-
-bool handle_liquid( item &liquid, liquid_dest_opt &liquid_target, const item *const source,
-                    const int radius, const tripoint_bub_ms *const source_pos,
-                    const vehicle *const source_veh, const int part_num,
-                    const monster *const source_mon, bool silent )
-{
-    // WAVE2-CROSS-SHARD: pending src/domains/iexamine/iexamine_furniture.cpp:174,182
-    return g != nullptr ? handle_liquid( g->runtime().player(), liquid, liquid_target, source, radius,
-                                         source_pos, source_veh, part_num, source_mon, silent )
-           : false;
 }
 
 bool handle_liquid( item_location &liquid, const item *const source, const int radius )
@@ -772,13 +737,6 @@ liquid_dest_opt select_liquid_target( Character &who, item &liquid, const int ra
         actions[ret]();
     }
     return target;
-}
-
-liquid_dest_opt select_liquid_target( item &liquid, const int radius )
-{
-    // WAVE2-CROSS-SHARD: pending src/monexamine.cpp:658
-    return g != nullptr ? select_liquid_target( g->runtime().player(), liquid, radius )
-           : liquid_dest_opt();
 }
 
 } // namespace liquid_handler

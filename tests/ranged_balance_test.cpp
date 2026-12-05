@@ -20,6 +20,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "dispersion.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"
@@ -321,7 +322,7 @@ static constexpr tripoint_bub_ms shooter_pos( 60, 60, 0 );
 TEST_CASE( "unskilled_shooter_accuracy", "[ranged] [balance] [slow]" )
 {
     clear_map_without_vision();
-    standard_npc shooter( "Shooter", shooter_pos, {}, 0, 8, 8, 8, 7 );
+    standard_npc shooter( &g->runtime(), "Shooter", shooter_pos, {}, 0, 8, 8, 8, 7 );
     shooter.set_body();
     shooter.inventory_state().worn.wear_item( shooter, item( itype_backpack ), false, false );
     equip_shooter( shooter, { itype_bastsandals, itype_armguard_hard, itype_armguard_soft, itype_test_armor_chitin, itype_beekeeping_gloves, itype_mask_skull, itype_cowboy_hat } );
@@ -363,7 +364,7 @@ TEST_CASE( "unskilled_shooter_accuracy", "[ranged] [balance] [slow]" )
 TEST_CASE( "competent_shooter_accuracy", "[ranged] [balance]" )
 {
     clear_map_without_vision();
-    standard_npc shooter( "Shooter", shooter_pos, {}, 5, 10, 10, 10, 10 );
+    standard_npc shooter( &g->runtime(), "Shooter", shooter_pos, {}, 5, 10, 10, 10, 10 );
     shooter.set_body();
     equip_shooter( shooter, { itype_cloak_wool, itype_footrags_wool, itype_gloves_wraps_fur, itype_glasses_safety, itype_balclava } );
     assert_encumbrance( shooter, 5 );
@@ -409,7 +410,7 @@ TEST_CASE( "competent_shooter_accuracy", "[ranged] [balance]" )
 TEST_CASE( "expert_shooter_accuracy", "[ranged] [balance]" )
 {
     clear_map_without_vision();
-    standard_npc shooter( "Shooter", shooter_pos, {}, 10, 20, 20, 20, 20 );
+    standard_npc shooter( &g->runtime(), "Shooter", shooter_pos, {}, 10, 20, 20, 20, 20 );
     shooter.set_body();
     equip_shooter( shooter, { } );
     assert_encumbrance( shooter, 0 );
@@ -531,7 +532,7 @@ static void shoot_monster( const itype_id &gun_type, const std::vector<itype_id>
     statistics<int> damage;
     constexpr tripoint_bub_ms shooter_pos{ 60, 60, 0 };
     const tripoint_bub_ms monster_pos = shooter_pos + ( point::east * range );
-    std::unique_ptr<standard_npc> shooter = std::make_unique<standard_npc>( "Shooter",
+    std::unique_ptr<standard_npc> shooter = std::make_unique<standard_npc>( &g->runtime(), "Shooter",
         shooter_pos,
         std::vector<itype_id>(), 5, 10, 10, 10, 10 );
     int other_check_success = 0;

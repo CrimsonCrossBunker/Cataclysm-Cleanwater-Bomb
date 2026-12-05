@@ -48,12 +48,12 @@ TEST_CASE( "completed_butchery_delivers_products_and_consumes_the_corpse",
     const mtype_id type = GENERATE( mon_deer, mon_chicken, mon_zombie );
     CAPTURE( type );
     const tripoint_bub_ms position = you.pos_bub();
-    monster victim( type, position );
+    monster victim( here, type, position );
     victim.die( &here, nullptr );
     item_location corpse;
     for( item &value : here.i_at( position ) ) {
         if( value.is_corpse() ) {
-            corpse = item_location( map_cursor( position ), &value );
+            corpse = item_location( map_cursor( here, position ), &value );
             break;
         }
     }

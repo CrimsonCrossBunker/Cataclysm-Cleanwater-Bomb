@@ -247,27 +247,27 @@
   "last": {
     "function_metrics_mode": "libclang",
     "metrics": {
-      "G1": 4490,
-      "G2": 937,
-      "G3": 443,
-      "G4": 4776,
+      "G1": 0,
+      "G2": 0,
+      "G3": 368,
+      "G4": 0,
       "U1": 0,
       "U2": 0,
       "U3": 0,
-      "U4": 782,
+      "U4": 779,
       "U5": 0,
       "V1": 160,
-      "T1": 647,
+      "T1": 0,
       "T2": 160,
       "T3_item_methods": 135,
       "T3_item_forbidden_methods": 0,
       "T3_dispatch_chains": 0,
       "F1": 0,
-      "F2": 23,
+      "F2": 22,
       "S1": 1180,
       "S2": 77,
       "S3": 19,
-      "H1_total": 1188,
+      "H1_total": 1147,
       "D1": 0,
       "D2": 0,
       "D3": 0,
@@ -276,18 +276,18 @@
       "B0": 5,
       "B1": 2,
       "B2": 0,
-      "K1": 305,
+      "K1": 4684,
       "R1": 0,
       "Q4_lua_classes": 1387,
       "Q4_lua_functions": 1804
     },
     "details": {
       "H1_per_header": {
-        "character.h": 297,
-        "map.h": 311,
-        "item.h": 254,
-        "vehicle.h": 163,
-        "npc.h": 163
+        "character.h": 293,
+        "map.h": 326,
+        "item.h": 226,
+        "vehicle.h": 151,
+        "npc.h": 151
       },
       "root_forbidden_ui_and_lua": 0,
       "domains_lua_platform_includes": 0,
@@ -296,12 +296,12 @@
       "U4_mp_reachable": 0,
       "U5_calls": 0,
       "V1_calls": 160,
-      "R1_wp_base": "3771265b5de2fecf145a86800bec0fc2c84754d2",
+      "R1_wp_base": "4fa7667b4002ab9125f85be0741f0a588df5f30c",
       "K1_by_symbol": {
         "CommandDispatcher": 13,
         "ChoiceSpec": 239,
         "MessageSink": 1,
-        "WorldRuntime": 52
+        "WorldRuntime": 4431
       }
     }
   }

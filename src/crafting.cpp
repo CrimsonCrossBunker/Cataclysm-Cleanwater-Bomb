@@ -50,7 +50,6 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -106,7 +105,6 @@
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
-#include "vehicle.h"
 #include "vehicle_selector.h"
 #include "visitable.h"
 #include "vitamin.h"
@@ -141,7 +139,7 @@ bool crafting_allowed( const Character &p, const recipe &rec )
               p.has_native_player_control() ) ) {
             p.add_msg_if_player( m_info, _( "Your morale is too low to craft such a difficult thing…" ) );
         } else {
-            add_msg_if_player_sees( p.pos_bub(), m_info,
+            add_msg_if_player_sees( p.world(), p.pos_bub(), m_info,
                                     _( "%s's morale is too low to craft such a difficult thing…" ),
                                     p.get_name() );
         }
@@ -154,7 +152,7 @@ bool crafting_allowed( const Character &p, const recipe &rec )
               p.has_native_player_control() ) ) {
             p.add_msg_if_player( m_info, _( "You can't see to craft!" ) );
         } else {
-            add_msg_if_player_sees( p.pos_bub(), m_info, _( "%s can't see to craft!" ),
+            add_msg_if_player_sees( p.world(), p.pos_bub(), m_info, _( "%s can't see to craft!" ),
                                     p.get_name() );
         }
         return false;

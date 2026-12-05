@@ -33,7 +33,6 @@
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_id.h"
 #include "craft_reservation.h"
 #include "crafting.h"
@@ -1900,7 +1899,7 @@ void veh_interact::calc_overview( map &here )
 
         if( vpr.part().is_seat() ) {
             auto details = []( const vehicle_part & pt, const catacurses::window & w, int y ) {
-                const npc *who = pt.crew();
+                const npc *who = pt.crew( g != nullptr ? &g->runtime() : nullptr );
                 if( who ) {
                     right_print( w, y, 1, pt.passenger_id == who->getID() ? c_green : c_light_gray, who->get_name() );
                 }
@@ -2302,7 +2301,7 @@ void veh_interact::do_siphon( map &here )
         item liquid( ccb::domains::items::legacy_front( base ) );
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
-        if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
+        if( liquid_handler::handle_liquid( get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
             ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
         }
     };
@@ -2350,7 +2349,7 @@ void veh_interact::do_assign_crew( map &here )
         uilist menu;
         menu.text = _( "Select crew member" );
 
-        if( pt.crew() ) {
+        if( pt.crew( g != nullptr ? &g->runtime() : nullptr ) ) {
             menu.addentry( 0, true, 'c', _( "Clear assignment" ) );
         }
 
@@ -3513,7 +3512,7 @@ void act_vehicle_siphon( map &here, vehicle *veh )
         item liquid( tank->part().get_base().only_item() );
         const int liq_charges = liquid.charges;
         liquid_dest_opt liquid_target;
-        if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh,
+        if( liquid_handler::handle_liquid( get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh,
                                            tank->part_index() ) ) {
             ccb::domains::vehicles::fuel::drain( *(veh),  here, tank->part_index(), liq_charges - liquid.charges );
             ccb::domains::vehicles::kinematics::invalidate_mass( *(veh) );
@@ -4049,7 +4048,7 @@ void veh_app_interact::siphon( map &here )
     const int liq_charges = liquid.charges;
     liquid_dest_opt liquid_target;
 
-    if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
+    if( liquid_handler::handle_liquid( get_player_character(), liquid, liquid_target, nullptr, 1, nullptr, veh, idx ) ) {
         ccb::domains::vehicles::fuel::drain( *(veh),  here, idx, liq_charges - liquid.charges );
     }
 }

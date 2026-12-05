@@ -17,7 +17,6 @@
 #include "avatar.h"
 #include "calendar.h"
 #include "catacharset.h"
-#include "character.h"
 #include "clone_ptr.h"
 #include "color.h"
 #include "cursesdef.h"
@@ -315,8 +314,9 @@ std::vector<std::string> statistics( const Character &who, const item &gun,
     add( _( "Length" ), convert_length_cm_in( gun.length() ),
          convert_length_cm_in( preview.length() ),
          get_option<std::string>( "DISTANCE_UNITS" ) == "metric" ? _( " cm" ) : _( " in." ) );
-    add( _( "Dispersion (without ammunition)" ), ccb::domains::items::gun_dispersion( gun,  false ) / 100.0,
-         ccb::domains::items::gun_dispersion( preview,  false ) / 100.0, _( " MOA" ) );
+    add( _( "Dispersion (without ammunition)" ), ccb::domains::items::gun_dispersion( gun, who.world(), false,
+            true ) / 100.0,
+         ccb::domains::items::gun_dispersion( preview, who.world(), false, true ) / 100.0, _( " MOA" ) );
     add( _( "Sight dispersion" ), ccb::domains::items::sight_dispersion( gun,  who ).second / 100.0,
          ccb::domains::items::sight_dispersion( preview,  who ).second / 100.0, _( " MOA" ) );
     add( _( "Firing noise" ), ccb::domains::items::gun_noise( gun ).volume, ccb::domains::items::gun_noise( preview ).volume, "" );
@@ -641,7 +641,7 @@ void show( Character &who, item_location gun, bool resume )
                 text += line + "\n";
             }
             if( selected ) {
-                text += "\n" + ccb::domains::items::info( *(selected),  true );
+                text += "\n" + ccb::domains::items::info( *(selected), true, who.world() );
             }
             scrollable_text( []() {
                 return catacurses::newwin( TERMY, TERMX, point::zero );

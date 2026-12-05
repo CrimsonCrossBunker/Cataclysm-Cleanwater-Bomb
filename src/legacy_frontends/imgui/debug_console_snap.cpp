@@ -19,7 +19,6 @@
 #include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_id.h"
 #include "creature.h"
 #include "debug_capture.h"

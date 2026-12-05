@@ -567,7 +567,7 @@ bool ccb::domains::character::has_fire( const Character &char_self,  const int q
 void ccb::domains::character::on_worn_item_washed( Character &char_self,  const item &it )
 {
     if( char_self.is_worn( it ) ) {
-        char_self.mind().morale->on_worn_item_washed( it );
+        char_self.mind().morale->on_worn_item_washed( char_self, it );
     }
 }
 
@@ -575,7 +575,7 @@ void ccb::domains::character::on_item_wear( Character &char_self,  const item &i
 {
     char_self.invalidate_inventory_validity_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
-    char_self.mind().morale->on_item_wear( it );
+    char_self.mind().morale->on_item_wear( char_self, it );
 }
 
 void ccb::domains::character::on_item_takeoff( Character &char_self,  const item &it )
@@ -583,7 +583,7 @@ void ccb::domains::character::on_item_takeoff( Character &char_self,  const item
     char_self.invalidate_inventory_validity_cache();
     char_self.invalidate_weight_carried_cache();
     ccb::domains::character::invalidate_leak_level_cache( char_self );
-    char_self.mind().morale->on_item_takeoff( it );
+    char_self.mind().morale->on_item_takeoff( char_self, it );
 }
 
 void ccb::domains::character::on_item_acquire( Character &char_self,  const item &it )

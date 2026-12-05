@@ -34,33 +34,23 @@ struct special_game {
         bind_world( rt );
         return true;
     }
-    virtual bool init() {
-        return true;
-    }
     // Run every turn--before any player actions
     virtual void per_turn( ccb::sim::WorldRuntime *rt ) {
         bind_world( rt );
     }
-    virtual void per_turn() { }
     // Run after a keypress, but before the game handles the action
     // It may modify the action, e.g. to cancel it
-    virtual void pre_action( action_id &act, ccb::sim::WorldRuntime *rt ) {
+    virtual void pre_action( action_id &, ccb::sim::WorldRuntime *rt ) {
         bind_world( rt );
-        pre_action( act );
     }
-    virtual void pre_action( action_id & ) { }
     // Run after the game handles the action
-    virtual void post_action( action_id act, ccb::sim::WorldRuntime *rt ) {
+    virtual void post_action( action_id, ccb::sim::WorldRuntime *rt ) {
         bind_world( rt );
-        post_action( act );
     }
-    virtual void post_action( action_id ) { }
     // Run when the player dies (or the game otherwise ends)
     virtual void game_over( ccb::sim::WorldRuntime *rt ) {
         bind_world( rt );
-        game_over();
     }
-    virtual void game_over() { }
 
   private:
     ccb::sim::WorldBinding world_;

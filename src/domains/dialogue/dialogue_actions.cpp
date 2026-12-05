@@ -308,8 +308,8 @@ talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_
 
         } else {
             for( const str_or_var &mapgen_update_id : update_ids ) {
-                run_mapgen_update_func( update_mapgen_id( mapgen_update_id.evaluate( d ) ), omt_pos, {},
-                                        d.actor( d.has_beta )->selected_mission() );
+                run_mapgen_update_func( rt, update_mapgen_id( mapgen_update_id.evaluate( d ) ),
+                                        omt_pos, {}, d.actor( d.has_beta )->selected_mission() );
                 set_queued_points( *rt );
             }
             if( map *bubble = rt->primary_map() ) {

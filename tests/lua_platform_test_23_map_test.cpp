@@ -132,7 +132,7 @@ TEST_CASE( "lua_platform_player_can_see_uses_active_player_view",
     avatar &player = get_avatar();
     const tripoint_bub_ms target_position = player.pos_bub() + tripoint::east;
     const shared_ptr_fast<monster> target = make_shared_fast<monster>(
-            mon_zombie, target_position );
+            fixture.get_map(), mon_zombie, target_position );
     REQUIRE( target );
     target->set_hp( 1 );
     REQUIRE( get_creature_tracker().add( target ) );
@@ -388,7 +388,7 @@ TEST_CASE( "lua_platform_nil_query_selector_preserves_explicit_options",
              1, 2, 4
          } ) {
         const shared_ptr_fast<monster> entry = make_shared_fast<monster>(
-                mon_zombie, fixture.local + tripoint( offset, 0, 0 ) );
+                fixture.get_map(), mon_zombie, fixture.local + tripoint( offset, 0, 0 ) );
         entry->friendly = offset == 2 ? 0 : -1;
         REQUIRE( get_creature_tracker().add( entry ) );
     }

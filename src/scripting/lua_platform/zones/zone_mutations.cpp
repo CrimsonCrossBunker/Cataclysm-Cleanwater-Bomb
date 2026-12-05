@@ -66,9 +66,10 @@ sol::table rename_zone(
     }
     const std::string before =
         entry->get_name();
-    const bool changed =
+    zone_manager *const zm = runtime_generation.world_runtime()->zones();
+    const bool changed = zm != nullptr &&
         entry->set_name(
-            requested_name );
+            *zm, requested_name );
     sol::table value = state.create_table();
     value["before"] = before;
     value["after"] =
@@ -112,8 +113,10 @@ sol::table set_zone_enabled(
         entry->get_enabled();
     const bool before_temporary =
         entry->get_temporarily_disabled();
-    entry->set_enabled( enabled );
-    entry->set_temporary_disabled( false );
+    if( zone_manager *const zm = runtime_generation.world_runtime()->zones() ) {
+        entry->set_enabled( *zm, enabled );
+        entry->set_temporary_disabled( *zm, false );
+    }
     recache_zone_state(
         runtime_generation.world_runtime(),
         entry->get_is_vehicle() );
@@ -169,9 +172,10 @@ sol::table set_zone_temporary_disabled(
         entry->get_enabled();
     const bool before_temporary =
         entry->get_temporarily_disabled();
-    entry->set_enabled( !disabled );
-    entry->set_temporary_disabled(
-        disabled );
+    if( zone_manager *const zm = runtime_generation.world_runtime()->zones() ) {
+        entry->set_enabled( *zm, !disabled );
+        entry->set_temporary_disabled( *zm, disabled );
+    }
     recache_zone_state(
         runtime_generation.world_runtime(),
         entry->get_is_vehicle() );
@@ -260,8 +264,9 @@ sol::table set_zone_position(
         changed =
             before_start != bounds.first ||
             before_end != bounds.second;
-        entry->set_position(
-            bounds );
+        if( zone_manager *const zm = runtime_generation.world_runtime()->zones() ) {
+            entry->set_position( *zm, bounds );
+        }
         value["before_start"] =
             script_tripoint_coord::from_native(
                 coords::origin::relative,
@@ -313,8 +318,9 @@ sol::table set_zone_position(
         changed =
             before_start != bounds.first ||
             before_end != bounds.second;
-        entry->set_position(
-            bounds );
+        if( zone_manager *const zm = runtime_generation.world_runtime()->zones() ) {
+            entry->set_position( *zm, bounds );
+        }
         value["before_start"] =
             script_tripoint_coord::from_native(
                 coords::origin::abs,

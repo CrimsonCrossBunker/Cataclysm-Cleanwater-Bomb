@@ -21,7 +21,6 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_id.h"
 #include "city.h"
 #include "color.h"
@@ -2283,15 +2282,19 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
         ter_name = colorize( info.name, info.color );
     }
 
+    const mod_manager *const mman =
+        ( world() != nullptr && world()->worlds() != nullptr ) ?
+        &world()->worlds()->get_mod_manager() : nullptr;
+
     if( where.z() != 0 ) {
-        return draw_origin ? ter_name + "\n" + get_origin( oter->get_type_id()->src ) : ter_name;
+        return draw_origin ? ter_name + "\n" + get_origin( oter->get_type_id()->src, mman ) : ter_name;
     }
 
     const city_reference closest_cref = closest_known_city( where );
 
     if( !closest_cref ) {
         if( draw_origin ) {
-            return ter_name + "\n" + get_origin( oter->get_type_id()->src );
+            return ter_name + "\n" + get_origin( oter->get_type_id()->src, mman );
         } else {
             return ter_name;
         }
@@ -2333,7 +2336,7 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     }
 
     if( draw_origin ) {
-        format_string += "\n" + get_origin( oter->get_type_id()->src );
+        format_string += "\n" + get_origin( oter->get_type_id()->src, mman );
     }
     return string_format( format_string, ter_name, dir_name, closest_city_name );
 }

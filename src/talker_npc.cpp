@@ -13,7 +13,6 @@
 #include "auto_pickup.h"
 #include "avatar.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -610,6 +609,25 @@ bool can_offer_npc_item( const Character &donor, const npc &recipient, const map
            rl_dist( from, to ) <= 1 && ( from == to || here.clear_path( from, to, 1, 1, 100 ) );
 }
 
+static void append_carry_rejection_reason( Character &donor, const npc &recipient_npc,
+        const bool volume, const bool weight, std::string &reason )
+{
+    if( !volume || weight ) {
+        reason += " " + recipient_npc.chat_snippets().snip_give_carry_cant.translated() + " ";
+        const units::volume free_space = ccb::domains::character::free_space( recipient_npc );
+        if( free_space > 0_ml ) {
+            std::string tag = recipient_npc.chat_snippets().snip_give_carry_cant_few_space.translated();
+            parse_tags( tag, donor, recipient_npc );
+            reason += string_format( _( tag ), format_volume( free_space ), volume_units_long() );
+        } else {
+            reason += recipient_npc.chat_snippets().snip_give_carry_cant_no_space.translated();
+        }
+    }
+    if( !weight ) {
+        reason += " " + recipient_npc.chat_snippets().snip_give_carry_too_heavy.translated();
+    }
+}
+
 npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_use,
         const std::optional<bool> replace_armor )
 {
@@ -688,20 +706,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         if( !recipient || !giver ) {
             return { reason };
         }
-        if( !volume || weight ) {
-            reason += " " + me_npc->chat_snippets().snip_give_carry_cant.translated() + " ";
-            const units::volume free_space = ccb::domains::character::free_space( *(me_npc) );
-            if( free_space > 0_ml ) {
-                std::string tag = me_npc->chat_snippets().snip_give_carry_cant_few_space.translated();
-                parse_tags( tag, *donor, *me_npc );
-                reason += string_format( _( tag ), format_volume( free_space ), volume_units_long() );
-            } else {
-                reason += me_npc->chat_snippets().snip_give_carry_cant_no_space.translated();
-            }
-        }
-        if( !weight ) {
-            reason += " " + me_npc->chat_snippets().snip_give_carry_too_heavy.translated();
-        }
+        append_carry_rejection_reason( *donor, *me_npc, volume, weight, reason );
         return { reason };
     }
 

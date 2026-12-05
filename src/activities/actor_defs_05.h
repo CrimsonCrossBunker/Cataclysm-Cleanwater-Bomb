@@ -350,8 +350,6 @@ class harvest_activity_actor : public activity_actor
     public:
         explicit harvest_activity_actor( const map &here, const tripoint_bub_ms &position,
                                          bool automatic = false );
-        explicit harvest_activity_actor( const tripoint_bub_ms &position,
-                                         bool automatic = false ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 
         const activity_id &get_type() const override {
             static const activity_id ACT_HARVEST( "ACT_HARVEST" );

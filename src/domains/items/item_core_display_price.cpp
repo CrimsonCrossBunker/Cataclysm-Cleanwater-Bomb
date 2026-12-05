@@ -196,21 +196,23 @@ std::string ccb::domains::items::display_name_with_count( const item &item_self,
 namespace
 {
 
-int resolve_item_ammo_capacity( const item &it, const itype *adata )
+int resolve_item_ammo_capacity( const item &it, const itype *adata,
+                                const ccb::sim::WorldRuntime *const world )
 {
     if( adata ) {
-        return ccb::domains::items::ammo_capacity( it, adata->ammo->type );
+        return ccb::domains::items::ammo_capacity( it, adata->ammo->type, false, world );
     }
     if( !it.ammo_default().is_null() ) {
         const itype *tmpl = item_controller->find_template( it.ammo_default() );
         if( tmpl && tmpl->ammo ) {
-            return ccb::domains::items::ammo_capacity( it, tmpl->ammo->type );
+            return ccb::domains::items::ammo_capacity( it, tmpl->ammo->type, false, world );
         }
     }
     return 0;
 }
 
-std::string format_multimag_ammo_display( const std::vector<const item_pocket *> &ammo_pockets )
+std::string format_multimag_ammo_display( const std::vector<const item_pocket *> &ammo_pockets,
+        const ccb::sim::WorldRuntime *const world )
 {
     // Distinct ammotypes share the host, so per-pocket ammo names
     // always render regardless of AMMO_IN_NAMES.
@@ -226,7 +228,7 @@ std::string format_multimag_ammo_display( const std::vector<const item_pocket *>
             if( mag != nullptr ) {
                 well_amount = mag->ammo_remaining();
                 const itype *adata = ccb::domains::items::ammo_data( *mag );
-                well_max = resolve_item_ammo_capacity( *mag, adata );
+                well_max = resolve_item_ammo_capacity( *mag, adata, world );
                 ammo_for_name = adata;
                 ammo_id_for_name = mag->ammo_current();
                 if( ammo_id_for_name.is_null() ) {
@@ -467,13 +469,13 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         } )
         : well_pockets;
         if( ammo_pockets.size() > 1 ) {
-            amt = format_multimag_ammo_display( ammo_pockets );
+            amt = format_multimag_ammo_display( ammo_pockets, world );
             amt_built_for_multimag = true;
         } else {
             show_amt = true;
             const item *mag = ccb::domains::items::magazine_current( *this );
             amount = ammo_remaining( );
-            max_amount = resolve_item_ammo_capacity( *mag, ccb::domains::items::ammo_data( *mag ) );
+            max_amount = resolve_item_ammo_capacity( *mag, ccb::domains::items::ammo_data( *mag ), world );
         }
     } else if( is_tool() && has_flag( flag_USES_NEARBY_AMMO ) ) {
         show_amt = true;
@@ -482,7 +484,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         // anything that can be reloaded including tools, magazines, guns and auxiliary gunmods
         // but excluding bows etc., which have ammo, but can't be reloaded
         amount = ammo_remaining( );
-        max_amount = resolve_item_ammo_capacity( *this, ccb::domains::items::ammo_data( *this ) );
+        max_amount = resolve_item_ammo_capacity( *this, ccb::domains::items::ammo_data( *this ), world );
         show_amt = !has_flag( flag_RELOAD_AND_SHOOT );
     } else if( show_stack_count && count_by_charges() &&
                !ccb::domains::items::has_infinite_charges( *this ) ) {
@@ -490,9 +492,9 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         amount = charges;
         const itype *adata = ccb::domains::items::ammo_data( *this );
         if( adata ) {
-            max_amount = ccb::domains::items::ammo_capacity( *this, adata->ammo->type );
+            max_amount = ccb::domains::items::ammo_capacity( *this, adata->ammo->type, false, world );
         } else if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( ammo_default() ) ) {
-            max_amount = ccb::domains::items::ammo_capacity( *this, *at );
+            max_amount = ccb::domains::items::ammo_capacity( *this, *at, false, world );
         }
     } else if( ccb::domains::items::is_vehicle_battery( *this ) ) {
         show_amt = true;

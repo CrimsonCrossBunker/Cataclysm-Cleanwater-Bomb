@@ -1079,7 +1079,7 @@ static void change_spells( Character &character )
         spells_all.end(), [&sp]( spell_tuple & spt ) -> bool {
             return std::get<0>( spt ).id == sp->id();
         } );
-        std::get<1>( spells_all[iterator - spells_all.begin()] ) = sp->get_level();
+        std::get<1>( spells_all[iterator - spells_all.begin()] ) = sp->get_level( character.world() );
         std::get<2>( spells_all[iterator - spells_all.begin()] ).clear();
     }
 
@@ -1093,7 +1093,8 @@ static void change_spells( Character &character )
         }
 
         // storing the spell to be used instead of getting it twice somehow breaks the debug functionality.
-        int set_to_exp = character.progression().magic->get_spell( splt.id ).exp_for_level( spell_level );
+        int set_to_exp = character.progression().magic->get_spell( splt.id ).exp_for_level(
+                             spell_level, character.world() );
         character.progression().magic->get_spell( splt.id ).set_exp( set_to_exp );
     };
 
@@ -4392,7 +4393,8 @@ const std::vector<debug_action_entry> &all_actions()
         {
             debug_menu_index::TEST_WEATHER, translate_marker( "Test weather" ), "weather test", "Data", []()
             {
-                get_weather().get_cur_weather_gen().test_weather( g->get_seed(), calendar::turn );
+                get_weather().get_cur_weather_gen().test_weather(
+                    g->get_seed(), calendar::turn, g != nullptr ? &g->runtime() : nullptr );
             },
             translate_marker( "Step the weather forecast and print results" )
         },

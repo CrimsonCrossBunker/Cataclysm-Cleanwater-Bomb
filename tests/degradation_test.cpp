@@ -257,9 +257,9 @@ static item_location setup_tailorkit( Character &u )
     item &thread = m.add_item_or_charges( pos, item( itype_thread ) );
     item &tailor = m.add_item_or_charges( pos, item( itype_tailors_kit ) );
     thread.charges = 400;
-    ccb::domains::items::reload( tailor,  u, { map_cursor( pos ), &thread }, 400 );
+    ccb::domains::items::reload( tailor,  u, { map_cursor( m, pos ), &thread }, 400 );
     REQUIRE( m.i_at( spawn_pos ).begin()->typeId() == tailor.typeId() );
-    return item_location( map_cursor( pos ), &tailor );
+    return item_location( map_cursor( m, pos ), &tailor );
 }
 
 static player_activity setup_repair( item &fix, Character &u )

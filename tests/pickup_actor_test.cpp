@@ -158,7 +158,7 @@ TEST_CASE( "mp_pickup_resolves_identity_after_authoritative_ground_replication",
     }
     item &replica = *here.i_at( pos ).begin();
     Pickup::selection selection;
-    selection.targets.emplace_back( map_cursor( pos ), &replica );
+    selection.targets.emplace_back( map_cursor( get_map(), pos ), &replica );
     selection.quantities.push_back( 7 );
     cata_mp::pickup_client_state client;
     cata_mp::pickup_host_state host;
@@ -281,7 +281,7 @@ TEST_CASE( "pickup_changes_only_the_selected_actor_and_source_stack",
     item &untouched = add_pickup_nails( here, pos, 12, "first" );
     item &source = add_pickup_nails( here, pos, 20, "selected" );
     const auto source_uid = source.uid().get_value();
-    std::vector<item_location> targets{ item_location( map_cursor( pos ), &source ) };
+    std::vector<item_location> targets{ item_location( map_cursor( get_map(), pos ), &source ) };
     std::vector<int> quantities{ 7 };
     Pickup::pick_info info;
     bool stashed = true;
@@ -313,12 +313,12 @@ TEST_CASE( "pickup_skips_a_lost_target_without_taking_its_same_type_replacement"
     map &here = get_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     item &removed = add_pickup_nails( here, pos, 8, "old" );
-    item_location stale( map_cursor( pos ), &removed );
+    item_location stale( map_cursor( get_map(), pos ), &removed );
     here.i_rem( pos, &removed );
     REQUIRE_FALSE( stale );
     item &replacement = add_pickup_nails( here, pos, 8, "replacement" );
     item &selected = add_pickup_nails( here, pos, 10, "selected" );
-    std::vector<item_location> targets{ item_location( map_cursor( pos ), &selected ), stale };
+    std::vector<item_location> targets{ item_location( map_cursor( get_map(), pos ), &selected ), stale };
     std::vector<int> quantities{ 3, 0 };
     Pickup::pick_info info;
     bool stashed = true;
@@ -344,7 +344,7 @@ TEST_CASE( "pickup_activity_restores_its_targets_and_executes_on_its_owner",
     map &here = get_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     item &source = add_pickup_nails( here, pos, 20, "saved" );
-    pickup_activity_actor activity( { item_location( map_cursor( pos ), &source ) }, { 7 },
+    pickup_activity_actor activity( { item_location( map_cursor( get_map(), pos ), &source ) }, { 7 },
                                     pos, true );
     std::ostringstream text;
     JsonOut out( text );
@@ -370,7 +370,7 @@ TEST_CASE( "pickup_rejects_invalid_quantities_before_changing_either_inventory",
     map &here = get_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     item &source = add_pickup_nails( here, pos, 20, "invalid" );
-    std::vector<item_location> targets{ item_location( map_cursor( pos ), &source ) };
+    std::vector<item_location> targets{ item_location( map_cursor( get_map(), pos ), &source ) };
     std::vector<int> quantities;
     if( GENERATE( false, true ) ) {
         quantities.push_back( -1 );
@@ -446,7 +446,7 @@ TEST_CASE( "mp_pickup_partial_stack_is_authoritative_and_duplicate_delivery_is_i
     item &first = add_pickup_nails( here, pos, 12, "first" );
     item &selected = add_pickup_nails( here, pos, 20, "selected" );
     Pickup::selection selection;
-    selection.targets.emplace_back( map_cursor( pos ), &selected );
+    selection.targets.emplace_back( map_cursor( get_map(), pos ), &selected );
     selection.quantities.push_back( 7 );
     cata_mp::pickup_client_state client;
     cata_mp::pickup_host_state host;
@@ -518,7 +518,7 @@ TEST_CASE( "mp_pickup_revalidates_source_reach_identity_and_inventory_version",
     }
     item &selected = add_pickup_nails( here, pos, 20, "selected" );
     Pickup::selection selection;
-    selection.targets.emplace_back( map_cursor( pos ), &selected );
+    selection.targets.emplace_back( map_cursor( get_map(), pos ), &selected );
     selection.quantities.push_back( 7 );
     if( malformed ) {
         selection.targets.push_back( selection.targets.front() );
@@ -657,7 +657,7 @@ TEST_CASE( "mp_inventory_update_cannot_be_undone_by_a_delayed_pickup_ack",
     const auto pos = remote.pos_bub( here );
     item &nails = add_pickup_nails( here, pos, 7, "selected" );
     Pickup::selection selection;
-    selection.targets.emplace_back( map_cursor( pos ), &nails );
+    selection.targets.emplace_back( map_cursor( get_map(), pos ), &nails );
     selection.quantities.push_back( 7 );
     const auto request = cata_mp::make_pickup_request( selection, here, client );
     REQUIRE( request );
@@ -709,7 +709,7 @@ TEST_CASE( "mp_pickup_ingress_ignores_client_mutations_and_old_inventory_echoes"
     const auto terrain = here.ter( pos );
     item &source = add_pickup_nails( here, pos, 20, "selected" );
     Pickup::selection selection;
-    selection.targets.emplace_back( map_cursor( pos ), &source );
+    selection.targets.emplace_back( map_cursor( get_map(), pos ), &source );
     selection.quantities.push_back( 7 );
     cata_mp::pickup_client_state client;
     const auto request = cata_mp::make_pickup_request( selection, here, client );

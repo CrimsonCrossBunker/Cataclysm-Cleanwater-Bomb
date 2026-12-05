@@ -191,9 +191,12 @@ double ccb::domains::character::evaluate_weapon( const Character &char_self,  co
                                  : maybe_weapon.ammo_default();
         if( const std::optional<ammotype> type_of_ammo = ccb::domains::items::ammotype_of( ammo_id ) ) {
             if( ccb::domains::items::magazine_integral( maybe_weapon ) ) {
-                pretend_ammo = ccb::domains::items::ammo_capacity( maybe_weapon,  *type_of_ammo );
+                pretend_ammo = ccb::domains::items::ammo_capacity( maybe_weapon, *type_of_ammo, false,
+                               char_self.world() );
             } else {
-                pretend_ammo = ccb::domains::items::ammo_capacity( item( ccb::domains::items::magazine_default( maybe_weapon ) ),  *type_of_ammo );
+                pretend_ammo = ccb::domains::items::ammo_capacity(
+                                   item( ccb::domains::items::magazine_default( maybe_weapon ) ),
+                                   *type_of_ammo, false, char_self.world() );
             }
         }
     }

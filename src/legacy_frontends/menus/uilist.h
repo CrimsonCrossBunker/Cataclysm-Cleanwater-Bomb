@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "cata_assert.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "color.h"
 #include "cuboid_rectangle.h"

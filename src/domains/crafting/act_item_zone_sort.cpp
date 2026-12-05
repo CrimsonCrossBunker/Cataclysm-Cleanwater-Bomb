@@ -45,9 +45,10 @@
 #include "field.h"
 #include "field_type.h"
 #include "fire.h"
+#include "character.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
+#include "map.h"
 #include "iexamine.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -225,12 +226,6 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
     }
 
     return zone_sort_options;
-}
-
-zone_items populate_items( const tripoint_bub_ms &src_bub )
-{
-    return ccb::internal::crafting_split::zone_populate_items(
-               g->runtime().current_map(), src_bub ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 }
 
 bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_query_context *query )

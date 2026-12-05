@@ -296,7 +296,7 @@ std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms 
             }
         }
         if( it->get_var( "gas_absorbed", 0 ) >= 60 ) {
-            ccb::domains::items::ammo_consume( *(it),  1, pos, p );
+            ccb::domains::items::ammo_consume( *it, 1, here, pos, p );
             it->set_var( "gas_absorbed", 0 );
             if( it->ammo_remaining( ) < 10 ) {
                 p->add_msg_player_or_npc(
@@ -456,7 +456,7 @@ std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint
 
     const point_bub_ms p2( it->get_var( "HANDCUFFS_X", 0 ), it->get_var( "HANDCUFFS_Y", 0 ) );
 
-    if( ( it->ammo_remaining( target_map( p ), p ) > it->type->maximum_charges() - 1000 ) &&
+    if( ( it->ammo_remaining( p ) > it->type->maximum_charges() - 1000 ) &&
         ( p2.x() != pos.x() || p2.y() != pos.y() ) ) {
 
         if( p->is_elec_immune() ) {

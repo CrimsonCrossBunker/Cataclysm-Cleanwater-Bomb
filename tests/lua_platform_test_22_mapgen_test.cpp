@@ -212,11 +212,11 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
     fixture.context.queue_npc( 13, 12, "test_talker", unique_id );
     CHECK( zone_count() == count_before );
     CHECK_FALSE( g->unique_npc_exists( unique_id ) );
-    CHECK_THROWS( fixture.context.publish_deferred( report ) );
+    CHECK_THROWS( fixture.context.publish_deferred( report, &g->runtime() ) );
 
     SECTION( "aborted callback never publishes NPCs or zones" ) {
         CHECK( transaction.rollback( "callback_failed", "injected failure" ) );
-        CHECK_THROWS( fixture.context.publish_deferred( report ) );
+        CHECK_THROWS( fixture.context.publish_deferred( report, &g->runtime() ) );
         fixture.context.invalidate();
         CHECK( zone_count() == count_before );
         CHECK_FALSE( g->unique_npc_exists( unique_id ) );
@@ -224,7 +224,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
     }
     SECTION( "commit publishes exact positions and honors NPC uniqueness" ) {
         transaction.commit();
-        REQUIRE( fixture.context.publish_deferred( report ) );
+        REQUIRE( fixture.context.publish_deferred( report, &g->runtime() ) );
         CHECK( zone_count() == count_before + 3 );
         REQUIRE( g->unique_npc_exists( unique_id ) );
         const shared_ptr_fast<npc> placed = overmap_buffer.find_npc_by_unique_id( unique_id );
@@ -241,7 +241,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
             CHECK_FALSE( zone->get_is_vehicle() );
             CHECK( zone->get_start_point() == fixture.native_map().get_abs( entry.second ) );
         }
-        CHECK( fixture.context.publish_deferred( report ) );
+        CHECK( fixture.context.publish_deferred( report, &g->runtime() ) );
         CHECK( zone_count() == count_before + 3 );
         CHECK_THROWS( fixture.context.queue_zone( 0, 0, 0, 0, "LOOT_FOOD",
                       "your_followers", "too late", "" ) );

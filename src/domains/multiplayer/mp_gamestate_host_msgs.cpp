@@ -31,7 +31,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
-#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -332,14 +331,6 @@ void process_mp_events( ccb::sim::WorldRuntime &rt )
                 break;
         }
         refresh_resident_regions( rt );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void process_mp_events()
-{
-    if( g != nullptr ) {
-        process_mp_events( g->runtime() );
     }
 }
 

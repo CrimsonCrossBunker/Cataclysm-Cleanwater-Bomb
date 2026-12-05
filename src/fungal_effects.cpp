@@ -21,7 +21,6 @@
 #include "domains/game/world_ops.h"
 #include "enums.h"
 #include "field_type.h"
-#include "game.h"
 #include "item.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -75,19 +74,6 @@ bool fungal_player( const Creature &who )
     return rt != nullptr && rt->controls() != nullptr && rt->controls()->controlled( who );
 }
 
-ccb::sim::WorldRuntime *resolve_fungal_world( const Creature *origin )
-{
-    ccb::sim::WorldRuntime *const wr =
-        ( origin != nullptr && origin->world() != nullptr &&
-          origin->world()->active_map_context() != nullptr ) ?
-        origin->world() :
-        // WAVE2-CROSS-SHARD: pending farming.cpp, map_bash_execute.cpp, iexamine_plants_farming.cpp (+ tests/plant_test.cpp)
-        ( g != nullptr ? &g->runtime() : nullptr );
-    if( wr == nullptr || wr->active_map_context() == nullptr ) {
-        return nullptr;
-    }
-    return wr;
-}
 
 void spread_fungus_one_tile_on_map( map &here, const tripoint_bub_ms &p, const int growth )
 {
@@ -314,16 +300,6 @@ void fungal_effects::fungalize( map &here, const tripoint_bub_ms &p, Creature *o
     fungalize_on_map( here, *wr, p, origin, spore_chance );
 }
 
-void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, double spore_chance )
-{
-    ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
-    if( wr == nullptr || ( wr->multiplayer_session() != nullptr &&
-                           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
-        return;
-    }
-    fungalize_on_map( wr->current_map(), *wr, p, origin, spore_chance );
-}
-
 void fungal_effects::create_spores( map &here, const tripoint_bub_ms &p, Creature *origin )
 {
     ccb::sim::WorldRuntime *const wr =
@@ -348,16 +324,6 @@ void fungal_effects::create_spores( map &here, const tripoint_bub_ms &p, Creatur
     }
 }
 
-void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
-{
-    ccb::sim::WorldRuntime *const wr = resolve_fungal_world( origin );
-    if( wr == nullptr || ( wr->multiplayer_session() != nullptr &&
-                           cata_mp::is_client_mode( *wr->multiplayer_session() ) ) ) {
-        return;
-    }
-    create_spores( wr->current_map(), p, origin );
-}
-
 void fungal_effects::marlossify( map &here, const tripoint_bub_ms &p )
 {
     const ter_t &terrain = here.ter( p ).obj();
@@ -376,25 +342,7 @@ void fungal_effects::marlossify( map &here, const tripoint_bub_ms &p )
     }
 }
 
-void fungal_effects::marlossify( const tripoint_bub_ms &p )
-{
-    // WAVE2-CROSS-SHARD
-    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
-        return;
-    }
-    marlossify( g->runtime().current_map(), p );
-}
-
 void fungal_effects::spread_fungus( map &here, const tripoint_bub_ms &p )
 {
     spread_fungus_on_map( here, p );
-}
-
-void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
-{
-    // WAVE2-CROSS-SHARD
-    if( g == nullptr || g->runtime().active_map_context() == nullptr ) {
-        return;
-    }
-    spread_fungus_on_map( g->runtime().current_map(), p );
 }

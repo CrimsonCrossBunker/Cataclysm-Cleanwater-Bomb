@@ -53,8 +53,6 @@ class activity_tracker
         void try_reduce_weariness( int bmr, float sleepiness_mod, float sleepiness_regen_mod,
                                    const time_point &now,
                                    const ccb::sim::WorldRuntime *world );
-        void try_reduce_weariness( int bmr, float sleepiness_mod, float sleepiness_regen_mod,
-                                   const time_point &now ); // WAVE2-CROSS-SHARD
         void calorie_adjust( int ncal );
         void weary_clear();
         int debug_get_tracker() const;

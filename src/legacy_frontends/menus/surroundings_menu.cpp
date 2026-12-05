@@ -26,7 +26,6 @@
 #include "calendar.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -69,6 +68,7 @@
     #include "render3d.h"
 #endif
 #include "safemode_ui.h"
+#include "sim/world/world_runtime.h"
 #include "sling.h"
 #include "string_formatter.h"
 #include "text.h"
@@ -969,7 +969,8 @@ void surroundings_menu::draw_item_tab()
                         // embedded info for selected item
                         auto cached = item_info_cache.try_emplace( selected_it );
                         if( cached.second ) {
-                            ccb::domains::items::info( *(selected_it),  true, cached.first->second );
+                            ccb::domains::items::info( *(selected_it), true, cached.first->second,
+                                                       g != nullptr ? &g->runtime() : nullptr );
                         }
                         const std::vector<iteminfo> &selected_info = cached.first->second;
                         std::vector<iteminfo> dummy_info;
@@ -1190,8 +1191,10 @@ void surroundings_menu::draw_terfurn_tab()
         if( info_height > 0 ) {
             if( ImGui::BeginChild( "info", ImVec2( 0.0f, str_height_to_pixels( info_height ) ) ) ) {
                 if( terfurn_data.selected_entry ) {
+                    const Character *const viewer =
+                        ( g != nullptr && g->runtime().primary_avatar() != nullptr ) ? &g->runtime().player() : nullptr;
                     draw_extended_description(
-                        terfurn_data.selected_entry->get_selected_entity()->extended_description( calendar::turn ),
+                        terfurn_data.selected_entry->get_selected_entity()->extended_description( calendar::turn, viewer ),
                         info_scroll );
                 }
             }
@@ -1211,7 +1214,8 @@ void surroundings_menu::draw_examine_info()
             std::vector<iteminfo> selected_info;
             std::vector<iteminfo> dummy_info;
             const item *selected_item = item_data.selected_entry->get_selected_entity();
-            ccb::domains::items::info( *(selected_item),  true, selected_info );
+            ccb::domains::items::info( *(selected_item), true, selected_info,
+                                       g != nullptr ? &g->runtime() : nullptr );
             item_info_data dummy( selected_item->tname(), selected_item->type_name(), selected_info,
                                   dummy_info );
             dummy.handle_scrolling = true;

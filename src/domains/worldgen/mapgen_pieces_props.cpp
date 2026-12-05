@@ -9,6 +9,7 @@
 #include "computer.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "faction.h"
 #include "generic_factory.h"
 #include "mapdata.h"
 #include "mission.h"
@@ -21,6 +22,11 @@
 #include "vpart_position.h"
 
 static const furn_str_id furn_f_sign( "f_sign" );
+
+bool ccb::internal::mapgen_split::is_valid_helper( const faction_id &id )
+{
+    return npc_factions::is_valid( id );
+}
 
 ret_val<void> jmapgen_piece_with_has_vehicle_collision::has_vehicle_collision(
     const mapgendata &dat,

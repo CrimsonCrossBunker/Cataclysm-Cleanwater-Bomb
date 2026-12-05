@@ -10,7 +10,6 @@
 
 #include "calendar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -119,7 +118,7 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
         tripoint_abs_omt::invalid, false,
         _( "Select a forest (or road/trail) from %d to %d tiles away." ), world() );
     if( !forest.is_invalid() ) {
-        standard_npc sample_npc( "Temp" );
+        standard_npc sample_npc( world(), "Temp" );
         sample_npc.set_fake( true );
         sample_npc.bind_world( world() );
         const int tree_est = om_cutdown_trees_est( forest, 50, world() );
@@ -173,7 +172,7 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
     tripoint_abs_omt forest = om_target_tile( omt_pos, 1, 50, terrains_forest, true,
         tripoint_abs_omt::invalid, false, std::nullopt, world() );
     if( !forest.is_invalid() ) {
-        standard_npc sample_npc( "Temp" );
+        standard_npc sample_npc( world(), "Temp" );
         sample_npc.set_fake( true );
         sample_npc.bind_world( world() );
         const int tree_est = om_cutdown_trees_est( forest, 95, world() );

@@ -449,7 +449,10 @@ std::optional<int> iuse::binder_manage_recipe( Character *p, item *binder,
     ccb::domains::items::set_saved_recipes( *(binder),  binder_recipes );
 
     const int pages = bookbinder_copy_activity_actor::pages_for_recipe( *rec );
-    ccb::domains::items::ammo_consume( *(binder),  pages, ipos, p );
+    map *const here = ( p != nullptr && p->world() != nullptr && p->world()->active_map_context() != nullptr )
+                      ? &p->world()->current_map()
+                      : nullptr;
+    ccb::domains::items::ammo_consume( *binder, pages, here, ipos, p );
 
     return std::nullopt;
 }

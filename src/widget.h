@@ -232,11 +232,7 @@ struct widget_clause {
         bool should_parse_tags = false;
         std::function<bool( const_dialogue const & )> condition;
         bool meets_condition( ccb::sim::WorldRuntime *rt, const std::string &opt_var = "" ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        bool meets_condition( const std::string &opt_var = "" ) const;
         bool meets_condition( ccb::sim::WorldRuntime *rt, const std::set<bodypart_id> &bps ) const;
-        // STEP3-LEGACY-WRAPPER (LF-ONLY)
-        bool meets_condition( const std::set<bodypart_id> &bps ) const;
 
         static const widget_clause *get_clause_for_id( ccb::sim::WorldRuntime *rt,
                 const std::string &clause_id, const widget_id &wgt,

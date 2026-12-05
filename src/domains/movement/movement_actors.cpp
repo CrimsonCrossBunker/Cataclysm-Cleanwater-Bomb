@@ -6,7 +6,6 @@
 
 #include "activity_actor_definitions.h"
 #include "calendar.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "craft_reservation.h"
 #include "creature.h"

@@ -79,7 +79,6 @@ class aim_activity_actor : public activity_actor
         void serialize( JsonOut &jsout ) const override;
         static std::unique_ptr<activity_actor> deserialize( JsonValue &jsin );
 
-        item_location get_weapon(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
         item_location get_weapon( Character &who );
         unsigned int bionic_source() const {
             return bionic_uid;

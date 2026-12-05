@@ -41,7 +41,6 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "game_constants.h"
 #include "sim/world/world_runtime.h"
 #include "generic_factory.h"
@@ -51,7 +50,6 @@
 #include "localized_comparator.h"
 #include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "math_parser_jmath.h"
 #include "messages.h"
@@ -271,11 +269,6 @@ int spell::get_level( const ccb::sim::WorldRuntime *const world ) const
     return type->get_level( experience, world );
 }
 
-int spell::get_level() const
-{
-    return type->get_level( experience );
-}
-
 int spell_type::get_level( int experience, const ccb::sim::WorldRuntime *const world ) const
 {
     if( magic_type ) {
@@ -297,20 +290,9 @@ int spell_type::get_level( int experience, const ccb::sim::WorldRuntime *const w
     return std::max( static_cast<int>( std::floor( std::log( experience + a ) / b + c ) ), 0 );
 }
 
-int spell_type::get_level( int experience ) const
-{
-    // WAVE2-CROSS-SHARD: pending cross-shard spell::get_level() callers
-    return get_level( experience, g != nullptr ? &g->runtime() : nullptr );
-}
-
 int spell::get_effective_level( const ccb::sim::WorldRuntime *const world ) const
 {
     return get_level( world ) + temp_level_adjustment;
-}
-
-int spell::get_effective_level() const
-{
-    return get_level() + temp_level_adjustment;
 }
 
 int spell::get_max_level( const Creature &caster ) const
@@ -380,11 +362,6 @@ int spell::exp_for_level( int level, const ccb::sim::WorldRuntime *const world )
     return type->exp_for_level( level, world );
 }
 
-int spell::exp_for_level( int level ) const
-{
-    return type->exp_for_level( level );
-}
-
 int spell_type::exp_for_level( int level, const ccb::sim::WorldRuntime *const world ) const
 {
     // level 0 never needs xp
@@ -415,32 +392,15 @@ int spell_type::exp_for_level( int level, const ccb::sim::WorldRuntime *const wo
                                          static_cast<double>( std::numeric_limits<int>::max() ) ) );
 }
 
-int spell_type::exp_for_level( int level ) const
-{
-    // WAVE2-CROSS-SHARD: pending magic_learning.cpp:677 (+ p1_spells.cpp via spell::exp_for_level)
-    return exp_for_level( level, g != nullptr ? &g->runtime() : nullptr );
-}
-
 int spell::exp_to_next_level( const ccb::sim::WorldRuntime *const world ) const
 {
     return exp_for_level( get_level( world ) + 1, world ) - xp();
-}
-
-int spell::exp_to_next_level() const
-{
-    return exp_for_level( get_level() + 1 ) - xp();
 }
 
 std::string spell::exp_progress( const ccb::sim::WorldRuntime *const world ) const
 {
     const int level = get_level( world );
     return format_exp_progress( xp(), exp_for_level( level, world ), exp_for_level( level + 1, world ) );
-}
-
-std::string spell::exp_progress() const
-{
-    const int level = get_level();
-    return format_exp_progress( xp(), exp_for_level( level ), exp_for_level( level + 1 ) );
 }
 
 float spell::exp_modifier( const Character &guy ) const
@@ -688,12 +648,6 @@ void spell::cast_all_effects( ccb::sim::WorldRuntime *const world,
             cast_extra_spell_effects( world, target );
         }
     }
-}
-
-void spell::cast_all_effects( const tripoint_bub_ms &target ) const
-{
-    // WAVE2-CROSS-SHARD: pending peer caller iuse_actor_equipment.cpp:545
-    cast_all_effects( g != nullptr ? &g->runtime() : nullptr, target );
 }
 
 void spell::cast_all_effects( Creature &source, const tripoint_bub_ms &target ) const

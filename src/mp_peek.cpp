@@ -7,7 +7,6 @@
 #include "character.h"
 #include "game_constants.h"
 #include "json.h"
-#include "map.h"
 #include "type_id.h"
 #include "vertical_movement.h"
 

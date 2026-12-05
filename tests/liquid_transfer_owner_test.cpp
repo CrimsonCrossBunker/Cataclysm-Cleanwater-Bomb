@@ -197,7 +197,7 @@ TEST_CASE( "liquid_transfer_ground_and_keg_keep_quantity_on_invalid_targets",
     SECTION( "keg" ) {
         target.dest_opt = LD_KEG;
         here.furn_set( target.pos, furn_id( "f_wood_keg" ) );
-        REQUIRE( iexamine::has_keg( target.pos ) );
+        REQUIRE( iexamine::has_keg( here, target.pos ) );
     }
     SECTION( "missing_keg" ) {
         target.dest_opt = LD_KEG;
@@ -257,7 +257,7 @@ TEST_CASE( "integral_unload_settles_only_fuel_actually_transferred",
     destination.dest_opt = LD_ITEM;
     item &bottle = get_map().add_item_or_charges( who.pos_bub(),
                    item( itype_id( "bottle_plastic" ) ) );
-    destination.item_loc = item_location( map_cursor( who.pos_bub() ), &bottle );
+    destination.item_loc = item_location( map_cursor( get_map(), who.pos_bub() ), &bottle );
     item existing = gasoline;
     existing.charges = 10000;
     const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  existing, true );
@@ -334,7 +334,7 @@ TEST_CASE( "integral_unload_keeps_earlier_transfers_when_a_later_stack_is_partia
     destination.dest_opt = LD_ITEM;
     item &bottle = get_map().add_item_or_charges( who.pos_bub(),
                    item( itype_id( "bottle_plastic" ) ) );
-    destination.item_loc = item_location( map_cursor( who.pos_bub() ), &bottle );
+    destination.item_loc = item_location( map_cursor( get_map(), who.pos_bub() ), &bottle );
     item existing = gasoline;
     existing.charges = 10000;
     const int capacity = ccb::domains::items::get_remaining_capacity_for_liquid( bottle,  existing, true );
@@ -436,12 +436,12 @@ TEST_CASE( "bulk_keg_pouring_matches_incremental_item_volume", "[liquid][keg][tr
                     ++transferred;
                 }
                 item source( itype_id( id ), calendar::turn, available );
-                REQUIRE( iexamine::pour_into_keg( pos, source, true ) );
+                REQUIRE( iexamine::pour_into_keg( here, pos, source, true ) );
                 REQUIRE( here.i_at( pos ).size() == 1 );
                 CHECK( here.i_at( pos ).only_item().charges == existing + transferred );
                 CHECK( source.charges == available - transferred );
                 if( expected.volume() >= capacity ) {
-                    CHECK_FALSE( iexamine::pour_into_keg( pos, source, true ) );
+                    CHECK_FALSE( iexamine::pour_into_keg( here, pos, source, true ) );
                     CHECK( source.charges == available - transferred );
                 }
             }

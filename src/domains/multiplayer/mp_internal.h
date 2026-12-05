@@ -93,6 +93,11 @@ void mp_client_apply_host_seed( ccb::sim::WorldRuntime &rt );
 void parse_welcome_fields( cata_mp::world_session &session, ccb::sim::WorldRuntime *rt,
                            const std::string &msg, bool apply_seed_now );
 bool mp_world_has_history( const worldfactory *wf, const std::string &worldname );
+::WORLD *mp_ensure_client_scratch_world( worldfactory *wf );
+bool mp_world_coop_block( const worldfactory *wf, const std::string &worldname,
+                          std::vector<std::string> &block_reasons,
+                          std::vector<std::string> &warn_reasons );
+std::string mp_world_marker_badge( const worldfactory *wf, const std::string &worldname );
 void mp_start_pending_host( ccb::sim::WorldRuntime &rt );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 void mp_start_pending_host();

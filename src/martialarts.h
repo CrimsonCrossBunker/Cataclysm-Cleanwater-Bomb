@@ -154,7 +154,6 @@ struct ma_requirements {
     }
 
     std::string get_description( const Character *u, bool buff = false ) const;
-    std::string get_description( bool buff = false ) const; // WAVE2-CROSS-SHARD
 
     bool buff_requirements_satisfied( const Character &u ) const;
     bool is_valid_character( const Character &u ) const;
@@ -199,7 +198,7 @@ class ma_technique
         translation name;
 
         translation description;
-        std::string get_description() const;
+        std::string get_description( const Character *u = nullptr ) const;
 
         std::string goal; // the melee goal this achieves
 
@@ -353,7 +352,6 @@ class ma_buff
         translation name;
         translation description;
         std::string get_description( const Character *u, bool passive = false ) const;
-        std::string get_description( bool passive = false ) const; // WAVE2-CROSS-SHARD
 
         ma_requirements reqs;
 

@@ -69,7 +69,7 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
             }
             map_self.add_item_or_charges( map_self.get_bub( pnt ), harvest, false );
             if( anything_left && notify_player ) {
-                add_msg_if_player_sees( map_self.get_bub( pnt ),
+                add_msg_if_player_sees( map_self.world(), map_self.get_bub( pnt ),
                                         _( "You notice a %1$s has rotted away, leaving a %2$s." ),
                                         it.tname(), harvest.tname() );
             }

@@ -65,6 +65,7 @@
 #include "flexbuffer_json.h"
 #include "domains/game/sim_world.h"
 #include "game.h"
+#include "sim/world/world_runtime.h"
 #include "game_constants.h"
 #include "gunmod_ui.h"
 #include "legacy_frontends/input/input.h"
@@ -455,7 +456,7 @@ class armor_inventory_preset: public inventory_selector_preset
             }, _( "AVG ENCUMBRANCE" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
-                return string_format( "<%s>%d%%</color>", color, ccb::domains::items::get_avg_coverage( *(loc) ) );
+                return string_format( "<%s>%d%%</color>", color, ccb::domains::items::get_avg_coverage( *( loc ), you ) );
             }, _( "AVG COVERAGE" ) );
 
             append_cell( [ this ]( const item_location & loc ) {
@@ -2741,8 +2742,9 @@ game_menus::inv::compare_item_menu::compare_item_menu( const item &first, const 
     ctxt.set_timeout( 10 );
 
     // todo: regen info when toggling language?
-    ccb::domains::items::info( first,  true, first_info );
-    ccb::domains::items::info( second,  true, second_info );
+    const ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
+    ccb::domains::items::info( first, true, first_info, wr );
+    ccb::domains::items::info( second, true, second_info, wr );
 }
 
 static void draw_column( const std::string &label, const ImVec2 &size, const item &it,
@@ -3640,15 +3642,17 @@ void pocket_favorite_callback::refresh( uilist *menu )
         ImGui::NewLine();
         ImGui::NewLine();
 
-        selected_pocket->general_info( info, pocket_num, true );
+        ccb::sim::WorldRuntime *const wr = g != nullptr ? &g->runtime() : nullptr;
+        const Character *const viewer = wr != nullptr ? &wr->player() : nullptr;
+        selected_pocket->general_info( info, pocket_num, true, viewer );
         cataimgui::draw_colored_text( format_item_info( info, {} ) );
         info.clear();
 
-        selected_pocket->favorite_info( info );
+        selected_pocket->favorite_info( info, wr );
         cataimgui::draw_colored_text( format_item_info( info, {} ) );
         info.clear();
 
-        selected_pocket->contents_info( info, pocket_num, true );
+        selected_pocket->contents_info( info, pocket_num, true, viewer );
         cataimgui::draw_colored_text( format_item_info( info, {} ) );
     }
 }
@@ -3869,7 +3873,8 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         }
         return true;
     } else if( action == "FAV_AUTO_PICKUP" ) {
-        selected_pocket->settings.set_disabled( !selected_pocket->settings.is_disabled() );
+        selected_pocket->settings.set_disabled(
+            !selected_pocket->settings.is_disabled( g != nullptr ? &g->runtime() : nullptr ) );
         selected_pocket->settings.set_was_edited();
         return true;
     } else if( action == "FAV_AUTO_UNLOAD" ) {
@@ -3888,7 +3893,7 @@ bool pocket_favorite_callback::key( const input_context &ctxt, const input_event
         std::vector<std::pair<itype_id, std::string>> listed_names;
         std::vector<std::pair<itype_id, std::string>> nearby_names;
         ccb::internal::item_sub_split::collect_nearby_pocket_item_names(
-            selected_pocket, listed_itypes, listed_names, nearby_names );
+            selected_pocket, listed_itypes, listed_names, nearby_names, get_player_character() );
         int selected = UILIST_CANCEL;
         if( listed_names.empty() && nearby_names.empty() ) {
             const std::string msg = _( "No nearby items would fit here." );
@@ -4784,7 +4789,7 @@ int game::inventory_item_menu( item_location locThisItem,
                     }
                 }
 
-                ccb::domains::items::info( oThisItem,  true, vThisItem );
+                ccb::domains::items::info( oThisItem, true, vThisItem, &runtime() );
 
                 popup_width += ccb::internal::game_split::calc_imgui_menu_padding_width();
                 // Filtering isn't needed, the number of entries is manageable.
@@ -6081,8 +6086,9 @@ class exosuit_interact
             std::vector<iteminfo> dummy;
             std::vector<iteminfo> suitinfo;
             item_pocket *pkt = ccb::domains::items::get_container_pockets( *(suit) )[cur_pocket];
-            pkt->general_info( suitinfo, cur_pocket, true );
-            pkt->contents_info( suitinfo, cur_pocket, true );
+            const Character *const viewer = g != nullptr ? &g->runtime().player() : nullptr;
+            pkt->general_info( suitinfo, cur_pocket, true, viewer );
+            pkt->contents_info( suitinfo, cur_pocket, true, viewer );
             item_info_data data( suit->tname(), suit->type_name(), suitinfo, dummy, scroll_pos );
             data.without_getch = true;
             data.without_border = true;
@@ -6279,7 +6285,7 @@ class exosuit_interact
                     pickup_range ) ) {
                 for( item &i : here.i_at( p ) ) {
                     if( filter( i ) ) {
-                        candidates.emplace_back( map_cursor( p ), &i );
+                        candidates.emplace_back( map_cursor( here, p ), &i );
                     }
                 }
             }
@@ -7290,7 +7296,7 @@ void player_settings::show()
 
     save_global();
     if( !player_character.identity().name.empty() ) {
-        save_character();
+        save_character( player_character.world() );
     }
     invalidate();
 }

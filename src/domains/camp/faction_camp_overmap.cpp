@@ -11,7 +11,6 @@
 
 #include "calendar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "clzones.h"
 #include "debug.h"
 #include "enums.h"
@@ -20,8 +19,8 @@
 #include "inventory.h"
 #include "item_group.h"
 #include "item_location.h"
-#include "map.h"
 #include "map_iterator.h"
+#include "map.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
 #include "npc.h"

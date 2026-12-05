@@ -351,13 +351,16 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
     bool ammo_from_map = who && !ammo.held_by( *who );
     unwrap_reload_speedloader( ammo, preview_ammo );
 
+    const ccb::sim::WorldRuntime *const wr =
+        who != nullptr ? who->world() : target.runtime_state().world;
     // limit quantity of ammo loaded to remaining capacity
     int limit = 0;
     if( ccb::domains::items::is_watertight_container( target ) &&
         source().made_of_from_type( phase_id::LIQUID ) ) {
         limit = ccb::domains::items::get_remaining_capacity_for_liquid( target, source() );
     } else if( source().is_ammo() ) {
-        limit = ccb::domains::items::ammo_capacity( target, source().ammo_type() ) - target.ammo_remaining();
+        limit = ccb::domains::items::ammo_capacity( target, source().ammo_type(), false, wr ) -
+                target.ammo_remaining();
     }
 
     if( source().ammo_type() == ammo_plutonium ) {
@@ -385,7 +388,7 @@ bool reload_contents( item &target, Character *who, item_location ammo, int qty,
         if( source().ammo_type() == ammo_plutonium ) {
             // any excess is wasted rather than overfilling the item
             item_copy.charges = std::min( qty * PLUTONIUM_CHARGES,
-                                          ccb::domains::items::ammo_capacity( target, ammo_plutonium ) );
+                                          ccb::domains::items::ammo_capacity( target, ammo_plutonium, false, wr ) );
             ccb::domains::items::mark_internal_plutonium_fuel( item_copy );
         } else {
             item_copy.charges = qty;

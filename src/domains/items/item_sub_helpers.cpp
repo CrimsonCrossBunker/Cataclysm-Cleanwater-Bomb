@@ -72,16 +72,6 @@ void collect_nearby_pocket_item_names(
     const item_pocket *selected_pocket,
     const cata::flat_set<itype_id> &listed_itypes,
     std::vector<std::pair<itype_id, std::string>> &listed_names,
-    std::vector<std::pair<itype_id, std::string>> &nearby_names )
-{
-    collect_nearby_pocket_item_names( selected_pocket, listed_itypes, listed_names, nearby_names,
-                                      g->runtime().player() ); // STEP3-LEGACY-WRAPPER (LF-ONLY)
-}
-
-void collect_nearby_pocket_item_names(
-    const item_pocket *selected_pocket,
-    const cata::flat_set<itype_id> &listed_itypes,
-    std::vector<std::pair<itype_id, std::string>> &listed_names,
     std::vector<std::pair<itype_id, std::string>> &nearby_names,
     const Character &viewer )
 {

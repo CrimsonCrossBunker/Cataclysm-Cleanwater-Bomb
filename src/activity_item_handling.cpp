@@ -69,7 +69,6 @@
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
 #include "mtype.h"
-#include "npc.h"
 #include "options.h"
 #include "overmapbuffer.h"
 #include "pathfinding.h"

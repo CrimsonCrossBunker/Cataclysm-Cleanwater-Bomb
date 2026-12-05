@@ -28,7 +28,6 @@
 #include "options.h"
 #include "rng.h"
 #include "units.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 //  Frequency: If you don't use the whole 1000 points of frequency for each of
@@ -134,12 +133,6 @@ float mongroup::avg_speed() const
     return avg_speed;
 }
 
-// WAVE2-CROSS-SHARD: pending cross-shard callers (+ tests/{mongroup_test,mission_test}.cpp)
-static ccb::sim::WorldRuntime *mongroup_world()
-{
-    return ::g != nullptr ? &::g->runtime() : nullptr;
-}
-
 static bool is_spawn_valid(
     const MonsterGroupEntry &entry, const time_point &now, const time_point &sunset,
     const time_point &sunrise,
@@ -220,15 +213,13 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
     const mongroup_id &group_name, int *quantity, bool *mon_found, bool is_recursive,
     bool *returned_default, bool use_pack_size, const ccb::sim::WorldRuntime *world )
 {
-    const ccb::sim::WorldRuntime *effective_world = world != nullptr ? world : mongroup_world();
     const MonsterGroup &group = GetMonsterGroup( group_name );
-    int spawn_chance = ccb::sim::random::range( effective_world, 1, group.event_adjusted_freq_total() );
+    int spawn_chance = ccb::sim::random::range( world, 1, group.event_adjusted_freq_total() );
     //Our spawn details specify, by default, a single instance of the default monster
     std::vector<MonsterGroupResult> spawn_details;
 
     bool monster_found = false;
     // Loop invariant values
-    world = effective_world;
     const time_point now = calendar::now( world );
     const time_point sunset = ::sunset( now );
     const time_point sunrise = ::sunrise( now );
@@ -251,14 +242,14 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
         }
 
         const int pack_size =
-            entry.pack_maximum > 1 ? ccb::sim::random::range( effective_world,  entry.pack_minimum,
+            entry.pack_maximum > 1 ? ccb::sim::random::range( world,  entry.pack_minimum,
                     entry.pack_maximum ) : 1;
 
         if( entry.is_group() ) {
             // Check for monsters within subgroup
             for( int i = 0; i < pack_size; i++ ) {
                 std::vector<MonsterGroupResult> tmp_grp =
-                    GetResultFromGroup( entry.group, quantity, &monster_found, true, nullptr, false, effective_world );
+                    GetResultFromGroup( entry.group, quantity, &monster_found, true, nullptr, false, world );
                 spawn_details.insert( spawn_details.end(), tmp_grp.begin(), tmp_grp.end() );
             }
         } else {
@@ -833,11 +824,10 @@ void MonsterGroupManager::check_group_definitions()
 const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_id &group,
         const ccb::sim::WorldRuntime *world )
 {
-    const ccb::sim::WorldRuntime *effective_world = world != nullptr ? world : mongroup_world();
-    int spawn_chance = ccb::sim::random::range( effective_world, 1,
+    int spawn_chance = ccb::sim::random::range( world, 1,
                        group->event_adjusted_freq_total() );
-    std::string opt = options_manager::get_option<std::string>( effective_world != nullptr
-                      ? effective_world->options() :
+    std::string opt = options_manager::get_option<std::string>( world != nullptr
+                      ? world->options() :
                       nullptr, "EVENT_SPAWNS" );
     const bool can_spawn_events = opt == "monsters" || opt == "both";
     for( const MonsterGroupEntry &monster_type : group->monsters ) {
@@ -847,7 +837,7 @@ const mtype_id &MonsterGroupManager::GetRandomMonsterFromGroup( const mongroup_i
         }
         if( monster_type.frequency >= spawn_chance ) {
             if( monster_type.is_group() ) {
-                return GetRandomMonsterFromGroup( monster_type.group, effective_world );
+                return GetRandomMonsterFromGroup( monster_type.group, world );
             }
             return monster_type.mtype;
         } else {
@@ -876,11 +866,6 @@ bool mongroup::nemesis_targets( const character_id who, const ccb::sim::WorldRun
            task->get_assigned_player_id() == who;
 }
 
-bool mongroup::nemesis_targets( const character_id who ) const
-{
-    return nemesis_targets( who, mongroup_world() );
-}
-
 bool mongroup::nemesis_orphaned( const ccb::sim::WorldRuntime *const world ) const
 {
     if( behaviour != horde_behaviour::nemesis || nemesis_mission_id < 0 ) {
@@ -890,9 +875,4 @@ bool mongroup::nemesis_orphaned( const ccb::sim::WorldRuntime *const world ) con
     const mission *task = missions != nullptr ? missions->find( nemesis_mission_id,
         true ) : nullptr;
     return !task || task->get_type().goal != MGOAL_KILL_NEMESIS || !task->is_assigned();
-}
-
-bool mongroup::nemesis_orphaned() const
-{
-    return nemesis_orphaned( mongroup_world() );
 }

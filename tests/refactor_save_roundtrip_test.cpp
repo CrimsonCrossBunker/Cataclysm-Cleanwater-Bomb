@@ -574,7 +574,7 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         liquid_dest_opt dest;
         dest.dest_opt = LD_ITEM;
         dest.item_loc = bottle;
-        REQUIRE( liquid_handler::perform_liquid_transfer( ground_water, &pos, nullptr, -1, nullptr,
+        REQUIRE( liquid_handler::perform_liquid_transfer( g->runtime(), ground_water, &pos, nullptr, -1,
                 dest, true ) );
         REQUIRE( you.mind().activity.id() == activity_id( "ACT_FILL_LIQUID" ) );
         REQUIRE( dynamic_cast<const fill_liquid_activity_actor *>( you.mind().activity.actor.get() ) != nullptr );
@@ -609,8 +609,8 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
 
         item &thread = here.add_item_or_charges( pos, item( itype_id( "thread" ), calendar::turn, 400 ) );
         item &tailor = here.add_item_or_charges( pos, item( itype_id( "tailors_kit" ), calendar::turn ) );
-        item_location tailor_loc( map_cursor( pos ), &tailor );
-        ccb::domains::items::reload( tailor,  you, item_location( map_cursor( pos ), &thread ), 400 );
+        item_location tailor_loc( map_cursor( here, pos ), &tailor );
+        ccb::domains::items::reload( tailor,  you, item_location( map_cursor( here, pos ), &thread ), 400 );
         REQUIRE( tailor.ammo_remaining() > 0 );
         item leather( itype_id( "leather" ), calendar::turn, 10 );
         you.i_add_or_drop( leather, 10 );
@@ -770,7 +770,7 @@ TEST_CASE( "item_location_and_item_ref_save_roundtrip_across_containers_and_lega
     // Map item.
     const tripoint_bub_ms ground_pos = pos + tripoint::east;
     item &ground_item = here.add_item( ground_pos, item( itype_id( "crowbar" ) ) );
-    const item_location map_loc( map_cursor( ground_pos ), &ground_item );
+    const item_location map_loc( map_cursor( here, ground_pos ), &ground_item );
     REQUIRE( map_loc );
     const int64_t expected_map_uid = ground_item.uid().get_value();
     REQUIRE( expected_map_uid > 0 );
@@ -813,7 +813,7 @@ TEST_CASE( "item_location_and_item_ref_save_roundtrip_across_containers_and_lega
     auto deserialize_loc = []( const std::string & s ) {
         item_location loc;
         JsonValue jv = json_loader::from_string( s );
-        loc.deserialize( jv.get_object() );
+        loc.deserialize( jv.get_object(), &g->runtime() );
         return loc;
     };
 

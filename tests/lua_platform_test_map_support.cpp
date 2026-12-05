@@ -236,7 +236,7 @@ platform_monster_relocation_fixture::platform_monster_relocation_fixture(
     }
 
     test_monster = make_shared_fast<monster>(
-                       mon_zombie, local );
+                       get_map(), mon_zombie, local );
     if( test_monster ) {
         test_monster->set_hp( 1 );
         if( !get_creature_tracker().add( test_monster ) ) {
@@ -313,7 +313,7 @@ shared_ptr_fast<monster> platform_monster_relocation_fixture::add_monster(
     const tripoint_bub_ms &value )
 {
     shared_ptr_fast<monster> result = make_shared_fast<monster>(
-                                          mon_zombie, value );
+                                          get_map(), mon_zombie, value );
     result->set_hp( 1 );
     if( !get_creature_tracker().add( result ) ) {
         return {};
@@ -415,7 +415,7 @@ shared_ptr_fast<monster> platform_avatar_relocation_fixture::add_monster(
     const tripoint_bub_ms &value )
 {
     shared_ptr_fast<monster> result = make_shared_fast<monster>(
-                                          mon_zombie, value );
+                                          get_map(), mon_zombie, value );
     result->set_hp( 1 );
     if( !get_creature_tracker().add( result ) ) {
         return {};
@@ -659,7 +659,7 @@ shared_ptr_fast<monster> platform_vehicle_relocation_fixture::add_monster(
     const tripoint_bub_ms &value )
 {
     shared_ptr_fast<monster> result = make_shared_fast<monster>(
-                                          mon_zombie, value );
+                                          get_map(), mon_zombie, value );
     if( !result ) {
         return {};
     }

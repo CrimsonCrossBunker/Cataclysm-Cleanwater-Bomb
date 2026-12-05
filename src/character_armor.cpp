@@ -257,7 +257,12 @@ void ccb::domains::character::armor_use_power_when_hit( Character &char_self,  d
         char_self.add_msg_if_player( _( "Your %s doesn't have enough power to absorb the blow and shuts down!" ),
                            armor.tname() );
     } else {
-        ccb::domains::items::energy_consume( armor,  amount, char_self.pos_bub(), (&char_self) );
+        map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                          ? &char_self.world()->current_map()
+                          : nullptr;
+        ccb::domains::items::energy_consume( armor, amount, here,
+                                             here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub(),
+                                             &char_self );
     }
 }
 

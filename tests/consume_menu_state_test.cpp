@@ -28,7 +28,7 @@ TEST_CASE( "consume_menu_only_persists_cursor_and_filters", "[inventory][ui][sav
     clear_map_without_vision();
     avatar &you = get_avatar();
     item &selected = get_map().add_item_or_charges( you.pos_bub(), item( itype_jeans ) );
-    item_location location( map_cursor( you.pos_bub() ), &selected );
+    item_location location( map_cursor( get_map(), you.pos_bub() ), &selected );
     consume_menu_uistate state;
     state.consume_menu_selections = { 1, 2 };
     state.consume_menu_selected_items = { location };

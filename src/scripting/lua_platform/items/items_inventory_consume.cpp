@@ -564,7 +564,7 @@ sol::table consume_dialogue_inventory_sum(
                 coverage += amount_to_remove / entry.desired;
 
                 if( amount_to_remove >= available ) {
-                    ccb::domains::items::spill_contents( *( location ),  location.pos_bub( here ) );
+                    ccb::domains::items::spill_contents( *( location ), &here, location.pos_bub( here ) );
                     retire_item_handle_identity( *location );
                     location.remove_item();
                     iter = all_items.erase( iter );

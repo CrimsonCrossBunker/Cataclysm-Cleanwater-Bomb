@@ -463,18 +463,18 @@ void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
     if( bubble != nullptr ) {
         map &bubble_map = *bubble;
         if( items_destroyed > 1 ) {
-            add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
+            add_msg_if_player_sees( rt, bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                     _( "The %s destroys several items!" ), cause_message );
         } else if( items_destroyed == 1 && items_damaged == 1 ) {
-            add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
+            add_msg_if_player_sees( rt, bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                     //~ %1$s: the cause of destruction, %2$s: destroyed item name
                                     _( "The %1$s destroys the %2$s!" ), cause_message,
                                     damaged_item_name );
         } else if( items_damaged > 1 ) {
-            add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
+            add_msg_if_player_sees( rt, bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                     _( "The %s damages several items." ), cause_message );
         } else if( items_damaged == 1 ) {
-            add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
+            add_msg_if_player_sees( rt, bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                     //~ %1$s: the cause of damage, %2$s: damaged item name
                                     _( "The %1$s damages the %2$s." ),
                                     cause_message,

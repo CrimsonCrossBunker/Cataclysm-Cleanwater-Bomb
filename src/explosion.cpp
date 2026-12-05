@@ -24,7 +24,6 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "color.h"
 #include "coordinates.h"
@@ -39,7 +38,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "item_factory.h"
@@ -72,7 +70,6 @@
 #include "translations.h"
 #include "type_id.h"
 #include "units.h"
-#include "vehicle.h"
 #include "vfx_emit.h"
 #include "vpart_position.h"
 #include "weakpoint.h"
@@ -1295,55 +1292,6 @@ void draw_custom_explosion(
     }
     params.arc_degrees = arc_degrees;
     ccb::sim::session::draw_custom_explosion( params );
-}
-
-// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler entry points.
-void explosion( const Creature *source, const tripoint_bub_ms &p, float power, float factor,
-                bool fire, int casing_mass, float frag_mass )
-{
-    explosion( source, g != nullptr ? &g->runtime().current_map() : nullptr, p, power, factor,
-               fire, casing_mass, frag_mass );
-}
-
-// WAVE2-CROSS-SHARD: external callers still invoke 3-arg explosion_handler::explosion().
-void explosion( const Creature *source, const tripoint_bub_ms &p, const explosion_data &ex )
-{
-    if( g != nullptr ) {
-        explosion( source, &g->runtime().current_map(), p, ex );
-    }
-}
-
-// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::flashbang().
-void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radius )
-{
-    if( g != nullptr ) {
-        flashbang( g->runtime(), p, immune, radius );
-    }
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/mp_inventory_activity_test.cpp
-void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int dam_mult,
-                const Creature *immune )
-{
-    if( g != nullptr ) {
-        shockwave( g->runtime(), p, radius, force, stun, dam_mult, immune );
-    }
-}
-
-// WAVE2-CROSS-SHARD: external callers still invoke 0-world explosion_handler::resonance_cascade().
-void resonance_cascade( const tripoint_bub_ms &p )
-{
-    if( g != nullptr ) {
-        resonance_cascade( g->runtime(), p );
-    }
-}
-
-// WAVE2-CROSS-SHARD: pending map_submap_shift.cpp:285 (+ tests/{vehicle_turrets,staff_sling,explosion_balance}_test.cpp)
-void process_explosions()
-{
-    if( g != nullptr ) {
-        process_explosions( g->runtime() );
-    }
 }
 
 } // namespace explosion_handler

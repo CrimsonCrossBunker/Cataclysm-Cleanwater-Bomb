@@ -364,14 +364,14 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
     creature_tracker &creatures = *world->creatures();
     if( monster *const mon_ptr = creatures.creature_at<monster>( goop ) ) {
         monster &critter = *mon_ptr;
-        add_msg_if_player_sees( goop, _( "Black goo emerges from the canister and envelopes the %s!" ),
+        add_msg_if_player_sees( world, goop, _( "Black goo emerges from the canister and envelopes the %s!" ),
                                 critter.name() );
         critter.poly( mon_blob );
 
         critter.set_speed_base( critter.get_speed_base() - ccb::sim::random::range( world, 5, 25 ) );
         critter.set_hp( critter.get_speed() );
     } else {
-        add_msg_if_player_sees( goop, _( "Living black goo emerges from the canister!" ) );
+        add_msg_if_player_sees( world, goop, _( "Living black goo emerges from the canister!" ) );
         if( monster *const goo = ccb::domains::game::place_critter_at( *world, mon_blob, goop ) ) {
             goo->friendly = -1;
         }
@@ -386,7 +386,7 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
             found = here.passable( goop ) && here.tr_at( goop ).is_null();
         } while( !found && tries < 10 );
         if( found ) {
-            add_msg_if_player_sees( goop, m_warning,
+            add_msg_if_player_sees( world, goop, m_warning,
                                     _( "A nearby splatter of goo forms into a goo pit." ) );
             here.trap_set( goop, tr_goo );
         } else {

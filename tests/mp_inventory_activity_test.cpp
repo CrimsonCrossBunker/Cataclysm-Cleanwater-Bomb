@@ -910,7 +910,7 @@ TEST_CASE( "owned_unload_uses_explicit_liquid_container_without_host_ui",
     unload_liquid_choice choice;
     choice.source = fuel->all_items_top().front()->uid().get_value();
     choice.kind = LD_ITEM;
-    choice.container = capture_item_source( who, item_location( map_cursor( who.pos_bub() ),
+    choice.container = capture_item_source( who, item_location( map_cursor( get_map(), who.pos_bub() ),
         &bottle ) );
     const auto sources = unload_sources( *root );
     REQUIRE( sources.size() == 1 );
@@ -1002,7 +1002,7 @@ TEST_CASE( "owned_unload_liquid_activity_revalidates_destination_after_save",
     item water( itype_id( "water_clean" ), calendar::turn, 2 );
     REQUIRE( ccb::domains::items::fill_with( *(root),  water, 2 ) == 2 );
     item &bottle = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "bottle_plastic" ) ) );
-    item_location destination( map_cursor( who.pos_bub() ), &bottle );
+    item_location destination( map_cursor( get_map(), who.pos_bub() ), &bottle );
     unload_liquid_choice choice;
     choice.source = ccb::domains::items::legacy_front( *(root) ).uid().get_value();
     choice.kind = LD_ITEM;
@@ -2379,7 +2379,7 @@ TEST_CASE( "owned_craft_pending_outputs_survive_cancel_and_reject_an_old_activit
     unload_liquid_choice choice;
     choice.source = fuel_id;
     choice.kind = LD_ITEM;
-    choice.container = capture_item_source( who, item_location( map_cursor( who.pos_bub() ),
+    choice.container = capture_item_source( who, item_location( map_cursor( get_map(), who.pos_bub() ),
         &bottle ) );
     const std::string collect = fixture.request( who, "results", [&]( JsonOut & out ) {
         out.member( "liquids", std::vector<unload_liquid_choice> { choice } );
@@ -6976,7 +6976,7 @@ item_location toy_car( map &here, const tripoint_bub_ms &position )
     REQUIRE( car.put_in( battery, pocket_type::MAGAZINE_WELL ).success() );
     item &placed = here.add_item_or_charges( position, car, false );
     REQUIRE_FALSE( placed.is_null() );
-    return item_location( map_cursor( position ), &placed );
+    return item_location( map_cursor( get_map(), position ), &placed );
 }
 
 std::string toy_radio_request( reload_fixture &fixture, Character &who, int choice )
@@ -8314,8 +8314,8 @@ TEST_CASE( "legacy_actorless_liquid_save_still_executes_its_native_transfer",
     liquid_dest_opt destination;
     destination.dest_opt = LD_ITEM;
     destination.item_loc = bottle;
-    REQUIRE( liquid_handler::perform_liquid_transfer( base->only_item(), nullptr, &target,
-            tank, nullptr, destination, true ) );
+    REQUIRE( liquid_handler::perform_liquid_transfer( g->runtime(), base->only_item(), nullptr,
+            &target, tank, destination, true ) );
     REQUIRE( who.mind().activity.actor );
     std::ostringstream encoded;
     JsonOut out( encoded );
@@ -8616,7 +8616,7 @@ TEST_CASE( "item_source_search_range_remains_native_operation_owned",
     const tripoint_bub_ms location = who.pos_bub() + tripoint_rel_ms( 2, 0, 0 );
     item &placed = get_map().add_item_or_charges( location, item( itype_id( "apple" ), calendar::turn,
         1 ) );
-    item_location source( map_cursor( location ), &placed );
+    item_location source( map_cursor( get_map(), location ), &placed );
     const auto identity = capture_item_source( who, source );
     CHECK_FALSE( resolve_item_source( who, get_map(), identity ) );
     CHECK( resolve_item_source( who, get_map(), identity, 3 ) == source );
@@ -10902,7 +10902,7 @@ TEST_CASE( "owned_torch_uses_an_in_place_ground_source_and_requires_operator_gla
     item torch( itype_id( "oxy_torch" ) );
     torch.ammo_set( itype_id( "oxyacetylene" ) );
     item &placed = here.add_item_or_charges( who.pos_bub( here ), std::move( torch ) );
-    const item_location source( map_cursor( who.pos_abs() ), &placed );
+    const item_location source( map_cursor( get_map(), who.pos_abs() ), &placed );
     REQUIRE( ccb::domains::items::ammo_sufficient( *(source),  &who ) );
     const tripoint_bub_ms target( 61, 60, 0 );
     here.furn_set( target, furn_str_id( "test_f_oxytorch2" ) );
@@ -11260,7 +11260,7 @@ TEST_CASE( "saved_vehicle_item_locations_follow_identity_after_a_cart_moves",
         REQUIRE( here.add_vehicle( vproto_id( "test_shopping_cart" ), source, 0_degrees, 0,
                                    veh_spawn_status::UNDAMAGED ) );
     }
-    location.deserialize( json_loader::from_string( stream.str() ).get_object() );
+    location.deserialize( json_loader::from_string( stream.str() ).get_object(), &g->runtime() );
     CHECK( static_cast<bool>( location ) == exists );
     if( exists ) {
         REQUIRE( location.veh_cursor() );
@@ -11312,7 +11312,7 @@ TEST_CASE( "sorting_map_transfer_keeps_the_unplaced_part_of_a_stack",
     const int room = ccb::domains::items::charges_per_volume( ammunition,  ccb::domains::maps::free_volume( here,  destination ), true );
     CHECK( room < ammunition.charges );
     CHECK( ( room > 0 ) == ( reserved_space > 0 ) );
-    item_location source( map_cursor( source_pos ), &here.add_item( source_pos, ammunition ) );
+    item_location source( map_cursor( get_map(), source_pos ), &here.add_item( source_pos, ammunition ) );
     REQUIRE( source );
     const int placed = ccb::domains::maps::transfer_item_or_charges( here,  destination, source, *source, who );
     CHECK( placed == room );
@@ -11335,7 +11335,7 @@ TEST_CASE( "sorting_drop_callbacks_cannot_commit_a_replaced_or_modified_source",
     map &here = get_map();
     const auto source_pos = who.pos_bub() + tripoint::east;
     const auto destination = who.pos_bub() + tripoint::south;
-    item_location source( map_cursor( source_pos ),
+    item_location source( map_cursor( get_map(), source_pos ),
                           &here.add_item( source_pos, item( itype_id( "556" ), calendar::turn, 20 ) ) );
     int expected = 0;
     bool original_survives = true;
@@ -11416,7 +11416,7 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
     vehicle *cart = nullptr;
     item_location original;
     SECTION( "adjacent ground transfer" ) {
-        original = item_location( map_cursor( source ), &here.add_item( source,
+        original = item_location( map_cursor( get_map(), source ), &here.add_item( source,
             item( itype_id( "rock" ) ) ) );
     }
     SECTION( "saved pending cargo transfer" ) {
@@ -11610,12 +11610,12 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
         REQUIRE( drafts.size() == 1 );
         zone_data &draft = drafts.front().get();
         CHECK( draft.get_identity() == live->get_identity() );
-        REQUIRE( draft.set_name( "Changed" ) );
-        draft.set_enabled( false );
+        REQUIRE( draft.set_name( manager, "Changed" ) );
+        draft.set_enabled( manager, false );
         dynamic_cast<loot_options &>( draft.options() ).set_mark( "stick" );
-        draft.set_position( std::make_pair( position + tripoint( 2, 0, 0 ), position + tripoint( 2, 0,
-                0 ) ) );
-        draft.toggle_display();
+        draft.set_position( manager, std::make_pair( position + tripoint( 2, 0, 0 ),
+                            position + tripoint( 2, 0, 0 ) ) );
+        draft.toggle_display( manager );
         const zone_edit_batch batch = editor.finish();
         REQUIRE( batch.changes.size() == 1 );
         REQUIRE( batch.changes.front().before );
@@ -11660,7 +11660,7 @@ TEST_CASE( "zone_edit_session_keeps_owners_and_originals_for_combined_submit",
     const std::string first_id = drafts.front().get().get_identity();
     const std::string shared_id = drafts.back().get().get_identity();
     REQUIRE( editor.swap( drafts.front(), drafts.back() ) );
-    REQUIRE( drafts.front().get().set_name( "Renamed shared" ) );
+    REQUIRE( drafts.front().get().set_name( manager, "Renamed shared" ) );
     const zone_edit_batch reordered = editor.finish();
     CHECK( reordered.expected_order == std::vector<std::string> { first_id, shared_id } );
     CHECK( reordered.order == std::vector<std::string> { shared_id, first_id } );
@@ -11671,7 +11671,7 @@ TEST_CASE( "zone_edit_session_keeps_owners_and_originals_for_combined_submit",
     // A second editor cannot replace the expected state captured by the first editor.
     for( zone_data &live : manager.get_zones( fac ) ) {
         if( live.get_identity() == shared_id ) {
-            REQUIRE( live.set_name( "Another player's edit" ) );
+            REQUIRE( live.set_name( manager, "Another player's edit" ) );
         }
     }
     CHECK( editor.finish().changes.front().before->name == "Shared" );
@@ -11706,8 +11706,9 @@ TEST_CASE( "detached_vehicle_zone_can_be_edited_without_a_live_vehicle_handle",
                         get_avatar().pos_abs(), get_avatar().pos_abs() );
     original.set_is_vehicle( true );
     zone_data draft = original.make_edit_draft();
-    CHECK( draft.set_name( "Edited vehicle" ) );
-    draft.set_enabled( false );
+    zone_manager &manager = get_zone_manager();
+    CHECK( draft.set_name( manager, "Edited vehicle" ) );
+    draft.set_enabled( manager, false );
     CHECK( original.get_enabled() );
     CHECK( original.get_name() == "Vehicle" );
     CHECK( draft.get_identity() == original.get_identity() );
@@ -11739,7 +11740,7 @@ TEST_CASE( "zone_edit_authority_applies_a_combined_draft_and_preserves_other_own
     zone_edit_session editor( who, manager );
     auto drafts = editor.get_zones();
     REQUIRE( drafts.size() == 2 );
-    REQUIRE( drafts.front().get().set_name( "Renamed mine" ) );
+    REQUIRE( drafts.front().get().set_name( manager, "Renamed mine" ) );
     REQUIRE( editor.remove( drafts.back() ) );
     zone_data layout( "New shared", type, fac, false, true,
                       who.pos_abs() + tripoint( 2, 0, 0 ), who.pos_abs() + tripoint( 2, 0, 0 ) );
@@ -11789,13 +11790,13 @@ TEST_CASE( "zone_edit_rejects_conflicts_and_invalid_choices_before_any_mutation"
     zone_edit_session editor( who, manager );
     auto drafts = editor.get_zones();
     REQUIRE( drafts.size() == 2 );
-    REQUIRE( drafts.front().get().set_name( "First valid edit" ) );
-    REQUIRE( drafts.back().get().set_name( "Second edit" ) );
+    REQUIRE( drafts.front().get().set_name( manager, "First valid edit" ) );
+    REQUIRE( drafts.back().get().set_name( manager, "Second edit" ) );
     zone_edit_batch batch = editor.finish();
     REQUIRE( batch.changes.size() == 2 );
     auto live = manager.get_zones( fac );
     SECTION( "stale shared zone" ) {
-        REQUIRE( live[1].get().set_name( "Concurrent edit" ) );
+        REQUIRE( live[1].get().set_name( manager, "Concurrent edit" ) );
     }
     SECTION( "foreign personal zone even in local debug mode" ) {
         batch.changes.back().identity = live[2].get().get_identity();
@@ -11858,7 +11859,7 @@ TEST_CASE( "zone_editor_projection_and_request_replay_keep_world_authority",
     REQUIRE( editor );
     REQUIRE( editor->get_zones().size() == 1 );
     CHECK( editor->finish().empty() );
-    REQUIRE( editor->get_zones().front().get().set_name( "Edited from server view" ) );
+    REQUIRE( editor->get_zones().front().get().set_name( manager, "Edited from server view" ) );
     CHECK( manager.get_zones( fac ).front().get().get_name() == "Mine" );
     CHECK( rng_get_engine() == rng_before );
     const std::string edit = fixture.request( who, "start", [&]( JsonOut & out ) {
@@ -11868,7 +11869,7 @@ TEST_CASE( "zone_editor_projection_and_request_replay_keep_world_authority",
     fixture.run( who, edit );
     CHECK( manager.get_zones( fac ).front().get().get_name() == "Edited from server view" );
     CHECK( fixture.reload.refresh_observers );
-    REQUIRE( manager.get_zones( fac ).front().get().set_name( "After request" ) );
+    REQUIRE( manager.get_zones( fac ).front().get().set_name( manager, "After request" ) );
     fixture.run( who, edit );
     CHECK_FALSE( fixture.reload.refresh_observers );
     CHECK( manager.get_zones( fac ).front().get().get_name() == "After request" );
@@ -11913,7 +11914,7 @@ TEST_CASE( "vehicle_zone_edits_resolve_exact_cargo_and_do_not_replay_creation",
     zone_edit_session editor( who, manager );
     auto drafts = editor.get_zones();
     REQUIRE( drafts.size() == 1 );
-    REQUIRE( drafts.front().get().set_name( "Renamed cargo" ) );
+    REQUIRE( drafts.front().get().set_name( manager, "Renamed cargo" ) );
     const zone_edit_batch batch = editor.finish();
     REQUIRE( batch.changes.front().before );
     CHECK( batch.changes.front().before->vehicle == car.uid().get_value() );
@@ -11995,11 +11996,11 @@ TEST_CASE( "zone_work_scan_cache_belongs_to_one_job_and_observes_zone_edits",
     CHECK( *second.scans == 1 );
     auto zones = manager.get_zones( who.get_faction_id() );
     REQUIRE( zones.size() == 1 );
-    zones.front().get().set_enabled( false );
+    zones.front().get().set_enabled( manager, false );
     scan();
     CHECK( *second.scans == 2 );
     CHECK( *first.scans == 1 );
-    zones.front().get().set_enabled( true );
+    zones.front().get().set_enabled( manager, true );
     scan();
     CHECK( *second.scans == 3 );
 }
@@ -12147,7 +12148,7 @@ TEST_CASE( "zone_unload_rechecks_owner_and_zone_after_planning",
     bool enabled = true;
     SECTION( "unloads only the operator personal zone" ) {}
     SECTION( "disabled between planning and execution" ) {
-        manager.get_zones( who.get_faction_id() ).front().get().set_enabled( false );
+        manager.get_zones( who.get_faction_id() ).front().get().set_enabled( manager, false );
         enabled = false;
     }
     actor->stage_do( who.mind().activity, who );
@@ -12590,7 +12591,7 @@ TEST_CASE( "owned_study_rechecks_preferences_and_zone_before_starting_a_child",
     bool start_child = true;
     SECTION( "native child keeps authority and original work order" ) {}
     SECTION( "zone disabled after selection" ) {
-        manager.get_zones( who.get_faction_id() ).front().get().set_enabled( false );
+        manager.get_zones( who.get_faction_id() ).front().get().set_enabled( manager, false );
         start_child = false;
     }
     SECTION( "skill deselected after selection" ) {
@@ -14566,7 +14567,7 @@ TEST_CASE( "owned_pit_cover_uses_one_charge_of_the_selected_plank",
     item &other = here.add_item( origin, item( plank_type, calendar::turn, 2 ) );
     terrain_examine_selection choice{ terrain_examine_action::cover_pit, who.pos_abs(),
                                       here.get_abs( pit ), open,
-                                      capture_item_source( who, item_location( map_cursor( supply ), &stock ) ) };
+                                      capture_item_source( who, item_location( map_cursor( get_map(), supply ), &stock ) ) };
     const auto request = [&]() {
         return fixture.request( who, "start", [&]( JsonOut & out ) {
             out.member( "kind", "terrain_examine" );
@@ -15766,7 +15767,7 @@ TEST_CASE( "owned_fireplace_actions_keep_fuel_tools_and_recovery_with_the_acting
         const itype_id lighter( "lighter" );
         item &stored = here.add_item( supply, item( lighter ) );
         stored.ammo_set( itype_id( "butane" ), 100 );
-        const item_location tool( map_cursor( supply ), &stored );
+        const item_location tool( map_cursor( get_map(), supply ), &stored );
         who.set_wielded_item( item( lighter ) );
         who.get_wielded_item()->ammo_set( itype_id( "butane" ), 50 );
         choice.tool = capture_item_source( who, tool );
@@ -15863,7 +15864,7 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     tool->set_flag( flag_id( "REQUIRES_TINDER" ) );
-    item_location tinder( map_cursor( supply ), &here.add_item( supply, item( itype_id( "twig" ) ) ) );
+    item_location tinder( map_cursor( get_map(), supply ), &here.add_item( supply, item( itype_id( "twig" ) ) ) );
     const std::string outcome = GENERATE( "finish", "replace", "cancel", "missing_choice" );
     const auto selected = outcome == "missing_choice" ? item_location() : tinder;
     fixture.run( who, fire_request( fixture, who, tool, target, selected ) );
@@ -15876,7 +15877,7 @@ TEST_CASE( "owned_fire_uses_the_selected_tinder_once_and_rejects_replaced_tinder
         save_reload_activity( who );
         if( outcome == "replace" ) {
             tinder.remove_item();
-            tinder = item_location( map_cursor( supply ), &here.add_item( supply,
+            tinder = item_location( map_cursor( get_map(), supply ), &here.add_item( supply,
                 item( itype_id( "twig" ) ) ) );
         }
         who.set_moves( 100 );
@@ -15910,7 +15911,7 @@ TEST_CASE( "client_fire_selection_does_not_clear_or_spend_from_a_smoking_rack",
     map &here = get_map();
     const auto target = who.pos_bub() + tripoint::east;
     here.furn_set( target, furn_str_id( "f_smoking_rack" ) );
-    item_location contents( map_cursor( target ), &here.add_item( target,
+    item_location contents( map_cursor( get_map(), target ), &here.add_item( target,
             item( itype_id( "rock" ) ) ) );
     who.set_wielded_item( item( itype_id( "lighter" ) ) );
     item_location tool = who.get_wielded_item();
@@ -15986,7 +15987,7 @@ TEST_CASE( "owned_item_moving_conserves_charges_and_uses_the_selected_cargo_afte
     const auto drop_step = step();
     CHECK_FALSE( who.mind().activity );
     REQUIRE( here.i_at( ground ).size() == 1 );
-    item_location pile( map_cursor( ground ), &here.i_at( ground ).only_item() );
+    item_location pile( map_cursor( get_map(), ground ), &here.i_at( ground ).only_item() );
     REQUIRE( pile->count() == 40 );
     CHECK( carried->count() == 20 );
     fixture.run( who, drop_step );
@@ -16388,7 +16389,7 @@ TEST_CASE( "owned_furniture_reload_checks_capacity_and_moves_only_the_selected_s
         REQUIRE( capacity > 1 );
         ccb::domains::maps::add_item_unprocessed( here,  station, item( charcoal, calendar::turn, capacity - 1 ) );
         item &supply = ccb::domains::maps::add_item_unprocessed( here,  supply_tile, item( charcoal, calendar::turn, 4 ) );
-        const item_location source( map_cursor( supply_tile ), &supply );
+        const item_location source( map_cursor( get_map(), supply_tile ), &supply );
         choice.source = capture_item_source( who, source );
         choice.quantity = 2;
         fixture.run( who, request() );
@@ -16416,7 +16417,7 @@ TEST_CASE( "owned_furniture_reload_checks_capacity_and_moves_only_the_selected_s
         item &retained = ccb::domains::maps::add_item_unprocessed( here,  station, item( charcoal, calendar::turn, 4 ) );
         item &unloaded = ccb::domains::maps::add_item_unprocessed( here,  station, item( charcoal, birthday, 5 ) );
         choice.action = furniture_reload::operation::unload;
-        choice.source = capture_item_source( who, item_location( map_cursor( station ), &unloaded ) );
+        choice.source = capture_item_source( who, item_location( map_cursor( get_map(), station ), &unloaded ) );
         const std::string unload = request();
         fixture.run( who, unload );
         REQUIRE( here.i_at( station ).size() == 1 );
@@ -16701,9 +16702,9 @@ TEST_CASE( "owned_smoking_rack_moves_exact_supplies_and_rejects_a_stale_quench",
         return smoking_rack::capture( who, here, target, action );
     };
 
-    item_location fuel( map_cursor( origin ),
+    item_location fuel( map_cursor( get_map(), origin ),
                         &here.add_item( origin, item( charcoal, calendar::turn, 4000 ) ) );
-    item_location food( map_cursor( origin ), &here.add_item( origin, item( meat, calendar::turn ) ) );
+    item_location food( map_cursor( get_map(), origin ), &here.add_item( origin, item( meat, calendar::turn ) ) );
     REQUIRE( fuel );
     REQUIRE( food );
     const int food_count = food->count();
@@ -16834,7 +16835,7 @@ TEST_CASE( "owned_kiln_checks_the_operator_and_completes_the_same_batch_once",
     ++stale_batch.batch;
     submit( stale_batch );
     REQUIRE( here.furn( target ) == firing );
-    item_location unrelated( map_cursor( target ), &here.add_item( target,
+    item_location unrelated( map_cursor( get_map(), target ), &here.add_item( target,
             item( itype_id( "rock" ) ) ) );
     REQUIRE( unrelated );
     submit( inspect );
@@ -16867,7 +16868,7 @@ TEST_CASE( "client_kiln_ignition_waits_for_authoritative_state",
     const furn_str_id idle( "f_kiln_empty" );
     here.ter_set( target, ter_str_id( "t_floor" ) );
     REQUIRE( here.furn_set( target, idle ) );
-    item_location wood( map_cursor( target ), &here.add_item( target, item( itype_id( "log" ) ) ) );
+    item_location wood( map_cursor( get_map(), target ), &here.add_item( target, item( itype_id( "log" ) ) ) );
     REQUIRE( wood );
     prepare_targeted_bionic( who, bionic_id( "bio_lighter" ) );
     const auto starting_power = who.get_power_level();
@@ -16942,7 +16943,7 @@ TEST_CASE( "owned_salvage_consumes_only_the_selected_item_and_publishes_yield_on
     auto position = who.pos_bub() + tripoint::east;
     item_location original;
     SECTION( "ground" ) {
-        original = item_location( map_cursor( position ), &here.add_item( position,
+        original = item_location( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     }
     SECTION( "carried" ) {
@@ -16996,14 +16997,14 @@ TEST_CASE( "owned_salvage_rejects_a_changed_source_or_unconfirmed_equipment",
     item_location tool = who.i_add( item( itype_id( "knife_huge" ) ) );
     REQUIRE( tool.held_by( who ) );
     const auto position = who.pos_bub() + tripoint::east;
-    item_location original( map_cursor( position ), &here.add_item( position,
+    item_location original( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     salvage_selection selection;
     selection.target = capture_item_source( who, original );
     selection.type = original->typeId();
     SECTION( "same_type_replacement" ) {
         original.remove_item();
-        original = item_location( map_cursor( position ), &here.add_item( position,
+        original = item_location( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     }
     SECTION( "transformed_original" ) {
@@ -17096,7 +17097,7 @@ TEST_CASE( "salvage_drop_callbacks_leave_the_complete_yield_after_replacing_work
     who.set_wielded_item( item( itype_id( "knife_huge" ) ) );
     item_location tool = who.get_wielded_item();
     const auto position = who.pos_bub() + tripoint::east;
-    item_location original( map_cursor( position ), &here.add_item( position,
+    item_location original( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     const auto expected = salvage_actor::salvage_results( original, 1.0, calendar::turn );
     const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto & entry ) {
@@ -17181,9 +17182,9 @@ TEST_CASE( "bulk_salvage_saves_the_original_queue_and_pays_each_cut_once",
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location first( map_cursor( position ), &here.add_item( position,
+    item_location first( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
-    item_location second( map_cursor( position ), &here.add_item( position,
+    item_location second( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     const auto expected = salvage_actor::salvage_results( first, 1.0, calendar::turn );
     const std::string start = salvage_batch_request( fixture, who, tool,
@@ -17194,7 +17195,7 @@ TEST_CASE( "bulk_salvage_saves_the_original_queue_and_pays_each_cut_once",
     CHECK( second );
     CHECK( tool->ammo_remaining() == 100 );
     fixture.run( who, start );
-    item_location later( map_cursor( position ), &here.add_item( position,
+    item_location later( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     save_reload_activity( who );
     const std::string first_step = fixture.request( who, "step" );
@@ -17235,9 +17236,9 @@ TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location first( map_cursor( position ), &here.add_item( position,
+    item_location first( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
-    item_location second( map_cursor( position ), &here.add_item( position,
+    item_location second( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     fixture.run( who, salvage_batch_request( fixture, who, tool,
     { select_salvage( who, first ), select_salvage( who, second ) } ) );
@@ -17252,7 +17253,7 @@ TEST_CASE( "bulk_salvage_cancels_without_redirecting_the_tool_or_sources",
     }
     SECTION( "source_replacement" ) {
         first.remove_item();
-        first = item_location( map_cursor( position ), &here.add_item( position,
+        first = item_location( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     }
     SECTION( "operator_left_work_tile" ) {
@@ -17300,9 +17301,9 @@ TEST_CASE( "bulk_salvage_keeps_remaining_items_when_a_drop_callback_replaces_wor
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location first( map_cursor( position ), &here.add_item( position,
+    item_location first( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
-    item_location second( map_cursor( position ), &here.add_item( position,
+    item_location second( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     const auto expected = salvage_actor::salvage_results( first, 1.0, calendar::turn );
     const auto chosen = std::find_if( expected.begin(), expected.end(), []( const auto & entry ) {
@@ -17355,7 +17356,7 @@ TEST_CASE( "client_bulk_salvage_sends_choices_without_cutting_or_spending_charge
     item_location tool = who.get_wielded_item();
     tool->ammo_set( itype_id( "butane" ), 100 );
     const auto position = who.pos_bub();
-    item_location target( map_cursor( position ), &here.add_item( position,
+    item_location target( map_cursor( get_map(), position ), &here.add_item( position,
             item( itype_id( "blanket" ) ) ) );
     item_activation_choices choices;
     choices.salvage_batch = { select_salvage( who, target ) };
@@ -17678,7 +17679,7 @@ TEST_CASE( "unprocessed_result_publication_defers_item_processing_until_native_p
     result.active = true;
     result.countdown_point = calendar::turn;
     const auto pos = who.pos_bub();
-    item_location staged( map_cursor( pos ), &ccb::domains::maps::add_item_unprocessed( here,  pos, result ) );
+    item_location staged( map_cursor( get_map(), pos ), &ccb::domains::maps::add_item_unprocessed( here,  pos, result ) );
     REQUIRE( staged );
     CHECK( who.get_value( "processed_result" ).is_empty() );
     item_location placed;
@@ -17743,7 +17744,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
     unload_liquid_choice choice;
     choice.source = original_id;
     choice.kind = LD_ITEM;
-    item_location bottle( map_cursor( position ),
+    item_location bottle( map_cursor( get_map(), position ),
                           &here.add_item( position, item( itype_id( "bottle_plastic" ) ) ) );
     choice.container = capture_item_source( who, bottle );
     who.set_moves( 100 );
@@ -17767,7 +17768,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         save_reload_activity( who );
         who.set_moves( 100 );
         // A fresh request carrying the old source identity must also be harmless.
-        item_location second_bottle( map_cursor( position ),
+        item_location second_bottle( map_cursor( get_map(), position ),
                                      &here.add_item( position, item( itype_id( "bottle_plastic" ) ) ) );
         choice.container = capture_item_source( who, second_bottle );
         fixture.run( who, fixture.request( who, "choose", [&]( JsonOut & out ) {
@@ -17808,7 +17809,7 @@ TEST_CASE( "owned_bleeding_saves_real_liquid_and_revalidates_partial_destination
         CHECK( bottle->empty() );
     }
     SECTION( "moved_source_is_not_replaced_by_a_same_type_stack" ) {
-        item_location source( map_cursor( position ), const_cast<item *>( actor->pending_liquid( who ) ) );
+        item_location source( map_cursor( get_map(), position ), const_cast<item *>( actor->pending_liquid( who ) ) );
         item replacement( *source );
         source.remove_item();
         ccb::domains::maps::add_item_unprocessed( here,  position, std::move( replacement ), true );
@@ -17839,7 +17840,7 @@ std::string disassembly_request( reload_fixture &fixture, Character &who,
 item_location disassembly_original( Character &who )
 {
     map &here = get_map();
-    return item_location( map_cursor( who.pos_abs() ),
+    return item_location( map_cursor( get_map(), who.pos_abs() ),
                           &here.add_item( who.pos_bub(), item( itype_id( "test_rag_bundle" ) ) ) );
 }
 }
@@ -18193,7 +18194,7 @@ TEST_CASE( "disassembly_liquid_components_save_and_fill_once_with_remainder_on_c
     CHECK( view.get_int64( "liquid_source_uid" ) == source );
     CHECK( salvage_count( nullptr, here, position, itype_id( "cotton_patchwork" ) ) == 3 );
     save_reload_activity( who );
-    item_location bottle( map_cursor( position ),
+    item_location bottle( map_cursor( get_map(), position ),
                           &here.add_item( position, item( itype_id( "bottle_plastic" ) ) ) );
     unload_liquid_choice choice;
     choice.source = source;
@@ -18456,7 +18457,7 @@ std::string plank_request( reload_fixture &fixture, Character &who, const item_l
 item_location plank_log( Character &who )
 {
     item &log = get_map().add_item_or_charges( who.pos_bub(), item( itype_id( "log" ) ) );
-    return item_location( map_cursor( who.pos_abs() ), &log );
+    return item_location( map_cursor( get_map(), who.pos_abs() ), &log );
 }
 } // namespace
 
@@ -19012,7 +19013,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     here.ter_set( tree, ter_str_id( "t_tree_maple_tapped" ) );
     ccb::domains::maps::add_item_unprocessed( here,  tree, item( itype_id( "tree_spile" ) ) );
     item &bottle = ccb::domains::maps::add_item_unprocessed( here,  supply, item( itype_id( "bottle_plastic" ) ) );
-    item_location selected( map_cursor( supply ), &bottle );
+    item_location selected( map_cursor( get_map(), supply ), &bottle );
     auto choice = capture_farming_command( remote, here, here.get_abs( tree ),
                                            farming_action::maple_add_container );
     const auto before = inspect_maple_tree( here, here.get_abs( tree ) );
@@ -19037,7 +19038,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
 
     // A second, freshly submitted selection cannot install another container.
     item &competitor = ccb::domains::maps::add_item_unprocessed( here,  supply, item( itype_id( "bottle_plastic" ) ) );
-    item_location competing( map_cursor( supply ), &competitor );
+    item_location competing( map_cursor( get_map(), supply ), &competitor );
     choice.container = capture_item_source( remote, competing );
     remote.set_moves( 100 );
     fixture.run( remote, fixture.request( remote, "start", [&]( JsonOut & out ) {
@@ -19053,7 +19054,7 @@ TEST_CASE( "maple_requests_refresh_selected_supplies_and_sap_destination",
     const auto filled = inspect_maple_tree( here, here.get_abs( tree ) );
     REQUIRE( filled.sap );
     item &receiver = ccb::domains::maps::add_item_unprocessed( here,  destination, item( itype_id( "bottle_plastic" ) ) );
-    item_location receiver_location( map_cursor( destination ), &receiver );
+    item_location receiver_location( map_cursor( get_map(), destination ), &receiver );
     choice.action = farming_action::maple_sap;
     choice.container = capture_item_source( remote, filled.container );
     unload_liquid_choice liquid;
@@ -19266,7 +19267,7 @@ TEST_CASE( "server_owned_dialogue_trade_requotes_before_moving_stock",
     item &listed = here.add_item_or_charges( stock_tile, stock );
     REQUIRE_FALSE( listed.is_null() );
     const int64_t stock_id = listed.uid().get_value();
-    item_location source( map_cursor( here.get_abs( stock_tile ) ), &listed );
+    item_location source( map_cursor( get_map(), here.get_abs( stock_tile ) ), &listed );
     const int old_count = source->count();
 
     const auto read_prompt = []( const std::string & reply ) {
@@ -19946,7 +19947,7 @@ TEST_CASE( "owned_wear_queue_keeps_operator_and_item_identity_across_save",
     who.set_wielded_item( item( shirt_type ) );
     const auto place_pants = [&]() {
         item &pants = here.add_item_or_charges( who.pos_bub(), item( pants_type ) );
-        return item_location( map_cursor( who.pos_bub() ), &pants );
+        return item_location( map_cursor( get_map(), who.pos_bub() ), &pants );
     };
     item_location pants = place_pants();
     const auto shirt_intent = cata_mp::make_equipment_intent( who, who.get_wielded_item(), "wear" );
@@ -20916,7 +20917,7 @@ TEST_CASE( "owned_vehicle_siphon_drinks_once_from_the_selected_tank_after_save",
     fixture.run( who, control_request( fixture, who, choice ) );
     CHECK_FALSE( who.mind().activity );
 
-    item_location hose( map_cursor( origin ), &here.add_item( origin, item( itype_id( "hose" ) ) ) );
+    item_location hose( map_cursor( get_map(), origin ), &here.add_item( origin, item( itype_id( "hose" ) ) ) );
     auto wrong_liquid = choice;
     wrong_liquid.water->liquid = choice.water->tank;
     fixture.run( who, control_request( fixture, who, wrong_liquid ) );

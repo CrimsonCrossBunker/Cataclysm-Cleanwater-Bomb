@@ -17,6 +17,7 @@
 #include "enum_traits.h"
 #include "event_statistics.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/input/input_context.h"
 #include "kill_tracker.h"
 #include "localized_comparator.h"

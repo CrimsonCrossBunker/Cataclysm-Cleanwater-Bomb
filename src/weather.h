@@ -151,10 +151,6 @@ int get_local_humidity( double humidity, const weather_type_id &weather, bool sh
 int get_local_windpower( const map *here, int windpower, const oter_id &omter,
                          const tripoint_abs_ms &location, const int &winddirection,
                          bool sheltered = false );
-// WAVE2-CROSS-SHARD: pending src/domains/iuse/iuse_sensors_power.cpp:513 (Shard B), src/character_body.cpp:506, src/domains/systems/bionics_{activation,power}.cpp (Shard D)
-int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs_ms &location,
-                         const int &winddirection,
-                         bool sheltered = false );
 weather_sum sum_conditions( const weather_manager &weather,
                             const time_point &start,
                             const time_point &end,

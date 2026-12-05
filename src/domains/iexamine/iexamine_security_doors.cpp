@@ -139,7 +139,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/game_types.h"
 #include "domains/game/world_ops.h"
@@ -346,14 +345,6 @@ npc *find_intercom_operator( const ccb::sim::WorldRuntime *rt, const trait_id &m
         }
     }
     return fallback;
-}
-
-npc *find_intercom_operator( const trait_id &marker_trait,
-                             const faction_id &fac_id )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY)
-    return find_intercom_operator( g != nullptr ? &g->runtime() : nullptr, marker_trait,
-                                   fac_id );
 }
 
 void iexamine::intercom( Character &you, const tripoint_bub_ms &examp )

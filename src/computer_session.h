@@ -25,8 +25,6 @@ class computer_session
 {
     public:
         computer_session( computer &comp, ccb::sim::WorldRuntime *world );
-        // WAVE2-CROSS-SHARD
-        explicit computer_session( computer &comp );
         ~computer_session();
 
         /** Handles player use of a computer */

@@ -40,7 +40,6 @@
 #include "catacharset.h"
 #include "lua_platform_loader.h"
 #include "char_validity_check.h"
-#include "character.h"
 #include "character_id.h"
 #include "clzones.h"
 #include "coordinates.h"
@@ -59,7 +58,6 @@
 #include "get_version.h"
 #include "hash_utils.h"
 #include "init.h"
-#include "item.h"
 #include "json.h"
 #include "loading_ui.h"
 #include "magic_enchantment.h"
@@ -91,9 +89,9 @@
 #include "translations.h"
 #include "type_id.h"
 #include "uistate.h"
-#include "vehicle.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
+#include "vehicle.h"
 #include "zzip.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -153,16 +151,20 @@ cata_path current_dimension_player_save_path( const ccb::sim::WorldRuntime &wr )
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 static std::vector<cata::lua_platform::mod_source> lua_platform_sources(
-    const std::vector<mod_id> &mods )
+    const mod_manager *const mman, const std::vector<mod_id> &mods )
 {
     std::vector<cata::lua_platform::mod_source> result;
+    if( mman == nullptr ) {
+        return result;
+    }
     std::vector<cata::lua_platform::mod_source> interactions;
     std::set<mod_id> seen;
     for( const mod_id &id : mods ) {
-        if( !seen.insert( id ).second || !id.is_valid() ) {
+        const MOD_INFORMATION *const mod_ptr = seen.insert( id ).second ? mman->find_mod( id ) : nullptr;
+        if( mod_ptr == nullptr ) {
             continue;
         }
-        const MOD_INFORMATION &mod = *id;
+        const MOD_INFORMATION &mod = *mod_ptr;
         if( mod.lua_platform_version == 0 ) {
             continue;
         }
@@ -191,7 +193,7 @@ static std::vector<cata::lua_platform::mod_source> lua_platform_sources(
             const mod_id companion = canonical_mod_id( mod_id( folder.get_unrelative_path()
                 .filename().string() ) );
             const cata_path entry = folder / "main.lua";
-            if( companion.is_valid() &&
+            if( mman->has_mod( companion ) &&
                 std::find( mods.begin(), mods.end(), companion ) != mods.end() &&
                 file_exist( entry.get_unrelative_path() ) ) {
                 entries.emplace( companion, entry );
@@ -209,15 +211,18 @@ static std::vector<cata::lua_platform::mod_source> lua_platform_sources(
     return result;
 }
 
-static bool prepare_lua_platform_mods( const std::vector<mod_id> &mods, std::string &error )
+static bool prepare_lua_platform_mods( const mod_manager *const mman,
+                                       const std::vector<mod_id> &mods, std::string &error )
 {
     std::set<std::string> selected_ids;
-    for( const mod_id &id : mods ) {
-        if( id.is_valid() ) {
-            selected_ids.insert( id.str() );
+    if( mman != nullptr ) {
+        for( const mod_id &id : mods ) {
+            if( mman->has_mod( id ) ) {
+                selected_ids.insert( id.str() );
+            }
         }
     }
-    const bool ok = cata::lua_platform::prepare_mods( lua_platform_sources( mods ), error,
+    const bool ok = cata::lua_platform::prepare_mods( lua_platform_sources( mman, mods ), error,
         selected_ids );
     cata::lua_platform::flush_bytecode_cache();
     return ok;
@@ -257,9 +262,11 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
     std::set<mod_id> check( opts.begin(), opts.end() );
 
     // if no specific mods specified check all non-obsolete mods
+    const mod_manager &mman = wf->get_mod_manager();
     if( check.empty() ) {
-        for( const mod_id &e : wf->get_mod_manager().all_mods() ) {
-            if( !e->obsolete ) {
+        for( const mod_id &e : mman.all_mods() ) {
+            const MOD_INFORMATION *const mod_info = mman.find_mod( e );
+            if( mod_info != nullptr && !mod_info->obsolete ) {
                 check.emplace( e );
             }
         }
@@ -295,12 +302,13 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
         WORLD *test_world = wf->make_new_world( mods_empty );
         wf->set_active_world( test_world );
 
-        if( !e.is_valid() ) {
+        const MOD_INFORMATION *const mod_ptr = mman.find_mod( e );
+        if( mod_ptr == nullptr ) {
             std::cerr << "Unknown mod: " << e.str() << std::endl;
             return false;
         }
 
-        const MOD_INFORMATION &mod = *e;
+        const MOD_INFORMATION &mod = *mod_ptr;
 
         if( !tree.is_available( mod.ident ) ) {
             std::cerr << "Missing dependencies: " << mod.name() << "\n"
@@ -327,7 +335,7 @@ bool game::check_mod_data( const std::vector<mod_id> &opts )
             test_world->active_mod_order = platform_order;
             load_packs( _( "Checking files" ), platform_order );
             std::string platform_error;
-            if( !prepare_lua_platform_mods( platform_order, platform_error ) ) {
+            if( !prepare_lua_platform_mods( &mman, platform_order, platform_error ) ) {
                 throw std::runtime_error( "Error loading Lua-first Platform Mods: " +
                                           platform_error );
             }
@@ -737,8 +745,11 @@ void game::load_world_modfiles()
     canonicalize_mod_list( mods );
 
     // require at least one core mod (saves before version 6 may implicitly require dda pack)
-    if( std::none_of( mods.begin(), mods.end(), []( const mod_id & e ) {
-    return e->core;
+    const mod_manager *const mman = runtime().worlds() != nullptr ?
+                                    &runtime().worlds()->get_mod_manager() : nullptr;
+    if( std::none_of( mods.begin(), mods.end(), [mman]( const mod_id & e ) {
+    const MOD_INFORMATION *const mod_info = mman != nullptr ? mman->find_mod( e ) : nullptr;
+    return mod_info != nullptr && mod_info->core;
 } ) ) {
         mods.insert( mods.begin(), MOD_INFORMATION_ccb );
     }
@@ -756,7 +767,7 @@ void game::load_world_modfiles()
                                         "mod_interactions", "custom" );
 
     std::string platform_error;
-    if( !prepare_lua_platform_mods( mods, platform_error ) ) {
+    if( !prepare_lua_platform_mods( mman, mods, platform_error ) ) {
         throw std::runtime_error( "Error loading Lua-first Platform Mods: " + platform_error );
     }
     if( !cata::lua_platform::apply_prepared_content( platform_error ) ) {
@@ -785,9 +796,11 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
     ammunition_type::set_mod_load_order( canonical_packs );
     requirement_data::set_mod_load_order( canonical_packs );
     DynamicDataLoader::get_instance().set_mod_load_order( canonical_packs );
+    worldfactory *const wf = runtime().worlds();
+    const mod_manager *const mman = wf != nullptr ? &wf->get_mod_manager() : nullptr;
     std::set<std::string> selected_mod_ids;
     for( const mod_id &mod : canonical_packs ) {
-        if( mod.is_valid() ) {
+        if( mman != nullptr && mman->has_mod( mod ) ) {
             selected_mod_ids.insert( mod.str() );
         }
     }
@@ -810,27 +823,28 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
     };
     for( const auto &mod : canonical_packs ) {
         // Suppress missing mods the player chose to leave in the modlist
-        if( !mod.is_valid() ) {
+        const MOD_INFORMATION *const mod_info = mman != nullptr ? mman->find_mod( mod ) : nullptr;
+        if( mod_info == nullptr ) {
             continue;
         }
-        ccb::sim::session::loading_ui_show( msg, mod->name() );
+        ccb::sim::session::loading_ui_show( msg, mod_info->name() );
         restore_on_out_of_scope restore_check_plural( check_plural );
         if( mod.str() == "test_data" ) {
             check_plural = check_plural_t::none;
         }
-        cata_timer pack_timer( string_format( "%s pack load time:", mod->name() ) );
-        DynamicDataLoader::get_instance().load_mod_data_from_path( mod->path, mod.str(),
-                ordered_data_loader( *mod ) );
-        if( mod->lua_load_with_data && !mod->lua_platform_entry.empty() ) {
+        cata_timer pack_timer( string_format( "%s pack load time:", mod_info->name() ) );
+        DynamicDataLoader::get_instance().load_mod_data_from_path( mod_info->path, mod.str(),
+                ordered_data_loader( *mod_info ) );
+        if( mod_info->lua_load_with_data && !mod_info->lua_platform_entry.empty() ) {
             cata::lua_platform::load_mod_content_with_data( {
-                mod.str(), mod->mod_root_path.get_unrelative_path(),
-                mod->lua_platform_entry.get_unrelative_path()
+                mod.str(), mod_info->mod_root_path.get_unrelative_path(),
+                mod_info->lua_platform_entry.get_unrelative_path()
             }, selected_mod_ids );
         }
-        if( !mod->lua_world_options.empty() ) {
+        if( !mod_info->lua_world_options.empty() ) {
             auto &loader = DynamicDataLoader::get_instance();
             loader.record_loaded_content_token( "mod_world_options", mod.str() );
-            for( const auto &[opt_key, opt_val] : mod->lua_world_options ) {
+            for( const auto &[opt_key, opt_val] : mod_info->lua_world_options ) {
                 loader.record_loaded_content_token( "mod_opt_key", opt_key );
                 std::visit( [&loader]( const auto & v ) {
                     std::ostringstream oss;
@@ -840,28 +854,29 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
             }
         }
         if( options_manager *const opts = runtime().options() ) {
-            opts->apply_mod_world_options( mod.str(), mod->lua_world_options );
+            opts->apply_mod_world_options( mod.str(), mod_info->lua_world_options );
         }
     }
     cata_timer::print_stats();
 
     for( const auto &mod : canonical_packs ) {
-        if( !mod.is_valid() ) {
+        const MOD_INFORMATION *const mod_info = mman != nullptr ? mman->find_mod( mod ) : nullptr;
+        if( mod_info == nullptr ) {
             continue;
         }
-        ccb::sim::session::loading_ui_show( msg, mod->name() );
+        ccb::sim::session::loading_ui_show( msg, mod_info->name() );
         DynamicDataLoader::lua_data_loader load_lua;
-        if( mod->lua_load_with_data ) {
-            load_lua = [&mod, &selected_mod_ids]( const std::string & source, const cata_path & entry ) {
+        if( mod_info->lua_load_with_data ) {
+            load_lua = [mod_info, &selected_mod_ids]( const std::string & source, const cata_path & entry ) {
                 cata::lua_platform::load_mod_content_with_data( {
-                    source, mod->mod_root_path.get_unrelative_path(), entry.get_unrelative_path(),
+                    source, mod_info->mod_root_path.get_unrelative_path(), entry.get_unrelative_path(),
                     cata::lua_platform::mod_source_type::interaction_content
                 }, selected_mod_ids );
             };
         }
         DynamicDataLoader::get_instance().load_mod_interaction_files_from_path(
-            mod->path / "mod_interactions", mod.str(), mod->lua_interaction_world_options, load_lua,
-            ordered_data_loader( *mod ) );
+            mod_info->path / "mod_interactions", mod.str(), mod_info->lua_interaction_world_options, load_lua,
+            ordered_data_loader( *mod_info ) );
     }
     cata::lua_platform::flush_bytecode_cache();
     cata::lua_platform::flush_static_fb_cache();
@@ -1573,21 +1588,9 @@ cata_path PATH_INFO::player_base_save_path( const ccb::sim::WorldRuntime *const 
     return world != nullptr ? ::player_base_save_path( *world ) : PATH_INFO::savedir_path();
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ (+ safemode_data.cpp LF-ONLY path)
-cata_path PATH_INFO::player_base_save_path()
-{
-    return g != nullptr ? ::player_base_save_path( g->runtime() ) : PATH_INFO::savedir_path();
-}
-
 cata_path PATH_INFO::world_base_save_path( const ccb::sim::WorldRuntime *const world )
 {
     return ::world_base_save_path( world );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/ + legacy_frontends/menus/game_ui_tile_info.cpp
-cata_path PATH_INFO::world_base_save_path()
-{
-    return ::world_base_save_path( g != nullptr ? &g->runtime() : nullptr );
 }
 
 cata_path PATH_INFO::dimensions_save_path( const ccb::sim::WorldRuntime *const world )
@@ -1604,12 +1607,5 @@ cata_path PATH_INFO::current_dimension_save_path( const ccb::sim::WorldRuntime *
 cata_path PATH_INFO::current_dimension_player_save_path( const ccb::sim::WorldRuntime *const world )
 {
     return world != nullptr ? ::current_dimension_player_save_path( *world ) :
-           PATH_INFO::savedir_path();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/map_memory_test.cpp
-cata_path PATH_INFO::current_dimension_player_save_path()
-{
-    return g != nullptr ? ::current_dimension_player_save_path( g->runtime() ) :
            PATH_INFO::savedir_path();
 }

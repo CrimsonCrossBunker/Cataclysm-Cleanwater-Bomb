@@ -840,14 +840,14 @@ std::string effect::disp_short_desc( bool reduced ) const
         }
     }
 }
-std::string effect::disp_mod_source_info() const
+std::string effect::disp_mod_source_info( const mod_manager *const mman ) const
 {
     if( !options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                             "SHOW_OVERMAP_MOD_SOURCE" ) ) {
         return {};
     }
 
-    return get_origin( eff_type->src );
+    return get_origin( eff_type->src, mman );
 }
 
 static bool effect_is_blocked( const efftype_id &e, const effects_map &eff_map )

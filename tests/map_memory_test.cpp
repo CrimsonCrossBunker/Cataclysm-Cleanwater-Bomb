@@ -115,19 +115,19 @@ TEST_CASE( "map_memory_disk_reads_preserve_regions_and_observe_later_saves",
         const tripoint_abs_ms upper( 100, 101, 1 );
         const tripoint_abs_ms missing( 500, 500, -1 );
         map_memory writer;
-        writer.prepare_region( negative, positive );
+        writer.prepare_region( negative, positive, &g->runtime() );
         writer.set_tile_terrain( negative, "t_floor", 2, 3 );
         writer.set_tile_decoration( negative, "f_chair", 1, 2 );
         writer.set_tile_symbol( negative, U'\u03bb' );
         writer.set_tile_terrain( positive, "t_grass", 3, 1 );
         writer.set_tile_symbol( positive, U'+' );
-        writer.prepare_region( upper, upper );
+        writer.prepare_region( upper, upper, &g->runtime() );
         writer.set_tile_symbol( upper, U'^' );
-        REQUIRE( writer.save( positive ) );
+        REQUIRE( writer.save( positive, &g->runtime() ) );
 
         map_memory reader;
-        reader.load( positive );
-        REQUIRE( reader.prepare_region( negative, positive ) );
+        reader.load( positive, &g->runtime() );
+        REQUIRE( reader.prepare_region( negative, positive, &g->runtime() ) );
         CHECK( reader.get_tile( negative ).get_ter_id() == "t_floor" );
         CHECK( reader.get_tile( negative ).get_ter_subtile() == 2 );
         CHECK( reader.get_tile( negative ).get_ter_rotation() == 3 );
@@ -136,26 +136,26 @@ TEST_CASE( "map_memory_disk_reads_preserve_regions_and_observe_later_saves",
         CHECK( reader.get_tile( negative ).get_dec_rotation() == 2 );
         CHECK( reader.get_tile( negative ).symbol == U'\u03bb' );
         CHECK( reader.get_tile( positive ).symbol == U'+' );
-        CHECK_FALSE( reader.prepare_region( negative, positive ) );
-        CHECK( reader.prepare_region( upper, upper ) );
+        CHECK_FALSE( reader.prepare_region( negative, positive, &g->runtime() ) );
+        CHECK( reader.prepare_region( upper, upper, &g->runtime() ) );
         CHECK( reader.get_tile( upper ).symbol == U'^' );
-        CHECK( reader.prepare_region( missing, missing ) );
+        CHECK( reader.prepare_region( missing, missing, &g->runtime() ) );
         CHECK( reader.get_tile( missing ) == memorized_tile{} );
         reader.set_tile_symbol( missing, U'?' );
-        REQUIRE( reader.save( missing ) );
+        REQUIRE( reader.save( missing, &g->runtime() ) );
 
         // The same object must reopen the archive after clear/save. Holding a
         // mapped reader across calls would hide rewritten archive contents.
         reader.clear();
-        reader.prepare_region( positive, positive );
+        reader.prepare_region( positive, positive, &g->runtime() );
         CHECK( reader.get_tile( positive ).symbol == U'+' );
         reader.set_tile_symbol( positive, U'!' );
-        REQUIRE( reader.save( positive ) );
+        REQUIRE( reader.save( positive, &g->runtime() ) );
         reader.clear();
-        reader.load( positive );
-        reader.prepare_region( positive, positive );
+        reader.load( positive, &g->runtime() );
+        reader.prepare_region( positive, positive, &g->runtime() );
         CHECK( reader.get_tile( positive ).symbol == U'!' );
-        reader.prepare_region( missing, missing );
+        reader.prepare_region( missing, missing, &g->runtime() );
         CHECK( reader.get_tile( missing ).symbol == U'?' );
     } );
 }
@@ -171,21 +171,21 @@ TEST_CASE( "guest_map_memory_is_private_to_the_selected_store",
         map_memory memory;
 
         memory.set_private_store( first );
-        memory.prepare_region( tile, tile );
+        memory.prepare_region( tile, tile, &g->runtime() );
         memory.set_tile_terrain( tile, "t_floor", 0, 0 );
-        REQUIRE( memory.save( tile ) );
+        REQUIRE( memory.save( tile, &g->runtime() ) );
 
         memory.set_private_store( second );
-        memory.prepare_region( tile, tile );
+        memory.prepare_region( tile, tile, &g->runtime() );
         CHECK( memory.get_tile( tile ).get_ter_id().empty() );
         memory.set_tile_terrain( tile, "t_wall", 0, 0 );
-        REQUIRE( memory.save( tile ) );
+        REQUIRE( memory.save( tile, &g->runtime() ) );
 
         memory.set_private_store( first );
-        memory.prepare_region( tile, tile );
+        memory.prepare_region( tile, tile, &g->runtime() );
         CHECK( memory.get_tile( tile ).get_ter_id() == "t_floor" );
         memory.set_private_store( std::nullopt );
-        memory.prepare_region( tile, tile );
+        memory.prepare_region( tile, tile, &g->runtime() );
         CHECK( memory.get_tile( tile ).get_ter_id().empty() );
     } );
 }
@@ -227,12 +227,12 @@ BENCHMARK_TEST_CASE( "map_memory_first_exploration_compressed_archive",
         map_memory memory;
         BENCHMARK( "prepare new 120x120 viewport beside 4096 saved regions" ) {
             memory.clear();
-            memory.prepare_region( center - point( 60, 60 ), center + point( 60, 60 ) );
+            memory.prepare_region( center - point( 60, 60 ), center + point( 60, 60 ), &g->runtime() );
             return memory.get_tile( center ).symbol;
         };
         BENCHMARK( "load new 24x24 submaps beside 4096 saved regions" ) {
             memory.clear();
-            memory.load( center );
+            memory.load( center, &g->runtime() );
         };
     } );
 }
@@ -240,25 +240,26 @@ BENCHMARK_TEST_CASE( "map_memory_first_exploration_compressed_archive",
 TEST_CASE( "map_memory_keeps_region", "[map_memory]" )
 {
     map_memory memory;
-    CHECK( memory.prepare_region( p1, p2 ) );
-    CHECK( !memory.prepare_region( p1, p2 ) );
-    CHECK( !memory.prepare_region( p1 + tripoint::east, p2 + tripoint::east ) );
-    CHECK( memory.prepare_region( p2, p3 ) );
-    CHECK( memory.prepare_region( p1, p3 ) );
-    CHECK( !memory.prepare_region( p1, p3 ) );
-    CHECK( !memory.prepare_region( p2, p3 ) );
-    CHECK( memory.prepare_region( p1, p4 ) );
-    CHECK( !memory.prepare_region( p2, p3 ) );
+    CHECK( memory.prepare_region( p1, p2, nullptr ) );
+    CHECK( !memory.prepare_region( p1, p2, nullptr ) );
+    CHECK( !memory.prepare_region( p1 + tripoint::east, p2 + tripoint::east, nullptr ) );
+    CHECK( memory.prepare_region( p2, p3, nullptr ) );
+    CHECK( memory.prepare_region( p1, p3, nullptr ) );
+    CHECK( !memory.prepare_region( p1, p3, nullptr ) );
+    CHECK( !memory.prepare_region( p2, p3, nullptr ) );
+    CHECK( memory.prepare_region( p1, p4, nullptr ) );
+    CHECK( !memory.prepare_region( p2, p3, nullptr ) );
     CHECK( memory.prepare_region(
                tripoint_abs_ms( p2.xy(), -p2.z() ),
-               tripoint_abs_ms( p3.xy(), -p3.z() )
+               tripoint_abs_ms( p3.xy(), -p3.z() ),
+               nullptr
            ) );
 }
 
 TEST_CASE( "map_memory_defaults", "[map_memory]" )
 {
     map_memory memory;
-    memory.prepare_region( p1, p2 );
+    memory.prepare_region( p1, p2, nullptr );
     CHECK( memory.get_tile( p1 ).symbol == 0 );
     memorized_tile default_tile = memory.get_tile( p1 );
     CHECK( default_tile.symbol == 0 );
@@ -274,8 +275,8 @@ TEST_CASE( "map_memory_rejects_outside_writes_without_cross_map_leaks", "[map_me
 {
     map_memory first;
     map_memory second;
-    REQUIRE( first.prepare_region( p1, p2 ) );
-    REQUIRE( second.prepare_region( p1, p2 ) );
+    REQUIRE( first.prepare_region( p1, p2, nullptr ) );
+    REQUIRE( second.prepare_region( p1, p2, nullptr ) );
     first.set_tile_symbol( p2, U'A' );
     second.set_tile_symbol( p2, U'B' );
 
@@ -312,7 +313,7 @@ TEST_CASE( "map_memory_indexed_levels_preserve_region_and_reload_bounds", "[map_
 {
     map_memory memory;
     const tripoint_abs_ms center( -5, -7, 0 );
-    REQUIRE( memory.prepare_region( center, center ) );
+    REQUIRE( memory.prepare_region( center, center, nullptr ) );
     const map_memory &view = memory;
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
         const tripoint_abs_ms pos( center.xy(), z );
@@ -321,25 +322,25 @@ TEST_CASE( "map_memory_indexed_levels_preserve_region_and_reload_bounds", "[map_
     }
 
     const tripoint_abs_ms upper( center.xy(), OVERMAP_HEIGHT );
-    REQUIRE( memory.prepare_region( upper, upper ) );
+    REQUIRE( memory.prepare_region( upper, upper, nullptr ) );
     CHECK( view.get_tile( center ).symbol == U'a' + OVERMAP_DEPTH );
     CHECK( view.get_tile( tripoint_abs_ms( center.xy(), -OVERMAP_DEPTH ) ) ==
            mm_submap::default_tile );
     memory.set_tile_symbol( tripoint_abs_ms( center.xy(), -OVERMAP_DEPTH ), U'X' );
-    REQUIRE( memory.prepare_region( center, center ) );
+    REQUIRE( memory.prepare_region( center, center, nullptr ) );
     // A query outside the previous view never changes the durable submap.
     CHECK( view.get_tile( tripoint_abs_ms( center.xy(), -OVERMAP_DEPTH ) ).symbol == U'a' );
     const tripoint_abs_ms distant = center + point( SEEX * 30, SEEY * 30 );
-    REQUIRE( memory.prepare_region( distant, distant ) );
+    REQUIRE( memory.prepare_region( distant, distant, nullptr ) );
     CHECK( view.get_tile( center ) == mm_submap::default_tile );
-    REQUIRE( memory.prepare_region( center, center ) );
+    REQUIRE( memory.prepare_region( center, center, nullptr ) );
     CHECK( view.get_tile( center ).symbol == U'a' + OVERMAP_DEPTH );
 }
 
 TEST_CASE( "map_memory_published_region_supports_independent_const_queries", "[map_memory]" )
 {
     map_memory memory;
-    REQUIRE( memory.prepare_region( p1, p2 ) );
+    REQUIRE( memory.prepare_region( p1, p2, nullptr ) );
     memory.set_tile_symbol( p2, U'Q' );
     const map_memory &view = memory;
     const auto query = [&view]() {
@@ -362,7 +363,7 @@ TEST_CASE( "map_memory_region_presence", "[map_memory]" )
 {
     map_memory memory;
     CHECK_FALSE( memory.has_memory_in_region( p1, p2 ) );
-    memory.prepare_region( p1, p2 );
+    memory.prepare_region( p1, p2, nullptr );
     CHECK_FALSE( memory.has_memory_in_region( p1, p2 ) );
 
     memory.set_tile_symbol( p2, 1 );
@@ -376,7 +377,7 @@ TEST_CASE( "map_memory_region_presence", "[map_memory]" )
 TEST_CASE( "map_memory_remembers", "[map_memory]" )
 {
     map_memory memory;
-    memory.prepare_region( p1, p2 );
+    memory.prepare_region( p1, p2, nullptr );
     memory.set_tile_symbol( p1, 1 );
     memory.set_tile_symbol( p2, 2 );
     CHECK( memory.get_tile( p1 ).symbol == 1 );
@@ -412,7 +413,7 @@ TEST_CASE( "map_memory_remembers", "[map_memory]" )
 TEST_CASE( "map_memory_overwrites", "[map_memory]" )
 {
     map_memory memory;
-    memory.prepare_region( p1, p2 );
+    memory.prepare_region( p1, p2, nullptr );
     memory.set_tile_symbol( p1, 1 );
     memory.set_tile_symbol( p2, 2 );
     memory.set_tile_symbol( p2, 3 );
@@ -423,7 +424,7 @@ TEST_CASE( "map_memory_overwrites", "[map_memory]" )
 TEST_CASE( "map_memory_forgets", "[map_memory]" )
 {
     map_memory memory;
-    memory.prepare_region( p1, p2 );
+    memory.prepare_region( p1, p2, nullptr );
     memory.set_tile_decoration( p1, "vp_foo", 42, 3 );
     memory.set_tile_terrain( p1, "t_foo", 43, 2 );
     const memorized_tile &mt = memory.get_tile( p1 );

@@ -446,7 +446,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
         target_name = target_monster->disp_name();
     }
 
-    add_msg_if_player_sees( target, spell_instance.message(), mon.disp_name(),
+    add_msg_if_player_sees( mon.world(), target, spell_instance.message(), mon.disp_name(),
                             spell_instance.name(), target_name );
 
     avatar fake_player;
@@ -1607,7 +1607,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
         return false;
     }
     z.mod_moves( -move_cost );
-    standard_npc tmp( _( "The " ) + z.name(), z.pos_bub(), {}, 8,
+    standard_npc tmp( z.world(), _( "The " ) + z.name(), z.pos_bub(), {}, 8,
                       fake_str, fake_dex, fake_int, fake_per );
     tmp.inventory_state().worn.wear_item( tmp, item( itype_backpack ), false, false, true, true );
     tmp.set_fake( true );
@@ -1715,7 +1715,7 @@ void avatar::on_grab_throw_pocket_spill( const monster &z )
             float path_distance = rng_float( z.world(),  0, 1.0 );
             tripoint_rel_ms vector = pos_bub() - z.pos_bub();
             vector = { vector.x() * path_distance, vector.y() * path_distance, vector.z() * path_distance };
-            pd[index]->spill_contents( z.pos_bub() + vector );
+            pd[index]->spill_contents( &target_map( z ), z.pos_bub() + vector );
             ccb::sim::messages::push( z.world(),  m_bad,
                                       _( "As you hit the ground something comes loose and is knocked away from you!" ) );
             ccb::sim::prompts::notify_gameplay_popup(

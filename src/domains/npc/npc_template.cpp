@@ -314,9 +314,6 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
         if( const ccb::sim::WorldRuntime *const rt = world();
             rt != nullptr && rt->missions() != nullptr ) {
             add_new_mission( rt->missions()->reserve_new( miss_id, getID() ) );
-        } else if( g != nullptr ) {
-            // STEP3-LEGACY-WRAPPER (LF-ONLY): detached test npc without WorldRuntime
-            add_new_mission( g->runtime().missions()->reserve_new( miss_id, getID() ) );
         }
     }
     identity_.death_eocs = tguy.identity().death_eocs;

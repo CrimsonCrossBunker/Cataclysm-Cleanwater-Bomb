@@ -55,6 +55,7 @@
 #include "pimpl.h"
 #include "point.h"
 #include "proficiency.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
@@ -66,6 +67,7 @@
 #include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
+#include "worldfactory.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -544,7 +546,9 @@ void debug_menu::wisheffect( Creature &p )
         {
             descstr << eff.disp_desc( false, calendar::turn ) << '\n';
         }
-        descstr << eff.disp_mod_source_info() << '\n';
+        descstr << eff.disp_mod_source_info(
+                    g != nullptr && g->runtime().worlds() != nullptr ?
+                    &g->runtime().worlds()->get_mod_manager() : nullptr ) << '\n';
 
         return descstr.str();
     };
@@ -1118,7 +1122,7 @@ class wish_item_callback: public uilist_callback
                                         standard_itype_ids[entnum]->get_id().c_str(),
                                         incontainer ? _( " (contained)" ) : "",
                                         flags.empty() ? "" : _( " (flagged)" ) );
-                info = ccb::domains::items::get_info( tmp,  true );
+                info = ccb::domains::items::get_info( tmp, true, g != nullptr ? &g->runtime() : nullptr );
             }
 
             ImGui::TableSetColumnIndex( 2 );

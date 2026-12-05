@@ -30,7 +30,6 @@
 #include "domains/game/sim_world.h"
 #include "domains/game/world_ops.h"
 #include "enums.h"
-#include "game.h"
 #include "init.h"
 #include "current_map.h"
 #include "item.h"
@@ -940,14 +939,6 @@ int get_local_windpower( const map *here, int windpower, const oter_id &omter,
                          bool sheltered )
 {
     return local_windpower_on_map( here, windpower, omter, location, winddirection, sheltered );
-}
-
-// WAVE2-CROSS-SHARD: pending src/domains/iuse/iuse_sensors_power.cpp:513 (Shard B), src/character_body.cpp:506, src/domains/systems/bionics_{activation,power}.cpp (Shard D)
-int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs_ms &location,
-                         const int &winddirection, bool sheltered )
-{
-    return local_windpower_on_map( &g->runtime().current_map(), windpower, omter, location,
-                                   winddirection, sheltered );
 }
 
 

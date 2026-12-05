@@ -4,12 +4,14 @@
 #include <utility>
 #include <vector>
 
+#include "avatar.h"
 #include "calendar.h"
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "color.h"
 #include "debug.h"
 #include "effect.h"
+#include "game.h"
 #include "item.h"
 #include "iteminfo_query.h"
 #include "itype.h"
@@ -26,6 +28,7 @@
 #include "veh_type.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "worldfactory.h"
 #include "domains/items/item_display_ops.h"
 
 static const efftype_id effect_bleed( "bleed" );
@@ -46,28 +49,31 @@ TEST_CASE( "mod_source_display_follows_option_without_debug_mode", "[mod_source]
     CAPTURE( enabled, debug_mode );
     clear_avatar();
     clear_map();
+    const mod_manager *const mman = g->runtime().worlds() != nullptr
+                                    ? &g->runtime().worlds()->get_mod_manager() : nullptr;
 
     SECTION( "item_info_respects_both_option_and_requested_parts" ) {
         const item rock( itype_rock );
         REQUIRE_FALSE( rock.type->src.empty() );
-        const std::string origin = get_origin( rock.type->src );
+        const std::string origin = get_origin( rock.type->src, mman );
         std::vector<iteminfo> info;
         const iteminfo_query source_query( { iteminfo_parts::BASE_MOD_SRC } );
-        ccb::domains::items::basic_info( rock,  info, &source_query, 1, false );
+        ccb::domains::items::basic_info( rock, info, &source_query, 1, false, &g->runtime() );
         CHECK( ( format_item_info( info, {} ).find( origin ) != std::string::npos ) == enabled );
 
         // Comparisons and other callers requesting only weight must not gain an origin line.
         info.clear();
         const iteminfo_query weight_query( { iteminfo_parts::BASE_WEIGHT } );
-        ccb::domains::items::basic_info( rock,  info, &weight_query, 1, false );
+        ccb::domains::items::basic_info( rock, info, &weight_query, 1, false, &g->runtime() );
         CHECK( format_item_info( info, {} ).find( origin ) == std::string::npos );
     }
 
     SECTION( "monster_description_keeps_internal_ids_debug_only" ) {
-        const monster zombie( mon_zombie );
+        monster zombie( mon_zombie );
+        zombie.bind_world( &g->runtime() );
         REQUIRE_FALSE( zombie.type->src.empty() );
         const std::vector<std::string> info = zombie.monster::extended_description();
-        const std::string origin = get_origin( zombie.type->src );
+        const std::string origin = get_origin( zombie.type->src, mman );
         CHECK( ( std::find( info.begin(), info.end(), origin ) != info.end() ) == enabled );
         const std::string internal_id = colorize( mon_zombie.str(), c_white );
         CHECK( ( std::find( info.begin(), info.end(), internal_id ) != info.end() ) == debug_mode );
@@ -75,16 +81,16 @@ TEST_CASE( "mod_source_display_follows_option_without_debug_mode", "[mod_source]
 
     SECTION( "terrain_and_furniture_descriptions" ) {
         REQUIRE_FALSE( ter_t_grass->src.empty() );
-        const std::string terrain_origin = get_origin( ter_t_grass->src );
+        const std::string terrain_origin = get_origin( ter_t_grass->src, mman );
         const std::vector<std::string> terrain_info = ter_t_grass->ter_t::extended_description(
-                    calendar::turn );
+                    calendar::turn, &get_avatar() );
         CHECK( ( std::find( terrain_info.begin(), terrain_info.end(), terrain_origin ) !=
                  terrain_info.end() ) == enabled );
 
         REQUIRE_FALSE( furn_f_chair->src.empty() );
-        const std::string furniture_origin = get_origin( furn_f_chair->src );
+        const std::string furniture_origin = get_origin( furn_f_chair->src, mman );
         const std::vector<std::string> furniture_info = furn_f_chair->furn_t::extended_description(
-                    calendar::turn );
+                    calendar::turn, &get_avatar() );
         CHECK( ( std::find( furniture_info.begin(), furniture_info.end(), furniture_origin ) !=
                  furniture_info.end() ) == enabled );
     }
@@ -92,16 +98,16 @@ TEST_CASE( "mod_source_display_follows_option_without_debug_mode", "[mod_source]
     SECTION( "effect_description" ) {
         const effect bleeding( &effect_bleed.obj() );
         const std::vector<std::pair<efftype_id, mod_id>> source = { { effect_bleed, MOD_INFORMATION_dda } };
-        CHECK( bleeding.disp_mod_source_info() == ( enabled ? get_origin( source ) : "" ) );
+        CHECK( bleeding.disp_mod_source_info( mman ) == ( enabled ? get_origin( source, mman ) : "" ) );
     }
 
     SECTION( "vehicle_description_handles_missing_prototype" ) {
-        vehicle car( vehicle_prototype_car );
+        vehicle car( vehicle_prototype_car, &g->runtime() );
         REQUIRE( car.part_count() > 0 );
         car.owner = faction_your_followers;
         const optional_vpart_position part( vpart_position( car, 0 ) );
         REQUIRE_FALSE( car.type->src.empty() );
-        const std::string origin = get_origin( car.type->src );
+        const std::string origin = get_origin( car.type->src, mman );
         const std::vector<std::string> info = part.extended_description();
         CHECK( ( std::find( info.begin(), info.end(), origin ) != info.end() ) == enabled );
 

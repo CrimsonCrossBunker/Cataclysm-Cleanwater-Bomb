@@ -234,7 +234,7 @@ void npc::refresh_autonomous_inventory( bool force )
         }
         if( node->is_gun() ) {
             for( const ammotype &ammo : node->ammo_types() ) {
-                const int capacity = ccb::domains::items::ammo_capacity( *(node),  ammo );
+                const int capacity = ccb::domains::items::ammo_capacity( *node, ammo, false, world() );
                 autonomy.ammo_targets[ammo] = std::max( autonomy.ammo_targets[ammo],
                                                         std::clamp( capacity * ( autonomy.magazine_target + 1 ), 30,
                                                                 autonomy.magazine_target == 3 ? 360 : 180 ) );

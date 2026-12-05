@@ -206,7 +206,9 @@ struct drawsq_params {
             view_center = tripoint_bub_ms::invalid;
             return *this;
         }
-        tripoint_bub_ms center() const;
+        constexpr tripoint_bub_ms center_or( const tripoint_bub_ms &fallback ) const {
+            return view_center.is_invalid() ? fallback : view_center;
+        }
         //@}
 
         /**

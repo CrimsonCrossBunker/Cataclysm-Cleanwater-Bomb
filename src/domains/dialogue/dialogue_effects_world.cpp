@@ -156,7 +156,7 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
         expl_data.shrapnel.recovery = dov_shrapnel_recovery.evaluate( d );
         expl_data.shrapnel.drop = itype_id( dov_shrapnel_drop.evaluate( d ) );
 
-        explosion_handler::explosion( &guy, target_pos, expl_data );
+        explosion_handler::explosion( &guy, &here, target_pos, expl_data );
 
         ccb::sim::WorldRuntime *const expl_rt =
             d.world() != nullptr ? d.world() : ( guy.world() != nullptr ? guy.world() : here.world() );
@@ -390,16 +390,16 @@ talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view m
                 if( local_volume == -1 ) {
                     local_volume = 80;
                 }
-                sfx::play_variant_sound( id.evaluate( d ), variant.evaluate( d ), local_volume,
-                                         random_direction( d.world() ) );
+                sfx::play_variant_sound( rt, id.evaluate( d ), variant.evaluate( d ), local_volume,
+                                         random_direction( rt ) );
             } else if( ccb::sim::random::chance( d.world(),  std::max( roll_remainder( d.world(),
                                                  2.0f * here.get_abs_sub().z() /
                                                  target->hearing_ability() ), 1 ) ) ) {
                 if( local_volume == -1 ) {
                     local_volume = 80 * target->hearing_ability();
                 }
-                sfx::play_variant_sound( id.evaluate( d ), variant.evaluate( d ), local_volume,
-                                         random_direction( d.world() ) );
+                sfx::play_variant_sound( rt, id.evaluate( d ), variant.evaluate( d ), local_volume,
+                                         random_direction( rt ) );
             }
         }
     };
@@ -516,7 +516,9 @@ talk_effect_fun_t::func f_make_sound( const JsonObject &jo, std::string_view mem
         }
         const map *bubble_map = dialogue_bubble_map( d, is_npc );
         if( bubble_map != nullptr ) {
-            sounds::sound( bubble_map->get_bub( target_pos ), volume.evaluate( d ), type,
+            const ccb::sim::WorldRuntime *const rt =
+                bubble_map->world() != nullptr ? bubble_map->world() : dialogue_runtime( d, is_npc );
+            sounds::sound( rt, bubble_map->get_bub( target_pos ), volume.evaluate( d ), type,
                            translated_message,
                            ambient );
         }

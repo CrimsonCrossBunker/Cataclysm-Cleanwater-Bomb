@@ -542,7 +542,7 @@ bool npc::enough_time_to_reload( const item &gun ) const
 
     const std::optional<ammotype> at = ccb::domains::items::ammotype_of( gun.ammo_default() );
     int rltime = ccb::domains::character::item_reload_cost( *this,  gun, item( gun.ammo_default() ),
-                                   at ? ccb::domains::items::ammo_capacity( gun,  *at ) : 0 );
+                                   at ? ccb::domains::items::ammo_capacity( gun, *at, false, rt ) : 0 );
     const float turns_til_reloaded = static_cast<float>( rltime ) / get_speed();
 
     const Creature *target = current_target();

@@ -194,6 +194,24 @@ static void park_craft_for_collection( ccb::sim::WorldRuntime *rt, item &craft )
     }
 }
 
+static void clear_stale_passive_craft_state( ccb::sim::WorldRuntime *rt, item &craft,
+        const item_location &loc )
+{
+    release_step_resources( craft );
+    ccb::domains::items::set_passive_started_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_ready_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_alarm_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_fail_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_pause_started_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_saved_ready_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_saved_alarm_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_saved_fail_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_env_check_at( craft, calendar::before_time_starts );
+    ccb::domains::items::set_passive_start_counter( craft, 0 );
+    ccb::domains::items::set_passive_end_counter( craft, 0 );
+    rt->item_wakeups()->rebuild_for_item( loc );
+}
+
 void craft_actualize_ready( ccb::sim::WorldRuntime *rt, item &craft, time_point now,
                             const item_location &loc )
 {
@@ -220,19 +238,7 @@ void craft_actualize_ready( ccb::sim::WorldRuntime *rt, item &craft, time_point 
     if( step.attention != step_attention::unattended ) {
         // No live unattended step is left to hold anything, so the claims go with it
         // rather than waiting out the lease.
-        release_step_resources( craft );
-        ccb::domains::items::set_passive_started_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_ready_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_fail_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_pause_started_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_saved_ready_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
-        ccb::domains::items::set_passive_start_counter( craft,  0 );
-        ccb::domains::items::set_passive_end_counter( craft,  0 );
-        rt->item_wakeups()->rebuild_for_item( loc );
+        clear_stale_passive_craft_state( rt, craft, loc );
         return;
     }
 

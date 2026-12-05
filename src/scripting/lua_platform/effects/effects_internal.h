@@ -12,6 +12,7 @@
 
 class Creature;
 class effect;
+class mod_manager;
 
 namespace cata::lua_platform
 {
@@ -33,7 +34,8 @@ int effect_limit( const sol::optional<int> &requested, const std::string &api_na
 std::optional<bodypart_id> effect_body_part( const std::optional<script_game_id> &requested,
         const std::string &api_name );
 sol::table snapshot_effect( sol::state_view lua, const effect &entry,
-                            const time_point &now = calendar::turn_zero );
+                            const time_point &now = calendar::turn_zero,
+                            const mod_manager *mman = nullptr );
 const effect *find_effect( const Creature &creature, const efftype_id &id,
                            const std::optional<bodypart_id> &body_part );
 effect *find_effect( Creature &creature, const efftype_id &id,

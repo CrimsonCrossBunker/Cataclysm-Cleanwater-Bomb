@@ -132,14 +132,15 @@ extended_description_window::extended_description_window( tripoint_bub_ms &p ) :
     if( critter ) {
         creature_description = critter->extended_description();
     }
-    bool sees = get_player_character().sees( here, p );
+    const Character &viewer = get_player_character();
+    bool sees = viewer.sees( here, p );
     const furn_id &furn = here.furn( p );
     if( sees && furn ) {
-        furniture_description = furn->extended_description( calendar::turn );
+        furniture_description = furn->extended_description( calendar::turn, &viewer );
     }
     const ter_id &ter = here.ter( p );
     if( sees && ter ) {
-        terrain_description = ter->extended_description( calendar::turn );
+        terrain_description = ter->extended_description( calendar::turn, &viewer );
     }
     const optional_vpart_position &vp = here.veh_at( p );
     if( sees && vp ) {

@@ -1,7 +1,6 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
-#include "game.h"
 
 
 uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const tripoint_bub_ms &p,
@@ -609,44 +608,3 @@ int ccb::domains::maps::determine_wall_corner( const map &map_self,  const tripo
     }
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void ccb::domains::maps::get_connect_values( const tripoint_bub_ms &p, int &subtile, int &rotation,
-        const std::bitset<NUM_TERCONN> &connect_group,
-        const std::bitset<NUM_TERCONN> &rotate_to_group,
-        const std::map<tripoint_bub_ms, ter_id> &ter_override )
-{
-    ccb::domains::maps::get_connect_values(
-        g->runtime().current_map(), p, subtile, rotation, connect_group, rotate_to_group, ter_override );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void ccb::domains::maps::get_furn_connect_values( const tripoint_bub_ms &p, int &subtile,
-        int &rotation,
-        const std::bitset<NUM_TERCONN> &connect_group,
-        const std::bitset<NUM_TERCONN> &rotate_to_group,
-        const std::map<tripoint_bub_ms, furn_id> &furn_override )
-{
-    ccb::domains::maps::get_furn_connect_values(
-        g->runtime().current_map(), p, subtile, rotation, connect_group, rotate_to_group, furn_override );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void ccb::domains::maps::get_terrain_orientation( const tripoint_bub_ms &p, int &rota,
-        int &subtile,
-        const std::map<tripoint_bub_ms, ter_id> &ter_override,
-        const std::array<bool, 5> &invisible,
-        const std::bitset<NUM_TERCONN> &rotate_group )
-{
-    ccb::domains::maps::get_terrain_orientation(
-        g->runtime().current_map(), p, rota, subtile, ter_override, invisible, rotate_group );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void ccb::domains::maps::get_tile_values_with_ter(
-    const tripoint_bub_ms &p, const int t, const std::array<int, 4> &tn, int &subtile,
-    int &rotation,
-    const std::bitset<NUM_TERCONN> &rotate_to_group )
-{
-    ccb::domains::maps::get_tile_values_with_ter(
-        g->runtime().current_map(), p, t, tn, subtile, rotation, rotate_to_group );
-}

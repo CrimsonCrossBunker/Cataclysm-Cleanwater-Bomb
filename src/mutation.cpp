@@ -30,7 +30,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "field_type.h"
-#include "game.h"
 #include "item.h"
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -42,7 +41,6 @@
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
-#include "npc.h"
 #include "omdata.h"
 #include "options.h"
 #include "output.h"
@@ -592,7 +590,10 @@ void ccb::domains::character::recalculate_size( Character &char_self )
 
 void ccb::domains::character::mutation_effect( Character &char_self,  const trait_id &mut, const bool worn_destroyed_override )
 {
-    map &here = char_self.active_map();
+    map *const here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr )
+                      ? &char_self.active_map()
+                      : nullptr;
 
     if( mut.obj().vanity ) {
         return;
@@ -635,7 +636,9 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
                                    _( "Your %s is pushed off!" ),
                                    _( "<npcname>'s %s is pushed off!" ),
                                    armor.tname() );
-            here.add_item_or_charges( char_self.pos_bub(), armor );
+            if( here != nullptr ) {
+                here->add_item_or_charges( char_self.pos_bub(), armor );
+            }
             return true;
         }
         if( !branch.conflicts_with_item( armor ) ) {
@@ -663,13 +666,17 @@ void ccb::domains::character::mutation_effect( Character &char_self,  const trai
                                    _( "Your %s is destroyed!" ),
                                    _( "<npcname>'s %s is destroyed!" ),
                                    armor.tname() );
-            ccb::domains::items::spill_contents( armor,  char_self.pos_bub() );
+            if( here != nullptr ) {
+                ccb::domains::items::spill_contents( armor, here, char_self.pos_bub() );
+            }
         } else {
             char_self.add_msg_player_or_npc( m_bad,
                                    _( "Your %s is pushed off!" ),
                                    _( "<npcname>'s %s is pushed off!" ),
                                    armor.tname() );
-            here.add_item_or_charges( char_self.pos_bub(), armor );
+            if( here != nullptr ) {
+                here->add_item_or_charges( char_self.pos_bub(), armor );
+            }
         }
         return true;
     } );
@@ -910,11 +917,13 @@ void activate_tree_communion_mutation( Character &char_self, map &here,
     char_self.assign_activity( tree_communion_activity_actor( to_turns<int>( startup_time ) ) );
 }
 
-void trigger_activated_mutation_effect( Character &char_self, map &here, const trait_id &mut,
+void trigger_activated_mutation_effect( Character &char_self, map *here, const trait_id &mut,
                                         const mutation_branch &mdata, Character::trait_data &tdata )
 {
     if( mut == trait_WEB_WEAVER ) {
-        here.add_field( char_self.pos_bub(), fd_web, 1 );
+        if( here != nullptr ) {
+            here->add_field( char_self.pos_bub(), fd_web, 1 );
+        }
         char_self.add_msg_if_player( _( "You start spinning web with your spinnerets!" ) );
     } else if( mut == trait_LONG_TONGUE2 ||
                mut == trait_GASTROPOD_EXTREMITY2 ||
@@ -922,7 +931,9 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
         tdata.powered = false;
         char_self.assign_activity( pull_creature_activity_actor( 1_seconds, mut ) );
     } else if( mut == trait_SNAIL_TRAIL ) {
-        here.add_field( char_self.pos_bub(), fd_sludge, 1 );
+        if( here != nullptr ) {
+            here->add_field( char_self.pos_bub(), fd_sludge, 1 );
+        }
         char_self.add_msg_if_player( _( "You start leaving a trail of sludge as you go." ) );
     } else if( mut == trait_BURROW || mut == trait_BURROWLARGE ) {
         tdata.powered = false;
@@ -964,7 +975,9 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
         ccb::domains::character::echo_pulse( char_self );
         char_self.deactivate_mutation( mut );
     } else if( mut == trait_TREE_COMMUNION || mut == trait_ARVORE_FOREST_MAPPING ) {
-        activate_tree_communion_mutation( char_self, here, tdata );
+        if( here != nullptr ) {
+            activate_tree_communion_mutation( char_self, *here, tdata );
+        }
     } else if( !mdata.spawn_item.is_empty() ) {
         item tmpitem( mdata.spawn_item );
         char_self.i_add_or_drop( tmpitem );
@@ -981,8 +994,6 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
 
 void ccb::domains::character::activate_cached_mutation( Character &char_self,  const trait_id &mut )
 {
-    map &here = char_self.active_map();
-
     const mutation_branch &mdata = mut.obj();
     Character::trait_data &initial = char_self.body_state().cached_mutations[mut];
     int cost = mdata.cost;
@@ -1057,6 +1068,10 @@ void ccb::domains::character::activate_cached_mutation( Character &char_self,  c
         return;
     }
 
+    map *const here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr )
+                      ? &char_self.active_map()
+                      : nullptr;
     trigger_activated_mutation_effect( char_self, here, mut, mdata, tdata );
 }
 

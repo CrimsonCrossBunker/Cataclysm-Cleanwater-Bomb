@@ -1555,7 +1555,8 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     effects = d.responses[24].success;
     effects.apply( d );
     CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == true );
-    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
+    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level(
+               player_character.world() ) == 4 );
 
     // "Sets pew pew's level to -1."
     effects = d.responses[23].success;
@@ -1566,7 +1567,8 @@ TEST_CASE( "npc_arithmetic", "[npc_talk]" )
     effects = d.responses[26].success;
     effects.apply( d );
     CHECK( player_character.progression().magic->knows_spell( spell_test_spell_pew ) == true );
-    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level() == 4 );
+    CHECK( player_character.progression().magic->get_spell( spell_test_spell_pew ).get_level(
+               player_character.world() ) == 4 );
 
     // "Sets pew pew's exp to -1."
     effects = d.responses[25].success;
@@ -1745,7 +1747,7 @@ TEST_CASE( "event_eoc_with_monster_and_fake_shooter_preserves_npc_opinions",
     dialogue setup;
     prep_test( setup );
     monster target( mon_zombie );
-    standard_npc shooter( "temporary monster shooter" );
+    standard_npc shooter( &g->runtime(), "temporary monster shooter" );
     shooter.set_fake( true );
     shooter.personality.aggression = 0;
     shooter.personality.bravery = 0;

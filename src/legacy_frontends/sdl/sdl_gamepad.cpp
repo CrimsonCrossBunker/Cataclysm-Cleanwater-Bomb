@@ -11,6 +11,7 @@
 #include "point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #ifndef M_PI
     #define M_PI 3.14159265358979323846

@@ -552,7 +552,12 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         return true;
     }
 
-    ccb::domains::items::ammo_consume( used,  qty, char_self.pos_bub(), (&char_self) );
+    map *const here = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr )
+                      ? &char_self.world()->current_map()
+                      : nullptr;
+    ccb::domains::items::ammo_consume( used, qty, here,
+                                       here != nullptr ? char_self.pos_bub( *here ) : char_self.pos_bub(),
+                                       &char_self );
     return false;
 }
 

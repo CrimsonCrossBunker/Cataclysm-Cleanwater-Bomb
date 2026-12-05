@@ -44,7 +44,6 @@
 #include "item.h"
 #include "item_category.h"
 #include "item_location.h"
-#include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "sim/prompts/gameplay_prompt_port.h"

@@ -23,7 +23,6 @@
 #include "dependency_tree.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h" // WAVE2-CROSS-SHARD: mod_id::is_valid (game_io) & find_mod_conflict (worldfactory_ops; Shard C migrated #771)
 #include "generic_factory.h"
 #include "get_version.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -160,32 +159,6 @@ bool mod_manager::has_mod( const mod_id &id ) const
     return mod_map.count( canonical_mod_id( id ) ) > 0;
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/lua_platform_tonic_lifecycle_test.cpp, lua_platform_bindings_values, legacy_frontends
-template<>
-const MOD_INFORMATION &string_id<MOD_INFORMATION>::obj() const
-{
-    static const MOD_INFORMATION dummy{};
-    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    if( wf == nullptr ) {
-        debugmsg( "Invalid mod %s requested", str() );
-        return dummy;
-    }
-    const MOD_INFORMATION *const found = wf->get_mod_manager().find_mod( *this );
-    if( found == nullptr ) {
-        debugmsg( "Invalid mod %s requested", str() );
-        return dummy;
-    }
-    return *found;
-}
-
-// WAVE2-CROSS-SHARD: pending src/game_io.cpp:790,813,849 (+ legacy_frontends, tests)
-template<>
-bool string_id<MOD_INFORMATION>::is_valid() const
-{
-    worldfactory *wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    return wf != nullptr && wf->get_mod_manager().has_mod( *this );
-}
-
 std::string MOD_INFORMATION::name() const
 {
     if( name_.empty() ) {
@@ -264,10 +237,13 @@ void mod_migrations::reset()
     removed_mods.clear();
 }
 
-void mod_migrations::check()
+void mod_migrations::check( const mod_manager *mman )
 {
+    if( mman == nullptr ) {
+        return;
+    }
     for( const auto &migration : migrated_mods ) {
-        if( !migration.second.is_valid() ) {
+        if( !mman->has_mod( migration.second ) ) {
             debugmsg( "mod_migration from '%s' specifies invalid new_id '%s'", migration.first.c_str(),
                       migration.second.c_str() );
         }
@@ -1278,15 +1254,4 @@ std::optional<mod_id> mod_manager::find_mod_conflict( const mod_manager &mman,
         }
     }
     return std::nullopt;
-}
-
-std::optional<mod_id> mod_manager::find_mod_conflict( const mod_id &checked_mod,
-        const std::vector<mod_id> &active_list )
-{
-    // STEP3-LEGACY-WRAPPER (LF-ONLY): mod_ui + worldfactory_ops (pending peer)
-    worldfactory *const wf = g != nullptr ? g->runtime().worlds() : nullptr;
-    if( wf == nullptr ) {
-        return std::nullopt;
-    }
-    return find_mod_conflict( wf->get_mod_manager(), checked_mod, active_list );
 }

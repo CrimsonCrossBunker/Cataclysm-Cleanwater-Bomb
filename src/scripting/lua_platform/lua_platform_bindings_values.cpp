@@ -19,11 +19,14 @@ extern "C" {
 #include <utility>
 
 #include "calendar.h"
+#include "faction.h"
 #include "lua_platform_bindings_coords.h"
 #include "lua_platform_bindings_enums.h"
 #include "lua_platform_bindings_serde.h"
 #include "mod_manager.h"
+#include "sim/world/world_runtime.h"
 #include "string_id.h"
+#include "worldfactory.h"
 
 class Item_spawn_data;
 class Skill;
@@ -171,6 +174,18 @@ template<typename T>
 bool valid_id( const std::string_view value )
 {
     return string_id<T>( std::string( value ) ).is_valid();
+}
+
+template<>
+bool valid_id<faction>( const std::string_view value )
+{
+    return npc_factions::is_valid( faction_id( std::string( value ) ) );
+}
+
+template<>
+bool valid_id<MOD_INFORMATION>( const std::string_view )
+{
+    return false;
 }
 
 bool invalid_eoc_id( const std::string_view )
@@ -572,6 +587,25 @@ bool script_game_id::is_valid() const
     return definition != nullptr && !value_.empty() && definition->validate( value_ );
 }
 
+bool script_game_id::is_valid( const ccb::sim::WorldRuntime *const world ) const
+{
+    if( kind_ == "mod" ) {
+        return world != nullptr && world->worlds() != nullptr && !value_.empty() &&
+               world->worlds()->get_mod_manager().has_mod( mod_id( value_ ) );
+    }
+    if( kind_ == "faction" ) {
+        if( value_.empty() ) {
+            return false;
+        }
+        if( world != nullptr && world->factions() != nullptr ) {
+            return world->factions()->is_valid( faction_id( value_ ) ) ||
+                   npc_factions::is_valid( faction_id( value_ ) );
+        }
+        return is_valid();
+    }
+    return is_valid();
+}
+
 std::string script_game_id::to_string() const
 {
     return "GameId<" + kind_ + ">(" + value_ + ")";
@@ -598,7 +632,8 @@ bool is_supported_game_id_kind( const std::string_view kind )
 
 void install_value_type_api(
     sol::state &lua, sol::table &services, std::function<void()> require_values,
-    std::function<::time_point()> current_time )
+    std::function<::time_point()> current_time,
+    std::function<ccb::sim::WorldRuntime *()> world_runtime )
 {
     lua.new_usertype<script_null_value>(
         "NullValue", sol::no_constructor,
@@ -609,7 +644,9 @@ void install_value_type_api(
         "kind", sol::property( &script_game_id::kind ),
         "value", sol::property( &script_game_id::value ),
         "is_null", &script_game_id::is_null,
-        "is_valid", &script_game_id::is_valid,
+        "is_valid", [world_runtime = std::move( world_runtime )]( const script_game_id & self ) {
+            return self.is_valid( world_runtime ? world_runtime() : nullptr );
+        },
         sol::meta_function::to_string, &script_game_id::to_string,
         sol::meta_function::equal_to, &game_id_equal_to );
 

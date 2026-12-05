@@ -4,7 +4,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/worldgen/overmap_internal.h"
-#include "game.h"
 #include "localized_comparator.h"
 #include "overmap_ui.h"
 #include "sim/world/world_runtime.h"
@@ -28,11 +27,6 @@ overmap::overmap( overmapbuffer &omb, const point_abs_om &p ) : loc( p )
     settings = omb.get_overmap_region( tripoint_abs_om( p, 0 ) );
     init_layers();
     hordes.set_location( loc );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-overmap::overmap( const point_abs_om &p ) : overmap( *g->runtime().overmaps(), p )
-{
 }
 
 overmap::~overmap() = default;
@@ -636,29 +630,6 @@ weather_type_id get_weather_at_point( ccb::sim::WorldRuntime *const rt,
                                          ccb::domains::game::get_seed( *rt ) );
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-weather_type_id get_weather_at_point( const tripoint_abs_omt &pos )
-{
-    // Weather calculation is a bit expensive, so it's cached here.
-    static std::map<tripoint_abs_omt, weather_type_id> weather_cache;
-    static time_point last_weather_display = calendar::before_time_starts;
-    ccb::sim::WorldRuntime *const rt = g != nullptr ? &g->runtime() : nullptr;
-    const time_point now = calendar::now( rt );
-    if( last_weather_display != now ) {
-        last_weather_display = now;
-        weather_cache.clear();
-    }
-    auto iter = weather_cache.find( pos );
-    if( iter == weather_cache.end() ) {
-        if( rt == nullptr || rt->overmaps() == nullptr ) {
-            return WEATHER_NULL;
-        }
-        iter = weather_cache.insert( std::make_pair( pos,
-                                     get_weather_at_point( rt, pos ) ) ).first;
-    }
-    return iter->second;
-}
-
 bool get_and_assign_los( int &los, avatar &player_character, const tripoint_abs_omt &omp,
                          const int &sight_points )
 {
@@ -759,13 +730,6 @@ std::pair<std::string, nc_color> oter_display_lru::get_symbol_and_color( const o
         ret.first = info->get_symbol( vision, uistate.overmap_show_land_use_codes );
     }
     return ret;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-oter_vision::blended_omt oter_vision::get_blended_omt_info( const tripoint_abs_omt &omp,
-        om_vision_level vision )
-{
-    return get_blended_omt_info( *g->runtime().overmaps(), omp, vision );
 }
 
 std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &rt,
@@ -888,11 +852,4 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
     }
 
     return ret;
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::pair<std::string, nc_color> oter_symbol_and_color( const tripoint_abs_omt &omp,
-        oter_display_args &args, const oter_display_options &opts, oter_display_lru *lru )
-{
-    return oter_symbol_and_color( g->runtime(), omp, args, opts, lru );
 }

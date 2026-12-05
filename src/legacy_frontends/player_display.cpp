@@ -40,9 +40,12 @@
 #include "item_location.h"
 #include "itype.h"
 #include "magic_enchantment.h"
+#include "mod_manager.h"
 #include "mutation.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
+#include "sim/world/world_runtime.h"
+#include "worldfactory.h"
 #include "options.h"
 #include "pimpl.h"
 #include "point.h"
@@ -1554,12 +1557,15 @@ void Character::disp_info( bool customize_character )
     customize_character |= debug_mode;
 
     std::vector<std::pair<std::string, std::string>> effect_name_and_text;
+    const mod_manager *const mman =
+        ( world() != nullptr && world()->worlds() != nullptr ) ?
+        &world()->worlds()->get_mod_manager() : nullptr;
     for( auto &elem : *effects ) {
         for( auto &_effect_it : elem.second ) {
             const std::string name = _effect_it.second.disp_name();
             effect_name_and_text.emplace_back( name,
                                                _effect_it.second.disp_desc( false, calendar::now( world() ) ) +
-                                               '\n' + _effect_it.second.disp_mod_source_info() );
+                                               '\n' + _effect_it.second.disp_mod_source_info( mman ) );
         }
     }
     if( get_perceived_pain() > 0 ) {

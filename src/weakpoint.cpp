@@ -28,7 +28,6 @@
 #include "lua_platform_content.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
-#include "map.h"
 #include "messages.h"
 #include "monster.h"
 #include "mtype.h"

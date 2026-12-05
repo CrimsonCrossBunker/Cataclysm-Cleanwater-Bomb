@@ -89,7 +89,7 @@ TEST_CASE( "basic_price_check", "[npc][trade]" )
     }
 
     trade_selector::entry_t bck_entry{
-        item_location{ map_cursor( tripoint_bub_ms::zero ), &backpack }, 1 };
+        item_location{ map_cursor( get_map(), tripoint_bub_ms::zero ), &backpack }, 1 };
 
     int const price_combined = trading_price( *buyer, *seller, bck_entry );
 
@@ -131,7 +131,7 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     map &here = get_map();
     const tripoint_bub_ms stock_tile = trader.pos_bub( here );
     item gated_stock( itype_hammer );
-    const item_location gated( map_cursor( here.get_abs( stock_tile ) ), &gated_stock );
+    const item_location gated( map_cursor( here, here.get_abs( stock_tile ) ), &gated_stock );
     remote.set_value( "bool_test_tools_access", "no" );
     CHECK_FALSE( trader.wants_to_sell( gated, 1, remote ).success() );
     remote.set_value( "bool_test_tools_access", "yes" );
@@ -143,7 +143,7 @@ TEST_CASE( "npc_trade_settles_the_player_and_exact_charge_stack",
     REQUIRE_FALSE( listed.is_null() );
     const trade_selector::select_t sales{ { selected, 13 } };
     const trade_selector::select_t purchases{
-        { item_location( map_cursor( here.get_abs( stock_tile ) ), &listed ), 1 }
+        { item_location( map_cursor( here, here.get_abs( stock_tile ) ), &listed ), 1 }
     };
     trader.op_of_u.owed = 80;
     trader.opinion_of( remote.getID() ).owed = 30000;
@@ -270,7 +270,7 @@ TEST_CASE( "faction_price_rules", "[npc][factions][trade]" )
         int const battery_price = *guy.get_price_rules( battery )->price;
         REQUIRE( ccb::domains::items::price( battery,  true ) != battery_price );
         trade_selector::entry_t tbd_entry{
-            item_location{ map_cursor( tripoint_bub_ms::zero ), &tbd }, 1 };
+            item_location{ map_cursor( get_map(), tripoint_bub_ms::zero ), &tbd }, 1 };
 
         REQUIRE( npc_trading::trading_price( get_avatar(), guy, tbd_entry ) ==
                  Approx( units::to_cent( tbd.type->price_post ) * 1.25 +

@@ -1,5 +1,7 @@
 
 #include "domains/combat/combat_internal.h"
+#include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <coordinates.h>
 #include <creature.h>

@@ -16,7 +16,6 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "json.h"
-#include "map.h"
 #include "messages.h"
 #include "mp_inventory_activity.h"
 #include "output.h"

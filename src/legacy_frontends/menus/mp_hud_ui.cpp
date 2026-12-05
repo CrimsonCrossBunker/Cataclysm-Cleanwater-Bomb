@@ -13,7 +13,6 @@
 
 #include "avatar.h"
 #include "catacharset.h"
-#include "character.h"
 #include "color.h"
 #include "cursesdef.h"
 #include "display.h"

@@ -327,6 +327,7 @@ std::string required_choice_text(
 } // namespace
 
 void play_variant_sound(
+    ccb::sim::WorldRuntime *const world,
     const std::string_view id, const std::string_view variant,
     const int volume, const sol::optional<sol::table> &requested )
 {
@@ -337,11 +338,11 @@ void play_variant_sound(
         read_variant_sound_options( requested );
     if( options.has_angle ) {
         sfx::play_variant_sound(
-            id, variant, volume,
+            world, id, variant, volume,
             units::from_degrees( options.angle_degrees ),
             options.pitch_min, options.pitch_max );
     } else {
-        sfx::play_variant_sound( id, variant, volume );
+        sfx::play_variant_sound( world, id, variant, volume );
     }
 }
 
@@ -382,6 +383,7 @@ ambient_channel_names = {{
 };
 
 void play_ambient_sound(
+    ccb::sim::WorldRuntime *const world,
     const std::string_view id, const std::string_view variant,
     const int volume, const sol::optional<sol::table> &requested )
 {
@@ -392,7 +394,7 @@ void play_ambient_sound(
     const ambient_sound_options options =
         read_ambient_sound_options( requested );
     sfx::play_ambient_variant_sound(
-        id, variant, volume, options.channel,
+        world, id, variant, volume, options.channel,
         options.fade_in_ms, options.pitch, options.loops );
 }
 
@@ -467,7 +469,7 @@ void emit_gameplay_sound(
     const tripoint_bub_ms local =
         require_loaded_position( here, position, api_name );
     sounds::sound(
-        local, volume, gameplay_sound_type( category ),
+        world, local, volume, gameplay_sound_type( category ),
         description, ambient.value_or( false ),
         id.value_or( std::string() ),
         variant.value_or( "default" ) );

@@ -78,7 +78,7 @@ TEST_CASE( "chemistry_set_can_heat_with_its_hotplate", "[activity][heating]" )
     CHECK( source.heating_effect == 1 );
     CHECK( source.consume_flag );
     CHECK_FALSE( source.pseudo_flag );
-    item_location food( map_cursor( pos ), &here.add_item_or_charges( pos,
+    item_location food( map_cursor( here, pos ), &here.add_item_or_charges( pos,
                         item( itype_meat_cooked ) ) );
     REQUIRE( food );
     heating_requirements cost{ 250_ml, 1, 100 };
@@ -101,7 +101,7 @@ TEST_CASE( "heating_completion_handles_removed_target", "[activity][heating]" )
     avatar &guy = get_avatar();
     map &here = get_map();
     const tripoint_bub_ms pos( 60, 60, 0 );
-    item_location water( map_cursor( pos ), &here.add_item_or_charges( pos,
+    item_location water( map_cursor( here, pos ), &here.add_item_or_charges( pos,
                          item( itype_water_clean ) ) );
     REQUIRE( water );
     heating_requirements cost{ 250_ml, 1, 100 };
@@ -124,7 +124,7 @@ TEST_CASE( "heating_completion_handles_removed_heater", "[activity][heating]" )
     avatar &guy = get_avatar();
     map &here = get_map();
     const tripoint_bub_ms pos( 60, 60, 0 );
-    item_location water( map_cursor( pos ), &here.add_item_or_charges( pos,
+    item_location water( map_cursor( here, pos ), &here.add_item_or_charges( pos,
                          item( itype_water_clean ) ) );
     REQUIRE( water );
     const int charges = water->charges;
@@ -174,13 +174,13 @@ TEST_CASE( "vehicle_heating_uses_the_selected_fuel", "[activity][heating][vehicl
         const heater selected = find_heater( &you, &cooker, true );
         CHECK( selected.available_heater > 0 );
         CHECK( selected.fuel_type == itype_propane );
-        const heater indirect = find_vehicle_heater( pos, cooker );
+        const heater indirect = find_vehicle_heater( here, pos, cooker );
         CHECK( indirect.pseudo_flag );
         CHECK( indirect.available_heater == 10 );
         CHECK( indirect.heating_effect == 2 );
         CHECK( indirect.fuel_type == itype_propane );
         CHECK( indirect.vpt == here.get_abs( pos ) );
-        const heater electric = find_vehicle_heater( pos, item( itype_hotplate ) );
+        const heater electric = find_vehicle_heater( here, pos, item( itype_hotplate ) );
         CHECK( electric.available_heater == battery_charge );
         CHECK( electric.fuel_type == itype_battery );
     }

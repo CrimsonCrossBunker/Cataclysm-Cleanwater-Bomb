@@ -1,6 +1,7 @@
 #if defined(TILES) || defined(SDL_SOUND)
 
 #include "legacy_frontends/sdl/sdl_wrappers.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 #include <algorithm>
 #include <cstring>
@@ -12,6 +13,7 @@
 #include "cata_assert.h"
 #include "legacy_frontends/sdl/cata_shader.h"
 #include "debug.h"
+#include "game.h"
 #include "point.h"
 #include "legacy_frontends/sdl/sdl_renderer_policy.h"
 

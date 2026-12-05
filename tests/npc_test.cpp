@@ -1799,7 +1799,7 @@ TEST_CASE( "npc_consume_food_at_helper", "[npc][needs]" )
     SECTION( "consumes ground food, item removed from map" ) {
         item &spawned = here.add_item_or_charges( adj, item( itype_sandwich_cheese_grilled ) );
         const size_t count_before = here.i_at( adj ).size();
-        item_location loc( map_cursor( adj ), &spawned );
+        item_location loc( map_cursor( here, adj ), &spawned );
         REQUIRE( guy.consume_food_at( loc ) );
         CHECK( here.i_at( adj ).size() < count_before );
     }
@@ -1822,7 +1822,7 @@ TEST_CASE( "npc_wear_item_at_helper", "[npc][needs]" )
     SECTION( "wears ground sweater, item removed from map" ) {
         item &spawned = here.add_item_or_charges( adj, item( itype_sweater ) );
         const size_t count_before = here.i_at( adj ).size();
-        item_location loc( map_cursor( adj ), &spawned );
+        item_location loc( map_cursor( here, adj ), &spawned );
         REQUIRE( guy.wear_item_at( loc ) );
         CHECK( guy.is_wearing( itype_sweater ) );
         CHECK( here.i_at( adj ).size() < count_before );
@@ -3253,7 +3253,7 @@ TEST_CASE( "find_intercom_operator_shift_selection", "[npc][intercom]" )
         npc &day = spawn_intercom_operator( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY, faction_robofac );
         npc &night = spawn_intercom_operator( { 52, 50 }, NC_ROBOFAC_INTERCOM_NIGHT, faction_robofac );
 
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         REQUIRE( result != nullptr );
         CHECK( result->getID() == day.getID() );
         ( void )night; // suppress unused
@@ -3263,7 +3263,7 @@ TEST_CASE( "find_intercom_operator_shift_selection", "[npc][intercom]" )
         npc &day = spawn_intercom_operator( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY, faction_robofac );
         npc &night = spawn_intercom_operator( { 52, 50 }, NC_ROBOFAC_INTERCOM_NIGHT, faction_robofac );
 
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         REQUIRE( result != nullptr );
         CHECK( result->getID() == night.getID() );
         ( void )day;
@@ -3273,7 +3273,7 @@ TEST_CASE( "find_intercom_operator_shift_selection", "[npc][intercom]" )
         npc &day = spawn_intercom_operator( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY, faction_robofac );
         spawn_intercom_operator( { 52, 50 }, NC_ROBOFAC_INTERCOM_NIGHT, faction_robofac );
 
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         REQUIRE( result != nullptr );
         CHECK( result->getID() == day.getID() );
     }
@@ -3282,7 +3282,7 @@ TEST_CASE( "find_intercom_operator_shift_selection", "[npc][intercom]" )
         spawn_intercom_operator( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY, faction_robofac );
         npc &night = spawn_intercom_operator( { 52, 50 }, NC_ROBOFAC_INTERCOM_NIGHT, faction_robofac );
 
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         REQUIRE( result != nullptr );
         CHECK( result->getID() == night.getID() );
     }
@@ -3294,21 +3294,21 @@ TEST_CASE( "find_intercom_operator_shift_selection", "[npc][intercom]" )
         // Put the on-shift (day) operator to sleep
         day.add_effect( effect_sleep, 1_hours );
 
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         REQUIRE( result != nullptr );
         // Day is asleep, night is awake -- falls back to night
         CHECK( result->getID() == night.getID() );
     }
     SECTION( "no operators returns nullptr" ) {
         calendar::turn = calendar::turn_zero + 12_hours;
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         CHECK( result == nullptr );
     }
     SECTION( "wrong faction not selected" ) {
         calendar::turn = calendar::turn_zero + 12_hours;
         spawn_intercom_operator( { 50, 50 }, NC_ROBOFAC_INTERCOM_DAY, faction_your_followers );
 
-        npc *result = find_intercom_operator( trait_INTERCOM_OPERATOR, faction_robofac );
+        npc *result = find_intercom_operator( &g->runtime(), trait_INTERCOM_OPERATOR, faction_robofac );
         CHECK( result == nullptr );
     }
 }
@@ -7012,7 +7012,7 @@ TEST_CASE( "npc_forage_yields_to_danger", "[npc][needs][forage]" )
         REQUIRE( guy.get_ai_danger() > NPC_DANGER_VERY_LOW );
         REQUIRE( ccb::domains::maps::is_harvestable( here,  tree ) );
 
-        guy.assign_activity( harvest_activity_actor( tree, false ) );
+        guy.assign_activity( harvest_activity_actor( here, tree, false ) );
         REQUIRE( guy.mind().activity.id() == ACT_HARVEST );
 
         guy.set_moves( 100 );
@@ -7233,7 +7233,7 @@ TEST_CASE( "npc_clear_goal_cancels_self_care_activities", "[npc][needs]" )
         here.ter_set( tree, ter_t_tree_apple );
         ccb::domains::maps::build_map_cache( here,  0 );
         REQUIRE( ccb::domains::maps::is_harvestable( here,  tree ) );
-        guy.assign_activity( harvest_activity_actor( tree, false ) );
+        guy.assign_activity( harvest_activity_actor( here, tree, false ) );
         REQUIRE( guy.mind().activity );
         REQUIRE( guy.mind().activity.id() == ACT_HARVEST );
 

@@ -16,6 +16,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "item_location.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/faction_camp_ui.h"

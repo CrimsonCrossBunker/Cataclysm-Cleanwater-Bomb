@@ -566,7 +566,7 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
             }
         } else {
             const int required = ccb::domains::items::ammo_required( gun );
-            if( ccb::domains::items::ammo_consume( gun,  required, pos_bub(), this ) != required ) {
+            if( ccb::domains::items::ammo_consume( gun, required, here, pos_bub( here ), this ) != required ) {
                 debugmsg( "Unexpected shortage of ammo whilst firing %s", gun.tname().c_str() );
                 break;
             }

@@ -104,24 +104,25 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "character.h"
 #include "domains/items/item_thermal_ops.h"
-#include "game.h"
+#include "map.h"
 #include "sim/world/world_runtime.h"
 #include "vehicle.h"
 
 namespace
 {
-map &target_map( const Character *carrier, const item *item_self = nullptr )
+map *resolve_map( const Character *carrier, const item *item_self = nullptr )
 {
     if( carrier != nullptr && carrier->world() != nullptr &&
         carrier->world()->active_map_context() != nullptr ) {
-        return carrier->world()->current_map();
+        return &carrier->world()->current_map();
     }
     if( item_self != nullptr && item_self->runtime_state().world != nullptr &&
         item_self->runtime_state().world->active_map_context() != nullptr ) {
-        return item_self->runtime_state().world->current_map();
+        return &item_self->runtime_state().world->current_map();
     }
-    return g->runtime().current_map(); // WAVE2-CROSS-SHARD
+    return nullptr;
 }
 } // namespace
 
@@ -184,6 +185,65 @@ bool ccb::domains::items::getlight( const item &item_self, const map &here, floa
     return false;
 }
 
+namespace
+{
+int getlight_emit_impl( const item &item_self, const map *here )
+{
+    float lumint = item_self.type->light_emission;
+
+    if( lumint == 0 ) {
+        // gunmods can create light, but cache_visit_items_with() do not check items inside mod pockets
+        // we will check it here
+        if( item_self.is_gun() && !ccb::domains::items::gunmods( item_self ).empty() ) {
+            for( const item *maybe_flashlight : ccb::domains::items::gunmods( item_self ) ) {
+                if( maybe_flashlight->type->light_emission != 0 ) {
+                    return getlight_emit_impl( *maybe_flashlight, here );
+                }
+            }
+            return 0;
+        }
+    }
+
+    const ccb::sim::WorldRuntime *const world =
+        here != nullptr ? here->world() : item_self.runtime_state().world;
+    if( ccb::domains::items::ammo_required( item_self ) == 0 ||
+        ( item_self.has_flag( flag_USE_UPS ) &&
+          ccb::domains::items::ammo_capacity( item_self, ammo_battery, false, world ) == 0 ) ||
+        item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
+        return lumint;
+    }
+    const int ammo_left = here != nullptr
+                          ? ccb::domains::items::ammo_remaining_linked( item_self, *here )
+                          : item_self.ammo_remaining();
+    if( ammo_left == 0 ) {
+        return 0;
+    }
+    if( item_self.has_flag( flag_CHARGEDIM ) && item_self.is_tool() && !item_self.has_flag( flag_USE_UPS ) ) {
+        // check if there's a link and it has a charge rate or charge interval
+        // if so, use its power supply
+        if( ccb::domains::items::has_link_data( item_self ) &&
+            ( ccb::domains::items::link( item_self ).charge_rate > 0 ||
+              ccb::domains::items::link( item_self ).charge_interval > 0 ) ) {
+            return lumint;
+        }
+
+        // If we somehow got this far without a battery/power,
+        // return an illumination value of 0
+        if( !ccb::domains::items::has_ammo( item_self ) ) {
+            return 0;
+        }
+
+        // Falloff starts at 1/5 total charge and scales linearly from there to 0.
+        const ammotype &loaded_ammo = ccb::domains::items::ammo_data( item_self )->ammo->type;
+        const int cap = ccb::domains::items::ammo_capacity( item_self, loaded_ammo, false, world );
+        if( cap && ammo_left < ( cap / 5 ) ) {
+            lumint *= ammo_left * 5.0 / cap;
+        }
+    }
+    return lumint;
+}
+} // namespace
+
 // TODO(multimag): a multimag light-emitting tool with empty pockets will
 // emit free light because this gates on ammo_required(). Fixing this needs
 // a carrier-aware overload + recursive forwarding into gunmod-light path.
@@ -199,57 +259,15 @@ int ccb::domains::items::getlight_emit( const item &item_self )
             wr = linked_veh->world();
         }
     }
-    const map &here = ( wr != nullptr && wr->active_map_context() != nullptr )
-                      ? wr->current_map()
-                      : g->runtime().current_map(); // WAVE2-CROSS-SHARD
-    return ccb::domains::items::getlight_emit( item_self, here );
+    const map *here = ( wr != nullptr && wr->active_map_context() != nullptr )
+                      ? &wr->current_map()
+                      : nullptr;
+    return getlight_emit_impl( item_self, here );
 }
 
 int ccb::domains::items::getlight_emit( const item &item_self, const map &here )
 {
-    float lumint = item_self.type->light_emission;
-
-    if( lumint == 0 ) {
-        // gunmods can create light, but cache_visit_items_with() do not check items inside mod pockets
-        // we will check it here
-        if( item_self.is_gun() && !ccb::domains::items::gunmods( item_self ).empty() ) {
-            for( const item *maybe_flashlight : ccb::domains::items::gunmods( item_self ) ) {
-                if( maybe_flashlight->type->light_emission != 0 ) {
-                    return ccb::domains::items::getlight_emit( *(maybe_flashlight), here );
-                }
-            }
-            return 0;
-        }
-    }
-
-    if( ccb::domains::items::ammo_required( item_self ) == 0 || ( item_self.has_flag( flag_USE_UPS ) && ccb::domains::items::ammo_capacity( item_self,  ammo_battery ) == 0 ) ||
-        item_self.has_flag( flag_USES_BIONIC_POWER ) ) {
-        return lumint;
-    }
-    if( ccb::domains::items::ammo_remaining_linked( item_self,  here ) == 0 ) {
-        return 0;
-    }
-    if( item_self.has_flag( flag_CHARGEDIM ) && item_self.is_tool() && !item_self.has_flag( flag_USE_UPS ) ) {
-        // check if there's a link and it has a charge rate or charge interval
-        // if so, use its power supply
-        if( ccb::domains::items::has_link_data( item_self ) && ( ccb::domains::items::link( item_self ).charge_rate > 0 || ccb::domains::items::link( item_self ).charge_interval > 0 ) ) {
-            return lumint;
-        }
-
-        // If we somehow got this far without a battery/power,
-        // return an illumination value of 0
-        if( !ccb::domains::items::has_ammo( item_self ) ) {
-            return 0;
-        }
-
-        // Falloff starts at 1/5 total charge and scales linearly from there to 0.
-        const ammotype &loaded_ammo = ccb::domains::items::ammo_data( item_self )->ammo->type;
-        if( ccb::domains::items::ammo_capacity( item_self,  loaded_ammo ) &&
-            ccb::domains::items::ammo_remaining_linked( item_self,  here ) < ( ccb::domains::items::ammo_capacity( item_self,  loaded_ammo ) / 5 ) ) {
-            lumint *= ccb::domains::items::ammo_remaining_linked( item_self,  here ) * 5.0 / ccb::domains::items::ammo_capacity( item_self,  loaded_ammo );
-        }
-    }
-    return lumint;
+    return getlight_emit_impl( item_self, &here );
 }
 
 bool item::use_amount( const itype_id &it, int &quantity, std::list<item> &used,
@@ -487,13 +505,17 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
                     }
                     const int wanted_uses = qty / factor;
                     const item *const world_hint = e->runtime_state().world != nullptr ? e : this;
-                    const int got_uses = ccb::domains::items::consume_tool_uses( *( e ),  wanted_uses,
-                        target_map( carrier, world_hint ), pos, carrier );
-                    n = got_uses * factor;
+                    if( map *here = resolve_map( carrier, world_hint ) ) {
+                        const int got_uses = ccb::domains::items::consume_tool_uses( *( e ), wanted_uses,
+                                             *here, pos, carrier );
+                        n = got_uses * factor;
+                    } else {
+                        debugmsg( "use_charges: %s requires map context to consume tool uses", e->tname() );
+                    }
                 } else {
                     const item *const world_hint = e->runtime_state().world != nullptr ? e : this;
                     n = ccb::domains::items::ammo_consume( *( e ), qty,
-                        target_map( carrier, world_hint ), pos, carrier );
+                                                           resolve_map( carrier, world_hint ), pos, carrier );
                 }
 
                 if( n > 0 ) {

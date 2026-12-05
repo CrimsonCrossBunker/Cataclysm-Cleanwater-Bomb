@@ -104,25 +104,25 @@ TEST_CASE( "spell_level", "[magic][spell][level]" )
 
     GIVEN( "spell level 0" ) {
         spell pew_spell( pew_id );
-        REQUIRE( pew_spell.get_level() == 0 );
+        REQUIRE( pew_spell.get_level( &g->runtime() ) == 0 );
 
         WHEN( "spell levels up once" ) {
             pew_spell.gain_level( guy );
 
             THEN( "it is level 1" ) {
-                CHECK( pew_spell.get_level() == 1 );
+                CHECK( pew_spell.get_level( &g->runtime() ) == 1 );
             }
 
             AND_WHEN( "spell levels up to max_level" ) {
                 pew_spell.set_level( guy, pew_type.max_level.constant() );
 
                 THEN( "it is maximum level" ) {
-                    CHECK( pew_spell.get_level() == pew_type.max_level.constant() );
+                    CHECK( pew_spell.get_level( &g->runtime() ) == pew_type.max_level.constant() );
                 }
 
                 AND_THEN( "it cannot level up beyond max_level" ) {
                     pew_spell.set_level( guy, pew_type.max_level.constant() + 1 );
-                    CHECK( pew_spell.get_level() == pew_type.max_level.constant() );
+                    CHECK( pew_spell.get_level( &g->runtime() ) == pew_type.max_level.constant() );
                 }
             }
         }
@@ -328,7 +328,7 @@ static int spell_xp_to_next_level( const spell_id &sp_id, const int from_level )
     npc guy;
     spell test_spell( sp_id );
     test_spell.set_level( guy, from_level );
-    return test_spell.exp_to_next_level();
+    return test_spell.exp_to_next_level( &g->runtime() );
 }
 
 TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
@@ -344,10 +344,10 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
 
     GIVEN( "spell is level 0" ) {
         lava_spell.set_level( guy, 0 );
-        REQUIRE( lava_spell.get_level() == 0 );
+        REQUIRE( lava_spell.get_level( &g->runtime() ) == 0 );
 
         THEN( "exp_to_next_level returns experience needed to reach level 1" ) {
-            level_1_xp = lava_spell.exp_to_next_level();
+            level_1_xp = lava_spell.exp_to_next_level( &g->runtime() );
             CHECK( level_1_xp > 1000 );
 
             // These sections all make the same assertion in different ways, basically:
@@ -360,7 +360,7 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "exp_to_next_level is that much closer to level 1" ) {
-                    CHECK( lava_spell.exp_to_next_level() == level_1_xp - current_xp );
+                    CHECK( lava_spell.exp_to_next_level( &g->runtime() ) == level_1_xp - current_xp );
                 }
             }
 
@@ -369,7 +369,7 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "exp_to_next_level is half way to zero" ) {
-                    CHECK( lava_spell.exp_to_next_level() == level_1_xp - current_xp );
+                    CHECK( lava_spell.exp_to_next_level( &g->runtime() ) == level_1_xp - current_xp );
                 }
             }
 
@@ -378,7 +378,7 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "exp_to_next_level is 10" ) {
-                    CHECK( lava_spell.exp_to_next_level() == 10 );
+                    CHECK( lava_spell.exp_to_next_level( &g->runtime() ) == 10 );
                 }
             }
 
@@ -387,11 +387,11 @@ TEST_CASE( "experience_to_gain_spell_levels", "[magic][spell][level][xp]" )
                 lava_spell.set_exp( current_xp );
 
                 THEN( "spell is level 1" ) {
-                    CHECK( lava_spell.get_level() == 1 );
+                    CHECK( lava_spell.get_level( &g->runtime() ) == 1 );
                 }
 
                 THEN( "exp_to_next_level returns experience needed to reach level 2" ) {
-                    level_2_xp = lava_spell.exp_to_next_level();
+                    level_2_xp = lava_spell.exp_to_next_level( &g->runtime() );
                     CHECK( level_2_xp > 1000 );
                 }
             }

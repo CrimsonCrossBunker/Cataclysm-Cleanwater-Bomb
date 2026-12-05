@@ -671,7 +671,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
           !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
         ( here.has_items( who.pos_bub() ) ||
           options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP_ADJACENT" ) ) ) {
-        Pickup::autopickup( who.pos_bub() );
+        Pickup::autopickup( runtime(), who.pos_bub() );
     }
     if( !lifetime || !apply_post_place_effects( *this, here, who, lifetime, quick, was_in_control_same_pos ) ) {
         return point_rel_sm::zero;

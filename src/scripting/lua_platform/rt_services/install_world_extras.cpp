@@ -332,11 +332,12 @@ void install_services_sound_extras( sol::table &services,
             }
         }
         if( native_direction ) {
-            sfx::play_variant_sound( id, variant, volume, random_direction( owner->world_runtime ) );
+            sfx::play_variant_sound( owner->world_runtime, id, variant, volume,
+                                     random_direction( owner->world_runtime ) );
         } else {
             std::uniform_real_distribution<double> direction( 0.0, 360.0 );
             sfx::play_variant_sound(
-                id, variant, volume,
+                owner->world_runtime, id, variant, volume,
                 units::from_degrees( direction( owner->random_engine ) ) );
         }
         return true;

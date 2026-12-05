@@ -353,6 +353,8 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
         return dmg;
     }
     const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
+    const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() :
+            veh_self.world();
     const auto scatter_parts = [&]( const vehicle_part & pt ) {
         for( const item &piece : pt.pieces_for_broken_part( calendar::now( here.world() ) ) ) {
             // inside the loop, so each piece goes to a different place
@@ -383,24 +385,24 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
                 continue; // Ignore the frame being destroyed
             } else if( vpi_here.has_flag( "TOW_CABLE" ) ) {
                 // Tow cables - remove it in one piece, remove remote part, and remove towing data
-                add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is disconnected!" ), veh_self.name,
-                                        vp_here.name() );
+                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                        veh_self.name, vp_here.name() );
                 ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true );
             } else if( vpi_here.has_flag( VPFLAG_POWER_TRANSFER ) ) {
                 // Electrical cables - remove it in one piece and remove remote part
-                add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is disconnected!" ), veh_self.name,
-                                        vp_here.name() );
+                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                        veh_self.name, vp_here.name() );
                 here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp_here ) );
                 ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, vp_here );
             } else if( vp_here.is_broken() ) {
                 // Tearing off a broken part - break it up
-                add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s breaks into pieces!" ), veh_self.name,
-                                        vp_here.name() );
+                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s breaks into pieces!" ),
+                                        veh_self.name, vp_here.name() );
                 scatter_parts( vp_here );
             } else {
                 // Intact (but possibly damaged) part - remove it in one piece
-                add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is torn off!" ), veh_self.name,
-                                        vp_here.name() );
+                add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is torn off!" ),
+                                        veh_self.name, vp_here.name() );
                 if( !veh_self.magic ) {
                     here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp_here ) );
                 }
@@ -408,25 +410,27 @@ int ccb::domains::vehicles::collision::break_off( vehicle &veh_self,  map &here,
             ccb::domains::vehicles::topology::remove_part( veh_self,  vp_here, *handler_ptr );
         }
         // After clearing the frame, remove it.
-        add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is destroyed!" ), veh_self.name, vp.name() );
+        add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is destroyed!" ), veh_self.name,
+                                vp.name() );
         scatter_parts( vp );
         ccb::domains::vehicles::topology::remove_part( veh_self,  vp, *handler_ptr );
         ccb::domains::vehicles::topology::find_and_split_vehicles( veh_self,  here, { veh_self.index_of_part( &vp, /* include_removed = */ true ) } );
     } else {
         if( vpi.has_flag( "TOW_CABLE" ) ) {
             // Tow cables - remove it in one piece, remove remote part, and remove towing data
-            add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is disconnected!" ), veh_self.name,
-                                    vp.name() );
+            add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                    veh_self.name, vp.name() );
             ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true );
         } else if( vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
             // Electrical cables - remove it in one piece and remove remote part
-            add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is disconnected!" ), veh_self.name,
-                                    vp.name() );
+            add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                    veh_self.name, vp.name() );
             here.add_item_or_charges( pos, ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp ) );
             ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, vp );
         } else {
             //Just break it off
-            add_msg_if_player_sees( pos, m_bad, _( "The %1$s's %2$s is destroyed!" ), veh_self.name, vp.name() );
+            add_msg_if_player_sees( wr, pos, m_bad, _( "The %1$s's %2$s is destroyed!" ),
+                                    veh_self.name, vp.name() );
             scatter_parts( vp );
         }
         const tripoint_rel_ms position = vp.mount_pos3();
@@ -581,8 +585,9 @@ int ccb::domains::vehicles::collision::damage_direct( vehicle &veh_self,  map &h
             ccb::domains::vehicles::kinematics::invalidate_towing( veh_self,  here, true );
         } else {
             item part_as_item = ccb::domains::vehicles::topology::part_to_item( veh_self,  here, vp );
-            add_msg_if_player_sees( vppos, m_bad, _( "The %1$s's %2$s is disconnected!" ), veh_self.name,
-                                    vp.name() );
+            add_msg_if_player_sees( here.world() != nullptr ? here.world() : veh_self.world(),
+                                    vppos, m_bad, _( "The %1$s's %2$s is disconnected!" ),
+                                    veh_self.name, vp.name() );
             if( vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
                 ccb::domains::vehicles::topology::remove_remote_part( veh_self,  here, vp );
                 part_as_item.set_damage( 0 );

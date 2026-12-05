@@ -13,7 +13,6 @@
 #include "body_part_set.h"
 #include "bodypart.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "debug.h"
 #include "flat_set.h"
 #include "localized_comparator.h"

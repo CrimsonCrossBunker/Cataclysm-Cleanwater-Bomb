@@ -30,7 +30,7 @@ TEST_CASE( "hauling_keeps_one_location_per_item", "[activity][hauling]" )
     restore_on_out_of_scope restore_haul_list( you.inventory_state().haul_list );
     const tripoint_bub_ms pos = you.pos_bub();
     item &rock = here.add_item_or_charges( pos, item( itype_test_rock, calendar::turn ) );
-    const item_location location( map_cursor( pos ), &rock );
+    const item_location location( map_cursor( here, pos ), &rock );
 
     you.inventory_state().haul_list = { location, location };
     CHECK_FALSE( ccb::domains::character::trim_haul_list( you,  ccb::domains::maps::get_haulable_items( here,  pos ) ) );
@@ -48,7 +48,7 @@ TEST_CASE( "autohauling_skips_a_target_already_moved", "[activity][hauling]" )
     const tripoint_bub_ms dest = you.pos_bub();
     const tripoint_bub_ms src = dest + tripoint_rel_ms::west;
     item &rock = here.add_item_or_charges( src, item( itype_test_rock, calendar::turn ) );
-    const item_location location( map_cursor( src ), &rock );
+    const item_location location( map_cursor( here, src ), &rock );
 
     you.inventory_state().haul_list.clear();
     you.set_moves( 100000 );

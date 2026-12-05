@@ -184,7 +184,7 @@ static void handle_glass_weapon_shatter( Character &char_self, map &here,
     const int vol = weapon->volume() * glass_fraction / 250_ml;
     if( glass_portion && ccb::sim::random::range( char_self.world(),  0, vol + 3 ) < vol ) {
         ccb::sim::messages::push( char_self.world(),  m_bad, _( "Your %s shatters!" ), weapon->tname() );
-        ccb::domains::items::spill_contents( *weapon, char_self.pos_bub() );
+        ccb::domains::items::spill_contents( *weapon, &here, char_self.pos_bub() );
         sounds::sound( here.world(), char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true,
                        "smash", "glass" );
         char_self.deal_damage( nullptr, bodypart_id( "hand_r" ),

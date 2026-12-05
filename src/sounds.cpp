@@ -16,14 +16,12 @@
 #include "activity_type.h"
 #include "cached_options.h" // IWYU pragma: keep
 #include "calendar.h"
-#include "character.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
 #include "effect.h"
 #include "enums.h"
-#include "game.h"
 #include "game_constants.h"
 #include "itype.h" // IWYU pragma: keep
 #include "line.h"
@@ -350,13 +348,6 @@ void sounds::ambient_sound( const ccb::sim::WorldRuntime *const world, const tri
     sound( world, p, vol, category, description, true );
 }
 
-// WAVE2-CROSS-SHARD
-void sounds::ambient_sound( const tripoint_bub_ms &p, int vol, sound_t category,
-                            const std::string &description )
-{
-    sound( g != nullptr ? &g->runtime() : nullptr, p, vol, category, description, true );
-}
-
 void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
                     const int vol, const sound_t category, const std::string &description,
                     const bool ambient, const std::string &id, const std::string &variant )
@@ -386,29 +377,11 @@ void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bu
                                                  false, id, variant, seas_str } );
 }
 
-// WAVE2-CROSS-SHARD
-void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
-                    const std::string &description,
-                    bool ambient, const std::string &id, const std::string &variant )
-{
-    sounds::sound( g != nullptr ? &g->runtime() : nullptr, p, vol, category, description, ambient,
-                   id, variant );
-}
-
 void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
                     const int vol, const sound_t category, const translation &description,
                     const bool ambient, const std::string &id, const std::string &variant )
 {
     sounds::sound( world, p, vol, category, description.translated(), ambient, id, variant );
-}
-
-// WAVE2-CROSS-SHARD
-void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
-                    const translation &description,
-                    bool ambient, const std::string &id, const std::string &variant )
-{
-    sounds::sound( g != nullptr ? &g->runtime() : nullptr, p, vol, category,
-                   description.translated(), ambient, id, variant );
 }
 
 void sounds::add_footstep( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
@@ -629,14 +602,6 @@ void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
         }
     }
     recent_sounds.clear();
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-void sounds::process_sounds()
-{
-    if( g != nullptr ) {
-        process_sounds( g->runtime() );
-    }
 }
 
 // skip some sounds to avoid message spam
@@ -1014,15 +979,6 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::ge
     return { sound_locations, cluster_centroids };
 }
 
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds()
-{
-    if( g == nullptr ) {
-        return {};
-    }
-    return get_monster_sounds( g->runtime() );
-}
-
 std::string sounds::sound_at( const tripoint_bub_ms &location )
 {
     auto this_sound = sound_markers.find( location );
@@ -1249,12 +1205,6 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
     }
     previous_speed = current_speed;
     previous_gear = current_gear;
-}
-
-// WAVE2-CROSS-SHARD
-void sfx::do_vehicle_engine_sfx()
-{
-    do_vehicle_engine_sfx( g != nullptr ? &g->runtime() : nullptr );
 }
 
 void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const world )
@@ -1699,15 +1649,6 @@ void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const
         sequence.hit->angle = get_heard_angle( world, target );
     }
     queue_melee_sound( std::move( sequence ) );
-}
-
-// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/melee_sound_queue_test.cpp
-void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &source,
-                                const tripoint_bub_ms &target, bool hit, bool targ_mon,
-                                std::string_view material )
-{
-    generate_melee_sound( g != nullptr ? &g->runtime() : nullptr, weapon, source, target, hit,
-                          targ_mon, material );
 }
 
 void sfx::do_projectile_hit( const Creature &target )
@@ -2187,13 +2128,6 @@ void sfx::play_activity_sound( const ccb::sim::WorldRuntime *const world, std::s
     }
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::play_activity_sound( std::string_view id, std::string_view variant, int volume )
-{
-    play_activity_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, "", volume );
-}
-
-
 void sfx::end_activity_sounds()
 {
     if( test_mode ) {
@@ -2218,12 +2152,6 @@ void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::st
     play_variant_sound( id, variant, seas_str, indoors, night, volume );
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::play_variant_sound( std::string_view id, std::string_view variant, int volume )
-{
-    play_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, volume );
-}
-
 void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
                               std::string_view variant, const int volume,
                               units::angle angle, double pitch_min, double pitch_max )
@@ -2239,14 +2167,6 @@ void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::st
     const bool night = is_night( now );
     play_variant_sound( id, variant, seas_str, indoors, night,
                         volume, angle, pitch_min, pitch_max );
-}
-
-// WAVE2-CROSS-SHARD
-void sfx::play_variant_sound( std::string_view id, std::string_view variant, int volume,
-                              units::angle angle, double pitch_min, double pitch_max )
-{
-    play_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, volume, angle,
-                        pitch_min, pitch_max );
 }
 
 void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
@@ -2266,14 +2186,6 @@ void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world,
                                 volume, channel, fade_in_duration, pitch, loops );
 }
 
-// WAVE2-CROSS-SHARD
-void sfx::play_ambient_variant_sound( std::string_view id, std::string_view variant, int volume,
-                                      channel channel, int fade_in_duration, double pitch, int loops )
-{
-    play_ambient_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant, volume,
-                                channel, fade_in_duration, pitch, loops );
-}
-
 bool sfx::has_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
                              std::string_view variant )
 {
@@ -2287,12 +2199,6 @@ bool sfx::has_variant_sound( const ccb::sim::WorldRuntime *const world, std::str
     const bool indoors = !is_creature_outside( rt.player() );
     const bool night = is_night( now );
     return has_variant_sound( id, variant, seas_str, indoors, night );
-}
-
-// WAVE2-CROSS-SHARD
-bool sfx::has_variant_sound( std::string_view id, std::string_view variant )
-{
-    return has_variant_sound( g != nullptr ? &g->runtime() : nullptr, id, variant );
 }
 
 bool sfx::has_exact_variant_sound( const ccb::sim::WorldRuntime *const world, std::string_view id,
@@ -2349,36 +2255,26 @@ void sfx::erase_sound_effect( const sound_effect_key & ) { }
 void sfx::erase_sound_effect_preload( const sound_effect_key & ) { }
 void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view, int,
                               units::angle, double, double ) { }
-void sfx::play_variant_sound( std::string_view, std::string_view, int, units::angle, double,
-                              double ) { }
 void sfx::play_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
                               int ) { }
-void sfx::play_variant_sound( std::string_view, std::string_view, int ) { }
 void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *, std::string_view,
                                       std::string_view, int, channel, int, double, int ) { }
-void sfx::play_ambient_variant_sound( std::string_view, std::string_view, int, channel, int,
-                                      double, int ) { }
 void sfx::play_activity_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
                                int ) { }
 void sfx::play_activity_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view,
                                std::string_view, int ) { }
-void sfx::play_activity_sound( std::string_view, std::string_view, int ) { }
 void sfx::end_activity_sounds() { }
 void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *, const Character &, const item &, int,
                               int, std::chrono::steady_clock::time_point ) { }
 void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *, const item &,
                                 const tripoint_bub_ms &, const tripoint_bub_ms &,
                                 bool, bool, std::string_view ) { }
-void sfx::generate_melee_sound( const item &, const tripoint_bub_ms &, const tripoint_bub_ms &,
-                                bool, bool,
-                                std::string_view ) { }
 void sfx::do_hearing_loss( int, const ccb::sim::WorldRuntime * ) { }
 void sfx::remove_hearing_loss( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_projectile_hit( const Creature & ) { }
 void sfx::do_footstep( const Character & ) { }
 void sfx::do_danger_music( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime * ) { }
-void sfx::do_vehicle_engine_sfx() { }
 void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime * ) { }
 void sfx::do_ambient( const ccb::sim::WorldRuntime * ) { }
 void sfx::fade_audio_group( group, int ) { }
@@ -2392,10 +2288,6 @@ int sfx::set_channel_volume( channel, int )
     return 0;
 }
 bool sfx::has_variant_sound( const ccb::sim::WorldRuntime *, std::string_view, std::string_view )
-{
-    return false;
-}
-bool sfx::has_variant_sound( std::string_view, std::string_view )
 {
     return false;
 }
@@ -2418,12 +2310,6 @@ void sfx::play_variant_sound( std::string_view, std::string_view, std::string_vi
 /** Functions from sfx that do not use the SDL_mixer API at all. They can be used in builds
   * without sound support. */
 /*@{*/
-// STEP3-LEGACY-WRAPPER (LF-ONLY)
-int sfx::get_heard_volume( const tripoint_bub_ms &source )
-{
-    return get_heard_volume( g != nullptr ? &g->runtime() : nullptr, source );
-}
-
 int sfx::get_heard_volume( const ccb::sim::WorldRuntime *const world,
                            const tripoint_bub_ms &source )
 {

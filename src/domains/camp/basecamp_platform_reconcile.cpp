@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "avatar.h"
-#include "character.h"
 #include "faction.h"
 #include "npc.h"
 #include "sim/world/world_runtime.h"

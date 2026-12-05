@@ -568,7 +568,7 @@ int resolve_modifier_charges( const Item_modifier &mod, item &new_item,
         int max_ammo = 0;
         if( new_item.is_magazine() ) {
             if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
-                max_ammo = ccb::domains::items::ammo_capacity( new_item, *at );
+                max_ammo = ccb::domains::items::ammo_capacity( new_item, *at, false, world );
             }
         } else if( !ccb::domains::items::magazine_default( new_item ).is_null() ) {
             // Default magazine may be a non-magazine itype, so guard the slot.
@@ -666,7 +666,8 @@ void apply_modifier_charges( const Item_modifier &mod, item &new_item, int ch,
         }
         if( ccb::domains::items::magazine_integral( new_item ) ) {
             if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
-                new_item.charges = std::min( new_item.charges, ccb::domains::items::ammo_capacity( new_item, *at ) );
+                new_item.charges = std::min( new_item.charges,
+                                             ccb::domains::items::ammo_capacity( new_item, *at, false, world ) );
             }
         } else {
             new_item.charges = 0;

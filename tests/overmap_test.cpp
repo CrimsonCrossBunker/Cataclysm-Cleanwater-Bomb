@@ -43,6 +43,7 @@
 #include "output.h"
 #include "overmap.h"
 #include "overmap_test_helpers.h"
+#include "worldfactory.h"
 #include "overmap_connection.h"
 #include "overmap_location.h"
 #include "overmap_types.h"
@@ -1361,7 +1362,9 @@ TEST_CASE( "overmap_mod_source_can_be_hidden_at_every_elevation", "[overmap][mod
     overmap_buffer.ter_set( pos, oter_test_forest_very_thick.id() );
     overmap_buffer.set_seen( pos, om_vision_level::full );
 
-    const std::string origin = get_origin( oter_test_forest_very_thick->get_type_id()->src );
+    const mod_manager *const mman = g->runtime().worlds() != nullptr
+                                    ? &g->runtime().worlds()->get_mod_manager() : nullptr;
+    const std::string origin = get_origin( oter_test_forest_very_thick->get_type_id()->src, mman );
     REQUIRE_FALSE( oter_test_forest_very_thick->get_type_id()->src.empty() );
     const tripoint_abs_sm where = project_to<coords::sm>( pos );
     std::string shown;

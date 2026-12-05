@@ -6,7 +6,6 @@
 #include "sim/world/world_runtime.h"
 
 #include "options.h"
-#include "game.h"
 using namespace ccb::internal::item_sub_split;
 
 static const itype_id itype_disassembly( "disassembly" );
@@ -232,15 +231,6 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
         insert_separation_line( info );
         info.emplace_back( "DESCRIPTION", descr );
     }
-}
-
-void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                           bool debug )
-{
-    const ccb::sim::WorldRuntime *const world = item_self.runtime_state().world != nullptr
-            ? item_self.runtime_state().world
-            : ( g != nullptr ? &g->runtime() : nullptr ); // WAVE2-CROSS-SHARD
-    ccb::domains::items::qualities_info( item_self, info, parts, batch, debug, world );
 }
 
 void ccb::domains::items::qualities_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int /*batch*/,

@@ -12,7 +12,9 @@
 #include "creature.h"
 #include "damage.h"
 #include "enums.h"
+#include "game.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "magic_enchantment.h"
 #include "mutation.h"
 #include "npc.h"
@@ -88,7 +90,7 @@ static void create_bird_char( Character &dude )
 
 TEST_CASE( "Basic_limb_score_test", "[character][encumbrance][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     create_char( dude );
     const bodypart *test_bp = dude.get_part( body_part_test_tail );
     REQUIRE( test_bp != nullptr );
@@ -130,7 +132,7 @@ TEST_CASE( "Basic_limb_score_test", "[character][encumbrance][limb]" )
 
 TEST_CASE( "Basic_character_modifier_test", "[character][encumbrance][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     create_char( dude );
     const bodypart *test_bp = dude.get_part( body_part_test_tail );
     REQUIRE( test_bp != nullptr );
@@ -174,7 +176,7 @@ TEST_CASE( "Basic_character_modifier_test", "[character][encumbrance][limb]" )
 
 TEST_CASE( "Body_part_armor_vs_damage", "[character][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     create_char( dude );
     const bodypart *test_bp = dude.get_part( body_part_test_tail );
     REQUIRE( test_bp != nullptr );
@@ -229,7 +231,7 @@ static double get_limbtype_modval( const double &val, const bodypart_id &id,
 
 TEST_CASE( "Mutation_armor_vs_damage", "[character][mutation][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     clear_character( dude, true );
     dude.toggle_trait( trait_TEST_ARMOR_MUTATION );
     REQUIRE( dude.has_trait( trait_TEST_ARMOR_MUTATION ) );
@@ -371,7 +373,7 @@ TEST_CASE( "Mutation_armor_vs_damage", "[character][mutation][limb]" )
 
 TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     create_char( dude );
 
     WHEN( "Character is uninjured / unencumbered" ) {
@@ -423,7 +425,7 @@ TEST_CASE( "Multi-limbscore_modifiers", "[character][limb]" )
 
 TEST_CASE( "Slip_prevention_modifier_/_weighted-list_multi-score_modifiers", "[character][limb]" )
 {
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     create_char( dude );
 
     WHEN( "Character is uninjured / unencumbered" ) {
@@ -473,7 +475,7 @@ TEST_CASE( "Weighted_limb_types", "[character][limb]" )
 {
     item boxing_gloves( itype_test_boxing_gloves );
     item wing_covers( itype_test_winglets );
-    standard_npc dude( "Test NPC" );
+    standard_npc dude( &g->runtime(), "Test NPC" );
     clear_character( dude, true );
 
     GIVEN( "Character has normal limbs" ) {
