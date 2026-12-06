@@ -3377,7 +3377,7 @@ Example
 
 Fixed string, must be `furniture` to identify the JSON object as such.
 
-`"id", "name", "symbol", "looks_like", "color", "bgcolor", "max_volume", "open", "close", "bash", "deconstruct", "examine_action", "flags"`
+`"id", "name", "symbol", "looks_like", "color", "bgcolor", "color_grading_mask", "max_volume", "open", "close", "bash", "deconstruct", "examine_action", "flags"`
 
 Same as for terrain, see below in the chapter "Common to furniture and terrain".
 
@@ -3593,7 +3593,7 @@ Strength required to move the furniture around. Negative values indicate an unmo
 
 Fixed string, must be "terrain" to identify the JSON object as such.
 
-`"id", "name", "symbol", "looks_like", "color", "bgcolor", "max_volume", "open", "close", "bash", "deconstruct", "examine_action", "flags"`
+`"id", "name", "symbol", "looks_like", "color", "bgcolor", "color_grading_mask", "max_volume", "open", "close", "bash", "deconstruct", "examine_action", "flags"`
 
 Same as for furniture, see below in the chapter "Common to furniture and terrain".
 
@@ -3940,6 +3940,22 @@ id of a similar item that this item looks like. The tileset loader will try to l
 Color of the object as it appears in the game. "color" defines the foreground color (no background color), "bgcolor" defines a solid background color. As with the "symbol" value, this can be an array with 4 entries, each entry being the color during the different seasons.
 
 > **NOTE**: You must use ONLY ONE of "color" or "bgcolor"
+
+#### `color_grading_mask`
+
+(Optional) Recolors the type's sprites in the 2D and experimental 3D renderers.
+Accepts `color` (opaque hex/named RGB or three integer RGB channels in `0..255`)
+and `intensity` (finite `0..1`, default `1`). `opacity` must be omitted or `1`;
+terrain and furniture do not support sprite transparency changes.
+
+```json
+"color_grading_mask": { "color": "#64A0EB", "intensity": 0.35 }
+```
+
+With `copy-from`, omission inherits, `null` clears the inherited mask, `{}` sets
+an identity mask, and an object replaces the whole mask. See
+[terrain and furniture color grading](../TILESET.md#terrain-and-furniture-color-grading)
+for selection, map-memory, and Lua definition behavior.
 
 #### `coverage`
 

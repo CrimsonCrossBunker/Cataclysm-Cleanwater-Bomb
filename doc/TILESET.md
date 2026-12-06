@@ -1001,6 +1001,49 @@ the same fields as JSON; `nil` clears the instance override back to the type
 default, and `{}` sets an identity override. Instance overrides persist across
 save/load and prevent items with different overrides from stacking together.
 
+## Terrain and furniture color grading
+
+Terrain and furniture definitions accept `color_grading_mask` for type-level
+recoloring in the 2D and experimental 3D renderers:
+
+```json
+"color_grading_mask": { "color": "#64A0EB", "intensity": 0.35 }
+```
+
+`color` and `intensity` use the same validation and HSV recoloring as
+[item and creature masks](#item-and-creature-color-grading). `opacity` must be
+omitted or `1`; other values fail validation. The mask applies to the type's
+foreground and background sprites before lighting, night vision, and memory
+filtering, including when a sprite comes from `looks_like` or a subtile.
+Map-memory rendering uses the remembered type's mask. The 3D renderer also
+grades its untextured fallback colors and structural LOD materials.
+
+JSON `copy-from` follows the same mask inheritance rules: omission inherits,
+`null` clears the inherited mask, `{}` sets an identity mask, and an object
+replaces the whole mask. Opening, closing, or otherwise transforming a map tile
+selects the new type's mask.
+
+Lua definitions use the same option on `ccb.content.Furniture` and
+`ccb.content.Terrain`. For example, inside a content registration callback:
+
+```lua
+local ccb = require("ccb")
+local chair = ccb.content.Furniture {
+    id = "example_blue_chair",
+    name = "blue chair",
+    color = "blue",
+    symbol = "#",
+    move_cost_mod = 2,
+    color_grading_mask = { color = "#64A0EB", intensity = 0.35 },
+}
+ccb.content.add(chair)
+```
+
+`Terrain` takes the same mask option. Lua registration and override replace the
+complete type definition, so an omitted or `nil` mask leaves that definition
+ungraded; `{}` is an explicit identity mask. These options do not provide
+per-tile runtime setters or change map collision and visibility rules.
+
 ## Frozen monster variants
 
 A weather-frozen flesh zombie requests the `frozen` tile variant, such as
