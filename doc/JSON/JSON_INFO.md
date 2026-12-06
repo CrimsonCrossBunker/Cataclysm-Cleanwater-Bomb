@@ -3955,7 +3955,7 @@ terrain and furniture do not support sprite transparency changes.
 With `copy-from`, omission inherits, `null` clears the inherited mask, `{}` sets
 an identity mask, and an object replaces the whole mask. See
 [terrain and furniture color grading](../TILESET.md#terrain-and-furniture-color-grading)
-for selection, map-memory, and Lua definition behavior.
+for map-memory rendering and Lua definitions.
 
 #### `coverage`
 

@@ -1039,10 +1039,9 @@ local chair = ccb.content.Furniture {
 ccb.content.add(chair)
 ```
 
-`Terrain` takes the same mask option. Lua registration and override replace the
-complete type definition, so an omitted or `nil` mask leaves that definition
-ungraded; `{}` is an explicit identity mask. These options do not provide
-per-tile runtime setters or change map collision and visibility rules.
+`Terrain` takes the same mask option. Because Lua registration and override
+replace the complete type definition, an omitted or `nil` mask leaves that
+definition ungraded, and `{}` sets an explicit identity mask.
 
 ## Frozen monster variants
 
