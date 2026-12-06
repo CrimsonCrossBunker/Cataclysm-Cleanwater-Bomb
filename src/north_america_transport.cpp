@@ -3458,8 +3458,9 @@ static void visit_local_road_routes( point_abs_omt origin, int width, int height
                         if( !is_viaduct_underpass( tile, terrain ) ) {
                             links &= ~cell.mapped_wide_connections;
                         }
+                    } else if( type == oter_type_bridge ) {
+                        links = 0;
                     } else {
-                        const bool viaduct = is_viaduct_underpass( tile, terrain );
                         std::size_t connected = 0;
                         for( const om_direction::type dir : om_direction::all ) {
                             if( !om_lines::has_segment( links, dir ) ) {
@@ -3469,10 +3470,9 @@ static void visit_local_road_routes( point_abs_omt origin, int width, int height
                             const oter_id &neighbor = overmap_buffer.ter_existing(
                                                           tripoint_abs_omt( nbr_tile, 0 ) );
                             if( neighbor &&
-                                ( ( ( neighbor->get_type_id() == oter_type_road ||
-                                      neighbor->get_type_id() == oter_type_atlas_road_bridge ) &&
-                                    om_lines::has_segment( neighbor->get_line(), om_direction::opposite( dir ) ) ) ||
-                                  ( viaduct && is_viaduct_underpass( nbr_tile, neighbor ) ) ) ) {
+                                ( neighbor->get_type_id() == oter_type_road ||
+                                  neighbor->get_type_id() == oter_type_atlas_road_bridge ) &&
+                                om_lines::has_segment( neighbor->get_line(), om_direction::opposite( dir ) ) ) {
                                 connected = om_lines::set_segment( connected, dir );
                             }
                         }
