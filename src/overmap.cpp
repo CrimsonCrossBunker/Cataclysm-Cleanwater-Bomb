@@ -2577,8 +2577,11 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             const bool controlled_corridor = highway && ( tile.lanes >= 4 ||
                                              tile.mapped_wide_connections != 0 );
             const bool underpass = viaduct_underpass( p );
-            const std::size_t mapped_links = underpass ? tile.mapped_narrow_connections :
-                                             tile.mapped_connections;
+            const std::size_t masked_diagonal = ( !halo_bridges.empty() && !has_grade_separation( p ) ) ?
+                                                halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].masked_diagonal_links :
+                                                0;
+            const std::size_t mapped_links = ( underpass ? tile.mapped_narrow_connections :
+                                               tile.mapped_connections ) & ~masked_diagonal;
             std::size_t links = 0;
             for( const auto direction : om_direction::all ) {
                 if( mapped && om_lines::has_segment( mapped_links, direction ) &&
@@ -2610,11 +2613,12 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 for( const auto direction : om_direction::all ) {
                     const tripoint_om_omt water_nbr = p + om_direction::displace( direction );
                     if( om_lines::has_segment( links, direction ) && atlas_water_at( water_nbr ) ) {
+                        const bool span_nbr = has_grade_separation( water_nbr );
                         const bool has_bridge = !inbounds( water_nbr ) ||
-                                                ( mapped && om_lines::has_segment(
-                                                      network[water_nbr.y() * OMAPX + water_nbr.x()].mapped_connections,
-                                                      om_direction::opposite( direction ) ) ) ||
-                                                has_grade_separation( water_nbr );
+                                                ( span_nbr ? has_grade_separation( p ) :
+                                                  ( mapped && om_lines::has_segment(
+                                                        network[water_nbr.y() * OMAPX + water_nbr.x()].mapped_connections,
+                                                        om_direction::opposite( direction ) ) ) );
                         if( has_bridge ) {
                             bridge_direction = direction;
                             break;
