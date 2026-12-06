@@ -145,9 +145,11 @@ mission_store &get_missions()
 options_manager &get_options()
 {
     if( g != nullptr && g->runtime().options() != nullptr ) {
+        register_legacy_options_hooks( *g->runtime().options() );
         return *g->runtime().options();
     }
     static options_manager legacy_options;
+    register_legacy_options_hooks( legacy_options );
     return legacy_options;
 }
 

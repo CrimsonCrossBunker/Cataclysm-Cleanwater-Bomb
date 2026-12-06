@@ -1191,7 +1191,8 @@ double moon_phase_eval( const_dialogue const &d, char /* scope */,
                         std::vector<diag_value> const & /* params */,
                         diag_kwargs const & /* kwargs */ )
 {
-    return static_cast<int>( get_moon_phase( calendar::now( d.world() ) ) );
+    const ccb::sim::WorldRuntime *const wr = d.world();
+    return static_cast<int>( get_moon_phase( wr, calendar::now( wr ) ) );
 }
 
 double oxygen_eval( const_dialogue const &d, char scope, std::vector<diag_value> const &/*params*/,

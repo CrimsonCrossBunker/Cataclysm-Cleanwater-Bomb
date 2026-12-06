@@ -122,7 +122,7 @@ static weather_gen_common get_common_data( const weather_generator &generator,
         const std::optional<regional_climate::normals> *known_climate = nullptr,
         const ccb::sim::WorldRuntime *world = nullptr )
 {
-    season_effective_time t( real_t );
+    season_effective_time t( world, real_t );
     weather_gen_common result;
     // Integer x position / widening factor of the Perlin function.
     result.x = location.x() / 2000.0;

@@ -30,7 +30,7 @@
 #include <vector>
 #include <thread>
 #if defined(_WIN32)
-    #include "cata_allocator.h"
+    #include "core/cata_allocator.h"
     #include "platform_win.h"
 #else
     #include <csignal>
@@ -41,7 +41,10 @@
 #include "cached_options.h"
 #include "avatar.h"
 #include "calendar.h"
-#include "cata_allocator.h"
+#include "core/cata_allocator.h"
+#if defined(TILES) || defined(SDL_SOUND)
+    #include "sdl/sdl_allocator.h"
+#endif
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "lua_platform_loader.h"
@@ -840,6 +843,9 @@ namespace
 void initialize_runtime()
 {
     cata::init_allocator();
+#if defined(TILES) || defined(SDL_SOUND)
+    cata::init_sdl_allocator();
+#endif
 
     ordered_static_globals();
     init_crash_handlers();

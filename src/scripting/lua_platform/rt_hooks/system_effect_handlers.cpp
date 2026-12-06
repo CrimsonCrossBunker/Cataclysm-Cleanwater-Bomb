@@ -283,7 +283,7 @@ std::optional<bool> invoke_weather_type_handler(
         payload["wind_description"] = sample.wind_desc;
         payload["wind_direction"] = sample.winddirection;
         payload["turn"] = to_turn<std::int64_t>( sample.time.t );
-        payload["daylight"] = !is_night( calendar::now( owner->world_runtime ) );
+        payload["daylight"] = !is_night( owner->world_runtime, calendar::now( owner->world_runtime ) );
         payload["dimension"] = ( owner->world_runtime != nullptr &&
                                  owner->world_runtime->sim_ops() != nullptr ) ?
                                owner->world_runtime->sim_ops()->dimension_prefix_str() : std::string();

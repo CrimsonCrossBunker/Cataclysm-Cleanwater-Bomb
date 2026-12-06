@@ -887,7 +887,7 @@ void append_pet_core_and_care_entries( monster &z, Character &player_character,
     }
     if( z.shearable() ) {
         bool available = true;
-        if( season_of_year( calendar::now( z.world() ) ) == WINTER ) {
+        if( season_of_year( z.world(), calendar::now( z.world() ) ) == WINTER ) {
             add_entry( pet_menu_choice::shear, false, 'S',
                        _( "This animal would freeze if you shear it during the winter." ) );
             available = false;

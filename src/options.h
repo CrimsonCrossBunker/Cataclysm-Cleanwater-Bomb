@@ -222,6 +222,21 @@ class options_manager
         void add_options_debug();
         void add_options_android();
         void load();
+        void set_frontend_hooks(
+            std::vector<id_and_option> ( *soundpacks_fn )(),
+            void ( *frontend_pages_fn )( options_manager & ),
+            void ( *post_load_fn )( options_manager & ) ) noexcept {
+            build_soundpacks_fn_ = soundpacks_fn;
+            add_frontend_pages_fn_ = frontend_pages_fn;
+            post_load_fn_ = post_load_fn;
+        }
+        void set_int_option_default( const std::string &name, int default_val ) noexcept {
+            const auto it = options.find( name );
+            if( it != options.end() && it->second.eType == cOpt::CVT_INT ) {
+                it->second.iDefault = default_val;
+                it->second.iSet = default_val;
+            }
+        }
         bool save() const;
         std::string show( bool ingame = false, bool world_options_only = false, bool with_tabs = true );
 
@@ -318,11 +333,7 @@ class options_manager
                   copt_hide_t opt_hide = COPT_NO_HIDE,
                   const std::string &format = "%.2f" );
 
-    private:
-        options_container options;
-        std::map<std::string, std::optional<cOpt>> mod_world_option_undo;
-        std::optional<options_container *> world_options; // NOLINT(cata-serialize)
-
+    public:
         /** Option group. */
         class Group
         {
@@ -338,6 +349,15 @@ class options_manager
                 Group( const std::string &id, const translation &name, const translation &tooltip )
                     : id_( id ), name_( name ), tooltip_( tooltip ) { }
         };
+
+        void add_option_group( const std::string &page_id, const Group &group,
+                               const std::function<void( const std::string & )> &entries );
+        void add_empty_line( const std::string &sPageIn );
+
+    private:
+        options_container options;
+        std::map<std::string, std::optional<cOpt>> mod_world_option_undo;
+        std::optional<options_container *> world_options; // NOLINT(cata-serialize)
 
         /** Page item type. */
         enum class ItemType {
@@ -389,29 +409,16 @@ class options_manager
         std::string adding_to_group_; // NOLINT(cata-serialize)
         std::vector<Group> groups_; // NOLINT(cata-serialize)
 
-        /**
-        * Specify option group.
-        *
-        * Option groups are used for visual separation of options on pages,
-        * and allow some additional UI functionality (i.e. collapse/expand).
-        *
-        * @param page_id Page to create group at.
-        * @param group Group to create.
-        * @param entries Page entries added within this closure will be assigned to the group.
-        *                Receives "page_id" as it's only argument.
-        */
-        void add_option_group( const std::string &page_id, const Group &group,
-                               const std::function<void( const std::string & )> &entries );
-
-        /** Add empty line to page. */
-        void add_empty_line( const std::string &sPageIn );
-
         /** Find page by id. */
         Page &find_page( const std::string &id );
         const Page &find_page( const std::string &id ) const;
 
         /** Find group by id. */
         const Group &find_group( const std::string &id ) const;
+
+        std::vector<id_and_option> ( *build_soundpacks_fn_ )() = nullptr; // NOLINT(cata-serialize)
+        void ( *add_frontend_pages_fn_ )( options_manager & ) = nullptr; // NOLINT(cata-serialize)
+        void ( *post_load_fn_ )( options_manager & ) = nullptr; // NOLINT(cata-serialize)
 };
 
 struct option_slider {

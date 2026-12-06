@@ -262,7 +262,7 @@ void write_memorial_header_and_stats( std::ostream &file, const Character &u,
     file << string_format( _( "%1$s was %2$s when the apocalypse began." ),
                            pronoun, profession_name ) << eol;
     file << string_format( _( "%1$s died on %2$s." ), pronoun,
-                           to_string( calendar::now( wr ) ) ) << eol;
+                           to_string( wr, calendar::now( wr ) ) ) << eol;
     file << kill_place << eol;
     file << eol;
 

@@ -296,6 +296,7 @@ add_executable(sim_link_probe_test
     ${CCB_STANDALONE_PROTOCOL_SOURCES}
     ${CCB_STANDALONE_SIM_SOURCES})
 target_include_directories(sim_link_probe_test PRIVATE "${CCB_ROOT}/src")
+target_compile_definitions(sim_link_probe_test PRIVATE CCB_DISABLE_SNMALLOC=1)
 add_test(NAME sim_link_probe COMMAND sim_link_probe_test)
 
 # Phase 7 full-SIM probe switch (domains + activities + root SIM, zero legacy_frontends).
@@ -314,6 +315,7 @@ if(CCB_STANDALONE_FULL_SIM_PROBE)
         ${CCB_STANDALONE_DOMAIN_SOURCES})
     target_include_directories(sim_full_link_probe PRIVATE "${CCB_ROOT}/src")
     target_include_directories(sim_full_link_probe SYSTEM PRIVATE "${CCB_ROOT}/src/third-party")
+    target_compile_definitions(sim_full_link_probe PRIVATE CCB_DISABLE_SNMALLOC=1)
 endif()
 
 add_executable(world_runtime_isolation_test

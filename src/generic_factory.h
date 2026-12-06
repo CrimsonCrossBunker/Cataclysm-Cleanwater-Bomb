@@ -1141,6 +1141,13 @@ struct has_to_string_writable<T, std::void_t<decltype( std::declval<T &>().to_st
 std::true_type {};
 
 template<typename T, typename = std::void_t<>>
+struct has_to_string_writable_call : std::false_type {};
+
+template<typename T>
+struct has_to_string_writable_call<T, std::void_t<decltype( to_string_writable( std::declval<T &>() ) )>> :
+std::true_type {};
+
+template<typename T, typename = std::void_t<>>
 struct has_to_string_call : std::false_type {};
 
 template<typename T>
@@ -1156,6 +1163,7 @@ struct has_str<T, std::void_t<decltype( std::declval<T &>().str() )> > : std::tr
 template<typename T>
 struct stringify < T, std::enable_if_t < has_to_string<T>::value ||
                    has_to_string_writable<T>::value ||
+                   has_to_string_writable_call<T>::value ||
                    has_to_string_call<T>::value ||
                    has_str<T>::value >> : std::true_type {
     static std::string string( const T &data ) {
@@ -1164,6 +1172,9 @@ struct stringify < T, std::enable_if_t < has_to_string<T>::value ||
         }
         if constexpr( has_to_string_writable<T>::value ) {
             return data.to_string_writable();
+        }
+        if constexpr( has_to_string_writable_call<T>::value ) {
+            return to_string_writable( data );
         }
         if constexpr( has_to_string_call<T>::value ) {
             return to_string( data );

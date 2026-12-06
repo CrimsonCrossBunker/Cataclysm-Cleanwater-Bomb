@@ -336,7 +336,8 @@ void install_environment_dimensions( sol::table &environment,
     environment.set_function( "is_night", [weak = ctx.weak, require_read]() {
         require_read();
         const std::shared_ptr<runtime> owner = weak.lock();
-        return ::is_night( calendar::now( owner ? owner->world_runtime : nullptr ) );
+        const ccb::sim::WorldRuntime *const wr = owner ? owner->world_runtime : nullptr;
+        return ::is_night( wr, calendar::now( wr ) );
     } );
 }
 

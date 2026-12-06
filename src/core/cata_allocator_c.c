@@ -1,4 +1,4 @@
-#include "cata_allocator_c.h"
+#include "core/cata_allocator_c.h"
 
 alloc_funcs cata_get_alloc_funcs( void )
 {

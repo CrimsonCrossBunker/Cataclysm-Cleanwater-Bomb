@@ -32,6 +32,7 @@ endif()
 
 set(MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
 set(MESSAGES_CPP ${CMAKE_CURRENT_SOURCE_DIR}/messages.cpp)
+set(HEADLESS_MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/session/headless_main.cpp)
 set(RESOURCE_RC ${CMAKE_CURRENT_SOURCE_DIR}/resource.rc)
 
 if (WIN32)
@@ -43,19 +44,19 @@ if (WIN32)
             OBJECT_DEPENDS "${RSRC_RC_DEP}")
 endif ()
 
-file(GLOB CATACLYSM_DDA_SOURCES
-    ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/cata_allocator_c.c)
+file(GLOB ccb_root_sim_sources CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
 
 if (NOT WARN_STALE_DATA)
     set_source_files_properties(
         ${CMAKE_CURRENT_SOURCE_DIR}/flexbuffer_cache.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/options_reg_world.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/options.cpp
         PROPERTIES COMPILE_DEFINITIONS NO_STALE_DATA_WARN
     )
 endif()
 
-list(REMOVE_ITEM CATACLYSM_DDA_SOURCES ${MAIN_CPP} ${MESSAGES_CPP})
+list(REMOVE_ITEM ccb_root_sim_sources ${MAIN_CPP} ${MESSAGES_CPP})
 
 file(GLOB CATACLYSM_DDA_HEADERS ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 
@@ -100,11 +101,13 @@ add_custom_command(
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
 # Layered modular engine targets (enforces compile-time dependency boundaries:
-# core <- protocol <- sim <- higher engine / frontends).
+# core <- protocol <- sim (+ domains + activities) <- scripting/session/frontends).
 file(GLOB_RECURSE CCB_CORE_HEADERS CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.h)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.hpp)
 file(GLOB_RECURSE CCB_CORE_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/*.c)
 file(GLOB_RECURSE CCB_PROTOCOL_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/protocol/*.h)
 file(GLOB_RECURSE CCB_PROTOCOL_SOURCES CONFIGURE_DEPENDS
@@ -113,26 +116,29 @@ file(GLOB_RECURSE CCB_SIM_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.h)
 file(GLOB_RECURSE CCB_SIM_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/sim/*.cpp)
+file(GLOB_RECURSE CCB_DOMAINS_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/domains/*.h)
+file(GLOB_RECURSE ccb_domains_sources CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/domains/*.cpp)
+file(GLOB_RECURSE CCB_ACTIVITIES_HEADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.h)
+file(GLOB_RECURSE ccb_activities_sources CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.cpp)
+file(GLOB_RECURSE CCB_SCRIPTING_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.cpp)
+file(GLOB_RECURSE CCB_SESSION_SOURCES CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/session/*.cpp)
+list(REMOVE_ITEM CCB_SESSION_SOURCES ${HEADLESS_MAIN_CPP})
 file(GLOB_RECURSE CCB_HIGHER_MODULAR_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/session/*.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/domains/*.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.h
-    ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.h)
-file(GLOB_RECURSE CCB_HIGHER_MODULAR_SOURCES CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/session/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/domains/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.h)
 file(GLOB_RECURSE CCB_LEGACY_FRONTEND_SOURCES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/*.cpp)
 set_source_files_properties(
     ${CCB_LEGACY_FRONTEND_SOURCES} ${MAIN_CPP}
     PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends"
 )
-list(APPEND CATACLYSM_DDA_HEADERS ${CCB_HIGHER_MODULAR_HEADERS})
-list(APPEND CATACLYSM_DDA_SOURCES ${CCB_HIGHER_MODULAR_SOURCES})
 
 set(LUA_PLATFORM_ENABLED_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_dialogue.cpp
@@ -142,14 +148,20 @@ set(LUA_PLATFORM_ENABLED_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_services.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_values.cpp)
 if (CATA_ENABLE_LUA_PLATFORM)
-    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES
+    list(REMOVE_ITEM CCB_SCRIPTING_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_disabled.cpp)
 else()
-    list(REMOVE_ITEM CATACLYSM_DDA_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
+    list(REMOVE_ITEM CCB_SCRIPTING_SOURCES ${LUA_PLATFORM_ENABLED_SOURCES})
 endif()
 
+set(CATACLYSM_DDA_SOURCES
+    ${CCB_SCRIPTING_SOURCES}
+    ${CCB_SESSION_SOURCES}
+    ${CCB_LEGACY_FRONTEND_SOURCES})
+list(APPEND CATACLYSM_DDA_HEADERS ${CCB_HIGHER_MODULAR_HEADERS})
+
 if (MSVC)
-    set(LUA_PLATFORM_MSVC_SOURCES ${CATACLYSM_DDA_SOURCES})
+    set(LUA_PLATFORM_MSVC_SOURCES ${CCB_SCRIPTING_SOURCES})
     list(FILTER LUA_PLATFORM_MSVC_SOURCES INCLUDE REGEX "/scripting/lua_platform/.*\\.cpp$")
     set_source_files_properties(
         ${LUA_PLATFORM_MSVC_SOURCES}
@@ -169,10 +181,43 @@ add_library(ccb_sim STATIC
     ${CCB_CORE_SOURCES}
     ${CCB_PROTOCOL_SOURCES}
     ${CCB_SIM_SOURCES}
+    ${ccb_domains_sources}
+    ${ccb_activities_sources}
+    ${ccb_root_sim_sources}
     ${CCB_CORE_HEADERS}
     ${CCB_PROTOCOL_HEADERS}
-    ${CCB_SIM_HEADERS})
-target_link_libraries(ccb_sim PUBLIC ccb_protocol)
+    ${CCB_SIM_HEADERS}
+    ${CCB_DOMAINS_HEADERS}
+    ${CCB_ACTIVITIES_HEADERS})
+add_dependencies(ccb_sim builtin_mod_manifest get_version)
+target_include_directories(ccb_sim PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(ccb_sim PUBLIC
+    ccb_protocol
+    flatbuffers
+    fmt
+    ghc-filesystem
+    snmalloc
+    zstd)
+configure_lua_platform(ccb_sim)
+if (TARGET ZLIB::ZLIB)
+    target_link_libraries(ccb_sim PUBLIC ZLIB::ZLIB)
+else()
+    target_link_libraries(ccb_sim PUBLIC ${ZLIB_LIBRARIES})
+endif()
+if (LOCALIZE)
+    target_include_directories(ccb_sim PUBLIC
+        ${LIBINTL_INCLUDE_DIR}
+        ${ICONV_INCLUDE_DIR})
+    target_link_libraries(ccb_sim PUBLIC
+        ${LIBINTL_LIBRARIES}
+        ${ICONV_LIBRARIES})
+endif()
+if (CMAKE_USE_PTHREADS_INIT)
+    target_compile_options(ccb_sim PUBLIC "-pthread")
+endif()
+if (CMAKE_THREAD_LIBS_INIT)
+    target_link_libraries(ccb_sim PUBLIC ${CMAKE_THREAD_LIBS_INIT})
+endif()
 if (TARGET cata_tracy)
     target_link_libraries(ccb_sim PUBLIC cata_tracy)
 endif()
@@ -580,6 +625,34 @@ if (HEADLESS)
         target_link_libraries(cataclysm-common PUBLIC ${ZLIB_LIBRARIES})
     endif()
 endif ()
+
+# Pure-SIM headless executable (links zero curses/SDL/ImGui/ImTui/legacy_frontends)
+if (NOT TILES AND NOT CURSES AND NOT HEADLESS)
+    add_executable(ccb_headless
+        ${HEADLESS_MAIN_CPP}
+        ${MESSAGES_CPP}
+        ${CCB_SCRIPTING_SOURCES}
+        ${CCB_SESSION_SOURCES})
+else()
+    add_executable(ccb_headless EXCLUDE_FROM_ALL
+        ${HEADLESS_MAIN_CPP}
+        ${MESSAGES_CPP}
+        ${CCB_SCRIPTING_SOURCES}
+        ${CCB_SESSION_SOURCES})
+endif()
+target_link_libraries(ccb_headless PRIVATE ccb_sim)
+configure_coop_runtime(ccb_headless ccb_headless)
+if (WIN32)
+    target_link_libraries(ccb_headless PRIVATE gdi32.lib winmm.lib imm32.lib ole32.lib oleaut32.lib version.lib)
+    if (BACKTRACE)
+        target_link_libraries(ccb_headless PRIVATE dbghelp.lib)
+    endif()
+elseif (APPLE)
+    target_link_libraries(ccb_headless PRIVATE "-framework CoreFoundation")
+endif()
+if (LIBBACKTRACE)
+    target_link_libraries(ccb_headless PRIVATE backtrace)
+endif()
 
 if (MINGW AND NOT RELEASE)
     # Try to Install shared libraries for dev builds

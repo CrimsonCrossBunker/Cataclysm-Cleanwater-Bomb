@@ -425,9 +425,9 @@ void load_map( ccb::sim::WorldRuntime &wr, const tripoint_abs_sm &pos_sm,
                const bool pump_events )
 {
     map &here = wr.current_map();
-    auto &session = *wr.multiplayer_session();
-    if( here.is_reality_bubble() && session.has_regions() ) {
-        const map_simulation_regions regions = session.simulation_regions( here );
+    auto *const session = wr.multiplayer_session();
+    if( here.is_reality_bubble() && session != nullptr && session->has_regions() ) {
+        const map_simulation_regions regions = session->simulation_regions( here );
         here.save( &regions );
         here.load( pos_sm, true, false, &regions );
     } else {

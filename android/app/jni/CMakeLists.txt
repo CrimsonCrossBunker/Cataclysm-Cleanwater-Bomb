@@ -44,7 +44,7 @@ list(REMOVE_DUPLICATES _sdl3_subdir_inc)
 add_subdirectory(${CATA_REPO_ROOT}/src/third-party third-party)
 
 file(GLOB CATA_SOURCES CONFIGURE_DEPENDS ${CATA_REPO_ROOT}/src/*.cpp
-     ${CATA_REPO_ROOT}/src/cata_allocator_c.c)
+     ${CATA_REPO_ROOT}/src/core/cata_allocator_c.c)
 file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
      ${CATA_REPO_ROOT}/src/core/*.cpp
      ${CATA_REPO_ROOT}/src/protocol/*.cpp
@@ -57,6 +57,7 @@ file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
 file(GLOB_RECURSE CATA_LEGACY_FRONTEND_SOURCES CONFIGURE_DEPENDS
      ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp)
 list(APPEND CATA_SOURCES ${CATA_MODULAR_SOURCES})
+list(REMOVE_ITEM CATA_SOURCES ${CATA_REPO_ROOT}/src/session/headless_main.cpp)
 set_source_files_properties(
   ${CATA_LEGACY_FRONTEND_SOURCES} ${CATA_REPO_ROOT}/src/main.cpp
   PROPERTIES INCLUDE_DIRECTORIES "${CATA_REPO_ROOT}/src/legacy_frontends")

@@ -1066,7 +1066,8 @@ ifeq ($(HEADERPOPULARITY), 1)
 else
   SOURCES := $(wildcard $(SRC_DIR)/*.cpp) $(MODULAR_CPP_SOURCES)
 endif
-C_SOURCES := $(SRC_DIR)/cata_allocator_c.c
+SOURCES := $(filter-out $(SRC_DIR)/session/headless_main.cpp,$(SOURCES))
+C_SOURCES := $(SRC_DIR)/core/cata_allocator_c.c
 LUA_C_SOURCE_NAMES := \
   lapi.c \
   lauxlib.c \
@@ -1283,6 +1284,19 @@ ifeq ($(RELEASE), 1)
   endif
 endif
 
+CCB_HEADLESS_TARGET = $(BUILD_PREFIX)ccb_headless
+CCB_HEADLESS_MAIN_OBJ = $(ODIR)/session/headless_main.o
+CCB_HEADLESS_OBJS = $(CCB_HEADLESS_MAIN_OBJ) $(filter-out $(ODIR)/main.o $(ODIR)/legacy_frontends/%.o $(ODIR)/third-party/imgui/%.o $(ODIR)/third-party/imtui/%.o,$(OBJS))
+CCB_HEADLESS_LDFLAGS = $(filter-out -lncurses% -lcurses% -ltinfo% -lpanel% -lSDL% -lfreetype% -lharfbuzz%,$(LDFLAGS))
+
+$(CCB_HEADLESS_MAIN_OBJ): $(SRC_DIR)/session/headless_main.cpp | $(PCH_P)
+	mkdir -p $(@D)
+	$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP $<
+
+$(CCB_HEADLESS_TARGET): $(CCB_HEADLESS_OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
+	+$(LD) $(W32FLAGS) -o $@ $(CCB_HEADLESS_OBJS) $(CCB_HEADLESS_LDFLAGS)
+-include $(CCB_HEADLESS_MAIN_OBJ:.o=.d)
+
 $(PCH_P): $(PCH_H)
 	-$(COMPILE.cc) $(OUTPUT_OPTION) -MMD -MP -Wno-error $<
 
@@ -1408,7 +1422,7 @@ json-check: $(CHKJSON_BIN)
 	./$(CHKJSON_BIN)
 
 clean: clean-tests clean-lang
-	rm -rf *$(TARGET_NAME) *$(TILES_TARGET_NAME)
+	rm -rf *$(TARGET_NAME) *$(TILES_TARGET_NAME) *ccb_headless
 	rm -rf *$(TILES_TARGET_NAME).exe *$(TARGET_NAME).exe *$(TARGET_NAME).a
 	rm -rf *obj *objwin *obj-lua
 	rm -rf *$(BINDIST_DIR) *cataclysmdda-*.tar.gz *cataclysmdda-*.zip

@@ -73,6 +73,7 @@ cata_test
 cata_test-tiles
 cataclysm
 *cataclysm-tiles
+ccb_headless
 cataclysm-vcpkg
 cataclysmdda-*
 chkjson*

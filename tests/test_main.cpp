@@ -32,7 +32,10 @@
 #include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
-#include "cata_allocator.h"
+#include "core/cata_allocator.h"
+#if defined(TILES) || defined(SDL_SOUND)
+    #include "sdl/sdl_allocator.h"
+#endif
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
@@ -435,6 +438,9 @@ int main( int argc, const char *argv[] )
     _set_abort_behavior( 0, _CALL_REPORTFAULT | _WRITE_ABORT_MSG );
 #endif
     cata::init_allocator();
+#if defined(TILES) || defined(SDL_SOUND)
+    cata::init_sdl_allocator();
+#endif
 #if defined(_MSC_VER)
     bool supports_color = _isatty( _fileno( stdout ) );
 #else

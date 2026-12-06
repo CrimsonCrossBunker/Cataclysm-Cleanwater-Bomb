@@ -592,7 +592,7 @@ bool talk_function::forage_return( npc &p )
     if( skill > rng_float( player_character.world(),  -.5, 8 ) ) {
         item_group_id itemlist = Item_spawn_data_farming_seeds;
         if( ccb::sim::random::chance( player_character.world(),  2 ) ) {
-            switch( season_of_year( calendar::now( p.world() ) ) ) {
+            switch( season_of_year( p.world(), calendar::now( p.world() ) ) ) {
                 case SPRING:
                     itemlist = Item_spawn_data_forage_spring;
                     break;

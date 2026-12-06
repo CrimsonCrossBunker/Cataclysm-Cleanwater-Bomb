@@ -315,7 +315,8 @@ widget::reading widget::make_reading( const std::string &name,
         }
         if( name == "moon_phase" ) {
             return []( const const_dialogue & d ) {
-                return static_cast<int>( get_moon_phase( calendar::now( widget_runtime( &d ) ) ) );
+                const ccb::sim::WorldRuntime *const wr = widget_runtime( &d );
+                return static_cast<int>( get_moon_phase( wr, calendar::now( wr ) ) );
             };
         }
         if( name == "bodypart_health" ) {

@@ -139,7 +139,7 @@ std::string total_daily_calories_string( const Character &who )
     const float extra_ex_thresh = ( ACTIVE_EXERCISE + EXTRA_EXERCISE ) / 2.0f;
 
     std::string ret = header_string;
-    const int today = day_of_season<int>( calendar::now( who.world() ) ) + 1;
+    const int today = day_of_season<int>( who.world(), calendar::now( who.world() ) ) + 1;
     int day_offset = 0;
     const PlayerSessionState *const ps = player_session_ptr( who );
     if( ps == nullptr ) {

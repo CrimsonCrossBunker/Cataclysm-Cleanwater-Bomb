@@ -329,7 +329,7 @@ int script_time_duration::compare( const script_time_duration &rhs ) const noexc
 
 std::string script_time_duration::display() const
 {
-    return ::to_string( to_native() );
+    return ::to_string( nullptr, to_native() );
 }
 
 std::string script_time_duration::to_string() const

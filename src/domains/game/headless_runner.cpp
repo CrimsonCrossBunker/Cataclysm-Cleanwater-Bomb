@@ -1,0 +1,225 @@
+#include "sim/world/world_sim_ops.h"
+
+#include <exception>
+#include <filesystem>
+#include <system_error>
+#include <vector>
+
+#include "calendar.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "character_id.h"
+#include "character_martial_arts.h"
+#include "coordinates.h"
+#include "domains/character/char_progression_social_ops.h"
+#include "domains/character/character_components.h"
+#include "domains/game/game_internal.h"
+#include "domains/game/sim_world.h"
+#include "domains/game/sim_world_bootstrap.h"
+#include "domains/game/world_ops.h"
+#include "filesystem.h"
+#include "init.h"
+#include "item.h"
+#include "map.h"
+#include "martialarts.h"
+#include "mod_manager.h"
+#include "options.h"
+#include "path_info.h"
+#include "profession.h"
+#include "rng.h"
+#include "scenario.h"
+#include "sim/session/frontend_hooks.h"
+#include "sim/world/world_runtime.h"
+#include "worldfactory.h"
+
+namespace ccb::sim
+{
+
+namespace
+{
+
+const matype_id style_none( "style_none" );
+const std::string flag_SKIP_DEFAULT_BACKGROUND( "SKIP_DEFAULT_BACKGROUND" );
+
+struct ScopedTempUserDir {
+    std::filesystem::path path;
+    bool owned = false;
+
+    ~ScopedTempUserDir() {
+        if( owned && !path.empty() ) {
+            std::error_code ec;
+            std::filesystem::remove_all( path, ec );
+        }
+    }
+};
+
+std::string resolve_user_dir( const HeadlessRunOptions &opts, ScopedTempUserDir &temp_guard )
+{
+    if( !opts.user_dir.empty() ) {
+        return opts.user_dir;
+    }
+    std::error_code ec;
+    const std::filesystem::path base = std::filesystem::temp_directory_path( ec );
+    const std::filesystem::path root = ec ? std::filesystem::path( "build/tmp" ) : base;
+    temp_guard.path = root / ( "ccb_headless_seed_" + std::to_string( opts.seed ) );
+    temp_guard.owned = true;
+    std::filesystem::remove_all( temp_guard.path, ec );
+    return temp_guard.path.string();
+}
+
+bool init_headless_paths( const HeadlessRunOptions &opts, const std::string &user_dir,
+                          std::string &error_out )
+{
+    PATH_INFO::init_base_path( "" );
+    PATH_INFO::init_user_dir( user_dir );
+    PATH_INFO::set_standard_filenames();
+    if( !opts.datadir.empty() ) {
+        PATH_INFO::set_datadir( opts.datadir );
+    }
+    if( !assure_dir_exist( user_dir ) ||
+        !assure_dir_exist( PATH_INFO::config_dir() ) ||
+        !assure_dir_exist( PATH_INFO::savedir() ) ||
+        !assure_dir_exist( PATH_INFO::templatedir() ) ) {
+        error_out = "Unable to initialize headless user directories under '" + user_dir + "'";
+        return false;
+    }
+    return true;
+}
+
+void init_headless_avatar( WorldRuntime &rt, const std::uint64_t seed )
+{
+    SimWorld &sw = ccb::internal::game_split::sim_world_ref( rt );
+    Character &u = sw.u;
+    const scenario *const generic_scen = scenario::generic();
+    sw.scen = generic_scen;
+    rt.assign_scenario( generic_scen );
+    random::seed( &rt, static_cast<unsigned int>( seed ) );
+    u.set_wielded_item( item() );
+    u.identity().prof = profession::generic();
+    u.randomize( false, true );
+    if( generic_scen != nullptr && !generic_scen->has_flag( flag_SKIP_DEFAULT_BACKGROUND ) ) {
+        domains::character::add_default_background( u );
+    }
+    u.set_body();
+    u.initialize();
+    for( const matype_id &ma : u.identity().prof->ma_known() ) {
+        if( !u.progression().martial_arts_data->has_martialart( ma ) ) {
+            u.progression().martial_arts_data->add_martialart( ma );
+        }
+    }
+    u.progression().martial_arts_data->set_style( style_none );
+    random::seed( &rt, static_cast<unsigned int>( seed ) );
+}
+
+bool prepare_headless_world( WorldRuntime &rt, const HeadlessRunOptions &opts,
+                             const std::string &world_name, std::string &error_out )
+{
+    options_manager *const opt_mgr = rt.options();
+    worldfactory *const wf = rt.worlds();
+    if( opt_mgr == nullptr || wf == nullptr ) {
+        error_out = "WorldRuntime missing options or worldfactory";
+        return false;
+    }
+    opt_mgr->init();
+    opt_mgr->load();
+    opt_mgr->get_option( "WORLD_MAP_GENERATION" ).setValue( "classic_random" );
+    DynamicDataLoader::get_instance().bind_options( opt_mgr );
+    domains::game::load_static_data( rt );
+    wf->set_active_world( nullptr );
+    wf->init();
+    WORLD *const world = wf->make_new_world( world_name, wf->get_mod_manager().get_default_mods() );
+    if( world == nullptr ) {
+        error_out = "Failed to create headless world '" + world_name + "'";
+        return false;
+    }
+    wf->set_active_world( world );
+    calendar::set_eternal_season( rt, opt_mgr->get_option( "ETERNAL_SEASON" ).value_as<bool>() );
+    calendar::set_season_length( rt, opt_mgr->get_option( "SEASON_LENGTH" ).value_as<int>() );
+    domains::game::load_core_data( rt );
+    domains::game::load_world_modfiles( rt );
+    SimWorld &sw = ccb::internal::game_split::sim_world_ref( rt );
+    sw.m = map();
+    sw.m.bind_world( &rt );
+    domains::game::reset_game_state( rt );
+    calendar::set_eternal_season( rt, opt_mgr->get_option( "ETERNAL_SEASON" ).value_as<bool>() );
+    calendar::set_season_length( rt, opt_mgr->get_option( "SEASON_LENGTH" ).value_as<int>() );
+    init_headless_avatar( rt, opts.seed );
+    return true;
+}
+
+} // namespace
+
+HeadlessRunResult execute_headless_simulation(
+    const HeadlessRunOptions &opts,
+    const std::function<void( WorldRuntime & )> &on_runtime_ready,
+    const std::function<void( WorldRuntime & )> &on_runtime_shutdown )
+{
+    HeadlessRunResult result;
+    result.world_name = "headless_seed_" + std::to_string( opts.seed );
+    ScopedTempUserDir temp_dir_guard;
+    const std::string user_dir = resolve_user_dir( opts, temp_dir_guard );
+    if( !init_headless_paths( opts, user_dir, result.error ) ) {
+        result.exit_code = 1;
+        return result;
+    }
+
+    session::set_debug_ui_screen_ready( false );
+    session::init_sim_color_tables();
+    std::unique_ptr<WorldRuntime> rt = domains::game::bootstrap_world_runtime( {
+        nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, opts.multiplayer_session, true, opts.seed, 0
+    } );
+    if( !rt ) {
+        result.exit_code = 1;
+        result.error = "Failed to bootstrap WorldRuntime";
+        return result;
+    }
+    if( on_runtime_ready ) {
+        on_runtime_ready( *rt );
+    }
+
+    on_out_of_scope cleanup_guard( [&]() {
+        if( on_runtime_shutdown ) {
+            on_runtime_shutdown( *rt );
+        }
+        DynamicDataLoader::get_instance().unload_data();
+        if( worldfactory *const wf = rt->worlds() ) {
+            wf->set_active_world( nullptr );
+            wf->delete_world( result.world_name, true );
+        }
+    } );
+
+    try {
+        if( !prepare_headless_world( *rt, opts, result.world_name, result.error ) ) {
+            result.exit_code = 1;
+            return result;
+        }
+        if( opts.verify_only ) {
+            result.calendar_turn = to_turn<int>( calendar::now( *rt ) );
+            return result;
+        }
+        if( !domains::game::start_game( *rt ) ) {
+            result.exit_code = 1;
+            result.error = "start_game failed in headless simulation";
+            return result;
+        }
+        for( int i = 0; i < opts.turns; ++i ) {
+            const bool game_over = domains::game::step_headless_turn( *rt, true );
+            result.turns_executed = i + 1;
+            if( game_over ) {
+                break;
+            }
+        }
+        result.calendar_turn = to_turn<int>( calendar::now( *rt ) );
+        const tripoint_abs_ms pos = rt->u().pos_abs();
+        result.avatar_x = pos.x();
+        result.avatar_y = pos.y();
+        result.avatar_z = pos.z();
+    } catch( const std::exception &ex ) {
+        result.exit_code = 1;
+        result.error = ex.what();
+    }
+    return result;
+}
+
+} // namespace ccb::sim

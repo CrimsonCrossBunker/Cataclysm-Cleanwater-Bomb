@@ -164,7 +164,7 @@ using ccb::internal::iexamine_split::submit_farming_choice;
  */
 static bool dead_plant( bool flower, Character &you, const tripoint_bub_ms &examp )
 {
-    if( season_of_year( calendar::now( you.world() ) ) == WINTER ) {
+    if( season_of_year( you.world(), calendar::now( you.world() ) ) == WINTER ) {
         if( flower ) {
             you.add_msg_if_player( m_info, _( "This flower is dead.  You can't get it." ) );
         } else {
@@ -297,8 +297,8 @@ void query_special_flower( Character &who, const tripoint_bub_ms &position )
     if( !marloss && dead_plant( true, who, position ) ) {
         return;
     }
-    if( marloss &&
-        season_of_year( calendar::now( who.world() != nullptr ? who.world() : here.world() ) ) == WINTER ) {
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    if( marloss && season_of_year( wr, calendar::now( wr ) ) == WINTER ) {
         who.add_msg_if_player( m_info, _( "This flower is still alive, despite the harsh conditions…" ) );
     }
     const std::string name = here.furnname( position );

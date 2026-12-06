@@ -78,6 +78,7 @@ global_variables &get_globals();
 zone_manager &get_zone_manager();
 mission_store &get_missions();
 options_manager &get_options();
+void register_legacy_options_hooks( options_manager &mgr ) noexcept;
 
 inline bool has_option( const std::string &name )
 {

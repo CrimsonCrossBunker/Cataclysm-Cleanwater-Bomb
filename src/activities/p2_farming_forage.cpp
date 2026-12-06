@@ -498,7 +498,7 @@ bool forage_activity_actor::continue_work( player_activity &act, Character &who 
         return false;
     }
     map &here = target_map( who );
-    const int current_season = static_cast<int>( season_of_year( calendar::now( who.world() ) ) );
+    const int current_season = static_cast<int>( season_of_year( who.world(), calendar::now( who.world() ) ) );
     if( who.is_mounted() ||
         !here.ter( here.get_bub( *target ) )->has_examine( iexamine::shrub_wildveggies ) ||
         ( season >= 0 && current_season != season ) ) {

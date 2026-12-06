@@ -355,7 +355,7 @@ bool basecamp::gathering_return( const mission_id &miss_id, time_duration min_ti
     } else if( miss_id.id == Camp_Gather_Materials ) {
         itemlist = Item_spawn_data_forest;
     } else if( miss_id.id == Camp_Foraging ) {
-        switch( season_of_year( calendar::now( world() ) ) ) {
+        switch( season_of_year( world(), calendar::now( world() ) ) ) {
             case SPRING:
                 itemlist = Item_spawn_data_foraging_faction_camp_spring;
                 break;

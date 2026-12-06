@@ -290,10 +290,9 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
     const bool dahlia = flower.has_examine( iexamine::flower_dahlia );
     const bool marloss = flower.has_examine( iexamine::flower_marloss );
     const bool nectar = !cactus && iexamine_helper::can_drink_nectar( who );
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
     if( !( poppy || cactus || dahlia || marloss ) ||
-        ( !marloss &&
-          season_of_year( calendar::now( who.world() != nullptr ? who.world() : here.world() ) ) == WINTER )
-        ||
+        ( !marloss && season_of_year( wr, calendar::now( wr ) ) == WINTER ) ||
         ( command.drink && !nectar ) || ( nectar && !command.drink ) ||
         ( !command.pick && !command.drink ) || ( dahlia && nectar && command.pick ) ) {
         return false;
@@ -552,7 +551,8 @@ bool execute_farming_command( Character &who, const farming_command &command )
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     const tripoint_abs_ms position = command.target.position;
-    if( cata_mp::is_client_mode( *wr->multiplayer_session() ) || who.mind().activity ||
+    if( ( wr->multiplayer_session() != nullptr &&
+          cata_mp::is_client_mode( *wr->multiplayer_session() ) ) || who.mind().activity ||
         who.get_moves() <= 0 || who.is_dead_state() ||
         !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ||

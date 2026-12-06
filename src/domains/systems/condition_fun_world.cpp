@@ -239,7 +239,8 @@ conditional_t::func f_is_season( const JsonObject &jo, std::string_view member )
 {
     str_or_var season_name = get_str_or_var( jo.get_member( member ), member, true );
     return [season_name]( const_dialogue const & d ) {
-        const season_type season = season_of_year( calendar::now( cond_world_runtime( d ) ) );
+        const ccb::sim::WorldRuntime *const wr = cond_world_runtime( d );
+        const season_type season = season_of_year( wr, calendar::now( wr ) );
         return ( season == SPRING && season_name.evaluate( d ) == "spring" ) ||
                ( season == SUMMER && season_name.evaluate( d ) == "summer" ) ||
                ( season == AUTUMN && season_name.evaluate( d ) == "autumn" ) ||
@@ -525,7 +526,8 @@ conditional_t::func f_has_stolen_item( bool /*is_npc*/ )
 conditional_t::func f_is_day()
 {
     return []( const_dialogue const & d ) {
-        return !is_night( calendar::now( cond_world_runtime( d ) ) );
+        const ccb::sim::WorldRuntime *const wr = cond_world_runtime( d );
+        return !is_night( wr, calendar::now( wr ) );
     };
 }
 

@@ -18,6 +18,7 @@
 #include "domains/game/sim_world_bootstrap.h"
 #include "domains/game/world_ops.h"
 #include "event_bus.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/uistate.h"
 #include "lua_platform_loader.h"
 #include "mp_world_session.h"
@@ -70,6 +71,9 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
     ccb::sim::WorldRuntime *const rt = world_runtime_ptr.get();
+    if( rt->options() != nullptr ) {
+        register_legacy_options_hooks( *rt->options() );
+    }
     rt->services().load_session_ui_state = &legacy_load_session_ui_state;
     rt->services().save_session_ui_state = &legacy_save_session_ui_state;
     rt->services().apply_loaded_session_ui_zoom = &legacy_apply_loaded_session_ui_zoom;

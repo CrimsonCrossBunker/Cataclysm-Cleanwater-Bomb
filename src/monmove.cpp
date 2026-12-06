@@ -591,7 +591,7 @@ void monster::anger_cub_threatened( monster_plan &mon_plan )
 bool monster::mating_angry() const
 {
     bool mating_angry = false;
-    season_type season = season_of_year( calendar::now( world() ) );
+    season_type season = season_of_year( world(), calendar::now( world() ) );
     for( const std::string &elem : type->baby_flags ) {
         if( ( season == SUMMER && elem == "SUMMER" ) ||
             ( season == WINTER && elem == "WINTER" ) ||

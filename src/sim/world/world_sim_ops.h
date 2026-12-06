@@ -5,6 +5,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,8 +22,15 @@ class item_location;
 class Character;
 struct lua_turn_task;
 
+namespace cata_mp
+{
+struct world_session;
+} // namespace cata_mp
+
 namespace ccb::sim
 {
+
+class WorldRuntime;
 
 struct MonsterVisibleDirectionSummary {
     std::size_t monster_groups = 0;
@@ -137,6 +146,31 @@ class IWorldSimOps
         virtual void copy_translocator( const protocol::world_coord &src,
                                         const protocol::world_coord &dst ) = 0;
 };
+
+struct HeadlessRunOptions {
+    std::uint64_t seed = 424242;
+    int turns = 20;
+    std::string datadir;
+    std::string user_dir;
+    bool verify_only = false;
+    std::shared_ptr<cata_mp::world_session> multiplayer_session;
+};
+
+struct HeadlessRunResult {
+    int exit_code = 0;
+    int turns_executed = 0;
+    int calendar_turn = 0;
+    int avatar_x = 0;
+    int avatar_y = 0;
+    int avatar_z = 0;
+    std::string world_name;
+    std::string error;
+};
+
+HeadlessRunResult execute_headless_simulation(
+    const HeadlessRunOptions &opts,
+    const std::function<void( WorldRuntime & )> &on_runtime_ready = {},
+    const std::function<void( WorldRuntime & )> &on_runtime_shutdown = {} );
 
 } // namespace ccb::sim
 
