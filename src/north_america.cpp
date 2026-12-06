@@ -1360,22 +1360,89 @@ std::uint32_t shore_plant_seed( point_abs_ms position )
     seed ^= seed >> 15;
     return seed;
 }
+bool all_land_3x3( point_abs_omt position )
+{
+    constexpr int bucket_size = 64;
+    constexpr int set_count = 128;
+    constexpr int way_count = 4;
+    struct land_bucket {
+        int bx = 0;
+        int by = 0;
+        unsigned long long stamp = 0;
+        bool valid = false;
+        std::array<unsigned char, bucket_size * bucket_size> dry{};
+    };
+    static std::vector<land_bucket> buckets( set_count * way_count );
+    static unsigned long long tick = 0;
+    static const land_bucket *last_bucket = nullptr;
+
+    const int bx = position.x() >= 0 ? position.x() / bucket_size :
+                   ( position.x() - bucket_size + 1 ) / bucket_size;
+    const int by = position.y() >= 0 ? position.y() / bucket_size :
+                   ( position.y() - bucket_size + 1 ) / bucket_size;
+    const int lx = position.x() - bx * bucket_size;
+    const int ly = position.y() - by * bucket_size;
+
+    if( last_bucket != nullptr && last_bucket->valid &&
+        last_bucket->bx == bx && last_bucket->by == by ) {
+        return last_bucket->dry[ly * bucket_size + lx] != 0;
+    }
+
+    const std::size_t set_idx =
+        ( static_cast<unsigned int>( bx ) * 73856093u ^
+          static_cast<unsigned int>( by ) * 19349663u ) & ( set_count - 1 );
+    const std::size_t base = set_idx * way_count;
+    land_bucket *target = &buckets[base];
+    for( int w = 0; w < way_count; ++w ) {
+        land_bucket &slot = buckets[base + w];
+        if( slot.valid && slot.bx == bx && slot.by == by ) {
+            slot.stamp = ++tick;
+            last_bucket = &slot;
+            return slot.dry[ly * bucket_size + lx] != 0;
+        }
+        if( !slot.valid || ( target->valid && slot.stamp < target->stamp ) ) {
+            target = &slot;
+        }
+    }
+
+    constexpr int grid_side = bucket_size + 2;
+    const point_abs_omt bucket_origin( bx * bucket_size, by * bucket_size );
+    const std::vector<terrain> grid = raster( bucket_origin - point::south_east, grid_side,
+                                              grid_side );
+    for( int gy = 0; gy < bucket_size; ++gy ) {
+        for( int gx = 0; gx < bucket_size; ++gx ) {
+            bool dry = true;
+            for( int dy = 0; dy < 3 && dry; ++dy ) {
+                const std::size_t row = ( gy + dy ) * grid_side + gx;
+                if( grid[row] != terrain::land || grid[row + 1] != terrain::land ||
+                    grid[row + 2] != terrain::land ) {
+                    dry = false;
+                }
+            }
+            target->dry[gy * bucket_size + gx] = dry ? 1 : 0;
+        }
+    }
+    target->bx = bx;
+    target->by = by;
+    target->stamp = ++tick;
+    target->valid = true;
+    last_bucket = target;
+    return target->dry[ly * bucket_size + lx] != 0;
+}
+
 template<typename Predicate>
 bool dry_site( point_abs_omt position, lru_cache<point_abs_omt, int> &cache, Predicate &&predicate )
 {
+    if( all_land_3x3( position ) ) {
+        return true;
+    }
     const int found = cache.get( position, -1 );
     if( found >= 0 ) {
         return found != 0;
     }
-    const auto coast = raster( position - point::south_east, 3, 3 );
-    bool dry = std::all_of( coast.begin(), coast.end(), []( terrain t ) {
-        return t == terrain::land;
-    } );
-    if( !dry ) {
-        const auto plan = shore_plan_at( position );
-        dry = predicate( *plan );
-    }
-    cache.insert( 4096, position, dry ? 1 : 0 );
+    const auto plan = shore_plan_at( position );
+    const bool dry = predicate( *plan );
+    cache.insert( 16384, position, dry ? 1 : 0 );
     return dry;
 }
 } // namespace

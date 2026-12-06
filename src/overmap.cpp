@@ -2951,38 +2951,84 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
 
 namespace
 {
-float topological_road_weight( const overmap &om, point_abs_omt origin, point_om_omt a,
-                               point_om_omt b, int z, bool protect_highway, bool city_streets,
-                               bool use_elevation )
-{
-    float weight = trig_dist( a, b );
-    double prev_z = use_elevation ? north_america::surface_elevation(
-                        project_to<coords::ms>( origin + a.raw() ) +
-                        point( SEEX, SEEY ) ) : 0.0;
-    for( const point_om_omt &p : line_to( a, b ) ) {
-        if( !om.inbounds( p ) ) {
-            continue;
-        }
-        const oter_id id = om.ter( tripoint_om_omt( p, z ) );
-        if( id->is_water() || id->is_river() ) {
-            weight += 35.0f;
-        } else if( protect_highway &&
-                   north_america::controlled_highway_at( origin + p.raw(), city_streets ) ) {
-            weight += 80.0f;
-        }
-        if( use_elevation ) {
-            const double cur_z = north_america::surface_elevation(
-                                     project_to<coords::ms>( origin + p.raw() ) +
-                                     point( SEEX, SEEY ) );
-            const double dz = std::abs( cur_z - prev_z );
-            if( dz > 0.8 ) {
-                weight += static_cast<float>( dz * dz * 6.0 );
-            }
-            prev_z = cur_z;
-        }
+struct road_cost_grid {
+    const overmap &om;
+    point_abs_omt origin;
+    int z = 0;
+    bool protect_highway = false;
+    bool city_streets = false;
+    bool use_elevation = false;
+    mutable std::vector<signed char> freeway_cache;
+    mutable std::vector<unsigned char> has_elevation;
+    mutable std::vector<double> elevation_cache;
+
+    road_cost_grid( const overmap &om_in, point_abs_omt origin_in, int z_in,
+                    bool protect_highway_in, bool city_streets_in, bool use_elevation_in )
+        : om( om_in )
+        , origin( origin_in )
+        , z( z_in )
+        , protect_highway( protect_highway_in )
+        , city_streets( city_streets_in )
+        , use_elevation( use_elevation_in )
+        , freeway_cache( protect_highway_in ? OMAPX * OMAPY : 0, -1 )
+        , has_elevation( use_elevation_in ? OMAPX * OMAPY : 0, 0 )
+        , elevation_cache( use_elevation_in ? OMAPX * OMAPY : 0, 0.0 ) {
     }
-    return weight;
-}
+
+    bool is_freeway( point_om_omt p ) const {
+        if( !protect_highway || !om.inbounds( p ) ) {
+            return false;
+        }
+        const int idx = p.y() * OMAPX + p.x();
+        if( freeway_cache[idx] < 0 ) {
+            freeway_cache[idx] = north_america::controlled_highway_at( origin + p.raw(),
+                                 city_streets ) ? 1 : 0;
+        }
+        return freeway_cache[idx] != 0;
+    }
+
+    double center_elevation( point_om_omt p ) const {
+        if( !use_elevation ) {
+            return 0.0;
+        }
+        if( !om.inbounds( p ) ) {
+            return north_america::surface_elevation(
+                       project_to<coords::ms>( origin + p.raw() ) + point( SEEX, SEEY ) );
+        }
+        const int idx = p.y() * OMAPX + p.x();
+        if( !has_elevation[idx] ) {
+            has_elevation[idx] = 1;
+            elevation_cache[idx] = north_america::surface_elevation(
+                                       project_to<coords::ms>( origin + p.raw() ) + point( SEEX, SEEY ) );
+        }
+        return elevation_cache[idx];
+    }
+
+    float weight( point_om_omt a, point_om_omt b ) const {
+        float score = trig_dist( a, b );
+        double prev_z = use_elevation ? center_elevation( a ) : 0.0;
+        for( const point_om_omt &p : line_to( a, b ) ) {
+            if( !om.inbounds( p ) ) {
+                continue;
+            }
+            const oter_id id = om.ter( tripoint_om_omt( p, z ) );
+            if( id->is_water() || id->is_river() ) {
+                score += 35.0f;
+            } else if( is_freeway( p ) ) {
+                score += 80.0f;
+            }
+            if( use_elevation ) {
+                const double cur_z = center_elevation( p );
+                const double dz = std::abs( cur_z - prev_z );
+                if( dz > 0.8 ) {
+                    score += static_cast<float>( dz * dz * 6.0 );
+                }
+                prev_z = cur_z;
+            }
+        }
+        return score;
+    }
+};
 } // namespace
 
 void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps,
@@ -3002,10 +3048,11 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
         const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
         const bool protect_highway = settings->place_roads || settings->overmap_highway.has_value();
         const bool use_elevation = north_america::elevation_active();
+        const road_cost_grid cost_grid( *this, origin, 0, protect_highway, city_streets,
+                                        use_elevation );
 
         const auto is_freeway = [&]( point_om_omt p ) {
-            return protect_highway &&
-                   north_america::controlled_highway_at( origin + p.raw(), city_streets );
+            return cost_grid.is_freeway( p );
         };
         const auto is_surface_road = [&]( point_om_omt p ) {
             if( !inbounds( p ) ) {
@@ -3015,12 +3062,22 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
             return network.has( id ) && !id->is_water() && !is_freeway( p );
         };
         const auto edge_score = [&]( point_om_omt a, point_om_omt b ) {
-            return topological_road_weight( *this, origin, a, b, 0, protect_highway, city_streets,
-                                            use_elevation );
+            return cost_grid.weight( a, b );
         };
 
         std::vector<int> comp( OMAPX * OMAPY, -1 );
         std::vector<int> comp_sizes;
+        std::vector<int> comp_parent;
+        const auto find_comp = [&]( int c ) {
+            if( c < 0 ) {
+                return -1;
+            }
+            while( comp_parent[c] != c ) {
+                comp_parent[c] = comp_parent[comp_parent[c]];
+                c = comp_parent[c];
+            }
+            return c;
+        };
         const auto rebuild_components = [&]() {
             std::fill( comp.begin(), comp.end(), -1 );
             comp_sizes.clear();
@@ -3052,9 +3109,16 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
                     comp_sizes.push_back( static_cast<int>( queue.size() ) );
                 }
             }
+            comp_parent.resize( comp_sizes.size() );
+            for( std::size_t i = 0; i < comp_parent.size(); ++i ) {
+                comp_parent[i] = static_cast<int>( i );
+            }
+        };
+        const auto comp_of = [&]( point_om_omt p ) {
+            return inbounds( p ) ? find_comp( comp[p.y() * OMAPX + p.x()] ) : -1;
         };
         const auto comp_size_of = [&]( point_om_omt p ) {
-            const int c = inbounds( p ) ? comp[p.y() * OMAPX + p.x()] : -1;
+            const int c = comp_of( p );
             return c >= 0 ? comp_sizes[c] : 0;
         };
 
@@ -3094,44 +3158,95 @@ void overmap::place_roads( const std::vector<const overmap *> &neighbor_overmaps
             } );
         }
 
+        constexpr int cell_stride = ( OMAPX + 3 ) / 4;
+        std::vector<unsigned char> sampled_cells( cell_stride * ( ( OMAPY + 3 ) / 4 ), 0 );
         const auto connect_to_nearest = [&]( point_om_omt source,
                                              const std::vector<point_om_omt> &candidates,
         int max_manhattan ) {
-            const int src_comp = inbounds( source ) ? comp[source.y() * OMAPX + source.x()] : -1;
+            const int src_comp = comp_of( source );
+            std::fill( sampled_cells.begin(), sampled_cells.end(), 0 );
             std::vector<std::pair<float, point_om_omt>> ranked;
             for( const point_om_omt &cand : candidates ) {
                 if( cand == source ) {
                     continue;
                 }
-                if( max_manhattan > 0 && manhattan_dist( source, cand ) > max_manhattan ) {
+                const int dist = manhattan_dist( source, cand );
+                if( max_manhattan > 0 && dist > max_manhattan ) {
                     continue;
                 }
-                const int dst_comp = inbounds( cand ) ? comp[cand.y() * OMAPX + cand.x()] : -1;
+                const int dst_comp = comp_of( cand );
                 if( src_comp >= 0 && dst_comp == src_comp ) {
                     continue;
                 }
+                if( dist > 24 && dst_comp >= 0 && comp_sizes[dst_comp] >= 16 ) {
+                    const int cell = ( cand.y() >> 2 ) * cell_stride + ( cand.x() >> 2 );
+                    if( sampled_cells[cell] != 0 ) {
+                        continue;
+                    }
+                    sampled_cells[cell] = 1;
+                }
                 ranked.emplace_back( edge_score( source, cand ), cand );
             }
-            const std::size_t attempts = std::min<std::size_t>( ranked.size(), 8 );
-            if( attempts == 0 ) {
+            const std::size_t max_scan = std::min<std::size_t>( ranked.size(), 48 );
+            if( max_scan == 0 ) {
                 return false;
             }
-            std::partial_sort( ranked.begin(), ranked.begin() + attempts, ranked.end(),
+            std::partial_sort( ranked.begin(), ranked.begin() + max_scan, ranked.end(),
             []( const auto & a, const auto & b ) {
                 return a.first < b.first;
             } );
-            for( std::size_t i = 0; i < attempts; ++i ) {
-                const auto path = lay_out_connection( network, source, ranked[i].second, 0, false );
+            std::vector<point_om_omt> failed_dsts;
+            std::size_t attempts = 0;
+            for( std::size_t i = 0; i < max_scan && attempts < 8; ++i ) {
+                const point_om_omt dst = ranked[i].second;
+                if( std::any_of( failed_dsts.begin(), failed_dsts.end(), [&]( const point_om_omt & prev ) {
+                    return manhattan_dist( prev, dst ) < 6;
+                } ) ) {
+                    continue;
+                }
+                ++attempts;
+                const auto path = lay_out_connection( network, source, dst, 0, false );
                 if( !path.nodes.empty() ) {
                     build_connection( network, path, 0 );
+                    int merged = -1;
                     for( const auto &node : path.nodes ) {
-                        if( is_surface_road( node.pos ) ) {
-                            connect_targets.push_back( node.pos );
+                        const point_om_omt p = node.pos;
+                        if( !is_surface_road( p ) ) {
+                            continue;
+                        }
+                        const int idx = p.y() * OMAPX + p.x();
+                        const int existing = find_comp( comp[idx] );
+                        if( existing >= 0 ) {
+                            if( merged < 0 ) {
+                                merged = existing;
+                            } else if( merged != existing ) {
+                                comp_parent[existing] = merged;
+                                comp_sizes[merged] += comp_sizes[existing];
+                                comp_sizes[existing] = 0;
+                            }
+                        } else {
+                            if( merged < 0 ) {
+                                merged = static_cast<int>( comp_sizes.size() );
+                                comp_sizes.push_back( 0 );
+                                comp_parent.push_back( merged );
+                            }
+                            comp[idx] = merged;
+                            comp_sizes[merged]++;
+                            connect_targets.push_back( p );
+                        }
+                        for( const om_direction::type dir : om_direction::all ) {
+                            const point_om_omt np = p + om_direction::displace( dir ).raw();
+                            const int ncomp = comp_of( np );
+                            if( ncomp >= 0 && ncomp != merged ) {
+                                comp_parent[ncomp] = merged;
+                                comp_sizes[merged] += comp_sizes[ncomp];
+                                comp_sizes[ncomp] = 0;
+                            }
                         }
                     }
-                    rebuild_components();
                     return true;
                 }
+                failed_dsts.push_back( dst );
             }
             return false;
         };
@@ -3551,10 +3666,21 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                                  ( settings->place_roads || settings->overmap_highway.has_value() );
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
     const point_abs_omt origin = project_to<coords::omt>( pos() );
+    if( !inbounds( source ) || !inbounds( dest ) ) {
+        return {};
+    }
+    const oter_id dest_id = ter( tripoint_om_omt( dest, z ) );
+    if( ( protect_highway && !dest_id->has_flag( oter_flags::bridge ) &&
+          north_america::controlled_highway_at( origin + dest.raw(), city_streets ) ) ||
+        !connection.pick_subtype_for( dest_id ) ||
+        ( must_be_unexplored && !connection.has( dest_id ) &&
+          is_omt_generated( tripoint_om_omt( dest, z ) ) ) ) {
+        return {};
+    }
     const bool is_road_connection = z == 0 && connection.id == local_road;
     const bool grade_roads = is_road_connection && north_america::elevation_active();
     const bool avoid_wet_shore = is_road_connection && north_america::active();
-    const auto lay_out_with_grade = [&]( double max_grade, bool enforce_grade ) {
+    const auto lay_out_with_grade = [&]( double max_grade, bool enforce_grade, bool &grade_blocked ) {
         const pf::two_node_scoring_fn<point_om_omt> estimate =
         [&]( pf::directed_node<point_om_omt> cur, std::optional<pf::directed_node<point_om_omt >> prev ) {
             const oter_id id = ter( tripoint_om_omt( cur.pos, z ) );
@@ -3625,6 +3751,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                         const double grade = north_america::road_edge_grade(
                                                  origin + prev->pos.raw(), origin + cur.pos.raw() );
                         if( enforce_grade && grade > max_grade && !existing_connection ) {
+                            grade_blocked = true;
                             return pf::node_score::rejected;
                         }
                         step_cost += static_cast<int>( std::lround( std::min( 120000.0,
@@ -3645,7 +3772,7 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                         }
                     }
                 }
-                const int h = 20 * manhattan_dist( dest, cur.pos );
+                const int h = 34 * manhattan_dist( dest, cur.pos );
                 return pf::node_score( step_cost, h );
             }
 
@@ -3663,17 +3790,25 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     };
 
     if( grade_roads ) {
-        if( pf::directed_path<point_om_omt> gentle = lay_out_with_grade( 0.12, true );
+        bool grade_blocked = false;
+        if( pf::directed_path<point_om_omt> gentle = lay_out_with_grade( 0.12, true, grade_blocked );
             !gentle.nodes.empty() ) {
             return gentle;
         }
-        if( pf::directed_path<point_om_omt> mountain = lay_out_with_grade( 0.24, true );
+        if( !grade_blocked ) {
+            return {};
+        }
+        grade_blocked = false;
+        if( pf::directed_path<point_om_omt> mountain = lay_out_with_grade( 0.24, true, grade_blocked );
             !mountain.nodes.empty() ) {
             return mountain;
         }
-        return lay_out_with_grade( 10.0, false );
+        if( !grade_blocked ) {
+            return {};
+        }
     }
-    return lay_out_with_grade( 10.0, false );
+    bool unused_blocked = false;
+    return lay_out_with_grade( 10.0, false, unused_blocked );
 }
 
 void overmap::build_connection(
@@ -3844,7 +3979,8 @@ void overmap::build_special_connection( const point_om_omt &target,
                                  connection.id == local_road &&
                                  ( settings->place_roads || settings->overmap_highway.has_value() );
     const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
-    const point_abs_omt absolute = project_to<coords::omt>( pos() ) + entrance.xy().raw();
+    const point_abs_omt origin = project_to<coords::omt>( pos() );
+    const point_abs_omt absolute = origin + entrance.xy().raw();
     if( protect_highway &&
         ( north_america::highway_service_connection_at( absolute, city_streets ) ||
           ( !ter( entrance )->has_flag( oter_flags::bridge ) &&
@@ -3852,33 +3988,48 @@ void overmap::build_special_connection( const point_om_omt &target,
         return;
     }
     if( north_america::active() && entrance.z() == 0 && connection.id == local_road &&
-        inbounds( entrance ) && !north_america::in_urban_footprint(
-            project_to<coords::omt>( pos() ) + entrance.xy().raw() ) ) {
-        const auto mapped = north_america::road_network( project_to<coords::omt>( pos() ), OMAPX, OMAPY,
-                            false );
+        inbounds( entrance ) && !north_america::in_urban_footprint( absolute ) ) {
+        const auto mapped = north_america::road_network( origin, OMAPX, OMAPY, false );
         std::vector<point_om_omt> roads;
         for( int y = 0; y < OMAPY; ++y ) {
             for( int x = 0; x < OMAPX; ++x ) {
                 const point_om_omt p( x, y );
                 const oter_id id = ter( tripoint_om_omt( p, 0 ) );
                 if( p != entrance.xy() && connection.has( id ) && id->is_linear() &&
-                    !id->has_flag( oter_flags::bridge ) && !mapped[y * OMAPX + x].mapped_wide_connections &&
-                    ( !protect_highway || !north_america::controlled_highway_at(
-                          project_to<coords::omt>( pos() ) + p.raw(), city_streets ) ) ) {
+                    !id->has_flag( oter_flags::bridge ) && !mapped[y * OMAPX + x].mapped_wide_connections ) {
                     roads.push_back( p );
                 }
             }
         }
-        std::stable_sort( roads.begin(), roads.end(), [&]( const point_om_omt & a,
-        const point_om_omt & b ) {
-            return manhattan_dist( entrance.xy(), a ) < manhattan_dist( entrance.xy(), b );
+        std::sort( roads.begin(), roads.end(), [&]( const point_om_omt & a, const point_om_omt & b ) {
+            const int da = manhattan_dist( entrance.xy(), a );
+            const int db = manhattan_dist( entrance.xy(), b );
+            if( da != db ) {
+                return da < db;
+            }
+            return a.y() != b.y() ? a.y() < b.y() : a.x() < b.x();
         } );
         // Nearby shared lanes are access points even when the city centre is on the far side of a river.
-        const std::size_t attempts = std::min<std::size_t>( roads.size(), 16 );
-        for( std::size_t i = 0; i < attempts; ++i ) {
-            const auto access = lay_out_connection( connection, roads[i], entrance.xy(), 0,
+        std::vector<point_om_omt> failed_roads;
+        std::size_t tries = 0;
+        for( const point_om_omt &cand : roads ) {
+            if( protect_highway &&
+                north_america::controlled_highway_at( origin + cand.raw(), city_streets ) ) {
+                continue;
+            }
+            if( std::any_of( failed_roads.begin(), failed_roads.end(), [&]( const point_om_omt & prev ) {
+                return manhattan_dist( prev, cand ) < 6;
+            } ) ) {
+                continue;
+            }
+            ++tries;
+            const auto access = lay_out_connection( connection, cand, entrance.xy(), 0,
                                                     must_be_unexplored );
             if( access.nodes.empty() ) {
+                failed_roads.push_back( cand );
+                if( tries >= 6 ) {
+                    break;
+                }
                 continue;
             }
             build_connection( connection, access, 0, initial_dir );
@@ -3906,16 +4057,31 @@ void overmap::build_special_connection( const point_om_omt &target,
                     }
                 }
             }
+            std::vector<point_om_omt> failed_shortcuts;
             for( const point_om_omt &candidate : roads ) {
                 const int direct = manhattan_dist( entrance.xy(), candidate );
                 const int detour = distance[candidate.y() * OMAPX + candidate.x()];
                 if( direct < 4 || direct > 16 || detour < 3 * direct ) {
                     continue;
                 }
+                if( protect_highway &&
+                    north_america::controlled_highway_at( origin + candidate.raw(), city_streets ) ) {
+                    continue;
+                }
+                if( std::any_of( failed_shortcuts.begin(), failed_shortcuts.end(),
+                [&]( const point_om_omt & prev ) {
+                return manhattan_dist( prev, candidate ) < 4;
+                } ) ) {
+                    continue;
+                }
                 const auto shortcut = lay_out_connection( connection, candidate, entrance.xy(), 0,
                                       must_be_unexplored );
                 if( !shortcut.nodes.empty() && shortcut.nodes.size() < static_cast<std::size_t>( detour / 2 ) ) {
                     build_connection( connection, shortcut, 0, initial_dir );
+                    break;
+                }
+                failed_shortcuts.push_back( candidate );
+                if( failed_shortcuts.size() >= 4 ) {
                     break;
                 }
             }
@@ -3987,6 +4153,8 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
     const bool protect_highway = atlas_road_mst &&
                                  ( settings->place_roads || settings->overmap_highway.has_value() );
     const point_abs_omt origin = project_to<coords::omt>( pos() );
+    const road_cost_grid cost_grid( *this, origin, z, protect_highway, city_streets,
+                                    use_elevation );
 
     std::vector<edge> edges;
 
@@ -3995,8 +4163,7 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
     for( size_t i = 0; i < points.size() - 1; ++i ) {
         for( size_t j = i + 1; j < points.size(); j++ ) {
             const float weight = atlas_road_mst ?
-                                 topological_road_weight( *this, origin, points[i], points[j], z,
-                                         protect_highway, city_streets, use_elevation ) :
+                                 cost_grid.weight( points[i], points[j] ) :
                                  trig_dist( points[i], points[j] );
             edges.push_back( { weight, { i, j } } );
         }
@@ -4007,6 +4174,10 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
 
     // track which subgraph each point belongs to
     std::vector<int> subgraphs( points.size(), -1 );
+    std::map<std::pair<int, int>, int> pair_failures;
+    const auto group_id = [&]( size_t idx ) {
+        return subgraphs[idx] >= 0 ? subgraphs[idx] : -static_cast<int>( idx ) - 1;
+    };
 
     for( const edge &candidate : edges ) {
         const size_t i = candidate.second.first;
@@ -4020,9 +4191,21 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
             continue;
         }
         if( atlas_road_mst ) {
+            const int ga = group_id( i );
+            const int gb = group_id( j );
+            const std::pair<int, int> pair_key = std::minmax( ga, gb );
+            if( ga != gb ) {
+                const auto fail_it = pair_failures.find( pair_key );
+                if( fail_it != pair_failures.end() && fail_it->second >= 3 ) {
+                    continue;
+                }
+            }
             const pf::directed_path<point_om_omt> path =
                 lay_out_connection( connection, points[i], points[j], z, false );
             if( path.nodes.empty() ) {
+                if( ga != gb ) {
+                    pair_failures[pair_key]++;
+                }
                 continue;
             }
             build_connection( connection, path, z );
@@ -4031,7 +4214,7 @@ void overmap::connect_closest_points( const std::vector<point_om_omt> &points, i
         }
         if( subgraphs[i] < 0 && subgraphs[j] < 0 ) {
             subgraphs[i] = i;
-            subgraphs[j] = j;
+            subgraphs[j] = atlas_road_mst ? i : j;
         } else if( subgraphs[i] < 0 ) {
             subgraphs[i] = subgraphs[j];
         } else if( subgraphs[j] < 0 ) {

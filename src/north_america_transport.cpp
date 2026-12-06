@@ -2169,25 +2169,55 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
     const auto index = [width]( point p ) {
         return p.y * width + p.x;
     };
-    const auto center = [origin]( point p ) {
-        return ( origin.raw() + p ) * road_span + point( SEEX, SEEY );
-    };
-    const auto passable = [&]( point p ) {
-        if( p.x < 1 || p.y < 1 || p.x >= width - 1 || p.y >= width - 1 ||
-            std::abs( p.x - start.x ) > radius || std::abs( p.y - start.y ) > radius ||
-            water[index( p )] != terrain::land || network[index( p )].mapped_wide_connections != 0 ) {
-            return false;
-        }
-        const point offset = center( p ) - highway.begin;
-        const double across = offset.y * axis.east - offset.x * axis.south;
-        return across * side > 0 && highway_distance( axis, offset.x, offset.y ) >= clearance;
-    };
     if( start.x < 1 || start.y < 1 || start.x >= width - 1 || start.y >= width - 1 ||
         water[index( start )] != terrain::land ) {
         return {};
     }
+    const auto center = [origin]( point p ) {
+        return ( origin.raw() + p ) * road_span + point( SEEX, SEEY );
+    };
+    const int min_x = std::max( 1, start.x - radius );
+    const int max_x = std::min( width - 2, start.x + radius );
+    const int min_y = std::max( 1, start.y - radius );
+    const int max_y = std::min( width - 2, start.y + radius );
+    const int win_w = max_x - min_x + 1;
+    const int win_h = max_y - min_y + 1;
+    const auto windex = [min_x, min_y, win_w]( point p ) {
+        return ( p.y - min_y ) * win_w + ( p.x - min_x );
+    };
+    const auto in_window = [min_x, max_x, min_y, max_y]( point p ) {
+        return p.x >= min_x && p.x <= max_x && p.y >= min_y && p.y <= max_y;
+    };
+    std::vector<unsigned char> state( win_w * win_h, 0 );
+    bool has_target = false;
+    for( int y = min_y; y <= max_y; ++y ) {
+        for( int x = min_x; x <= max_x; ++x ) {
+            const point p( x, y );
+            const int pidx = index( p );
+            const road_cell &cell = network[pidx];
+            if( water[pidx] != terrain::land || cell.mapped_wide_connections != 0 ) {
+                continue;
+            }
+            const point offset = center( p ) - highway.begin;
+            const double across = offset.y * axis.east - offset.x * axis.south;
+            if( across * side <= 0 || highway_distance( axis, offset.x, offset.y ) < clearance ) {
+                continue;
+            }
+            const bool is_target = ( cell.street_connections | cell.mapped_narrow_connections ) != 0;
+            state[( y - min_y ) * win_w + ( x - min_x )] = is_target ? 2 : 1;
+            has_target = has_target || is_target;
+        }
+    }
+    if( !has_target ) {
+        return {};
+    }
     const bool grade_roads = elevation_active();
-    const auto search_graded = [&]( double max_grade ) -> std::vector<point> {
+    constexpr int inf = std::numeric_limits<int>::max();
+    std::vector<int> best_g( win_w * win_h, inf );
+    std::vector<int> previous( win_w * win_h, -1 );
+    std::vector<unsigned char> closed( win_w * win_h, 0 );
+    const auto search_graded = [&]( double max_grade, bool enforce_grade,
+    bool &grade_blocked ) -> std::vector<point> {
         struct ramp_node {
             point pos;
             point prev_step;
@@ -2197,31 +2227,30 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
                 return g > rhs.g;
             }
         };
-        constexpr int inf = std::numeric_limits<int>::max();
-        std::vector<int> best_g( width * width, inf );
-        std::vector<int> previous( width * width, -1 );
-        std::vector<bool> closed( width * width, false );
+        std::fill( best_g.begin(), best_g.end(), inf );
+        std::fill( previous.begin(), previous.end(), -1 );
+        std::fill( closed.begin(), closed.end(), 0 );
         std::priority_queue<ramp_node> pending;
-        best_g[index( start )] = 0;
-        previous[index( start )] = index( start );
+        const int start_widx = windex( start );
+        best_g[start_widx] = 0;
+        previous[start_widx] = start_widx;
         pending.push( { start, point::zero, 0 } );
 
         while( !pending.empty() ) {
             const ramp_node cur = pending.top();
             pending.pop();
             const point p = cur.pos;
-            const int pidx = index( p );
+            const int pidx = windex( p );
             if( closed[pidx] ) {
                 continue;
             }
-            closed[pidx] = true;
-            const road_cell &cell = network[pidx];
-            if( passable( p ) && ( cell.street_connections | cell.mapped_narrow_connections ) != 0 ) {
+            closed[pidx] = 1;
+            if( state[pidx] == 2 ) {
                 std::vector<point> path;
                 for( point next = p; next != start; ) {
                     path.push_back( center( next ) );
-                    const int parent = previous[index( next )];
-                    next = point( parent % width, parent / width );
+                    const int parent = previous[windex( next )];
+                    next = point( min_x + parent % win_w, min_y + parent / win_w );
                 }
                 path.push_back( center( start ) );
                 path.push_back( terminal );
@@ -2247,9 +2276,14 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
             for( const tripoint &offset : eight_horizontal_neighbors ) {
                 const point step = offset.xy();
                 const point next = p + step;
-                if( !passable( next ) || closed[index( next )] ||
+                if( !in_window( next ) ) {
+                    continue;
+                }
+                const int nidx = windex( next );
+                if( state[nidx] == 0 || closed[nidx] ||
                     ( step.x != 0 && step.y != 0 &&
-                      ( !passable( p + point( step.x, 0 ) ) || !passable( p + point( 0, step.y ) ) ) ) ) {
+                      ( state[windex( p + point( step.x, 0 ) )] == 0 ||
+                        state[windex( p + point( 0, step.y ) )] == 0 ) ) ) {
                     continue;
                 }
                 int step_cost = step.x != 0 && step.y != 0 ? 14 : 10;
@@ -2258,12 +2292,12 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
                 }
                 if( grade_roads ) {
                     const double grade = road_edge_grade( origin + p, origin + next );
-                    if( grade > max_grade ) {
+                    if( enforce_grade && grade > max_grade ) {
+                        grade_blocked = true;
                         continue;
                     }
                     step_cost += static_cast<int>( std::lround( std::min( 40000.0, grade * grade * 12000.0 ) ) );
                 }
-                const int nidx = index( next );
                 if( cur.g <= inf - step_cost && cur.g + step_cost < best_g[nidx] ) {
                     best_g[nidx] = cur.g + step_cost;
                     previous[nidx] = pidx;
@@ -2274,14 +2308,23 @@ std::vector<point> rural_ramp_road( point terminal, const wide_route &highway,
         return {};
     };
     if( grade_roads ) {
-        if( std::vector<point> gentle = search_graded( 0.12 ); !gentle.empty() ) {
+        bool grade_blocked = false;
+        if( std::vector<point> gentle = search_graded( 0.12, true, grade_blocked ); !gentle.empty() ) {
             return gentle;
         }
-        if( std::vector<point> steeper = search_graded( 0.22 ); !steeper.empty() ) {
+        if( !grade_blocked ) {
+            return {};
+        }
+        grade_blocked = false;
+        if( std::vector<point> steeper = search_graded( 0.22, true, grade_blocked ); !steeper.empty() ) {
             return steeper;
         }
+        if( !grade_blocked ) {
+            return {};
+        }
     }
-    return search_graded( 10.0 );
+    bool unused_blocked = false;
+    return search_graded( 10.0, false, unused_blocked );
 }
 
 void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_omt bucket,
