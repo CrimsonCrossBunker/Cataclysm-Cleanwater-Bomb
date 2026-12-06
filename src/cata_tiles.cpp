@@ -3599,7 +3599,8 @@ static std::optional<texture_draw_data> make_texture_draw_data_3d( const texture
 
 bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY category,
         const tripoint_bub_ms &p, int subtile, int rota, bool force_rota,
-        sprite_layers_3d &out, const std::string &variant )
+        sprite_layers_3d &out, const std::string &variant,
+        const std::optional<color_grading_mask> &mask, const bool frozen_fallback )
 {
     out = sprite_layers_3d{};
     // the variant joins the FIRST lookup (vehicle parts: vp_frame_wood ->
@@ -3630,6 +3631,19 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
     out.bg_variant_count = static_cast<int>( ttype.bg.size() );
     out.offset = ttype.offset;
     out.resolved_id = &res->id();
+    out.frozen_fallback = frozen_fallback || ( variant == "frozen" &&
+                          res->id().find( "_var_frozen" ) == std::string::npos );
+    const auto grade = [&]( const int index ) {
+        const texture *sprite = tileset_ptr->get_tile( index );
+        if( mask && mask->active() && sprite ) {
+            sprite = tileset_ptr->get_color_graded_tile( renderer, index, *mask, sprite );
+        }
+        if( out.frozen_fallback && sprite ) {
+            sprite = tileset_ptr->get_color_graded_tile( renderer, index,
+                     frozen_color_grading_mask(), sprite );
+        }
+        return sprite;
+    };
     // draw_from_id_string_internal zeroes rota on non-rotating tiles so plain
     // floors never rotate; vertical-face 3D callers opt out to keep their
     // straight "edge" convention
@@ -3667,7 +3681,7 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
                 // multiple orientation variants: pick by rota % size, no rotation
                 out.fg_index = use_rota % static_cast<int>( fg->size() );
             }
-            out.fg = make_texture_draw_data_3d( tileset_ptr->get_tile( ( *fg )[out.fg_index] ),
+            out.fg = make_texture_draw_data_3d( grade( ( *fg )[out.fg_index] ),
                                                 &out.fg_owner );
             out.fg_found = out.fg.has_value();
         }
@@ -3677,7 +3691,7 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
         if( !bg->empty() ) {
             // a bg without manual rotations is never rotated (draw_sprite_at)
             out.bg_index = bg->size() == 1 ? 0 : use_rota % static_cast<int>( bg->size() );
-            out.bg = make_texture_draw_data_3d( tileset_ptr->get_tile( ( *bg )[out.bg_index] ),
+            out.bg = make_texture_draw_data_3d( grade( ( *bg )[out.bg_index] ),
                                                 &out.bg_owner );
             out.bg_found = out.bg.has_value();
         }
@@ -5772,6 +5786,7 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
                                     lit_level::LIT, false, height_3d );
     }
     bool result = false;
+    bool frozen_fallback = false;
     if( view.rider ) {
         int rider_height = 6;
         draw_entity_view( *view.rider, p, ll, rider_height );
@@ -5785,8 +5800,9 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
         pending_color_grading_ = view.color_grading;
         const std::optional<tile_lookup_res> resolved = find_tile_looks_like( id, TILE_CATEGORY::MONSTER,
                 view.variant );
-        pending_frozen_fallback_ = view.variant == "frozen" &&
-                                   ( !resolved || resolved->id().find( "_var_frozen" ) == std::string::npos );
+        frozen_fallback = view.variant == "frozen" &&
+                          ( !resolved || resolved->id().find( "_var_frozen" ) == std::string::npos );
+        pending_frozen_fallback_ = frozen_fallback;
         result = draw_from_id_string( id, TILE_CATEGORY::MONSTER, view.species, p, corner,
                                       view.rotation, view.overridden ? lit_level::LIT : ll, false, height_3d,
                                       0, view.variant );
@@ -5796,6 +5812,8 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
         result = view.character_result;
     }
     if( view.monster_overlays ) {
+        restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+        pending_frozen_fallback_ = frozen_fallback;
         draw_entity_view( *view.monster_overlays, p, ll, height_3d );
     }
     if( result && !view.disposition.empty() && show_creature_overlay_icons ) {

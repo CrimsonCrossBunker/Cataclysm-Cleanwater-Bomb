@@ -89,7 +89,11 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
         SetRenderDrawColor( renderer, 0, 0, 0, 0 );
         RenderClear( renderer );
         const SDL_Rect dst{ 0, 0, w, h };
+        SDL_BlendMode source_blend = SDL_BLENDMODE_BLEND;
+        SDL_GetTextureBlendMode( source->get_texture_ptr().get(), &source_blend );
+        SetTextureBlendMode( source->get_texture_ptr(), SDL_BLENDMODE_NONE );
         source->render_copy_ex( renderer, &dst, 0.0, nullptr, SDL_FLIP_NONE );
+        SetTextureBlendMode( source->get_texture_ptr(), source_blend );
         const SDL_Rect read_rect{ 0, 0, w, h };
         const bool read_ok = RenderReadPixels( renderer, &read_rect, GetSurfacePixelFormat( surf ),
                                                surf->pixels, surf->pitch );

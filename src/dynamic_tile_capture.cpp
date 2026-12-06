@@ -1,12 +1,13 @@
 #include "dynamic_tile_capture.h"
 
 #include <array>
+#include <optional>
 #include <utility>
 
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "field.h"
 #include "field_type.h"
-#include "color_grading_mask.h"
 #include "item.h"
 #include "itype.h"
 #include "map.h"
@@ -82,10 +83,13 @@ std::vector<item_layer_view> capture_item_layer_views( const map &here, const tr
         return result;
     }
     const itype_id uppermost = tile.get_uppermost_item().typeId();
+    const std::optional<color_grading_mask> uppermost_mask =
+        tile.get_uppermost_item().get_color_grading_mask();
     for( const item &entry : items ) {
+        const std::optional<color_grading_mask> mask = entry.get_color_grading_mask();
         result.push_back( { entry.typeId().str(), entry.typeId()->get_item_type_string(),
                             entry.has_itype_variant() ? entry.itype_variant().id : std::string{},
-                            entry.seed, entry.typeId() == uppermost, entry.get_color_grading_mask() } );
+                            entry.seed, entry.typeId() == uppermost && mask == uppermost_mask, mask } );
     }
     return result;
 }

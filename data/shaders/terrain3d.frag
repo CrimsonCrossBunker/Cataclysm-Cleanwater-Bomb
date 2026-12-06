@@ -23,7 +23,7 @@ layout(set = 3, binding = 0) uniform FragUBO {
     vec4 nv_params;     // x = 1 in a night vision frame (v_color.a then carries
                         // the tile light), y = night floor, z = overexpose start
     vec4 cursor_params; // xy = cursor in top-left screen UV, z = mask enabled
-    vec4 effect_params; // xy = cursor ellipse radii, z = inverse full wall height
+    vec4 effect_params; // xy = cursor ellipse radii, z = inverse wall height, w = sprite RGB blend pass
 };
 
 layout(location = 0) in vec4 v_color;
@@ -107,6 +107,7 @@ void main()
 
     bool textured = ( flags & 1 ) != 0;
     bool no_discard = ( flags & 2 ) != 0;
+    bool translucent = ( flags & 16384 ) != 0;
     // Alpha is an internal composite mask, not visible transparency. Distant
     // structural LOD and creature relations use distinct, exactly representable
     // values in the R8 offscreen target; the composite restores full opacity.
@@ -123,7 +124,7 @@ void main()
     vec4 sampled = vec4( 1.0 );
     if( textured ) {
         sampled = texture( atlas_tex, v_uv );
-        if( !no_discard && sampled.a < 0.1 ) {
+        if( !no_discard && ( translucent ? sampled.a <= 0.0 : sampled.a < 0.1 ) ) {
             discard;
         }
         // field layers: bit7 (128) renders translucent pixels as a screen-door
@@ -132,6 +133,9 @@ void main()
         if( ( flags & 128 ) != 0 && sampled.a < 0.9 && hash > sampled.a ) {
             discard;
         }
+    }
+    if( translucent && effect_params.w > 0.5 ) {
+        composite_alpha = sampled.a;
     }
     vec3 rgb = v_color.rgb * sampled.rgb;
     // remembered terrain (bit6): 2D draws the map-memory overlay unlit, colored

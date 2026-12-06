@@ -735,6 +735,7 @@ struct sprite_layers_3d {
     std::optional<texture_draw_data> bg;
     bool fg_found = false;
     bool bg_found = false;
+    bool frozen_fallback = false;
     bool multitile = false;   // the (pre-subtile) tile is multitile
     int fg_count = 0;         // picked fg list size: 1 = rotated, >1 = variants
     int fg_index = -1;
@@ -847,7 +848,9 @@ class cata_tiles
         bool resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY category,
                                        const tripoint_bub_ms &p, int subtile, int rota,
                                        bool force_rota, sprite_layers_3d &out,
-                                       const std::string &variant = "" );
+                                       const std::string &variant = "",
+                                       const std::optional<color_grading_mask> &mask = std::nullopt,
+                                       bool frozen_fallback = false );
 
         // 3D-only: the paper-doll overlay lookup 2D's draw_entity_with_overlays
         // performs through find_overlay_looks_like (gender prefix, `_var_`
