@@ -12589,7 +12589,7 @@ local CcbPlatformGameplayApi = {}
 ---@field truncated boolean
 
 ---@class CcbCreatureSnapshot
----@field color_grading_mask? CcbColorGradingMask Effective type or instance mask; changing the snapshot does not mutate the creature.
+---@field color_grading_mask? CcbColorGradingMask Detached effective type or instance mask.
 ---@field kind 'avatar'|'npc'|'monster'|'creature'
 ---@field name string
 ---@field display_name string

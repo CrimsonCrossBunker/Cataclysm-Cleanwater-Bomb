@@ -112,10 +112,6 @@ In the below example, the "ARMOR" slot is inherited from "bondage_suit" and a "T
 
 These fields can be read by any ITEM regardless of subtypes:
 
-The optional `color_grading_mask` object controls sprite RGB, grading intensity,
-and per-sprite opacity. See [Item and creature color grading](../TILESET.md#item-and-creature-color-grading)
-for its members, inheritance, equipment overlays, and Lua instance overrides.
-
 ```C++
 "type": "ITEM",                   // Defines this as some generic item; no subtypes defined
 "id": "socks",                    // Unique ID. Must be one continuous word, use underscores if necessary
@@ -134,6 +130,11 @@ for its members, inheritance, equipment overlays, and Lua instance overrides.
 "repairs_like": "scarf",          // If this item does not have recipe, what item to look for a recipe for when repairing it.
 "color": "blue",                 // Color of the item symbol.
 "symbol": "[",                   // The item symbol as it appears on the map. Must be a Unicode string exactly 1 console cell width.
+"color_grading_mask": {          // (Optional) Recolor sprite RGB, grading intensity, and opacity; see TILESET.md#item-and-creature-color-grading
+  "color": "#64A0EB",
+  "intensity": 0.35,
+  "opacity": 0.8
+},
 "looks_like": "sheet_cotton",              // hint to tilesets if this item has no tile, use the looks_like tile
 "description": "Socks. Put 'em on your feet.", // Description of the item
 "snippet_category": "snippet_category",        // Can be used instead of description, if author want to have multiple ways to describe an item. See #Snippets

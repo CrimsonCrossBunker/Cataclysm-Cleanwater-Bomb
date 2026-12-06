@@ -269,10 +269,10 @@ Symbol and color representing monster in-game. The symbol must be a UTF-8 string
 ## "color_grading_mask"
 (object, optional)
 
-Controls sprite RGB grading and per-sprite opacity, independently of the console
-`color`. See [Item and creature color grading](../TILESET.md#item-and-creature-color-grading)
-for the object members, inheritance, equipment overlays, Lua instance overrides,
-and the blue fallback when a frozen monster has no dedicated variant tile.
+Optional sprite RGB grading and opacity mask. The console `color` above remains
+unchanged. See [Item and creature color grading](../TILESET.md#item-and-creature-color-grading)
+for accepted members, `copy-from` rules, Lua overrides, and frozen-monster
+fallback grading.
 
 ## "material"
 (array of strings, optional)
