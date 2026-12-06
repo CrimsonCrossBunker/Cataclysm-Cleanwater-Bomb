@@ -112,6 +112,10 @@ In the below example, the "ARMOR" slot is inherited from "bondage_suit" and a "T
 
 These fields can be read by any ITEM regardless of subtypes:
 
+The optional `color_grading_mask` object controls sprite RGB, grading intensity,
+and per-sprite opacity. See [Item and creature color grading](../TILESET.md#item-and-creature-color-grading)
+for its members, inheritance, equipment overlays, and Lua instance overrides.
+
 ```C++
 "type": "ITEM",                   // Defines this as some generic item; no subtypes defined
 "id": "socks",                    // Unique ID. Must be one continuous word, use underscores if necessary

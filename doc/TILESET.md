@@ -946,6 +946,49 @@ decompose.py creates a sufficient directory hierarchy and file names for a tiles
 It shouldn't be necessary to run decompose.py very often.  Legacy tilesets should only need to be converted to composite tilesets one time.
 
 
+## Item and creature color grading
+
+Item and monster definitions accept an optional `color_grading_mask` object.
+It recolors the corresponding sprite in the 2D and experimental 3D renderers;
+it does not change console colors, lighting, visibility, or gameplay properties.
+Definitions without this field retain their existing appearance.
+
+```json
+"color_grading_mask": {
+  "color": "#64A0EB",
+  "intensity": 0.35,
+  "opacity": 0.8
+}
+```
+
+| Member | Default | Meaning |
+| --- | --- | --- |
+| `color` | Omitted | Opaque RGB color string or three-channel RGB array, such as `[100, 160, 235]`. Uses the vehicle-paint HSV recoloring algorithm to retain the source sprite's shading. Without a color, only opacity applies. |
+| `intensity` | `1.0` | Finite number from `0` to `1`, blending original RGB with the recolored RGB. Zero preserves the source RGB. |
+| `opacity` | `1.0` | Finite number from `0` to `1`, multiplying each source pixel's alpha independently of color and intensity. Zero makes the sprite invisible. |
+
+Unknown members and out-of-range values are errors. Put transparency in `opacity`,
+not in the color's alpha channel. This operation affects the whole corresponding
+sprite, not selected palette indices or a separate image mask. A sprite with
+multiple layers applies the same parameters to each layer; overlapping layers
+are not composited into a single image before transparency is applied.
+
+For `copy-from`, omitting the field inherits the parent's mask. An object replaces
+the complete inherited mask; `{}` is an identity mask, while `null` clears it.
+An item keeps its own appearance when drawn on the ground, worn, or wielded.
+Equipment without its own mask inherits its wearer's mask; an explicit `{}`
+prevents that inheritance. Effect, mutation, and bionic overlays otherwise use
+the creature's mask. Characters can receive instance masks through Lua.
+
+Platform v1 exposes `ccb.services.items.get_color_grading_mask(handle)` and
+`set_color_grading_mask(handle, mask)`, with matching methods under
+`ccb.services.creatures`. They return `GameResult` values containing the effective
+mask or `nil`. Setters accept the object above as a Lua table; `nil` removes the
+instance override and restores the type default, while `{}` installs an identity
+override. Snapshots include the effective `color_grading_mask` when present.
+Instance overrides survive save/load, and items with different overrides do not
+stack together. Changes to a returned table do not modify the native object.
+
 ## Frozen monster variants
 
 A weather-frozen flesh zombie requests the existing tile variant named
@@ -959,5 +1002,9 @@ A weather-frozen flesh zombie requests the existing tile variant named
 
 Use an actual sprite index from your tileset in place of `1234`. The ordinary
 variant lookup and `looks_like` fallback remain in effect: an omitted frozen
-variant uses the normal monster tile. No duplicate base sprites are required.
-Living-animal hibernation and cold torpor do not request the frozen variant.
+variant uses the normal monster tile with a blue `#64A0EB` color grading mask at
+`0.35` intensity and unchanged opacity. This fallback applies after any explicit
+mask, including on the monster's equipment overlays. A resolved dedicated
+`_var_frozen` tile keeps its own artwork without the automatic blue mask.
+No duplicate base sprites are required. Living-animal hibernation and cold torpor
+do not request the frozen variant.
