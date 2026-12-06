@@ -244,6 +244,8 @@ struct terrain_grid_gather { // NOLINT(cata-xy)
     std::vector<float> uploaded;
     std::vector<terrain_grid_bucket> buckets;
     std::vector<Uint32> cells;
+    // Atlas each gathered cell was pushed with, parallel to `cells`.
+    std::vector<SDL_Texture *> cell_atlases;
     std::vector<Uint32> cliff_indices;
     std::unordered_map<SDL_Texture *, size_t> bucket_index;
     size_t bucket_count = 0;
@@ -272,6 +274,7 @@ struct terrain_grid_gather { // NOLINT(cata-xy)
             terrain_grid_note_cell( cell );
         }
         cells.clear();
+        cell_atlases.clear();
         cliff_indices.clear();
         bucket_index.clear();
         bucket_count = 0;
@@ -4091,6 +4094,48 @@ std::vector<Uint32> &terrain_grid_bucket_for( SDL_Texture *atlas )
     return g_terrain_grid.buckets[index].indices;
 }
 
+// Registers a finished grid cell: its index quad, the cell-set hash and the
+// upload bookkeeping. `first` is true when the cell has not been gathered yet
+// this frame; the cell list and its parallel atlas list only take it once.
+void commit_grid_cell( const Uint32 cell, SDL_Texture *atlas, const bool first )
+{
+    constexpr Uint32 grid_size = static_cast<Uint32>( TERRAIN_HEIGHT_SIZE );
+    float *out = g_terrain_grid.materials.data() +
+                 static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
+    if( first ) {
+        g_terrain_grid.cells.push_back( cell );
+        g_terrain_grid.cell_atlases.push_back( atlas );
+        out[14] = 1.0f;
+    }
+    // The cell set and its bucket order decide the index buffer; the material
+    // bytes are compared against the upload mirror instead of hashed.
+    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash, cell );
+    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash,
+                          static_cast<uint32_t>( reinterpret_cast<uintptr_t>( atlas ) ) );
+    terrain_grid_note_cell( cell );
+
+    const Uint32 v00 = cell * 4;
+    const Uint32 v10 = v00 + 1;
+    const Uint32 v11 = v00 + 2;
+    const Uint32 v01 = v00 + 3;
+    std::vector<Uint32> &indices = terrain_grid_bucket_for( atlas );
+    const size_t first_index = indices.size();
+    indices.resize( first_index + 6 );
+    indices[first_index] = v00;
+    indices[first_index + 1] = v10;
+    indices[first_index + 2] = v11;
+    indices[first_index + 3] = v00;
+    indices[first_index + 4] = v11;
+    indices[first_index + 5] = v01;
+    const int x = static_cast<int>( cell % grid_size );
+    const int y = static_cast<int>( cell / grid_size );
+    g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
+    g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
+    g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, x );
+    g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, y );
+    ++g_terrain_grid.tiles;
+}
+
 // NOLINTNEXTLINE(cata-xy)
 void register_grid_ground_height( const int dx, const int dy, const graded_surface *grade,
                                   const bool transport = false, const float water_depth = 0.0f )
@@ -4112,9 +4157,7 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
     out[12] = std::isfinite( flat ) ? flat : 0.0f;
     out[13] = !std::isfinite( flat ) ? 0.0f :
               transport && grade != nullptr ? TERRAIN_DISPLAY_TRANSPORT : TERRAIN_DISPLAY_FLAT;
-    if( out[14] < 0.5f ) {
-        g_terrain_grid.cells.push_back( cell );
-    }
+    // The cell is registered by commit_grid_cell(), which knows its atlas.
     out[14] = 1.0f;
     // The shaders treat the occupancy flag as the cell's validity, so no
     // per-gather serial is stored here.
@@ -4146,6 +4189,9 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr, // NO
     const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
     const size_t material = static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
     float *out = g_terrain_grid.materials.data() + material;
+    // Occupancy is cleared for last frame's cells, so it doubles as "not
+    // gathered yet this frame".
+    const bool first_push = out[14] < 0.5f;
     out[0] = spr.u0;
     out[1] = spr.v0;
     out[2] = spr.u1;
@@ -4161,32 +4207,7 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr, // NO
     out[10] = emission[1];
     out[11] = emission[2];
     register_grid_ground_height( dx, dy, grade, transport, water_depth );
-
-    // The cell set and its bucket order decide the index buffer; the material
-    // bytes are compared against the upload mirror instead of hashed.
-    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash, cell );
-    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash,
-                          static_cast<uint32_t>( reinterpret_cast<uintptr_t>( spr.atlas ) ) );
-    terrain_grid_note_cell( cell );
-
-    const Uint32 v00 = cell * 4;
-    const Uint32 v10 = v00 + 1;
-    const Uint32 v11 = v00 + 2;
-    const Uint32 v01 = v00 + 3;
-    std::vector<Uint32> &indices = terrain_grid_bucket_for( spr.atlas );
-    const size_t first = indices.size();
-    indices.resize( first + 6 );
-    indices[first] = v00;
-    indices[first + 1] = v10;
-    indices[first + 2] = v11;
-    indices[first + 3] = v00;
-    indices[first + 4] = v11;
-    indices[first + 5] = v01;
-    g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
-    g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
-    g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, x );
-    g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, y );
-    ++g_terrain_grid.tiles;
+    commit_grid_cell( cell, spr.atlas, first_push );
     ++g_profile.height_instances;
 }
 
@@ -5278,6 +5299,55 @@ std::optional<sprite_info> gather_subtile_vehicle_skin( cata_tiles *tiles, const
     }
     return shadow_sprite;
 }
+
+// One far submap's gathered output, replayed while the view centre holds still.
+// A submap the view contains completely produces the same instances every
+// frame, so a turning camera re-emits these instead of walking its tiles again.
+struct far_block {
+    struct instance_run {
+        int mode = 0;
+        SDL_Texture *atlas = nullptr;
+        size_t offset = 0; // first float in far_block::data
+        size_t count = 0;  // number of floats
+    };
+    struct grid_cell {
+        Uint32 cell = 0;
+        SDL_Texture *atlas = nullptr;
+        float material[TERRAIN_GRID_MATERIAL_FLOATS] {};
+    };
+    std::vector<instance_run> runs;
+    std::vector<float> data;
+    std::vector<grid_cell> grid;
+    int instances = 0;
+    int water_instances = 0;
+    int height_instances = 0;
+    uint64_t tiles = 0;
+};
+
+struct far_block_key {
+    tripoint_abs_sm pos;
+    uint64_t content = 0;
+    bool operator==( const far_block_key &other ) const {
+        return pos == other.pos && content == other.content;
+    }
+};
+
+struct far_block_key_hash {
+    size_t operator()( const far_block_key &key ) const {
+        size_t h = std::hash<int> {}( key.pos.x() );
+        h = h * 1000003u + static_cast<size_t>( key.pos.y() );
+        h = h * 1000003u + static_cast<size_t>( key.pos.z() );
+        h = h * 1000003u + static_cast<size_t>( key.content );
+        return h;
+    }
+};
+
+using far_block_cache = std::unordered_map<far_block_key, far_block, far_block_key_hash>;
+
+constexpr size_t FAR_BLOCK_CACHE_MAX = 1024;
+// Bumped whenever the avatar's map memory changes, which the far memory tiles
+// are drawn from.
+uint64_t g_far_memory_epoch = 0;
 
 // The scene is gathered in one pass to preserve tile and layer ordering.
 // NOLINTNEXTLINE(readability-function-size)
@@ -8436,6 +8506,53 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             }
         };
         const bool memory_visible = you.should_show_map_memory();
+        // Replay cache for submap output. It is only consulted while the view
+        // centre and level match the previous frame: walking invalidates every
+        // block, a turning camera keeps them.
+        static far_block_cache block_cache;
+        static point_abs_ms block_center = point_abs_ms::zero;
+        static int block_center_z = 0;
+        static uint64_t block_generation = 0;
+        static point_abs_ms block_prev_center = point_abs_ms::zero;
+        static int block_prev_center_z = 0;
+        static bool block_prev_valid = false;
+        const bool blocks_enabled = block_prev_valid && block_prev_center == center_abs.xy() &&
+                                    block_prev_center_z == cz;
+        block_prev_center = center_abs.xy();
+        block_prev_center_z = cz;
+        block_prev_valid = true;
+        uint64_t generation = g_far_memory_epoch;
+        const auto mix_generation = [&generation]( const uint64_t value ) {
+            generation = ( generation ^ value ) * TERRAIN_GRID_HASH_PRIME;
+        };
+        mix_generation( g_terrain_height.serial );
+        mix_generation( terrain_height_enabled() ? 1 : 0 );
+        mix_generation( g_same_level_only ? 1 : 0 );
+        mix_generation( memory_visible ? 1 : 0 );
+        mix_generation( reinterpret_cast<uintptr_t>( sprite_cache_tileset().get() ) );
+        if( block_center != center_abs.xy() || block_center_z != cz || block_generation != generation ) {
+            block_cache.clear();
+            block_center = center_abs.xy();
+            block_center_z = cz;
+            block_generation = generation;
+        }
+        const auto replay_far_block = [&]( const far_block & block ) {
+            for( const far_block::instance_run &run : block.runs ) {
+                std::vector<float> &v = bucket_for( run.mode, run.atlas );
+                v.insert( v.end(), block.data.begin() + static_cast<std::ptrdiff_t>( run.offset ),
+                          block.data.begin() + static_cast<std::ptrdiff_t>( run.offset + run.count ) );
+            }
+            for( const far_block::grid_cell &gc : block.grid ) {
+                std::memcpy( g_terrain_grid.materials.data() +
+                             static_cast<size_t>( gc.cell ) * TERRAIN_GRID_MATERIAL_FLOATS,
+                             gc.material, sizeof( gc.material ) );
+                commit_grid_cell( gc.cell, gc.atlas, true );
+            }
+            count += block.instances;
+            g_water_instances += block.water_instances;
+            g_profile.height_instances += static_cast<uint64_t>( block.height_instances );
+            g_profile.far_tiles += block.tiles;
+        };
         constexpr int far_radius_sm = ( FAR_SUBMAP_RADIUS + SEEX - 1 ) / SEEX;
         for( int smy = -far_radius_sm; smy <= far_radius_sm; ++smy ) {
             for( int smx = -far_radius_sm; smx <= far_radius_sm; ++smx ) {
@@ -8549,6 +8666,60 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     // needs the adjacent snapshot, looked up at most once per direction.
                     std::array<const distant_terrain_snapshot *, 4> neighbor_snapshots{};
                     std::array<bool, 4> neighbor_searched{};
+                    // A submap the view contains completely gathers the same instances
+                    // every frame while the view centre holds still, so its output is
+                    // cached and replayed. The key covers what the output depends on:
+                    // this snapshot and its four neighbours' (edge tiles read them for
+                    // their connection shape), the line-of-sight and map-memory gates,
+                    // and the per-frame generation (memory, heightfield, tileset, mode).
+                    const bool cacheable = frustum_state == 2 && blocks_enabled;
+                    far_block_key key{};
+                    if( cacheable ) {
+                        for( int direction = 0; direction < 4; ++direction ) {
+                            const tripoint_abs_sm neighbor_pos =
+                                sm_pos + point_rel_sm( offsets[direction].x, offsets[direction].y );
+                            neighbor_snapshots[direction] = snapshot_for( neighbor_pos );
+                            neighbor_searched[direction] = true;
+                            if( !neighbor_snapshots[direction] ) {
+                                queue_source( neighbor_pos );
+                            }
+                        }
+                        uint64_t content = TERRAIN_GRID_HASH_BASIS;
+                        const auto mix = [&content]( const uint64_t value ) {
+                            content = ( content ^ value ) * TERRAIN_GRID_HASH_PRIME;
+                        };
+                        const auto mix_snapshot = [&mix]( const distant_terrain_snapshot * s ) {
+                            if( s ) {
+                                mix( s->geometry_stamp.first );
+                                mix( s->geometry_stamp.second );
+                            }
+                        };
+                        mix_snapshot( snapshot );
+                        mix_snapshot( ground_snapshot );
+                        for( const distant_terrain_snapshot *neighbor : neighbor_snapshots ) {
+                            mix_snapshot( neighbor );
+                        }
+                        mix( gray_visible ? 1 : 0 );
+                        mix( has_memory ? 1 : 0 );
+                        key.pos = sm_pos;
+                        key.content = content;
+                        if( const auto cached = block_cache.find( key ); cached != block_cache.end() ) {
+                            replay_far_block( cached->second );
+                            continue;
+                        }
+                    }
+                    const size_t cells_before = g_terrain_grid.cells.size();
+                    const int count_before = count;
+                    const int water_before = g_water_instances;
+                    const uint64_t height_before = g_profile.height_instances;
+                    const uint64_t tiles_before = g_profile.far_tiles;
+                    std::vector<size_t> bucket_sizes;
+                    if( cacheable ) {
+                        bucket_sizes.reserve( buckets.size() );
+                        for( const instance_bucket &bucket : buckets ) {
+                            bucket_sizes.push_back( bucket.data.size() );
+                        }
+                    }
                     // NOLINTNEXTLINE(cata-xy)
                     const auto neighbor_terrain = [&]( const int direction, const int lx,
                     const int ly ) -> ter_id {
@@ -8614,6 +8785,37 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 }
                             }
                         }
+                    }
+                    if( cacheable ) {
+                        far_block block;
+                        for( size_t i = 0; i < buckets.size(); ++i ) {
+                            const size_t before = i < bucket_sizes.size() ? bucket_sizes[i] : 0;
+                            const size_t after = buckets[i].data.size();
+                            if( after > before ) {
+                                block.runs.push_back( { buckets[i].mode, buckets[i].atlas, block.data.size(), after - before } );
+                                block.data.insert( block.data.end(),
+                                                   buckets[i].data.begin() + static_cast<std::ptrdiff_t>( before ),
+                                                   buckets[i].data.end() );
+                            }
+                        }
+                        for( size_t i = cells_before; i < g_terrain_grid.cells.size(); ++i ) {
+                            far_block::grid_cell gc;
+                            gc.cell = g_terrain_grid.cells[i];
+                            gc.atlas = g_terrain_grid.cell_atlases[i];
+                            std::memcpy( gc.material,
+                                         g_terrain_grid.materials.data() +
+                                         static_cast<size_t>( gc.cell ) * TERRAIN_GRID_MATERIAL_FLOATS,
+                                         sizeof( gc.material ) );
+                            block.grid.push_back( gc );
+                        }
+                        block.instances = count - count_before;
+                        block.water_instances = g_water_instances - water_before;
+                        block.height_instances = static_cast<int>( g_profile.height_instances - height_before );
+                        block.tiles = g_profile.far_tiles - tiles_before;
+                        if( block_cache.size() >= FAR_BLOCK_CACHE_MAX ) {
+                            block_cache.clear();
+                        }
+                        block_cache.insert_or_assign( key, std::move( block ) );
                     }
                 }
             }
@@ -9125,6 +9327,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             draw_cache_revision != last_draw_cache_revision ||
             mem_level.visibility_generation != last_visibility_generation ) {
             clear_orientation_cache();
+            ++g_far_memory_epoch;
             last_sweep_pos = upos;
             last_sweep_turn = calendar::turn;
             last_draw_cache_revision = draw_cache_revision;
