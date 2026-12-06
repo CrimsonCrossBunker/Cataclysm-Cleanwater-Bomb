@@ -130,7 +130,8 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
         return nullptr;
     }
     SetTextureBlendMode( tex_ptr, SDL_BLENDMODE_BLEND );
-    texture baked( tex_ptr, SDL_Rect{ 0, 0, w, h }, source->get_opaque_rect() );
+    texture baked( tex_ptr, SDL_Rect{ 0, 0, w, h }, source->get_opaque_rect(),
+                   source->get_alpha_profile_3d() );
     const auto inserted = tinted_tile_values.emplace( key, std::move( baked ) );
     return &inserted.first->second;
 }
