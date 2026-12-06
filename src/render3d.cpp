@@ -140,6 +140,10 @@ constexpr int MAX_DRAW_INSTANCES = NEAR_DRAW_INSTANCES + FAR_LOD_MAX_INSTANCES;
 constexpr size_t FAR_TERRAIN_CACHE_MAX_SUBMAPS = 32768;
 constexpr size_t FAR_SOURCE_WORK_PER_FRAME = 4;
 constexpr double FAR_SOURCE_TIME_BUDGET_MS = 2.0;
+// Real OMT generation for far terrain only starts once the camera has not
+// turned or zoomed for this many frames, so turning the view cannot hitch on
+// it. Loaded, saved and uniform-OMT sources are still taken while it moves.
+constexpr int FAR_SOURCE_STILL_FRAMES = 8;
 
 // One height sample per map-square corner, plus a one-square margin for normals
 // and boundary queries. Heights are display-unit offsets from the view center.
@@ -986,6 +990,12 @@ SDL_Renderer *g_probed_renderer = nullptr;
 float g_yaw = 0.78539816f;   // radians, 0 = +x (east)
 float g_pitch = -0.96f;      // radians, negative = looking down
 float g_cam_dist = 14.0f;    // orbit distance in meters
+// Frames since the orbit camera last turned or zoomed, and the values it had
+// then. Walking moves the view centre and does not reset the count.
+float g_last_yaw = 0.0f;
+float g_last_pitch = 0.0f;
+float g_last_cam_dist = 0.0f;
+int g_camera_still_frames = 0;
 bool g_mouse_captured = false;
 bool g_same_level_only = false;
 // Hash of the creature tiles the last gather drew; part of the shadow map key
@@ -8455,6 +8465,24 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     continue;
                 }
                 ++g_profile.far_columns;
+                // One conservative test for the whole column first: most columns
+                // sit entirely outside the view, and the per-level loop below only
+                // refines the ones that can be seen. The box spans every level's
+                // culling bounds, so it never rejects a column a level would keep.
+                float column_z0 = ( far_z_min - cz ) * LEVEL_HEIGHT - CULL_Z_BELOW;
+                float column_z1 = ( far_z_max - cz ) * LEVEL_HEIGHT + CULL_Z_ABOVE;
+                if( terrain_height_enabled() ) {
+                    column_z0 += std::min( 0.0f, g_terrain_height.min_z );
+                    column_z1 += std::max( 0.0f, g_terrain_height.max_z );
+                }
+                const vec3 column_min{ static_cast<float>( smd.x ) - CULL_XY_MARGIN,
+                                       static_cast<float>( smd.y ) - CULL_XY_MARGIN, column_z0 };
+                const vec3 column_max{ static_cast<float>( smd.x + SEEX ) + CULL_XY_MARGIN,
+                                       static_cast<float>( smd.y + SEEY ) + CULL_XY_MARGIN, column_z1 };
+                if( !aabb_in_frustum( frustum, column_min, column_max ) &&
+                    !( caster_frustum && aabb_in_frustum( *caster_frustum, column_min, column_max ) ) ) {
+                    continue;
+                }
                 // Frustum work precedes LOS. A fully contained submap needs no
                 // per-tile plane tests later; an intersecting one stays conservative.
                 std::array<uint8_t, OVERMAP_LAYERS> z_frustum{};
@@ -8681,6 +8709,14 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     sm = MAPBUFFER.get_submap_if_loaded( sm_pos );
                 }
                 if( !sm && !here.inbounds( om_addr ) ) {
+                    if( g_camera_still_frames < FAR_SOURCE_STILL_FRAMES ) {
+                        // Generating a real OMT takes far longer than the frame
+                        // budget. Put the request back in its queue position and
+                        // take it once the camera has settled.
+                        far_pending.insert( next, sm_pos );
+                        far_pending_set.insert( sm_pos );
+                        continue;
+                    }
                     // Generate the real OMT, snapshot every level, then persist and
                     // release the full entity-bearing submaps as one column.
                     smallmap tmp_map;
@@ -9228,6 +9264,12 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     static std::vector<decal_instance> decals;
     static std::vector<decal_instance> panels;
     size_t bucket_count = 0;
+    const bool camera_turned = g_yaw != g_last_yaw || g_pitch != g_last_pitch ||
+                               g_cam_dist != g_last_cam_dist;
+    g_camera_still_frames = camera_turned ? 0 : g_camera_still_frames + 1;
+    g_last_yaw = g_yaw;
+    g_last_pitch = g_pitch;
+    g_last_cam_dist = g_cam_dist;
     const Uint64 gather_begin = profile_ticks( profile );
     const int count = gather_instances( tiles, center, buckets, bucket_count, decals, panels,
                                         frustum, caster_frustum );
