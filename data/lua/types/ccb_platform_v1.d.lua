@@ -10186,7 +10186,7 @@ function CcbItemCategoriesApi.set_spawn_rate(id, rate) end
 function CcbItemCategoriesApi.set_spawn_rates(updates) end
 
 ---@class CcbColorGradingMask
----@field color? string|integer[] Opaque color string or dense three-channel RGB array (0..255); reads normalize to a color string.
+---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected. Reads return hex.
 ---@field intensity? number Finite 0..1 blend with the vehicle-paint recoloring result; defaults to 1.
 ---@field opacity? number Finite 0..1 multiplier of the source sprite alpha; defaults to 1.
 

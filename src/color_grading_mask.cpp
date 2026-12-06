@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 
+#include "color.h"
 #include "hsv_color.h"
 #include "json.h"
 
@@ -17,7 +18,11 @@ bool color_grading_mask::active() const
 
 std::optional<RGBColor> color_grading_mask::parse_color( const std::string &value )
 {
-    if( !value.empty() && value.front() == '#' ) {
+    if( value.empty() || value.front() == '!' ||
+        get_all_colors().name_to_id( value, report_color_error::no ) != def_c_unset ) {
+        return std::nullopt;
+    }
+    if( value.front() == '#' ) {
         if( ( value.size() != 4 && value.size() != 5 && value.size() != 7 && value.size() != 9 ) ||
         !std::all_of( value.begin() + 1, value.end(), []( const unsigned char channel ) {
         return std::isxdigit( channel );

@@ -965,13 +965,14 @@ Definitions without this field retain their existing appearance.
 
 | Member | Default | Meaning |
 | --- | --- | --- |
-| `color` | Omitted | Opaque RGB color string or three-channel RGB array, such as `[100, 160, 235]`. Uses the vehicle-paint HSV recoloring algorithm to retain the source sprite's shading. Without a color, only opacity applies. |
+| `color` | Omitted | Opaque hex or named RGB color, or a three-channel RGB array such as `[100, 160, 235]`. Uses the vehicle-paint HSV recoloring algorithm to retain the source sprite's shading. Without a color, only opacity applies. |
 | `intensity` | `1.0` | Finite number from `0` to `1`, blending original RGB with the recolored RGB. Zero preserves the source RGB. |
 | `opacity` | `1.0` | Finite number from `0` to `1`, multiplying each source pixel's alpha independently of color and intensity. Zero makes the sprite invisible. |
 
-Unknown members and out-of-range values are errors. Put transparency in `opacity`,
-not in the color's alpha channel. This operation affects the whole corresponding
-sprite, not selected palette indices or a separate image mask. A sprite with
+Unknown members and out-of-range values are errors. Random `!` color selectors
+and console color names such as `c_blue` are rejected. Put transparency in
+`opacity`, not in the color's alpha channel. This operation affects the whole
+corresponding sprite, not selected palette indices or a separate image mask. A sprite with
 multiple layers applies the same parameters to each layer; overlapping layers
 are not composited into a single image before transparency is applied.
 
