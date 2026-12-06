@@ -239,7 +239,8 @@ bool overmap_special::can_belong_to_city( const tripoint_om_omt &p, const city &
         const overmap &omap ) const
 {
     if( !requires_city() ) {
-        return true;
+        return constraints_.city_distance.min <= 0 ||
+               !omap.approx_distance_to_city( p, constraints_.city_distance.min ).has_value();
     }
     if( !cit || !constraints_.city_size.contains( cit.size ) ) {
         return false;

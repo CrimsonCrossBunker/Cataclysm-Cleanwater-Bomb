@@ -3365,7 +3365,6 @@ static std::size_t masked_diagonal_bridge_links( point_abs_omt tile, std::size_t
         return links;
     }
     const point center = tile.raw() * road_span + point( SEEX, SEEY );
-    const std::size_t external_links = links & ~cell.mapped_narrow_connections;
     std::size_t masked = links;
     for( const om_direction::type dir : om_direction::all ) {
         if( !om_lines::has_segment( narrow, dir ) ) {
@@ -3373,8 +3372,8 @@ static std::size_t masked_diagonal_bridge_links( point_abs_omt tile, std::size_t
         }
         const point_abs_omt neighbor_tile = tile + om_direction::displace( dir );
         const point nbr_center = neighbor_tile.raw() * road_span + point( SEEX, SEEY );
-        const bool opp_external = om_lines::has_segment( external_links,
-                                  om_direction::opposite( dir ) );
+        // Test the shared edge midpoint symmetrically so both OMT endpoints agree on masking.
+        const point midpoint = ( center + nbr_center ) / 2;
         for( const wide_bridge_span *span : spans ) {
             if( span->overpass || std::abs( span->east ) <= 0.05 ||
                 std::abs( span->south ) <= 0.05 ) {
@@ -3383,12 +3382,11 @@ static std::size_t masked_diagonal_bridge_links( point_abs_omt tile, std::size_t
             if( !span->contains( center, road_span ) || !span->contains( nbr_center, road_span ) ) {
                 continue;
             }
-            const bool center_on_span = span->contains( center, 2.0 );
-            if( !center_on_span && opp_external ) {
+            if( span->contains( midpoint, 4.0 ) ||
+                ( span->contains( center, 2.0 ) && span->contains( nbr_center, 2.0 ) ) ) {
+                masked &= ~om_lines::set_segment( 0, dir );
                 break;
             }
-            masked &= ~om_lines::set_segment( 0, dir );
-            break;
         }
     }
     return masked;

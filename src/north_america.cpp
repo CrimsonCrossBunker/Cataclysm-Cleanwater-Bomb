@@ -39,6 +39,7 @@
 #include "regional_settings.h"
 #include "submap.h"
 #include "type_id.h"
+#include "vehicle.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
 
@@ -1360,9 +1361,10 @@ std::uint32_t shore_plant_seed( point_abs_ms position )
     seed ^= seed >> 15;
     return seed;
 }
-bool all_land_3x3( point_abs_omt position )
+bool all_land_halo( point_abs_omt position )
 {
     constexpr int bucket_size = 64;
+    constexpr int margin = 2;
     constexpr int set_count = 128;
     constexpr int way_count = 4;
     struct land_bucket {
@@ -1405,18 +1407,22 @@ bool all_land_3x3( point_abs_omt position )
         }
     }
 
-    constexpr int grid_side = bucket_size + 2;
+    // Check a 5x5 OMT halo so smoothed river/lake corners inside shore_plan_at never slip between
+    // 24 m OMT center samples.
+    constexpr int grid_side = bucket_size + margin * 2;
     const point_abs_omt bucket_origin( bx * bucket_size, by * bucket_size );
-    const std::vector<terrain> grid = raster( bucket_origin - point::south_east, grid_side,
-                                              grid_side );
+    const std::vector<terrain> grid = raster( bucket_origin - point( margin, margin ),
+                                              grid_side, grid_side );
     for( int gy = 0; gy < bucket_size; ++gy ) {
         for( int gx = 0; gx < bucket_size; ++gx ) {
             bool dry = true;
-            for( int dy = 0; dy < 3 && dry; ++dy ) {
+            for( int dy = 0; dy <= margin * 2 && dry; ++dy ) {
                 const std::size_t row = ( gy + dy ) * grid_side + gx;
-                if( grid[row] != terrain::land || grid[row + 1] != terrain::land ||
-                    grid[row + 2] != terrain::land ) {
-                    dry = false;
+                for( int dx = 0; dx <= margin * 2; ++dx ) {
+                    if( grid[row + dx] != terrain::land ) {
+                        dry = false;
+                        break;
+                    }
                 }
             }
             target->dry[gy * bucket_size + gx] = dry ? 1 : 0;
@@ -1433,7 +1439,7 @@ bool all_land_3x3( point_abs_omt position )
 template<typename Predicate>
 bool dry_site( point_abs_omt position, lru_cache<point_abs_omt, int> &cache, Predicate &&predicate )
 {
-    if( all_land_3x3( position ) ) {
+    if( all_land_halo( position ) ) {
         return true;
     }
     const int found = cache.get( position, -1 );
@@ -1528,6 +1534,24 @@ void shape_shoreline( mapgendata &dat )
     static const ter_str_id river_deep( "t_water_moving_dp" );
     static const ter_str_id ocean_shallow( "t_swater_sh" );
     static const ter_str_id ocean_deep( "t_swater_dp" );
+    if( !bridgehead && dat.terrain_type()->is_road() &&
+        !dat.terrain_type()->has_flag( oter_flags::bridge ) ) {
+        // Road mapgen runs before shoreline smoothing and can spawn cars on tiles
+        // whose bank is reclaimed as water; clear non-watercraft wrecks before flooding.
+        for( int y = 0; y < 2 * SEEY; ++y ) {
+            for( int x = 0; x < 2 * SEEX; ++x ) {
+                if( saved[y / SEEY * 2 + x / SEEX] ||
+                    plan->squares[y * 2 * SEEX + x].kind == terrain::land ) {
+                    continue;
+                }
+                if( const optional_vpart_position vp = dat.m.veh_at( tripoint_bub_ms( x, y, 0 ) ) ) {
+                    if( !vp->vehicle().is_watercraft() ) {
+                        dat.m.destroy_vehicle( &vp->vehicle() );
+                    }
+                }
+            }
+        }
+    }
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             const tripoint_bub_ms p( x, y, 0 );

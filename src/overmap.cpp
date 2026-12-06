@@ -2552,22 +2552,9 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
         return coast[index] != north_america::terrain::land;
     };
     const auto shore_wet_at = [&]( const tripoint_om_omt & p ) {
-        if( p.x() < -1 || p.y() < -1 || p.x() > OMAPX || p.y() > OMAPY ) {
-            return !north_america::dry_road_site( origin + p.xy().raw() );
-        }
-        if( atlas_water_at( p ) ) {
+        if( p.x() >= -1 && p.y() >= -1 && p.x() <= OMAPX && p.y() <= OMAPY &&
+            atlas_water_at( p ) ) {
             return true;
-        }
-        if( p.x() >= 0 && p.x() < OMAPX && p.y() >= 0 && p.y() < OMAPY ) {
-            for( int dy = -1; dy <= 1; ++dy ) {
-                for( int dx = -1; dx <= 1; ++dx ) {
-                    const int nidx = ( p.y() + dy + 1 ) * ( OMAPX + 2 ) + p.x() + dx + 1;
-                    if( coast[nidx] != north_america::terrain::land ) {
-                        return !north_america::dry_road_site( origin + p.xy().raw() );
-                    }
-                }
-            }
-            return false;
         }
         return !north_america::dry_road_site( origin + p.xy().raw() );
     };
@@ -2713,36 +2700,45 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             }
         }
     }
-    // Clear dangling arms pointing into neighboring land tiles whose road was suppressed by shore smoothing.
-    for( int y = 0; y < OMAPY; ++y ) {
-        for( int x = 0; x < OMAPX; ++x ) {
-            const std::size_t idx = y * OMAPX + x;
-            std::size_t links = placed_links[idx];
-            if( !links ) {
-                continue;
-            }
-            const tripoint_om_omt p( x, y, 0 );
-            for( const om_direction::type dir : om_direction::all ) {
-                if( !om_lines::has_segment( links, dir ) ) {
+    // Clear dangling arms pointing into tiles that do not accept a ground-level road link.
+    for( int pass = 0; pass < 8; ++pass ) {
+        bool changed = false;
+        for( int y = 0; y < OMAPY; ++y ) {
+            for( int x = 0; x < OMAPX; ++x ) {
+                const std::size_t idx = y * OMAPX + x;
+                std::size_t links = placed_links[idx];
+                if( !links ) {
                     continue;
                 }
-                const tripoint_om_omt next = p + om_direction::displace( dir );
-                if( !inbounds( next ) ) {
-                    continue;
+                const tripoint_om_omt p( x, y, 0 );
+                for( const om_direction::type dir : om_direction::all ) {
+                    if( !om_lines::has_segment( links, dir ) ) {
+                        continue;
+                    }
+                    const tripoint_om_omt next = p + om_direction::displace( dir );
+                    if( !inbounds( next ) ) {
+                        continue;
+                    }
+                    const std::size_t nidx = next.y() * OMAPX + next.x();
+                    const std::size_t opp = om_lines::set_segment( 0, om_direction::opposite( dir ) );
+                    const oter_id next_ter = ter( next );
+                    const bool bridge_entry = next_ter->get_type_id() == oter_type_bridgehead_ground &&
+                                              om_direction::are_parallel( dir, next_ter->get_dir() );
+                    const bool target_has_road = ( placed_links[nidx] & opp ) != 0 ||
+                                                 ( placed_links[nidx] == 0 &&
+                                                   ( next_ter->is_road() || bridge_entry ||
+                                                     overmap_special_placements.count( next ) > 0 ) );
+                    if( !target_has_road ) {
+                        links &= ~om_lines::set_segment( 0, dir );
+                        blocked_stub[idx] = true;
+                        changed = true;
+                    }
                 }
-                const std::size_t nidx = next.y() * OMAPX + next.x();
-                const std::size_t opp = om_lines::set_segment( 0, om_direction::opposite( dir ) );
-                const bool target_has_road = ( placed_links[nidx] & opp ) != 0 ||
-                                             ter( next )->is_road() ||
-                                             ter( next )->has_flag( oter_flags::bridge ) ||
-                                             has_grade_separation( next ) ||
-                                             overmap_special_placements.count( next ) > 0;
-                if( !target_has_road ) {
-                    links &= ~om_lines::set_segment( 0, dir );
-                    blocked_stub[idx] = true;
-                }
+                placed_links[idx] = links;
             }
-            placed_links[idx] = links;
+        }
+        if( !changed ) {
+            break;
         }
     }
     const auto has_street_ahead = [&]( const tripoint_om_omt & q ) {
@@ -2751,7 +2747,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
         }
         const std::size_t qidx = q.y() * OMAPX + q.x();
         return placed_links[qidx] != 0 || ter( q )->is_road() ||
-               ter( q )->has_flag( oter_flags::bridge ) || has_grade_separation( q );
+               ter( q )->get_type_id() == oter_type_bridgehead_ground;
     };
     const auto shoreline_blocked = [&]( const tripoint_om_omt & p_cur, om_direction::type arm ) {
         const om_direction::type forward_dir = om_direction::opposite( arm );
@@ -2779,8 +2775,8 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
         }
         return false;
     };
-    // Prune dead-end street stubs blocked by water, unbridged rivers, smoothed shores, or highways
-    // back to the nearest intersection so roads do not jut out into riverbanks.
+    // Prune dead-end street stubs blocked by water, unbridged rivers, smoothed shores, highways,
+    // or severed bridge seams back to the nearest intersection.
     for( int pass = 0; pass < 24; ++pass ) {
         bool trimmed = false;
         for( int y = 0; y < OMAPY; ++y ) {
@@ -2802,26 +2798,36 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                         break;
                     }
                 }
-                const bool blocked = blocked_stub[idx] || shoreline_blocked( p_cur, arm );
-                if( !blocked ) {
-                    continue;
-                }
-                if( tile.mapped_connections != 0 &&
-                    !north_america::in_urban_footprint( origin + p_cur.xy().raw() ) && !blocked_stub[idx] ) {
-                    continue;
-                }
                 const tripoint_om_omt next = p_cur + om_direction::displace( arm );
                 if( !inbounds( next ) ) {
                     continue;
                 }
                 const std::size_t nidx = next.y() * OMAPX + next.x();
                 const std::size_t opp_bit = om_lines::set_segment( 0, om_direction::opposite( arm ) );
-                if( ( placed_links[nidx] & opp_bit ) == 0 ) {
+                const bool reciprocal = ( placed_links[nidx] & opp_bit ) != 0;
+                const oter_id next_ter = ter( next );
+                const bool external_link = ( placed_links[nidx] == 0 &&
+                                             ( next_ter->is_road() ||
+                                               ( next_ter->get_type_id() == oter_type_bridgehead_ground &&
+                                                 om_direction::are_parallel( arm, next_ter->get_dir() ) ) ||
+                                               overmap_special_placements.count( next ) > 0 ) );
+                const bool orphaned_island = !reciprocal && !external_link;
+                const bool wet_bank = !has_grade_separation( p_cur ) && !viaduct_underpass( p_cur ) &&
+                                      shore_wet_at( p_cur );
+                const bool blocked = orphaned_island || blocked_stub[idx] || wet_bank ||
+                                     shoreline_blocked( p_cur, arm );
+                if( !blocked ) {
+                    continue;
+                }
+                if( tile.mapped_connections != 0 && !orphaned_island &&
+                    !north_america::in_urban_footprint( origin + p_cur.xy().raw() ) && !blocked_stub[idx] ) {
                     continue;
                 }
                 placed_links[idx] = 0;
-                placed_links[nidx] &= ~opp_bit;
-                blocked_stub[nidx] = true;
+                if( reciprocal ) {
+                    placed_links[nidx] &= ~opp_bit;
+                    blocked_stub[nidx] = true;
+                }
                 trimmed = true;
             }
         }
@@ -4570,6 +4576,15 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
                                     elem.can_be_placed_on( oter_id( "ocean_shore" ) ) ||
                                     elem.can_be_placed_on( oter_id( "ocean_surface" ) ) );
     } );
+    // Keep wilderness/exurban specials (and their outer spawns) clear of North American cities,
+    // since place_specials() runs before build_atlas_neighborhoods() fills urban blocks.
+    const overmap_special_placement_constraints &constraints = special.get_constraints();
+    const bool exclude_urban = dry_footprint &&
+                               ( special.has_flag( "WILDERNESS" ) ||
+                                 ( constraints.city_distance.min >= 5 &&
+                                   constraints.city_distance.max > std::max( OMAPX, OMAPY ) ) );
+    const int urban_clearance = special.has_flag( "WILDERNESS" ) ?
+                                std::clamp( constraints.city_distance.min, 2, 6 ) : 4;
 
     return std::all_of( fixed_terrains.begin(), fixed_terrains.end(),
     [&]( const overmap_special_locations & elem ) {
@@ -4591,6 +4606,11 @@ bool overmap::can_place_special( const overmap_special &special, const tripoint_
         }
 
         const oter_id &tid = ter( rp );
+
+        if( exclude_urban && rp.z() == 0 &&
+            north_america::in_urban_footprint( base + rp.xy().raw(), urban_clearance ) ) {
+            return false;
+        }
 
         if( dry_footprint && rp.z() == 0 &&
             !north_america::dry_building_site( base + rp.xy().raw() ) ) {
