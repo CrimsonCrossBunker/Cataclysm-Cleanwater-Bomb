@@ -2059,7 +2059,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 // Clip is per-target; clear defensively for reused mask.
                                 RenderSetClipRect( renderer, nullptr );
                                 SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
-                                SetRenderDrawColor( renderer, 0, 0, 0, 0 );
+                                // Keep RGB white so the final blend applies silhouette coverage once.
+                                SetRenderDrawColor( renderer, 255, 255, 255, 0 );
                                 const SDL_Rect clear_rect = { 0, 0, batch_union.w, batch_union.h };
                                 RenderFillRect( renderer, &clear_rect );
 
