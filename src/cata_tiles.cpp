@@ -2059,7 +2059,6 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 // Clip is per-target; clear defensively for reused mask.
                                 RenderSetClipRect( renderer, nullptr );
                                 SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
-                                // Keep RGB white so the final blend applies silhouette coverage once.
                                 SetRenderDrawColor( renderer, 255, 255, 255, 0 );
                                 const SDL_Rect clear_rect = { 0, 0, batch_union.w, batch_union.h };
                                 RenderFillRect( renderer, &clear_rect );
@@ -3611,7 +3610,7 @@ static std::optional<texture_draw_data> make_texture_draw_data_3d( const texture
 bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY category,
         const tripoint_bub_ms &p, int subtile, int rota, bool force_rota,
         sprite_layers_3d &out, const std::string &variant,
-        const std::optional<color_grading_mask> &mask, const bool frozen_fallback )
+        const std::optional<color_grading_mask> &mask, bool frozen_fallback )
 {
     out = sprite_layers_3d{};
     // the variant joins the FIRST lookup (vehicle parts: vp_frame_wood ->
@@ -3644,12 +3643,13 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
     out.resolved_id = &res->id();
     out.frozen_fallback = frozen_fallback || ( variant == "frozen" &&
                           res->id().find( "_var_frozen" ) == std::string::npos );
-    const auto grade = [&]( const int index ) {
+    const bool apply_frozen = out.frozen_fallback;
+    const auto grade = [this, &mask, apply_frozen]( int index ) {
         const texture *sprite = tileset_ptr->get_tile( index );
         if( mask && mask->active() && sprite ) {
             sprite = tileset_ptr->get_color_graded_tile( renderer, index, *mask, sprite );
         }
-        if( out.frozen_fallback && sprite ) {
+        if( apply_frozen && sprite ) {
             sprite = tileset_ptr->get_color_graded_tile( renderer, index,
                      frozen_color_grading_mask(), sprite );
         }
@@ -4299,7 +4299,6 @@ bool cata_tiles::draw_sprite_at(
 
     const bool recolored = rp.tint || rp.frozen_fallback ||
                            ( rp.color_grading && rp.color_grading->active() );
-    // Prepare the sprite texture before binding its lighting shader.
     if( rp.tint ) {
         if( const texture *tinted = tileset_ptr->get_tinted_tile(
                                         renderer, sprite_index, *rp.tint, sprite_tex ) ) {
@@ -4312,9 +4311,9 @@ bool cata_tiles::draw_sprite_at(
         }
     }
 
-    const auto apply_mask = [&]( const color_grading_mask & mask, const std::string &filter = "" ) {
+    const auto apply_mask = [this, sprite_index, &sprite_tex]( const color_grading_mask &mask ) {
         if( const texture *graded = tileset_ptr->get_color_graded_tile(
-                                        renderer, sprite_index, mask, sprite_tex, filter ) ) {
+                                        renderer, sprite_index, mask, sprite_tex ) ) {
             sprite_tex = graded;
         } else if( renderer_boundary_recovery_pending() ||
                    display_buffer_scope_recovery_pending() ) {

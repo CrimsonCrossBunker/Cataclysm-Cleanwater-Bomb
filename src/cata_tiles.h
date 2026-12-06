@@ -502,7 +502,6 @@ class tileset
         const texture *get_silhouette_tile( const size_t index ) const {
             return get_if_available( index, silhouette_tile_values );
         }
-        /** Recolors and caches a source sprite before lighting is applied. */
         const texture *get_tinted_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                         const RGBColor &color, const texture *source ) const;
         const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,

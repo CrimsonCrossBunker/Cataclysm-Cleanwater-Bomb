@@ -65,7 +65,6 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
         return nullptr;
     }
 
-    // Copy the source without a sprite shader before applying pixel transforms.
     SDL_Texture_Ptr target = CreateTexture( renderer, SDL_PIXELFORMAT_RGBA8888,
                                             SDL_TEXTUREACCESS_TARGET, w, h );
     if( !target ) {
