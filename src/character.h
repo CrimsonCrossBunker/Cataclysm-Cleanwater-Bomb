@@ -2718,7 +2718,7 @@ class Character : public Creature, public visitable
          * Only required for rendering.
          */
         std::vector < std::pair < std::string, std::string>> get_overlay_ids(
-            std::vector<std::optional<color_grading_mask>> *masks = nullptr ) const;
+                    std::vector<std::optional<color_grading_mask>> *masks = nullptr ) const;
         /**
          * Returns a list of the IDs of overlays on this character if the character has override look mutations
          * sorted from "lowest" to "highest".

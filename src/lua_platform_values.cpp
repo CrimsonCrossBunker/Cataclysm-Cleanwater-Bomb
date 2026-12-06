@@ -95,7 +95,7 @@ std::optional<color_grading_mask> color_grading_mask_from_lua(
             throw std::invalid_argument( description + " color must be a color string or RGB array" );
         }
     }
-    const auto fraction = [&table, &description]( const std::string &key ) {
+    const auto fraction = [&table, &description]( const std::string & key ) {
         const sol::object component = table[key];
         if( !component.valid() || component.get_type() == sol::type::nil ) {
             return 1.0f;

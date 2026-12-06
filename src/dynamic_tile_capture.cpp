@@ -89,7 +89,7 @@ std::vector<item_layer_view> capture_item_layer_views( const map &here, const tr
         const std::optional<color_grading_mask> mask = entry.get_color_grading_mask();
         result.push_back( { entry.typeId().str(), entry.typeId()->get_item_type_string(),
                             entry.has_itype_variant() ? entry.itype_variant().id : std::string{},
-                            entry.seed, entry.typeId() == uppermost && mask == uppermost_mask, mask } );
+                            entry.seed, entry.typeId() == uppermost &&mask == uppermost_mask, mask } );
     }
     return result;
 }

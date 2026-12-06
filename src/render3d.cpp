@@ -1357,7 +1357,7 @@ bool probe( SDL_Renderer *renderer )
     color_desc.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_A;
     g_ctx.pipeline_translucent_mask = SDL_CreateGPUGraphicsPipeline( device, &pi );
     color_desc.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_R |
-                                             SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+            SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
     color_desc.blend_state.enable_blend = true;
     color_desc.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
     color_desc.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
@@ -5318,7 +5318,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             const std::optional<color_grading_mask> &overlay_mask =
                 i < overlay_masks.size() && overlay_masks[i] ? overlay_masks[i] : mask;
             if( !lookup_sprite( tiles, draw_id, TILE_CATEGORY::NONE, p, ospr,
-                               0, nullptr, "", overlay_mask, cspr.frozen_fallback ) ||
+                                0, nullptr, "", overlay_mask, cspr.frozen_fallback ) ||
                 ospr.px_h <= 0 || ospr.px_w <= 0 ) {
                 continue;
             }
@@ -5900,7 +5900,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // also skipped where the movement marker already sits: two slabs at the same
     // spot would z-fight, and the movement meaning wins there.
     if( !g_mouse_captured && g_game_cursors.empty() ) {
-        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel( g_last_mouse ) ) {
+        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel(
+                    g_last_mouse ) ) {
             if( !move_marker || *move_marker != hov->first ) {
                 std::optional<point> hov_sub;
                 const optional_vpart_position vp = here.veh_at( hov->first );
@@ -6326,7 +6327,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     }
 
     std::stable_sort( translucent.begin(), translucent.end(),
-    []( const decal_instance &a, const decal_instance &b ) {
+    []( const decal_instance & a, const decal_instance & b ) {
         return a.sort_key > b.sort_key;
     } );
     for( size_t i = 0; i < translucent.size(); ) {
@@ -6685,7 +6686,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         color_target.load_op = SDL_GPU_LOADOP_LOAD;
         depth_target.load_op = SDL_GPU_LOADOP_LOAD;
         depth_target.store_op = SDL_GPU_STOREOP_DONT_CARE;
-        SDL_GPURenderPass *transparent_pass = SDL_BeginGPURenderPass( cmd, &color_target, 1, &depth_target );
+        SDL_GPURenderPass *transparent_pass = SDL_BeginGPURenderPass( cmd, &color_target, 1,
+                                              &depth_target );
         SDL_BindGPUGraphicsPipeline( transparent_pass, g_ctx.pipeline_translucent_mask );
         const SDL_GPUBufferBinding vbs[2] = { { g_ctx.quad_vb, 0 }, inst_bind };
         SDL_BindGPUVertexBuffers( transparent_pass, 0, vbs, 2 );

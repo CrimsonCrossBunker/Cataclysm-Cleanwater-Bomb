@@ -3204,7 +3204,7 @@ bool Character::can_use( const item &it, const item &context ) const
 }
 
 std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
-    std::vector<std::optional<color_grading_mask>> *masks ) const
+            std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
     std::multimap<int, std::pair<std::string, std::string>> mutation_sorting;

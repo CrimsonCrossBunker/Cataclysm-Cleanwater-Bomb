@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "hsv_color.h"
@@ -18,7 +19,7 @@ std::optional<RGBColor> color_grading_mask::parse_color( const std::string &valu
 {
     if( !value.empty() && value.front() == '#' ) {
         if( ( value.size() != 4 && value.size() != 5 && value.size() != 7 && value.size() != 9 ) ||
-            !std::all_of( value.begin() + 1, value.end(), []( const unsigned char channel ) {
+        !std::all_of( value.begin() + 1, value.end(), []( const unsigned char channel ) {
         return std::isxdigit( channel );
         } ) ) {
             return std::nullopt;
@@ -73,7 +74,7 @@ void color_grading_mask::deserialize( const JsonObject &jo )
             color = RGBColor{ channel( 0 ), channel( 1 ), channel( 2 ), 255 };
         }
     }
-    const auto read_fraction = [&jo]( const std::string &name ) {
+    const auto read_fraction = [&jo]( const std::string & name ) {
         const double value = jo.get_float( name, 1.0 );
         if( !std::isfinite( value ) || value < 0.0 || value > 1.0 ) {
             jo.throw_error_at( name, "expected a finite number between 0 and 1" );
@@ -110,7 +111,7 @@ bool color_grading_mask::operator!=( const color_grading_mask &other ) const
 }
 
 void load_color_grading_mask( const JsonObject &jo,
-                             std::optional<color_grading_mask> &mask )
+                              std::optional<color_grading_mask> &mask )
 {
     if( !jo.has_member( "color_grading_mask" ) ) {
         return;

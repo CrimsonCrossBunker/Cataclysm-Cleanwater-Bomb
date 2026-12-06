@@ -4358,7 +4358,7 @@ bool cata_tiles::draw_sprite_at(
 
     const auto apply_mask = [&]( const color_grading_mask & mask ) {
         if( const texture *graded = tileset_ptr->get_color_graded_tile(
-                                       renderer, sprite_index, mask, sprite_tex ) ) {
+                                        renderer, sprite_index, mask, sprite_tex ) ) {
             sprite_tex = graded;
         } else if( renderer_boundary_recovery_pending() ||
                    display_buffer_scope_recovery_pending() ) {
@@ -6030,7 +6030,7 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
     for( size_t i = 0; i < view.overlays.size(); ++i ) {
         const auto &overlay = view.overlays[i];
         pending_color_grading_ = i < view.overlay_masks.size() && view.overlay_masks[i] ?
-                                view.overlay_masks[i] : view.color_grading;
+                                 view.overlay_masks[i] : view.color_grading;
         std::string id = overlay.first;
         if( find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
             int overlay_height = view.stack_overlays ? height_3d : base_height;

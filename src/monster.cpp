@@ -5158,7 +5158,7 @@ static void add_generic_overlay_id( const std::string &base_id,
 }
 
 std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids(
-    std::vector<std::optional<color_grading_mask>> *masks ) const
+            std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
 

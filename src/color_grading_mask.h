@@ -26,7 +26,7 @@ struct color_grading_mask {
 
 // An omitted member inherits; null clears the inherited mask; an object replaces it.
 void load_color_grading_mask( const JsonObject &jo,
-                             std::optional<color_grading_mask> &mask );
+                              std::optional<color_grading_mask> &mask );
 const color_grading_mask &frozen_color_grading_mask();
 
 #endif // CATA_SRC_COLOR_GRADING_MASK_H

@@ -512,7 +512,7 @@ class tileset
         const texture *get_tinted_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                         const RGBColor &color, const texture *source ) const;
         const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,
-                                             const color_grading_mask &mask, const texture *source ) const;
+                                              const color_grading_mask &mask, const texture *source ) const;
         void trim_tinted_tiles() {
             if( tinted_tile_values.size() > 4096 ) {
                 tinted_tile_values.clear();

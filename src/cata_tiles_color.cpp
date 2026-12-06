@@ -44,8 +44,8 @@ const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer,
 
     const std::optional<uint32_t> color_key = mask.color ?
             std::optional<uint32_t>( ( static_cast<uint32_t>( mask.color->r ) << 24 ) |
-                                    ( static_cast<uint32_t>( mask.color->g ) << 16 ) |
-                                    ( static_cast<uint32_t>( mask.color->b ) << 8 ) | mask.color->a ) :
+                                     ( static_cast<uint32_t>( mask.color->g ) << 16 ) |
+                                     ( static_cast<uint32_t>( mask.color->b ) << 8 ) | mask.color->a ) :
             std::nullopt;
     const tint_key key{ reinterpret_cast<uintptr_t>( source ), color_key, mask.intensity, mask.opacity };
     const auto cached = tinted_tile_values.find( key );

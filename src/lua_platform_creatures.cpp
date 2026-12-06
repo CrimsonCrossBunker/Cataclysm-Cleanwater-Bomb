@@ -290,7 +290,7 @@ sol::table snapshot_creature(
     result["name"] = creature.get_name();
     result["display_name"] = creature.disp_name();
     result["color_grading_mask"] = color_grading_mask_to_lua( lua,
-                                    creature.get_color_grading_mask() );
+                                   creature.get_color_grading_mask() );
     result["position"] = script_tripoint_coord::from_native(
                              coords::origin::abs, coords::scale::map_square,
                              position.raw() );
@@ -4415,7 +4415,7 @@ void install_creature_api(
     creatures.set_function(
         "get_color_grading_mask",
         [current_runtime_generation, current_world_generation, require_read](
-    sol::this_state lua_state, const game_handle &handle ) {
+    sol::this_state lua_state, const game_handle & handle ) {
         require_read();
         sol::state_view state( lua_state );
         const native_handle_result<Creature> resolved = handle.resolve_creature(
@@ -4429,7 +4429,7 @@ void install_creature_api(
     creatures.set_function(
         "set_color_grading_mask",
         [current_runtime_generation, current_world_generation, require_write](
-    sol::this_state lua_state, const game_handle &handle, const sol::object &mask ) {
+    sol::this_state lua_state, const game_handle & handle, const sol::object & mask ) {
         require_write();
         sol::state_view state( lua_state );
         const native_handle_result<Creature> resolved = handle.resolve_creature(
