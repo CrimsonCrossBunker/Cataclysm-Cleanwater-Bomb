@@ -351,6 +351,16 @@ identity override. See
 [sprite color grading](../../doc/TILESET.md#item-and-creature-color-grading)
 for renderer behavior, overlay inheritance, and frozen-variant fallback.
 
+The `content.Furniture` and `content.Terrain` constructors also accept an
+optional `color_grading_mask` table in their definition options. These map
+content types support `color` and `intensity` with the same validation as the
+runtime mask API; `opacity` must be omitted or `1`. The mask is applied to the
+registered native type and included in its reload fingerprint. Registration
+and override remain complete definitions: omitted or `nil` masks do not inherit
+from the replaced type, and `{}` is an explicit identity mask. This does not
+provide per-tile runtime overrides. See
+[terrain and furniture color grading](../../doc/TILESET.md#terrain-and-furniture-color-grading).
+
 `services.mutations.remove_type(character, type)` removes every mutation whose
 native `types` contains the requested string, using `unset_mutation` semantics
 (no purifier downgrade or prerequisite restoration). The explicit Character

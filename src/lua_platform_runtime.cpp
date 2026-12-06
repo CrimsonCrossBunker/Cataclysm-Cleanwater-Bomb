@@ -44,6 +44,7 @@ extern "C" {
 }
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -63,6 +64,7 @@ extern "C" {
 #include "climbing.h"
 #include "clothing_mod.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "construction.h"
 #include "construction_category.h"
 #include "construction_group.h"
@@ -88,6 +90,7 @@ extern "C" {
 #include "lua_platform_content_worldgen.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_state.h"
+#include "lua_platform_values.h"
 #include "lua_platform_world_content.h"
 #include "magic_enchantment.h"
 #include "magic_ter_furn_transform.h"
@@ -867,6 +870,7 @@ struct furniture_definition_data {
     std::string name;
     std::string description;
     std::string color;
+    std::optional<color_grading_mask> color_grading;
     std::string symbol;
     std::int64_t movecost = 0;
     std::int64_t required_str = 0;
@@ -892,6 +896,7 @@ struct terrain_definition_data {
     std::string name;
     std::string description;
     std::string color;
+    std::optional<color_grading_mask> color_grading;
     std::string symbol;
     std::int64_t movecost = 0;
     std::int64_t light_emitted = 0;
@@ -3283,6 +3288,20 @@ void hash_part( std::uint64_t &state, const detail::authored_text &text )
     }
 }
 
+void hash_part( std::uint64_t &state, const std::optional<color_grading_mask> &mask )
+{
+    hash_part( state, mask ? "color_grading_mask" : "no_color_grading_mask" );
+    if( mask ) {
+        std::ostringstream value;
+        value.precision( std::numeric_limits<float>::max_digits10 );
+        if( mask->color ) {
+            value << mask->color->to_hex();
+        }
+        value << ':' << mask->intensity;
+        hash_part( state, value.str() );
+    }
+}
+
 bool platform_filesystem_path_is_within(
     const std::filesystem::path &path,
     const std::filesystem::path &directory )
@@ -4425,6 +4444,11 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->name = options.get_or( "name", std::string() );
         definition->description = options.get_or( "description", std::string() );
         definition->color = options.get_or( "color", std::string() );
+        definition->color_grading = color_grading_mask_from_lua(
+                                        options["color_grading_mask"], "Furniture color_grading_mask" );
+        if( definition->color_grading && definition->color_grading->opacity != 1.0f ) {
+            throw std::invalid_argument( "Furniture color_grading_mask does not support transparency" );
+        }
         definition->symbol = options.get_or( "symbol", std::string() );
         definition->movecost = options.get_or<std::int64_t>( "move_cost_mod", 0 );
         definition->required_str = options.get_or<std::int64_t>( "required_str", 0 );
@@ -4457,6 +4481,11 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->name = options.get_or( "name", std::string() );
         definition->description = options.get_or( "description", std::string() );
         definition->color = options.get_or( "color", std::string() );
+        definition->color_grading = color_grading_mask_from_lua(
+                                        options["color_grading_mask"], "Terrain color_grading_mask" );
+        if( definition->color_grading && definition->color_grading->opacity != 1.0f ) {
+            throw std::invalid_argument( "Terrain color_grading_mask does not support transparency" );
+        }
         definition->symbol = options.get_or( "symbol", std::string() );
         definition->movecost = options.get_or<std::int64_t>( "move_cost", 0 );
         definition->light_emitted = options.get_or<std::int64_t>( "light_emitted", 0 );
@@ -8496,6 +8525,7 @@ bool content_transaction::apply( std::string &error )
             const furniture_definition_data &source = *entry.definition;
             furn_t native;
             native.id = id;
+            native.color_grading = source.color_grading;
             native.name_ = no_translation( source.name );
             native.description = no_translation( source.description );
             native.color_.fill( color_from_string( source.color,
@@ -8547,6 +8577,7 @@ bool content_transaction::apply( std::string &error )
             const terrain_definition_data &source = *entry.definition;
             ter_t native;
             native.id = id;
+            native.color_grading = source.color_grading;
             native.name_ = no_translation( source.name );
             native.description = no_translation( source.description );
             native.color_.fill( color_from_string( source.color,
@@ -10724,6 +10755,7 @@ std::string content_transaction::fingerprint() const
         hash_part( state, value.name );
         hash_part( state, value.description );
         hash_part( state, value.color );
+        hash_part( state, value.color_grading );
         hash_part( state, value.symbol );
         hash_part( state, std::to_string( value.movecost ) );
         hash_part( state, std::to_string( value.required_str ) );
@@ -10752,6 +10784,7 @@ std::string content_transaction::fingerprint() const
         hash_part( state, value.name );
         hash_part( state, value.description );
         hash_part( state, value.color );
+        hash_part( state, value.color_grading );
         hash_part( state, value.symbol );
         hash_part( state, std::to_string( value.movecost ) );
         hash_part( state, std::to_string( value.light_emitted ) );

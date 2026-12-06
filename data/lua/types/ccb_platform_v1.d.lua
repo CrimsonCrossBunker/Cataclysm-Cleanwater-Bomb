@@ -3037,11 +3037,16 @@ function ConstructionDefinition:pre_flag(flag_id, force_terrain) end
 ---@return ConstructionDefinition self
 function ConstructionDefinition:post_flag(flag_id) end
 
+---@class CcbMapColorGradingMask
+---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected.
+---@field intensity? number Finite 0..1 recoloring strength; defaults to 1. Terrain and furniture do not support sprite opacity changes.
+
 ---@class FurnitureDefinitionOptions
 ---@field id string Stable furniture id.
 ---@field name string Player-facing furniture name.
 ---@field description? string Furniture description.
 ---@field color string Native color name.
+---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol string Single map symbol character.
 ---@field move_cost_mod? integer Native signed-int move cost modifier; negative values make the furniture impassable.
 ---@field required_str? integer Non-negative strength required to move through.
@@ -3073,6 +3078,7 @@ function FurnitureDefinition:on_examine(handler_id) end
 ---@field name string Player-facing terrain name.
 ---@field description? string Terrain description.
 ---@field color string Native color name.
+---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol string Single map symbol character.
 ---@field move_cost? integer Non-negative move cost modifier.
 ---@field light_emitted? integer Non-negative light emitted.
