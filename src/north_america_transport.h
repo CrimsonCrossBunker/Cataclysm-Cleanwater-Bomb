@@ -75,6 +75,9 @@ std::vector<highway_ramp_outlet> highway_ramp_outlets( point_abs_omt origin, int
 
 std::vector<wide_bridge_cell> wide_bridge_footprint( point_abs_omt origin, int width, int height,
         bool mapped, bool arterials, const std::vector<unsigned char> &roads );
+std::vector<unsigned char> building_blocked_road_footprint( point_abs_omt origin, int width,
+        int height, bool mapped, bool arterials );
+bool building_blocked_road_at( point_abs_omt tile, bool mapped, bool city_streets );
 oter_id wide_highway_flank( bool north_south );
 void place_wide_highway_surface( mapgendata &dat );
 void grade_water_crossing( mapgendata &dat );

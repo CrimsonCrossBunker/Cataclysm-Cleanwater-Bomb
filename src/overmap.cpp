@@ -1520,11 +1520,21 @@ tripoint_om_omt overmap::place_outskirts_shelter()
                 !is_far_from_city( p ) ) {
                 continue;
             }
+            const bool check_road_overlap = north_america::active() &&
+                                            ( settings->place_roads || settings->overmap_highway.has_value() ||
+                                              ( settings->city_spec && settings->get_settings_city().city_size > 0 ) );
+            const bool mapped_roads = settings->place_roads || settings->overmap_highway.has_value();
+            const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+            const point_abs_omt base = coords::project_to<coords::omt>( pos() );
             const auto available = [&]( om_direction::type dir ) {
                 return std::none_of( footprint.begin(), footprint.end(),
                 [&]( const overmap_special_locations & tile ) {
-                    return overmap_special_placements.count( p + om_direction::rotate( tile.p, dir ) );
-                } ) &&can_place_special( shelter, p, dir, true );
+                    const tripoint_om_omt tp = p + om_direction::rotate( tile.p, dir );
+                    return overmap_special_placements.count( tp ) ||
+                           ( check_road_overlap && tile.p.z() == 0 &&
+                             north_america::building_blocked_road_at( base + tp.xy().raw(),
+                                     mapped_roads, city_streets ) );
+                } ) && can_place_special( shelter, p, dir, true );
             };
             om_direction::type best = om_direction::type::invalid;
             int best_score = -1;
@@ -2725,7 +2735,7 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 const bool target_has_road = ( placed_links[nidx] & opp ) != 0 ||
                                              ter( next )->is_road() ||
                                              ter( next )->has_flag( oter_flags::bridge ) ||
-                                             has_grade_separation( next ) || on_highway( next ) ||
+                                             has_grade_separation( next ) ||
                                              overmap_special_placements.count( next ) > 0;
                 if( !target_has_road ) {
                     links &= ~om_lines::set_segment( 0, dir );
@@ -3680,6 +3690,11 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     const bool is_road_connection = z == 0 && connection.id == local_road;
     const bool grade_roads = is_road_connection && north_america::elevation_active();
     const bool avoid_wet_shore = is_road_connection && north_america::active();
+    const long long chord_vx = dest.x() - source.x();
+    const long long chord_vy = dest.y() - source.y();
+    const long long chord_len = std::max<long long>( 1, static_cast<long long>( std::lround(
+                                    std::hypot( static_cast<double>( chord_vx ),
+                                            static_cast<double>( chord_vy ) ) ) ) );
     const auto lay_out_with_grade = [&]( double max_grade, bool enforce_grade, bool &grade_blocked ) {
         const pf::two_node_scoring_fn<point_om_omt> estimate =
         [&]( pf::directed_node<point_om_omt> cur, std::optional<pf::directed_node<point_om_omt >> prev ) {
@@ -3737,10 +3752,6 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
 
             if( is_road_connection ) {
                 int step_cost = existing_connection ? 6 : 18 + subtype->basic_cost * 3;
-                if( !existing_connection && prev && prev->dir != om_direction::type::invalid &&
-                    prev->dir != cur.dir ) {
-                    step_cost += 14;
-                }
                 if( grade_roads && prev ) {
                     const oter_id previous = ter( tripoint_om_omt( prev->pos, z ) );
                     const bool cur_water = id->is_river() || id->is_water();
@@ -3772,7 +3783,12 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
                         }
                     }
                 }
-                const int h = 34 * manhattan_dist( dest, cur.pos );
+                const long long px = cur.pos.x() - source.x();
+                const long long py = cur.pos.y() - source.y();
+                const long long cross = chord_vx * py - chord_vy * px;
+                const long long abs_cross = cross < 0 ? -cross : cross;
+                const int chord_offset = static_cast<int>( ( abs_cross * 6 ) / chord_len );
+                const int h = 34 * manhattan_dist( dest, cur.pos ) + chord_offset;
                 return pf::node_score( step_cost, h );
             }
 
@@ -4002,8 +4018,8 @@ void overmap::build_special_connection( const point_om_omt &target,
             }
         }
         std::sort( roads.begin(), roads.end(), [&]( const point_om_omt & a, const point_om_omt & b ) {
-            const int da = manhattan_dist( entrance.xy(), a );
-            const int db = manhattan_dist( entrance.xy(), b );
+            const int da = square_dist( entrance.xy(), a );
+            const int db = square_dist( entrance.xy(), b );
             if( da != db ) {
                 return da < db;
             }
@@ -4443,7 +4459,26 @@ om_direction::type overmap::random_special_rotation( const overmap_special &spec
     }
     // Pick first valid rotation at random.
     std::shuffle( first, last, rng_get_engine() );
+    const bool check_road_overlap = north_america::active() &&
+                                    ( settings->place_roads || settings->overmap_highway.has_value() ||
+                                      ( settings->city_spec && settings->get_settings_city().city_size > 0 ) );
+    const bool mapped_roads = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const point_abs_omt base = coords::project_to<coords::omt>( pos() );
+    const auto &fixed = special.required_locations();
+    const oter_id sample_road = oter_type_road->get_linear( 5 );
     const auto rotation = std::find_if( first, last, [&]( om_direction::type elem ) {
+        if( check_road_overlap && std::any_of( fixed.begin(), fixed.end(),
+        [&]( const overmap_special_locations & loc ) {
+            if( loc.p.z() != 0 || loc.can_be_placed_on( sample_road ) ) {
+                return false;
+            }
+            const tripoint_om_omt tile = p + om_direction::rotate( loc.p, elem );
+            return north_america::building_blocked_road_at( base + tile.xy().raw(),
+                    mapped_roads, city_streets );
+        } ) ) {
+            return false;
+        }
         return can_place_special( special, p, elem, must_be_unexplored );
     } );
 

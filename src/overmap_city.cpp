@@ -586,6 +586,12 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         return;
     }
 
+    const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const std::vector<unsigned char> blocked_roads =
+        north_america::building_blocked_road_footprint( origin, OMAPX, OMAPY,
+                mapped_highways, city_streets );
+
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );
     std::vector<atlas_lot> fronts;
     constexpr int max_infill_depth = 4;
@@ -593,7 +599,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     const int step = north_america::urban_district_size();
     const auto near_street = [&]( const tripoint_om_omt & p ) {
         return inbounds( p ) && ( road.has( ter( p ) ) || north_america::is_avenue_flank( ter( p ) ) ) &&
-               ( ( !settings->place_roads && !settings->overmap_highway.has_value() ) ||
+               ( !mapped_highways ||
                  ter( p )->has_flag( oter_flags::bridge ) ||
                  !north_america::controlled_highway_at( origin + p.xy().raw(), true ) );
     };
@@ -616,7 +622,8 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
             for( int x = std::max( start.x, 0 ); x < std::min( stop.x, OMAPX ); ++x ) {
                 const tripoint_om_omt p( x, y, 0 );
                 const oter_id existing = ter( p );
-                if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ) {
+                if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ||
+                    blocked_roads[y * OMAPX + x] != 0 ) {
                     city_tiles.insert( p.xy() );
                     continue;
                 }
@@ -711,6 +718,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
             const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
             if( !inbounds( tile, margin ) || overmap_special_placements.count( tile ) ||
                 ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
+                                       blocked_roads[tile.y() * OMAPX + tile.x()] != 0 ||
                                        owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
                 return false;
             }
@@ -1036,12 +1044,18 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
 {
     const tripoint_om_omt building_pos = p + om_direction::displace( dir );
     const om_direction::type building_dir = om_direction::opposite( dir );
-    if( north_america::active() ) {
-        const auto origin = project_to<coords::omt>( pos() );
-        if( ( settings->place_roads || settings->overmap_highway.has_value() ) &&
+    const bool atlas_active = north_america::active();
+    const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const auto origin = project_to<coords::omt>( pos() );
+    if( atlas_active ) {
+        if( mapped_highways &&
             !ter( p )->has_flag( oter_flags::bridge ) &&
-            north_america::controlled_highway_at( origin + p.xy().raw(),
-                    settings->city_spec && settings->get_settings_city().city_size > 0 ) ) {
+            north_america::controlled_highway_at( origin + p.xy().raw(), city_streets ) ) {
+            return;
+        }
+        if( north_america::building_blocked_road_at( origin + building_pos.xy().raw(),
+                mapped_highways, city_streets ) ) {
             return;
         }
         if( north_america::in_urban_footprint( origin + town.pos.raw() ) &&
@@ -1057,6 +1071,21 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
                                                 placed_unique_buildings, building_pos, retries == 10 );
         if( building_tid.is_null() ) {
             return;
+        }
+        if( atlas_active ) {
+            const auto &fixed = building_tid->required_locations();
+            const bool overlaps_road = std::any_of( fixed.begin(), fixed.end(),
+            [&]( const overmap_special_locations & elem ) {
+                if( elem.p.z() != 0 ) {
+                    return false;
+                }
+                const tripoint_om_omt tile = building_pos + om_direction::rotate( elem.p, building_dir );
+                return north_america::building_blocked_road_at( origin + tile.xy().raw(),
+                        mapped_highways, city_streets );
+            } );
+            if( overlaps_road ) {
+                continue;
+            }
         }
         if( can_place_special( *building_tid, building_pos, building_dir, false ) ) {
             std::vector<tripoint_om_omt> used_tripoints = place_special( *building_tid, building_pos,
