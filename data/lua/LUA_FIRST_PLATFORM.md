@@ -351,6 +351,12 @@ identity override. See
 [sprite color grading](../../doc/TILESET.md#item-and-creature-color-grading)
 for renderer behavior, overlay inheritance, and frozen-variant fallback.
 
+`content.Item` and `content.Monster` accept the same optional
+`color_grading_mask` table as a type default. If an item uses `copy_from`,
+omitting the mask inherits the parent mask; supplying a table replaces it
+as a whole. `{}` sets an explicit identity mask. An omitted monster mask
+leaves the registered type without a default.
+
 `content.Furniture` and `content.Terrain` also accept an optional
 `color_grading_mask` table (`color` and `intensity`, with `opacity` omitted or
 `1`) that is applied to the registered native type and included in its reload

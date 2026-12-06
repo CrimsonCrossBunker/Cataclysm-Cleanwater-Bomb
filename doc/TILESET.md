@@ -993,7 +993,25 @@ replaces the inherited mask as a whole:
 - Characters have no JSON type mask and receive masks only as runtime instance
   overrides.
 
-In Lua (Platform v1), `ccb.services.items` and `ccb.services.creatures` provide
+Lua definitions built with `ccb.content.Item` and `ccb.content.Monster` accept
+the same mask as a table. For example, inside a content registration callback:
+
+```lua
+local ccb = require("ccb")
+ccb.content.add(ccb.content.Item {
+    id = "example_blue_rock",
+    copy_from = "rock",
+    name = "blue rock",
+    color_grading_mask = { color = "#64A0EB", intensity = 0.35, opacity = 0.8 },
+})
+```
+
+An item with `copy_from` inherits the parent mask if the option is omitted or
+`nil`. A supplied table replaces the whole mask; use `{}` for an identity mask.
+Monster registration and override use complete definitions, so omission
+leaves the type without a mask.
+
+For live instances, `ccb.services.items` and `ccb.services.creatures` provide
 `get_color_grading_mask(handle)` and `set_color_grading_mask(handle, mask)`,
 returning a `GameResult` with a detached table copy of the effective mask or
 `nil` (also exposed on item and creature snapshots when present). Setters accept
