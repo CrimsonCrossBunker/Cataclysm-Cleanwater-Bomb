@@ -409,9 +409,9 @@ struct far_sidecar_reader {
 
 uint64_t far_sidecar_hash( const std::vector<uint8_t> &payload )
 {
-    uint64_t hash = 1469598103934665603ull;
+    uint64_t hash = 1469598103934665603ULL;
     for( const uint8_t byte : payload ) {
-        hash = ( hash ^ byte ) * 1099511628211ull;
+        hash = ( hash ^ byte ) * 1099511628211ULL;
     }
     return hash;
 }
@@ -423,7 +423,8 @@ tripoint_abs_sm far_sidecar_submap( const tripoint_abs_omt &om_addr, const int z
            point_rel_sm( slot % 2, slot / 2 );
 }
 
-void far_sidecar_encode_submap( std::vector<uint8_t> &out, const distant_terrain_snapshot &snapshot )
+void far_sidecar_encode_submap( std::vector<uint8_t> &out,
+                                const distant_terrain_snapshot &snapshot )
 {
     if( snapshot.terrain.empty() ) {
         if( snapshot.uniform_terrain ) {
@@ -557,8 +558,8 @@ std::filesystem::path far_sidecar_path( const tripoint_abs_omt &om_addr )
         // One file per column, so it lives with the column's ground level data
         // whichever level asked for it.
         const cata_path dirname = MAPBUFFER.find_dirname( tripoint_abs_omt( om_addr.xy(), 0 ) );
-        return dirname.get_unrelative_path() / ( std::to_string( om_addr.x() ) + "." +
-                                                std::to_string( om_addr.y() ) + ".far" );
+        return dirname.get_unrelative_path() / std::filesystem::u8path(
+                   std::to_string( om_addr.x() ) + "." + std::to_string( om_addr.y() ) + ".far" );
     } catch( const std::exception & ) {
         // No bound map storage: the caller treats an empty path as "no sidecar".
         return {};
@@ -630,7 +631,7 @@ bool far_sidecar_write( const tripoint_abs_omt &om_addr, const std::vector<uint8
     std::error_code ec;
     std::filesystem::create_directories( path.parent_path(), ec );
     std::filesystem::path temp = path;
-    temp += ".tmp";
+    temp += std::filesystem::u8path( ".tmp" );
     {
         std::ofstream out( temp, std::ios::binary | std::ios::trunc );
         if( !out ) {
@@ -1284,19 +1285,35 @@ struct context {
 context g_ctx;
 frame_slot *g_recording_slot = nullptr;
 
+// Bitwise comparison of one cell's material floats. Comparing the bytes keeps a
+// NaN cell unchanged for as long as its bits still match the mirror.
+bool terrain_grid_material_differs( const float *content, const float *mirror )
+{
+    static_assert( sizeof( float ) == sizeof( uint32_t ) );
+    for( int i = 0; i < TERRAIN_GRID_MATERIAL_FLOATS; ++i ) {
+        uint32_t lhs;
+        uint32_t rhs;
+        std::memcpy( &lhs, content + i, sizeof( lhs ) );
+        std::memcpy( &rhs, mirror + i, sizeof( rhs ) );
+        if( lhs != rhs ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Records a cell whose material bytes the gather just wrote. The slot being
 // recorded needs the bytes when they changed or when its texture never held
 // this cell for the current grid origin; another slot needs them when they
 // changed and it holds the older copy.
 void terrain_grid_note_cell( const Uint32 cell )
 {
-    constexpr size_t cell_bytes = TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
     const size_t offset = static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
     const float *content = g_terrain_grid.materials.data() + offset;
     float *mirror = g_terrain_grid.uploaded.data() + offset;
-    const bool changed = std::memcmp( content, mirror, cell_bytes ) != 0;
+    const bool changed = terrain_grid_material_differs( content, mirror );
     if( changed ) {
-        std::memcpy( mirror, content, cell_bytes );
+        std::memcpy( mirror, content, TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float ) );
     }
     for( frame_slot &slot : g_ctx.slots ) {
         const bool known = slot.terrain_grid_valid[cell] != 0;
@@ -1821,7 +1838,7 @@ constexpr int TERRAIN_HEIGHT_OMT_CORNERS_X = TERRAIN_HEIGHT_OMT_SPAN_X + 1;
 constexpr int TERRAIN_HEIGHT_OMT_CORNERS_Y = TERRAIN_HEIGHT_OMT_SPAN_Y + 1;
 
 struct terrain_height_omt {
-    std::array<double, TERRAIN_HEIGHT_OMT_CORNERS_X * TERRAIN_HEIGHT_OMT_CORNERS_Y> metres {};
+    std::array<double, TERRAIN_HEIGHT_OMT_CORNERS_X *TERRAIN_HEIGHT_OMT_CORNERS_Y> metres {};
 };
 
 std::unordered_map<point_abs_omt, terrain_height_omt> &terrain_height_omt_cache()
@@ -1843,8 +1860,10 @@ const terrain_height_omt &terrain_height_omt_block( const point_abs_omt &tile )
     }
     const point_abs_ms start = project_to<coords::ms>( tile );
     const double h00 = north_america::surface_elevation( start );
-    const double h10 = north_america::surface_elevation( start + point( TERRAIN_HEIGHT_OMT_SPAN_X, 0 ) );
-    const double h01 = north_america::surface_elevation( start + point( 0, TERRAIN_HEIGHT_OMT_SPAN_Y ) );
+    const double h10 = north_america::surface_elevation( start + point( TERRAIN_HEIGHT_OMT_SPAN_X,
+                       0 ) );
+    const double h01 = north_america::surface_elevation( start + point( 0,
+                       TERRAIN_HEIGHT_OMT_SPAN_Y ) );
     const double h11 = north_america::surface_elevation(
                            start + point( TERRAIN_HEIGHT_OMT_SPAN_X, TERRAIN_HEIGHT_OMT_SPAN_Y ) );
     terrain_height_omt block;
@@ -1942,8 +1961,8 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
         for( int x = 0; x + 1 < TERRAIN_HEIGHT_SIZE; ++x ) {
             const size_t i = static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x;
             tile_centers[i] = 0.25f * ( g_terrain_height.samples[i] + g_terrain_height.samples[i + 1] +
-                                       g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE] +
-                                       g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE + 1] );
+                                        g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE] +
+                                        g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE + 1] );
         }
     }
     for( int y = 0; y + 1 < TERRAIN_HEIGHT_SIZE; ++y ) {
@@ -1952,14 +1971,13 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
             const float center_height = tile_centers[i];
             bool cliff = false;
             for( const point &step : four_cardinal_directions ) {
-                const int nx = x + step.x;
-                const int ny = y + step.y;
-                if( nx < 0 || ny < 0 || nx + 1 >= TERRAIN_HEIGHT_SIZE ||
-                    ny + 1 >= TERRAIN_HEIGHT_SIZE ) {
+                const point n = point( x, y ) + step;
+                if( n.x < 0 || n.y < 0 || n.x + 1 >= TERRAIN_HEIGHT_SIZE ||
+                    n.y + 1 >= TERRAIN_HEIGHT_SIZE ) {
                     continue;
                 }
                 const float neighbor_height =
-                    tile_centers[static_cast<size_t>( ny ) * TERRAIN_HEIGHT_SIZE + nx];
+                    tile_centers[static_cast<size_t>( n.y ) * TERRAIN_HEIGHT_SIZE + n.x];
                 cliff = cliff || std::abs( center_height - neighbor_height ) >=
                         TERRAIN_CLIFF_HEIGHT_DIFF;
             }
@@ -2094,7 +2112,7 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         return true;
     }
     auto *material = materials_changed ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
-                                       slot.terrain_grid_material_tb, false ) ) : nullptr;
+                     slot.terrain_grid_material_tb, false ) ) : nullptr;
     auto *index_data = upload_indices ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
                        slot.terrain_grid_index_tb, false ) ) : nullptr;
     if( ( materials_changed && !material ) || ( upload_indices && !index_data ) ) {
@@ -4017,20 +4035,6 @@ bool empty_frame_terrain( const ter_t &t )
            ( t.has_flag( ter_furn_flag::TFLAG_WINDOW ) || wall_opening( t ) );
 }
 
-// Transparent structural faces transmit the game's direct light as well as its
-// map light. Damaged doors and fences stay on the alpha-cutout caster path so
-// their surviving boards and rails do not lose their shadows with the opening.
-bool sun_transparent_structure( const ter_t &t, const bool is_panel, const bool is_wall )
-{
-    if( !t.transparent ) {
-        return false;
-    }
-    return is_wall || ( is_panel &&
-                        ( t.has_flag( ter_furn_flag::TFLAG_WINDOW ) ||
-                          t.has_flag( ter_furn_flag::TFLAG_DOOR ) ||
-                          t.has_flag( ter_furn_flag::TFLAG_TRANSLUCENT ) || wall_opening( t ) ) );
-}
-
 // a solid wall whose sprite can clamp a door/window panel (sill + lintel) or
 // back a doorway's lintel: WALL-flagged, impassable, never a panel or a fence
 bool wall_terrain( const ter_t &t )
@@ -4578,12 +4582,12 @@ void commit_grid_cell( const Uint32 cell, SDL_Texture *atlas, const bool first )
     indices[first_index + 3] = v00;
     indices[first_index + 4] = v11;
     indices[first_index + 5] = v01;
-    const int x = static_cast<int>( cell % grid_size );
-    const int y = static_cast<int>( cell / grid_size );
-    g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
-    g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
-    g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, x );
-    g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, y );
+    const point cell_xy( static_cast<int>( cell % grid_size ),
+                         static_cast<int>( cell / grid_size ) );
+    g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, cell_xy.x );
+    g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, cell_xy.y );
+    g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, cell_xy.x );
+    g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, cell_xy.y );
     ++g_terrain_grid.tiles;
 }
 
@@ -5764,7 +5768,8 @@ struct far_block {
         bool height = false; // z carries a reference-relative terrain height
         float data[INSTANCE_STRIDE / sizeof( float )] {};
     };
-    struct cell {
+    struct cell { // NOLINT(cata-xy)
+        // Compact on purpose: a cached block holds one of these per grid cell.
         uint8_t lx = 0;
         uint8_t ly = 0;
         bool height = false;
@@ -5839,7 +5844,7 @@ uint64_t far_snapshot_stamp( const distant_terrain_snapshot *snapshot )
     if( !snapshot ) {
         return 0;
     }
-    return ( snapshot->geometry_stamp.first ^ 0x9e3779b97f4a7c15ull ) * TERRAIN_GRID_HASH_PRIME +
+    return ( snapshot->geometry_stamp.first ^ 0x9e3779b97f4a7c15ULL ) * TERRAIN_GRID_HASH_PRIME +
            snapshot->geometry_stamp.second;
 }
 
@@ -6073,7 +6078,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    ( static_cast<uint64_t>( subtile + 1 ) << 8 ) |
                                    static_cast<uint64_t>( rota & 0xFF );
         structure_traits_cache &cache = structure_traits_cache_store();
-        if( const auto cached = cache.find( cache_key ); cached != cache.end() ) {
+        if( const auto cached = cache.find( cache_key ); cached != cache.end() )
+        {
             structure_traits &traits = cached->second;
             if( g_recording_slot && traits.retained_serial != g_recording_slot->serial ) {
                 retain_frame_texture( traits.fg_owner );
@@ -9007,7 +9013,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             {
                 snapshot.uniform_terrain = sm.get_ter( point_sm_ms::zero );
                 snapshot.open_air = snapshot.uniform_terrain &&
-                                    snapshot.uniform_terrain->has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
+                snapshot.uniform_terrain->has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
             } else
             {
                 snapshot.terrain.resize( SEEX * SEEY );
@@ -9019,7 +9025,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         snapshot.terrain[y * SEEX + x] = sm.get_ter( local );
                         const graded_surface *grade = sm.get_grade( local );
                         snapshot.grades[y * SEEX + x] = grade ? *grade :
-                                                        graded_surface{ std::numeric_limits<int>::min(), 0 };
+                        graded_surface{ std::numeric_limits<int>::min(), 0 };
                         any_grade = any_grade || grade;
                     }
                 }
@@ -9028,7 +9034,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 }
             }
             distant_terrain_snapshot *stored = store_snapshot( p, std::move( snapshot ) );
-            if( stored && here.has_loaded_submap( p ) ) {
+            if( stored && here.has_loaded_submap( p ) )
+            {
                 // The live map holds this column: its sidecar follows the map.
                 far_dirty_columns.insert( project_to<coords::omt>( p ) );
             }
@@ -9249,15 +9256,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             std::vector<size_t> bucket_sizes;
             size_t cells = 0;
         };
-        const auto capture_begin = [&]( far_capture &capture ) {
+        const auto capture_begin = [&]( far_capture & capture ) {
             capture.bucket_sizes.resize( buckets.size() );
             for( size_t i = 0; i < buckets.size(); ++i ) {
                 capture.bucket_sizes[i] = buckets[i].data.size();
             }
             capture.cells = g_terrain_grid.cells.size();
         };
-        const auto capture_end = [&]( far_capture &capture, far_block & block, const point &smd,
-                                      const float level_z, const bool height ) {
+        const auto capture_end = [&]( far_capture & capture, far_block & block, const point & smd,
+        const float level_z, const bool height ) {
             for( size_t i = 0; i < buckets.size(); ++i ) {
                 const size_t before = i < capture.bucket_sizes.size() ? capture.bucket_sizes[i] : 0;
                 const std::vector<float> &data = buckets[i].data;
@@ -9287,8 +9294,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 block.cells.push_back( c );
             }
         };
-        const auto replay_far_block = [&]( const far_block & block, const point &smd,
-                                          const float level_z, const bool gray_visible ) {
+        const auto replay_far_block = [&]( const far_block & block, const point & smd,
+        const float level_z, const bool gray_visible ) {
             const float ref_delta = static_cast<float>(
                                         ( block.reference_m - g_terrain_height.reference_m ) * TERRAIN_HEIGHT_VERTICAL_SCALE );
             for( size_t index = 0; index < block.tiles.size(); ++index ) {
@@ -9330,12 +9337,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                           ( use_structure ? t.structure_cells : 0 ) );
                 for( uint32_t i = cell_begin; i < cell_end; ++i ) {
                     const far_block::cell &c = block.cells[i];
-                    const int x = smd.x + c.lx - TERRAIN_HEIGHT_ORIGIN;
-                    const int y = smd.y + c.ly - TERRAIN_HEIGHT_ORIGIN;
-                    if( x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
+                    const point grid_pos = smd + point( c.lx, c.ly ) -
+                                           point( TERRAIN_HEIGHT_ORIGIN, TERRAIN_HEIGHT_ORIGIN );
+                    if( grid_pos.x < 0 || grid_pos.y < 0 ||
+                        grid_pos.x + 1 >= TERRAIN_HEIGHT_SIZE ||
+                        grid_pos.y + 1 >= TERRAIN_HEIGHT_SIZE ) {
                         continue;
                     }
-                    const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
+                    const Uint32 cell = static_cast<Uint32>( grid_pos.y * TERRAIN_HEIGHT_SIZE +
+                                        grid_pos.x );
                     float *out = g_terrain_grid.materials.data() +
                                  static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
                     std::memcpy( out, c.material, sizeof( c.material ) );
@@ -9565,6 +9575,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         const std::vector<size_t> start_sizes = capture.bucket_sizes;
                         const size_t start_cells = capture.cells;
                         std::vector<size_t> grid_bucket_sizes;
+                        grid_bucket_sizes.reserve( g_terrain_grid.buckets.size() );
                         for( const terrain_grid_bucket &bucket : g_terrain_grid.buckets ) {
                             grid_bucket_sizes.push_back( bucket.indices.size() );
                         }
@@ -9574,10 +9585,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         const uint64_t tiles_before = g_profile.far_tiles;
                         const uint64_t grid_tiles = g_terrain_grid.tiles;
                         const uint64_t grid_hash = g_terrain_grid.hash;
-                        const int grid_min_x = g_terrain_grid.min_x;
-                        const int grid_min_y = g_terrain_grid.min_y;
-                        const int grid_max_x = g_terrain_grid.max_x;
-                        const int grid_max_y = g_terrain_grid.max_y;
+                        const point grid_min( g_terrain_grid.min_x, g_terrain_grid.min_y );
+                        const point grid_max( g_terrain_grid.max_x, g_terrain_grid.max_y );
                         const bool height = terrain_height_enabled() && zlev >= 0;
                         for( int ly = 0; ly < SEEY; ++ly ) {
                             for( int lx = 0; lx < SEEX; ++lx ) {
@@ -9635,10 +9644,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         g_terrain_grid.cell_atlases.resize( start_cells );
                         g_terrain_grid.tiles = grid_tiles;
                         g_terrain_grid.hash = grid_hash;
-                        g_terrain_grid.min_x = grid_min_x;
-                        g_terrain_grid.min_y = grid_min_y;
-                        g_terrain_grid.max_x = grid_max_x;
-                        g_terrain_grid.max_y = grid_max_y;
+                        g_terrain_grid.min_x = grid_min.x;
+                        g_terrain_grid.min_y = grid_min.y;
+                        g_terrain_grid.max_x = grid_max.x;
+                        g_terrain_grid.max_y = grid_max.y;
                         count = count_before;
                         g_water_instances = water_before;
                         g_profile.height_instances = height_before;
@@ -9718,7 +9727,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const Uint64 idle_ms = source_now - activity.last_move_tick;
         const bool passive = idle_ms >= FAR_SOURCE_PASSIVE_MS;
         const Uint64 heavy_gap = std::max<Uint64>( FAR_SOURCE_HEAVY_GAP_MS,
-                                   static_cast<Uint64>( activity.last_heavy_ms * FAR_SOURCE_HEAVY_DUTY ) );
+                                 static_cast<Uint64>( activity.last_heavy_ms * FAR_SOURCE_HEAVY_DUTY ) );
         const bool heavy_allowed = passive &&
                                    ( idle_ms >= FAR_SOURCE_FULL_DUTY_MS ||
                                      source_now - activity.last_heavy_tick >= heavy_gap );
@@ -9733,7 +9742,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const auto drain_far_sources = [&]( std::list<tripoint_abs_sm> &pending,
                                             std::unordered_set<tripoint_abs_sm> &pending_set,
                                             const bool require_visible, const bool allow_heavy,
-                                            const size_t scan_limit ) {
+        const size_t scan_limit ) {
             size_t scanned = 0;
             const Uint64 drain_begin = profile_ticks( true );
             for( auto next = pending.begin();
@@ -9795,17 +9804,16 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 const Uint64 heavy_begin = profile_ticks( true );
                 bool generated = false;
                 bool took_heavy = false;
-                if( read_far_submap( sm_pos ) ) {
+                const bool column_ready = read_far_submap( sm_pos ) ||
+                                          ( sm_pos.z() == 0 &&
+                                            overmap_buffer.ter_existing( om_addr )->has_uniform_terrain() );
+                if( column_ready ) {
                     // Take the rest of the column now, so its sidecar is complete.
                     read_far_column( om_addr );
                     took_heavy = true;
-                } else if( sm_pos.z() != 0 ) {
-                    far_missing.insert( sm_pos );
-                } else if( overmap_buffer.ter_existing( om_addr )->has_uniform_terrain() ) {
-                    read_far_column( om_addr );
-                    took_heavy = true;
-                } else if( here.inbounds( om_addr ) ) {
-                    // Within the loaded map's reach but not loaded: nothing to take.
+                } else if( sm_pos.z() != 0 || here.inbounds( om_addr ) ) {
+                    // Above the ground level, or within the loaded map's reach but
+                    // not loaded: nothing to take.
                     far_missing.insert( sm_pos );
                 } else {
                     // Generate the real OMT, snapshot every level, then persist and
@@ -9872,8 +9880,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     return a.x() * a.x() + a.y() * a.y() < b.x() * b.x() + b.y() * b.y();
                 } );
                 return order;
-            }();
-            static uint64_t far_verified_revision = ~0ull;
+            }
+            ();
+            static uint64_t far_verified_revision = ~0ULL;
             static time_point far_verified_turn;
             const bool verify_bubble = buffer_revision != far_verified_revision ||
                                        calendar::turn != far_verified_turn;
@@ -10224,10 +10233,9 @@ bool ensure_available( SDL_Renderer *renderer )
     return g_available;
 }
 
-// NOLINTNEXTLINE(readability-function-size)
 // The fragment samplers that stay the same for every draw of one pass. Slot 0
 // is the per-segment atlas and is left for the caller to bind.
-std::array<SDL_GPUTextureSamplerBinding, 8> frame_shared_samplers(
+static std::array<SDL_GPUTextureSamplerBinding, 8> frame_shared_samplers(
     const frame_slot &slot, const bool shadows_ready, const bool scene_light_ready,
     const bool weather_mask_ready, const bool ao_ready, const bool cloud_bake_ready )
 {
@@ -10251,6 +10259,7 @@ std::array<SDL_GPUTextureSamplerBinding, 8> frame_shared_samplers(
     return samplers;
 }
 
+// NOLINTNEXTLINE(readability-function-size)
 void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                           const tripoint_bub_ms &center, cata_tiles *tiles )
 {
