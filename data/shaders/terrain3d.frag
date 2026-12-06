@@ -23,7 +23,7 @@ layout(set = 3, binding = 0) uniform FragUBO {
     vec4 nv_params;     // x = 1 in a night vision frame (v_color.a then carries
                         // the tile light), y = night floor, z = overexpose start
     vec4 cursor_params; // xy = cursor in top-left screen UV, z = mask enabled
-    vec4 effect_params; // xy = cursor ellipse radii, z = inverse wall height, w = sprite RGB blend pass
+    vec4 effect_params; // xy = cursor ellipse radii, z = inverse wall height
 };
 
 layout(location = 0) in vec4 v_color;
@@ -134,7 +134,8 @@ void main()
             discard;
         }
     }
-    if( translucent && effect_params.w > 0.5 ) {
+    if( translucent ) {
+        // The translucent pipeline writes only RGB; alpha is its blend weight.
         composite_alpha = sampled.a;
     }
     vec3 rgb = v_color.rgb * sampled.rgb;

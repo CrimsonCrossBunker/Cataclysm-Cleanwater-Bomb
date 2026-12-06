@@ -610,7 +610,6 @@ struct context {
     // decals): coplanar decals resolve by painter's order instead of z-fighting
     SDL_GPUGraphicsPipeline *pipeline_decal = nullptr;
     SDL_GPUGraphicsPipeline *pipeline_translucent = nullptr;
-    SDL_GPUGraphicsPipeline *pipeline_translucent_mask = nullptr;
     SDL_GPUGraphicsPipeline *sky_pipeline = nullptr; // far-depth background pass after the world
     cata_shader::shader tilt_shift_shader;
     cata_shader::render_state tilt_shift_state;
@@ -1039,10 +1038,6 @@ void context::teardown()
             SDL_ReleaseGPUGraphicsPipeline( device, pipeline_translucent );
             pipeline_translucent = nullptr;
         }
-        if( pipeline_translucent_mask ) {
-            SDL_ReleaseGPUGraphicsPipeline( device, pipeline_translucent_mask );
-            pipeline_translucent_mask = nullptr;
-        }
         if( sky_pipeline ) {
             SDL_ReleaseGPUGraphicsPipeline( device, sky_pipeline );
             sky_pipeline = nullptr;
@@ -1354,9 +1349,8 @@ bool probe( SDL_Renderer *renderer )
     // draw order — painter's algorithm, exactly what 2D does
     pi.depth_stencil_state.enable_depth_write = false;
     g_ctx.pipeline_decal = SDL_CreateGPUGraphicsPipeline( device, &pi );
+    // Preserve the discrete relation/LOD tags behind translucent sprites.
     color_desc.blend_state.enable_color_write_mask = true;
-    color_desc.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_A;
-    g_ctx.pipeline_translucent_mask = SDL_CreateGPUGraphicsPipeline( device, &pi );
     color_desc.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_R |
             SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
     color_desc.blend_state.enable_blend = true;
@@ -1369,8 +1363,7 @@ bool probe( SDL_Renderer *renderer )
     g_ctx.pipeline_translucent = SDL_CreateGPUGraphicsPipeline( device, &pi );
     SDL_ReleaseGPUShader( device, vs );
     SDL_ReleaseGPUShader( device, fs );
-    if( !g_ctx.pipeline || !g_ctx.pipeline_decal || !g_ctx.pipeline_translucent ||
-        !g_ctx.pipeline_translucent_mask ) {
+    if( !g_ctx.pipeline || !g_ctx.pipeline_decal || !g_ctx.pipeline_translucent ) {
         DebugLog( D_ERROR, DC_ALL ) << "render3d: pipeline creation failed: " << SDL_GetError();
         write_status( "unavailable: pipeline creation failed: " + std::string( SDL_GetError() ) );
         g_ctx.teardown();
@@ -6276,9 +6269,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                 sprite.mode = b.mode;
                 sprite.atlas = b.atlas;
                 std::copy_n( entry, stride, sprite.f );
-                const vec3 to_sprite{ entry[0] - eye.x, entry[1] - eye.y,
-                                      entry[2] + entry[4] * 0.5f - eye.z };
-                sprite.sort_key = vec3_dot( to_sprite, g_basis_f );
+                // Billboards share world-up; canvas height does not change their plane.
+                sprite.sort_key = ( entry[0] - eye.x ) * g_basis_f.x +
+                                  ( entry[1] - eye.y ) * g_basis_f.y;
                 translucent.push_back( sprite );
             } else {
                 inst.insert( inst.end(), entry, entry + stride );
@@ -6693,12 +6686,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         depth_target.store_op = SDL_GPU_STOREOP_DONT_CARE;
         SDL_GPURenderPass *transparent_pass = SDL_BeginGPURenderPass( cmd, &color_target, 1,
                                               &depth_target );
-        SDL_BindGPUGraphicsPipeline( transparent_pass, g_ctx.pipeline_translucent_mask );
+        SDL_BindGPUGraphicsPipeline( transparent_pass, g_ctx.pipeline_translucent );
         const SDL_GPUBufferBinding vbs[2] = { { g_ctx.quad_vb, 0 }, inst_bind };
         SDL_BindGPUVertexBuffers( transparent_pass, 0, vbs, 2 );
         uniforms.params = { static_cast<float>( MODE_BILLBOARD ), 0.0f, 0.0f, 0.0f };
         SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
         frag_ub.mask_params[3] = 0.0f;
+        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
         for( const draw_segment &seg : segments ) {
             if( !seg.translucent ) {
                 continue;
@@ -6708,14 +6702,6 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             binding.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
             binding.sampler = g_ctx.sampler;
             SDL_BindGPUFragmentSamplers( transparent_pass, 0, &binding, 1 );
-            // Alpha stores relation/LOD tags; RGB blends with the sprite's own opacity.
-            SDL_BindGPUGraphicsPipeline( transparent_pass, g_ctx.pipeline_translucent_mask );
-            frag_ub.effect_params[3] = 0.0f;
-            SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
-            SDL_DrawGPUPrimitives( transparent_pass, 6, seg.num_instances, 0, seg.first_instance );
-            SDL_BindGPUGraphicsPipeline( transparent_pass, g_ctx.pipeline_translucent );
-            frag_ub.effect_params[3] = 1.0f;
-            SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
             SDL_DrawGPUPrimitives( transparent_pass, 6, seg.num_instances, 0, seg.first_instance );
         }
         SDL_EndGPURenderPass( transparent_pass );

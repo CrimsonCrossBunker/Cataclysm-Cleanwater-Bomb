@@ -976,6 +976,10 @@ corresponding sprite, not selected palette indices or a separate image mask. A s
 multiple layers applies the same parameters to each layer; overlapping layers
 are not composited into a single image before transparency is applied.
 
+The experimental 3D renderer sorts translucent billboards from back to front.
+Translucent sprites leave the underlying relation/LOD mask unchanged: they do not
+generate an opaque creature outline or erase a relation tag behind them.
+
 For `copy-from`, omitting the field inherits the parent's mask. An object replaces
 the complete inherited mask; `{}` is an identity mask, while `null` clears it.
 An item keeps its own appearance when drawn on the ground, worn, or wielded.
