@@ -200,6 +200,8 @@ struct terrain_height_state {
     // NaN: retain the continuous heightfield. Otherwise: flat display height
     // for a tile touching a neighbour across a cliff-height difference.
     std::vector<float> tile_heights;
+    // Scratch: one tile-centre height per sample, reused by the cliff pass.
+    std::vector<float> tile_centers;
 };
 terrain_height_state g_terrain_height;
 
@@ -316,6 +318,10 @@ uint64_t g_water_instances = 0;
 constexpr float LEVEL_HEIGHT = 2.6f;
 constexpr int SHADOW_MAP_SIZE = 2048;
 constexpr int BLOOM_LEVEL_COUNT = 5;
+// Cloud coverage bake: one texel covers 736 / 512 = 1.44 world units of the
+// cloud plane, fine enough for the smallest noise octave (3.5 units).
+constexpr int CLOUD_BAKE_SIZE = 512;
+constexpr float CLOUD_BAKE_REGION_HALF = 368.0f;
 constexpr int LIGHT_TEXTURE_WIDTH = MAPSIZE_X;
 constexpr int LIGHT_TEXTURE_HEIGHT = MAPSIZE_Y * OVERMAP_LAYERS;
 constexpr size_t LIGHT_LAYER_BYTES = static_cast<size_t>( MAPSIZE_X ) * MAPSIZE_Y *
@@ -834,6 +840,7 @@ struct frame_slot {
     SDL_GPUTexture *depth_tex = nullptr;
     SDL_GPUTexture *ao_raw_tex = nullptr;
     SDL_GPUTexture *ao_tex = nullptr;
+    SDL_GPUTexture *cloud_tex = nullptr; // baked low/high cloud coverage over the cloud plane
     SDL_GPUTexture *shadow_tex = nullptr;
     SDL_GPUTexture *light_tex = nullptr;
     SDL_Texture *color_tex_sdl = nullptr;
@@ -890,6 +897,7 @@ struct context {
     SDL_GPUGraphicsPipeline *prepass_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *gtao_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *ao_blur_pipeline = nullptr;
+    SDL_GPUGraphicsPipeline *cloud_bake_pipeline = nullptr;
     SDL_GPUGraphicsPipeline *sky_pipeline = nullptr; // far-depth background pass after the world
     SDL_GPUGraphicsPipeline *sky_mrt_pipeline = nullptr;
     cata_shader::shader tilt_shift_shader;
@@ -1336,6 +1344,55 @@ void publish_profile( const frame_profile &frame )
     frames = 0;
 }
 
+// The bilinear surface inside one overmap tile is a pure function of that
+// tile, so its corner heights in metres are cached. A view move only fills the
+// newly exposed tiles; the rebuild then just re-applies the reference offset.
+constexpr int TERRAIN_HEIGHT_OMT_SPAN_X = SEEX * 2;
+constexpr int TERRAIN_HEIGHT_OMT_SPAN_Y = SEEY * 2;
+constexpr int TERRAIN_HEIGHT_OMT_CORNERS_X = TERRAIN_HEIGHT_OMT_SPAN_X + 1;
+constexpr int TERRAIN_HEIGHT_OMT_CORNERS_Y = TERRAIN_HEIGHT_OMT_SPAN_Y + 1;
+
+struct terrain_height_omt {
+    std::array<double, TERRAIN_HEIGHT_OMT_CORNERS_X * TERRAIN_HEIGHT_OMT_CORNERS_Y> metres {};
+};
+
+std::unordered_map<point_abs_omt, terrain_height_omt> &terrain_height_omt_cache()
+{
+    static std::unordered_map<point_abs_omt, terrain_height_omt> cache;
+    return cache;
+}
+
+const terrain_height_omt &terrain_height_omt_block( const point_abs_omt &tile )
+{
+    std::unordered_map<point_abs_omt, terrain_height_omt> &cache = terrain_height_omt_cache();
+    const auto it = cache.find( tile );
+    if( it != cache.end() ) {
+        return it->second;
+    }
+    constexpr size_t max_entries = 4096;
+    if( cache.size() >= max_entries ) {
+        cache.clear();
+    }
+    const point_abs_ms start = project_to<coords::ms>( tile );
+    const double h00 = north_america::surface_elevation( start );
+    const double h10 = north_america::surface_elevation( start + point( TERRAIN_HEIGHT_OMT_SPAN_X, 0 ) );
+    const double h01 = north_america::surface_elevation( start + point( 0, TERRAIN_HEIGHT_OMT_SPAN_Y ) );
+    const double h11 = north_america::surface_elevation(
+                           start + point( TERRAIN_HEIGHT_OMT_SPAN_X, TERRAIN_HEIGHT_OMT_SPAN_Y ) );
+    terrain_height_omt block;
+    for( int y = 0; y <= TERRAIN_HEIGHT_OMT_SPAN_Y; ++y ) {
+        const double fy = static_cast<double>( y ) / TERRAIN_HEIGHT_OMT_SPAN_Y;
+        for( int x = 0; x <= TERRAIN_HEIGHT_OMT_SPAN_X; ++x ) {
+            const double fx = static_cast<double>( x ) / TERRAIN_HEIGHT_OMT_SPAN_X;
+            const double top = h00 + ( h10 - h00 ) * fx;
+            const double bottom = h01 + ( h11 - h01 ) * fx;
+            block.metres[static_cast<size_t>( y ) * TERRAIN_HEIGHT_OMT_CORNERS_X + x] =
+                top + ( bottom - top ) * fy;
+        }
+    }
+    return cache.emplace( tile, block ).first->second;
+}
+
 void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
 {
     const tripoint_abs_ms center_abs = here.get_abs( center );
@@ -1352,6 +1409,9 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
 
     const bool profile = profiling_enabled();
     const Uint64 begin = profile_ticks( profile );
+    if( world != g_terrain_height.world || dimension != g_terrain_height.dimension || !requested ) {
+        terrain_height_omt_cache().clear();
+    }
     g_terrain_height.enabled = requested;
     g_terrain_height.valid = false;
     g_terrain_height.world = world;
@@ -1380,28 +1440,20 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
                               TERRAIN_HEIGHT_SIZE - 1 );
     const point_abs_omt first_omt = project_to<coords::omt>( g_terrain_height.origin );
     const point_abs_omt last_omt = project_to<coords::omt>( last );
-    // NOLINTNEXTLINE(cata-combine-locals-into-point)
-    constexpr int span_x = SEEX * 2;
-    constexpr int span_y = SEEY * 2;
     for( int omt_y = first_omt.y(); omt_y <= last_omt.y(); ++omt_y ) {
         for( int omt_x = first_omt.x(); omt_x <= last_omt.x(); ++omt_x ) {
-            const point_abs_ms start = project_to<coords::ms>( point_abs_omt( omt_x, omt_y ) );
-            const double h00 = north_america::surface_elevation( start );
-            const double h10 = north_america::surface_elevation( start + point( span_x, 0 ) );
-            const double h01 = north_america::surface_elevation( start + point( 0, span_y ) );
-            const double h11 = north_america::surface_elevation( start + point( span_x, span_y ) );
-            for( int y = 0; y <= span_y; ++y ) {
-                const double fy = static_cast<double>( y ) / span_y;
-                for( int x = 0; x <= span_x; ++x ) {
+            const point_abs_omt tile( omt_x, omt_y );
+            const point_abs_ms start = project_to<coords::ms>( tile );
+            const terrain_height_omt &block = terrain_height_omt_block( tile );
+            for( int y = 0; y <= TERRAIN_HEIGHT_OMT_SPAN_Y; ++y ) {
+                for( int x = 0; x <= TERRAIN_HEIGHT_OMT_SPAN_X; ++x ) {
                     const point relative = start.raw() + point( x, y ) - g_terrain_height.origin.raw();
                     if( relative.x < 0 || relative.y < 0 || relative.x >= TERRAIN_HEIGHT_SIZE ||
                         relative.y >= TERRAIN_HEIGHT_SIZE ) {
                         continue;
                     }
-                    const double fx = static_cast<double>( x ) / span_x;
-                    const double top = h00 + ( h10 - h00 ) * fx;
-                    const double bottom = h01 + ( h11 - h01 ) * fx;
-                    const double metres = top + ( bottom - top ) * fy;
+                    const double metres =
+                        block.metres[static_cast<size_t>( y ) * TERRAIN_HEIGHT_OMT_CORNERS_X + x];
                     const float height = static_cast<float>( ( metres - g_terrain_height.reference_m ) *
                                          vertical_scale );
                     g_terrain_height.samples[static_cast<size_t>( relative.y ) * TERRAIN_HEIGHT_SIZE +
@@ -1415,15 +1467,21 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
 
     g_terrain_height.tile_heights.assign( TERRAIN_HEIGHT_SAMPLE_COUNT,
                                           std::numeric_limits<float>::quiet_NaN() );
-    const auto tile_center = [&]( const int x, const int y ) { // NOLINT(cata-xy)
-        const size_t i = static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x;
-        return 0.25f * ( g_terrain_height.samples[i] + g_terrain_height.samples[i + 1] +
-                         g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE] +
-                         g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE + 1] );
-    };
+    // One centre evaluation per tile, reused by the four neighbour comparisons.
+    std::vector<float> &tile_centers = g_terrain_height.tile_centers;
+    tile_centers.assign( TERRAIN_HEIGHT_SAMPLE_COUNT, 0.0f );
     for( int y = 0; y + 1 < TERRAIN_HEIGHT_SIZE; ++y ) {
         for( int x = 0; x + 1 < TERRAIN_HEIGHT_SIZE; ++x ) {
-            const float center_height = tile_center( x, y );
+            const size_t i = static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x;
+            tile_centers[i] = 0.25f * ( g_terrain_height.samples[i] + g_terrain_height.samples[i + 1] +
+                                       g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE] +
+                                       g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE + 1] );
+        }
+    }
+    for( int y = 0; y + 1 < TERRAIN_HEIGHT_SIZE; ++y ) {
+        for( int x = 0; x + 1 < TERRAIN_HEIGHT_SIZE; ++x ) {
+            const size_t i = static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x;
+            const float center_height = tile_centers[i];
             bool cliff = false;
             for( const point &step : four_cardinal_directions ) {
                 const int nx = x + step.x;
@@ -1432,12 +1490,13 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
                     ny + 1 >= TERRAIN_HEIGHT_SIZE ) {
                     continue;
                 }
-                cliff = cliff || std::abs( center_height - tile_center( nx, ny ) ) >=
+                const float neighbor_height =
+                    tile_centers[static_cast<size_t>( ny ) * TERRAIN_HEIGHT_SIZE + nx];
+                cliff = cliff || std::abs( center_height - neighbor_height ) >=
                         TERRAIN_CLIFF_HEIGHT_DIFF;
             }
             if( cliff ) {
-                g_terrain_height.tile_heights[static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x] =
-                    center_height;
+                g_terrain_height.tile_heights[i] = center_height;
             }
         }
     }
@@ -1781,6 +1840,10 @@ void context::teardown()
                 SDL_ReleaseGPUTexture( device, slot.emissive_tex );
                 slot.emissive_tex = nullptr;
             }
+            if( slot.cloud_tex ) {
+                SDL_ReleaseGPUTexture( device, slot.cloud_tex );
+                slot.cloud_tex = nullptr;
+            }
             if( slot.bounce_raw_tex ) {
                 SDL_ReleaseGPUTexture( device, slot.bounce_raw_tex );
                 slot.bounce_raw_tex = nullptr;
@@ -1997,6 +2060,10 @@ void context::teardown()
             SDL_ReleaseGPUGraphicsPipeline( device, ao_blur_pipeline );
             ao_blur_pipeline = nullptr;
         }
+        if( cloud_bake_pipeline ) {
+            SDL_ReleaseGPUGraphicsPipeline( device, cloud_bake_pipeline );
+            cloud_bake_pipeline = nullptr;
+        }
         if( sky_pipeline ) {
             SDL_ReleaseGPUGraphicsPipeline( device, sky_pipeline );
             sky_pipeline = nullptr;
@@ -2123,6 +2190,10 @@ bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
             SDL_ReleaseGPUTexture( g_ctx.device, slot.weather_mask_tex );
             slot.weather_mask_tex = nullptr;
         }
+        if( slot.cloud_tex ) {
+            SDL_ReleaseGPUTexture( g_ctx.device, slot.cloud_tex );
+            slot.cloud_tex = nullptr;
+        }
         if( slot.weather_mask_tb ) {
             SDL_ReleaseGPUTransferBuffer( g_ctx.device, slot.weather_mask_tb );
             slot.weather_mask_tb = nullptr;
@@ -2234,6 +2305,13 @@ bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
         slot.ao_tex = SDL_CreateGPUTexture( g_ctx.device, &ci );
         if( !slot.ao_raw_tex || !slot.ao_tex ) {
             write_status( "GTAO textures unavailable; ambient occlusion disabled" );
+        }
+        ci.format = SDL_GPU_TEXTUREFORMAT_R8G8_UNORM;
+        ci.width = CLOUD_BAKE_SIZE;
+        ci.height = CLOUD_BAKE_SIZE;
+        slot.cloud_tex = SDL_CreateGPUTexture( g_ctx.device, &ci );
+        if( !slot.cloud_tex ) {
+            write_status( "cloud bake texture unavailable; cloud shadows disabled" );
         }
         ci.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
         slot.bounce_raw_tex = SDL_CreateGPUTexture( g_ctx.device, &ci );
@@ -2594,7 +2672,7 @@ bool probe( SDL_Renderer *renderer )
     g_ctx.device = device;
 
     SDL_GPUShader *vs = load_shader( device, "terrain3d.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
-    SDL_GPUShader *fs = load_shader( device, "terrain3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7 );
+    SDL_GPUShader *fs = load_shader( device, "terrain3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 2, 8 );
     if( !vs || !fs ) {
         if( vs ) {
             SDL_ReleaseGPUShader( device, vs );
@@ -2851,6 +2929,8 @@ bool probe( SDL_Renderer *renderer )
     SDL_GPUShader *ao_blur_fs = load_shader( device, "gtao3d_blur.frag", SDL_GPU_SHADERSTAGE_FRAGMENT,
                                 0,
                                 1 );
+    SDL_GPUShader *cloud_bake_fs = load_shader( device, "cloud3d_bake.frag",
+                                   SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 0 );
     SDL_GPUShader *bloom_extract_fs = load_shader( device, "bloom3d_extract.frag",
                                       SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 2 );
     SDL_GPUShader *bloom_blur_fs = load_shader( device, "bloom3d_blur.frag",
@@ -2891,6 +2971,11 @@ bool probe( SDL_Renderer *renderer )
         ppi.fragment_shader = ao_blur_fs;
         pcolor_desc.format = SDL_GPU_TEXTUREFORMAT_R16_FLOAT;
         g_ctx.ao_blur_pipeline = SDL_CreateGPUGraphicsPipeline( device, &ppi );
+    }
+    if( post_vs && cloud_bake_fs ) {
+        ppi.fragment_shader = cloud_bake_fs;
+        pcolor_desc.format = SDL_GPU_TEXTUREFORMAT_R8G8_UNORM;
+        g_ctx.cloud_bake_pipeline = SDL_CreateGPUGraphicsPipeline( device, &ppi );
     }
     if( post_vs && bloom_extract_fs ) {
         ppi.fragment_shader = bloom_extract_fs;
@@ -2977,6 +3062,9 @@ bool probe( SDL_Renderer *renderer )
     if( ao_blur_fs ) {
         SDL_ReleaseGPUShader( device, ao_blur_fs );
     }
+    if( cloud_bake_fs ) {
+        SDL_ReleaseGPUShader( device, cloud_bake_fs );
+    }
     if( bloom_extract_fs ) {
         SDL_ReleaseGPUShader( device, bloom_extract_fs );
     }
@@ -3011,6 +3099,9 @@ bool probe( SDL_Renderer *renderer )
     }
     if( !g_ctx.gtao_pipeline || !g_ctx.ao_blur_pipeline ) {
         write_status( "GTAO pipeline unavailable; ambient occlusion disabled" );
+    }
+    if( !g_ctx.cloud_bake_pipeline ) {
+        write_status( "cloud bake pipeline unavailable; cloud shadows disabled" );
     }
     if( !g_ctx.bloom_extract_pipeline || !g_ctx.bloom_blur_pipeline ||
         !g_ctx.post_bloom_pipeline ) {
@@ -3466,6 +3557,99 @@ bool skip_untextured_terrain_surface( const ter_t &t )
     return std::find( ids.begin(), ids.end(), std::string_view( t.id.str() ) ) != ids.end();
 }
 
+// Every terrain-only classification the gather loops need, resolved once per
+// terrain definition. The per-tile loops otherwise repeat string-keyed flag
+// lookups and id comparisons for every tile of every level.
+struct terrain_class {
+    ter_str_id id;
+    bool tree = false;
+    bool shrub = false;
+    bool thin_obstacle = false;
+    bool str_window = false;
+    bool str_door = false;
+    bool str_locked = false;
+    bool tiny = false;
+    bool door_or_window = false;
+    bool wall_opening = false;
+    bool empty_frame = false;
+    bool building_wall_assembly = false;
+    bool flat_utility_ground = false;
+    bool flat_utility_roof = false;
+    bool upright_equipment = false;
+    bool skip_untextured = false;
+    bool transparent = false;
+    bool enum_window = false;
+    bool enum_door = false;
+    bool enum_translucent = false;
+    float water_depth = 0.0f;
+
+    bool flat_utility( const int z ) const {
+        return flat_utility_ground || ( z > 0 && flat_utility_roof );
+    }
+    bool sun_transparent( const bool is_panel, const bool is_wall ) const {
+        if( !transparent ) {
+            return false;
+        }
+        return is_wall || ( is_panel &&
+                            ( enum_window || enum_door || enum_translucent || wall_opening ) );
+    }
+};
+
+terrain_class make_terrain_class( const ter_t &t )
+{
+    terrain_class tc;
+    tc.id = t.id;
+    tc.tree = t.has_flag( "TREE" );
+    tc.shrub = t.has_flag( "SHRUB" );
+    tc.thin_obstacle = t.has_flag( "THIN_OBSTACLE" );
+    tc.str_window = t.has_flag( "WINDOW" );
+    tc.str_door = t.has_flag( "DOOR" );
+    tc.str_locked = t.has_flag( "LOCKED" );
+    tc.tiny = t.has_flag( "TINY" );
+    tc.door_or_window = door_or_window( t );
+    tc.wall_opening = wall_opening( t );
+    tc.empty_frame = empty_frame_terrain( t );
+    tc.building_wall_assembly = building_wall_assembly( t );
+    // ground ids match at any z, the roof ids only above ground
+    tc.flat_utility_ground = flat_utility_terrain( t, 0 );
+    tc.flat_utility_roof = flat_utility_terrain( t, 1 ) && !tc.flat_utility_ground;
+    tc.upright_equipment = upright_equipment_terrain( t );
+    tc.skip_untextured = skip_untextured_terrain_surface( t );
+    tc.transparent = t.transparent;
+    tc.enum_window = t.has_flag( ter_furn_flag::TFLAG_WINDOW );
+    tc.enum_door = t.has_flag( ter_furn_flag::TFLAG_DOOR );
+    tc.enum_translucent = t.has_flag( ter_furn_flag::TFLAG_TRANSLUCENT );
+    tc.water_depth = terrain_water_depth( t );
+    return tc;
+}
+
+using terrain_class_cache = std::unordered_map<const ter_t *, terrain_class>;
+
+terrain_class_cache &terrain_class_cache_store()
+{
+    static terrain_class_cache cache;
+    return cache;
+}
+
+// The definition address identifies the terrain while the definitions are
+// loaded; the stored id catches a reload that reuses an address for another
+// terrain. clear_sprite_lookup_cache() drops the whole cache on a tileset or
+// renderer change.
+const terrain_class &terrain_class_of( const ter_t &t )
+{
+    terrain_class_cache &cache = terrain_class_cache_store();
+    const auto it = cache.find( &t );
+    if( it != cache.end() && it->second.id == t.id ) {
+        return it->second;
+    }
+    constexpr size_t max_entries = 8192;
+    if( cache.size() >= max_entries ) {
+        cache.clear();
+    }
+    const terrain_class tc = make_terrain_class( t );
+    return cache.insert_or_assign( &t, tc ).first->second;
+}
+
 // Furniture that is genuinely a ground covering or horizontal walking surface.
 // Do not infer this from FLAT_SURF or looks_like: tables and beds have height,
 // and cardboard roofs use the same FLAT flag as cardboard floors.
@@ -3649,6 +3833,7 @@ void clear_sprite_lookup_cache()
 {
     sprite_cache().clear();
     sprite_cache_tileset().reset();
+    terrain_class_cache_store().clear();
 }
 
 void retain_frame_texture( const std::shared_ptr<SDL_Texture> &texture )
@@ -4152,10 +4337,11 @@ void mark_water_surface( std::vector<float> &out )
     }
 }
 
-void mark_same_level_wall( std::vector<float> &out, const bool current_level, const ter_t &t )
+void mark_same_level_wall( std::vector<float> &out, const bool current_level,
+                           const terrain_class &tc )
 {
     constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
-    if( !g_same_level_only || !current_level || !building_wall_assembly( t ) ||
+    if( !g_same_level_only || !current_level || !tc.building_wall_assembly ||
         out.size() < stride ) {
         return;
     }
@@ -5121,14 +5307,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     std::unordered_map<uint64_t, structure_traits> structure_traits_cache;
     const auto structure_traits_for = [&]( const ter_t & t, const tripoint_bub_ms & p,
     const std::array<ter_id, 4> &neighborhood ) -> const structure_traits & {
+        const terrain_class &tc = terrain_class_of( t );
         const ter_id id( t.id );
         const bool no_floor = t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
-        const bool draw_floor = !no_floor && !skip_untextured_terrain_surface( t );
-        const bool is_tree = t.has_flag( "TREE" );
-        const bool is_shrub = t.has_flag( "SHRUB" );
-        const bool is_panel = door_or_window( t ) || wall_opening( t );
-        const bool is_fence = !is_panel && t.has_flag( "THIN_OBSTACLE" );
-        const bool is_upright = upright_equipment_terrain( t );
+        const bool draw_floor = !no_floor && !tc.skip_untextured;
+        const bool is_tree = tc.tree;
+        const bool is_shrub = tc.shrub;
+        const bool is_panel = tc.door_or_window || tc.wall_opening;
+        const bool is_fence = !is_panel && tc.thin_obstacle;
+        const bool is_upright = tc.upright_equipment;
         const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
         !is_upright && t.movecost == 0;
         const bool plain_floor = draw_floor && !is_tree && !is_shrub && !is_panel && !is_fence &&
@@ -5176,10 +5363,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         traits.draw_floor = draw_floor;
         traits.is_tree = is_tree;
         traits.is_shrub = is_shrub;
-        traits.water_depth = terrain_water_depth( t );
+        traits.water_depth = tc.water_depth;
         traits.is_water = traits.water_depth > 0.0f;
         traits.is_wall = is_wall;
-        traits.sun_transparent = sun_transparent_structure( t, is_panel, traits.is_wall );
+        traits.sun_transparent = tc.sun_transparent( is_panel, traits.is_wall );
         traits.sun_portal = traits.sun_transparent && is_panel;
         sprite_lookup_3d layers;
         lookup_sprite_layers_3d( tiles, id.id().str(), TILE_CATEGORY::TERRAIN, p,
@@ -5210,6 +5397,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         g_emit_logical_z = wz;
         wz += terrain_height_offset( here.get_abs( p ), grade );
         const bool deform_floor = terrain_height_enabled() && p.z() == 0;
+        const terrain_class &tc = terrain_class_of( t );
         const structure_traits &traits = structure_traits_for( t, p, neighborhood );
         if( traits.no_floor && !traits.is_tree && !traits.is_shrub )
         {
@@ -5283,7 +5471,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                1.0f, 1.0f, WALL_HEIGHT, traits.object_sprite,
                                color[0], color[1], color[2], true );
             mark_sun_transparent( v, traits.sun_transparent, traits.sun_portal );
-            mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+            mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
             ++count;
             drew = true;
         }
@@ -5522,6 +5710,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             return !furn_ok;
         }
         const ter_t &t = *tid;
+        const terrain_class &tc = terrain_class_of( t );
         const int ter_int = ter_id( tid ).to_i();
         if( t.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) )
         {
@@ -5534,20 +5723,20 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             return true;
         }
 
-        const bool is_tree = t.has_flag( "TREE" );
-        const bool is_shrub = t.has_flag( "SHRUB" );
+        const bool is_tree = tc.tree;
+        const bool is_shrub = tc.shrub;
         // doorways (open doors, empty frames) render exactly like closed
         // panels: the fg sprite stands on a thin slab over the bg (or t_floor
         // fallback) ground, and the inherited lintel caps the wall line
-        const bool is_opening = wall_opening( t );
-        const bool is_panel = door_or_window( t ) || is_opening;
-        const bool is_empty_frame = is_panel && empty_frame_terrain( t );
-        const bool is_fence = !is_panel && t.has_flag( "THIN_OBSTACLE" );
-        const bool is_flat_utility = is_fence && flat_utility_terrain( t, p.z() );
-        const bool is_upright_equipment = upright_equipment_terrain( t );
+        const bool is_opening = tc.wall_opening;
+        const bool is_panel = tc.door_or_window || is_opening;
+        const bool is_empty_frame = is_panel && tc.empty_frame;
+        const bool is_fence = !is_panel && tc.thin_obstacle;
+        const bool is_flat_utility = is_fence && tc.flat_utility( p.z() );
+        const bool is_upright_equipment = tc.upright_equipment;
         const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
                              !is_upright_equipment && t.movecost == 0;
-        const bool sun_transparent = sun_transparent_structure( t, is_panel, is_wall );
+        const bool sun_transparent = tc.sun_transparent( is_panel, is_wall );
         const bool plain_floor = !is_tree && !is_shrub && !is_panel && !is_fence &&
                                  !is_wall && !is_upright_equipment;
         // an edge segment's stored rotation is 0 for a N-S wall line and 1 for
@@ -5586,11 +5775,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         // layers: bg is the board/glass and fg only an indicator (key / alarm
         // icon); both layers stand on the panel and the floor falls back to
         // t_floor
-        const bool is_window_panel = t.has_flag( "WINDOW" ) && !t.has_flag( "DOOR" );
+        const bool is_window_panel = tc.str_window && !tc.str_door;
         const bool layered_face = is_panel && !is_empty_frame && btex && !is_opening &&
                                   wants_layered_face( t );
         // diagnostic: remembered door-family classification trace, once per id
-        if( is_panel || t.has_flag( "LOCKED" ) )
+        if( is_panel || tc.str_locked )
         {
             static std::unordered_set<std::string> logged_mem_doors;
             if( logged_mem_doors.size() < 300 && logged_mem_doors.insert( mem_ter ).second ) {
@@ -5599,7 +5788,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                               " opening=" + std::to_string( wall_opening( t ) ? 1 : 0 ) +
                               " layered=" + std::to_string( layered_face ? 1 : 0 ) +
                               " wall=" + std::to_string( is_wall ? 1 : 0 ) +
-                              " strlock=" + std::to_string( t.has_flag( "LOCKED" ) ? 1 : 0 ) +
+                              " strlock=" + std::to_string( tc.str_locked ? 1 : 0 ) +
                               " ftex=" + std::to_string( tl.fg_tex ? 1 : 0 ) +
                               " bg=" + std::to_string( btex ? 1 : 0 ) +
                               " ew=" + std::to_string( ew_line ? 1 : 0 ) );
@@ -5642,7 +5831,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             }
             ++count;
         } else if( !is_empty_frame && ( !is_flat_utility || ground_tex ) &&
-                   ( ground_tex || !skip_untextured_terrain_surface( t ) ) )
+                   ( ground_tex || !tc.skip_untextured ) )
         {
             // Horizontal objects without a bg must not acquire an unrelated
             // hash-colored floor box beneath their textured top and silhouette.
@@ -5751,7 +5940,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( v, px, py, wz + SILL_H, psx, psy, SILL_H, facespr,
                                    pr, pg, pb, false, 0, false, -1.0f, false, 1.0f, true );
                     mark_sun_transparent( v, sun_transparent, is_panel );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -5768,7 +5957,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( vo, opx, opy, wz + SILL_H, osx, osy, SILL_H, fspr,
                                    1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( wok && count + 2 <= MAX_DRAW_INSTANCES ) {
@@ -5781,12 +5970,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz, 1.0f, 1.0f, SILL_H, sill,
                                    1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, tc );
                     push_instance( vb, static_cast<float>( dx ), static_cast<float>( dy ),
                                    wz + SILL_H * 2.0f, 1.0f, 1.0f, WALL_HEIGHT - SILL_H * 2.0f,
                                    lintel, 1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, tc );
                     count += 2;
                 }
             } else {
@@ -5794,7 +5983,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     push_instance( v, px, py, wz, psx, psy, PANEL_HEIGHT, facespr,
                                    pr, pg, pb, false, 0, false, -1.0f, false, 1.0f, true );
                     mark_sun_transparent( v, sun_transparent, is_panel );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -5811,7 +6000,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     const float opy = ew_line ? py - grow * 0.5f : py;
                     push_instance( vo, opx, opy, wz, osx, osy, PANEL_HEIGHT, fspr,
                                    1.0f, 1.0f, 1.0f, false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( vo, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( wok && count + 1 <= MAX_DRAW_INSTANCES ) {
@@ -5821,7 +6010,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    wz + PANEL_HEIGHT, 1.0f, 1.0f, WALL_HEIGHT - PANEL_HEIGHT,
                                    lintel, 1.0f, 1.0f, 1.0f,
                                    false, 0, false, -1.0f, false, 1.0f, true );
-                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( vb, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
             }
@@ -5840,7 +6029,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                          false, 1.0f, true );
         } else if( is_fence )
         {
-            const float fh = t.has_flag( "TINY" ) ? 0.35f : FENCE_HEIGHT;
+            const float fh = tc.tiny ? 0.35f : FENCE_HEIGHT;
             std::vector<float> &v = bucket_for( MODE_LINEQUAD, ftex ? fspr.atlas : nullptr );
             // the stored subtile/rotation encode the fence run; a memory tile
             // has no neighbors to consult
@@ -5857,7 +6046,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 push_instance( v, dx + 0.5f, dy + 0.5f, wz, 1.0f, fh, 1.0f,
                                fspr, or_, og, ob, false, 0, false, run_ns ? 1.0f : 0.0f,
                                false, 1.0f, true );
-                mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                 ++count;
             } else {
                 sprite_info hspr = fspr;
@@ -5867,25 +6056,25 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( cn ) {
                     push_instance( v, fcx, fcy - 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( cs ) {
                     push_instance( v, fcx, fcy + 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 1.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( ce ) {
                     push_instance( v, fcx + 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 0.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
                 if( cw ) {
                     push_instance( v, fcx - 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                    or_, og, ob, false, 0, false, 0.0f, false, 1.0f, true );
-                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+                    mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
                     ++count;
                 }
             }
@@ -5896,7 +6085,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                            1.0f, 1.0f, WALL_HEIGHT, fspr, or_, og, ob,
                            false, 0, false, -1.0f, false, 1.0f, true );
             mark_sun_transparent( v, sun_transparent, is_panel );
-            mark_same_level_wall( v, g_emit_logical_z == 0.0f, t );
+            mark_same_level_wall( v, g_emit_logical_z == 0.0f, tc );
             ++count;
         }
 
@@ -6038,12 +6227,13 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( t == t_null ) {
                     continue;
                 }
+                const terrain_class &tc = terrain_class_of( *t );
                 wz += terrain_height_offset( here, p );
                 const graded_surface *active_grade = terrain_grade_at( here, p );
                 const bool deform_floor = terrain_height_enabled() && p.z() == 0;
                 const std::array<float, 4> terrain_emission = emission_from_light(
                             t->light_emitted, t->light_color );
-                const float water_depth = terrain_water_depth( *t );
+                const float water_depth = tc.water_depth;
                 const bool is_water = water_depth > 0.0f;
                 // A floor-blocked cell exposes only its wall face. The shared
                 // classifier and wall-specific light query must both pass;
@@ -6098,21 +6288,21 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     ++count;
                 }
 
-                const bool is_tree = t->has_flag( "TREE" );
-                const bool is_shrub = t->has_flag( "SHRUB" );
+                const bool is_tree = tc.tree;
+                const bool is_shrub = tc.shrub;
                 // door/window classification: closed doors/windows (DOOR/WINDOW
                 // flags or an "open" transform, plus the locked/broken families)
                 // and passable doorways (open doors, empty frames) all draw as
                 // standing slabs on the bg/t_floor ground
-                const bool is_opening = wall_opening( *t );
-                const bool is_panel = door_or_window( *t ) || is_opening;
-                const bool is_empty_frame = is_panel && empty_frame_terrain( *t );
-                const bool is_fence = !is_panel && t->has_flag( "THIN_OBSTACLE" );
-                const bool is_flat_utility = is_fence && flat_utility_terrain( *t, p.z() );
-                const bool is_upright_equipment = upright_equipment_terrain( *t );
+                const bool is_opening = tc.wall_opening;
+                const bool is_panel = tc.door_or_window || is_opening;
+                const bool is_empty_frame = is_panel && tc.empty_frame;
+                const bool is_fence = !is_panel && tc.thin_obstacle;
+                const bool is_flat_utility = is_fence && tc.flat_utility( p.z() );
+                const bool is_upright_equipment = tc.upright_equipment;
                 const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
                                      !is_upright_equipment && t->movecost == 0;
-                const bool sun_transparent = sun_transparent_structure( *t, is_panel, is_wall );
+                const bool sun_transparent = tc.sun_transparent( is_panel, is_wall );
                 // wall-line connections orient door/window panels and fence slabs
                 // (bit order S=1, E=2, W=4, N=8)
                 const uint8_t wall_conn = ( is_panel || ( is_fence && !is_flat_utility ) )
@@ -6168,22 +6358,21 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // face into layers: bg is the board/glass and fg only an
                 // indicator (key / alarm icon); both layers stand on the
                 // panel, floor falls back to t_floor
-                const bool is_window_panel = t->has_flag( "WINDOW" ) &&
-                                             !t->has_flag( "DOOR" );
+                const bool is_window_panel = tc.str_window && !tc.str_door;
                 const bool layered_face = is_panel && !is_empty_frame && btex && !is_opening &&
                                           wants_layered_face( *t );
                 // diagnostic: door-family classification trace, once per
                 // terrain id (strlock = raw flag string, doorenum = bitflag),
                 // so a missing slab can be traced from render3d_status.txt
-                if( door_or_window( *t ) || wall_opening( *t ) || t->has_flag( "LOCKED" ) ) {
+                if( tc.door_or_window || tc.wall_opening || tc.str_locked ) {
                     static std::unordered_set<std::string> logged_doors;
                     if( logged_doors.size() < 300 && logged_doors.insert( t->id.str() ).second ) {
                         write_status( std::string( "door: " ) + t->id.str() +
                                       " panel=" + std::to_string( is_panel ? 1 : 0 ) +
-                                      " opening=" + std::to_string( wall_opening( *t ) ? 1 : 0 ) +
+                                      " opening=" + std::to_string( tc.wall_opening ? 1 : 0 ) +
                                       " layered=" + std::to_string( layered_face ? 1 : 0 ) +
                                       " wall=" + std::to_string( is_wall ? 1 : 0 ) +
-                                      " strlock=" + std::to_string( t->has_flag( "LOCKED" ) ? 1 : 0 ) +
+                                      " strlock=" + std::to_string( tc.str_locked ? 1 : 0 ) +
                                       " doorenum=" + std::to_string(
                                           t->has_flag( ter_furn_flag::TFLAG_DOOR ) ? 1 : 0 ) +
                                       " ftex=" + std::to_string( ftex ? 1 : 0 ) +
@@ -6261,7 +6450,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 // get no hash-colored base when their tile has no real bg.
                 if( !wall_only && !open_air && !is_empty_frame &&
                     ( ( !is_flat_utility && ( dz <= 0 || shadow_only_tile ) ) || ground_tex ) &&
-                    ( ground_tex || !skip_untextured_terrain_surface( *t ) ) ) {
+                    ( ground_tex || !tc.skip_untextured ) ) {
                     // the base-id / wood-floor fallbacks have no connection
                     // rotation: only a shaped fg sprite carries one
                     const int ground_rot4 = ( !btex && !dtex ) ? frot4 : 0;
@@ -6445,7 +6634,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
                             mark_sun_transparent( v, sun_transparent, is_panel );
-                            mark_same_level_wall( v, dz == 0, *t );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -6463,7 +6652,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( vo, opx, opy, wz + SILL_H, osx, osy, SILL_H, fspr,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vo, dz == 0, *t );
+                            mark_same_level_wall( vo, dz == 0, tc );
                             ++count;
                         }
                         if( wok && count + 2 <= MAX_DRAW_INSTANCES ) {
@@ -6474,12 +6663,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            wz, 1.0f, 1.0f, SILL_H, sill,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0, *t );
+                            mark_same_level_wall( vb, dz == 0, tc );
                             push_instance( vb, static_cast<float>( dx ), static_cast<float>( dy ),
                                            wz + SILL_H * 2.0f, 1.0f, 1.0f, WALL_HEIGHT - SILL_H * 2.0f,
                                            lintel, tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0, *t );
+                            mark_same_level_wall( vb, dz == 0, tc );
                             count += 2;
                         }
                     } else {
@@ -6489,7 +6678,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            pr, pg, pb, false, 0, false, -1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
                             mark_sun_transparent( v, sun_transparent, is_panel );
-                            mark_same_level_wall( v, dz == 0, *t );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( layered_face && ftex && count < MAX_DRAW_INSTANCES ) {
@@ -6507,7 +6696,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( vo, opx, opy, wz, osx, osy, PANEL_HEIGHT, fspr,
                                            tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vo, dz == 0, *t );
+                            mark_same_level_wall( vo, dz == 0, tc );
                             ++count;
                         }
                         if( wok && count + 1 <= MAX_DRAW_INSTANCES ) {
@@ -6517,7 +6706,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                            wz + PANEL_HEIGHT, 1.0f, 1.0f, WALL_HEIGHT - PANEL_HEIGHT,
                                            lintel, tone.shade, tone.shade, tone.shade,
                                            false, 0, false, -1.0f, ghost, tone.sat );
-                            mark_same_level_wall( vb, dz == 0, *t );
+                            mark_same_level_wall( vb, dz == 0, tc );
                             ++count;
                         }
                     }
@@ -6539,7 +6728,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     // and top faces. pad encodes the run direction for the shader.
                     // Remaining TINY thin obstacles (dock rails) are low strips,
                     // not full-height fences
-                    const float fh = t->has_flag( "TINY" ) ? 0.35f : FENCE_HEIGHT;
+                    const float fh = tc.tiny ? 0.35f : FENCE_HEIGHT;
                     std::vector<float> &v = bucket_for( MODE_LINEQUAD, ftex ? fspr.atlas : nullptr );
                     // connection mask (S=1, E=2, W=4, N=8): straight runs stay one
                     // quad; corners, T-junctions, crossings and dead ends bend —
@@ -6555,7 +6744,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         push_instance( v, dx + 0.5f, dy + 0.5f, wz, 1.0f, fh, 1.0f,
                                        fspr, or_, og, ob, false, 0, false, ew_line ? 0.0f : 1.0f,
                                        ghost, tone.sat, false, false, false, 0, terrain_emission );
-                        mark_same_level_wall( v, dz == 0, *t );
+                        mark_same_level_wall( v, dz == 0, tc );
                         ++count;
                     } else {
                         // half quads sample half the sprite width so the texel
@@ -6568,28 +6757,28 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             push_instance( v, fcx, fcy - 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0, *t );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( cs ) {
                             push_instance( v, fcx, fcy + 0.25f, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 1.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0, *t );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( ce ) {
                             push_instance( v, fcx + 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0, *t );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                         if( cw ) {
                             push_instance( v, fcx - 0.25f, fcy, wz, 0.5f, fh, 1.0f, hspr,
                                            or_, og, ob, false, 0, false, 0.0f, ghost, tone.sat,
                                            false, false, false, 0, terrain_emission );
-                            mark_same_level_wall( v, dz == 0, *t );
+                            mark_same_level_wall( v, dz == 0, tc );
                             ++count;
                         }
                     }
@@ -6601,7 +6790,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    false, 0, false, -1.0f, ghost, tone.sat,
                                    false, false, false, 0, terrain_emission );
                     mark_sun_transparent( v, sun_transparent, is_panel );
-                    mark_same_level_wall( v, dz == 0, *t );
+                    mark_same_level_wall( v, dz == 0, tc );
                     ++count;
                 }
 
@@ -8684,6 +8873,32 @@ bool ensure_available( SDL_Renderer *renderer )
 }
 
 // NOLINTNEXTLINE(readability-function-size)
+// The fragment samplers that stay the same for every draw of one pass. Slot 0
+// is the per-segment atlas and is left for the caller to bind.
+std::array<SDL_GPUTextureSamplerBinding, 8> frame_shared_samplers(
+    const frame_slot &slot, const bool shadows_ready, const bool scene_light_ready,
+    const bool weather_mask_ready, const bool ao_ready, const bool cloud_bake_ready )
+{
+    std::array<SDL_GPUTextureSamplerBinding, 8> samplers{};
+    samplers[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
+    samplers[1].sampler = shadows_ready ? g_ctx.shadow_sampler : g_ctx.sampler;
+    samplers[2].texture = scene_light_ready ? slot.light_tex : g_ctx.fallback_tex;
+    samplers[2].sampler = g_ctx.sampler;
+    samplers[3].texture = ao_ready ? slot.ao_tex : g_ctx.fallback_tex;
+    samplers[3].sampler = ao_ready ? g_ctx.linear_sampler : g_ctx.sampler;
+    samplers[4].texture = weather_mask_ready ? slot.weather_mask_tex : g_ctx.fallback_tex;
+    samplers[4].sampler = g_ctx.sampler;
+    samplers[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                          g_ctx.fallback_tex;
+    samplers[5].sampler = g_ctx.sampler;
+    samplers[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
+                          g_ctx.fallback_tex;
+    samplers[6].sampler = g_ctx.sampler;
+    samplers[7].texture = cloud_bake_ready ? slot.cloud_tex : g_ctx.fallback_tex;
+    samplers[7].sampler = g_ctx.linear_sampler;
+    return samplers;
+}
+
 void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                           const tripoint_bub_ms &center, cata_tiles *tiles )
 {
@@ -9245,8 +9460,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         std::array<float, 4> cliff_uv;
         std::array<float, 4> cliff_tint;
         std::array<float, 4> cliff_params;
+        std::array<float, 4> cloud_mapping; // xy = baked cloud region centre, zw = 1 / region size
     };
-    static_assert( sizeof( frag_uniforms ) == 34 * 16, "terrain3d fragment UBO must match std140" );
+    static_assert( sizeof( frag_uniforms ) == 35 * 16, "terrain3d fragment UBO must match std140" );
     frag_uniforms frag_ub{};
     const tripoint_bub_ms upos = get_avatar().pos_bub();
     const float player_logical_z = ( upos.z() - center.z() ) * LEVEL_HEIGHT;
@@ -9336,6 +9552,28 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     frag_ub.cliff_uv = { g_cliff_sprite.u0, g_cliff_sprite.v0, g_cliff_sprite.u1, g_cliff_sprite.v1 };
     frag_ub.cliff_tint = { g_cliff_color[0], g_cliff_color[1], g_cliff_color[2], 1.0f };
     frag_ub.cliff_params = { g_cliff_sprite.atlas ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
+    // Cloud coverage bake: the region is centred where the sun ray through the
+    // view target meets the low cloud layer, so ground fragments at z = 0 land
+    // in the middle of the texture. cloud_mapping stays zero (sampling off)
+    // until the bake pass below confirms it can run.
+    struct cloud_bake_uniforms {
+        std::array<float, 4> region;
+        std::array<float, 4> mapping;
+        std::array<float, 4> wind;
+    };
+    static_assert( sizeof( cloud_bake_uniforms ) == 3 * 16, "cloud bake UBO must match std140" );
+    const float cloud_region_inv = 1.0f / ( 2.0f * CLOUD_BAKE_REGION_HALF );
+    const float cloud_ground_t = cloud_height / std::max( sun_dir.z, 0.05f );
+    cloud_bake_uniforms cloud_bake_ub{};
+    cloud_bake_ub.region = {
+        0.5f + sun_dir.x * cloud_ground_t, 0.5f + sun_dir.y * cloud_ground_t,
+        cloud_region_inv, cloud_region_inv
+    };
+    cloud_bake_ub.mapping = {
+        static_cast<float>( center.x() ), static_cast<float>( center.y() ), cloud_scale, storminess
+    };
+    cloud_bake_ub.wind = { wind_dir.x * drift_scale, wind_dir.y * drift_scale, cloudiness, 0.0f };
+    frag_ub.cloud_mapping = { 0.0f, 0.0f, 0.0f, 0.0f };
     water_ub.sunlight_color = frag_ub.sunlight_color;
 
     struct post_uniforms {
@@ -9539,6 +9777,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                                        g_ctx.sampler && g_ctx.linear_sampler;
     const bool water_ready = water_present && water_resources_ready;
     const bool mrt_active = bloom_ready || water_ready || bounce_ready;
+    // Same gate as cloud_sun_visibility() in terrain3d.frag: clouds on, above
+    // ground and the daylight term above its floor.
+    const bool cloud_bake_ready = cloudiness > 0.001f && above_ground && daylight > 0.05f &&
+                                  slot.cloud_tex && g_ctx.cloud_bake_pipeline && g_ctx.linear_sampler;
+    if( cloud_bake_ready ) {
+        frag_ub.cloud_mapping = cloud_bake_ub.region;
+    }
     uniforms.water_vertex[3] = water_present && visual_effect_enabled( "RENDER3D_WATER" )
                                ? std::clamp( 0.035f + weather.windspeed * 0.0015f, 0.035f, 0.065f )
                                : 0.0f;
@@ -9630,6 +9875,19 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         }
     }
 
+    if( cloud_bake_ready ) {
+        SDL_GPUColorTargetInfo cloud_target{};
+        cloud_target.texture = slot.cloud_tex;
+        cloud_target.load_op = SDL_GPU_LOADOP_CLEAR;
+        cloud_target.store_op = SDL_GPU_STOREOP_STORE;
+        cloud_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
+        SDL_GPURenderPass *cloud_pass = SDL_BeginGPURenderPass( cmd, &cloud_target, 1, nullptr );
+        SDL_BindGPUGraphicsPipeline( cloud_pass, g_ctx.cloud_bake_pipeline );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &cloud_bake_ub, sizeof( cloud_bake_ub ) );
+        SDL_DrawGPUPrimitives( cloud_pass, 3, 1, 0, 0 );
+        SDL_EndGPURenderPass( cloud_pass );
+    }
+
     if( shadows_ready ) {
         SDL_GPUDepthStencilTargetInfo shadow_depth{};
         shadow_depth.texture = slot.shadow_tex;
@@ -9700,6 +9958,14 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_GPUBufferBinding inst_bind{};
         inst_bind.buffer = slot.instance_vb;
         frag_ub.effect_params[3] = 1.0f;
+        // Samplers 1..7 and the frame UBO are the same for every segment of
+        // this pass; only the atlas (slot 0) and the mask switch change per draw.
+        const std::array<SDL_GPUTextureSamplerBinding, 8> shared_samplers =
+            frame_shared_samplers( slot, shadows_ready, scene_light_ready, weather_mask_ready,
+                                   false, cloud_bake_ready );
+        SDL_BindGPUFragmentSamplers( prepass, 1, &shared_samplers[1], 7 );
+        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+        std::array<float, 4> segment_params{ 1.0f, 0.0f, 0.0f, 0.0f };
         if( terrain_grid_ready && !grid_segments.empty() && g_ctx.terrain_grid_prepass_pipeline ) {
             SDL_BindGPUGraphicsPipeline( prepass, g_ctx.terrain_grid_prepass_pipeline );
             bind_terrain_height_vertex( prepass, slot );
@@ -9708,27 +9974,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             SDL_BindGPUIndexBuffer( prepass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
             for( const terrain_grid_segment &seg : grid_segments ) {
                 SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-                std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
-                sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
-                sampler_binds[0].sampler = g_ctx.sampler;
-                sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
-                sampler_binds[1].sampler = shadows_ready ? g_ctx.shadow_sampler : g_ctx.sampler;
-                sampler_binds[2].texture = scene_light_ready ? slot.light_tex : g_ctx.fallback_tex;
-                sampler_binds[2].sampler = g_ctx.sampler;
-                sampler_binds[3].texture = g_ctx.fallback_tex;
-                sampler_binds[3].sampler = g_ctx.linear_sampler;
-                sampler_binds[4].texture = weather_mask_ready ? slot.weather_mask_tex : g_ctx.fallback_tex;
-                sampler_binds[4].sampler = g_ctx.sampler;
-                sampler_binds[5].texture = slot.terrain_grid_material_tex;
-                sampler_binds[5].sampler = g_ctx.sampler;
-                sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                           g_ctx.fallback_tex;
-                sampler_binds[6].sampler = g_ctx.sampler;
-                SDL_BindGPUFragmentSamplers( prepass, 0, sampler_binds.data(), sampler_binds.size() );
+                SDL_GPUTextureSamplerBinding atlas_bind{};
+                atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+                atlas_bind.sampler = g_ctx.sampler;
+                SDL_BindGPUFragmentSamplers( prepass, 0, &atlas_bind, 1 );
                 uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
                 SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
-                frag_ub.mask_params[3] = 1.0f;
-                SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+                SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
                 SDL_DrawGPUIndexedPrimitives( prepass, seg.num_indices, 1, seg.first_index, 0, 0 );
             }
         }
@@ -9756,29 +10008,15 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             const SDL_GPUBufferBinding vbs[2] = { geom_bind, inst_bind };
             SDL_BindGPUVertexBuffers( prepass, 0, vbs, 2 );
             SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-            std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
-            sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
-            sampler_binds[0].sampler = g_ctx.sampler;
-            sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
-            sampler_binds[1].sampler = shadows_ready ? g_ctx.shadow_sampler : g_ctx.sampler;
-            sampler_binds[2].texture = scene_light_ready ? slot.light_tex : g_ctx.fallback_tex;
-            sampler_binds[2].sampler = g_ctx.sampler;
-            sampler_binds[3].texture = g_ctx.fallback_tex;
-            sampler_binds[3].sampler = g_ctx.linear_sampler;
-            sampler_binds[4].texture = weather_mask_ready ? slot.weather_mask_tex : g_ctx.fallback_tex;
-            sampler_binds[4].sampler = g_ctx.sampler;
-            sampler_binds[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
-                                       g_ctx.fallback_tex;
-            sampler_binds[5].sampler = g_ctx.sampler;
-            sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                       g_ctx.fallback_tex;
-            sampler_binds[6].sampler = g_ctx.sampler;
-            SDL_BindGPUFragmentSamplers( prepass, 0, sampler_binds.data(), sampler_binds.size() );
+            SDL_GPUTextureSamplerBinding atlas_bind{};
+            atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            atlas_bind.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( prepass, 0, &atlas_bind, 1 );
             uniforms.params = { static_cast<float>( seg.mode ), 0.0f, 0.0f, 0.0f };
             SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
-            frag_ub.mask_params[3] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
-                                       seg.mode == MODE_FLATQUAD ) ? 1.0f : 0.0f;
-            SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+            segment_params[0] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
+                                  seg.mode == MODE_FLATQUAD ) ? 1.0f : 0.0f;
+            SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
             SDL_DrawGPUPrimitives( prepass, verts_per_instance, seg.num_instances, 0, seg.first_instance );
         }
         SDL_EndGPURenderPass( prepass );
@@ -9836,6 +10074,14 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, world_targets,
                               mrt_active ? 2 : 1, &depth_target );
+    // Samplers 1..7 and the frame UBO are the same for every segment of this
+    // pass; only the atlas (slot 0) and the mask switch change per draw.
+    const std::array<SDL_GPUTextureSamplerBinding, 8> shared_samplers =
+        frame_shared_samplers( slot, shadows_ready, scene_light_ready, weather_mask_ready,
+                               ao_ready, cloud_bake_ready );
+    SDL_BindGPUFragmentSamplers( pass, 1, &shared_samplers[1], 7 );
+    SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+    std::array<float, 4> segment_params{ 1.0f, 0.0f, 0.0f, 0.0f };
     if( terrain_grid_ready && !grid_segments.empty() &&
         ( mrt_active ? g_ctx.terrain_grid_pipeline_mrt : g_ctx.terrain_grid_pipeline ) ) {
         SDL_BindGPUGraphicsPipeline( pass, mrt_active ? g_ctx.terrain_grid_pipeline_mrt :
@@ -9846,27 +10092,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_BindGPUIndexBuffer( pass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
         for( const terrain_grid_segment &seg : grid_segments ) {
             SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-            std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
-            sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
-            sampler_binds[0].sampler = g_ctx.sampler;
-            sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
-            sampler_binds[1].sampler = shadows_ready ? g_ctx.shadow_sampler : g_ctx.sampler;
-            sampler_binds[2].texture = scene_light_ready ? slot.light_tex : g_ctx.fallback_tex;
-            sampler_binds[2].sampler = g_ctx.sampler;
-            sampler_binds[3].texture = ao_ready ? slot.ao_tex : g_ctx.fallback_tex;
-            sampler_binds[3].sampler = ao_ready ? g_ctx.linear_sampler : g_ctx.sampler;
-            sampler_binds[4].texture = weather_mask_ready ? slot.weather_mask_tex : g_ctx.fallback_tex;
-            sampler_binds[4].sampler = g_ctx.sampler;
-            sampler_binds[5].texture = slot.terrain_grid_material_tex;
-            sampler_binds[5].sampler = g_ctx.sampler;
-            sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                       g_ctx.fallback_tex;
-            sampler_binds[6].sampler = g_ctx.sampler;
-            SDL_BindGPUFragmentSamplers( pass, 0, sampler_binds.data(), sampler_binds.size() );
+            SDL_GPUTextureSamplerBinding atlas_bind{};
+            atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+            atlas_bind.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( pass, 0, &atlas_bind, 1 );
             uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
             SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
-            frag_ub.mask_params[3] = 1.0f;
-            SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+            SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
             SDL_DrawGPUIndexedPrimitives( pass, seg.num_indices, 1, seg.first_index, 0, 0 );
         }
     }
@@ -9907,24 +10139,10 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         const SDL_GPUBufferBinding vbs[2] = { geom_bind, inst_bind };
         SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
         SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-        std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
-        sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
-        sampler_binds[0].sampler = g_ctx.sampler;
-        sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
-        sampler_binds[1].sampler = shadows_ready ? g_ctx.shadow_sampler : g_ctx.sampler;
-        sampler_binds[2].texture = scene_light_ready ? slot.light_tex : g_ctx.fallback_tex;
-        sampler_binds[2].sampler = g_ctx.sampler;
-        sampler_binds[3].texture = ao_ready ? slot.ao_tex : g_ctx.fallback_tex;
-        sampler_binds[3].sampler = ao_ready ? g_ctx.linear_sampler : g_ctx.sampler;
-        sampler_binds[4].texture = weather_mask_ready ? slot.weather_mask_tex : g_ctx.fallback_tex;
-        sampler_binds[4].sampler = g_ctx.sampler;
-        sampler_binds[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
-                                   g_ctx.fallback_tex;
-        sampler_binds[5].sampler = g_ctx.sampler;
-        sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                   g_ctx.fallback_tex;
-        sampler_binds[6].sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( pass, 0, sampler_binds.data(), sampler_binds.size() );
+        SDL_GPUTextureSamplerBinding atlas_bind{};
+        atlas_bind.texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
+        atlas_bind.sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( pass, 0, &atlas_bind, 1 );
         // decal modes share their geometry path with the plain modes
         // (6 -> flatquad 5, 7 -> fence linequad 4); the shader never sees them
         const int shader_mode = seg.mode == MODE_FLATQUAD_DECAL ? MODE_FLATQUAD :
@@ -9935,11 +10153,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         // fence quads (incl. low thin obstacles like downspouts), vehicle side
         // panels (the mask cuts a soft hole so the rider stays visible) and the
         // flat floor quads (roof corner cutouts above the player)
-        frag_ub.mask_params[3] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
-                                   seg.mode == MODE_FLATQUAD ||
-                                   seg.mode == MODE_LINEQUAD_DECAL )
-                                 ? 1.0f : 0.0f;
-        SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
+        segment_params[0] = ( seg.mode == MODE_BOX || seg.mode == MODE_LINEQUAD ||
+                              seg.mode == MODE_FLATQUAD ||
+                              seg.mode == MODE_LINEQUAD_DECAL )
+                            ? 1.0f : 0.0f;
+        SDL_PushGPUFragmentUniformData( cmd, 1, segment_params.data(), sizeof( segment_params ) );
         SDL_DrawGPUPrimitives( pass, verts_per_instance, seg.num_instances, 0, seg.first_instance );
     }
     SDL_EndGPURenderPass( pass );

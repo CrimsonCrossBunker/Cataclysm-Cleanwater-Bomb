@@ -17,6 +17,7 @@ layout(set = 2, binding = 3) uniform sampler2D ao_tex;
 layout(set = 2, binding = 4) uniform sampler2D weather_mask_tex;
 layout(set = 2, binding = 5) uniform sampler2D grid_material_tex;
 layout(set = 2, binding = 6) uniform sampler2D cliff_tex;
+layout(set = 2, binding = 7) uniform sampler2D cloud_tex;
 
 layout(set = 3, binding = 0) uniform FragUBO {
     vec4 eye_pos;      // xyz = camera position (scene coords)
@@ -53,6 +54,13 @@ layout(set = 3, binding = 0) uniform FragUBO {
     vec4 cliff_uv;     // atlas UV rect for the solid-earth side sprite
     vec4 cliff_tint;
     vec4 cliff_params; // x = textured
+    vec4 cloud_mapping; // xy = baked cloud region centre on the cloud plane, zw = 1 / region size
+};
+
+// Per draw segment: only this changes between segments of one pass, so the
+// whole FragUBO is pushed once per pass and this block once per segment.
+layout(set = 3, binding = 1) uniform SegmentUBO {
+    vec4 segment_params; // x = camera->player occlusion mask enabled
 };
 
 #include "weather3d.glsl"
@@ -209,26 +217,45 @@ float cloud_sun_visibility()
     if( atmosphere_sun.z <= 0.05 || atmosphere_sun.w <= 0.05 ) {
         return 1.0;
     }
+    // Both cloud layers are baked into one small texture over world XY
+    // (cloud3d_bake.frag): each layer's coverage is a function of where the sun
+    // ray through this fragment meets that layer's plane, so one lookup replaces
+    // the per-pixel cloud noise. Fragments whose meeting point falls outside the
+    // baked region (far tiles at a low sun), and frames where the bake pass did
+    // not run, evaluate the noise directly.
+    const bool baked = cloud_mapping.z > 0.0;
     float low_coverage = 0.0;
     if( atmosphere_params.x > v_world.z ) {
         float cloud_t = ( atmosphere_params.x - v_world.z ) / atmosphere_sun.z;
         vec2 cloud_xy = v_world.xy + atmosphere_sun.xy * cloud_t;
-        vec2 coordinates = atmosphere_cloud_coordinates(
-                               cloud_xy, atmosphere_origin.xy,
-                               atmosphere_wind.xy, atmosphere_params.y );
-        low_coverage = atmosphere_low_cloud_coverage(
-                           coordinates, atmosphere_wind.z, atmosphere_origin.z );
+        vec2 cloud_uv = ( cloud_xy - cloud_mapping.xy ) * cloud_mapping.zw + 0.5;
+        if( baked && cloud_uv.x > 0.0 && cloud_uv.x < 1.0 &&
+            cloud_uv.y > 0.0 && cloud_uv.y < 1.0 ) {
+            low_coverage = textureLod( cloud_tex, cloud_uv, 0.0 ).r;
+        } else {
+            vec2 coordinates = atmosphere_cloud_coordinates(
+                                   cloud_xy, atmosphere_origin.xy,
+                                   atmosphere_wind.xy, atmosphere_params.y );
+            low_coverage = atmosphere_low_cloud_coverage(
+                               coordinates, atmosphere_wind.z, atmosphere_origin.z );
+        }
     }
     float high_coverage = 0.0;
     float high_height = atmosphere_params.x * 1.85;
     if( high_height > v_world.z ) {
         float cloud_t = ( high_height - v_world.z ) / atmosphere_sun.z;
         vec2 cloud_xy = v_world.xy + atmosphere_sun.xy * cloud_t;
-        vec2 coordinates = atmosphere_high_cloud_coordinates(
-                               cloud_xy, atmosphere_origin.xy,
-                               atmosphere_wind.xy, atmosphere_params.y );
-        high_coverage = atmosphere_high_cloud_coverage(
-                            coordinates, atmosphere_wind.z, atmosphere_origin.z );
+        vec2 cloud_uv = ( cloud_xy - cloud_mapping.xy ) * cloud_mapping.zw + 0.5;
+        if( baked && cloud_uv.x > 0.0 && cloud_uv.x < 1.0 &&
+            cloud_uv.y > 0.0 && cloud_uv.y < 1.0 ) {
+            high_coverage = textureLod( cloud_tex, cloud_uv, 0.0 ).g;
+        } else {
+            vec2 coordinates = atmosphere_high_cloud_coordinates(
+                                   cloud_xy, atmosphere_origin.xy,
+                                   atmosphere_wind.xy, atmosphere_params.y );
+            high_coverage = atmosphere_high_cloud_coverage(
+                                coordinates, atmosphere_wind.z, atmosphere_origin.z );
+        }
     }
     float occlusion = low_coverage * ( 0.55 + 0.20 * atmosphere_origin.z ) +
                       high_coverage * 0.22;
@@ -305,7 +332,7 @@ void main()
                                  ( flags & 262144 ) != 0;
     const bool natural_ground_top = terrain_surface && v_normal.z > 0.5 &&
                                     abs( v_tile.z - player_pos.w ) < 0.01;
-    const bool mask_candidate = mask_params.w > 0.5 && !same_level_wall && !cursor_overlay &&
+    const bool mask_candidate = segment_params.x > 0.5 && !same_level_wall && !cursor_overlay &&
                                 !natural_ground_top && v_world.z > mask_params.z + 0.15;
     // Most fragments do not use screen-door transparency. Avoid evaluating a
     // sine hash unless this fragment can actually enter a dithered branch.
