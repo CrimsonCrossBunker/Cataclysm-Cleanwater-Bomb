@@ -33,9 +33,10 @@ vec4 terrain_tile_display( ivec2 tile )
     }
     tile = clamp( tile, ivec2( 0 ), size - 2 );
     vec4 display = texelFetch( grid_material_tex, ivec2( tile.x * 5 + 3, tile.y ), 0 );
-    // Uploads cover only the active bounds. A per-gather serial rejects stale
-    // metadata elsewhere in the persistent texture without clearing all of it.
-    return abs( display.w - height_mapping.w ) < 0.5 ? display : vec4( 0.0 );
+    // Uploads cover only the cells whose bytes changed. A cleared occupancy
+    // flag marks the cells this gather did not visit, so stale metadata
+    // elsewhere in the persistent texture is ignored.
+    return display.z > 0.5 ? display : vec4( 0.0 );
 }
 
 vec4 terrain_tile_display_at( vec2 world_xy )

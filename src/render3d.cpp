@@ -227,16 +227,17 @@ uint64_t terrain_grid_hash_u32( uint64_t hash, const uint32_t value )
     return hash;
 }
 
-uint64_t terrain_grid_hash_float( uint64_t hash, const float value )
-{
-    uint32_t bits = 0;
-    static_assert( sizeof( bits ) == sizeof( value ), "terrain grid hashes float bit patterns" );
-    std::memcpy( &bits, &value, sizeof( bits ) );
-    return terrain_grid_hash_u32( hash, bits );
-}
+// Records a cell whose material bytes the gather just wrote; defined after the
+// frame slots, which it updates.
+void terrain_grid_note_cell( Uint32 cell );
 
 struct terrain_grid_gather { // NOLINT(cata-xy)
     std::vector<float> materials;
+    // What the slot textures are known to hold. A cell is uploaded again only
+    // when it differs from this mirror, so a camera move that keeps the view
+    // centre re-uploads the tiles that entered or left the view instead of the
+    // whole active rectangle.
+    std::vector<float> uploaded;
     std::vector<terrain_grid_bucket> buckets;
     std::vector<Uint32> cells;
     std::vector<Uint32> cliff_indices;
@@ -247,31 +248,24 @@ struct terrain_grid_gather { // NOLINT(cata-xy)
     int max_x = -1;
     int max_y = -1;
     uint64_t tiles = 0;
-    uint32_t serial = 0;
+    // Absolute origin the cell indices are relative to.
+    point_abs_ms origin = point_abs_ms::zero;
+    // Hash of the gathered cell set and its bucket order: the index buffer only
+    // needs a new upload when it changes.
     uint64_t hash = TERRAIN_GRID_HASH_BASIS;
-    uint64_t previous_hash = TERRAIN_GRID_HASH_BASIS;
 
     bool empty() const {
         return tiles == 0;
     }
-    void finish() {
-        if( hash == previous_hash ) {
-            return;
-        }
-        previous_hash = hash;
-        ++serial;
-        for( const Uint32 cell : cells ) {
-            materials[static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS + 15] =
-                static_cast<float>( serial );
-        }
-    }
     void clear() {
         hash = TERRAIN_GRID_HASH_BASIS;
         materials.resize( TERRAIN_HEIGHT_SAMPLE_COUNT * TERRAIN_GRID_MATERIAL_FLOATS );
+        uploaded.resize( TERRAIN_HEIGHT_SAMPLE_COUNT * TERRAIN_GRID_MATERIAL_FLOATS );
         // Only invalidate metadata written last frame. Most of this large table
         // is sparse, and stale occupancy must not create phantom cliff faces.
         for( const Uint32 cell : cells ) {
             materials[static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS + 14] = 0.0f;
+            terrain_grid_note_cell( cell );
         }
         cells.clear();
         cliff_indices.clear();
@@ -854,8 +848,14 @@ struct frame_slot {
     size_t terrain_grid_ib_size = 0;
     SDL_GPUTransferBuffer *terrain_grid_index_tb = nullptr;
     size_t terrain_grid_index_tb_size = 0;
-    uint64_t terrain_grid_hash = 0;
-    uint32_t terrain_grid_serial = 0;
+    // Terrain grid state behind this slot's material texture and index buffer:
+    // the cell-set hash the index buffer holds, the cells whose bytes changed
+    // since its last upload, which cells it has uploaded for the current grid
+    // origin, and a full re-upload request after that origin moved.
+    uint64_t terrain_grid_set_hash = 0;
+    std::vector<Uint32> terrain_grid_pending;
+    std::vector<uint8_t> terrain_grid_valid;
+    bool terrain_grid_resync = true;
     SDL_GPUTexture *weather_mask_tex = nullptr;
     SDL_GPUTransferBuffer *weather_mask_tb = nullptr;
     uint64_t weather_mask_revision = 0;
@@ -931,6 +931,50 @@ struct context {
 
 context g_ctx;
 frame_slot *g_recording_slot = nullptr;
+
+// Records a cell whose material bytes the gather just wrote. The slot being
+// recorded needs the bytes when they changed or when its texture never held
+// this cell for the current grid origin; another slot needs them when they
+// changed and it holds the older copy.
+void terrain_grid_note_cell( const Uint32 cell )
+{
+    constexpr size_t cell_bytes = TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
+    const size_t offset = static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
+    const float *content = g_terrain_grid.materials.data() + offset;
+    float *mirror = g_terrain_grid.uploaded.data() + offset;
+    const bool changed = std::memcmp( content, mirror, cell_bytes ) != 0;
+    if( changed ) {
+        std::memcpy( mirror, content, cell_bytes );
+    }
+    for( frame_slot &slot : g_ctx.slots ) {
+        const bool known = slot.terrain_grid_valid[cell] != 0;
+        const bool needed = &slot == g_recording_slot ? ( changed || !known ) : ( changed && known );
+        if( needed ) {
+            slot.terrain_grid_pending.push_back( cell );
+        }
+    }
+}
+
+// Starts a gather for the given grid origin. A moved origin shifts every cell
+// index, so the slots have to re-upload the whole active rectangle once.
+void terrain_grid_begin_frame( const point_abs_ms &origin )
+{
+    for( frame_slot &slot : g_ctx.slots ) {
+        if( slot.terrain_grid_valid.size() != TERRAIN_HEIGHT_SAMPLE_COUNT ) {
+            slot.terrain_grid_valid.assign( TERRAIN_HEIGHT_SAMPLE_COUNT, 0 );
+            slot.terrain_grid_resync = true;
+        }
+    }
+    if( origin != g_terrain_grid.origin ) {
+        g_terrain_grid.origin = origin;
+        for( frame_slot &slot : g_ctx.slots ) {
+            std::fill( slot.terrain_grid_valid.begin(), slot.terrain_grid_valid.end(), 0 );
+            slot.terrain_grid_resync = true;
+        }
+    }
+    g_terrain_grid.clear();
+}
+
 bool g_available = false;
 SDL_Renderer *g_probed_renderer = nullptr;
 
@@ -1240,6 +1284,7 @@ struct frame_profile {
     double record_ms = 0.0;
     double wait_ms = 0.0;
     double composite_ms = 0.0;
+    double grid_ms = 0.0;
     double total_ms = 0.0;
 
     void add( const frame_profile &other ) {
@@ -1278,6 +1323,7 @@ struct frame_profile {
         record_ms += other.record_ms;
         wait_ms += other.wait_ms;
         composite_ms += other.composite_ms;
+        grid_ms += other.grid_ms;
         total_ms += other.total_ms;
     }
 };
@@ -1311,6 +1357,7 @@ void publish_profile( const frame_profile &frame )
         << " record=" << avg( total.record_ms )
         << " wait=" << avg( total.wait_ms )
         << " composite=" << avg( total.composite_ms )
+        << " grid=" << avg( total.grid_ms )
         << " | tiles=" << avg( total.main_tiles )
         << " coarse_skip=" << avg( total.coarse_tiles )
         << " frustum_skip=" << avg( total.frustum_tiles )
@@ -1615,16 +1662,21 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         ( has_indices && ( !slot.terrain_grid_ib || !slot.terrain_grid_index_tb ) ) ) {
         return false;
     }
-    if( slot.terrain_grid_hash == g_terrain_grid.hash &&
-        slot.terrain_grid_serial == g_terrain_grid.serial ) {
+    // After the grid origin moved this slot re-uploads the whole active
+    // rectangle. Otherwise it uploads only the cells whose bytes changed since
+    // its last upload, and the index buffer only when the cell set changed.
+    const bool resync = slot.terrain_grid_resync;
+    const bool indices_changed = slot.terrain_grid_set_hash != g_terrain_grid.hash;
+    const bool materials_changed = resync || !slot.terrain_grid_pending.empty();
+    const bool upload_indices = has_indices && indices_changed;
+    if( !materials_changed && !upload_indices ) {
         return true;
     }
-
-    auto *material = static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
-                                          slot.terrain_grid_material_tb, false ) );
-    auto *index_data = has_indices ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
+    auto *material = materials_changed ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
+                                       slot.terrain_grid_material_tb, false ) ) : nullptr;
+    auto *index_data = upload_indices ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
                        slot.terrain_grid_index_tb, false ) ) : nullptr;
-    if( !material || ( has_indices && !index_data ) ) {
+    if( ( materials_changed && !material ) || ( upload_indices && !index_data ) ) {
         if( material ) {
             SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
         }
@@ -1633,59 +1685,117 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         }
         return false;
     }
+    // Runs of changed cells inside one row, uploaded as separate regions.
+    struct grid_run {
+        Uint32 first;
+        Uint32 count;
+    };
+    static std::vector<grid_run> runs;
+    runs.clear();
+    size_t material_bytes = 0;
     const int width = g_terrain_grid.max_x - g_terrain_grid.min_x + 1;
     const int height = g_terrain_grid.max_y - g_terrain_grid.min_y + 1;
-    for( int y = 0; y < height; ++y ) {
-        const size_t floats = ( static_cast<size_t>( g_terrain_grid.min_y + y ) * TERRAIN_HEIGHT_SIZE +
-                                g_terrain_grid.min_x ) * TERRAIN_GRID_MATERIAL_FLOATS;
-        const size_t bytes = static_cast<size_t>( width ) * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
-        std::memcpy( material + floats * sizeof( float ), g_terrain_grid.materials.data() + floats, bytes );
+    if( resync ) {
+        for( int y = 0; y < height; ++y ) {
+            const size_t floats = ( static_cast<size_t>( g_terrain_grid.min_y + y ) * TERRAIN_HEIGHT_SIZE +
+                                    g_terrain_grid.min_x ) * TERRAIN_GRID_MATERIAL_FLOATS;
+            const size_t bytes = static_cast<size_t>( width ) * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
+            std::memcpy( material + floats * sizeof( float ), g_terrain_grid.materials.data() + floats, bytes );
+            material_bytes += bytes;
+        }
+    } else if( materials_changed ) {
+        std::vector<Uint32> &pending = slot.terrain_grid_pending;
+        std::sort( pending.begin(), pending.end() );
+        pending.erase( std::unique( pending.begin(), pending.end() ), pending.end() );
+        for( size_t i = 0; i < pending.size(); ) {
+            size_t j = i + 1;
+            while( j < pending.size() && pending[j] == pending[j - 1] + 1 ) {
+                ++j;
+            }
+            const size_t floats = static_cast<size_t>( pending[i] ) * TERRAIN_GRID_MATERIAL_FLOATS;
+            const size_t bytes = ( j - i ) * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
+            std::memcpy( material + floats * sizeof( float ), g_terrain_grid.materials.data() + floats, bytes );
+            material_bytes += bytes;
+            runs.push_back( { pending[i], static_cast<Uint32>( j - i ) } );
+            i = j;
+        }
     }
-    if( has_indices ) {
+    if( upload_indices ) {
         std::memcpy( index_data, indices.data(), index_bytes );
     }
 
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass( cmd );
     if( !copy ) {
-        SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
-        if( has_indices ) {
+        if( material ) {
+            SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
+        }
+        if( index_data ) {
             SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
         }
         return false;
     }
-    const size_t material_offset = ( static_cast<size_t>( g_terrain_grid.min_y ) * TERRAIN_HEIGHT_SIZE +
-                                     g_terrain_grid.min_x ) * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
-    SDL_GPUTextureTransferInfo material_src{};
-    material_src.transfer_buffer = slot.terrain_grid_material_tb;
-    material_src.offset = static_cast<Uint32>( material_offset );
-    material_src.pixels_per_row = TERRAIN_HEIGHT_SIZE * 5;
-    material_src.rows_per_layer = TERRAIN_HEIGHT_SIZE;
-    SDL_GPUTextureRegion material_dst{};
-    material_dst.texture = slot.terrain_grid_material_tex;
-    material_dst.x = g_terrain_grid.min_x * 5;
-    material_dst.y = g_terrain_grid.min_y;
-    material_dst.w = width * 5;
-    material_dst.h = height;
-    material_dst.d = 1;
-    SDL_UploadToGPUTexture( copy, &material_src, &material_dst, false );
-
-    SDL_GPUTransferBufferLocation index_src{};
-    index_src.transfer_buffer = slot.terrain_grid_index_tb;
-    SDL_GPUBufferRegion index_dst{};
-    index_dst.buffer = slot.terrain_grid_ib;
-    index_dst.size = static_cast<Uint32>( index_bytes );
-    if( has_indices ) {
+    if( resync ) {
+        const size_t material_offset = ( static_cast<size_t>( g_terrain_grid.min_y ) * TERRAIN_HEIGHT_SIZE +
+                                         g_terrain_grid.min_x ) * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
+        SDL_GPUTextureTransferInfo material_src{};
+        material_src.transfer_buffer = slot.terrain_grid_material_tb;
+        material_src.offset = static_cast<Uint32>( material_offset );
+        material_src.pixels_per_row = TERRAIN_HEIGHT_SIZE * 5;
+        material_src.rows_per_layer = TERRAIN_HEIGHT_SIZE;
+        SDL_GPUTextureRegion material_dst{};
+        material_dst.texture = slot.terrain_grid_material_tex;
+        material_dst.x = g_terrain_grid.min_x * 5;
+        material_dst.y = g_terrain_grid.min_y;
+        material_dst.w = width * 5;
+        material_dst.h = height;
+        material_dst.d = 1;
+        SDL_UploadToGPUTexture( copy, &material_src, &material_dst, false );
+    } else {
+        for( const grid_run &run : runs ) {
+            SDL_GPUTextureTransferInfo run_src{};
+            run_src.transfer_buffer = slot.terrain_grid_material_tb;
+            run_src.offset = static_cast<Uint32>( static_cast<size_t>( run.first ) *
+                                                  TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float ) );
+            run_src.pixels_per_row = run.count * 5;
+            run_src.rows_per_layer = 1;
+            SDL_GPUTextureRegion run_dst{};
+            run_dst.texture = slot.terrain_grid_material_tex;
+            run_dst.x = run.first % static_cast<Uint32>( TERRAIN_HEIGHT_SIZE ) * 5;
+            run_dst.y = run.first / static_cast<Uint32>( TERRAIN_HEIGHT_SIZE );
+            run_dst.w = run.count * 5;
+            run_dst.h = 1;
+            run_dst.d = 1;
+            SDL_UploadToGPUTexture( copy, &run_src, &run_dst, false );
+        }
+    }
+    if( upload_indices ) {
+        SDL_GPUTransferBufferLocation index_src{};
+        index_src.transfer_buffer = slot.terrain_grid_index_tb;
+        SDL_GPUBufferRegion index_dst{};
+        index_dst.buffer = slot.terrain_grid_ib;
+        index_dst.size = static_cast<Uint32>( index_bytes );
         SDL_UploadToGPUBuffer( copy, &index_src, &index_dst, false );
     }
     SDL_EndGPUCopyPass( copy );
-    SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
-    if( has_indices ) {
+    if( material ) {
+        SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
+    }
+    if( index_data ) {
         SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
     }
-    slot.terrain_grid_hash = g_terrain_grid.hash;
-    slot.terrain_grid_serial = g_terrain_grid.serial;
-    g_profile.grid_upload_bytes += index_bytes +
-                                   static_cast<size_t>( width ) * height * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
+    if( resync ) {
+        for( const Uint32 cell : g_terrain_grid.cells ) {
+            slot.terrain_grid_valid[cell] = 1;
+        }
+    } else {
+        for( const Uint32 cell : slot.terrain_grid_pending ) {
+            slot.terrain_grid_valid[cell] = 1;
+        }
+    }
+    slot.terrain_grid_pending.clear();
+    slot.terrain_grid_resync = false;
+    slot.terrain_grid_set_hash = g_terrain_grid.hash;
+    g_profile.grid_upload_bytes += material_bytes + ( upload_indices ? index_bytes : 0 );
     return true;
 }
 
@@ -1921,8 +2031,10 @@ void context::teardown()
                 SDL_ReleaseGPUTransferBuffer( device, slot.weather_mask_tb );
                 slot.weather_mask_tb = nullptr;
             }
-            slot.terrain_grid_hash = 0;
-            slot.terrain_grid_serial = 0;
+            slot.terrain_grid_set_hash = 0;
+            slot.terrain_grid_pending.clear();
+            slot.terrain_grid_valid.clear();
+            slot.terrain_grid_resync = true;
             slot.weather_mask_revision = 0;
             slot.light_generations.fill( std::numeric_limits<uint64_t>::max() );
             if( slot.instance_tb ) {
@@ -2198,8 +2310,10 @@ bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
             SDL_ReleaseGPUTransferBuffer( g_ctx.device, slot.weather_mask_tb );
             slot.weather_mask_tb = nullptr;
         }
-        slot.terrain_grid_hash = 0;
-        slot.terrain_grid_serial = 0;
+        slot.terrain_grid_set_hash = 0;
+        slot.terrain_grid_pending.clear();
+        slot.terrain_grid_valid.clear();
+        slot.terrain_grid_resync = true;
         slot.weather_mask_revision = 0;
         slot.light_generations.fill( std::numeric_limits<uint64_t>::max() );
     }
@@ -3983,7 +4097,9 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
         g_terrain_grid.cells.push_back( cell );
     }
     out[14] = 1.0f;
-    out[15] = static_cast<float>( g_terrain_grid.serial );
+    // The shaders treat the occupancy flag as the cell's validity, so no
+    // per-gather serial is stored here.
+    out[15] = 0.0f;
     out[16] = std::max( water_depth, 0.0f );
     g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
     g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
@@ -4027,19 +4143,12 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr, // NO
     out[11] = emission[2];
     register_grid_ground_height( dx, dy, grade, transport, water_depth );
 
+    // The cell set and its bucket order decide the index buffer; the material
+    // bytes are compared against the upload mirror instead of hashed.
     g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash, cell );
-    const uint64_t atlas = reinterpret_cast<uintptr_t>( spr.atlas );
     g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash,
-                          static_cast<uint32_t>( atlas ) );
-    g_terrain_grid.hash = terrain_grid_hash_u32( g_terrain_grid.hash,
-                          static_cast<uint32_t>( atlas >> 32 ) );
-    // The content serial is derived after gathering; it must not make identical
-    // frames look different. Remaining active material channels affect sampling.
-    for( int i = 0; i <= 16; ++i ) {
-        if( i != 15 ) {
-            g_terrain_grid.hash = terrain_grid_hash_float( g_terrain_grid.hash, out[i] );
-        }
-    }
+                          static_cast<uint32_t>( reinterpret_cast<uintptr_t>( spr.atlas ) ) );
+    terrain_grid_note_cell( cell );
 
     const Uint32 v00 = cell * 4;
     const Uint32 v10 = v00 + 1;
@@ -5162,7 +5271,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     map &here = get_map();
     g_shadow_only_gather = false;
     g_water_instances = 0;
-    g_terrain_grid.clear();
+    terrain_grid_begin_frame( here.get_abs( center ).xy() );
     sprite_lookup_3d cliff_layers;
     lookup_sprite_layers_3d( tiles, "t_soil", TILE_CATEGORY::TERRAIN, center,
                              SUBTILE_EDGE, 1, true, cliff_layers );
@@ -9217,7 +9326,6 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     grid_segments.clear();
     grid_indices.clear();
     build_terrain_cliffs();
-    g_terrain_grid.finish();
     for( size_t i = 0; i < g_terrain_grid.bucket_count; ++i ) {
         const terrain_grid_bucket &bucket = g_terrain_grid.buckets[i];
         if( bucket.indices.empty() ) {
@@ -9350,7 +9458,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                           };
     uniforms.height_mapping = { static_cast<float>( TERRAIN_HEIGHT_ORIGIN ),
                                 static_cast<float>( TERRAIN_HEIGHT_ORIGIN ), -center.z() *LEVEL_HEIGHT,
-                                terrain_height_enabled() ? static_cast<float>( g_terrain_grid.serial ) : 0.0f
+                                terrain_height_enabled() ? 1.0f : 0.0f
                               };
     vert_uniforms shadow_uniforms = uniforms;
     shadow_uniforms.mvp = light_vp;
@@ -9721,7 +9829,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             write_status( "terrain-height upload failed; using tile-center heights" );
         }
     }
+    const Uint64 grid_begin = profile_ticks( profile );
     const bool terrain_grid_ready = upload_terrain_grid( cmd, slot, grid_indices );
+    if( profile ) {
+        g_profile.grid_ms = profile_ms( grid_begin, profile_ticks( true ) );
+    }
     if( !terrain_grid_ready ) {
         grid_segments.clear();
         static bool grid_upload_logged = false;
