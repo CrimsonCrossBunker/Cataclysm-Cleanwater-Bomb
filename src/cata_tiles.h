@@ -25,6 +25,7 @@
 #include "animation.h"
 #include "calendar.h"
 #include "cata_small_literal_vector.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "map_scale_constants.h"
 #include "map_view_cache_state.h"
@@ -338,6 +339,8 @@ struct tile_render_params {
     std::optional<smooth_lighting::light_anchor> anchor;
     // When set, the sprite is recolored toward this color (vehicle part paint).
     std::optional<RGBColor> tint = std::nullopt;
+    std::optional<color_grading_mask> color_grading;
+    bool frozen_fallback = false;
 };
 
 /**
@@ -406,11 +409,9 @@ class tileset
         std::vector<texture> memory_tile_values;
         std::vector<texture> silhouette_tile_values;
 
-        // Lazily-baked HSV-tinted variants of base sprites, keyed by
-        // (sprite_index << 32 | packed RGBA). Filled on demand by
-        // get_tinted_tile (a const memoizing accessor, hence mutable) and cleared
-        // whenever base textures are (re)uploaded.
-        mutable std::unordered_map<uint64_t, texture> tinted_tile_values;
+        // Source identity includes the sprite and its lighting variant.
+        using tint_key = std::tuple<uintptr_t, std::optional<uint32_t>, float, float>;
+        mutable std::map<tint_key, texture> tinted_tile_values;
 
         // Descriptors recorded during JSON parsing; replayed by upload_atlases.
         std::vector<atlas_replay_descriptor> atlas_descriptors;
@@ -510,6 +511,13 @@ class tileset
          */
         const texture *get_tinted_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                         const RGBColor &color, const texture *source ) const;
+        const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,
+                                             const color_grading_mask &mask, const texture *source ) const;
+        void trim_tinted_tiles() {
+            if( tinted_tile_values.size() > 4096 ) {
+                tinted_tile_values.clear();
+            }
+        }
         void clear_tinted_tiles() {
             tinted_tile_values.clear();
         }
@@ -1488,6 +1496,8 @@ class cata_tiles
         // part sprite gets recolored with the part's paint color; nullopt
         // otherwise. Consumed when building tile_render_params.
         std::optional<RGBColor> pending_part_tint_ = std::nullopt;
+        std::optional<color_grading_mask> pending_color_grading_;
+        bool pending_frozen_fallback_ = false;
         std::optional<double> pending_part_exact_angle_deg_ = std::nullopt;
         point pending_part_offset_ = point::zero;
         float pending_part_scale_x_ = 1.0f;

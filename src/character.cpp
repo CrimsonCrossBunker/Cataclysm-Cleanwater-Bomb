@@ -2,6 +2,7 @@
 #include <body_part_set.h>
 #include <bodypart.h>
 #include <character_id.h>
+#include <color_grading_mask.h>
 #include <compatibility.h>
 #include <craft_command.h>
 #include <creature.h>
@@ -3202,7 +3203,8 @@ bool Character::can_use( const item &it, const item &context ) const
     return true;
 }
 
-std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
+std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids(
+    std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
     std::multimap<int, std::pair<std::string, std::string>> mutation_sorting;
@@ -3243,18 +3245,27 @@ std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() co
         rval.emplace_back( "mutation_" + mutorder.second.first, mutorder.second.second );
     }
 
+    if( masks ) {
+        masks->assign( rval.size(), std::nullopt );
+    }
     // next clothing
-    worn.get_overlay_ids( rval );
+    worn.get_overlay_ids( rval, masks );
 
     // last weapon
     // TODO: might there be clothing that covers the weapon?
     if( is_armed() ) {
         const std::string variant = weapon.has_itype_variant() ? weapon.itype_variant().id : "";
         rval.emplace_back( "wielded_" + weapon.typeId().str(), variant );
+        if( masks ) {
+            masks->push_back( weapon.get_color_grading_mask() );
+        }
     }
 
     if( !is_walking() && show_creature_overlay_icons ) {
         rval.emplace_back( move_mode.str(), "" );
+    }
+    if( masks ) {
+        masks->resize( rval.size() );
     }
 
     return rval;

@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "color_grading_mask.h"
 #include "coords_fwd.h"
 
 class Character;
@@ -24,6 +25,8 @@ struct entity_render_view {
     bool male = true;
     bool stack_overlays = false;
     std::vector<std::pair<std::string, std::string>> overlays;
+    std::optional<color_grading_mask> color_grading;
+    std::vector<std::optional<color_grading_mask>> overlay_masks;
 };
 
 entity_render_view capture_character_render_view( const Character &ch,
@@ -38,6 +41,7 @@ struct creature_render_view {
     std::string variant;
     std::string species;
     std::string ridden_body;
+    std::optional<color_grading_mask> color_grading;
     std::optional<entity_render_view> rider;
     std::optional<entity_render_view> character;
     std::optional<entity_render_view> monster_overlays;

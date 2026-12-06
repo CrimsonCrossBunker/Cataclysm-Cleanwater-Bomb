@@ -49,6 +49,7 @@
 #include "game.h"
 #include "harvest.h"
 #include "imgui/imgui.h"
+#include "color_grading_mask.h"
 #include "item.h"
 #include "item_contents.h"
 #include "item_factory.h"
@@ -5129,7 +5130,8 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
 
 static void add_item_overlay_id( const item &item,
                                  std::vector<std::pair<std::string, std::string>> &overlay_ids,
-                                 const std::vector<std::string> &suffixes )
+                                 const std::vector<std::string> &suffixes,
+                                 std::vector<std::optional<color_grading_mask>> *masks )
 {
     const std::string overlay_id = "worn_" + item.typeId().str();
     for( const std::string &suffix : suffixes ) {
@@ -5137,6 +5139,9 @@ static void add_item_overlay_id( const item &item,
         full_id += "_";
         full_id += suffix;
         overlay_ids.emplace_back( std::move( full_id ), "" );
+        if( masks ) {
+            masks->push_back( item.get_color_grading_mask() );
+        }
     }
 }
 
@@ -5152,7 +5157,8 @@ static void add_generic_overlay_id( const std::string &base_id,
     }
 }
 
-std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() const
+std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids(
+    std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
 
@@ -5176,8 +5182,11 @@ std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() cons
         overlay_suffixes.emplace_back( mon_id );
     }
 
+    if( masks ) {
+        masks->assign( rval.size(), std::nullopt );
+    }
     if( armor_item ) {
-        add_item_overlay_id( *armor_item, rval, overlay_suffixes );
+        add_item_overlay_id( *armor_item, rval, overlay_suffixes, masks );
     }
     if( tack_item ) {
         add_generic_overlay_id( "worn_tack", rval, overlay_suffixes );
@@ -5185,9 +5194,12 @@ std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() cons
     if( storage_item ) {
         add_generic_overlay_id( "worn_storage", rval, overlay_suffixes );
     }
+    if( masks ) {
+        masks->resize( rval.size() );
+    }
     for( const auto &[slot, equipment] : custom_pet_equipment ) {
         if( equipment ) {
-            add_item_overlay_id( *equipment, rval, overlay_suffixes );
+            add_item_overlay_id( *equipment, rval, overlay_suffixes, masks );
         }
     }
 

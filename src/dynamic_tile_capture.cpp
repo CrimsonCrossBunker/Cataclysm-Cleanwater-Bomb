@@ -6,6 +6,7 @@
 #include "coordinates.h"
 #include "field.h"
 #include "field_type.h"
+#include "color_grading_mask.h"
 #include "item.h"
 #include "itype.h"
 #include "map.h"
@@ -84,7 +85,7 @@ std::vector<item_layer_view> capture_item_layer_views( const map &here, const tr
     for( const item &entry : items ) {
         result.push_back( { entry.typeId().str(), entry.typeId()->get_item_type_string(),
                             entry.has_itype_variant() ? entry.itype_variant().id : std::string{},
-                            entry.seed, entry.typeId() == uppermost } );
+                            entry.seed, entry.typeId() == uppermost, entry.get_color_grading_mask() } );
     }
     return result;
 }

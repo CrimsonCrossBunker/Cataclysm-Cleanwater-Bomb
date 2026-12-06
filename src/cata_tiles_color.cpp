@@ -7,6 +7,7 @@
 #include <optional>
 #include <utility>
 
+#include "color_grading_mask.h"
 #include "hsv_color.h"
 #include "options.h"
 #include "sdl_utils.h"
@@ -25,13 +26,14 @@ gpu_handle_graveyard &tint_target_quarantine()
 }
 } // namespace
 
-// Self-contained rendering helpers for vehicle part coloring, kept out of
-// tileset_loader.cpp / cata_tiles.cpp so those files stay almost untouched:
-//  - tileset::get_tinted_tile bakes (and caches) an HSV-recolored sprite.
-//  - cata_tiles::get_vpart_tint resolves the paint color of a displayed part.
-
 const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const size_t index,
         const RGBColor &color, const texture *source ) const
+{
+    return get_color_graded_tile( renderer, index, color_grading_mask{ color, 1.0f, 1.0f }, source );
+}
+
+const texture *tileset::get_color_graded_tile( const SDL_Renderer_Ptr &renderer, const size_t index,
+        const color_grading_mask &mask, const texture *source ) const
 {
     if( source == nullptr ) {
         source = get_tile( index );
@@ -40,16 +42,12 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
         return nullptr;
     }
 
-    // Key on the source texture identity (which encodes the sprite AND its light
-    // variant; pointers are stable until the next upload, when this cache is
-    // cleared) mixed with the exact RGBA, so a part tinted in shadow does not
-    // get reused at full light.
-    const uint64_t color_key = ( static_cast<uint64_t>( color.r ) << 24 ) |
-                               ( static_cast<uint64_t>( color.g ) << 16 ) |
-                               ( static_cast<uint64_t>( color.b ) << 8 ) |
-                               static_cast<uint64_t>( color.a );
-    const uint64_t key = reinterpret_cast<uintptr_t>( source ) ^
-                         ( color_key * 0x9E3779B97F4A7C15ULL );
+    const std::optional<uint32_t> color_key = mask.color ?
+            std::optional<uint32_t>( ( static_cast<uint32_t>( mask.color->r ) << 24 ) |
+                                    ( static_cast<uint32_t>( mask.color->g ) << 16 ) |
+                                    ( static_cast<uint32_t>( mask.color->b ) << 8 ) | mask.color->a ) :
+            std::nullopt;
+    const tint_key key{ reinterpret_cast<uintptr_t>( source ), color_key, mask.intensity, mask.opacity };
     const auto cached = tinted_tile_values.find( key );
     if( cached != tinted_tile_values.end() ) {
         return &cached->second;
@@ -115,7 +113,7 @@ const texture *tileset::get_tinted_tile( const SDL_Renderer_Ptr &renderer, const
             if( pix->a == 0x00 ) {
                 continue;
             }
-            *pix = static_cast<SDL_Color>( tint_blend( RGBColor( *pix ), color ) );
+            *pix = static_cast<SDL_Color>( mask.apply( RGBColor( *pix ) ) );
         }
     }
 

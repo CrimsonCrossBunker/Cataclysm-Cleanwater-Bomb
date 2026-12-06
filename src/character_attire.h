@@ -16,6 +16,7 @@
 
 #include "body_part_set.h"
 #include "bodypart.h"
+#include "color_grading_mask.h"
 #include "color.h"
 #include "item.h"
 #include "item_location.h"
@@ -170,7 +171,8 @@ class outfit
         void prepare_bodymap_info( bodygraph_info &info, const bodypart_id &bp,
                                    const std::set<sub_bodypart_id> &sub_parts, const Character &person ) const;
         // concatenates to @overlay_ids
-        void get_overlay_ids( std::vector<std::pair<std::string, std::string>> &overlay_ids ) const;
+        void get_overlay_ids( std::vector<std::pair<std::string, std::string>> &overlay_ids,
+                              std::vector<std::optional<color_grading_mask>> *masks = nullptr ) const;
         body_part_set exclusive_flag_coverage( body_part_set bps, const flag_id &flag ) const;
         bool check_item_encumbrance_flag( bool update_required );
         // creates a list of items dependent upon @it

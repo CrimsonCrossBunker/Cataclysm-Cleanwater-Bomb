@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "color_grading_mask.h"
 #include "character_id.h"
 #include "coords_fwd.h"
 #include "enums.h"
@@ -144,6 +145,7 @@ struct tile_render_info {
         itype_id item_content;
         mtype_id item_corpse_mtype;
         std::string item_variant;
+        std::optional<color_grading_mask> item_color_grading;
         int item_count = 0;
         bool sees_items = false;
 
@@ -192,10 +194,12 @@ struct tile_render_info {
         }
         void set_item_content( const itype_id &it, const mtype_id &corpse_mt,
                                const std::string &variant, const int count,
-                               const bool sees ) {
+                               const bool sees,
+                               const std::optional<color_grading_mask> &mask = std::nullopt ) {
             item_content = it;
             item_corpse_mtype = corpse_mt;
             item_variant = variant;
+            item_color_grading = mask;
             item_count = count;
             sees_items = sees;
         }
