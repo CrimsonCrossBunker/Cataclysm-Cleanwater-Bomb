@@ -600,7 +600,8 @@
     "type": "activity_type",
     "activity_level": "MODERATE_EXERCISE",
     "verb": "fetching components",
-    "based_on": "neither"
+    "based_on": "neither",
+    "can_resume": false
   },
   {
     "id": "ACT_MULTIPLE_FARM",

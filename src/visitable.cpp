@@ -691,12 +691,20 @@ VisitResponse map_selector::visit_items(
     return VisitResponse::NEXT;
 }
 
+static int cargo_part_index( const vehicle &veh, std::ptrdiff_t part )
+{
+    if( part < 0 || part >= veh.part_count() ) {
+        return -1;
+    }
+    // Keep item enumeration and removal aligned with item_on_vehicle::describe().
+    return veh.part_with_feature( static_cast<int>( part ), VPFLAG_CARGO, true );
+}
+
 /** @relates visitable */
 VisitResponse vehicle_cursor::visit_items(
     const std::function<VisitResponse( item *, item * )> &func ) const
 {
-    const vehicle_part &vp = veh.part( part );
-    const int idx = veh.part_with_feature( vp.mount, "CARGO", true );
+    const int idx = cargo_part_index( veh, part );
     if( idx >= 0 ) {
         for( item &e : veh.get_items( veh.part( idx ) ) ) {
             if( visit_internal( func, &e ) == VisitResponse::ABORT ) {
@@ -1012,8 +1020,7 @@ std::list<item> vehicle_cursor::remove_items_with( const
         // nothing to do
         return res;
     }
-    const vehicle_part &vp = veh.part( part );
-    const int idx = veh.part_with_feature( vp.mount, "CARGO", false );
+    const int idx = cargo_part_index( veh, part );
     if( idx < 0 ) {
         return res;
     }
@@ -1023,18 +1030,18 @@ std::list<item> vehicle_cursor::remove_items_with( const
         if( filter( *iter ) ) {
             if( iter->is_emissive() ) {
                 map &here = get_map();
-                here.set_lightmap_cache_dirty( veh.bub_part_pos( here, veh.part( part ) ).z() );
+                here.set_lightmap_cache_dirty( veh.bub_part_pos( here, veh.part( idx ) ).z() );
             }
             res.push_back( *iter );
             iter = items.erase( iter );
 
             if( --count == 0 ) {
-                return res;
+                break;
             }
         } else {
             iter->remove_internal( filter, count, res );
             if( count == 0 ) {
-                return res;
+                break;
             }
             ++iter;
         }
