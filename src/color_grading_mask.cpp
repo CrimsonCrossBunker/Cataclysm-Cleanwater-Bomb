@@ -11,6 +11,34 @@
 #include "hsv_color.h"
 #include "json.h"
 
+namespace
+{
+
+uint8_t blend_channel( uint8_t from, uint8_t to, float weight )
+{
+    return static_cast<uint8_t>( std::lround( from + ( to - from ) * weight ) );
+}
+
+uint8_t read_rgb_channel( const JsonObject &jo, const JsonArray &rgb, size_t index )
+{
+    const double value = rgb.get_float( index );
+    if( !std::isfinite( value ) || value < 0.0 || value > 255.0 || std::floor( value ) != value ) {
+        jo.throw_error_at( "color", "RGB channels must be integers from 0 to 255" );
+    }
+    return static_cast<uint8_t>( value );
+}
+
+float read_unit_fraction( const JsonObject &jo, const std::string &name )
+{
+    const double value = jo.get_float( name, 1.0 );
+    if( !std::isfinite( value ) || value < 0.0 || value > 1.0 ) {
+        jo.throw_error_at( name, "expected a finite number between 0 and 1" );
+    }
+    return static_cast<float>( value );
+}
+
+} // namespace
+
 bool color_grading_mask::active() const
 {
     return ( color && intensity > 0.0f ) || opacity < 1.0f;
@@ -23,9 +51,10 @@ std::optional<RGBColor> color_grading_mask::parse_color( const std::string &valu
         return std::nullopt;
     }
     if( value.front() == '#' ) {
-        if( ( value.size() != 4 && value.size() != 5 && value.size() != 7 && value.size() != 9 ) ||
-        !std::all_of( value.begin() + 1, value.end(), []( const unsigned char channel ) {
-        return std::isxdigit( channel );
+        const size_t len = value.size();
+        const bool valid_len = len == 4 || len == 5 || len == 7 || len == 9;
+        if( !valid_len || !std::all_of( value.begin() + 1, value.end(), []( unsigned char ch ) {
+            return std::isxdigit( ch ) != 0;
         } ) ) {
             return std::nullopt;
         }
@@ -39,12 +68,9 @@ RGBColor color_grading_mask::apply( const RGBColor &source ) const
     RGBColor result = source;
     if( color && intensity > 0.0f ) {
         const RGBColor tinted = tint_blend( source, *color );
-        const auto blend = [this]( uint8_t from, uint8_t to ) {
-            return static_cast<uint8_t>( std::lround( from + ( to - from ) * intensity ) );
-        };
-        result.r = blend( source.r, tinted.r );
-        result.g = blend( source.g, tinted.g );
-        result.b = blend( source.b, tinted.b );
+        result.r = blend_channel( source.r, tinted.r, intensity );
+        result.g = blend_channel( source.g, tinted.g, intensity );
+        result.b = blend_channel( source.b, tinted.b, intensity );
     }
     result.a = static_cast<uint8_t>( std::lround( source.a * opacity ) );
     return result;
@@ -69,25 +95,16 @@ void color_grading_mask::deserialize( const JsonObject &jo )
             if( rgb.size() != 3 ) {
                 jo.throw_error_at( "color", "expected three RGB channels" );
             }
-            const auto channel = [&rgb, &jo]( const int index ) {
-                const double value = rgb.get_float( index );
-                if( !std::isfinite( value ) || value < 0 || value > 255 || std::floor( value ) != value ) {
-                    jo.throw_error_at( "color", "RGB channels must be integers from 0 to 255" );
-                }
-                return static_cast<uint8_t>( value );
+            color = RGBColor{
+                read_rgb_channel( jo, rgb, 0 ),
+                read_rgb_channel( jo, rgb, 1 ),
+                read_rgb_channel( jo, rgb, 2 ),
+                255
             };
-            color = RGBColor{ channel( 0 ), channel( 1 ), channel( 2 ), 255 };
         }
     }
-    const auto read_fraction = [&jo]( const std::string & name ) {
-        const double value = jo.get_float( name, 1.0 );
-        if( !std::isfinite( value ) || value < 0.0 || value > 1.0 ) {
-            jo.throw_error_at( name, "expected a finite number between 0 and 1" );
-        }
-        return static_cast<float>( value );
-    };
-    intensity = read_fraction( "intensity" );
-    opacity = read_fraction( "opacity" );
+    intensity = read_unit_fraction( jo, "intensity" );
+    opacity = read_unit_fraction( jo, "opacity" );
 }
 
 void color_grading_mask::serialize( JsonOut &json ) const

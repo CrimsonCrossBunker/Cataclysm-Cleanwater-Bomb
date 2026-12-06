@@ -38,6 +38,46 @@ sol::optional<sol::table> read_optional_table(
     return value.as<sol::table>();
 }
 
+namespace
+{
+
+std::uint8_t read_lua_rgb_channel( const sol::table &rgb, int index,
+                                   const std::string &description )
+{
+    const sol::object component = rgb[index];
+    if( component.get_type() != sol::type::number ) {
+        throw std::invalid_argument( description +
+                                     " RGB channels must be integers from 0 to 255" );
+    }
+    const double number = component.as<double>();
+    if( !std::isfinite( number ) || number < 0.0 || number > 255.0 ||
+        std::floor( number ) != number ) {
+        throw std::invalid_argument( description +
+                                     " RGB channels must be integers from 0 to 255" );
+    }
+    return static_cast<std::uint8_t>( number );
+}
+
+float read_lua_fraction( const sol::table &table, const std::string &key,
+                         const std::string &description )
+{
+    const sol::object component = table[key];
+    if( !component.valid() || component.get_type() == sol::type::nil ) {
+        return 1.0f;
+    }
+    if( component.get_type() != sol::type::number ) {
+        throw std::invalid_argument( description + " " + key + " must be a number from 0 to 1" );
+    }
+    const double number = component.as<double>();
+    if( !std::isfinite( number ) || number < 0.0 || number > 1.0 ) {
+        throw std::invalid_argument( description + " " + key +
+                                     " must be a finite number from 0 to 1" );
+    }
+    return static_cast<float>( number );
+}
+
+} // namespace
+
 std::optional<color_grading_mask> color_grading_mask_from_lua(
     const sol::object &value, const std::string &description )
 {
@@ -79,38 +119,18 @@ std::optional<color_grading_mask> color_grading_mask_from_lua(
             if( entries != 3 ) {
                 throw std::invalid_argument( description + " color must have three RGB channels" );
             }
-            const auto channel = [&rgb, &description]( const int index ) {
-                const sol::object component = rgb[index];
-                if( component.get_type() != sol::type::number ) {
-                    throw std::invalid_argument( description + " RGB channels must be integers from 0 to 255" );
-                }
-                const double number = component.as<double>();
-                if( !std::isfinite( number ) || number < 0 || number > 255 || std::floor( number ) != number ) {
-                    throw std::invalid_argument( description + " RGB channels must be integers from 0 to 255" );
-                }
-                return static_cast<std::uint8_t>( number );
+            mask.color = RGBColor{
+                read_lua_rgb_channel( rgb, 1, description ),
+                read_lua_rgb_channel( rgb, 2, description ),
+                read_lua_rgb_channel( rgb, 3, description ),
+                255
             };
-            mask.color = RGBColor{ channel( 1 ), channel( 2 ), channel( 3 ), 255 };
         } else {
             throw std::invalid_argument( description + " color must be a color string or RGB array" );
         }
     }
-    const auto fraction = [&table, &description]( const std::string & key ) {
-        const sol::object component = table[key];
-        if( !component.valid() || component.get_type() == sol::type::nil ) {
-            return 1.0f;
-        }
-        if( component.get_type() != sol::type::number ) {
-            throw std::invalid_argument( description + " " + key + " must be a number from 0 to 1" );
-        }
-        const double number = component.as<double>();
-        if( !std::isfinite( number ) || number < 0 || number > 1 ) {
-            throw std::invalid_argument( description + " " + key + " must be a finite number from 0 to 1" );
-        }
-        return static_cast<float>( number );
-    };
-    mask.intensity = fraction( "intensity" );
-    mask.opacity = fraction( "opacity" );
+    mask.intensity = read_lua_fraction( table, "intensity", description );
+    mask.opacity = read_lua_fraction( table, "opacity", description );
     return mask;
 }
 
