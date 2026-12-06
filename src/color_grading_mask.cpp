@@ -54,7 +54,7 @@ std::optional<RGBColor> color_grading_mask::parse_color( const std::string &valu
         const size_t len = value.size();
         const bool valid_len = len == 4 || len == 5 || len == 7 || len == 9;
         if( !valid_len || !std::all_of( value.begin() + 1, value.end(), []( unsigned char ch ) {
-            return std::isxdigit( ch ) != 0;
+        return std::isxdigit( ch ) != 0;
         } ) ) {
             return std::nullopt;
         }

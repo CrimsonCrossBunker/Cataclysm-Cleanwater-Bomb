@@ -3436,7 +3436,7 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       bool apply_night_vision_goggles, int &height_3d, int intensity )
 {
     return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
-            ll, apply_night_vision_goggles, height_3d, intensity, "", point() );
+                                            ll, apply_night_vision_goggles, height_3d, intensity, "", point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3445,7 +3445,7 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       bool apply_night_vision_goggles, int &height_3d )
 {
     return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
-            ll, apply_night_vision_goggles, height_3d, 0, "", point() );
+                                            ll, apply_night_vision_goggles, height_3d, 0, "", point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3455,8 +3455,8 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int intensity_level, const std::string &variant )
 {
     return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
-            ll, apply_night_vision_goggles, height_3d, intensity_level,
-            variant, point() );
+                                            ll, apply_night_vision_goggles, height_3d, intensity_level,
+                                            variant, point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -4322,7 +4322,7 @@ bool cata_tiles::draw_sprite_at(
         }
     }
 
-    const auto apply_mask = [this, sprite_index, &sprite_tex]( const color_grading_mask &mask ) {
+    const auto apply_mask = [this, sprite_index, &sprite_tex]( const color_grading_mask & mask ) {
         if( const texture *graded = tileset_ptr->get_color_graded_tile(
                                         renderer, sprite_index, mask, sprite_tex ) ) {
             sprite_tex = graded;
