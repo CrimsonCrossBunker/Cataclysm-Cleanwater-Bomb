@@ -6030,6 +6030,8 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
 {
     const int base_height = height_3d;
     restore_on_out_of_scope restore_mask( pending_color_grading_ );
+    restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+    const bool frozen_fallback = pending_frozen_fallback_;
     pending_color_grading_ = view.color_grading;
     if( !view.body.empty() ) {
         const auto category = to_TILE_CATEGORY.find( view.category );
@@ -6043,8 +6045,11 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
     }
     for( size_t i = 0; i < view.overlays.size(); ++i ) {
         const auto &overlay = view.overlays[i];
-        pending_color_grading_ = i < view.overlay_masks.size() && view.overlay_masks[i] ?
+        const bool icon = is_creature_overlay_icon( overlay.first );
+        pending_color_grading_ = icon ? std::nullopt :
+                                 i < view.overlay_masks.size() && view.overlay_masks[i] ?
                                  view.overlay_masks[i] : view.color_grading;
+        pending_frozen_fallback_ = !icon && frozen_fallback;
         std::string id = overlay.first;
         if( find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
             int overlay_height = view.stack_overlays ? height_3d : base_height;

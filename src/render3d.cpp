@@ -43,6 +43,7 @@
 #include "color_grading_mask.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "creature_render_view.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
@@ -5315,10 +5316,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 continue;
             }
             sprite_info ospr;
-            const std::optional<color_grading_mask> &overlay_mask =
-                i < overlay_masks.size() && overlay_masks[i] ? overlay_masks[i] : mask;
+            const bool icon = is_creature_overlay_icon( overlay.first );
+            const std::optional<color_grading_mask> overlay_mask = icon ? std::nullopt :
+                    i < overlay_masks.size() && overlay_masks[i] ? overlay_masks[i] : mask;
             if( !lookup_sprite( tiles, draw_id, TILE_CATEGORY::NONE, p, ospr,
-                                0, nullptr, "", overlay_mask, cspr.frozen_fallback ) ||
+                                0, nullptr, "", overlay_mask, !icon && cspr.frozen_fallback ) ||
                 ospr.px_h <= 0 || ospr.px_w <= 0 ) {
                 continue;
             }

@@ -32,6 +32,7 @@ struct entity_render_view {
 entity_render_view capture_character_render_view( const Character &ch,
         FacingDirection facing_override );
 entity_render_view capture_monster_overlay_view( const monster &mon );
+bool is_creature_overlay_icon( const std::string &id );
 
 // The owner resolves visibility, underwater fallback, mount/summoner/avatar
 // appearance and disposition. The renderer only consumes these values, in the

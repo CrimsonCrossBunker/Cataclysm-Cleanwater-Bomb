@@ -980,8 +980,11 @@ For `copy-from`, omitting the field inherits the parent's mask. An object replac
 the complete inherited mask; `{}` is an identity mask, while `null` clears it.
 An item keeps its own appearance when drawn on the ground, worn, or wielded.
 Equipment without its own mask inherits its wearer's mask; an explicit `{}`
-prevents that inheritance. Effect, mutation, and bionic overlays otherwise use
-the creature's mask. Characters can receive instance masks through Lua.
+prevents that inheritance. Mutation and bionic overlays use the creature's mask.
+Effect and movement-mode icons keep their own appearance, including during the
+frozen fallback. Copying another creature's appearance retains the copying
+creature's mask; copied equipment still uses any masks of its own. Characters
+can receive instance masks through Lua.
 
 Platform v1 exposes `ccb.services.items.get_color_grading_mask(handle)` and
 `set_color_grading_mask(handle, mask)`, with matching methods under
