@@ -66,6 +66,7 @@
 #include "dialogue_chatbin.h"
 #include "dialogue_helpers.h"
 #include "display.h"
+#include "domains/character/player_session_state.h"
 #include "effect.h"
 #include "end_screen.h"
 #include "enums.h"
@@ -1554,7 +1555,7 @@ static void spawn_nested_mapgen()
 
 static void control_npc_menu()
 {
-    get_avatar().control_npc_menu( true );
+    ccb::domains::character::control_npc_menu( get_avatar(), true );
 }
 
 static void character_edit_stats_menu( Character &you )
@@ -1875,7 +1876,8 @@ static void character_edit_desc_menu( Character &you )
         "-" );
     smenu.text = _( "Select a value and press enter to change it." );
     if( &you == &get_avatar() ) {
-        smenu.addentry( 0, true, 's', "%s: %s", _( "Current save file name" ), get_avatar().get_save_id() );
+        smenu.addentry( 0, true, 's', "%s: %s", _( "Current save file name" ),
+                        ccb::domains::character::get_save_id( get_avatar() ) );
     }
     smenu.addentry( 1, true, 'n', "%s: %s", _( "Current pre-Cataclysm name" ), you.identity().name );
     smenu.addentry( 2, true, 'a', "%s: %d", _( "Current age" ), you.base_age() );
@@ -1884,12 +1886,12 @@ static void character_edit_desc_menu( Character &you )
     smenu.query();
     switch( smenu.ret ) {
         case 0: {
-            std::string filterstring = get_avatar().get_save_id();
+            std::string filterstring = ccb::domains::character::get_save_id( get_avatar() );
             string_input_popup_imgui popup( 85, filterstring );
             popup.set_label( _( "Rename save file (WARNING: this will duplicate the save):" ) );
             filterstring = popup.query();
             if( !popup.cancelled() ) {
-                get_avatar().set_save_id( filterstring );
+                ccb::domains::character::set_save_id( get_avatar(), filterstring );
             }
         }
         break;
@@ -2911,7 +2913,7 @@ static void debug_menu_game_state()
     tripoint_abs_sm abs_sub = here.get_abs_sub();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
 
-    popup( player_character.total_daily_calories_string() );
+    popup( ccb::domains::character::total_daily_calories_string( player_character ) );
 
     std::string s = _( "Location %d:%d in %d:%d, %s\n" );
     s += _( "Current turn: %d.\n" );
@@ -3058,7 +3060,8 @@ static void display_talk_topic()
             talk_topic_menu.query();
             if( talk_topic_menu.ret >= 0 && talk_topic_menu.ret < static_cast<int>( dialogue_ids.size() ) ) {
                 const std::string &selected_topic = dialogue_ids[talk_topic_menu.ret];
-                a.talk_to( get_talker_for( selected_npc ), false, false, false, selected_topic );
+                ccb::domains::character::talk_to( a, get_talker_for( selected_npc ), false, false, false,
+                                                  selected_topic );
             }
         }
     } else {
@@ -4002,7 +4005,7 @@ const std::vector<debug_action_entry> &all_actions()
             debug_menu_index::EXPORT_SELF, translate_marker( "Export self" ), "export self npc", "Player", []()
             {
                 cata_path export_name = prepare_export_dir_and_find_unused_name( get_avatar().identity().name );
-                get_avatar().export_as_npc( export_name );
+                ccb::domains::character::export_as_npc( get_avatar(), export_name );
                 popup( _( "Written: %s" ), export_name.get_unrelative_path().string() );
             }
         },

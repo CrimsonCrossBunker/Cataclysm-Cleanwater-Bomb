@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
@@ -251,7 +250,7 @@ void write_npc_view( JsonOut &out, const npc &actor, const Character &viewer,
     appearance.member( "rules" );
     actor.rules.serialize( appearance );
     appearance.member( "chatbin" );
-    actor.chatbin.serialize( appearance );
+    actor.chatbin.serialize( appearance, actor.world() );
     appearance.end_object();
 
     out.start_object();

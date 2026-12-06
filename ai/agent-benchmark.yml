@@ -11,7 +11,7 @@ cases:
     expected_validation_ids: [agent-context]
   - id: cpp-bug
     task: Diagnose a C++ assertion bug.
-    files: [src/game.cpp, tests/force_load_game_test.cpp]
+    files: [src/legacy_frontends/legacy_game_app.cpp, tests/force_load_game_test.cpp]
     expected_routes: [cpp-bug]
     expected_paths: [src/, tests/]
     expected_documentation_ids: [validation.debugging]

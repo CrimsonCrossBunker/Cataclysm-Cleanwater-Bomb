@@ -29,7 +29,6 @@
 #include "active_item_cache.h"
 #include "ammo.h"
 #include "ammo_effect.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bodypart.h"
 #include "bresenham.h"
@@ -165,15 +164,15 @@ void add_vehicle_to_list( level_cache &ch, vehicle *veh );
 void update_tile_index( std::vector<tripoint_bub_ms> &locations,
                         const tripoint_bub_ms &p, bool present );
 bool is_replica_window( const map &terrain );
-void memorize_terrain_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_terrain_at( map &here, Character &you, const tripoint_bub_ms &p,
                           const std::array<bool, 5> &invisible );
-void memorize_furniture_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_furniture_at( map &here, Character &you, const tripoint_bub_ms &p,
                             const std::array<bool, 5> &invisible );
-void memorize_trap_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_trap_at( map &here, Character &you, const tripoint_bub_ms &p,
                        const std::array<bool, 5> &invisible );
-void memorize_part_con_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_part_con_at( map &here, Character &you, const tripoint_bub_ms &p,
                            const std::array<bool, 5> &invisible );
-void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
                         const std::array<bool, 5> &invisible );
 
 } // namespace ccb::internal::map_split

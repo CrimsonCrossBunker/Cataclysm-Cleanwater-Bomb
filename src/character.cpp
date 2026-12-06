@@ -30,6 +30,7 @@
 
 #include "character.h"
 #include "character_action_guard.h"
+#include "domains/character/player_session_state.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 
@@ -53,7 +54,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -189,7 +189,12 @@ object_type Character::get_grab_type() const
 
 
 // *INDENT-OFF*
-Character::Character()
+Character::Character() : Character( no_player_session_tag{} )
+{
+    mind_.player_session = std::make_unique<ccb::domains::character::PlayerSessionState>();
+}
+
+Character::Character( no_player_session_tag )
 {
     body_state_.my_blood_type = blood_type::blood_O;
     body_state_.blood_rh_factor = true;
@@ -330,11 +335,17 @@ character_id Character::getID() const
 
 void Character::swap_character( Character &other )
 {
+    std::unique_ptr<ccb::domains::character::PlayerSessionState> self_ps =
+        std::move( mind_.player_session );
+    std::unique_ptr<ccb::domains::character::PlayerSessionState> other_ps =
+        std::move( other.mind_.player_session );
     npc tmp_npc;
     Character &tmp = tmp_npc;
     tmp = std::move( other );
     other = std::move( *this );
     *this = std::move( tmp );
+    mind_.player_session = std::move( self_ps );
+    other.mind_.player_session = std::move( other_ps );
 }
 
 
@@ -744,15 +755,6 @@ const ccb::sim::ModifierStack &ccb::domains::character::get_stat_modifiers( cons
     return char_self.body_state().stat_modifiers;
 }
 
-faction *Character::get_faction() const
-{
-    return nullptr;
-}
-
-void Character::power_bionics() {}
-
-void Character::power_mutations() {}
-
 int Character::worn_position_to_index( int position )
 {
     return -2 - position;
@@ -814,23 +816,6 @@ void ccb::domains::character::set_focus( Character &char_self,  int amount )
 const std::set<mtype_id> &ccb::domains::character::get_known_monsters( const Character &char_self )
 {
     return char_self.progression().known_monsters;
-}
-
-void Character::add_spent_calories( int /* cal */ ) {}
-
-void Character::add_gained_calories( int /* gained */ ) {}
-
-void Character::log_activity_level( float /* level */ ) {}
-
-ccb::sim::ActorCapabilities Character::capabilities() const
-{
-    return ccb::sim::ActorCapabilities::for_autonomous_npc();
-}
-
-const std::string &Character::get_preferred_aiming_mode() const
-{
-    static const std::string empty;
-    return empty;
 }
 
 bool ccb::domains::character::get_check_encumbrance( const Character &char_self )

@@ -5,6 +5,7 @@
 
 #include "cata_catch.h"
 #include "coordinates.h"
+#include "domains/game/world_ops.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
@@ -21,7 +22,8 @@ static const vproto_id vehicle_prototype_airship( "airship" );
 
 struct starting_vehicle_test_access {
     static vehicle *place( game &world, const point_abs_omt &origin ) {
-        return world.place_vehicle_nearby( vehicle_prototype_airship, origin, 1, 1, { "field" } );
+        return ccb::domains::game::place_vehicle_nearby(
+                   world.runtime(), vehicle_prototype_airship, origin, 1, 1, { "field" } );
     }
 };
 

@@ -18,6 +18,7 @@
 #include "cursesdef.h"
 #include "debug.h"
 #include "distraction_manager.h"
+#include "domains/character/player_session_state.h"
 #include "game.h"
 #include "input_enums.h"
 #include "legacy_frontends/input/input.h"
@@ -804,7 +805,7 @@ std::optional<tripoint_bub_ms> prompt_dialogue_target_los(
         return std::nullopt;
     }
     avatar dummy;
-    dummy.set_pos_abs_only( origin_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, origin_abs );
     const target_handler::trajectory traj = target_handler::mode_select_only( dummy, range );
     if( !traj.empty() ) {
         return traj.back();

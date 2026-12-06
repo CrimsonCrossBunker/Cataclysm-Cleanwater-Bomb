@@ -27,7 +27,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -368,7 +367,7 @@ void mp_handle_pass_item( ccb::sim::WorldRuntime &rt, character_id target )
         return;
     }
     npc *partner = get_partner_npc( rt, target );
-    avatar &giver = rt.u();
+    Character &giver = rt.u();
     if( !partner || rl_dist( giver.pos_abs(), partner->pos_abs() ) > 1 ) {
         ccb::sim::messages::push( &rt, m_warning,
                                   _( "You need to be adjacent to your partner." ) );
@@ -435,7 +434,7 @@ void mp_high_five( ccb::sim::WorldRuntime &rt, character_id target )
                                   _( "Your partner is not connected." ) );
         return;
     }
-    avatar &av = rt.u();
+    Character &av = rt.u();
     if( rl_dist( av.pos_bub().raw(), partner->pos_bub().raw() ) > 1 ) {
         ccb::sim::messages::push( &rt, m_warning,
                                   _( "You need to be adjacent to your partner to high-five." ) );

@@ -7,7 +7,6 @@
 
 #include "activity_actor_definitions.h"
 #include "calendar.h"
-#include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "rng.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"

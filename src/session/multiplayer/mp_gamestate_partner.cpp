@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -51,6 +50,7 @@
 #include "line.h"
 #include "sleep.h"
 #include "mp_log.h"
+#include "sim/session/session_domain_ops.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -144,7 +144,7 @@ int mp_compute_activity_pct( const ccb::sim::WorldRuntime &rt, const player_acti
 
 void mp_cancel_help_if_partner_done( ccb::sim::WorldRuntime &rt )
 {
-    avatar &av = rt.u();
+    Character &av = rt.u();
     if( !av.mind().activity || av.mind().activity.id().str() != "ACT_HELP_PARTNER" ) {
         return;
     }
@@ -165,9 +165,10 @@ using namespace ccb::internal::mp_split;
 
 player_id partner_identity( const ccb::sim::WorldRuntime &rt, character_id actor )
 {
-    const avatar &u = rt.u();
+    const Character &u = rt.u();
     if( actor == u.getID() ) {
-        return u.get_player_id();
+        return rt.session_domain_ops() != nullptr ?
+               player_id( rt.session_domain_ops()->get_player_id_str( u ) ) : player_id();
     }
     const world_session &session = *rt.multiplayer_session();
     if( is_client_mode( session ) ) {
@@ -248,7 +249,7 @@ bool start_helping_partner( ccb::sim::WorldRuntime &rt, character_id target )
 {
     const npc *partner = get_partner_npc( rt, target );
     const player_id identity = partner_identity( rt, target );
-    avatar &helper = rt.u();
+    Character &helper = rt.u();
     if( !partner || !identity.valid() || !partner_activity_accepts_help( rt, target ) ||
         partner->posz() != helper.posz() || rl_dist( partner->pos_abs(), helper.pos_abs() ) > 1 ) {
         return false;
@@ -290,7 +291,7 @@ int partner_activity_moves_total( const ccb::sim::WorldRuntime &rt, character_id
 
 int partner_activity_pct( const ccb::sim::WorldRuntime &rt )
 {
-    const avatar &u = rt.u();
+    const Character &u = rt.u();
     if( u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
         const npc *target = helped_partner( rt, u.mind().activity );
         return target ? mp_partner_observation( rt, target->getID() ).partner_activity_pct : 0;

@@ -9,6 +9,7 @@
 #include "calendar.h"
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
+#include "climate_seasons.h"
 #include "options.h"
 #include "options_helpers.h"
 #include "string_formatter.h"
@@ -151,6 +152,7 @@ TEST_CASE( "months_and_days_over_time", "[calendar]" )
 
 TEST_CASE( "seasons_over_time", "[calendar]" )
 {
+    regional_climate::set_calendar_location( std::nullopt );
     int season_length_days = GENERATE( 91, 73 );
     on_out_of_scope restore_season_length( []() {
         calendar::set_season_length( 91 );

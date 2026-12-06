@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
+#include "character.h"
 #include "color.h"
 #include "condition.h"
 #include "debug.h"
@@ -474,7 +474,7 @@ void widget_custom_var::deserialize( const JsonObject &jo )
     }
 }
 
-void widget_custom_var::set_widget_var_range( const avatar &ava, widget &wgt ) const
+void widget_custom_var::set_widget_var_range( const Character &ava, widget &wgt ) const
 {
     const_dialogue d( get_const_talker_for( ava ), nullptr );
     wgt._var_min = static_cast<int>( min.evaluate( d ) );
@@ -483,7 +483,7 @@ void widget_custom_var::set_widget_var_range( const avatar &ava, widget &wgt ) c
     wgt._var_norm.second = static_cast<int>( norm.second.evaluate( d ) );
 }
 
-int widget_custom_var::get_var_value( const avatar &ava ) const
+int widget_custom_var::get_var_value( const Character &ava ) const
 {
     const_dialogue d( get_const_talker_for( ava ), nullptr );
     return static_cast<int>( value.evaluate( d ) );

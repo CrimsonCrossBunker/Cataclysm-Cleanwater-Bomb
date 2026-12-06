@@ -53,6 +53,7 @@
 #include "veh_utils.h"
 #include "character_id.h"
 #include "npc.h"
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -1052,14 +1053,14 @@ TEST_CASE( "autodrive_replanning_a_two_step_path_maintains_speed",
     REQUIRE( here.inbounds( start ) );
 
     avatar &driver = get_avatar();
-    driver.clear_map_memory();
+    ccb::domains::character::clear_map_memory( driver );
     const tripoint_abs_ms omt_end =
         omt_origin + tripoint( omt_size - 1, omt_size - 1, 0 );
-    driver.prepare_map_memory_region( omt_origin, omt_end );
+    ccb::domains::character::prepare_map_memory_region( driver, omt_origin, omt_end );
     for( int x = 0; x < omt_size; ++x ) {
         for( int y = 0; y < omt_size; ++y ) {
-            driver.memorize_terrain( omt_origin + tripoint( x, y, 0 ),
-                                     "t_pavement", 0, 0 );
+            ccb::domains::character::memorize_terrain( driver, omt_origin + tripoint( x, y, 0 ),
+                                                       "t_pavement", 0, 0 );
         }
     }
     REQUIRE( driver.is_map_memory_valid() );

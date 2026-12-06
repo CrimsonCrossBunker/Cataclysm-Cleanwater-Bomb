@@ -10,12 +10,12 @@
 #include <tuple>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "calendar.h"
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "catacharset.h"
+#include "character.h"
 #include "color.h"
 #include "enum_conversions.h"
 #include "filesystem.h"
@@ -41,6 +41,7 @@
 #include "weather.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 diary_page::diary_page() = default;
 
@@ -130,7 +131,7 @@ void diary::open_summary_page()
     if( wr == nullptr ) {
         return;
     }
-    avatar &you = wr->u();
+    Character &you = wr->u();
     const time_point now = calendar::now( you.world() );
     add_to_change_list( _( "It is currently:" ) );
     add_to_change_list( get_diary_time_str( now, time_acc() ) );
@@ -147,7 +148,7 @@ void diary::open_summary_page()
     add_to_change_list( string_format( _( "%s will last for %d more days." ), season_name,
                                        to_days<int>( calendar::season_length() ) - day_of_season<int>( now ) ) );
     add_to_change_list( "" );
-    auto snippets = you.get_snippets();
+    auto snippets = ccb::domains::character::get_snippets( you );
     if( snippets.empty() ) {
         add_to_change_list( _( "You haven't learned anything about the world." ) );
         return;
@@ -215,7 +216,7 @@ static diary_entry_opt spell_change( const ccb::sim::WorldRuntime &wr,
                                      const std::pair<const string_id<spell_type>, int> &elem,
                                      diary_page *const prevpage )
 {
-    const avatar &u = wr.u();
+    const Character &u = wr.u();
     const bool improved = prevpage && prevpage->known_spells.count( elem.first ) > 0;
     const int prevlvl = improved ? prevpage->known_spells[ elem.first ] : -1;
     if( elem.second != prevlvl ) {
@@ -585,7 +586,7 @@ time_accuracy diary::time_acc() const
     if( wr == nullptr ) {
         return time_accuracy::NONE;
     }
-    const avatar *const u = &wr->u();
+    const Character *const u = &wr->u();
     return u->has_watch() ? time_accuracy::FULL : is_creature_outside( *u ) ? time_accuracy::PARTIAL :
            time_accuracy::NONE;
 }
@@ -598,14 +599,14 @@ void diary::new_page()
     }
     std::unique_ptr<diary_page> page = std::make_unique<diary_page>();
     page -> m_text = std::string();
-    avatar *u = &wr->u();
+    Character *u = &wr->u();
     page -> turn = calendar::now( u->world() );
     page -> kills = ccb::domains::character::get_kill_statistics( *u ).monster_kills();
     page -> npc_kills = ccb::domains::character::get_kill_statistics( *u ).character_kills();
     page -> time_acc = time_acc();
-    page -> mission_completed = mission::to_uid_vector( u->get_completed_missions() );
-    page -> mission_active = mission::to_uid_vector( u->get_active_missions() );
-    page -> mission_failed = mission::to_uid_vector( u->get_failed_missions() );
+    page -> mission_completed = mission::to_uid_vector( wr, u->get_completed_missions() );
+    page -> mission_active = mission::to_uid_vector( wr, u->get_active_missions() );
+    page -> mission_failed = mission::to_uid_vector( wr, u->get_failed_missions() );
     page -> male = u->identity().male;
     page->strength = u->get_str_base();
     page->dexterity = u->get_dex_base();
@@ -674,7 +675,7 @@ bool diary::store( const ccb::sim::WorldRuntime *const world ) const
     if( wr == nullptr ) {
         return false;
     }
-    std::string name = base64_encode( wr->u().get_save_id() + "_diary" );
+    std::string name = base64_encode( ccb::domains::character::get_save_id( wr->u() ) + "_diary" );
     cata_path path = PATH_INFO::world_base_save_path( wr ) / ( name + ".json" );
     const bool iswriten = write_to_file( path, [&]( std::ostream & fout ) {
         serialize( fout );
@@ -735,7 +736,7 @@ void diary::load( ccb::sim::WorldRuntime *const world )
     if( wr == nullptr ) {
         return;
     }
-    std::string name = base64_encode( wr->u().get_save_id() + "_diary" );
+    std::string name = base64_encode( ccb::domains::character::get_save_id( wr->u() ) + "_diary" );
     cata_path path = PATH_INFO::world_base_save_path( wr ) / ( name + ".json" );
     if( file_exist( path ) ) {
         read_from_file_json( path, [&]( const JsonValue & jv ) {

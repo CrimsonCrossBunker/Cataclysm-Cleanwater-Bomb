@@ -481,7 +481,7 @@ sol::table set_npc_radio_representative(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     npc *entry = nullptr;
-    avatar *owner = nullptr;
+    Character *owner = nullptr;
     if( !resolve_exact_npc_with_avatar_owner(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {

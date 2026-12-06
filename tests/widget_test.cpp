@@ -58,6 +58,7 @@
 #include "widget.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -926,16 +927,16 @@ TEST_CASE( "widgets_showing_move_counter_and_mode", "[widget][move_mode]" )
     SECTION( "move counter" ) {
         widget move_w = widget_test_move_num.obj();
 
-        ava.movecounter = 80;
+        ccb::domains::character::movecounter( ava ) = 80;
         CHECK( move_w.layout( ava ) == "MOVE: 80" );
-        ava.movecounter = 150;
+        ccb::domains::character::movecounter( ava ) = 150;
         CHECK( move_w.layout( ava ) == "MOVE: 150" );
     }
 
     SECTION( "move counter and mode letter" ) {
         widget move_count_mode_w = widget_test_move_count_mode_text.obj();
 
-        ava.movecounter = 90;
+        ccb::domains::character::movecounter( ava ) = 90;
         ava.set_movement_mode( move_mode_walk );
         CHECK( move_count_mode_w.layout( ava ) == "MOVE/MODE: <color_c_white>90(W)</color>" );
         ava.set_movement_mode( move_mode_run );
@@ -1645,7 +1646,7 @@ TEST_CASE( "compass_widget", "[widget][compass]" )
         monster &mon1 = spawn_test_monster( "mon_test_CBM", northeast );
         g->mon_info_update();
         REQUIRE( ava.sees( here, mon1 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTHEAST )].size()
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTHEAST )].size()
                  == 1 );
         CHECK( c5s_N.layout( ava, sidebar_width ) ==
                "N:                                  " );
@@ -1667,7 +1668,7 @@ TEST_CASE( "compass_widget", "[widget][compass]" )
         monster &mon1 = spawn_test_monster( "mon_test_CBM", north );
         g->mon_info_update();
         REQUIRE( ava.sees( here,  mon1 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
                  1 );
         CHECK( c5s_N.layout( ava, sidebar_width ) ==
                "N: <color_c_white>B</color>                                " );
@@ -1694,7 +1695,7 @@ TEST_CASE( "compass_widget", "[widget][compass]" )
         REQUIRE( ava.sees( here, mon1 ) );
         REQUIRE( ava.sees( here, mon2 ) );
         REQUIRE( ava.sees( here,  mon3 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
                  1 );
         CHECK( c5s_N.layout( ava, sidebar_width ) ==
                "N: <color_c_white>B</color>                                " );
@@ -1721,7 +1722,7 @@ TEST_CASE( "compass_widget", "[widget][compass]" )
         REQUIRE( ava.sees( here, mon1 ) );
         REQUIRE( ava.sees( here,  mon2 ) );
         REQUIRE( ava.sees( here,  mon3 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
                  3 );
         CHECK( c5s_N.layout( ava, sidebar_width ) ==
                "N: <color_c_white>B</color><color_c_white>B</color>"
@@ -1777,7 +1778,7 @@ TEST_CASE( "layout_widgets_in_columns", "[widget][layout][columns]" )
     ava.set_dex_base( 8 );
     ava.set_int_base( 8 );
     ava.set_per_base( 8 );
-    ava.movecounter = 50;
+    ccb::domains::character::movecounter( ava ) = 50;
     ccb::domains::character::set_focus( ava,  120 );
     ava.set_speed_base( 100 );
     ava.progression().magic->set_mana( 1000 );
@@ -2058,7 +2059,7 @@ TEST_CASE( "Dynamic_height_for_multiline_widgets", "[widget]" )
         monster &mon1 = spawn_test_monster( "mon_test_CBM", north );
         g->mon_info_update();
         REQUIRE( ava.sees( here, mon1 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
                  1 );
         CHECK( c5s_legend3.layout( ava, sidebar_width ) ==
                "<color_c_white>B</color> <color_c_dark_gray>monster producing CBMs when disse…</color>" );
@@ -2074,7 +2075,7 @@ TEST_CASE( "Dynamic_height_for_multiline_widgets", "[widget]" )
         g->mon_info_update();
         REQUIRE( ava.sees( here, mon1 ) );
         REQUIRE( ava.sees( here, mon2 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
                  2 );
         CHECK( c5s_legend3.layout( ava, sidebar_width ) ==
                "<color_c_white>B</color> <color_c_dark_gray>monster producing cattle samples when dissected</color>\n"
@@ -2093,7 +2094,7 @@ TEST_CASE( "Dynamic_height_for_multiline_widgets", "[widget]" )
         REQUIRE( ava.sees( here, mon1 ) );
         REQUIRE( ava.sees( here, mon2 ) );
         REQUIRE( ava.sees( here, mon3 ) );
-        REQUIRE( ava.get_mon_visible().unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
+        REQUIRE( ccb::domains::character::get_mon_visible( ava ).unique_mons[static_cast<int>( cardinal_direction::NORTH )].size() ==
                  3 );
         CHECK( c5s_legend3.layout( ava, sidebar_width ) ==
                "<color_c_white>S</color> <color_c_dark_gray>shearable monster</color>                 \n"
@@ -2615,9 +2616,9 @@ TEST_CASE( "widget_rows_in_columns", "[widget]" )
     fill_overmap_area( ava, oter_id( "field" ) );
     ccb::domains::character::reset_all_missions( ava );
     ccb::domains::character::set_focus( ava,  100 );
-    ava.movecounter = 0;
+    ccb::domains::character::movecounter( ava ) = 0;
 
-    REQUIRE( ava.movecounter == 0 );
+    REQUIRE( ccb::domains::character::movecounter( ava ) == 0 );
     REQUIRE( ava.get_focus() == 100 );
     REQUIRE( ava.get_speed() == 100 );
 
@@ -2677,7 +2678,7 @@ TEST_CASE( "explicit_widget_label_width_reaches_nested_rows",
 {
     avatar &ava = get_avatar();
     clear_avatar();
-    ava.movecounter = 0;
+    ccb::domains::character::movecounter( ava ) = 0;
     ccb::domains::character::set_focus( ava,  100 );
     ava.set_speed_base( 100 );
     ava.progression().magic->set_mana( 1000 );
@@ -2744,7 +2745,7 @@ TEST_CASE( "thick_sidebar_hud_layout_preserves_original_and_custom_columns",
 {
     avatar &ava = get_avatar();
     clear_avatar();
-    ava.movecounter = 0;
+    ccb::domains::character::movecounter( ava ) = 0;
     ccb::domains::character::set_focus( ava,  100 );
     ava.set_speed_base( 100 );
 
@@ -2859,7 +2860,7 @@ TEST_CASE( "widget_label_width_aligns_translated_movement_grid",
 
     avatar &ava = get_avatar();
     clear_avatar();
-    ava.movecounter = 0;
+    ccb::domains::character::movecounter( ava ) = 0;
     ava.set_focus( 100 );
     ava.set_speed_base( 100 );
 
@@ -3038,7 +3039,7 @@ TEST_CASE( "W_NO_PADDING_widget_flag", "[widget]" )
     clear_map_without_vision();
     ccb::domains::character::reset_all_missions( ava );
     ccb::domains::character::set_focus( ava,  100 );
-    ava.movecounter = 0;
+    ccb::domains::character::movecounter( ava ) = 0;
 
     // workaround for mbstowcs to process multibyte utf-8 chars
     std::locale const &oldloc = std::locale();

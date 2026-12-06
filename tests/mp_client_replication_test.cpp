@@ -33,6 +33,7 @@
 #include "widget.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"
+#include "domains/character/player_session_state.h"
 #include "domains/map/map_vision_ops.h"
 
 namespace
@@ -79,7 +80,7 @@ TEST_CASE( "compass_drops_retired_npcs_before_the_next_visibility_update",
 {
     clear_avatar();
     clear_map_without_vision();
-    auto &visible = get_avatar().get_mon_visible();
+    auto &visible = ccb::domains::character::get_mon_visible( get_avatar() );
     const restore_on_out_of_scope restore_visible( visible );
     auto &east = visible.unique_types[static_cast<int>( cardinal_direction::EAST )];
     east.clear();

@@ -22,7 +22,6 @@ class JsonObject;
 
 constexpr int SCENT_MAP_Z_REACH = 1;
 
-class game; // WAVE2-CROSS-SHARD: pending game.cpp:171
 class map;
 
 class scent_type

@@ -34,7 +34,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -45,7 +44,6 @@
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "character_martial_arts.h"
@@ -77,7 +75,6 @@
 #include "flat_set.h"
 #include "flexbuffer_json.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "global_vars.h"
 #include "gun_mode.h"
@@ -436,11 +433,11 @@ std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_pr
 
 vehicle *marked_vehicle_part_repair_target( map &here );
 bool vehicle_part_repair_is_selectable( const vehicle_part &part );
-void execute_vehicle_part_repair_service( map &here, npc &p, avatar &player_character,
+void execute_vehicle_part_repair_service( map &here, npc &p, Character &player_character,
         vehicle &veh, const std::string &vehicle_snapshot, int part_index );
-void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_character,
+void execute_vehicle_part_remove_service( map &here, npc &p, Character &player_character,
         vehicle &veh, const std::string &vehicle_snapshot, int part_index );
-void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_character,
+void execute_vehicle_part_install_service( map &here, npc &p, Character &player_character,
         vehicle &veh, const std::string &vehicle_snapshot,
         const trade_item_locations &trade_items, const vpart_id &part_id, bool batch,
         const point_rel_ms &mount, const std::vector<point_rel_ms> &batch_mounts,

@@ -17,7 +17,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "enum_conversions.h"
@@ -585,12 +584,13 @@ void install_environment_tile_queries( sol::table &environment,
         }
         const std::shared_ptr<runtime> owner = weak.lock();
         if( !owner || owner->world_runtime == nullptr ||
-            owner->world_runtime->primary_avatar() == nullptr ) {
+            owner->world_runtime->primary_avatar() == nullptr ||
+            owner->world_runtime->sim_ops() == nullptr ) {
             throw std::runtime_error(
                 "services.gameplay.environment.safe_mode_dangerous requires an active game" );
         }
-        return owner->world_runtime->u().get_mon_visible().dangerous[
-                   static_cast<int>( *dir )];
+        return owner->world_runtime->sim_ops()->monster_visible_dangerous(
+                   static_cast<int>( *dir ) );
     } );
 }
 

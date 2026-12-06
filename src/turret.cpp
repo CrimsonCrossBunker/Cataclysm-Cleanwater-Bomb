@@ -6,14 +6,12 @@
 #include <optional>
 #include <string>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "debug.h"
 #include "enums.h"
-#include "game.h"
 #include "gun_mode.h"
 #include "item.h"
 #include "item_contents.h"
@@ -570,7 +568,7 @@ void ccb::domains::vehicles::interaction::turrets_aim_and_fire_single( vehicle &
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &who = wr->u();
+    Character &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_single" );
 }
 
@@ -580,7 +578,7 @@ bool ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( vehic
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return false;
     }
-    avatar &who = wr->u();
+    Character &who = wr->u();
     return use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(),
                                 "aim_manual", show_msg );
 }
@@ -591,7 +589,7 @@ void ccb::domains::vehicles::interaction::turrets_override_automatic_aim( vehicl
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &who = wr->u();
+    Character &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_auto" );
 }
 
@@ -601,7 +599,7 @@ void ccb::domains::vehicles::interaction::turrets_set_targeting( vehicle &veh_se
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &who = wr->u();
+    Character &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "targeting" );
 }
 
@@ -611,7 +609,7 @@ void ccb::domains::vehicles::interaction::turrets_set_mode( vehicle &veh_self )
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &who = wr->u();
+    Character &who = wr->u();
     use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "mode" );
 }
 

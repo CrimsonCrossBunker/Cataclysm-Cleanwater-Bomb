@@ -17,9 +17,9 @@
 #include "type_id.h"
 #include "units.h"
 
-class avatar;
 class basecamp;
 class Character;
+using avatar = Character;
 class game;
 struct game_frontend_windows;
 class input_context;

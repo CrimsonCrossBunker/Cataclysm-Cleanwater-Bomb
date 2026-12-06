@@ -15,6 +15,7 @@
 #include "player_helpers.h"
 #include "text_snippets.h"
 #include "translation.h"
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_thermal_ops.h"
 
@@ -70,9 +71,9 @@ TEST_CASE( "first_read_of_artisan_sketches_sets_the_dialogue_flag", "[text_snipp
         item sketches( itype_id( "blacksmith_prototypes" ) );
         ccb::domains::items::set_snippet( sketches,  id );
         reader.set_value( key, "unseen" );
-        CHECK_FALSE( reader.has_seen_snippet( id ) );
+        CHECK_FALSE( ccb::domains::character::has_seen_snippet( reader, id ) );
         ccb::domains::items::info( sketches,  true, &g->runtime() );
-        CHECK( reader.has_seen_snippet( id ) );
+        CHECK( ccb::domains::character::has_seen_snippet( reader, id ) );
         CHECK( reader.get_value( key ).str() == "yes" );
         reader.set_value( key, "already read" );
         ccb::domains::items::info( sketches,  true, &g->runtime() );

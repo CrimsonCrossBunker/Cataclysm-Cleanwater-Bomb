@@ -10,7 +10,6 @@
 #include <memory>
 #include <string>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "craft_reservation.h"

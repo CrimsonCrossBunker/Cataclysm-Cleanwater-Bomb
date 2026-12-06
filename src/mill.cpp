@@ -12,7 +12,6 @@
 #include "character_action_guard.h"
 #include "craft_reservation.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_factory.h"

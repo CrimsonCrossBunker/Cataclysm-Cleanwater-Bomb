@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
+#include "character.h"
 #include "coordinate_conversions.h"
 #include "coordinates.h"
 #include "cuboid_rectangle.h"
@@ -204,7 +204,7 @@ void write_min_archive( const ccb::sim::WorldRuntime *const rt )
     if( rt == nullptr || rt->primary_avatar() == nullptr ) {
         return;
     }
-    const avatar &u = *rt->primary_avatar();
+    const Character &u = *rt->primary_avatar();
     tripoint_abs_seg const seg = project_to<coords::seg>( u.pos_abs() );
     tripoint_range<tripoint> const segs = points_in_radius( tripoint{ seg.xy().raw(), 0 }, 1 );
     point sm = project_to<coords::sm>( u.pos_abs() ).raw().xy();

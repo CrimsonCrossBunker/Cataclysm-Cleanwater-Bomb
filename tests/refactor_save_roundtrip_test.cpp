@@ -28,6 +28,7 @@
 #include "filesystem.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/player_session_state.h"
 #include "handle_liquid.h"
 #include "item.h"
 #include "item_location.h"
@@ -206,7 +207,7 @@ TEST_CASE( "new_character_save_roundtrip_preserves_key_fields",
     map &here = get_map();
 
     const std::string save_id = "refactor_roundtrip_char";
-    you.set_save_id( save_id );
+    ccb::domains::character::set_save_id( you, save_id );
     you.identity().name = "Safety Net Survivor";
     you.set_str_base( 12 );
     you.set_dex_base( 10 );
@@ -235,7 +236,7 @@ TEST_CASE( "new_character_save_roundtrip_preserves_key_fields",
     env.save_and_reload( save_id );
 
     avatar &reloaded = get_avatar();
-    CHECK( reloaded.get_save_id() == save_id );
+    CHECK( ccb::domains::character::get_save_id( reloaded ) == save_id );
     CHECK( reloaded.identity().name == "Safety Net Survivor" );
     CHECK( reloaded.pos_abs() == expected_pos );
     CHECK( calendar::turn == expected_turn );
@@ -258,7 +259,7 @@ TEST_CASE( "character_with_vehicle_save_roundtrip_preserves_boarding_and_cargo",
     map &here = get_map();
 
     const std::string save_id = "refactor_roundtrip_veh";
-    you.set_save_id( save_id );
+    ccb::domains::character::set_save_id( you, save_id );
     you.identity().name = "Vehicle Driver";
 
     const tripoint_bub_ms park( 60, 60, 0 );
@@ -340,7 +341,7 @@ TEST_CASE( "basecamp_state_save_roundtrip_preserves_camp_zones_and_larder",
     map &here = get_map();
 
     const std::string save_id = "refactor_roundtrip_camp";
-    you.set_save_id( save_id );
+    ccb::domains::character::set_save_id( you, save_id );
     // Keep camp OMT away from tripoint_abs_omt() (0,0,0), which basecamp::serialize skips.
     const tripoint_bub_ms camp_tile( 84, 84, 0 );
     here.ter_set( camp_tile, ter_id( "t_floor" ) );
@@ -402,7 +403,7 @@ TEST_CASE( "multiplayer_touched_world_state_save_roundtrip_preserves_actor_and_m
     map &here = get_map();
 
     const std::string save_id = "refactor_roundtrip_mp";
-    host.set_save_id( save_id );
+    ccb::domains::character::set_save_id( host, save_id );
     host.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
 
     auto &session = g->multiplayer_session();
@@ -499,7 +500,7 @@ TEST_CASE( "lua_mod_persistent_state_save_roundtrip_preserves_world_and_characte
     get_avatar().identity().lua_character_state = {};
 
     const std::string save_id = "refactor_roundtrip_lua";
-    get_avatar().set_save_id( save_id );
+    ccb::domains::character::set_save_id( get_avatar(), save_id );
 
     sol::table ccb_before = lua_before.create_table();
     const std::shared_ptr<platform::runtime> rt_before =
@@ -560,7 +561,7 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         avatar &you = get_avatar();
         map &here = get_map();
         const std::string save_id = "refactor_roundtrip_fill_liquid";
-        you.set_save_id( save_id );
+        ccb::domains::character::set_save_id( you, save_id );
 
         const tripoint_bub_ms pos( 60, 60, 0 );
         here.ter_set( pos, ter_id( "t_floor" ) );
@@ -598,7 +599,7 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         avatar &you = get_avatar();
         map &here = get_map();
         const std::string save_id = "refactor_roundtrip_repair_item";
-        you.set_save_id( save_id );
+        ccb::domains::character::set_save_id( you, save_id );
         set_time_to_day();
         calendar::turn += 1_turns;
 
@@ -653,7 +654,7 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         avatar &you = get_avatar();
         map &here = get_map();
         const std::string save_id = "refactor_roundtrip_travel";
-        you.set_save_id( save_id );
+        ccb::domains::character::set_save_id( you, save_id );
 
         const tripoint_bub_ms pos( 60, 60, 0 );
         for( int dx = -2; dx <= 24; ++dx ) {
@@ -726,6 +727,7 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
                                         static_cast<int>( liquid_target_type::CONTAINER ),
                                         coords_json.str(), target_json.str() );
         JsonValue legacy_json = json_loader::from_string( encoded );
+        legacy_json.bind_world( &g->runtime() );
         player_activity restored;
         restored.deserialize( legacy_json.get_object() );
         REQUIRE( restored.id() == activity_id( "ACT_FILL_LIQUID" ) );
@@ -746,7 +748,7 @@ TEST_CASE( "item_location_and_item_ref_save_roundtrip_across_containers_and_lega
     map &here = get_map();
 
     const std::string save_id = "refactor_roundtrip_item_loc";
-    you.set_save_id( save_id );
+    ccb::domains::character::set_save_id( you, save_id );
 
     const tripoint_bub_ms pos( 60, 60, 0 );
     for( int dx = -2; dx <= 2; ++dx ) {

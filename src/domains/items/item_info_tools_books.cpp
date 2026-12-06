@@ -14,7 +14,7 @@ using namespace ccb::internal::item_sub_split;
 namespace
 {
 
-void append_book_included_recipes_info( const islot_book &book, avatar &player_character,
+void append_book_included_recipes_info( const islot_book &book, Character &player_character,
                                         std::vector<iteminfo> &info,
                                         const iteminfo_query *parts )
 {
@@ -156,7 +156,7 @@ void append_tool_power_and_eport_info( const item &item_self, std::vector<itemin
     }
 }
 
-void append_tool_saved_recipes_info( const item &item_self, avatar &player_character,
+void append_tool_saved_recipes_info( const item &item_self, Character &player_character,
                                      std::vector<iteminfo> &info, const iteminfo_query *parts )
 {
     //TODO: REMOVE THIS
@@ -234,7 +234,7 @@ void append_tool_saved_recipes_info( const item &item_self, avatar &player_chara
     }
 }
 
-void append_tool_ebook_recipes_info( const item &item_self, avatar &player_character,
+void append_tool_ebook_recipes_info( const item &item_self, Character &player_character,
                                      std::vector<iteminfo> &info, const iteminfo_query *parts )
 {
     // Display e-ink tablet ebook recipes
@@ -348,7 +348,7 @@ void ccb::domains::items::book_info( const item &item_self,  std::vector<iteminf
 
     insert_separation_line( info );
     const islot_book &book = *item_self.type->book;
-    avatar &player_character = world->u();
+    Character &player_character = world->u();
     // Some things about a book you CAN tell by it's cover.
     if( !book.skill && !item_self.type->can_use( "MA_MANUAL" ) && parts->test( iteminfo_parts::BOOK_SUMMARY ) &&
         ccb::domains::character::studied_all_recipes( player_character,  *item_self.type ) ) {
@@ -488,7 +488,7 @@ void ccb::domains::items::tool_info( const item &item_self,  std::vector<iteminf
     if( world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &player_character = world->u();
+    Character &player_character = world->u();
 
     if( !item_self.is_tool() ) {
         return;

@@ -33,7 +33,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -148,7 +147,6 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 #include "player_control.h"
 
 namespace
@@ -445,7 +443,7 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
 
     int explosion_radius = 3;
     int effect_roll = ccb::sim::random::range( world, 1, 4 );
-    avatar &player_character = rt->u();
+    Character &player_character = rt->u();
     switch( effect_roll ) {
         case 1:
             sounds::sound( world, pos, 100, sounds::sound_t::electronic_speech, _( "BUGFIXES!" ),
@@ -561,7 +559,7 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *it, const tripoint
         here.add_field( dest, fd_incendiary, 3 );
     }
 
-    avatar &player = rt->u();
+    Character &player = rt->u();
     if( ccb::domains::character::has_unfulfilled_pyromania( player ) ) {
         ccb::domains::character::fulfill_pyromania_sees( player, here, pos, _( "Fire…  Good…" ), false );
     }

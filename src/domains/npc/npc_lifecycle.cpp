@@ -128,7 +128,8 @@ std::vector<activity_id> job_data::get_prioritised_vector() const
 }
 
 npc::npc()
-    : restock( calendar::turn_zero )
+    : Character( no_player_session_tag{} )
+    , restock( calendar::turn_zero )
     , companion_mission_time( calendar::before_time_starts )
     , companion_mission_time_ret( calendar::before_time_starts )
 {
@@ -241,7 +242,7 @@ void npc::on_move( const tripoint_abs_ms &old_pos )
     Character::on_move( old_pos );
     const point_abs_om pos_om_old = project_to<coords::om>( old_pos.xy() );
     const point_abs_om pos_om_new = project_to<coords::om>( pos_abs().xy() );
-    if( !is_fake() && pos_om_old != pos_om_new ) {
+    if( !is_fake() && getID().is_valid() && pos_om_old != pos_om_new ) {
         ccb::sim::WorldRuntime *const rt = world();
         cata_assert( rt != nullptr && rt->overmaps() != nullptr );
         overmapbuffer &omb = *rt->overmaps();
@@ -268,7 +269,7 @@ void npc::travel_overmap( const tripoint_abs_omt &pos )
     if( pos_abs_omt() == goal ) {
         reach_omt_destination();
     }
-    if( !is_fake() && pos_om_old != pos_om_new ) {
+    if( !is_fake() && getID().is_valid() && pos_om_old != pos_om_new ) {
         const ccb::sim::WorldRuntime *const rt = world();
         cata_assert( rt != nullptr && rt->overmaps() != nullptr );
         overmapbuffer &omb = *rt->overmaps();

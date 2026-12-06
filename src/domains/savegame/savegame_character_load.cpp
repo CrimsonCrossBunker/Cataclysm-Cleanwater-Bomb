@@ -1,4 +1,5 @@
 #include "domains/savegame/savegame_internal.h"
+#include "savegame.h"
 
 #include <algorithm>
 #include <array>
@@ -82,6 +83,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 struct mutation_branch;
 
@@ -670,7 +672,7 @@ void load_character_misc_tail( Character &who, const JsonObject &data )
     }
     ccb::sim::WorldRuntime *const world = who.world() != nullptr ? who.world() : data.world();
     if( tmptartyp == +1 ) {
-        // Use overmap_buffer because game::active_npc is not filled yet.
+        // Use overmap_buffer because active_npc is not filled yet.
         if( world != nullptr && world->overmaps() != nullptr ) {
             mind.last_target = world->overmaps()->find_npc( character_id( tmptar ) );
         } else {
@@ -744,6 +746,10 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     } else if( world() == nullptr && data.world() != nullptr ) {
         bind_world( data.world() );
     }
+    const bool player_session_active = ccb::domains::character::has_player_session( *this );
+    const player_id restored_player =
+        player_session_active ? ccb::internal::savegame_split::validate_restored_player_id( data )
+        : player_id();
     identity_.kill_statistics_.clear();
     if( data.has_member( "kill_tracker" ) ) {
         data.read( "kill_tracker", identity_.kill_statistics_ );
@@ -760,4 +766,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
     migrate_character_bionic_uids( *this );
     migrate_character_bionic_items( *this );
     load_character_misc_tail( *this, data );
+    if( player_session_active ) {
+        ccb::internal::savegame_split::load_player_session_fields( *this, restored_player, data );
+    }
 }

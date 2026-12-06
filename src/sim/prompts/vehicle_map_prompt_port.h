@@ -184,7 +184,7 @@ class IVehicleMapPromptPort
         virtual study_zone_ui_result query_study_zone_skills_ui(
             study_zone_options &options ) = 0;
         virtual void run_surroundings_menu(
-            avatar &you,
+            Character &you,
             map &m,
             bool defer_action,
             int width,
@@ -311,7 +311,7 @@ void display_zone_actions_ui(
     const std::shared_ptr<zone_edit_session> &server_draft = nullptr );
 study_zone_ui_result query_study_zone_skills_ui( study_zone_options &options );
 void run_surroundings_menu(
-    avatar &you,
+    Character &you,
     map &m,
     bool defer_action,
     int width,

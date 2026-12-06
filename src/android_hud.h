@@ -8,7 +8,7 @@
 
 #include "point.h"
 
-class avatar;
+class Character;
 
 /**
  * Android game state is published by the game thread and read as an immutable
@@ -33,7 +33,7 @@ minimap_rect get_minimap_rect();
 /** Accepts the bounded schema-2 JSON request document produced by Android. */
 void set_subscriptions( std::string_view requests_json );
 
-void publish_snapshot( const avatar &player, int safe_mode );
+void publish_snapshot( const Character &player, int safe_mode );
 void clear_snapshot();
 /**
  * Serialize a frame; the large source catalog is included only when the

@@ -314,7 +314,7 @@ void talk_function::give_equipment_allowance( npc &p, Character &player_characte
 {
     ccb::sim::WorldRuntime *const rt =
         player_character.world() != nullptr ? player_character.world() : p.world();
-    const avatar *const active_avatar =
+    const Character *const active_avatar =
         ( rt != nullptr && rt->primary_avatar() != nullptr ) ? &rt->u() : nullptr;
     npc_opinion &op = ( active_avatar != nullptr &&
                         &player_character == active_avatar &&
@@ -558,7 +558,7 @@ bool npc_trading::pay_npc( npc &np, Character &payer, int cost )
     }
     ccb::sim::WorldRuntime *const rt = payer.world() != nullptr ? payer.world() : np.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-    avatar &active_avatar = rt->u();
+    Character &active_avatar = rt->u();
     if( &payer == &active_avatar && &op != &np.op_of_u && np.op_of_u.owed >= cost ) {
         np.op_of_u.owed -= cost;
         return true;

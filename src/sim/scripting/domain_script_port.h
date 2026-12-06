@@ -16,7 +16,6 @@
 
 class Character;
 class Creature;
-class avatar;
 class basecamp;
 class computer;
 class const_dialogue;
@@ -301,7 +300,7 @@ class IDomainScriptPort
             std::string_view bodypart ) = 0;
         virtual std::optional<WidgetCustomHandlerResult> invoke_widget_custom_handler(
             std::string_view mod_id, std::string_view widget_id_value,
-            std::string_view handler_id, const avatar &subject ) = 0;
+            std::string_view handler_id, const Character &subject ) = 0;
 };
 
 class NullDomainScriptPort final : public IDomainScriptPort
@@ -431,7 +430,7 @@ class NullDomainScriptPort final : public IDomainScriptPort
             std::string_view bodypart ) override;
         std::optional<WidgetCustomHandlerResult> invoke_widget_custom_handler(
             std::string_view mod_id, std::string_view widget_id_value,
-            std::string_view handler_id, const avatar &subject ) override;
+            std::string_view handler_id, const Character &subject ) override;
 };
 
 void mount_domain_script_port( ccb::sim::WorldRuntime &rt, IDomainScriptPort *port ) noexcept;

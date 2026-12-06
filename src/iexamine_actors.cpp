@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "ammo_effect.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"

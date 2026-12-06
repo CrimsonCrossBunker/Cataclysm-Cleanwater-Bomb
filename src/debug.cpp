@@ -35,7 +35,6 @@
 #include "color.h"
 #include "dev_bridge.h"
 #include "filesystem.h"
-#include "game.h"
 #include "get_version.h"
 #include "init.h"
 #include "sim/prompts/gameplay_bridge_port.h"
@@ -1379,25 +1378,32 @@ bool call_backtrace_addr2line( std::ostream &out,
                                const std::string &binary,
                                const std::vector<uintptr_t> &addresses )
 {
+    if( std::getenv( "CCB_DISABLE_BACKTRACE_SYMBOLIZE" ) != nullptr ) {
+        return false;
+    }
+
     const auto load_offset_it = load_offsets.find( binary );
     const uintptr_t load_offset = ( load_offset_it == load_offsets.end() ) ? 0 :
                                   load_offset_it->second;
 
+    // Use llvm-symbolizer instead of GNU addr2line so unstripped binaries do not
+    // load multi-gigabyte DWARF tables into RAM on a 14 GiB host.
     std::ostringstream cmd;
     cmd.imbue( std::locale::classic() );
-    cmd << "addr2line -i -e " << binary << " -f -C" << std::hex;
+    cmd << "command -v llvm-symbolizer >/dev/null 2>&1 && llvm-symbolizer -i -e "
+        << binary << " -f -C --output-style=GNU" << std::hex;
     for( uintptr_t address : addresses ) {
         cmd << " 0x" << ( address - load_offset );
     }
-    cmd << " 2>&1";
+    cmd << " 2>/dev/null";
     // NOLINTNEXTLINE(bugprone-command-processor): debug-only address symbolization
-    FILE *addr2line = popen( cmd.str().c_str(), "re" );
-    if( addr2line == nullptr ) {
-        out << "    backtrace: popen(addr2line) failed\n";
+    FILE *symbolizer = popen( cmd.str().c_str(), "re" );
+    if( symbolizer == nullptr ) {
+        out << "    backtrace: popen(llvm-symbolizer) failed\n";
         return false;
     }
     std::array<char, 1024> buf;
-    while( fgets( buf.data(), buf.size(), addr2line ) ) {
+    while( fgets( buf.data(), buf.size(), symbolizer ) ) {
         out.write( "    ", 4 );
         const char *search_for = "/src/";
         char *buf_end = buf.data() + strlen( buf.data() );
@@ -1410,8 +1416,8 @@ bool call_backtrace_addr2line( std::ostream &out,
         }
         out.write( src, strlen( src ) );
     }
-    if( 0 != pclose( addr2line ) ) {
-        out << "    backtrace: addr2line failed\n";
+    if( 0 != pclose( symbolizer ) ) {
+        out << "    backtrace: llvm-symbolizer unavailable\n";
         return false;
     }
     return true;

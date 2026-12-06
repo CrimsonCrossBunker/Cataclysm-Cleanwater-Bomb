@@ -5,7 +5,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "flag.h"
-#include "game.h"
 #include "iexamine.h"
 #include "json.h"
 #include "line.h"

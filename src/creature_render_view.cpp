@@ -1,10 +1,8 @@
 #include "creature_render_view.h"
 
-#include "avatar.h"
 #include "creature_tracker.h"
 #include "dialogue.h"
 #include "effect.h"
-#include "game.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "mapdata.h"

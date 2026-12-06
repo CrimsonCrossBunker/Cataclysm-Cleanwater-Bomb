@@ -33,7 +33,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -588,7 +587,7 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
         /** @EFFECT_INT increases chance of checking multi-cooker on time */
 
         /** @EFFECT_SURVIVAL increases chance of checking multi-cooker on time */
-        avatar &player = world->u();
+        Character &player = world->u();
         if( player.get_int() + player.get_skill_level( skill_cooking ) + player.get_skill_level(
                 skill_survival ) > 16 ) {
             ccb::sim::messages::push( world, m_info,

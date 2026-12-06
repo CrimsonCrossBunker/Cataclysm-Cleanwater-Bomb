@@ -34,7 +34,6 @@
 #include "farming.h"
 #include "field_type.h"
 #include "flag.h"
-#include "character.h"
 #include "flexbuffer_json.h"
 #include "game_inventory.h"
 #include "harvest.h"

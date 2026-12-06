@@ -27,7 +27,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -74,7 +73,7 @@ using namespace ccb::internal::mp_split;
 namespace
 {
 
-bool try_apply_firearm_result( ccb::sim::WorldRuntime &rt, const std::string &msg, avatar &you )
+bool try_apply_firearm_result( ccb::sim::WorldRuntime &rt, const std::string &msg, Character &you )
 {
     if( msg.find( "firearm_result" ) == std::string::npos ) {
         return false;
@@ -131,7 +130,7 @@ bool try_apply_firearm_result( ccb::sim::WorldRuntime &rt, const std::string &ms
 }
 
 bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::string &msg,
-                                      avatar &you )
+                                      Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     if( msg.find( "player_resume" ) != std::string::npos ) {
@@ -217,7 +216,7 @@ bool try_apply_action_result_message( ccb::sim::WorldRuntime &rt, const std::str
 }
 
 std::optional<bool> try_apply_session_message( ccb::sim::WorldRuntime &rt, const std::string &msg,
-        avatar &you )
+        Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     if( msg.find( R"("type":"error")" ) != std::string::npos ) {
@@ -314,7 +313,7 @@ std::optional<bool> try_apply_session_message( ccb::sim::WorldRuntime &rt, const
 }
 
 std::optional<bool> try_apply_lifecycle_and_social_message( ccb::sim::WorldRuntime &rt,
-        const std::string &msg, avatar &you )
+        const std::string &msg, Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     if( msg.find( R"("type":"host_died")" ) != std::string::npos ) {
@@ -405,7 +404,7 @@ std::optional<bool> try_apply_lifecycle_and_social_message( ccb::sim::WorldRunti
     return std::nullopt;
 }
 
-void apply_host_roster_and_metrics( ccb::sim::WorldRuntime &rt, JsonObject &jo, avatar &you )
+void apply_host_roster_and_metrics( ccb::sim::WorldRuntime &rt, JsonObject &jo, Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     std::string host_name;
@@ -492,7 +491,7 @@ void apply_host_roster_and_metrics( ccb::sim::WorldRuntime &rt, JsonObject &jo, 
 }
 
 void apply_host_proxy_visuals_and_actions( ccb::sim::WorldRuntime &rt, JsonObject &jo,
-        avatar &you )
+        Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     // Host→client swap/push: the host did the action locally and flagged it
@@ -555,7 +554,7 @@ void apply_host_proxy_visuals_and_actions( ccb::sim::WorldRuntime &rt, JsonObjec
     apply_host_effects_and_hp( rt, jo );
 }
 
-void apply_world_and_turn_state( ccb::sim::WorldRuntime &rt, JsonObject &jo, avatar &you )
+void apply_world_and_turn_state( ccb::sim::WorldRuntime &rt, JsonObject &jo, Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     {
@@ -660,7 +659,7 @@ void apply_world_and_turn_state( ccb::sim::WorldRuntime &rt, JsonObject &jo, ava
     }
 }
 
-void apply_state_packet( ccb::sim::WorldRuntime &rt, const std::string &msg, avatar &you )
+void apply_state_packet( ccb::sim::WorldRuntime &rt, const std::string &msg, Character &you )
 {
     world_session &session = *rt.multiplayer_session();
     try {
@@ -720,7 +719,7 @@ bool client_apply_message( ccb::sim::WorldRuntime &rt, const std::string &msg )
         return false;
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
-    avatar &you = rt.u();
+    Character &you = rt.u();
     if( try_apply_action_result_message( rt, msg, you ) ) {
         return true;
     }

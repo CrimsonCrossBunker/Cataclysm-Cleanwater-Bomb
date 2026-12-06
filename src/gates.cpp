@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "coordinates.h"
@@ -87,7 +86,7 @@ bool forced_door_closing_on_map( map &m, const tripoint_bub_ms &p,
     if( wr == nullptr ) {
         return false;
     }
-    avatar &u = wr->u();
+    Character &u = wr->u();
     const int &x = p.x();
     const int &y = p.y();
     const std::string &door_name = door_type.obj().name();
@@ -563,9 +562,11 @@ void npc::on_gate_hit_message( const std::string &door_name ) const
     add_msg_if_player_sees( *this, _( "The %1$s hits the %2$s." ), door_name, get_name() );
 }
 
-void avatar::on_gate_hit_message( const std::string &door_name ) const
+void Character::on_gate_hit_message( const std::string &door_name ) const
 {
-    ccb::sim::messages::push( world(),  m_bad, _( "The %s hits you." ), door_name );
+    if( mind_.player_session != nullptr ) {
+        ccb::sim::messages::push( world(), m_bad, _( "The %s hits you." ), door_name );
+    }
 }
 
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )

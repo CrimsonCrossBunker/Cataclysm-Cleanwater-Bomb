@@ -21,7 +21,6 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
@@ -55,7 +54,7 @@ sol::table is_complete_instance(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {
@@ -87,7 +86,7 @@ sol::table step_instance(
     }
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {
@@ -133,7 +132,7 @@ sol::table fail_instance(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {
@@ -179,7 +178,7 @@ sol::table complete_instance(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {
@@ -376,7 +375,7 @@ sol::table abandon_instance(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {

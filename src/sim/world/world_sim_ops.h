@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SIM_WORLD_WORLD_SIM_OPS_H
 #define CATA_SRC_SIM_WORLD_WORLD_SIM_OPS_H
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -21,6 +22,19 @@ struct lua_turn_task;
 
 namespace ccb::sim
 {
+
+struct MonsterVisibleDirectionSummary {
+    std::size_t monster_groups = 0;
+    std::int64_t monsters = 0;
+    std::size_t npcs = 0;
+    bool dangerous = false;
+};
+
+struct MonsterVisibleSummary {
+    std::array<MonsterVisibleDirectionSummary, 9> directions;
+    bool dangerous_in_proximity = false;
+    std::size_t newly_seen = 0;
+};
 
 /**
  * Pure L1 domain operations bridge implemented by the simulation host layer
@@ -107,6 +121,21 @@ class IWorldSimOps
         virtual bool phasing_move_enchant(
             Character &who, const protocol::world_coord &dest_loc, int phase_distance ) = 0;
         virtual std::vector<lua_turn_task> *avatar_turn_tasks() = 0;
+
+        virtual MonsterVisibleSummary monster_visible_summary() const = 0;
+        virtual bool monster_visible_dangerous( int dir ) const = 0;
+        virtual bool has_seen_snippet( std::string_view id ) const = 0;
+        virtual void add_snippet( std::string_view id ) = 0;
+        virtual std::vector<std::string> known_snippets() const = 0;
+        virtual int talk_to_npc( Character &who, npc &target, const std::string &topic ) = 0;
+        virtual void talk_to_topics( Character &who, const std::vector<std::string> &topics ) = 0;
+        virtual void control_npc_menu( Character &who ) = 0;
+        virtual void control_npc( Character &who, npc &target ) = 0;
+        virtual void insert_follower_id( Character &owner, int follower_id ) = 0;
+        virtual void erase_follower_id( Character &owner, int follower_id ) = 0;
+        virtual bool has_player_session( const Character &who ) const = 0;
+        virtual void copy_translocator( const protocol::world_coord &src,
+                                        const protocol::world_coord &dst ) = 0;
 };
 
 } // namespace ccb::sim

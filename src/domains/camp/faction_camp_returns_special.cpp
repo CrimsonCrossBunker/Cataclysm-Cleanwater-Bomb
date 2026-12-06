@@ -7,7 +7,6 @@
 #include <unordered_set>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "map_iterator.h"
@@ -352,7 +351,7 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->overmaps() != nullptr &&
                  rt->missions() != nullptr );
-    avatar &player_character = rt->u();
+    Character &player_character = rt->u();
     recruit->spawn_at_precise( player_character.pos_abs() + point( -4, -4 ) );
     overmapbuffer &omb = *rt->overmaps();
     omb.insert_npc( recruit );

@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/player_session_state.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
@@ -46,7 +47,7 @@ bool is_replica_window( const map &terrain )
 // memorise pass always ran after all tile overrides were voided, so the
 // override branches were dead there.
 
-void memorize_terrain_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_terrain_at( map &here, Character &you, const tripoint_bub_ms &p,
                           const std::array<bool, 5> &invisible )
 {
     const ter_id &t = here.ter( p );
@@ -71,11 +72,11 @@ void memorize_terrain_at( map &here, avatar &you, const tripoint_bub_ms &p,
         ccb::domains::maps::get_terrain_orientation( here, p, rotation, subtile, {}, invisible, rotate_group );
     }
     if( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
-        you.memorize_terrain( here.get_abs( p ), tname, subtile, rotation );
+        ccb::domains::character::memorize_terrain( you, here.get_abs( p ), tname, subtile, rotation );
     }
 }
 
-void memorize_furniture_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_furniture_at( map &here, Character &you, const tripoint_bub_ms &p,
                             const std::array<bool, 5> &invisible )
 {
     const furn_id &f = here.furn( p );
@@ -100,11 +101,11 @@ void memorize_furniture_at( map &here, avatar &you, const tripoint_bub_ms &p,
     const std::string &fname = f.id().str();
     if( !( you.get_grab_type() == object_type::FURNITURE && p == you.pos_bub() + you.body_state().grab_point )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
-        you.memorize_decoration( here.get_abs( p ), fname, subtile, rotation );
+        ccb::domains::character::memorize_decoration( you, here.get_abs( p ), fname, subtile, rotation );
     }
 }
 
-void memorize_trap_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_trap_at( map &here, Character &you, const tripoint_bub_ms &p,
                        const std::array<bool, 5> &invisible )
 {
     const trap &tr = here.tr_at( p );
@@ -121,21 +122,23 @@ void memorize_trap_at( map &here, avatar &you, const tripoint_bub_ms &p,
     int rotation = 0;
     ccb::domains::maps::get_tile_values( tr.loadid.to_i(), neighborhood, subtile, rotation, 0 );
     if( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
-        you.memorize_decoration( here.get_abs( p ), tr.loadid.id().str(), subtile, rotation );
+        ccb::domains::character::memorize_decoration(
+            you, here.get_abs( p ), tr.loadid.id().str(), subtile, rotation );
     }
 }
 
-void memorize_part_con_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_part_con_at( map &here, Character &you, const tripoint_bub_ms &p,
                            const std::array<bool, 5> &invisible )
 {
     if( ccb::domains::maps::partial_con_at( here,  p ) != nullptr && !invisible[0] ) {
         if( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
-            you.memorize_decoration( here.get_abs( p ), tr_unfinished_construction.str(), 0, 0 );
+            ccb::domains::character::memorize_decoration(
+                you, here.get_abs( p ), tr_unfinished_construction.str(), 0, 0 );
         }
     }
 }
 
-void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_vpart_at( map &here, Character &you, const tripoint_bub_ms &p,
                         const std::array<bool, 5> &invisible )
 {
     const optional_vpart_position ovp = here.veh_at( p );
@@ -155,14 +158,15 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
         && !( you.get_grab_type() == object_type::VEHICLE
               && veh.get_points().count( ( you.pos_abs() + you.body_state().grab_point ) ) )
         && ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) ) {
-        you.memorize_decoration( here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
+        ccb::domains::character::memorize_decoration(
+            you, here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
     }
 }
 
 namespace
 {
 
-void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
+void memorize_ascii_symbol_at( map &here, Character &you, const tripoint_bub_ms &p,
                                const const_maptile &curr_maptile )
 {
     static constexpr std::array<int, 5> wild_syms = { '*', '0', '8', '&', '+' };
@@ -228,7 +232,7 @@ void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
     }
 
     if( ccb::domains::maps::memory_cache_ter_is_dirty( here, p ) ) {
-        you.memorize_symbol( here.get_abs( p ), memory_sym );
+        ccb::domains::character::memorize_symbol( you, here.get_abs( p ), memory_sym );
         ccb::domains::maps::memory_cache_ter_set_dirty( here, p, false );
     }
 }
@@ -237,7 +241,7 @@ void memorize_ascii_symbol_at( map &here, avatar &you, const tripoint_bub_ms &p,
 
 } // namespace ccb::internal::map_split
 
-void ccb::domains::maps::update_map_memory( map &map_self, avatar &you )
+void ccb::domains::maps::update_map_memory( map &map_self, Character &you )
 {
     CATA_PROFILE_SCOPE();
     map &here = map_self;
@@ -254,7 +258,8 @@ void ccb::domains::maps::update_map_memory( map &map_self, avatar &you )
                              ( you_pos.y() % SEEY ) + ( MAPSIZE - 1 ) * SEEY );
     const level_cache &ch = here.access_cache( z );
 
-    you.prepare_map_memory_region(
+    ccb::domains::character::prepare_map_memory_region(
+        you,
         here.get_abs( tripoint_bub_ms( min_visible.x, min_visible.y, z ) ),
         here.get_abs( tripoint_bub_ms( max_visible.x, max_visible.y, z ) ) );
 
@@ -279,13 +284,14 @@ void ccb::domains::maps::update_map_memory( map &map_self, avatar &you )
             }
             if( !is_draw_tiles_mode() &&
                 ( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ||
-                  ( you.should_show_map_memory() &&
-                    you.get_memorized_tile( here.get_abs( p ) ).symbol == 0 ) ) ) {
+                  ( ccb::domains::character::should_show_map_memory( you ) &&
+                    ccb::domains::character::get_memorized_tile(
+                        you, here.get_abs( p ) ).symbol == 0 ) ) ) {
                 ccb::domains::maps::memory_cache_ter_set_dirty( here, p, true );
             }
             ccb::internal::map_split::memorize_terrain_at( here, you, p, invisible );
             if( ccb::domains::maps::memory_cache_dec_is_dirty( here, p ) ) {
-                you.memorize_clear_decoration( here.get_abs( p ), "" );
+                ccb::domains::character::memorize_clear_decoration( you, here.get_abs( p ), "" );
                 ccb::internal::map_split::memorize_furniture_at( here, you, p, invisible );
                 ccb::internal::map_split::memorize_trap_at( here, you, p, invisible );
                 ccb::internal::map_split::memorize_part_con_at( here, you, p, invisible );

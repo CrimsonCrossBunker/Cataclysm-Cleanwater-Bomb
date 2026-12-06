@@ -9,7 +9,6 @@
 #include "npc.h"
 
 class Character;
-class avatar;
 
 // The point after which stats cost double
 constexpr int HIGH_STAT = 12;
@@ -60,7 +59,7 @@ class player_difficulty
 
         // npc helpers
         static void reset_npc( Character &dummy );
-        static void npc_from_avatar( const avatar &u, npc &dummy );
+        static void npc_from_avatar( const Character &u, npc &dummy );
 
         npc average;
 
@@ -85,7 +84,7 @@ class player_difficulty
         static std::string format_text_for( OP_level overpowered, float per = -9999.9f );
 
         // Returns a formatted single-line string with names and descriptions all ratings.
-        std::string difficulty_to_string( const avatar &u );
+        std::string difficulty_to_string( const Character &u );
 };
 
 #endif // CATA_SRC_PLAYER_DIFFICULTY_H

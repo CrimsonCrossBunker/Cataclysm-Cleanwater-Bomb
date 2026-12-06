@@ -135,7 +135,6 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
-#include "character.h"
 
 static const itype_id itype_cash_card( "cash_card" );
 

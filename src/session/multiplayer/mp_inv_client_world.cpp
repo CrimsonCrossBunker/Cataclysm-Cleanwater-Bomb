@@ -22,7 +22,6 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -162,7 +161,7 @@ void client_sync_rest_activity( ccb::sim::WorldRuntime &rt, const JsonObject &st
 {
     world_session &session = *rt.multiplayer_session();
     inventory_activity_client_state &view = session.client_inventory_activity;
-    avatar &who = rt.u();
+    Character &who = rt.u();
     const bool rest_view = who.mind().activity.execution() == activity_execution::presentation &&
                            is_rest_activity( who.mind().activity.id().str() );
     if( !state.has_object( "rest_activity" ) ) {
@@ -206,7 +205,7 @@ bool client_walk( ccb::sim::WorldRuntime &rt, const tripoint_rel_ms &direction,
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( rt, view ) ) {
-        avatar &who = rt.u();
+        Character &who = rt.u();
         map &here = rt.current_map();
         session.client_inventory_activity.pending_automove =
             capture_automove_step( who, here, who.pos_abs() + direction );
@@ -289,7 +288,7 @@ bool client_vertical_move( ccb::sim::WorldRuntime &rt, const vertical_move_selec
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( rt, view ) ) {
-        avatar &who = rt.u();
+        Character &who = rt.u();
         map &here = rt.current_map();
         session.client_inventory_activity.pending_automove =
             capture_automove_step( who, here, choice.choices.landing.value_or(

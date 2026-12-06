@@ -102,6 +102,8 @@
 #include "weather_gen.h"
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
+#include "domains/game/sim_world.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 
 #ifdef TILES
@@ -134,6 +136,20 @@ static constexpr int max_note_display_length = 45;
 static const int npm_width = 3;
 /** Note preview map height without borders. Odd number. */
 static const int npm_height = 3;
+
+namespace
+{
+void sync_sim_overmap_nav()
+{
+    if( g == nullptr ) {
+        return;
+    }
+    ccb::sim::SimOvermapNavState &nav = g->sim_world().overmap_nav;
+    nav.overmap_only_auto_travel = g->overmap_data.overmap_only_auto_travel;
+    nav.distance = g->overmap_data.distance;
+    nav.origin_pos = g->overmap_data.origin_pos;
+}
+} // namespace
 
 //forwards to cataimgui::draw_colored_text with automatic wrapping
 void overmap_sidebar::draw_sidebar_text( const std::string_view &original_text,
@@ -433,7 +449,8 @@ void overmap_sidebar::draw_mission_info()
 {
     const tripoint_abs_omt &cursor_pos = draw_data.cursor_pos;
     avatar &player_character = get_avatar();
-    const tripoint_abs_omt target = player_character.get_active_mission_target();
+    const tripoint_abs_omt target =
+        ccb::domains::character::get_active_mission_target( player_character );
     const bool has_target = !target.is_invalid();
 
     if( has_target ) {
@@ -446,7 +463,8 @@ void overmap_sidebar::draw_mission_info()
 
             draw_sidebar_text( _( "Current objective:" ), c_white );
         } else {
-            mission_name = player_character.get_active_point_of_interest().text;
+            mission_name =
+                ccb::domains::character::get_active_point_of_interest( player_character ).text;
 
             draw_sidebar_text( _( "Current Point of Interest:" ), c_white );
         }
@@ -870,7 +888,8 @@ static void draw_ascii( const catacurses::window &w, overmap_draw_data_t &data )
 
     avatar &player_character = get_avatar();
     // Target of current objective
-    const tripoint_abs_omt target = player_character.get_active_mission_target();
+    const tripoint_abs_omt target =
+        ccb::domains::character::get_active_mission_target( player_character );
     const bool has_target = !target.is_invalid();
     oter_id ccur_ter = oter_str_id::NULL_ID();
     // Debug vision allows seeing everything
@@ -1347,10 +1366,11 @@ static bool create_note( const tripoint_abs_omt &curs, std::optional<std::string
 static bool toggle_point_of_interest( const tripoint_abs_omt &curs )
 {
     avatar &player_character = get_avatar();
-    for( const point_of_interest &point : player_character.get_points_of_interest() ) {
+    for( const point_of_interest &point :
+         ccb::domains::character::get_points_of_interest( player_character ) ) {
         if( point.pos == curs ) {
             if( query_yn( _( "Really delete point of interest \"%s\"?" ), point.text ) ) {
-                player_character.delete_point_of_interest( curs );
+                ccb::domains::character::delete_point_of_interest( player_character, curs );
                 return true;
             }
             return false;
@@ -1406,7 +1426,7 @@ static bool toggle_point_of_interest( const tripoint_abs_omt &curs )
     } while( true );
 
     if( !esc_pressed && !new_note.empty() ) {
-        player_character.add_point_of_interest( {curs, new_note} );
+        ccb::domains::character::add_point_of_interest( player_character, {curs, new_note} );
         return true;
     }
     return false;
@@ -2454,6 +2474,7 @@ static tripoint_abs_omt display()
         ui::omap::force_quit();
     } else {
         data.overmap_only_auto_travel = true;
+        sync_sim_overmap_nav();
     }
     if( overmap_buffer.distance_limit( g->overmap_data.distance, g->overmap_data.origin_pos, ret ) ) {
         return ret;
@@ -2479,6 +2500,7 @@ void ui::omap::display()
     g->overmap_data = overmap_ui::overmap_draw_data_t(); //reset data
     g->overmap_data.origin_pos = get_player_character().pos_abs_omt();
     g->overmap_data.debug_editor = debug_mode; // always display debug editor if game is in debug mode
+    sync_sim_overmap_nav();
     overmap_ui::display();
 }
 
@@ -2487,6 +2509,7 @@ void ui::omap::look_around_map( tripoint_abs_ms starting_pos )
     g->overmap_data = overmap_ui::overmap_draw_data_t(); //reset data
     std::tie( g->overmap_data.origin_pos,
               g->overmap_data.origin_remainder ) = project_remain<coords::omt>( starting_pos );
+    sync_sim_overmap_nav();
     overmap_ui::display();
 }
 
@@ -2496,6 +2519,7 @@ void ui::omap::display_npc_path( tripoint_abs_omt starting_pos,
     g->overmap_data = overmap_ui::overmap_draw_data_t();
     g->overmap_data.origin_pos = starting_pos;
     g->overmap_data.display_path = display_path;
+    sync_sim_overmap_nav();
     overmap_ui::display();
 }
 
@@ -2503,6 +2527,7 @@ void ui::omap::display_hordes()
 {
     g->overmap_data = overmap_ui::overmap_draw_data_t();
     g->overmap_data.origin_pos = get_player_character().pos_abs_omt();
+    sync_sim_overmap_nav();
     uistate.overmap_debug_mongroup = true;
     overmap_ui::display();
     uistate.overmap_debug_mongroup = false;
@@ -2514,6 +2539,7 @@ void ui::omap::display_weather()
     tripoint_abs_omt pos = get_player_character().pos_abs_omt();
     pos.z() = OVERMAP_HEIGHT;
     g->overmap_data.origin_pos = pos;
+    sync_sim_overmap_nav();
     uistate.overmap_debug_weather = true;
     overmap_ui::display();
     uistate.overmap_debug_weather = false;
@@ -2525,6 +2551,7 @@ void ui::omap::display_visible_weather()
     tripoint_abs_omt pos = get_player_character().pos_abs_omt();
     pos.z() = OVERMAP_HEIGHT;
     g->overmap_data.origin_pos = pos;
+    sync_sim_overmap_nav();
     uistate.overmap_visible_weather = true;
     overmap_ui::display();
     uistate.overmap_visible_weather = false;
@@ -2535,6 +2562,7 @@ void ui::omap::display_scents()
     g->overmap_data = overmap_ui::overmap_draw_data_t();
     g->overmap_data.origin_pos = get_player_character().pos_abs_omt();
     g->overmap_data.debug_scent = true;
+    sync_sim_overmap_nav();
     overmap_ui::display();
 }
 
@@ -2543,6 +2571,7 @@ void ui::omap::display_editor()
     g->overmap_data = overmap_ui::overmap_draw_data_t();
     g->overmap_data.origin_pos = get_player_character().pos_abs_omt();
     g->overmap_data.debug_editor = true;
+    sync_sim_overmap_nav();
     overmap_ui::display();
 }
 
@@ -2554,6 +2583,7 @@ void ui::omap::display_zones( const tripoint_abs_omt &center, const tripoint_abs
     g->overmap_data.select = select;
     g->overmap_data.zone_position = select;
     g->overmap_data.zone_name = zone_name;
+    sync_sim_overmap_nav();
     overmap_ui::display();
 }
 
@@ -2572,6 +2602,7 @@ tripoint_abs_omt ui::omap::choose_point( const std::string &message, const tripo
     g->overmap_data.origin_pos = origin;
     g->overmap_data.debug_info = show_debug_info;
     g->overmap_data.distance = distance;
+    sync_sim_overmap_nav();
     return overmap_ui::display();
 }
 
@@ -2712,6 +2743,7 @@ void ui::omap::force_quit()
     overmap_ui::generated_omts.clear();
     g->overmap_data.ui = nullptr;
     g->overmap_data.overmap_only_auto_travel = false;
+    sync_sim_overmap_nav();
 }
 
 namespace

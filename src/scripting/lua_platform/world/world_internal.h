@@ -40,7 +40,6 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"

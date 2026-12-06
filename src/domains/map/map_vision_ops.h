@@ -19,7 +19,6 @@
 
 class Character;
 class Creature;
-class avatar;
 class item;
 class item_stack;
 struct fragment_cloud;
@@ -34,7 +33,7 @@ bool memory_cache_ter_is_dirty( const map &map_self, const tripoint_bub_ms &p );
 void memory_cache_dec_set_dirty( const map &map_self, const tripoint_bub_ms &p, bool value );
 void memory_cache_ter_set_dirty( const map &map_self, const tripoint_bub_ms &p, bool value );
 void memory_clear_vehicle_points( const map &map_self, const vehicle &veh );
-void update_map_memory( map &map_self, avatar &you );
+void update_map_memory( map &map_self, Character &you );
 bool has_potential_los( const map &map_self, const tripoint_bub_ms &from, const tripoint_bub_ms &to );
 apparent_light_info apparent_light_helper( const map &here, const level_cache &map_cache, const tripoint_bub_ms &p );
 // STEP3-LEGACY-WRAPPER (LF-ONLY)

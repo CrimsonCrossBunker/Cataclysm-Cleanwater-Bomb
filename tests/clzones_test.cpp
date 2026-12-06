@@ -20,6 +20,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_combat_ops.h"
+#include "domains/character/player_session_state.h"
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "avatar.h"
@@ -404,7 +405,7 @@ TEST_CASE( "zone_unloading_ammo_belts", "[zones][items][ammo_belt][activities][u
     clear_map_without_vision();
 
     tripoint_abs_ms const start = here.get_abs( tripoint_bub_ms::zero + tripoint::east );
-    dummy.set_pos_abs_only( start );
+    ccb::domains::character::set_pos_abs_only( dummy, start );
 
     if( in_vehicle ) {
         REQUIRE( here.add_vehicle( vehicle_prototype_test_shopping_cart,
@@ -657,7 +658,7 @@ TEST_CASE( "zone_sorting_skips_items_with_unreachable_destinations",
     // Player at east of origin (matching existing test pattern)
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
 
     // Source: LOOT_UNSORTED zone at player position
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, start_abs );
@@ -2654,7 +2655,7 @@ TEST_CASE( "zone_sort_unload_liquid_container_hang", "[zones][items][activities]
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
 
     // Adjacent destination so process_activity completes without routing
     // (non-adjacent would leave stale destination_point for later tests).
@@ -2981,7 +2982,8 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
     const tripoint_bub_ms start_pos( 60, 61, 0 );
     dummy.setpos( here, start_pos );
     ccb::domains::character::clear_destination( dummy );
-    dummy.zone_sort_viewport = avatar::zone_sort_viewport_t{};
+    ccb::domains::character::player_session( dummy ).zone_sort_viewport =
+        ccb::domains::character::zone_sort_viewport_t{};
 
     const tripoint_bub_ms src_pos( 60, 60, 0 );
     here.ter_set( src_pos, ter_t_floor );
@@ -2997,7 +2999,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
     ccb::domains::maps::build_map_cache( here,  0, true );
 
     SECTION( "activates on sort start and deactivates on completion" ) {
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3008,7 +3010,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         }
 
         // Viewport should be active after init
-        CHECK( dummy.zone_sort_viewport.active );
+        CHECK( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         // Run to completion using teleport pattern
         int teleports = 0;
@@ -3036,7 +3038,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         REQUIRE( teleports < max_teleports );
 
         // Viewport should be deactivated after completion
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
     }
 
     SECTION( "stays active during auto-move leg" ) {
@@ -3055,7 +3057,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         // If we have a destination, we're in an auto-move leg
         if( dummy.mind().destination_point ) {
             // Viewport should still be active during the leg
-            CHECK( dummy.zone_sort_viewport.active );
+            CHECK( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
         }
     }
 
@@ -3073,9 +3075,9 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         }
 
         if( dummy.mind().destination_point ) {
-            CHECK( dummy.zone_sort_viewport.active );
+            CHECK( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
             ccb::domains::character::abort_automove( dummy );
-            CHECK_FALSE( dummy.zone_sort_viewport.active );
+            CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
         }
     }
 
@@ -3084,7 +3086,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         map_stack items_at_src = here.i_at( src_pos );
         items_at_src.clear();
 
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3096,7 +3098,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         }
 
         CHECK_FALSE( dummy.mind().activity );
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
     }
 
     SECTION( "deactivates when no matching destination zone" ) {
@@ -3105,7 +3107,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         items_at_src.clear();
         here.add_item_or_charges( src_pos, item( itype_test_heavy_boulder ) );
 
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         dummy.assign_activity( zone_sort_activity_actor() );
 
@@ -3115,7 +3117,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
         }
 
         CHECK_FALSE( dummy.mind().activity );
-        CHECK_FALSE( dummy.zone_sort_viewport.active );
+        CHECK_FALSE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
     }
 
     SECTION( "viewport_saved_zoom survives serialize roundtrip" ) {
@@ -3127,7 +3129,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
             dummy.mind().activity.do_turn( dummy );
         }
 
-        REQUIRE( dummy.zone_sort_viewport.active );
+        REQUIRE( ccb::domains::character::player_session( dummy ).zone_sort_viewport.active );
 
         // Serialize and deserialize the activity
         const zone_sort_activity_actor *actor =
@@ -3157,7 +3159,7 @@ TEST_CASE( "zone_sort_skips_spillable_container_in_mixed_source",
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
     dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
@@ -3241,7 +3243,7 @@ TEST_CASE( "zone_sort_completes_when_only_spillable_items_at_source",
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
     dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
@@ -3289,7 +3291,7 @@ TEST_CASE( "has_items_to_sort_returns_false_for_spillable_only_source",
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
     here.ter_set( dest_pos, ter_t_floor );
@@ -3332,7 +3334,7 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
 
     const tripoint_bub_ms start_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms start_abs = here.get_abs( start_pos );
-    dummy.set_pos_abs_only( start_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, start_abs );
     dummy.inventory_state().worn.wear_item( dummy, item( itype_backpack ), false, false );
 
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 3, 0, 0 );
@@ -3428,7 +3430,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     // Avatar stands near the camp with a personal FOOD zone
     const tripoint_bub_ms avatar_pos = camp_pos + tripoint( 0, 3, 0 );
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     // Personal FOOD destination zone at relative (1,0,0) from avatar
     const tripoint_rel_ms personal_dest_rel( 1, 0, 0 );
@@ -3442,7 +3444,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     // NPC worker at camp source
     standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at the camp unsorted zone
@@ -3489,7 +3491,7 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     // the camp's static FOOD destination
     const tripoint_bub_ms avatar_pos = camp_dest_pos + tripoint::south;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     // Personal FOOD zone at relative (0,-1,0) from avatar = camp_dest_pos
     const tripoint_rel_ms personal_dest_rel( 0, -1, 0 );
@@ -3500,7 +3502,7 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     // NPC worker at camp source
     standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at camp source
@@ -3533,7 +3535,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_unsorted_source",
     // Avatar with a personal UNSORTED zone at relative (0,0,0)
     const tripoint_bub_ms avatar_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     zm.add( "Personal Unsorted", zone_type_LOOT_UNSORTED, faction_your_followers,
             false, true, tripoint_rel_ms::zero, tripoint_rel_ms::zero, nullptr );
@@ -3547,7 +3549,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_unsorted_source",
     // NPC at avatar's position (near the personal UNSORTED zone)
     standard_npc worker( &g->runtime(), "Worker", avatar_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( worker, avatar_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at the personal UNSORTED zone tile
@@ -3580,7 +3582,7 @@ TEST_CASE( "npc_zone_sorting_from_vehicle_unsorted_source",
     // Avatar stands nearby with a personal FOOD zone so skip_personal is true.
     const tripoint_bub_ms avatar_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     const tripoint_rel_ms personal_food_rel( 1, 0, 0 );
     zm.add( "Personal Food", zone_type_LOOT_FOOD, faction_your_followers,
@@ -3607,7 +3609,7 @@ TEST_CASE( "npc_zone_sorting_from_vehicle_unsorted_source",
     // NPC worker at the camp source.
     standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food inside the cart cargo.
@@ -3644,7 +3646,7 @@ TEST_CASE( "npc_zone_sorting_to_vehicle_destination",
     // Avatar stands nearby with a personal FOOD zone so skip_personal is true.
     const tripoint_bub_ms avatar_pos = tripoint_bub_ms::zero + tripoint::east;
     const tripoint_abs_ms avatar_abs = here.get_abs( avatar_pos );
-    dummy.set_pos_abs_only( avatar_abs );
+    ccb::domains::character::set_pos_abs_only( dummy, avatar_abs );
 
     const tripoint_rel_ms personal_food_rel( 1, 0, 0 );
     zm.add( "Personal Food", zone_type_LOOT_FOOD, faction_your_followers,
@@ -3671,7 +3673,7 @@ TEST_CASE( "npc_zone_sorting_to_vehicle_destination",
     // NPC worker at the camp source.
     standard_npc worker( &g->runtime(), "Worker", camp_pos, {}, 0, 8, 8, 8, 8 );
     worker.set_fac( faction_your_followers );
-    worker.set_pos_abs_only( camp_abs );
+    ccb::domains::character::set_pos_abs_only( worker, camp_abs );
     worker.wear_item( item( itype_backpack ) );
 
     // Place food at the camp source.
@@ -4587,10 +4589,10 @@ TEST_CASE( "zone_gunmod_removal_preserves_location_and_resumes_sorting",
     you.resume_backlog_activity();
     REQUIRE( you.mind().activity.id() == ACT_MOVE_LOOT );
     // With no remaining sortable items, the resumed parent restores the view.
-    you.zone_sort_viewport.active = true;
+    ccb::domains::character::player_session( you ).zone_sort_viewport.active = true;
     process_activity( you );
     CHECK_FALSE( you.mind().activity );
-    CHECK_FALSE( you.zone_sort_viewport.active );
+    CHECK_FALSE( ccb::domains::character::player_session( you ).zone_sort_viewport.active );
 }
 
 } // namespace merged_zone_gunmod_removal_test

@@ -12,6 +12,7 @@
 #include "computer.h"
 #include "coordinates.h"
 #include "dialogue.h"
+#include "domains/character/player_session_state.h"
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
@@ -35,10 +36,11 @@ TEST_CASE( "dialogue_without_initial_topics_does_not_start", "[dialogue][compute
 {
     clear_avatar();
     avatar &player = get_avatar();
-    restore_on_out_of_scope restore_radio( player.dialogue_by_radio );
-    restore_on_out_of_scope restore_remote_name( player.dialogue_remote_name );
-    player.dialogue_by_radio = false;
-    player.dialogue_remote_name = "existing conversation";
+    restore_on_out_of_scope restore_radio( ccb::domains::character::dialogue_by_radio( player ) );
+    restore_on_out_of_scope restore_remote_name(
+        ccb::domains::character::dialogue_remote_name( player ) );
+    ccb::domains::character::dialogue_by_radio( player ) = false;
+    ccb::domains::character::dialogue_remote_name( player ) = "existing conversation";
     auto terminal = std::make_unique<computer>( "Empty terminal", 0,
                     tripoint_abs_ms( 120, 240, -2 ) );
     std::unique_ptr<talker> speaker;
@@ -57,10 +59,11 @@ TEST_CASE( "dialogue_without_initial_topics_does_not_start", "[dialogue][compute
 
     REQUIRE( speaker );
     REQUIRE( speaker->get_topics( false ).empty() );
-    CHECK( player.talk_to( std::move( speaker ), true, true, true, {}, "Empty terminal" ) ==
+    CHECK( ccb::domains::character::talk_to(
+               player, std::move( speaker ), true, true, true, {}, "Empty terminal" ) ==
            avatar_talk_to_result::not_started );
-    CHECK_FALSE( player.dialogue_by_radio );
-    CHECK( player.dialogue_remote_name == "existing conversation" );
+    CHECK_FALSE( ccb::domains::character::dialogue_by_radio( player ) );
+    CHECK( ccb::domains::character::dialogue_remote_name( player ) == "existing conversation" );
 }
 
 TEST_CASE( "terminal_open_dialogue_effect_without_topics_is_safe",

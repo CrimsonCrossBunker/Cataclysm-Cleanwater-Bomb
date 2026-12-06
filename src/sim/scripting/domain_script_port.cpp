@@ -236,7 +236,7 @@ std::optional<bool> NullDomainScriptPort::invoke_widget_condition_handler(
 }
 
 std::optional<WidgetCustomHandlerResult> NullDomainScriptPort::invoke_widget_custom_handler(
-    std::string_view, std::string_view, std::string_view, const avatar & )
+    std::string_view, std::string_view, std::string_view, const Character & )
 {
     return std::nullopt;
 }

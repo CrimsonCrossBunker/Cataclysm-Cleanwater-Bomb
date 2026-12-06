@@ -9,7 +9,6 @@
 #include <string>
 #include <utility>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "character.h"
@@ -22,7 +21,6 @@
 #include "effect_source.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "lua_platform_content.h"

@@ -14,7 +14,8 @@
 
 class JsonArray;
 class JsonOut;
-class avatar;
+class Character;
+using avatar = Character;
 class widget;
 struct point;
 

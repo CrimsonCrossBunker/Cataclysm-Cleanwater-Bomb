@@ -38,6 +38,7 @@
 #include "sim/world/world_runtime.h"
 #include "point.h"
 #include "profiling.h"
+#include "savegame.h"
 #include "std_hash_fs_path.h"
 #include "string_formatter.h"
 #include "submap.h"

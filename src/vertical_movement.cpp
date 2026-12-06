@@ -7,7 +7,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "creature_tracker.h"
 #include "cata_scope_helpers.h"
@@ -15,7 +14,6 @@
 #include "climbing.h"
 #include "domains/game/game_internal.h"
 #include "flag.h"
-#include "game.h"
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"

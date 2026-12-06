@@ -1,5 +1,6 @@
 #include "render3d.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
@@ -2259,7 +2260,7 @@ region_cull_mask build_region_cull_mask( map &here, const avatar &you,
             if( !potentially_visible || uniform_open_air ) {
                 const tripoint_bub_ms first( x0, y0, zlev );
                 const tripoint_bub_ms last( x1, y1, zlev );
-                if( !you.has_map_memory_in_region( here.get_abs( first ), here.get_abs( last ) ) ) {
+                if( !ccb::domains::character::has_map_memory_in_region( you, here.get_abs( first ), here.get_abs( last ) ) ) {
                     state = REGION_COARSE_SKIP;
                     ++result.skipped_submaps;
                     continue;
@@ -2323,7 +2324,7 @@ const orientation_cache_entry &cached_orientation( map &here, const avatar &you,
     const orientation_cache_key key{ here.get_abs( p ), query };
     const uint64_t draw_cache_revision = here.draw_cache_revision();
     const level_cache &level = here.get_cache_ref( p.z() );
-    const bool memory_visible = you.should_show_map_memory();
+    const bool memory_visible = ccb::domains::character::should_show_map_memory( you );
     orientation_cache_map &cache = orientation_cache();
     auto it = cache.find( key );
     // Map revisions cover geometry and decoration changes; the per-level
@@ -2554,7 +2555,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     const float wz, const bool with_furniture ) -> bool {
         const int &dx = d.x;
         const int &dy = d.y;
-        const memorized_tile &mt = get_avatar().get_memorized_tile( here.get_abs( p ) );
+        const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), here.get_abs( p ) );
         const std::string &mem_ter = mt.get_ter_id();
         const std::string &dec_id = mt.get_dec_id();
         if( mem_ter.empty() && dec_id.empty() )
@@ -2777,8 +2778,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const auto mem_clamp_wall = [&]( sprite_info & out )
         {
             const auto mem_ter_at = [&]( const tripoint_bub_ms & q ) -> const ter_t * {
-                const std::string &nid =
-                get_avatar().get_memorized_tile( here.get_abs( q ) ).get_ter_id();
+                const std::string &nid = ccb::domains::character::get_memorized_tile( get_avatar(), here.get_abs( q ) ).get_ter_id();
                 if( nid.empty() )
                 {
                     return nullptr;
@@ -5035,7 +5035,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         // at z=0 makes it cover the whole rendered range
         // [-OVERMAP_DEPTH, +OVERMAP_HEIGHT] no matter which level the player is
         // on (the static_assert above keeps that invariant)
-        you.prepare_map_memory_region(
+        ccb::domains::character::prepare_map_memory_region( you,
             here.get_abs( tripoint_bub_ms( 0, 0, 0 ) ),
             here.get_abs( tripoint_bub_ms( MAPSIZE_X - 1, MAPSIZE_Y - 1, 0 ) ) );
         const level_cache &mem_level = here.get_cache_ref( upos.z() );

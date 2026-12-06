@@ -26,7 +26,6 @@
 
 #include "activity_actor_definitions.h"
 #include "ammo.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "butchery.h"
 #include "cached_options.h"

@@ -12,7 +12,7 @@ sol::table relocation_snapshot(
     if( world == nullptr ) {
         throw std::runtime_error( "services.relocation requires an active game" );
     }
-    const avatar &player = world->u();
+    const Character &player = world->u();
     sol::table value = state.create_table();
     value["changed"] = changed;
     value["position"] = script_tripoint_coord::from_native(

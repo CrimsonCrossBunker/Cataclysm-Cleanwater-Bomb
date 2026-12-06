@@ -5,12 +5,15 @@
 #include <utility>
 #include <vector>
 
+#include "coords_fwd.h"
 #include "core/world_services_fwd.h"
 #include "event.h"
 
+class Character;
 class Creature;
 class event_subscriber;
 class item_location;
+class map;
 class vehicle;
 
 namespace ccb::sim
@@ -59,5 +62,11 @@ class event_bus
         std::vector<domain_event_subscriber *> domain_subscribers;
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
+
+namespace cata_event_dispatch
+{
+void avatar_moves( const tripoint_abs_ms &old_abs_pos, Character &u, const map &m );
+void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const map &m );
+} // namespace cata_event_dispatch
 
 #endif // CATA_SRC_EVENT_BUS_H

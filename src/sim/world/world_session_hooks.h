@@ -24,6 +24,7 @@ class map;
 class monster;
 class npc;
 class player_activity;
+class scent_map;
 class talker;
 class vehicle_part;
 
@@ -115,6 +116,8 @@ class IMpSessionHooks
         virtual ~IMpSessionHooks() = default;
 
         // Session mode & spatial/lifecycle hooks
+        virtual scent_map *scent_for_active_map( const WorldRuntime &rt ) const = 0;
+        virtual void bind_world_session( WorldRuntime &rt ) const = 0;
         virtual bool is_client_mode( const WorldRuntime &rt ) const = 0;
         virtual bool is_hosting( const WorldRuntime &rt ) const = 0;
         virtual bool client_suppress_self_gravity( const Character &who ) const = 0;

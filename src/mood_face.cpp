@@ -4,16 +4,16 @@
 #include <algorithm>
 #include <optional>
 
-#include "avatar.h"
 #include "flexbuffer_json.h"
+#include "character.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
 #include "mutation.h"
 #include "options.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 static const mood_face_id mood_face_DEFAULT( "DEFAULT" );
 static const mood_face_id mood_face_DEFAULT_HORIZONTAL( "DEFAULT_HORIZONTAL" );
 
@@ -80,25 +80,29 @@ void mood_face_value::deserialize( const JsonObject &jo )
     load( jo );
 }
 
-const mood_face_id &avatar::character_mood_face( bool clear_cache ) const
+const mood_face_id &ccb::domains::character::character_mood_face(
+    const Character &who, const bool clear_cache )
 {
-    static std::optional<mood_face_id> mood_face_cache;
-    static bool mood_face_horizontal = false;
+    const PlayerSessionState *const ps = player_session_ptr( who );
+    static const mood_face_id fallback_default = mood_face_DEFAULT;
+    if( ps == nullptr ) {
+        return fallback_default;
+    }
     const bool option_horizontal = options_manager::get_option<std::string>(
-                                       world() != nullptr ? world()->options() : nullptr,
+                                       who.world() != nullptr ? who.world()->options() : nullptr,
                                        "MORALE_STYLE" ) == "horizontal";
 
     if( clear_cache ) {
-        mood_face_cache.reset();
+        ps->mood_face_cache.reset();
     }
 
-    if( mood_face_cache.has_value() && mood_face_horizontal == option_horizontal ) {
-        return mood_face_cache.value();
+    if( ps->mood_face_cache.has_value() && ps->mood_face_horizontal == option_horizontal ) {
+        return ps->mood_face_cache.value();
     }
 
-    mood_face_horizontal = option_horizontal;
+    ps->mood_face_horizontal = option_horizontal;
     std::string face_type;
-    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( who ) ) {
         if( !mut->threshold ) {
             continue;
         }
@@ -111,7 +115,7 @@ const mood_face_id &avatar::character_mood_face( bool clear_cache ) const
         face_type = "DEFAULT";
     }
 
-    if( mood_face_horizontal ) {
+    if( ps->mood_face_horizontal ) {
         face_type.append( "_HORIZONTAL" );
     }
 
@@ -119,19 +123,19 @@ const mood_face_id &avatar::character_mood_face( bool clear_cache ) const
     // Example: THRESH_BIRD and THRESH_BIRD_HORIZONTAL
     for( const mood_face &face_id : mood_face::get_all() ) {
         if( face_id.getId().str() == face_type ) {
-            mood_face_cache = face_id.getId();
+            ps->mood_face_cache = face_id.getId();
             break;
         }
     }
 
     // If we didn't get it first try, we're not getting it again
-    if( !mood_face_cache.has_value() ) {
-        if( mood_face_horizontal ) {
-            mood_face_cache = mood_face_DEFAULT_HORIZONTAL;
+    if( !ps->mood_face_cache.has_value() ) {
+        if( ps->mood_face_horizontal ) {
+            ps->mood_face_cache = mood_face_DEFAULT_HORIZONTAL;
         } else {
-            mood_face_cache = mood_face_DEFAULT;
+            ps->mood_face_cache = mood_face_DEFAULT;
         }
     }
 
-    return mood_face_cache.value();
+    return ps->mood_face_cache.value();
 }

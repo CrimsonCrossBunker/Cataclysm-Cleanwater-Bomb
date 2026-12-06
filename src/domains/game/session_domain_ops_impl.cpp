@@ -24,6 +24,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/legacy_command_bridge.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/item_armor_ops.h"
@@ -528,6 +529,35 @@ class SessionDomainOpsImpl final : public sim::session::ISessionDomainOps
             const protocol::CommandResult res =
                 movement::default_movement_system().execute( world_cmd, who, here, out_log );
             return res.status == protocol::CommandStatus::applied;
+        }
+
+        std::string get_player_id_str( const Character &who ) const override {
+            return ccb::domains::character::get_player_id( who ).str();
+        }
+
+        bool &dialogue_by_radio( Character &who ) const override {
+            return ccb::domains::character::dialogue_by_radio( who );
+        }
+
+        std::string &dialogue_remote_name( Character &who ) const override {
+            return ccb::domains::character::dialogue_remote_name( who );
+        }
+
+        void use_guest_map_memory(
+            Character &who, const cata_path &directory ) const override {
+            ccb::domains::character::use_guest_map_memory( who, directory );
+        }
+
+        bool has_guest_map_memory( const Character &who ) const override {
+            return ccb::domains::character::has_guest_map_memory( who );
+        }
+
+        bool save_map_memory( Character &who ) const override {
+            return ccb::domains::character::save_map_memory( who );
+        }
+
+        void use_local_map_memory( Character &who ) const override {
+            ccb::domains::character::use_local_map_memory( who );
         }
 };
 

@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "calendar.h"
 #include "creature.h"

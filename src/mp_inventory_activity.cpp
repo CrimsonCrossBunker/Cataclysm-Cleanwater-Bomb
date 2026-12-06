@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "activity_type.h"
-#include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "character_id.h"
 #include "color.h"
@@ -196,7 +195,7 @@ void client_update_inventory_activity_view( ccb::sim::WorldRuntime &rt )
                     out.end_object();
                 } );
             } else {
-                avatar &who = rt.u();
+                Character &who = rt.u();
                 std::vector<item_location> candidates = who.all_items_loc();
                 std::vector<ccb::protocol::ChoiceOption> opts;
                 opts.reserve( candidates.size() );

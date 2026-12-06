@@ -26,6 +26,7 @@
 #include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 static const mtype_id mon_zombie( "mon_zombie" );
 static const mission_type_id test_mission( "TEST_MISSION_GENERIC_REWARD" );
@@ -41,7 +42,8 @@ TEST_CASE( "kill_credit_separates_remote_players_from_native_followers", "[missi
     remote.setpos( get_map(), tripoint_bub_ms( 25, 25, 0 ) );
     clear_character( follower, true );
     follower.setpos( get_map(), tripoint_bub_ms( 28, 25, 0 ) );
-    const restore_on_out_of_scope restore_followers( host.follower_ids );
+    const restore_on_out_of_scope restore_followers(
+        ccb::domains::character::follower_ids( host ) );
     const bool previous_client = cata_mp::is_client_mode();
     cata_mp::set_client_mode( false );
     const on_out_of_scope cleanup( [&]() {

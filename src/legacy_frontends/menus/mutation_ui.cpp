@@ -663,7 +663,7 @@ static void show_mutations_menu( Character &actor )
     }
 }
 
-void character_ui::show_power_mutations( avatar &who )
+void character_ui::show_power_mutations( Character &who )
 {
     show_mutations_menu( who );
 }

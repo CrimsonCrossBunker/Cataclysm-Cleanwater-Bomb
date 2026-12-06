@@ -11,7 +11,6 @@
 #include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_stack.h"

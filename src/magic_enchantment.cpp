@@ -36,7 +36,6 @@
 #include "units.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 static const bodypart_str_id body_part_all( "all" );

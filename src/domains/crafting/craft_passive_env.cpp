@@ -22,7 +22,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -164,7 +163,7 @@ void end_live_wait_for( ccb::sim::WorldRuntime *rt, const item_location &loc )
     if( rt == nullptr ) {
         return;
     }
-    avatar &u = rt->u();
+    Character &u = rt->u();
     if( activity_targets_loc( u, loc ) ) {
         u.mind().activity.set_to_null();
     }
@@ -370,7 +369,7 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
     if( rt == nullptr ) {
         return;
     }
-    avatar &u = rt->u();
+    Character &u = rt->u();
     if( loc && loc->is_craft() && ccb::domains::items::get_craft_results( *(loc) ).owner_selects_destination &&
         ccb::domains::items::get_crafter_id( *(loc) ) != u.getID() ) {
         if( Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( *(loc) ) ) ) {

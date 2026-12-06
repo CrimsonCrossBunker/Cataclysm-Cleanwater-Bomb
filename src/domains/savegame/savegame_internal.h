@@ -15,6 +15,7 @@ class Character;
 class JsonObject;
 class JsonOut;
 class item;
+class player_id;
 struct basecamp_platform_recipe_escrow_item;
 struct basecamp_platform_task;
 struct item_comp;
@@ -53,6 +54,11 @@ void read_basecamp_platform_task_work(
 void validate_basecamp_platform_task_work_state(
     const basecamp_platform_task &task, bool escrow_terminal, bool &valid,
     ccb::sim::WorldRuntime *world = nullptr );
+
+void store_player_session_fields( const Character &who, JsonOut &json );
+player_id validate_restored_player_id( const JsonObject &data );
+void load_player_session_fields( Character &who, const player_id &restored_player,
+                                 const JsonObject &data );
 
 } // namespace ccb::internal::savegame_split
 

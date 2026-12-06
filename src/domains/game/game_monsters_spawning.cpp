@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 
 #include "action.h"
 #include "activity_actor_definitions.h"
@@ -46,7 +47,6 @@
 #include "npctrade.h"
 #include "omdata.h"
 #include "overmap.h"
-#include "game.h"
 #include "overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "pathfinding.h"
@@ -111,9 +111,9 @@ static bool can_place_monster( const ccb::sim::WorldRuntime &wr, const monster &
     return mon.will_move_to( here, p ) && mon.know_danger_at( here, p );
 }
 
-static bool can_place_npc( const game &gm, const tripoint_bub_ms &p )
+static bool can_place_npc( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    creature_tracker &creatures = *gm.runtime().creatures();
+    creature_tracker &creatures = *wr.creatures();
     if( const monster *const critter = creatures.creature_at<monster>( p ) ) {
         // creature_tracker handles this. The hallucination monster will simply vanish
         if( !critter->is_hallucination() ) {
@@ -123,7 +123,7 @@ static bool can_place_npc( const game &gm, const tripoint_bub_ms &p )
     if( creatures.creature_at<Character>( p ) ) {
         return false;
     }
-    return !gm.is_dangerous_tile( p );
+    return !ccb::domains::game::is_dangerous_tile( wr, p );
 }
 
 static std::optional<tripoint_bub_ms> choose_where_to_place_monster(
@@ -144,163 +144,171 @@ static std::optional<tripoint_bub_ms> choose_where_to_place_monster(
     } );
 }
 
-monster *game::place_critter_at( const mtype_id &id, const tripoint_bub_ms &p )
+namespace ccb::domains::game
 {
-    return place_critter_around( id, p, 0 );
+
+monster *place_critter_at( ccb::sim::WorldRuntime &wr, const mtype_id &id,
+                           const tripoint_bub_ms &p )
+{
+    return place_critter_around( wr, id, p, 0 );
 }
 
-monster *game::place_critter_at( const shared_ptr_fast<monster> &mon, const tripoint_bub_ms &p )
+monster *place_critter_at( ccb::sim::WorldRuntime &wr, const shared_ptr_fast<monster> &mon,
+                           const tripoint_bub_ms &p )
 {
-    return place_critter_around( mon, p, 0 );
+    return place_critter_around( wr, mon, p, 0 );
 }
 
-monster *game::place_critter_around( const mtype_id &id, const tripoint_bub_ms &center,
-                                     const int radius )
+monster *place_critter_around( ccb::sim::WorldRuntime &wr, const mtype_id &id,
+                               const tripoint_bub_ms &center, const int radius )
 {
     // TODO: change this into an assert, it must never happen.
     if( id.is_null() ) {
         return nullptr;
     }
     shared_ptr_fast<monster> mon = make_shared_fast<monster>( id );
-    mon->bind_world( &runtime() );
+    mon->bind_world( &wr );
     mon->ammo = mon->type->starting_ammo;
     monster *const placed =
-        place_critter_around( mon, center, radius );
+        place_critter_around( wr, mon, center, radius );
     if( placed != nullptr ) {
-        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
+        ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_monster_spawn(
             *placed, "placement" );
     }
     return placed;
 }
 
-monster *game::place_critter_around( const shared_ptr_fast<monster> &mon,
-                                     const tripoint_bub_ms &center,
-                                     const int radius,
-                                     bool forced )
+monster *place_critter_around( ccb::sim::WorldRuntime &wr, const shared_ptr_fast<monster> &mon,
+                               const tripoint_bub_ms &center, const int radius, bool forced )
 {
-    mon->bind_world( &runtime() );
-    map &here = runtime().current_map();
+    mon->bind_world( &wr );
+    map &here = wr.current_map();
 
     std::optional<tripoint_bub_ms> where;
-    if( forced || can_place_monster( runtime(), *mon, center ) ) {
+    if( forced || can_place_monster( wr, *mon, center ) ) {
         where = center;
     }
 
     // This loop ensures the monster is placed as close to the center as possible,
     // but all places that equally far from the center have the same probability.
     for( int r = 1; r <= radius && !where; ++r ) {
-        where = choose_where_to_place_monster( runtime(), *mon, here.points_in_radius( center, r ) );
+        where = choose_where_to_place_monster( wr, *mon, here.points_in_radius( center, r ) );
     }
 
     if( !where ) {
         return nullptr;
     }
     mon->spawn( *where );
-    if( sim_world().critter_tracker->add( mon ) ) {
+    if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
         return mon.get();
     }
     return nullptr;
 }
 
-monster *game::place_critter_within( const mtype_id &id,
-                                     const tripoint_range<tripoint_bub_ms> &range )
+monster *place_critter_within( ccb::sim::WorldRuntime &wr, const mtype_id &id,
+                               const tripoint_range<tripoint_bub_ms> &range )
 {
     // TODO: change this into an assert, it must never happen.
     if( id.is_null() ) {
         return nullptr;
     }
     shared_ptr_fast<monster> mon = make_shared_fast<monster>( id );
-    mon->bind_world( &runtime() );
+    mon->bind_world( &wr );
     mon->ammo = mon->type->starting_ammo;
-    monster *const placed = place_critter_within( mon, range );
+    monster *const placed = place_critter_within( wr, mon, range );
     if( placed != nullptr ) {
-        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
+        ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_monster_spawn(
             *placed, "placement" );
     }
     return placed;
 }
 
-monster *game::place_critter_within( const shared_ptr_fast<monster> &mon,
-                                     const tripoint_range<tripoint_bub_ms> &range )
+monster *place_critter_within( ccb::sim::WorldRuntime &wr, const shared_ptr_fast<monster> &mon,
+                               const tripoint_range<tripoint_bub_ms> &range )
 {
-    mon->bind_world( &runtime() );
-    const std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( runtime(), *mon,
+    mon->bind_world( &wr );
+    const std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( wr, *mon,
         range );
     if( !where ) {
         return nullptr;
     }
     mon->spawn( *where );
-    if( sim_world().critter_tracker->add( mon ) ) {
+    if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
         return mon.get();
     }
     return nullptr;
 }
 
-monster *game::place_critter_at_or_within( const shared_ptr_fast<monster> &mon, map *here,
-        const tripoint_bub_ms &center, const tripoint_range<tripoint_bub_ms> &range )
+monster *place_critter_at_or_within( ccb::sim::WorldRuntime &wr,
+                                     const shared_ptr_fast<monster> &mon, map *here,
+                                     const tripoint_bub_ms &center,
+                                     const tripoint_range<tripoint_bub_ms> &range )
 {
-    mon->bind_world( &runtime() );
+    mon->bind_world( &wr );
     tripoint_range<tripoint_bub_ms> center_range = points_in_radius( center, 0 );
 
-    std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( runtime(), *mon, here,
+    std::optional<tripoint_bub_ms> where = choose_where_to_place_monster( wr, *mon, here,
         center_range );
 
     if( !where ) {
-        where = choose_where_to_place_monster( runtime(), *mon, here, range );
+        where = choose_where_to_place_monster( wr, *mon, here, range );
     }
 
     if( !where ) {
         return nullptr;
     }
     mon->spawn( here->get_abs( where.value() ) );
-    if( sim_world().critter_tracker->add( mon ) ) {
+    if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( mon ) ) {
         mon->gravity_check();
-        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
+        ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_monster_spawn(
             *mon, "mapgen" );
         return mon.get();
     }
     return nullptr;
 }
 
-size_t game::num_creatures() const
+size_t num_creatures( const ccb::sim::WorldRuntime &wr )
 {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     // Plus one for the player.
-    return sim_world().critter_tracker->size() + sim_world().critter_tracker->active_npc.size() + 1;
+    return sw.critter_tracker->size() + sw.critter_tracker->active_npc.size() + 1;
 }
 
-bool game::update_zombie_pos( const monster &critter, const tripoint_abs_ms &old_pos,
-                              const tripoint_abs_ms &new_pos )
+bool update_zombie_pos( ccb::sim::WorldRuntime &wr, const monster &critter,
+                        const tripoint_abs_ms &old_pos, const tripoint_abs_ms &new_pos )
 {
-    return sim_world().critter_tracker->update_pos( critter, old_pos, new_pos );
+    return ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->update_pos( critter,
+            old_pos, new_pos );
 }
 
-void game::remove_zombie( const monster &critter )
+void remove_zombie( ccb::sim::WorldRuntime &wr, const monster &critter )
 {
-    sim_world().critter_tracker->remove( critter );
+    ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->remove( critter );
 }
 
-void game::clear_zombies()
+void clear_zombies( ccb::sim::WorldRuntime &wr )
 {
-    sim_world().critter_tracker->clear();
+    ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->clear();
 }
 
-bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_id &mt,
-                                    int min_radius,
-                                    int max_radius, tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed )
+bool find_nearby_spawn_point( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &target,
+                              const mtype_id &mt, int min_radius, int max_radius,
+                              tripoint_bub_ms &point, bool outdoor_only, bool indoor_only,
+                              bool open_air_allowed )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     tripoint_bub_ms target_point;
     //find a legal outdoor place to spawn based on the specified radius,
     //we just try a bunch of random points and use the first one that works, it none do then no spawn
     monster cand( mt->id );
-    cand.bind_world( &runtime() );
+    cand.bind_world( &wr );
     for( int attempts = 0; attempts < 75; attempts++ ) {
         target_point = target + tripoint( ccb::sim::random::range( here.world(),  -max_radius, max_radius ),
                                           ccb::sim::random::range( here.world(),  -max_radius, max_radius ), 0 );
-        if( can_place_monster( runtime(), cand, target_point ) &&
+        if( can_place_monster( wr, cand, target_point ) &&
             ( open_air_allowed || ccb::domains::maps::has_floor_or_water( here,  target_point ) ) &&
             ( !outdoor_only || here.is_outside( target_point ) ) &&
             ( !indoor_only || !here.is_outside( target_point ) ) &&
@@ -312,10 +320,11 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_i
     return false;
 }
 
-bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radius,
-                                    int max_radius, tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed )
+bool find_nearby_spawn_point( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &target,
+                              int min_radius, int max_radius, tripoint_bub_ms &point,
+                              bool outdoor_only, bool indoor_only, bool open_air_allowed )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     tripoint_bub_ms target_point;
     //find a legal outdoor place to spawn based on the specified radius,
@@ -323,7 +332,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
     for( int attempts = 0; attempts < 75; attempts++ ) {
         target_point = target + tripoint( ccb::sim::random::range( here.world(),  -max_radius, max_radius ),
                                           ccb::sim::random::range( here.world(),  -max_radius, max_radius ), 0 );
-        if( can_place_npc( *this, target_point ) &&
+        if( can_place_npc( wr, target_point ) &&
             ( open_air_allowed || ccb::domains::maps::has_floor_or_water( here,  target_point ) ) &&
             ( !outdoor_only || here.is_outside( target_point ) ) &&
             ( !indoor_only || !here.is_outside( target_point ) ) &&
@@ -341,10 +350,10 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
  * a monster already in the target square.
  * @return Whether or not a hallucination was successfully spawned.
  */
-bool game::spawn_hallucination( const tripoint_bub_ms &p )
+bool spawn_hallucination( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    map &here = runtime().current_map();
-    overmapbuffer &omb = *runtime().overmaps();
+    map &here = wr.current_map();
+    overmapbuffer &omb = *wr.overmaps();
 
     //Don't spawn hallucinations on open air
     if( here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
@@ -353,14 +362,14 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
 
     if( ccb::sim::random::chance( here.world(),  100 ) ) {
         shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
-        tmp->bind_world( &runtime() );
+        tmp->bind_world( &wr );
         tmp->normalize();
         tmp->randomize( NC_HALLU );
         tmp->spawn_at_precise( here.get_abs( p ) );
-        if( !runtime().creatures()->creature_at( p, true ) ) {
+        if( !wr.creatures()->creature_at( p, true ) ) {
             omb.insert_npc( tmp );
-            load_npcs();
-            ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
+            load_npcs( wr );
+            ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn(
                 *tmp, "hallucination" );
             return true;
         } else {
@@ -373,13 +382,13 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
     // If there's 'spawns' exist for player's current location, then
     // spawn random hallucination monster from 'spawns'-dependent monster group (90% chance)
     // or a completely random hallucination monster (10% chance)
-    const oter_id &terrain_type = omb.ter( runtime().player().pos_abs_omt() );
+    const oter_id &terrain_type = omb.ter( wr.player().pos_abs_omt() );
     const overmap_static_spawns &spawns = terrain_type->get_static_spawns();
     if( !spawns.group.is_null() && !ccb::sim::random::chance( here.world(),  9 ) ) {
         hallu = MonsterGroupManager::GetRandomMonsterFromGroup( spawns.group, here.world() );
     }
 
-    return spawn_hallucination( p, hallu, std::nullopt );
+    return spawn_hallucination( wr, p, hallu, std::nullopt );
 }
 /**
  * Attempts to spawn a hallucination at given location.
@@ -387,25 +396,25 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
  * a monster already in the target square.
  * @return Whether or not a hallucination was successfully spawned.
  */
-bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
-                                std::optional<time_duration> lifespan )
+bool spawn_hallucination( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p,
+                          const mtype_id &mt, std::optional<time_duration> lifespan )
 {
     //Don't spawn hallucinations on open air
-    if( runtime().current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
+    if( wr.current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
         return false;
     }
 
     const shared_ptr_fast<monster> phantasm = make_shared_fast<monster>( mt );
-    phantasm->bind_world( &runtime() );
+    phantasm->bind_world( &wr );
     phantasm->hallucination = true;
     phantasm->spawn( p );
     if( lifespan.has_value() ) {
         phantasm->set_summon_time( lifespan.value() );
     }
     //Don't attempt to place phantasms inside of other creatures
-    if( !runtime().creatures()->creature_at( phantasm->pos_bub(), true ) ) {
-        if( sim_world().critter_tracker->add( phantasm ) ) {
-            ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_monster_spawn(
+    if( !wr.creatures()->creature_at( phantasm->pos_bub(), true ) ) {
+        if( ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->add( phantasm ) ) {
+            ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_monster_spawn(
                 *phantasm, "hallucination" );
             return true;
         }
@@ -414,31 +423,31 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
         return false;
     }
 }
-void game::despawn_monster( monster &critter )
+void despawn_monster( ccb::sim::WorldRuntime &wr, monster &critter )
 {
     critter.on_unload();
     // hallucinations aren't stored, they come and go as they like
     if( !critter.is_hallucination() ) {
         // despawn_monster saves a copy of the monster in the overmap, so
         // this must be called after on_unload (which updates state)
-        runtime().overmaps()->despawn_monster( critter );
+        wr.overmaps()->despawn_monster( critter );
     }
-    remove_zombie( critter );
+    remove_zombie( wr, critter );
     // simulate it being dead so further processing of it (e.g. in monmove) will yield
     critter.set_hp( 0 );
 }
 
-void game::despawn_nonlocal_monsters()
+void despawn_nonlocal_monsters( ccb::sim::WorldRuntime &wr )
 {
-    map &here = runtime().current_map();
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
-    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() );
+    map &here = wr.current_map();
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
 
-    for( monster &critter : all_monsters() ) {
+    for( monster &critter : all_monsters( wr ) ) {
         if( has_regions ) {
             const tripoint_abs_sm sm_pos = critter.pos_abs_sm();
             if( hooks->loaded_map_at_sm(
-                    runtime(), here,
+                    wr, here,
                     ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) {
                 continue;
             }
@@ -449,33 +458,36 @@ void game::despawn_nonlocal_monsters()
             pos.y() < 0 - MAPSIZE_Y / 6 ||
             pos.x() > ( MAPSIZE_X * 7 ) / 6 ||
             pos.y() > ( MAPSIZE_Y * 7 ) / 6 ) {
-            despawn_monster( critter );
+            despawn_monster( wr, critter );
         }
     }
 }
 
-void game::shift_monsters( const tripoint_rel_sm &shift )
+void shift_monsters( ccb::sim::WorldRuntime &wr, const tripoint_rel_sm &shift )
 {
     if( shift == tripoint_rel_sm::zero ) {
         return;
     }
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
-    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() );
-    for( monster &critter : all_monsters() ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
+    for( monster &critter : all_monsters( wr ) ) {
         if( shift.xy() != point_rel_sm::zero ) {
             critter.shift( shift.xy() );
         }
 
         const tripoint_abs_sm sm_pos = critter.pos_abs_sm();
-        if( sim_world().m.inbounds( critter.pos_abs() ) ||
+        if( sw.m.inbounds( critter.pos_abs() ) ||
             ( has_regions &&
               hooks->loaded_map_at_sm(
-                  runtime(), sim_world().m,
+                  wr, sw.m,
                   ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) ) ) {
             // We're inbounds, so don't despawn after all.
             continue;
         }
         // The critter is now outside of the reality bubble; it must be saved and removed.
-        despawn_monster( critter );
+        despawn_monster( wr, critter );
     }
 }
+
+} // namespace ccb::domains::game

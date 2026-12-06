@@ -20,7 +20,6 @@
 #include "mp_client_conn.h"
 #include "item_uid.h"
 #include <set>
-#include "avatar.h"
 #include "butchery_requirements.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -1593,7 +1592,7 @@ static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
 }
 
 // Butchery sub-menu and time calculation
-std::optional<butcher_type> butcher_submenu( avatar &player_character,
+std::optional<butcher_type> butcher_submenu( Character &player_character,
         const std::vector<map_stack::iterator> &corpses, int index )
 {
     constexpr int num_butcher_types = static_cast<int>( butcher_type::NUM_TYPES );

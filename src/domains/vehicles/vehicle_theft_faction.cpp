@@ -38,7 +38,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -196,7 +195,7 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
 
     const npc *you_npc = you.as_npc();
     const ccb::sim::WorldRuntime *const rt = you.world() != nullptr ? you.world() : world();
-    const avatar *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
+    const Character *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
     const bool is_owned_by_player =
         is_owned_by( you ) || ( you_npc != nullptr && u != nullptr &&
                                 !( rt != nullptr && rt->controls() != nullptr ?

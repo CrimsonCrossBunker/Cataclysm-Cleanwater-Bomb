@@ -16,9 +16,9 @@
 #include <vector>
 
 #include "addiction.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_variant.h"
+#include "character.h"
 #include "character_id.h"
 #include "debug.h"
 #include "effect_source.h"
@@ -458,7 +458,7 @@ void stats_tracker::deserialize( const JsonObject &jo )
             restored_avatar_events.push_back( event );
         };
         event_multiset gs_evts = get_events( event_type::game_start );
-        avatar &u = wr->u();
+        Character &u = wr->u();
         // check if character ID set, if loadsave, the ID will not be -1
         // if it's an old save without event_type::game_avatar_new, the event need to be done
         // this function is invoked when load memorial, on this situation start a new game, below shouldn't be invoked.

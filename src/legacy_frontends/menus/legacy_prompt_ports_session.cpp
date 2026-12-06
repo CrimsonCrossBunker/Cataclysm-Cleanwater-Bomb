@@ -283,14 +283,14 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
         }
 
         void show_power_bionics( Character &who ) override {
-            if( avatar *av = dynamic_cast<avatar *>( &who ) ) {
-                character_ui::show_power_bionics( *av );
+            if( ccb::domains::character::has_player_session( who ) ) {
+                character_ui::show_power_bionics( who );
             }
         }
 
         void show_power_mutations( Character &who ) override {
-            if( avatar *av = dynamic_cast<avatar *>( &who ) ) {
-                character_ui::show_power_mutations( *av );
+            if( ccb::domains::character::has_player_session( who ) ) {
+                character_ui::show_power_mutations( who );
             }
         }
 

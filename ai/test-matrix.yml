@@ -99,11 +99,11 @@ entries:
       - src/iuse.cpp
       - src/iuse_actor.cpp
       - src/character.cpp
-      - src/avatar.cpp
+      - src/domains/character/player_session_ops_core.cpp
       - src/pickup.cpp
       - src/map.cpp
       - src/vehicle.cpp
-      - src/game.cpp
+      - src/legacy_frontends/legacy_game_app.cpp
       - src/handle_action.cpp
       - src/item_contents.cpp
       - ai/ui-blocking-budget.json

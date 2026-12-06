@@ -36,7 +36,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character.h"
 #include "clzones.h"
 #include "faction.h"

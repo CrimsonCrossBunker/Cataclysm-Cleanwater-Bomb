@@ -48,7 +48,7 @@ std::optional<bool> invoke_widget_condition_handler(
 
 std::optional<widget_custom_handler_result> invoke_widget_custom_handler(
     const std::string_view mod_id, const std::string_view widget_id_value,
-    const std::string_view handler_id, const avatar &subject )
+    const std::string_view handler_id, const Character &subject )
 {
     const std::shared_ptr<runtime> owner = find_active_runtime( mod_id );
     if( !owner || !owner->world_is_ready ) {

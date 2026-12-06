@@ -1356,6 +1356,9 @@ $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
 	@mkdir -p $(@D)
 	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MMD -MP $<
 
+$(ODIR)/legacy_frontends/%.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
+$(ODIR)/main.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
+
 $(ODIR)/%.o: $(SRC_DIR)/%.c
 	$(COMPILE.c) $(OUTPUT_OPTION) -x c $(CFLAGS) -MMD -MP $<
 
@@ -1654,7 +1657,7 @@ astyle-all: $(ASTYLE_SOURCES)
 	mkdir -p $(ODIR) && touch $(ODIR)/.astyle-check-stamp
 
 # Test whether the system has a version of astyle that supports --dry-run
-ifeq ($(shell $(ASTYLE_BINARY) -Q -X --dry-run src/game.h >/dev/null 2>/dev/null && echo foo),foo)
+ifeq ($(shell $(ASTYLE_BINARY) -Q -X --dry-run src/character.h >/dev/null 2>/dev/null && echo foo),foo)
   ASTYLE_CHECK=$(shell $(ASTYLE_BINARY) --options=.astylerc --dry-run -X -Q --ascii $(ASTYLE_SOURCES) | sed -E "s/Formatted[[:space:]]+(.*)/Needs formatting: \1\\\n/" | tr -d '\n')
 endif
 

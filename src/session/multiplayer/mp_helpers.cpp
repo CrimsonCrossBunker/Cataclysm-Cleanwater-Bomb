@@ -18,7 +18,6 @@
 #include <utility>
 
 #include "activity_type.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "color.h"
 #include "creature_tracker.h"

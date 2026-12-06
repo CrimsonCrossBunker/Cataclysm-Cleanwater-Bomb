@@ -13,12 +13,10 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "calendar.h"
 #include "cata_utility.h"
 #include "catacharset.h"
-#include "character.h"
 #include "character_martial_arts.h"
 #include "debug.h"
 #include "enums.h"
@@ -325,7 +323,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     }
     bool continuous = false;
     const time_duration time_taken = actor.time_to_read( *book, *reader );
-    add_msg_debug( debugmode::DF_ACT_READ, "avatar::read time_taken = %s",
+    add_msg_debug( debugmode::DF_ACT_READ, "Character::read time_taken = %s",
                    to_string_writable( time_taken ) );
 
     const bool is_local_avatar = actor.world() != nullptr &&

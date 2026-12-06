@@ -8,7 +8,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"

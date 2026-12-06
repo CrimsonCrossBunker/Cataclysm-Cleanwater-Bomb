@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/player_session_state.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
@@ -394,9 +395,9 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         }
     }
 
-    if( avatar *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
+    if( Character *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
         if( player_character->sees( *this, p ) ) {
-            player_character->memorize_clear_decoration( get_abs( p ), "t_" );
+            ccb::domains::character::memorize_clear_decoration( *player_character, get_abs( p ), "t_" );
         }
     }
 

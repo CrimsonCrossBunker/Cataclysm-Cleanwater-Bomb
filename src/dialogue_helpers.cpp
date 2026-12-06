@@ -19,7 +19,6 @@
 #include "talker.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 diag_value const &read_var_value( const var_info &info, const_dialogue const &d )
 {
     static diag_value const null_val;

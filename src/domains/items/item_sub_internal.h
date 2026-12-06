@@ -33,7 +33,6 @@
 
 #include "ammo.h"
 #include "ascii_art.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodygraph.h"
@@ -41,7 +40,6 @@
 #include "calendar.h"
 #include "cata_path.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_id.h"
 #include "character_martial_arts.h"
 #include "color.h"

@@ -129,7 +129,7 @@ Character *platform_event_character( const ccb::sim::WorldRuntime *world,
     if( world == nullptr ) {
         return nullptr;
     }
-    if( avatar *player = world->primary_avatar() ) {
+    if( Character *player = world->primary_avatar() ) {
         if( player->getID() == id ) {
             return player;
         }

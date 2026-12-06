@@ -30,7 +30,6 @@
 #include "debug.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "horde_entity.h"
 #include "horde_map.h"
 #include "json.h"
@@ -1209,7 +1208,7 @@ pf::simple_path<tripoint_abs_omt> overmapbuffer::get_travel_path(
 
     constexpr int radius = 4 * OMAPX; // radius of search in OMTs = 4 overmaps
     const pf::simple_path<tripoint_abs_omt> &path = pf::find_overmap_path( src, dest, radius, estimate,
-        game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
+        ccb::domains::game::display_om_pathfinding_progress, std::nullopt, params.allow_diagonal );
     return path;
 }
 

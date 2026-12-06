@@ -135,7 +135,6 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 namespace
 {

@@ -18,7 +18,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character_action_guard.h"
 #include "creature.h"
@@ -106,7 +105,7 @@ std::unordered_set<itype_id> present_mission_items( ccb::sim::WorldRuntime &rt,
         }
     }
 
-    avatar &player_character = rt.u();
+    Character &player_character = rt.u();
     player_character.visit_items( [&]( item * it, item * ) {
         if( targets.count( it->typeId() ) != 0 ) {
             result.insert( it->typeId() );
@@ -180,7 +179,7 @@ void mission_store::process_all()
         return;
     }
     ccb::sim::WorldRuntime &rt = *wr;
-    avatar &player_character = rt.u();
+    Character &player_character = rt.u();
     std::unordered_set<itype_id> targets;
     for( const auto &e : world_missions ) {
         const mission &miss = e.second;
@@ -412,7 +411,7 @@ Character *mission::assigned_character() const
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return nullptr;
     }
-    avatar &local = wr->u();
+    Character &local = wr->u();
     if( local.getID() == player_id ) {
         return local.is_dead_state() ? nullptr : &local;
     }
@@ -1244,14 +1243,11 @@ std::string mission::status_to_string( mission::mission_status st )
     return io::enum_to_string<mission::mission_status>( st );
 }
 
-std::vector<int> mission::to_uid_vector( const std::vector<mission *> &vec )
+std::vector<int> mission::to_uid_vector( const ccb::sim::WorldRuntime *world,
+        const std::vector<mission *> &vec )
 {
-    std::vector<int> result;
-    result.reserve( vec.size() );
-    for( const mission *miss : vec ) {
-        if( miss != nullptr ) {
-            result.push_back( miss->uid );
-        }
+    if( world == nullptr || world->missions() == nullptr ) {
+        return {};
     }
-    return result;
+    return world->missions()->to_uid_vector( vec );
 }

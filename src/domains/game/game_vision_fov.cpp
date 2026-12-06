@@ -1,7 +1,7 @@
 #include "domains/game/game_internal.h"
 #include "sim/prompts/session_prompt_port.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_ops.h"
 
 #include <algorithm>
 #include <climits>
@@ -15,7 +15,6 @@
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -84,24 +83,28 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 
-float game::natural_light_level( const int zlev ) const
+namespace ccb::domains::game
 {
+
+float natural_light_level( const ccb::sim::WorldRuntime &wr, const int zlev )
+{
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     // ignore while underground or above limits
     if( zlev > OVERMAP_HEIGHT || zlev < 0 ) {
         return LIGHT_AMBIENT_MINIMAL;
     }
 
-    if( sim_world().latest_lightlevels[zlev] > std::numeric_limits<float>::lowest() ) {
+    if( sw.latest_lightlevels[zlev] > std::numeric_limits<float>::lowest() ) {
         // Already found the light level for now?
-        return sim_world().latest_lightlevels[zlev];
+        return sw.latest_lightlevels[zlev];
     }
 
     float ret = LIGHT_AMBIENT_MINIMAL;
 
     // Sunlight/moonlight related stuff
-    ret = sun_moon_light_at( calendar::now( runtime() ) );
-    ret *= runtime().weather()->weather_id->light_multiplier;
-    ret += runtime().weather()->weather_id->light_modifier;
+    ret = sun_moon_light_at( calendar::now( wr ) );
+    ret *= wr.weather()->weather_id->light_multiplier;
+    ret += wr.weather()->weather_id->light_modifier;
 
     // Artifact light level changes here. Even though some of these only have an effect
     // aboveground it is cheaper performance wise to simply iterate through the entire
@@ -109,9 +112,9 @@ float game::natural_light_level( const int zlev ) const
     float mod_ret = -1;
     // Each artifact change does std::max(mod_ret, new val) since a brighter end value
     // will trump a lower one.
-    if( const timed_event *e = sim_world().timed_events.get( timed_event_type::DIM ) ) {
+    if( const timed_event *e = sw.timed_events.get( timed_event_type::DIM ) ) {
         // timed_event_type::DIM slowly dims the natural sky level, then relights it.
-        const time_duration left = e->when - calendar::now( runtime() );
+        const time_duration left = e->when - calendar::now( wr );
         // timed_event_type::DIM has an occurrence date of turn + 50, so the first 25 dim it,
         if( left > 25_turns ) {
             mod_ret = std::max( static_cast<double>( mod_ret ), ( ret * ( left - 25_turns ) ) / 25_turns );
@@ -120,11 +123,11 @@ float game::natural_light_level( const int zlev ) const
             mod_ret = std::max( static_cast<double>( mod_ret ), ( ret * ( 25_turns - left ) ) / 25_turns );
         }
     }
-    if( sim_world().timed_events.queued( timed_event_type::ARTIFACT_LIGHT ) ) {
+    if( sw.timed_events.queued( timed_event_type::ARTIFACT_LIGHT ) ) {
         // timed_event_type::ARTIFACT_LIGHT causes everywhere to become as bright as day.
         mod_ret = std::max<float>( ret, default_daylight_level() );
     }
-    if( const timed_event *e = sim_world().timed_events.get( timed_event_type::CUSTOM_LIGHT_LEVEL ) ) {
+    if( const timed_event *e = sw.timed_events.get( timed_event_type::CUSTOM_LIGHT_LEVEL ) ) {
         mod_ret = e->strength;
     }
     // If we had a changed light level due to an artifact event then it overwrites
@@ -136,63 +139,63 @@ float game::natural_light_level( const int zlev ) const
     // Cap everything to our minimum light level
     ret = std::max<float>( LIGHT_AMBIENT_MINIMAL, ret );
 
-    sim_world().latest_lightlevels[zlev] = ret;
+    sw.latest_lightlevels[zlev] = ret;
 
     return ret;
 }
 
-unsigned char game::light_level( const int zlev ) const
+unsigned char light_level( const ccb::sim::WorldRuntime &wr, const int zlev )
 {
-    const float light = natural_light_level( zlev );
+    const float light = natural_light_level( wr, zlev );
     return LIGHT_RANGE( light );
 }
 
-void game::reset_light_level()
+void reset_light_level( ccb::sim::WorldRuntime &wr )
 {
-    for( float &lev : sim_world().latest_lightlevels ) {
+    for( float &lev : ccb::internal::game_split::sim_world_ref( wr ).latest_lightlevels ) {
         lev = std::numeric_limits<float>::lowest();
     }
 }
-bool game::is_empty( const tripoint_bub_ms &p )
+bool is_empty( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     return ( here.passable( p ) || here.has_flag( ter_furn_flag::TFLAG_LIQUID, p ) ) &&
-           runtime().creatures()->creature_at( p ) == nullptr;
+           wr.creatures()->creature_at( p ) == nullptr;
 }
 
-bool game::is_empty( map *here, const tripoint_abs_ms &p )
+bool is_empty( ccb::sim::WorldRuntime &wr, map *here, const tripoint_abs_ms &p )
 {
     const tripoint_bub_ms pos = here->get_bub( p );
     return ( here->passable( pos ) || here->has_flag( ter_furn_flag::TFLAG_LIQUID, pos ) ) &&
-           runtime().creatures()->creature_at( p ) == nullptr;
+           wr.creatures()->creature_at( p ) == nullptr;
 }
 
-bool game::is_in_sunlight( const tripoint_bub_ms &p )
+bool is_in_sunlight( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    return !is_sheltered( p ) &&
-           incident_sun_irradiance( runtime().weather()->weather_id,
-                                    calendar::now( runtime() ) ) > irradiance::minimal;
+    return !is_sheltered( wr, p ) &&
+           incident_sun_irradiance( wr.weather()->weather_id,
+                                    calendar::now( wr ) ) > irradiance::minimal;
 }
 
-bool game::is_in_sunlight( map *here, const tripoint_bub_ms &p )
+bool is_in_sunlight( ccb::sim::WorldRuntime &wr, map *here, const tripoint_bub_ms &p )
 {
     ccb::sim::WorldRuntime *rt = here != nullptr &&
-                                 here->world() != nullptr ? here->world() : &runtime();
+                                 here->world() != nullptr ? here->world() : &wr;
     const time_point now = calendar::now( rt );
-    return !is_sheltered( here, p ) &&
+    return !is_sheltered( wr, here, p ) &&
            incident_sun_irradiance( current_weather( *rt->weather(), here->get_abs( p ), now ),
                                     now ) > irradiance::minimal;
 }
 
-bool game::is_sheltered( const tripoint_bub_ms &p )
+bool is_sheltered( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
-    return game::is_sheltered( &here, p );
+    return is_sheltered( wr, &here, p );
 }
 
-bool game::is_sheltered( map *here, const tripoint_bub_ms &p )
+bool is_sheltered( ccb::sim::WorldRuntime & /*wr*/, map *here, const tripoint_bub_ms &p )
 {
     const optional_vpart_position vp = here->veh_at( p );
     bool is_inside = vp && vp->is_inside();
@@ -201,45 +204,48 @@ bool game::is_sheltered( map *here, const tripoint_bub_ms &p )
            p.z() < 0 ||
            is_inside;
 }
-void game::peek()
+void peek( ccb::sim::WorldRuntime &wr )
 {
-    map &here = runtime().current_map();
-    const tripoint_abs_ms origin = sim_world().u.pos_abs();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    const tripoint_abs_ms origin = sw.u.pos_abs();
     const std::optional<ccb::protocol::world_coord> p_wc =
         ccb::sim::prompts::choose_direction_delta( _( "Peek where?" ), true );
-    if( !p_wc || sim_world().u.pos_abs() != origin ) {
+    if( !p_wc || sw.u.pos_abs() != origin ) {
         return;
     }
     const std::optional<tripoint_rel_ms> p( tripoint_rel_ms( p_wc->x, p_wc->y, p_wc->z ) );
     if( p->z() != 0 ) {
-        if( runtime().mp_hooks() != nullptr &&
-            runtime().mp_hooks()->client_query_peek( runtime(), p->z() ) ) {
+        if( wr.mp_hooks() != nullptr &&
+            wr.mp_hooks()->client_query_peek( wr, p->z() ) ) {
             return;
         }
-        const vertical_move_prompt prompt = make_peek_prompt( sim_world().u, here, p->z() );
-        if( const auto choice = prompt.query( sim_world().u ) ) {
-            const auto current = peek_destinations( sim_world().u, here, p->z() );
+        const vertical_move_prompt prompt = make_peek_prompt( sw.u, here, p->z() );
+        if( const auto choice = prompt.query( sw.u ) ) {
+            const auto current = peek_destinations( sw.u, here, p->z() );
             if( std::find( current.begin(), current.end(), choice->target ) != current.end() ) {
-                peek( here.get_bub( choice->target ) );
+                peek( wr, here.get_bub( choice->target ) );
             }
         }
         return;
     }
-    const auto target = sim_world().u.pos_bub( here ) + *p;
-    if( ( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) ||
+    const auto target = sw.u.pos_bub( here ) + *p;
+    if( ( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) ||
         ( here.inbounds( target ) && here.passable( target ) ) ) {
-        peek( target );
+        peek( wr, target );
     }
 }
 
-look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int z_range )
+look_around_result look_from( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p,
+                              bool standing, int z_range )
 {
-    map &here = runtime().current_map();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
     if( !here.inbounds( p ) ) {
         return {};
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( here.world() ) );
-    const scoped_map_viewpoint view( here, sim_world().u, here.get_abs( p ), standing, z_range );
+    const scoped_map_viewpoint view( here, sw.u, here.get_abs( p ), standing, z_range );
     tripoint_bub_ms center = p;
     ccb::domains::maps::build_map_cache( here,  p.z() );
     here.update_visibility_cache( p.z() );
@@ -263,14 +269,15 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
     return out;
 }
 
-void game::peek( const tripoint_bub_ms &p )
+void peek( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    map &here = runtime().current_map();
-    const tripoint_abs_ms origin_abs = sim_world().u.pos_abs();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    const tripoint_abs_ms origin_abs = sw.u.pos_abs();
     const tripoint_abs_ms target_abs = here.get_abs( p );
-    if( runtime().mp_hooks() != nullptr &&
-        runtime().mp_hooks()->client_peek(
-            runtime(),
+    if( wr.mp_hooks() != nullptr &&
+        wr.mp_hooks()->client_peek(
+            wr,
             ccb::protocol::world_coord{ origin_abs.x(), origin_abs.y(), origin_abs.z() },
             ccb::protocol::world_coord{ target_abs.x(), target_abs.y(), target_abs.z() } ) ) {
         return;
@@ -278,59 +285,62 @@ void game::peek( const tripoint_bub_ms &p )
     if( !here.inbounds( p ) ) {
         return;
     }
-    const tripoint_abs_ms origin = sim_world().u.pos_abs();
+    const tripoint_abs_ms origin = sw.u.pos_abs();
     const tripoint_abs_ms peek_position = here.get_abs( p );
-    sim_world().u.mod_moves( -sim_world().u.get_speed() * 2 );
-    const look_around_result result = look_from( p, p == sim_world().u.pos_bub( here ) && sim_world().u.is_crouching() );
-    if( sim_world().u.pos_abs() != origin || !here.inbounds( peek_position ) ) {
+    sw.u.mod_moves( -sw.u.get_speed() * 2 );
+    const look_around_result result = look_from( wr, p, p == sw.u.pos_bub( here ) && sw.u.is_crouching() );
+    if( sw.u.pos_abs() != origin || !here.inbounds( peek_position ) ) {
         return;
     }
     if( result.selection ) {
-        apply_view_action( *result.selection );
+        apply_view_action( wr, *result.selection );
     }
     if( result.peek_action ) {
         if( *result.peek_action == PA_BLIND_THROW ) {
             item_location loc;
-            avatar_action::plthrow( sim_world().u, loc, here.get_bub( peek_position ) );
+            avatar_action::plthrow( sw.u, loc, here.get_bub( peek_position ) );
         } else if( *result.peek_action == PA_BLIND_THROW_WIELDED ) {
-            avatar_action::plthrow_wielded( sim_world().u, here.get_bub( peek_position ) );
+            avatar_action::plthrow_wielded( sw.u, here.get_bub( peek_position ) );
         }
     }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-std::optional<tripoint_bub_ms> game::look_debug()
+std::optional<tripoint_bub_ms> look_debug( ccb::sim::WorldRuntime & /*wr*/ )
 {
     ccb::sim::prompts::run_editmap_handle_action();
     return std::nullopt;
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-bool game::display_overlay_state( const action_id action )
+bool display_overlay_state( const ccb::sim::WorldRuntime &wr, const action_id action )
 {
-    return displaying_overlays && *displaying_overlays == action;
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    return sw.displaying_overlays && *sw.displaying_overlays == action;
 }
 
-void game::display_toggle_overlay( const action_id action )
+void display_toggle_overlay( ccb::sim::WorldRuntime &wr, const action_id action )
 {
-    if( display_overlay_state( action ) ) {
-        displaying_overlays.reset();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( display_overlay_state( wr, action ) ) {
+        sw.displaying_overlays.reset();
     } else {
-        displaying_overlays = action;
+        sw.displaying_overlays = action;
     }
 }
 
-void game::display_visibility()
+void display_visibility( ccb::sim::WorldRuntime &wr )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( use_tiles ) {
-        display_toggle_overlay( ACTION_DISPLAY_VISIBILITY );
-        if( display_overlay_state( ACTION_DISPLAY_VISIBILITY ) ) {
+        display_toggle_overlay( wr, ACTION_DISPLAY_VISIBILITY );
+        if( display_overlay_state( wr, ACTION_DISPLAY_VISIBILITY ) ) {
             std::vector< tripoint_bub_ms > locations;
             std::vector<std::string> labels;
             labels.emplace_back( _( "You" ) );
-            locations.emplace_back( sim_world().u.pos_bub() ); // add player first.
-            for( const Creature &critter : all_creatures() ) {
-                if( &critter == &sim_world().u ) {
+            locations.emplace_back( sw.u.pos_bub() ); // add player first.
+            for( const Creature &critter : all_creatures( wr ) ) {
+                if( &critter == &sw.u ) {
                     continue;
                 }
                 labels.emplace_back( critter.disp_name() );
@@ -346,24 +356,25 @@ void game::display_visibility()
                                        "game::display_visibility", _( "Display visibility" ),
                                        labels, loc_coords );
             if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < locations.size() ) {
-                Creature *creature = runtime().creatures()->creature_at<Creature>( locations[chosen_ret] );
-                displaying_visibility_creature = creature;
+                Creature *creature = wr.creatures()->creature_at<Creature>( locations[chosen_ret] );
+                sw.displaying_visibility_creature = creature;
             }
         } else {
             const std::string msg = _( "No support for curses mode" );
             if( ccb::sim::prompts::notify_gameplay_popup( "game::display_visibility_curses",
                     msg ) ) {
-                ccb::sim::messages::push( &runtime(),  m_info, "%s", msg );
+                ccb::sim::messages::push( &wr,  m_info, "%s", msg );
             }
-            displaying_visibility_creature = nullptr;
+            sw.displaying_visibility_creature = nullptr;
         }
     }
 }
-void game::display_lighting()
+void display_lighting( ccb::sim::WorldRuntime &wr )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( use_tiles ) {
-        display_toggle_overlay( ACTION_DISPLAY_LIGHTING );
-        if( !display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
+        display_toggle_overlay( wr, ACTION_DISPLAY_LIGHTING );
+        if( !display_overlay_state( wr, ACTION_DISPLAY_LIGHTING ) ) {
             return;
         }
         std::vector<std::string> lighting_menu_strings{
@@ -375,12 +386,14 @@ void game::display_lighting()
                                    lighting_menu_strings, {}, true );
         if( ( chosen_ret >= 0 ) &&
             ( static_cast<size_t>( chosen_ret ) < lighting_menu_strings.size() ) ) {
-            displaying_lighting_condition = chosen_ret;
+            sw.displaying_lighting_condition = chosen_ret;
         }
     } else {
         const std::string msg = _( "No support for curses mode" );
         if( ccb::sim::prompts::notify_gameplay_popup( "game::display_lighting_curses", msg ) ) {
-            ccb::sim::messages::push( &runtime(),  m_info, "%s", msg );
+            ccb::sim::messages::push( &wr,  m_info, "%s", msg );
         }
     }
 }
+
+} // namespace ccb::domains::game

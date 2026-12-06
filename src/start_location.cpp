@@ -8,16 +8,17 @@
 #include <functional>
 #include <optional>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_variant.h"
+#include "character.h"
 #include "city.h"
 #include "clzones.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "current_map.h"
 #include "debug.h"
+#include "domains/character/player_session_state.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "field_type.h"
@@ -494,7 +495,7 @@ void start_location::prepare_map( ccb::sim::WorldRuntime *world,
  * Maybe TODO: Allow "picking up" items or parts of bashable furniture
  *             and using them to help with bash attempts.
  */
-static int rate_location( map &m, avatar &you, const tripoint_bub_ms &p,
+static int rate_location( map &m, Character &you, const tripoint_bub_ms &p,
                           const bool must_be_inside, const bool accommodate_npc,
                           const int bash_str, const int attempt,
                           cata::mdarray<int, point_bub_ms> &checked )
@@ -556,7 +557,7 @@ static int rate_location( map &m, avatar &you, const tripoint_bub_ms &p,
     return area;
 }
 
-void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart ) const
+void start_location::place_player( Character &you, const tripoint_abs_omt &omtstart ) const
 {
     ccb::sim::WorldRuntime *const wr = you.world();
     if( wr == nullptr || wr->active_map_context() == nullptr || wr->zones() == nullptr ) {
@@ -565,7 +566,7 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     // Need the "real" map with it's inside/outside cache and the like.
     map &here = wr->current_map();
     // Start us off somewhere in the center of the map
-    you.set_pos_abs_only( midpoint( project_bounds<coords::ms>( omtstart ) ) );
+    ccb::domains::character::set_pos_abs_only( you, midpoint( project_bounds<coords::ms>( omtstart ) ) );
     here.invalidate_map_cache( here.get_abs_sub().z() );
     ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
     const bool must_be_inside = flags().count( "ALLOW_OUTSIDE" ) == 0;
@@ -685,7 +686,7 @@ void start_location::add_map_extra( ccb::sim::WorldRuntime *world, const tripoin
     m.save();
 }
 
-void start_location::handle_heli_crash( avatar &you ) const
+void start_location::handle_heli_crash( Character &you ) const
 {
     for( const bodypart_id &bp : you.get_all_body_parts( get_body_part_flags::only_main ) ) {
         if( bp == bodypart_id( "head" ) || bp == bodypart_id( "torso" ) ) {

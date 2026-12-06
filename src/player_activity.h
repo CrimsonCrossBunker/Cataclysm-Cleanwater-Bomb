@@ -27,7 +27,6 @@
 class Character;
 class JsonObject;
 class JsonOut;
-class avatar;
 class monster;
 class translation;
 

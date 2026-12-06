@@ -27,7 +27,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -50,6 +49,7 @@
 #include "mp_protocol.h"
 #include "mp_pickup.h"
 #include "mp_log.h"
+#include "sim/session/session_domain_ops.h"
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -139,8 +139,9 @@ Character *resolve_partner_target( const ccb::sim::WorldRuntime &rt,
         return nullptr;
     }
     Character *target = nullptr;
-    avatar &u = rt.u();
-    if( requested == u.get_player_id() ) {
+    Character &u = rt.u();
+    if( rt.session_domain_ops() != nullptr &&
+        requested.str() == rt.session_domain_ops()->get_player_id_str( u ) ) {
         target = &u;
     } else {
         for( const auto &entry : rt.multiplayer_session()->remote_players ) {

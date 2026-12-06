@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "avatar_action.h"
 #include "character.h"
 #include "coordinates.h"
@@ -144,7 +143,7 @@ timed_event::timed_event( timed_event_type e_t, const time_point &w, const tripo
 namespace
 {
 
-void actualize_robot_attack( const timed_event &ev, avatar &player_character,
+void actualize_robot_attack( const timed_event &ev, Character &player_character,
                              ccb::sim::WorldRuntime *const wr )
 {
     const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
@@ -181,7 +180,7 @@ void actualize_robot_attack( const timed_event &ev, avatar &player_character,
     }
 }
 
-void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_bub_ms &pos,
+void actualize_spawn_wyrms( Character &player_character, map &here, const tripoint_bub_ms &pos,
                             ccb::sim::WorldRuntime *const wr )
 {
     if( here.get_abs_sub().z() >= 0 ) {
@@ -265,7 +264,7 @@ void actualize_amigara( map &here, const tripoint_bub_ms &pos, ccb::sim::WorldRu
     }
 }
 
-void actualize_temple_flood( avatar &player_character, map &here, const tripoint_bub_ms &pos,
+void actualize_temple_flood( Character &player_character, map &here, const tripoint_bub_ms &pos,
                              ccb::sim::WorldRuntime *const wr )
 {
     bool flooded = false;
@@ -342,7 +341,7 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     }
 }
 
-void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here,
+void actualize_dsa_alrp_summon( const timed_event &ev, Character &player_character, map &here,
                                 ccb::sim::WorldRuntime *const wr )
 {
     const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
@@ -370,7 +369,7 @@ void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character,
 
 void timed_event_actualize_on_world( timed_event &ev, ccb::sim::WorldRuntime &wr )
 {
-    avatar &player_character = wr.u();
+    Character &player_character = wr.u();
     map &here = wr.active_map_context() != nullptr ? wr.current_map() : wr.current_map();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
     ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : &wr;

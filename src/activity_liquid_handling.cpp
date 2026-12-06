@@ -4,7 +4,6 @@
 #include <utility>
 
 #include "activity_actor.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"

@@ -9,7 +9,6 @@
 #include "ret_val.h"
 
 class Character;
-class avatar;
 class item;
 class item_location;
 struct dealt_projectile_attack;
@@ -23,12 +22,12 @@ int sling_launch_moves( const Character &who, const item_location &ammo );
 std::optional<dealt_projectile_attack> launch_sling( Character &who, item_location ammo,
         const std::optional<tripoint_bub_ms> &target );
 
-void aim_sling( avatar &who );
+void aim_sling( Character &who );
 
 namespace target_handler
 {
 /** Direct sling launch with its full action cost. */
-std::vector<tripoint_bub_ms> mode_sling( avatar &you, item &ammo, int moves );
+std::vector<tripoint_bub_ms> mode_sling( Character &you, item &ammo, int moves );
 } // namespace target_handler
 
 #endif // CATA_SRC_SLING_H

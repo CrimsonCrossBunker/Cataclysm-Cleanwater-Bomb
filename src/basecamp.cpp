@@ -14,7 +14,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "build_reqs.h"
 #include "calendar.h"
 #include "crafting.h"
@@ -463,7 +462,7 @@ bool basecamp_action_components::choose_components()
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return false;
     }
-    avatar &player_character = wr->u();
+    Character &player_character = wr->u();
     const requirement_data *req;
     if( making_.is_blueprint() ) {
         const std::unordered_map<mapgen_arguments, build_reqs> &reqs_map =
@@ -514,7 +513,7 @@ void basecamp_action_components::consume_components()
         return;
     }
     map &target_map = base_.get_camp_map();
-    avatar &player_character = wr->u();
+    Character &player_character = wr->u();
     std::vector<tripoint_bub_ms> src;
     src.reserve( base_.src_set.size() );
     for( const tripoint_abs_ms &p : base_.src_set ) {

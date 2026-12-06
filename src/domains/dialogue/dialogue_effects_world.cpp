@@ -1,5 +1,6 @@
 #include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "calendar.h"
 #include "sim/world/world_runtime.h"
@@ -363,8 +364,8 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
             }
         }
         // We need to copy the translocator to target omt pos if it exists
-        avatar &player_character = rt->u();
-        player_character.translocators.copy_translocator( omt_pos, omt_pos_new );
+        Character &player_character = rt->u();
+        ccb::domains::character::translocators( player_character ).copy_translocator( omt_pos, omt_pos_new );
         invalidate_bubble_cache( d, rt, omt_pos_new.z() );
     };
 }

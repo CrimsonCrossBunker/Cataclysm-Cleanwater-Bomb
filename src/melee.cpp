@@ -24,7 +24,6 @@
 
 #include "activity_actor_definitions.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"
@@ -52,7 +51,6 @@
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "item.h"

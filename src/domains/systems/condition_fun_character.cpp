@@ -19,10 +19,10 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "basecamp.h"
 #include "bodypart.h"
 #include "cached_options.h"
+#include "domains/character/player_session_state.h"
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -251,8 +251,9 @@ conditional_t::func f_u_monsters_in_direction( const JsonObject &jo,
         //This string_to_enum function is defined in widget.h. Should it be moved?
         const int card_dir = static_cast<int>( io::string_to_enum<cardinal_direction>( dir.evaluate(
                 d ) ) );
-        const avatar *const u = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
-        int monster_count = u != nullptr ? u->get_mon_visible().unique_mons[card_dir].size() : 0;
+        const Character *const u = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        int monster_count = ( u != nullptr && ccb::domains::character::has_player_session( *u ) )
+                            ? ccb::domains::character::get_mon_visible( *u ).unique_mons[card_dir].size() : 0;
         return monster_count > 0;
     };
 }
@@ -264,8 +265,9 @@ conditional_t::func f_u_safe_mode_trigger( const JsonObject &jo, std::string_vie
         //This string_to_enum function is defined in widget.h. Should it be moved?
         const int card_dir = static_cast<int>( io::string_to_enum<cardinal_direction>( dir.evaluate(
                 d ) ) );
-        const avatar *const u = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
-        return u != nullptr && u->get_mon_visible().dangerous[card_dir];
+        const Character *const u = d.world() != nullptr ? d.world()->primary_avatar() : nullptr;
+        return u != nullptr && ccb::domains::character::has_player_session( *u ) &&
+               ccb::domains::character::get_mon_visible( *u ).dangerous[card_dir];
     };
 }
 

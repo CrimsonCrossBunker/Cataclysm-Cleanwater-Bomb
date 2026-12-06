@@ -139,7 +139,6 @@
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
-#include "character.h"
 
 namespace
 {

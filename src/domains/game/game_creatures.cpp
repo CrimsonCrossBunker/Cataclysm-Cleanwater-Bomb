@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bionics.h"
@@ -70,7 +70,6 @@
 #include "npc_lifetime.h"
 #include "npctrade.h"
 #include "overmap.h"
-#include "game.h"
 #include "overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "pathfinding.h"
@@ -111,19 +110,23 @@
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
 
-template<typename T>
-shared_ptr_fast<T> game::shared_from( const T &critter )
+namespace ccb::domains::game
 {
-    if( static_cast<const Creature *>( &critter ) == static_cast<const Creature *>( &sim_world().u ) ) {
+
+template<typename T>
+shared_ptr_fast<T> shared_from( ccb::sim::WorldRuntime &wr, const T &critter )
+{
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( static_cast<const Creature *>( &critter ) == static_cast<const Creature *>( &sw.u ) ) {
         // u is not stored in a shared_ptr, but it won't go out of scope anyway
-        return std::dynamic_pointer_cast<T>( sim_world().u_shared_ptr );
+        return std::dynamic_pointer_cast<T>( sw.u_shared_ptr );
     }
-    if( const shared_ptr_fast<monster> mon_ptr = sim_world().critter_tracker->find( critter.pos_abs() ) ) {
+    if( const shared_ptr_fast<monster> mon_ptr = sw.critter_tracker->find( critter.pos_abs() ) ) {
         if( static_cast<const Creature *>( mon_ptr.get() ) == static_cast<const Creature *>( &critter ) ) {
             return std::dynamic_pointer_cast<T>( mon_ptr );
         }
     }
-    for( auto &cur_npc : sim_world().critter_tracker->active_npc ) {
+    for( auto &cur_npc : sw.critter_tracker->active_npc ) {
         if( static_cast<const Creature *>( cur_npc.get() ) == static_cast<const Creature *>( &critter ) ) {
             return std::dynamic_pointer_cast<T>( cur_npc );
         }
@@ -131,33 +134,38 @@ shared_ptr_fast<T> game::shared_from( const T &critter )
     return nullptr;
 }
 
-template shared_ptr_fast<Creature> game::shared_from<Creature>( const Creature & );
-template shared_ptr_fast<Character> game::shared_from<Character>( const Character & );
-template shared_ptr_fast<avatar> game::shared_from<avatar>( const avatar & );
-template shared_ptr_fast<monster> game::shared_from<monster>( const monster & );
-template shared_ptr_fast<npc> game::shared_from<npc>( const npc & );
+template shared_ptr_fast<Creature> shared_from<Creature>( ccb::sim::WorldRuntime &,
+        const Creature & );
+template shared_ptr_fast<Character> shared_from<Character>( ccb::sim::WorldRuntime &,
+        const Character & );
+template shared_ptr_fast<monster> shared_from<monster>( ccb::sim::WorldRuntime &,
+        const monster & );
+template shared_ptr_fast<npc> shared_from<npc>( ccb::sim::WorldRuntime &, const npc & );
 
 template<typename T>
-T *game::critter_by_id( const character_id &id )
+T *critter_by_id( ccb::sim::WorldRuntime &wr, const character_id &id )
 {
-    if( id == sim_world().u.getID() ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( id == sw.u.getID() ) {
         // player is always alive, therefore no is-dead check
-        if constexpr( std::is_convertible_v<avatar *, T *> ) {
-            return &sim_world().u;
+        if constexpr( std::is_convertible_v<Character *, T *> ) {
+            return &sw.u;
         } else {
             return nullptr;
         }
     }
-    return find_npc( id );
+    return find_npc( wr, id );
 }
 
 // monsters don't have ids
-template Character *game::critter_by_id<Character>( const character_id & );
-template npc *game::critter_by_id<npc>( const character_id & );
-template Creature *game::critter_by_id<Creature>( const character_id & );
-bool game::swap_critters( Creature &a, Creature &b )
+template Character *critter_by_id<Character>( ccb::sim::WorldRuntime &, const character_id & );
+template npc *critter_by_id<npc>( ccb::sim::WorldRuntime &, const character_id & );
+template Creature *critter_by_id<Creature>( ccb::sim::WorldRuntime &, const character_id & );
+
+bool swap_critters( ccb::sim::WorldRuntime &wr, Creature &a, Creature &b )
 {
-    map &here = runtime().current_map();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
 
     Creature *lhs = &a;
     Creature *rhs = &b;
@@ -180,7 +188,7 @@ bool game::swap_critters( Creature &a, Creature &b )
         debugmsg( "Tried to swap %s with itself", lhs->disp_name() );
         return true;
     }
-    creature_tracker &creatures = *runtime().creatures();
+    creature_tracker &creatures = *wr.creatures();
     if( creatures.creature_at( lhs_cached_pos ) != &a ) {
         if( creatures.creature_at( lhs_cached_pos ) == nullptr ) {
             debugmsg( "Tried to swap %s and %s when the latter isn't present at its own location %s.",
@@ -208,8 +216,8 @@ bool game::swap_critters( Creature &a, Creature &b )
             return false;
         }
 
-        sim_world().critter_tracker->swap_positions( *static_cast<monster *>( lhs ),
-                                         *static_cast<monster *>( rhs ) );
+        sw.critter_tracker->swap_positions( *static_cast<monster *>( lhs ),
+                                            *static_cast<monster *>( rhs ) );
         return true;
     }
 
@@ -223,8 +231,8 @@ bool game::swap_critters( Creature &a, Creature &b )
         }
         // Go ahead and move rhs, so the destination is clear
         rhs->setpos( here, lhs_cached_pos );
-        if( lhs == &sim_world().u ) {
-            walk_move( rhs_cached_pos ); // Does vehicle boarding! Do not double board! DON'T DO IT! >:(
+        if( lhs == &sw.u ) {
+            walk_move( wr, rhs_cached_pos ); // Does vehicle boarding! Do not double board! DON'T DO IT! >:(
             return true;
         } else {
             if( here.veh_at( rhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
@@ -246,19 +254,19 @@ bool game::swap_critters( Creature &a, Creature &b )
         ccb::domains::maps::unboard_vehicle( here,  rhs_cached_pos );
     }
 
-    if( lhs == &sim_world().u ) {
+    if( lhs == &sw.u ) {
         if( here.veh_at( lhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
             ccb::domains::maps::board_vehicle( here,  lhs_cached_pos, rhs_as_char ); // sets position!
         }
         rhs->setpos( here, lhs_cached_pos ); // If board vehicle didn't move us, harmless otherwise.
-        walk_move( rhs_cached_pos ); // boards if needed!
+        walk_move( wr, rhs_cached_pos ); // boards if needed!
         return true;
-    } else if( rhs == &sim_world().u ) {
+    } else if( rhs == &sw.u ) {
         if( here.veh_at( rhs_cached_pos ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
             ccb::domains::maps::board_vehicle( here,  rhs_cached_pos, lhs_as_char );
         }
         lhs->setpos( here, rhs_cached_pos );
-        walk_move( lhs_cached_pos );
+        walk_move( wr, lhs_cached_pos );
         return true;
     }
     // Two NPCs, oh boy! no walk_move() here.
@@ -272,20 +280,22 @@ bool game::swap_critters( Creature &a, Creature &b )
     rhs->setpos( here, lhs_cached_pos );
     return true;
 }
-bool game::revive_corpse( const tripoint_bub_ms &p, item &it )
+
+bool revive_corpse( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p, item &it )
 {
-    return revive_corpse( p, it, 1 );
+    return revive_corpse( wr, p, it, 1 );
 }
 
-bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
+bool revive_corpse( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p, item &it, int radius )
 {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( !it.is_corpse() ) {
         debugmsg( "Tried to revive a non-corpse." );
         return false;
     }
     // If this is not here, the game may attempt to spawn a monster before the map exists,
     // leading to it querying for furniture, and crashing.
-    if( sim_world().new_game || sim_world().swapping_dimensions ) {
+    if( sw.new_game || sw.swapping_dimensions ) {
         return false;
     }
     if( it.has_flag( flag_FIELD_DRESS ) || it.has_flag( flag_FIELD_DRESS_FAILED ) ||
@@ -294,7 +304,7 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
         return false;
     }
 
-    assign_revive_form( it, p );
+    assign_revive_form( wr, it, p );
 
     shared_ptr_fast<monster> newmon_ptr;
     if( it.has_var( "zombie_form" ) ) {
@@ -304,7 +314,7 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
         newmon_ptr = make_shared_fast<monster>( ccb::domains::items::get_mtype( it )->id );
     }
     monster &critter = *newmon_ptr;
-    critter.bind_world( &runtime() );
+    critter.bind_world( &wr );
     critter.init_from_item( it );
     if( critter.get_hp() < 1 ) {
         // Failed reanimation due to corpse being too burned
@@ -324,17 +334,17 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
         critter.times_combatted_player = it.get_var( "times_combatted", 0.0 );
     }
 
-    return place_critter_around( newmon_ptr, tripoint_bub_ms( p ), radius );
+    return place_critter_around( wr, newmon_ptr, tripoint_bub_ms( p ), radius );
 }
 
-void game::assign_revive_form( item &it, tripoint_bub_ms p )
+void assign_revive_form( ccb::sim::WorldRuntime &wr, item &it, tripoint_bub_ms p )
 {
     const mtype *montype = ccb::domains::items::get_mtype( it );
     if( montype == nullptr ) {
         return;
     }
     dialogue d( nullptr, nullptr );
-    write_var_value( var_type::context, "loc", &d, runtime().current_map().get_abs( p ) );
+    write_var_value( var_type::context, "loc", &d, wr.current_map().get_abs( p ) );
     write_var_value( var_type::context, "corpse_damage", &d, it.damage() );
     for( const revive_type &rev_type : montype->revive_types ) {
         if( rev_type.condition( d ) ) {
@@ -344,16 +354,17 @@ void game::assign_revive_form( item &it, tripoint_bub_ms p )
             }
             if( !rev_type.revive_monster_group.is_null() ) {
                 mtype_id mon = MonsterGroupManager::GetRandomMonsterFromGroup( rev_type.revive_monster_group,
-                               &runtime() );
+                               &wr );
                 it.set_var( "zombie_form", mon.str() );
             }
         }
     }
 }
 
-void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Character &installer )
+void save_cyborg( ccb::sim::WorldRuntime &wr, item *cyborg, const tripoint_bub_ms &couch_pos,
+                  Character &installer )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     int damage = cyborg->damage();
     int dmg_lvl = cyborg->damage_level();
@@ -391,16 +402,16 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
         here.i_rem( couch_pos, cyborg );
 
         shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
-        tmp->bind_world( &runtime() );
+        tmp->bind_world( &wr );
         tmp->normalize();
         tmp->load_npc_template( npc_template_cyborg_rescued );
         tmp->spawn_at_precise( here.get_abs( couch_pos ) );
-        runtime().overmaps()->insert_npc( tmp );
+        wr.overmaps()->insert_npc( tmp );
         tmp->hurtall( dmg_lvl * 10, nullptr );
         tmp->add_effect( effect_downed, ccb::sim::random::range( here.world(),  1_turns, 4_turns ), false,
                          0, true );
-        load_npcs();
-        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
+        load_npcs( wr );
+        ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn(
             *tmp, "cyborg" );
 
     } else {
@@ -432,22 +443,24 @@ void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Characte
     }
 
 }
-std::vector<npc *> game::allies()
+
+std::vector<npc *> allies( ccb::sim::WorldRuntime &wr )
 {
-    return get_npcs_if( [&]( const npc & guy ) {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    return get_npcs_if( wr, [&]( const npc & guy ) {
         if( !guy.is_hallucination() ) {
-            return guy.is_ally( sim_world().u );
+            return guy.is_ally( sw.u );
         } else {
             return false;
         }
     } );
 }
 
-std::vector<Creature *> game::get_creatures_if( const std::function<bool( const Creature & )>
-        &pred )
+std::vector<Creature *> get_creatures_if( ccb::sim::WorldRuntime &wr,
+        const std::function<bool( const Creature & )> &pred )
 {
     std::vector<Creature *> result;
-    for( Creature &critter : all_creatures() ) {
+    for( Creature &critter : all_creatures( wr ) ) {
         if( pred( critter ) ) {
             result.push_back( &critter );
         }
@@ -455,15 +468,15 @@ std::vector<Creature *> game::get_creatures_if( const std::function<bool( const 
     return result;
 }
 
-std::vector<Character *> game::get_characters_if( const std::function<bool( const Character & )>
-        &pred )
+std::vector<Character *> get_characters_if( ccb::sim::WorldRuntime &wr,
+        const std::function<bool( const Character & )> &pred )
 {
     std::vector<Character *> result;
-    avatar &a = runtime().u();
+    Character &a = wr.u();
     if( pred( a ) ) {
         result.push_back( &a );
     }
-    for( npc &guy : all_npcs() ) {
+    for( npc &guy : all_npcs( wr ) ) {
         if( pred( guy ) ) {
             result.push_back( &guy );
         }
@@ -471,10 +484,11 @@ std::vector<Character *> game::get_characters_if( const std::function<bool( cons
     return result;
 }
 
-std::vector<npc *> game::get_npcs_if( const std::function<bool( const npc & )> &pred )
+std::vector<npc *> get_npcs_if( ccb::sim::WorldRuntime &wr,
+                                const std::function<bool( const npc & )> &pred )
 {
     std::vector<npc *> result;
-    for( npc &guy : all_npcs() ) {
+    for( npc &guy : all_npcs( wr ) ) {
         if( pred( guy ) ) {
             result.push_back( &guy );
         }
@@ -482,16 +496,19 @@ std::vector<npc *> game::get_npcs_if( const std::function<bool( const npc & )> &
     return result;
 }
 
-std::vector<vehicle *> game::get_vehicles_if( const std::function<bool( const vehicle & )> &pred )
+std::vector<vehicle *> get_vehicles_if( ccb::sim::WorldRuntime &wr,
+                                        const std::function<bool( const vehicle & )> &pred )
 {
     std::vector<vehicle *> result;
-    for( wrapped_vehicle &veh : runtime().current_map().get_vehicles() ) {
+    for( wrapped_vehicle &veh : wr.current_map().get_vehicles() ) {
         if( pred( *veh.v ) ) {
             result.push_back( veh.v );
         }
     }
     return result;
 }
+
+} // namespace ccb::domains::game
 
 template<>
 bool game_non_dead_range<monster>::iterator::valid()
@@ -524,49 +541,58 @@ bool monster::is_alive_in_range() const
     return !is_dead();
 }
 
-game_monster_range::game_monster_range( game &game_ref )
+game_monster_range::game_monster_range( ccb::sim::WorldRuntime &wr )
 {
-    const auto &monsters = game_ref.sim_world().critter_tracker->get_monsters_list();
+    const auto &monsters =
+        ccb::internal::game_split::sim_world_ref( wr ).critter_tracker->get_monsters_list();
     items.insert( items.end(), monsters.begin(), monsters.end() );
 }
 
-game_creature_range::game_creature_range( game &game_ref ) :
-    u( &game_ref.sim_world().u, []( Character * ) { } )
+game_creature_range::game_creature_range( ccb::sim::WorldRuntime &wr ) :
+    u( &ccb::internal::game_split::sim_world_ref( wr ).u, []( Character * ) { } )
 {
-    const auto &monsters = game_ref.sim_world().critter_tracker->get_monsters_list();
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    const auto &monsters = sw.critter_tracker->get_monsters_list();
     items.insert( items.end(), monsters.begin(), monsters.end() );
-    items.insert( items.end(), game_ref.sim_world().critter_tracker->active_npc.begin(),
-                  game_ref.sim_world().critter_tracker->active_npc.end() );
+    items.insert( items.end(), sw.critter_tracker->active_npc.begin(),
+                  sw.critter_tracker->active_npc.end() );
     items.emplace_back( u );
 }
 
-game_npc_range::game_npc_range( game &game_ref )
+game_npc_range::game_npc_range( ccb::sim::WorldRuntime &wr )
 {
-    items.insert( items.end(), game_ref.sim_world().critter_tracker->active_npc.begin(),
-                  game_ref.sim_world().critter_tracker->active_npc.end() );
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    items.insert( items.end(), sw.critter_tracker->active_npc.begin(),
+                  sw.critter_tracker->active_npc.end() );
 }
 
-game::Creature_range game::all_creatures()
+namespace ccb::domains::game
 {
-    return Creature_range( *this );
+
+game_creature_range all_creatures( ccb::sim::WorldRuntime &wr )
+{
+    return game_creature_range( wr );
 }
 
-game::monster_range game::all_monsters()
+game_monster_range all_monsters( ccb::sim::WorldRuntime &wr )
 {
-    return monster_range( *this );
+    return game_monster_range( wr );
 }
 
-game::npc_range game::all_npcs()
+game_npc_range all_npcs( ccb::sim::WorldRuntime &wr )
 {
-    return npc_range( *this );
+    return game_npc_range( wr );
 }
 
-Creature *game::get_creature_if( const std::function<bool( const Creature & )> &pred )
+Creature *get_creature_if( ccb::sim::WorldRuntime &wr,
+                           const std::function<bool( const Creature & )> &pred )
 {
-    for( Creature &critter : all_creatures() ) {
+    for( Creature &critter : all_creatures( wr ) ) {
         if( pred( critter ) ) {
             return &critter;
         }
     }
     return nullptr;
 }
+
+} // namespace ccb::domains::game

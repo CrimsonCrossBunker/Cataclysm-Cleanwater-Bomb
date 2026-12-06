@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character_martial_arts.h"
@@ -1288,7 +1287,9 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
                 ( ( attitude_to_target == Creature::Attitude::HOSTILE ||
                     attitude_to_target == Creature::Attitude::NEUTRAL ) &&
                   sp.is_valid_target( spell_target::hostile ) ) ) {
-                if( creatures.creature_at<avatar>( push_point ) ) {
+                Character *const char_at = creatures.creature_at<Character>( push_point );
+                if( char_at != nullptr && caster.world() != nullptr &&
+                    char_at == caster.world()->primary_character() ) {
                     // defer this because this absolutely must be done last in order not to mess up our calculations
                     player_pushed = true;
                     pushed_distance = push_distance;

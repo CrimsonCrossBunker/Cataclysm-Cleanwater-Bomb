@@ -29,9 +29,12 @@
 
 #include "character_action_guard.h"
 #include "domains/character/character_actions.h"
+#include "domains/character/player_session_state.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "item_reload.h"
 #include "player_control.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 
 #include <algorithm>
@@ -355,36 +358,6 @@ bool ccb::domains::character::pour_into( const Character &char_self,  const vpar
     return true;
 }
 
-bool Character::invoke_item( item *used )
-{
-    return invoke_item( used, pos_bub() );
-}
-
-bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
-                             int pre_obtain_moves )
-{
-    const character_action_guard lifetime( *this );
-    if( !lifetime || used == nullptr ||
-        !ccb::sim::scripting::domain_script_port( world() ).has_platform_item_use_handler(
-            used->typeId().str() ) ) {
-        return false;
-    }
-    map &here = active_map();
-    const std::optional < int > result =
-        ccb::sim::scripting::domain_script_port( world() ).invoke_platform_item_use_handler(
-            this, *used, &here, ccb::sim::scripting::to_domain_point3( pt ) );
-    if( !lifetime ) {
-        return false;
-    }
-    if( !result ) {
-        if( pre_obtain_moves >= 0 ) {
-            set_moves( pre_obtain_moves );
-        }
-        return false;
-    }
-    return true;
-}
-
 bool Character::invoke_item( item *used, const std::string &method )
 {
     return invoke_item( used, method, pos_bub() );
@@ -393,6 +366,9 @@ bool Character::invoke_item( item *used, const std::string &method )
 bool Character::invoke_item( item *used, const std::string &method, const tripoint_bub_ms &pt,
                              int pre_obtain_moves )
 {
+    if( mind_.player_session != nullptr && pre_obtain_moves == -1 ) {
+        pre_obtain_moves = get_moves();
+    }
     return invoke_item( used, method, pt, pre_obtain_moves, nullptr );
 }
 

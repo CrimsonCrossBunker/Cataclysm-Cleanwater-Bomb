@@ -15,7 +15,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "lua_platform_runtime.h"
 #include "lightmap.h"
 #include "messages.h"
@@ -312,31 +311,25 @@ sol::table safety_snapshot( sol::this_state lua, const ccb::sim::WorldRuntime *w
         "north", "northeast", "east", "southeast", "south",
         "southwest", "west", "northwest", "local"
     };
-    const monster_visible_info &visible =
-        world->u().get_mon_visible();
+    const ccb::sim::MonsterVisibleSummary visible =
+        world->sim_ops()->monster_visible_summary();
     sol::table directions = state.create_table( 9, 0 );
     for( std::size_t index = 0;
          index < direction_names.size(); ++index ) {
         sol::table direction = state.create_table();
         direction["id"] = std::string( direction_names[index] );
-        direction["monster_groups"] = visible.unique_mons[index].size();
-        std::int64_t monster_count = 0;
-        for( const auto &entry : visible.unique_mons[index] ) {
-            monster_count += entry.second;
-        }
-        direction["monsters"] = monster_count;
-        direction["npcs"] = visible.unique_types[index].size();
-        direction["dangerous"] = index < visible.dangerous.size() ?
-                                 visible.dangerous[index] : false;
+        direction["monster_groups"] = visible.directions[index].monster_groups;
+        direction["monsters"] = visible.directions[index].monsters;
+        direction["npcs"] = visible.directions[index].npcs;
+        direction["dangerous"] = visible.directions[index].dangerous;
         directions[index + 1] = std::move( direction );
     }
     sol::table result = state.create_table();
     const int safe_mode = world->sim_ops()->safe_mode_value();
     result["mode"] = safe_mode_name( safe_mode );
     result["triggered"] = safe_mode == safe_mode_stop;
-    result["dangerous_in_proximity"] =
-        visible.has_dangerous_creature_in_proximity;
-    result["newly_seen"] = visible.new_seen_mon.size();
+    result["dangerous_in_proximity"] = visible.dangerous_in_proximity;
+    result["newly_seen"] = visible.newly_seen;
     result["directions"] = std::move( directions );
     return result;
 }

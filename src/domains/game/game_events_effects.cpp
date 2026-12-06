@@ -9,7 +9,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodypart.h"
@@ -72,7 +71,7 @@
 #include "domains/systems/output_text.h"
 #include "overmap.h"
 #include "overmap_ui.h"
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "path_info.h"
@@ -237,8 +236,11 @@ units::temperature_delta get_convection_temperature( const ccb::sim::WorldRuntim
    stun > 0 indicates base stun duration, and causes impact stun; stun == -1 indicates only impact stun
    dam_mult multiplies impact damage, bash effect on impact, and sound level on impact */
 
-void game::knockback( const tripoint_bub_ms &s, const tripoint_bub_ms &t, int force, int stun,
-                      int dam_mult )
+namespace ccb::domains::game
+{
+
+void knockback( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &s, const tripoint_bub_ms &t,
+                int force, int stun, int dam_mult )
 {
     std::vector<tripoint_bub_ms> traj;
     traj.clear();
@@ -247,8 +249,10 @@ void game::knockback( const tripoint_bub_ms &s, const tripoint_bub_ms &t, int fo
     traj = continue_line( traj, force );
     traj.insert( traj.begin(), t ); // how annoying, continue_line() doesn't either!
 
-    knockback( traj, stun, dam_mult );
+    knockback( wr, traj, stun, dam_mult );
 }
+
+} // namespace ccb::domains::game
 
 /* Knockback target at traj.front() along line traj; traj should already have considered knockback distance.
    stun > 0 indicates base stun duration, and causes impact stun; stun == -1 indicates only impact stun
@@ -285,10 +289,11 @@ void apply_player_impact_stun( Character &u, std::size_t force_remaining )
     u.add_effect( effect_stunned, 1_turns * force_remaining );
 }
 
-void knockback_monster( game &gm, map &here, creature_tracker &creatures, monster *targ,
-                        std::vector<tripoint_bub_ms> &traj, const tripoint_bub_ms &pos,
-                        int stun, int dam_mult )
+void knockback_monster( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &creatures,
+                        monster *targ, std::vector<tripoint_bub_ms> &traj,
+                        const tripoint_bub_ms &pos, int stun, int dam_mult )
 {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const tripoint_bub_ms targ_pos = targ->pos_bub( here );
     if( stun > 0 ) {
         targ->add_effect( effect_stunned, 1_turns * stun );
@@ -326,31 +331,32 @@ void knockback_monster( game &gm, map &here, creature_tracker &creatures, monste
                 ccb::sim::messages::push( here.world(),  m_bad, _( "%s collided with you and sent you flying!" ),
                                           targ->name() );
             }
-            gm.knockback( traj, stun, dam_mult );
+            ccb::domains::game::knockback( wr, traj, stun, dam_mult );
             break;
         }
         targ->setpos( here, traj[i] );
         if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) && targ->can_drown() &&
             !targ->is_dead() ) {
             targ->die( &here, nullptr );
-            if( gm.sim_world().u.sees( here, *targ ) ) {
+            if( sw.u.sees( here, *targ ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s drowns!" ), targ->name() );
             }
         }
         if( !here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) &&
             targ->has_flag( mon_flag_AQUATIC ) && !targ->is_dead() ) {
             targ->die( &here, nullptr );
-            if( gm.sim_world().u.sees( here, *targ ) ) {
+            if( sw.u.sees( here, *targ ) ) {
                 ccb::sim::messages::push( here.world(),  _( "The %s flops around and dies!" ), targ->name() );
             }
         }
     }
 }
 
-void knockback_npc( game &gm, map &here, creature_tracker &creatures, npc *targ,
+void knockback_npc( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &creatures, npc *targ,
                     std::vector<tripoint_bub_ms> &traj, const tripoint_bub_ms &pos,
                     int stun, int dam_mult )
 {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( stun > 0 ) {
         targ->add_effect( effect_stunned, 1_turns * stun );
         ccb::sim::messages::push( here.world(),  _( "%s was stunned!" ), targ->get_name() );
@@ -385,46 +391,47 @@ void knockback_npc( game &gm, map &here, creature_tracker &creatures, npc *targ,
                          _( "%s collided with someone else and sent him flying!" ) :
                          _( "%s collided with someone else and sent her flying!" ), targ->get_name() );
             } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
-                       gm.sim_world().u.has_trait( trait_LEG_TENT_BRACE ) &&
-                       ccb::domains::character::is_barefoot( gm.sim_world().u ) ) {
+                       sw.u.has_trait( trait_LEG_TENT_BRACE ) &&
+                       ccb::domains::character::is_barefoot( sw.u ) ) {
                 ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),
                                           _( "%s collided with you, and barely dislodges your tentacles!" ), targ->get_name() );
             } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() ) {
                 ccb::sim::messages::push( ( guy != nullptr ? guy->world() : nullptr ),  m_bad,
                                           _( "%s collided with you and sent you flying!" ), targ->get_name() );
             }
-            gm.knockback( traj, stun, dam_mult );
+            ccb::domains::game::knockback( wr, traj, stun, dam_mult );
             break;
         }
         targ->setpos( here, traj[i] );
     }
 }
 
-void knockback_player( game &gm, map &here, creature_tracker &creatures,
+void knockback_player( ccb::sim::WorldRuntime &wr, map &here, creature_tracker &creatures,
                        std::vector<tripoint_bub_ms> &traj, const tripoint_bub_ms &pos,
                        int stun, int dam_mult )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     std::size_t force_remaining = traj.size();
     if( stun > 0 ) {
-        gm.sim_world().u.add_effect( effect_stunned, 1_turns * stun );
+        sw.u.add_effect( effect_stunned, 1_turns * stun );
         ccb::sim::messages::push( here.world(),  m_bad, n_gettext( "You were stunned for %d turn!",
                                    "You were stunned for %d turns!", stun ), stun );
     }
     for( size_t i = 1; i < traj.size(); i++ ) {
         if( here.impassable( traj[i] ) ) {
-            gm.sim_world().u.setpos( here, traj[i - 1] );
+            sw.u.setpos( here, traj[i - 1] );
             force_remaining = traj.size() - i;
             if( stun != 0 ) {
-                apply_player_impact_stun( gm.sim_world().u, force_remaining );
-                apply_knockback_wall_bash( gm.sim_world().u, here, force_remaining, dam_mult );
+                apply_player_impact_stun( sw.u, force_remaining );
+                apply_knockback_wall_bash( sw.u, here, force_remaining, dam_mult );
             }
             ccb::domains::maps::bash( here, traj[i], 2 * dam_mult * force_remaining );
             break;
         } else if( creatures.creature_at( traj[i] ) ) {
-            gm.sim_world().u.setpos( here, traj[i - 1] );
+            sw.u.setpos( here, traj[i - 1] );
             force_remaining = traj.size() - i;
             if( stun != 0 ) {
-                apply_player_impact_stun( gm.sim_world().u, force_remaining );
+                apply_player_impact_stun( sw.u, force_remaining );
             }
             traj.erase( traj.begin(), traj.begin() + i );
             if( creatures.creature_at<monster>( traj.front() ) ) {
@@ -434,13 +441,13 @@ void knockback_player( game &gm, map &here, creature_tracker &creatures,
                          _( "You collided with someone and sent him flying!" ) :
                          _( "You collided with someone and sent her flying!" ) );
             }
-            gm.knockback( traj, stun, dam_mult );
+            ccb::domains::game::knockback( wr, traj, stun, dam_mult );
             break;
         }
         if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, pos ) && force_remaining == 0 ) {
-            avatar_action::swim( here, gm.sim_world().u, pos );
+            avatar_action::swim( here, sw.u, pos );
         } else {
-            gm.sim_world().u.setpos( here, traj[i] );
+            sw.u.setpos( here, traj[i] );
         }
     }
 }
@@ -496,8 +503,8 @@ bool resolve_fling_step_collision( map &here, creature_tracker &creatures, Creat
     return true;
 }
 
-void finish_fling_landing( const game &gm, map &here, Creature *c, Character *you,
-                           const tripoint_bub_ms &pos, float flvel, bool thru,
+void finish_fling_landing( const ccb::sim::WorldRuntime &wr, map &here, Creature *c,
+                           Character *you, const tripoint_bub_ms &pos, float flvel, bool thru,
                            bool controlled, bool is_u )
 {
     if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos ) ) {
@@ -518,7 +525,7 @@ void finish_fling_landing( const game &gm, map &here, Creature *c, Character *yo
     } else {
         c->underwater = true;
         if( you != nullptr ) {
-            gm.water_affect_items( *you );
+            ccb::domains::game::water_affect_items( wr, *you );
         }
         if( is_u ) {
             if( controlled ) {
@@ -534,29 +541,35 @@ void finish_fling_landing( const game &gm, map &here, Creature *c, Character *yo
 
 } // namespace
 
-void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult )
+namespace ccb::domains::game
 {
-    tripoint_bub_ms tp = traj.front();
-    map &here = runtime().current_map();
-    const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
-    creature_tracker &creatures = *runtime().creatures();
+void knockback( ccb::sim::WorldRuntime &wr, std::vector<tripoint_bub_ms> &traj, int stun,
+                int dam_mult )
+{
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    tripoint_bub_ms tp = traj.front();
+    map &here = wr.current_map();
+    const tripoint_bub_ms pos = sw.u.pos_bub( here );
+
+    creature_tracker &creatures = *wr.creatures();
     if( !creatures.creature_at( tp ) ) {
         debugmsg( _( "Nothing at (%d,%d,%d) to knockback!" ), tp.x(), tp.y(), tp.z() );
         return;
     }
     if( monster *const targ = creatures.creature_at<monster>( tp, true ) ) {
-        knockback_monster( *this, here, creatures, targ, traj, pos, stun, dam_mult );
+        knockback_monster( wr, here, creatures, targ, traj, pos, stun, dam_mult );
     } else if( npc *const targ = creatures.creature_at<npc>( tp ) ) {
-        knockback_npc( *this, here, creatures, targ, traj, pos, stun, dam_mult );
+        knockback_npc( wr, here, creatures, targ, traj, pos, stun, dam_mult );
     } else if( pos == tp ) {
-        knockback_player( *this, here, creatures, traj, pos, stun, dam_mult );
+        knockback_player( wr, here, creatures, traj, pos, stun, dam_mult );
     }
 }
 
-bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bool controlled,
-                           bool intentional )
+bool fling_creature( ccb::sim::WorldRuntime &wr, Creature *c, const units::angle &dir,
+                     float flvel, bool controlled, bool intentional )
 {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     if( c == nullptr ) {
         debugmsg( "game::fling_creature invoked on null target" );
         return false;
@@ -565,11 +578,11 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         return false;
     }
 
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     tripoint_bub_ms pos = c->pos_bub( here );
-    const bool is_u = c == &sim_world().u;
+    const bool is_u = c == &sw.u;
     const bool animate = is_u ||
-                         options_manager::get_option<bool>( runtime().options(),  "ANIMATIONS" );
+                         options_manager::get_option<bool>( wr.options(),  "ANIMATIONS" );
     Character *you = dynamic_cast<Character *>( c );
 
     if( !prepare_fling_velocity( c, you, flvel, intentional ) ) {
@@ -580,10 +593,10 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
     tileray tdir( dir );
     int range = flvel / 10;
     tripoint_bub_ms pt = pos;
-    creature_tracker &creatures = *runtime().creatures();
+    creature_tracker &creatures = *wr.creatures();
     while( range > 0 ) {
         c->underwater = false;
-        const bool seen = is_u || sim_world().u.sees( here, *c );
+        const bool seen = is_u || sw.u.sees( here, *c );
         tdir.advance();
         pt.x() = pos.x() + tdir.dx();
         pt.y() = pos.y() + tdir.dy();
@@ -601,7 +614,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
                     ccb::domains::maps::unboard_vehicle( here, you->pos_bub( here ) );
                 }
                 if( is_u ) {
-                    update_map( pt.x(), pt.y() );
+                    update_map( wr, pt.x(), pt.y() );
                     pos = c->pos_bub( here );
                 } else {
                     you->setpos( here, pt );
@@ -613,7 +626,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
             break;
         }
         range--;
-        if( animate && ( seen || sim_world().u.sees( here, *c ) ) ) {
+        if( animate && ( seen || sw.u.sees( here, *c ) ) ) {
             ccb::sim::session::invalidate_main_ui();
             ccb::sim::session::pump_input_events();
             ccb::sim::prompts::redraw_invalidated_gameplay_ui();
@@ -621,12 +634,12 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         }
     }
 
-    finish_fling_landing( *this, here, c, you, pos, flvel, thru, controlled, is_u );
+    finish_fling_landing( wr, here, c, you, pos, flvel, thru, controlled, is_u );
     return true;
 }
 
-std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tripoint_bub_ms> &pts,
-        bool up )
+std::optional<tripoint_bub_ms> point_selection_menu( ccb::sim::WorldRuntime &wr,
+        const std::vector<tripoint_bub_ms> &pts, bool up )
 {
     if( pts.empty() ) {
         debugmsg( "point_selection_menu called with empty point set" );
@@ -637,7 +650,7 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
     for( const tripoint_bub_ms &pt : pts ) {
         coords.push_back( ccb::protocol::world_coord{ pt.x(), pt.y(), pt.z() } );
     }
-    const tripoint_bub_ms origin = sim_world().u.pos_bub();
+    const tripoint_bub_ms origin = ccb::internal::game_split::sim_world_ref( wr ).u.pos_bub();
     const std::optional<ccb::protocol::world_coord> chosen =
         ccb::sim::prompts::select_movement_point(
             ccb::protocol::world_coord{ origin.x(), origin.y(), origin.z() }, coords, up );
@@ -645,6 +658,8 @@ std::optional<tripoint_bub_ms> game::point_selection_menu( const std::vector<tri
                tripoint_bub_ms( chosen->x, chosen->y, chosen->z ) )
            : std::nullopt;
 }
+
+} // namespace ccb::domains::game
 namespace cata_event_dispatch
 {
 void avatar_moves( const tripoint_abs_ms &old_abs_pos, Character &u, const map &m )

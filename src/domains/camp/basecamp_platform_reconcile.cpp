@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "faction.h"
 #include "npc.h"
 #include "sim/world/world_runtime.h"
@@ -70,7 +69,7 @@ bool reconcile_task_manager(
 {
     Character *manager = nullptr;
     npc_ptr manager_npc;
-    avatar *pc = camp.world() != nullptr ? camp.world()->primary_avatar() : nullptr;
+    Character *pc = camp.world() != nullptr ? camp.world()->primary_avatar() : nullptr;
     if( pc != nullptr && pc->getID() == task.manager ) {
         manager = pc;
     } else {

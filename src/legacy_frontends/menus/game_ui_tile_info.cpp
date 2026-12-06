@@ -45,6 +45,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
 #include "domains/map/map_internal.h"
 #include "drawing_primitives.h"
@@ -295,7 +296,8 @@ void game_tile_info_ui::print_terrain_info(
 
     const ter_t &terrain = visible
                            ? here.ter( lp ).obj()
-                           : ter_str_id( get_avatar().get_memorized_tile( here.get_abs( lp ) ).get_ter_id() ).id().obj();
+                           : ter_str_id( ccb::domains::character::get_memorized_tile(
+                                             get_avatar(), here.get_abs( lp ) ).get_ter_id() ).id().obj();
     // Print OMT type and terrain type on first two lines
     // if can't fit in one line.
     const std::string tile = uppercase_first_letter( terrain.name() );
@@ -394,8 +396,8 @@ void game_tile_info_ui::print_furniture_info( const tripoint_bub_ms &lp,
 {
     map &here = get_map();
 
-    const furn_str_id &f_memory = furn_str_id( get_avatar().get_memorized_tile( here.get_abs( lp ) )
-        .get_dec_id() );
+    const furn_str_id &f_memory = furn_str_id( ccb::domains::character::get_memorized_tile(
+        get_avatar(), here.get_abs( lp ) ).get_dec_id() );
     // Do nothing if there is no furniture here
     if( ( visible && !here.has_furn( lp ) ) || ( !visible && !f_memory.is_valid() ) ) {
         return;
@@ -869,7 +871,8 @@ namespace
 
 std::optional<char32_t> get_map_memory_symbol_at( const tripoint_bub_ms &p )
 {
-    const memorized_tile &mt = get_avatar().get_memorized_tile( get_map().get_abs( p ) );
+    const memorized_tile &mt =
+        ccb::domains::character::get_memorized_tile( get_avatar(), get_map().get_abs( p ) );
     if( mt.symbol != 0 ) {
         return mt.symbol;
     }
@@ -904,7 +907,8 @@ void map_draw_ui::draw( map &here, const catacurses::window &w, const tripoint_b
         std::max( MAPSIZE_Y, offs.y() + wnd_h )
     };
     avatar &player_character = get_avatar();
-    player_character.prepare_map_memory_region(
+    ccb::domains::character::prepare_map_memory_region(
+        player_character,
         here.get_abs( { min_mm_reg, center.z() } ),
         here.get_abs( { max_mm_reg, center.z() } ) );
 
@@ -1194,7 +1198,7 @@ bool map_draw_ui::draw_maptile( const map &here, const catacurses::window &w,
     }
 
     if( param.memorize() && ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) ) {
-        player_character.memorize_symbol( here.get_abs( p ), memory_sym );
+        ccb::domains::character::memorize_symbol( player_character, here.get_abs( p ), memory_sym );
         ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, false );
     }
 
@@ -1756,7 +1760,7 @@ void game::add_draw_callback( const shared_ptr_fast<draw_callback_t> &cb )
     draw_callbacks.end()
     );
     draw_callbacks.emplace_back( cb );
-    cb->added = true;
+    cb->set_added( true );
     invalidate_main_ui_adaptor();
 }
 
@@ -1775,8 +1779,10 @@ void game::draw( ui_adaptor &ui )
     try_activate_zone_sort_viewport();
 
     const tripoint_rel_ms real_offset = sim_world().u.mind().view_offset;
-    if( sim_world().u.zone_sort_viewport.active ) {
-        sim_world().u.mind().view_offset = here.get_bub( sim_world().u.zone_sort_viewport.center ) - sim_world().u.pos_bub( here );
+    const ccb::domains::character::zone_sort_viewport_t &zone_viewport =
+        ccb::domains::character::player_session( sim_world().u ).zone_sort_viewport;
+    if( zone_viewport.active ) {
+        sim_world().u.mind().view_offset = here.get_bub( zone_viewport.center ) - sim_world().u.pos_bub( here );
     }
 
     ter_view_p.z() = ( sim_world().u.pos_bub() + sim_world().u.mind().view_offset ).z();

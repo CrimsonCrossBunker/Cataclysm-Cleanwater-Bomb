@@ -24,10 +24,8 @@
 #include "type_id.h"
 #include "sim/world/world_runtime.h"
 
-class avatar;
 class Creature;
 class creature_tracker;
-class game;
 class item;
 class item_location;
 class itype;
@@ -134,7 +132,7 @@ class user_turn
         }
 };
 
-bool has_vehicle_control( avatar &player_character );
+bool has_vehicle_control( Character &player_character );
 bool is_host_ui_action( action_id act );
 const std::map<action_id, std::string> &actions_disabled_in_shell();
 const std::set<action_id> &actions_disabled_in_incorporeal();
@@ -142,8 +140,8 @@ const std::map<action_id, std::string> &actions_disabled_in_handless_temporary_s
 const std::map<action_id, std::string> &actions_disabled_mounted();
 const std::vector<action_id> &actions_move_mode();
 
-void do_deathcam_action( const action_id &act, avatar &player_character );
-void advance_sct_animations( map &here, creature_tracker &creatures, avatar &u );
+void do_deathcam_action( const action_id &act, Character &player_character );
+void advance_sct_animations( map &here, creature_tracker &creatures, Character &u );
 
 void action_pldrive( const tripoint_rel_ms &p );
 void action_pldrive( point_rel_ms d );
@@ -163,21 +161,6 @@ void action_fire( bool sweeping = false );
 void action_open_movement_mode_menu();
 void action_cast_spell( bool recast_spell = false );
 void action_handle_debug_mode();
-
-// Returns std::nullopt if not handled by the MP non-private helper.
-std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id &act,
-        avatar &player_character );
-// Returns std::nullopt if not handled by combat/inventory helper.
-std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id &act,
-        avatar &player_character, item_location weapon, map &here );
-// Returns std::nullopt if not handled by toggles/misc helper.
-std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_id &act,
-        avatar &player_character, map &here );
-// Returns true if the caller (do_regular_action) should return true early due to guard invalidation.
-bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here,
-                             int desired_move_mode_cost, const item_location &weapon,
-                             bool auto_travel_mode,
-                             std::vector<tripoint_bub_ms> &destination_preview );
 
 } // namespace ccb::internal::combat_split
 

@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
@@ -107,7 +108,7 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
                 who.grab( object_type::NONE );
             }
         };
-        if( avatar *const u = world()->primary_avatar() ) {
+        if( Character *const u = world()->primary_avatar() ) {
             invalidate( *u );
         }
         if( creature_tracker *const creatures = world()->creatures() ) {
@@ -128,9 +129,9 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     const tripoint_bub_ms & local ) {
         ccb::domains::maps::refresh_furniture_cache( view,  local, old_f, new_f );
     } );
-    if( avatar *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
+    if( Character *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
         if( player_character->sees( *this, p ) ) {
-            player_character->memorize_clear_decoration( get_abs( p ), "f_" );
+            ccb::domains::character::memorize_clear_decoration( *player_character, get_abs( p ), "f_" );
         }
     }
     if( ( old_f.movecost < 0 ) != ( new_f.movecost < 0 ) ||

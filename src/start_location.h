@@ -15,9 +15,9 @@
 #include "translation.h"
 #include "type_id.h"
 
+class Character;
 class JsonObject;
 class JsonValue;
-class avatar;
 class tinymap;
 
 namespace ccb::sim
@@ -118,7 +118,7 @@ class start_location
         /**
          * Place the player somewhere in the reality bubble.
          */
-        void place_player( avatar &you, const tripoint_abs_omt &omtstart ) const;
+        void place_player( Character &you, const tripoint_abs_omt &omtstart ) const;
         /**
          * Burn random terrain / furniture with FLAMMABLE or FLAMMABLE_ASH tag.
          * Doors and windows are excluded.
@@ -134,7 +134,7 @@ class start_location
         void add_map_extra( ccb::sim::WorldRuntime *world, const tripoint_abs_omt &omtstart,
                             const map_extra_id &map_extra ) const;
 
-        void handle_heli_crash( avatar &you ) const;
+        void handle_heli_crash( Character &you ) const;
 
         /**
          * Adds surround start monsters.

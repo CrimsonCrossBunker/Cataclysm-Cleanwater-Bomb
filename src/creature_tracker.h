@@ -37,7 +37,6 @@ class creature_tracker;
 class JsonArray;
 class JsonOut;
 class creature_reachability_filter;
-class game;
 class map;
 class monster;
 class npc;
@@ -263,6 +262,7 @@ class creature_tracker
         const std::vector<shared_ptr_fast<monster>> &get_monsters_list() const {
             return monsters_list;
         }
+        std::list<shared_ptr_fast<npc>> active_npc; // NOLINT(cata-serialize)
 
         void serialize( JsonOut &jsout ) const;
         void deserialize( const JsonArray &ja );
@@ -303,9 +303,6 @@ class creature_tracker
         void invalidate_reachability_preparation();
         const ai_reachability::output *prepare_reachability_geometry();
 
-
-
-        std::list<shared_ptr_fast<npc>> active_npc; // NOLINT(cata-serialize)
         std::vector<shared_ptr_fast<monster>> monsters_list;
         // NOLINTNEXTLINE(cata-serialize)
         std::unordered_map<tripoint_abs_ms, shared_ptr_fast<monster>> monsters_by_location;
@@ -348,7 +345,6 @@ class creature_tracker
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
         shared_ptr_fast<Character> primary_character_shared_; // NOLINT(cata-serialize)
 
-        friend game;
         friend class game_creature_range;
         friend class game_npc_range;
         friend class tracker_creature_range;

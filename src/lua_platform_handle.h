@@ -18,7 +18,6 @@
 
 class Creature;
 class Character;
-class avatar;
 class basecamp;
 class item;
 class monster;
@@ -240,7 +239,7 @@ npc *resolve_exact_npc(
     const game_handle_runtime &current_runtime,
     std::size_t current_world_generation,
     std::optional<game_handle_error> &error );
-avatar *resolve_exact_avatar(
+Character *resolve_exact_avatar(
     const game_handle &handle,
     const game_handle_runtime &current_runtime,
     std::size_t current_world_generation,

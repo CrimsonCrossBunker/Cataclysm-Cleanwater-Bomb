@@ -11,7 +11,6 @@
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_sol.h"
 
-class avatar;
 class Character;
 class const_talker;
 class item;
@@ -97,7 +96,7 @@ mission *first_live_mission(
     const ccb::sim::WorldRuntime *world,
     const std::vector<mission *> &missions,
     const character_id &provider_id );
-bool rollback_new_assigned_mission( mission *entry, avatar &owner );
+bool rollback_new_assigned_mission( mission *entry, Character &owner );
 std::string mission_service_status( const mission &entry );
 sol::table npc_mission_state(
     sol::state_view lua, const mission &entry,

@@ -20,7 +20,6 @@
 #include "action.h"
 #include "activity_tracker.h"
 #include "addiction.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"

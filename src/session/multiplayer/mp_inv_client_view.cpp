@@ -23,7 +23,6 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -105,7 +104,7 @@ void flush_client_craft_notices( ccb::sim::WorldRuntime &rt,
 
 namespace
 {
-void handle_finished_client_spellbook( ccb::sim::WorldRuntime &rt, avatar &who, const bool recast )
+void handle_finished_client_spellbook( ccb::sim::WorldRuntime &rt, Character &who, const bool recast )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     if( who.has_flag( json_flag_CANNOT_ATTACK ) ) {
@@ -152,7 +151,7 @@ void handle_finished_client_inventory_activity( ccb::sim::WorldRuntime &rt,
 {
     world_session &session = *rt.multiplayer_session();
     if( view.finished ) {
-        avatar &who = rt.u();
+        Character &who = rt.u();
         // A prompt result can arrive before the free AP grant in the following
         // player-state message. Keep it until its selected command can be sent.
         if( ( view.vertical_prompt || view.peek || view.pending_automove ) && !view.cancel_requested &&
@@ -272,7 +271,7 @@ bool handle_client_pre_construction_prompts( ccb::sim::WorldRuntime &rt,
         inventory_activity_client_state &view )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     if( !view.smash_prompt.empty() && !is_client_waiting_for_ack( session ) &&
         who.get_moves() > 0 ) {
         const std::string activity = view.activity;
@@ -396,7 +395,7 @@ bool handle_client_pre_construction_prompts( ccb::sim::WorldRuntime &rt,
     return true;
 }
 
-static void handle_client_reload_placement( ccb::sim::WorldRuntime &rt, avatar &who,
+static void handle_client_reload_placement( ccb::sim::WorldRuntime &rt, Character &who,
         inventory_activity_client_state &view )
 {
     const std::string prompt_text = string_format(
@@ -442,7 +441,7 @@ void handle_client_post_construction_prompts( ccb::sim::WorldRuntime &rt,
         inventory_activity_client_state &view )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     const auto *ops = rt.session_domain_ops();
     if( !view.craft_decision.empty() && !is_client_waiting_for_ack( session ) ) {
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );

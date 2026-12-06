@@ -20,12 +20,14 @@
 #include "character.h"
 #include "character_attire.h"
 #include "character_id.h"
+#include "climate_seasons.h"
 #include "condition.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "dialogue.h"
 #include "dialogue_chatbin.h"
 #include "dialogue_helpers.h"
+#include "domains/character/player_session_state.h"
 #include "legacy_frontends/menus/dialogue_win.h"
 #include "effect.h"
 #include "enums.h"
@@ -209,7 +211,7 @@ static void change_om_type( const std::string &new_type )
 static npc &prep_test( dialogue &d, bool shopkeep = false )
 {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::on_world_ready( true );
+    cata::lua_platform::on_world_ready( true, &g->runtime() );
 #endif
     map &here = get_map();
     clear_avatar();
@@ -545,25 +547,34 @@ TEST_CASE( "npc_talk_season", "[npc_talk]" )
 {
     dialogue d;
     prep_test( d );
+    regional_climate::set_calendar_location( std::nullopt );
+    on_out_of_scope restore_climate_location( []() {
+        get_weather().update_weather();
+    } );
 
     const time_point old_calendar = calendar::turn;
+    const time_point old_runtime_now = calendar::now( g->runtime() );
     calendar::turn = calendar::start_of_cataclysm;
+    calendar::set_now( g->runtime(), calendar::turn );
     d.add_topic( "TALK_TEST_SEASON" );
     gen_response_lines( d, 2 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a season spring test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 3 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a days since Cataclysm 30 test response." );
     CHECK( d.responses[2].text == "This is a season summer test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 4 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a days since Cataclysm 30 test response." );
     CHECK( d.responses[2].text == "This is a days since Cataclysm 120 test response." );
     CHECK( d.responses[3].text == "This is a season autumn test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 5 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a days since Cataclysm 30 test response." );
@@ -571,6 +582,7 @@ TEST_CASE( "npc_talk_season", "[npc_talk]" )
     CHECK( d.responses[3].text == "This is a days since Cataclysm 210 test response." );
     CHECK( d.responses[4].text == "This is a season winter test response." );
     calendar::turn += calendar::season_length();
+    calendar::set_now( g->runtime(), calendar::turn );
     gen_response_lines( d, 6 );
     CHECK( d.responses[0].text == "This is a basic test response." );
     CHECK( d.responses[1].text == "This is a season spring test response." );
@@ -579,6 +591,7 @@ TEST_CASE( "npc_talk_season", "[npc_talk]" )
     CHECK( d.responses[4].text == "This is a days since Cataclysm 210 test response." );
     CHECK( d.responses[5].text == "This is a days since Cataclysm 300 test response." );
     calendar::turn = old_calendar;
+    calendar::set_now( g->runtime(), old_runtime_now );
 }
 
 TEST_CASE( "npc_talk_time", "[npc_talk]" )
@@ -1947,8 +1960,10 @@ TEST_CASE( "legacy_npc_opinion_is_not_inherited_by_the_first_remote_speaker",
     }
     legacy_json.end_object();
     npc restored;
+    restored.bind_world( &g->runtime() );
     restored.deserialize( json_loader::from_string( legacy.str() ).get_object() );
     npc remote;
+    remote.bind_world( &g->runtime() );
     remote.normalize();
     ccb::domains::character::setID( remote,  character_id( 700001 ) );
     dialogue remote_dialogue( get_talker_for( remote ), get_talker_for( restored ) );
@@ -2409,7 +2424,7 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
     CHECK_FALSE( mission_dialogue::identify_mission( task ).is_set() );
     CHECK( conversation.const_actor( true )->selected_mission() == nullptr );
     CHECK( conversation.const_actor( true )->available_missions().empty() );
-    CHECK( mission::to_uid_vector( provider.chatbin.missions ).empty() );
+    CHECK( mission::to_uid_vector( provider.world(), provider.chatbin.missions ).empty() );
     speaker = nullptr;
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == nullptr );
     const_dialogue copied( static_cast<const const_dialogue &>( conversation ) );
@@ -2573,7 +2588,8 @@ TEST_CASE( "dialogue_opens_native_topics_only_once", "[npc_talk]" )
         private:
             int &queries_;
     };
-    CHECK( get_avatar().talk_to( std::make_unique<counting_talker>( topic_queries ) ) ==
+    CHECK( ccb::domains::character::talk_to(
+               get_avatar(), std::make_unique<counting_talker>( topic_queries ) ) ==
            avatar_talk_to_result::not_started );
     CHECK( topic_queries == 1 );
 }
@@ -2778,17 +2794,24 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         JsonOut out( encoded );
         remote.serialize( out );
         npc restored;
+        restored.bind_world( &g->runtime() );
         restored.deserialize( json_loader::from_string( encoded.str() ).get_object() );
         CHECK( restored.identity().faction_representatives == remote.identity().faction_representatives );
     }
 
     SECTION( "session_training_selection_and_remote_paid_or_reward_training" ) {
         provider.set_skill_level( skill_driving, 5 );
+        provider.set_knowledge_level( skill_driving, 5 );
         provider.set_skill_level( skill_speech, 5 );
+        provider.set_knowledge_level( skill_speech, 5 );
         host.set_skill_level( skill_driving, 0 );
+        host.set_knowledge_level( skill_driving, 0 );
         host.set_skill_level( skill_speech, 0 );
+        host.set_knowledge_level( skill_speech, 0 );
         remote.set_skill_level( skill_driving, 0 );
+        remote.set_knowledge_level( skill_driving, 0 );
         remote.set_skill_level( skill_speech, 0 );
+        remote.set_knowledge_level( skill_speech, 0 );
 
         dialogue remote_d( get_talker_for( remote ), get_talker_for( provider ) );
         dialogue host_d( get_talker_for( host ), get_talker_for( provider ) );

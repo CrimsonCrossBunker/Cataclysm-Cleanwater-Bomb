@@ -22,7 +22,6 @@
 #include <utility>
 
 #include "ai_reachability_owner.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "cata_compiler_support.h"
 #include "character_id.h"
@@ -548,9 +547,9 @@ T *creature_tracker::creature_at( const tripoint_abs_ms &p, bool allow_hallucina
     }
     constexpr bool is_npc = std::is_same_v<T, npc> || std::is_same_v<T, const npc>;
     if( !is_npc && world() != nullptr && world()->primary_avatar() != nullptr ) {
-        avatar &you = world()->u();
+        Character &you = world()->u();
         if( p == you.pos_abs() ) {
-            if constexpr( std::is_convertible_v<avatar *, T *> ) {
+            if constexpr( std::is_convertible_v<Character *, T *> ) {
                 return &you;
             }
             return nullptr;
@@ -954,10 +953,6 @@ template const npc *creature_tracker::creature_at<npc>( const tripoint_bub_ms &,
 template const npc *creature_tracker::creature_at<npc>( const tripoint_abs_ms &, bool ) const;
 template npc *creature_tracker::creature_at<npc>( const tripoint_bub_ms &, bool );
 template npc *creature_tracker::creature_at<npc>( const tripoint_abs_ms &, bool );
-template const avatar *creature_tracker::creature_at<avatar>( const tripoint_bub_ms &, bool ) const;
-template const avatar *creature_tracker::creature_at<avatar>( const tripoint_abs_ms &, bool ) const;
-template avatar *creature_tracker::creature_at<avatar>( const tripoint_bub_ms &, bool );
-template avatar *creature_tracker::creature_at<avatar>( const tripoint_abs_ms &, bool );
 template const Character *creature_tracker::creature_at<Character>( const tripoint_bub_ms &,
         bool ) const;
 template const Character *creature_tracker::creature_at<Character>( const tripoint_abs_ms &,

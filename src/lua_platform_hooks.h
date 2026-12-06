@@ -234,9 +234,9 @@ talk_topic apply_lua_dialogue_response(
     ::dialogue &d, std::uint64_t response_id, const talk_topic &fallback,
     bool trial_success );
 bool begin_native_npc_interaction(
-    const Character &avatar, const Character &npc );
+    const Character &avatar_actor, const Character &npc );
 bool allow_native_monster_interaction(
-    const Character &avatar, const Creature &monster );
+    const Character &avatar_actor, const Creature &monster );
 bool allow_native_elevator_use(
     const Character &character,
     const native_callback_point &position,

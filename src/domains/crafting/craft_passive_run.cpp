@@ -22,7 +22,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -333,7 +332,7 @@ void craft_actualize_ready( ccb::sim::WorldRuntime *rt, item &craft, time_point 
     if( next_is_passive ) {
         next_crafter = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
         if( next_crafter == nullptr && !ccb::domains::items::get_crafter_id( craft ).is_valid() ) {
-            // A craft with no crafter recorded can only be the avatar's.
+            // A craft with no crafter recorded can only be the local player's.
             next_crafter = &rt->u();
             ccb::domains::items::set_crafter_id( craft,  next_crafter->getID() );
         }

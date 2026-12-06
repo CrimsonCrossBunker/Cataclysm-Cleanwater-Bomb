@@ -7,8 +7,6 @@
 
 #include "lua_platform_sol.h"
 
-enum class avatar_talk_to_result;
-
 namespace cata::lua_platform
 {
 
@@ -18,8 +16,7 @@ namespace detail
 {
 
 // Build the detached synchronous result returned after native dialogue teardown.
-sol::table make_npc_dialogue_result( sol::state_view state,
-                                     avatar_talk_to_result result );
+sol::table make_npc_dialogue_result( sol::state_view state, int result );
 
 } // namespace detail
 

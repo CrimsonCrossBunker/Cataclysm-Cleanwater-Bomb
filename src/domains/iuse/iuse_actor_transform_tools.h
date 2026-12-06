@@ -253,11 +253,11 @@ class explosion_iuse : public iuse_actor
         // Ignored if its power field is < 0
         explosion_data explosion;
 
-        // Those 2 values are forwarded to game::draw_explosion,
-        // Nothing is drawn if radius < 0 (game::explosion might still draw something)
+        // Those 2 values are forwarded to explosion_handler::draw_explosion,
+        // Nothing is drawn if radius < 0 (explosion_handler::explosion might still draw something)
         int draw_explosion_radius = -1;
         nc_color draw_explosion_color = c_white;
-        /** Call game::flashbang? */
+        /** Call explosion_handler::flashbang? */
         bool do_flashbang = false;
         bool flashbang_player_immune = false;
         /** Create fields of this type around the center of the explosion */
@@ -265,9 +265,9 @@ class explosion_iuse : public iuse_actor
         field_type_id fields_type;
         int fields_min_intensity = 1;
         int fields_max_intensity = 0;
-        /** Calls game::emp_blast if >= 0 */
+        /** Calls explosion_handler::emp_blast if >= 0 */
         int emp_blast_radius = -1;
-        /** Calls game::scrambler_blast if >= 0 */
+        /** Calls explosion_handler::scrambler_blast if >= 0 */
         int scrambler_blast_radius = -1;
 
         explicit explosion_iuse( const std::string &type = "explosion" ) : iuse_actor( type ) {}

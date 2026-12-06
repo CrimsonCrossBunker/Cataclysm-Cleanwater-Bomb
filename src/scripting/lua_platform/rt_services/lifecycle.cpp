@@ -260,6 +260,9 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
     cata::lua_platform::retire_trade_quote_registry();
     cata::lua_platform::dialogue::clear_response_callbacks(
         cata::lua_platform::dialogue::response_callback_origin::platform );
+    ccb::sim::WorldRuntime *const previous_world =
+        !active_runtimes.empty() && active_runtimes.front()
+        ? active_runtimes.front()->world_runtime : nullptr;
     active_runtimes = values;
     for( const std::shared_ptr<runtime> &owner : active_runtimes ) {
         if( !owner ) {
@@ -271,7 +274,7 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
         owner->game_handle_owner->set_world_runtime( owner->world_runtime );
     }
     if( active_runtimes.empty() ) {
-        unmount_lua_script_hook_registry( world );
+        unmount_lua_script_hook_registry( world != nullptr ? world : previous_world );
     } else {
         mount_lua_script_hook_registry( active_runtimes.front()->world_runtime );
     }

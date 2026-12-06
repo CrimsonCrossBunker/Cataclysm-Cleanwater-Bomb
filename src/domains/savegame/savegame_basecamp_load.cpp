@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "basecamp.h"
 #include "calendar.h"
+#include "character.h"
 #include "character_id.h"
 #include "coordinates.h"
 #include "debug.h"

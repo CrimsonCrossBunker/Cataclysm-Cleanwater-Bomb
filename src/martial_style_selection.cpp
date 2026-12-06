@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <set>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "cata_scope_helpers.h"
 #include "character.h"

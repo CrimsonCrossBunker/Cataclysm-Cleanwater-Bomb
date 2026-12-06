@@ -41,6 +41,7 @@
 #include "event_subscriber.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/player_session_state.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "game_constants.h"
 #include "clzones.h"
@@ -2143,7 +2144,7 @@ TEST_CASE( "owned_firstaid_treats_the_selected_patient_and_part_once",
                 consumption_fixture fixture;
                 npc &healer = fixture.remote();
                 avatar &host = get_avatar();
-                host.ensure_player_id();
+                ccb::domains::character::ensure_player_id( host );
                 host.setpos( get_map(), tripoint_bub_ms( 61, 60, 0 ) );
                 Character &patient = self ? static_cast<Character &>( healer ) : host;
                 const bodypart_id arm( "arm_l" );
@@ -2205,7 +2206,7 @@ TEST_CASE( "owned_firstaid_revalidates_tools_patients_and_cancellation",
     consumption_fixture fixture;
     npc &healer = fixture.remote();
     avatar &patient = get_avatar();
-    patient.ensure_player_id();
+    ccb::domains::character::ensure_player_id( patient );
     patient.setpos( get_map(), tripoint_bub_ms( 61, 60, 0 ) );
     const bodypart_id arm( "arm_l" );
     patient.set_part_hp_cur( arm, patient.get_part_hp_max( arm ) - 10 );

@@ -12,7 +12,6 @@
 
 #include "achievement.h"
 #include "addiction.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -30,7 +29,6 @@
 #include "event_statistics.h"
 #include "filesystem.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "get_version.h"
 #include "inventory.h"
 #include "item.h"
@@ -222,7 +220,7 @@ std::string memorial_logger::dump() const
 namespace
 {
 
-void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
+void write_memorial_header_and_stats( std::ostream &file, const Character &u,
                                       const std::string &epitaph, const std::string &indent,
                                       const char *eol )
 {
@@ -349,7 +347,7 @@ void write_memorial_messages_and_kills( const ccb::sim::WorldRuntime *const worl
     file << eol;
 }
 
-void write_memorial_character_details( std::ostream &file, avatar &u, const std::string &indent,
+void write_memorial_character_details( std::ostream &file, Character &u, const std::string &indent,
                                        const char *eol )
 {
     //Skills
@@ -433,7 +431,7 @@ void memorial_logger::write_text_memorial( std::ostream &file,
 {
     const ccb::sim::WorldRuntime *const wr = world();
     cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
-    avatar &u = wr->u();
+    Character &u = wr->u();
     static const char *eol = cata_files::eol();
 
     //Size of indents in the memorial file
@@ -584,7 +582,7 @@ bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event 
             if( ch == avatar_id && wr != nullptr && wr->primary_avatar() != nullptr ) {
                 trait_id from = e.get<trait_id>( "from_trait" );
                 trait_id to = e.get<trait_id>( "to_trait" );
-                const avatar &u = wr->u();
+                const Character &u = wr->u();
                 logger.add( pgettext( "memorial_male", "'%s' mutation turned into '%s'" ),
                             pgettext( "memorial_female", "'%s' mutation turned into '%s'" ),
                             u.mutation_name( from ), u.mutation_name( to ) );

@@ -193,10 +193,9 @@ void register_character_social_and_lookup(
         ccb::sim::WorldRuntime *const rt =
             character->world() != nullptr ? character->world() :
             current_runtime_generation().world_runtime();
-        if( opened && rt != nullptr && rt->primary_avatar() != nullptr ) {
-            rt->u().talk_to(
-                talker::create( std::vector<std::string> { topic } ),
-                false, false, true );
+        if( opened && rt != nullptr && rt->primary_avatar() != nullptr &&
+            rt->sim_ops() != nullptr ) {
+            rt->sim_ops()->talk_to_topics( rt->u(), { topic } );
         }
         return make_game_value_result( state, sol::make_object( state, opened ) );
     } );

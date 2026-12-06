@@ -8,14 +8,12 @@
 #include <string>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "coordinates.h"
 #include "current_map.h"
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "map.h"

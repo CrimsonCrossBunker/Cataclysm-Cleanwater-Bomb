@@ -38,7 +38,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -172,7 +171,7 @@ void ccb::domains::vehicles::autopilot::autopilot_follow( vehicle &veh_self,  ma
         ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
         return;
     }
-    // Bind legacy local-avatar follow once; an explicit missing owner never
+    // Bind legacy local-player follow once; an explicit missing owner never
     // redirects an already assigned vehicle to another player's body.
     veh_self.following_character = who->getID();
     ccb::domains::vehicles::autopilot::drive_to_local_target( veh_self,  &here, who->pos_abs(), true );

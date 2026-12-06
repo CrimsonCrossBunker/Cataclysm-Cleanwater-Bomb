@@ -26,7 +26,6 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "faction.h"
 #include "item_contents.h"
@@ -624,7 +623,7 @@ sol::table interactive_trade( sol::this_state lua, const game_handle &seller_han
     if( seller == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar *buyer = resolve_exact_avatar( buyer_handle, runtime, world_generation, error );
+    Character *buyer = resolve_exact_avatar( buyer_handle, runtime, world_generation, error );
     if( buyer == nullptr ) {
         return make_game_error_result( state, *error );
     }

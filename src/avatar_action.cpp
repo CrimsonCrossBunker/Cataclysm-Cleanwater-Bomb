@@ -25,8 +25,8 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
+#include "domains/character/player_session_state.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
@@ -43,6 +43,7 @@
 #include "domains/movement/movement_system.h"
 #include "effect.h"
 #include "enums.h"
+#include "event_bus.h"
 #include "flag.h"
 #include "game_constants.h"
 #include "game_inventory.h"
@@ -161,9 +162,9 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
     return ans != nullptr && ans->confirmed && !ans->cancelled;
 }
 
-bool avatar_action::move( avatar &you, map &m, const tripoint_rel_ms &d )
+bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d )
 {
-    return move( static_cast<Character &>( you ), m, d, nullptr );
+    return move( you, m, d, nullptr );
 }
 
 bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
@@ -173,9 +174,9 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                you, m, d, choices );
 }
 
-void avatar_action::swim( map &m, avatar &you, const tripoint_bub_ms &p )
+void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p )
 {
-    swim( m, static_cast<Character &>( you ), p, nullptr );
+    swim( m, you, p, nullptr );
 }
 
 void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
@@ -270,7 +271,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
             return;
         }
         if( !vp->vehicle().handle_potential_theft( you, false,
-                !choices && you.world() != nullptr && you.world()->primary_avatar() == &you ) ||
+                !choices && you.world() != nullptr && you.world()->primary_character() == &you ) ||
             !at_origin() ) {
             return;
         }
@@ -283,7 +284,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( !lifetime ) {
         return;
     }
-    if( you.world() != nullptr && you.world()->primary_avatar() == &you ) {
+    if( you.world() != nullptr && you.world()->primary_character() == &you ) {
         ccb::domains::game::update_map( *you.world(), you );
     }
     cata_event_dispatch::character_moves( old_abs_pos, you, m );
@@ -327,9 +328,12 @@ static std::string multi_projectile_count_description( const int hit_count )
     } )->second;
 }
 
-void avatar::report_multi_projectile_hit( const int count, const std::string &proj_name,
+void Character::report_multi_projectile_hit( const int count, const std::string &proj_name,
         const std::string &dam_desc ) const
 {
+    if( mind_.player_session == nullptr ) {
+        return;
+    }
     const std::string impact_count = multi_projectile_count_description( count );
     //~ Phrase describing getting hit by multiple projectiles, i.e. "You are hit by many bomb fragments, dealing 50 damage."
     ccb::sim::messages::push( world(),  _( "You are hit by %s %s, %s." ), impact_count, proj_name,
@@ -368,7 +372,7 @@ float monster::threat_difficulty_rating() const
     return type->get_total_difficulty();
 }
 
-void avatar_action::autoattack( avatar &you, map &m )
+void avatar_action::autoattack( Character &you, map &m )
 {
     if( you.has_flag( json_flag_CANNOT_ATTACK ) ) {
         ccb::sim::messages::push( you.world(),  m_info, _( "You are incapable of attacking!" ) );
@@ -427,7 +431,7 @@ void avatar_action::autoattack( avatar &you, map &m )
     }
 }
 
-bool avatar_action::mounted_charge_available( const avatar &you )
+bool avatar_action::mounted_charge_available( const Character &you )
 {
     const item_location weapon = you.get_wielded_item();
     if( !weapon || !ccb::domains::items::has_technique( *(weapon),  tec_mounted_charge ) ||
@@ -439,7 +443,7 @@ bool avatar_action::mounted_charge_available( const avatar &you )
     return tec_mounted_charge->activation_allowed( you, "start" );
 }
 
-void avatar_action::mounted_charge( avatar &you )
+void avatar_action::mounted_charge( Character &you )
 {
     if( !mounted_charge_available( you ) ) {
         ccb::sim::messages::push( you.world(),  m_info,
@@ -465,7 +469,7 @@ void avatar_action::mounted_charge( avatar &you )
 }
 
 // TODO: Move data/functions related to targeting out of game class
-bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weapon )
+bool avatar_action::can_fire_weapon( Character &you, const map &m, const item &weapon )
 {
     if( !weapon.is_gun() ) {
         debugmsg( "Expected item to be a gun" );
@@ -507,7 +511,7 @@ bool avatar_action::can_fire_weapon( avatar &you, const map &m, const item &weap
     return false;
 }
 
-void avatar_action::fire_wielded_weapon( avatar &you, bool sweeping )
+void avatar_action::fire_wielded_weapon( Character &you, bool sweeping )
 {
     const item_location weapon = you.get_wielded_item();
 
@@ -550,14 +554,14 @@ void avatar_action::fire_ranged_bionic( Character &you, const item &fake_gun, un
     you.assign_activity( aim_activity_actor::use_bionic( fake_gun, uid ) );
 }
 
-bool avatar_action::fire_turret_manual( avatar &you, map &m, turret_data &turret, bool sweeping )
+bool avatar_action::fire_turret_manual( Character &you, map &m, turret_data &turret, bool sweeping )
 {
     const optional_vpart_position at = m.veh_at( you.pos_abs() );
     return turret && at && use_vehicle_turrets( you, m, at->vehicle(), you.pos_abs(), "fire_direct",
             true, sweeping );
 }
 
-void avatar_action::mend( avatar &you, item_location loc )
+void avatar_action::mend( Character &you, item_location loc )
 {
 
     if( you.fine_detail_vision_mod() > 4 ) {
@@ -589,7 +593,7 @@ bool avatar_action::eat_here( Character &you )
            start_ground_food( you, here );
 }
 
-void avatar_action::eat( avatar &you, item_location &loc )
+void avatar_action::eat( Character &you, item_location &loc )
 {
     map &here = you.active_map();
 
@@ -607,7 +611,7 @@ void avatar_action::eat( avatar &you, item_location &loc )
     start_item_consumption( you, loc, true );
 }
 
-void avatar_action::eat_or_use( avatar &you, item_location loc )
+void avatar_action::eat_or_use( Character &you, item_location loc )
 {
     if( loc && ccb::domains::items::is_medical_tool( *(loc) ) ) {
         avatar_action::use_item( you, loc, "heal" );
@@ -619,7 +623,7 @@ void avatar_action::eat_or_use( avatar &you, item_location loc )
 namespace
 {
 
-void plthrow_client_mode( avatar &you, map &here, item_location &loc, bool in_mech,
+void plthrow_client_mode( Character &you, map &here, item_location &loc, bool in_mech,
                           const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
     if( !cata_mp::can_prepare_throw( you, loc ) ) {
@@ -670,7 +674,7 @@ void plthrow_client_mode( avatar &you, map &here, item_location &loc, bool in_me
     cata_mp::client_request_throw( *rt, intent );
 }
 
-void finish_plthrow_consume_and_throw( avatar &you, item_location &loc, item_location &weapon,
+void finish_plthrow_consume_and_throw( Character &you, item_location &loc, item_location &weapon,
                                        item *orig, item &thrown, bool in_mech, bool keep_wielded,
                                        const tripoint_bub_ms &dest,
                                        const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
@@ -696,7 +700,7 @@ void finish_plthrow_consume_and_throw( avatar &you, item_location &loc, item_loc
 
 } // namespace
 
-void avatar_action::plthrow( avatar &you, item_location loc,
+void avatar_action::plthrow( Character &you, item_location loc,
                              const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
     map &here = you.active_map();
@@ -810,7 +814,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
                                       trajectory.back(), blind_throw_from_pos );
 }
 
-void avatar_action::plthrow_wielded( avatar &you,
+void avatar_action::plthrow_wielded( Character &you,
                                      const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
     item_location weapon = you.get_wielded_item();

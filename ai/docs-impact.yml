@@ -105,7 +105,8 @@ entries:
       - src/mod_manager.h
       - src/legacy_frontends/menus/mod_manager_ui.cpp
       - src/game_io.cpp
-      - src/game.cpp
+      - src/domains/game/sim_world_bootstrap.cpp
+      - src/legacy_frontends/legacy_game_app.cpp
       - src/do_turn.cpp
     documentation_ids:
       - cpp.lua-bridge

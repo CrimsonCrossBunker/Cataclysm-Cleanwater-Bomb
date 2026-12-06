@@ -8,7 +8,6 @@
 
 #include "climbing.h"
 
-class avatar;
 class Character;
 class item_location;
 class map;
@@ -20,6 +19,7 @@ struct walk_move_choices;
 
 namespace ccb::sim
 {
+struct SimWorld;
 class WorldRuntime;
 } // namespace ccb::sim
 
@@ -33,8 +33,11 @@ struct climb_down_option_entry {
     std::string text;
 };
 
+ccb::sim::SimWorld &sim_world_ref( ccb::sim::WorldRuntime &wr );
+const ccb::sim::SimWorld &sim_world_ref( const ccb::sim::WorldRuntime &wr );
+
 bool cancel_auto_move( Character &you, const std::string &text );
-hint_rating rate_action_insert( const avatar &you, const item_location &loc );
+hint_rating rate_action_insert( const Character &you, const item_location &loc );
 
 bool is_vehicle_ladder_aid( const climbing_aid &aid );
 int effective_vehicle_ladder_climb_height( const climbing_aid &aid,
@@ -77,12 +80,6 @@ bool has_no_seen_monsters( ccb::sim::WorldRuntime &wr );
 bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc );
 autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
         const tripoint_bub_ms &dest_loc, const tripoint_abs_ms &old_abs_pos );
-
-// Implemented in src/game.cpp (touches cata_tiles / ImGui).
-void mark_tileset_draw_cache_dirty();
-float calc_imgui_text_width( const char *text );
-float calc_imgui_menu_padding_width();
-float calc_imgui_viewport_width();
 
 } // namespace ccb::internal::game_split
 

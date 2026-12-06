@@ -290,7 +290,7 @@ void talk_function::select_vehicle_part_service( npc &p )
         return;
     }
     map &here = wr->current_map();
-    avatar &player_character = wr->u();
+    Character &player_character = wr->u();
     p.set_value( vehicle_part_service_status, "cancelled" );
     vehicle *veh = marked_vehicle_part_repair_target( here );
     if( veh == nullptr ) {

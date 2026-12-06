@@ -20,8 +20,8 @@
 #include "translations.h"
 #include "view_action.h"
 
-class avatar;
 class Character;
+using avatar = Character;
 class Creature;
 class map;
 struct iteminfo;

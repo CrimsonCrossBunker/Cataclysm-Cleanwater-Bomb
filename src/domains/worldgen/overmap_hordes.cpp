@@ -245,7 +245,7 @@ void overmap::move_nemesis()
             it = zg.erase( it );
             continue;
         }
-        const avatar *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
+        const Character *const u = world() != nullptr ? world()->primary_avatar() : nullptr;
         if( mg.nemesis_mission_id < 0 &&
             ( u == nullptr || !u->has_trait( trait_id( "HAS_NEMESIS" ) ) ) ) {
             ++it;

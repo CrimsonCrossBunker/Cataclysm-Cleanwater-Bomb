@@ -10,15 +10,16 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "catacharset.h"
+#include "character.h"
 #include "color.h"
 #include "condition.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "dialogue_helpers.h"
+#include "domains/character/player_session_state.h"
 #include "effect.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
@@ -402,11 +403,11 @@ widget::reading widget::make_reading( const std::string &name,
             }
             return [direction, danger = name == "safe_mode_trigger"]( const const_dialogue & d ) {
                 const ccb::sim::WorldRuntime *const rt = widget_runtime( &d );
-                const avatar *const u = rt != nullptr ? rt->primary_avatar() : nullptr;
-                if( u == nullptr ) {
+                const Character *const u = rt != nullptr ? rt->primary_avatar() : nullptr;
+                if( u == nullptr || !ccb::domains::character::has_player_session( *u ) ) {
                     return false;
                 }
-                const auto &visible = u->get_mon_visible();
+                const auto &visible = ccb::domains::character::get_mon_visible( *u );
                 return danger ? visible.dangerous[direction] : !visible.unique_mons[direction].empty();
             };
         }
@@ -439,15 +440,15 @@ widget::reading widget::make_reading( const std::string &name,
 
 void widget::set_platform_custom_handler( const std::string &owner, const std::string &handler )
 {
-    const auto read = [owner, name = id.str(), handler]( const avatar & subject ) {
+    const auto read = [owner, name = id.str(), handler]( const Character & subject ) {
         return ccb::sim::scripting::domain_script_port( subject.world() ).invoke_widget_custom_handler(
                    owner, name, handler, subject );
     };
-    platform_custom_value = [read]( const avatar & subject ) {
+    platform_custom_value = [read]( const Character & subject ) {
         const auto result = read( subject );
         return result ? result->value : 0;
     };
-    platform_custom_range = [read]( const avatar & subject, widget & target ) {
+    platform_custom_range = [read]( const Character & subject, widget & target ) {
         if( const auto result = read( subject ) ) {
             target._var_min = result->minimum;
             target._var_norm = { result->normal_minimum, result->normal_maximum };

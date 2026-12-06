@@ -18,6 +18,7 @@ class Character;
 class Creature;
 class JsonObject;
 class JsonOut;
+class cata_path;
 class item;
 class item_location;
 class kill_statistics;
@@ -182,6 +183,16 @@ class ISessionDomainOps
             WorldRuntime &rt, Character &who, map &here,
             const walk_move_choices &choices, int dx, int dy, int dz,
             WorldMutationLog *out_log ) const = 0;
+
+        // Player session identity, dialogue radio state & guest map memory
+        virtual std::string get_player_id_str( const Character &who ) const = 0;
+        virtual bool &dialogue_by_radio( Character &who ) const = 0;
+        virtual std::string &dialogue_remote_name( Character &who ) const = 0;
+        virtual void use_guest_map_memory(
+            Character &who, const cata_path &directory ) const = 0;
+        virtual bool has_guest_map_memory( const Character &who ) const = 0;
+        virtual bool save_map_memory( Character &who ) const = 0;
+        virtual void use_local_map_memory( Character &who ) const = 0;
 };
 
 } // namespace ccb::sim::session

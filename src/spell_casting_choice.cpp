@@ -1,6 +1,5 @@
 #include "spell_casting_choice.h"
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
@@ -14,7 +13,6 @@
 #include "map.h"
 #include "rng.h"
 #include "domains/character/char_crafting_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

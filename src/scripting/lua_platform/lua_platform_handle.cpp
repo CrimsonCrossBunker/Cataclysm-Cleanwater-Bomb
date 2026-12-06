@@ -10,7 +10,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "avatar.h"
 #include "basecamp.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -519,7 +518,7 @@ npc *resolve_exact_npc(
     return value;
 }
 
-avatar *resolve_exact_avatar(
+Character *resolve_exact_avatar(
     const game_handle &handle,
     const game_handle_runtime &current_runtime,
     const std::size_t current_world_generation,
@@ -539,8 +538,8 @@ avatar *resolve_exact_avatar(
         return nullptr;
     }
     Character *character = resolved.value->as_character();
-    avatar *value = ( character != nullptr && character->script_actor_kind() == "avatar" ) ?
-                    static_cast<avatar *>( character ) : nullptr;
+    Character *value = ( character != nullptr && character->script_actor_kind() == "avatar" ) ?
+                       character : nullptr;
     if( value == nullptr ) {
         error = game_handle_error{
             "wrong_subtype",
@@ -718,7 +717,7 @@ void install_game_handle_api(
         if( world == nullptr ) {
             throw std::runtime_error( "services.handles.avatar requires an active game" );
         }
-        avatar &player = world->u();
+        Character &player = world->u();
         const tripoint_abs_ms position = player.pos_abs();
         return game_handle::from_creature(
         player, {

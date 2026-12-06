@@ -8,9 +8,9 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
+#include "domains/character/player_session_state.h"
 #include "game_constants.h"
 #include "map.h"
 #include "mapgen_functions.h"
@@ -267,7 +267,7 @@ void talk_function::basecamp_mission( npc &p )
     }
     const ccb::sim::WorldRuntime *const rt = bcp->world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-    bcp->set_by_radio( rt->u().dialogue_by_radio );
+    bcp->set_by_radio( ccb::domains::character::dialogue_by_radio( rt->u() ) );
     map &here = bcp->get_camp_map();
     bcp->form_storage_zones( here, p.pos_abs() );
     bcp->get_available_missions( mission_key, here );

@@ -32,6 +32,7 @@
 #include "requirements.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "savegame.h"
 #include "text_snippets.h"
 #include "type_id.h"
 #include "units.h"

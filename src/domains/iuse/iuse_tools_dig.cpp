@@ -33,7 +33,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -150,7 +149,6 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 namespace
 {
@@ -307,7 +305,7 @@ static void start_construction_from_groups( Character &who,
                                             const std::vector<construction_group_str_id> &groups )
 {
     map &here = target_map( &who );
-    avatar &player_character = here.world()->u();
+    Character &player_character = here.world()->u();
     const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
     auto valid_pair = ccb::internal::crafting_split::valid_constructions_near_player(
                           groups, total_inv, player_character );
@@ -635,7 +633,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
             p->mind().activity.execution() == activity_execution::authoritative ) {
             return std::nullopt;
         }
-        target = lockpick_activity_actor::select_location( static_cast<avatar &>( *p ) );
+        target = lockpick_activity_actor::select_location( *p );
     }
     if( !target || !valid_adjacent_tool_target( adjacent_tool_action::lockpick, *p, here,
             *it, here.get_abs( *target ) ) ) {

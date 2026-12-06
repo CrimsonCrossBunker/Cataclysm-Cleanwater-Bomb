@@ -69,13 +69,13 @@ void require_npc_domain_id(
 
 // These operations have two live participants.  Resolve both from the
 // handles captured by the caller before touching either native object; in
-// particular, never recover the avatar through get_avatar() or a player
+// particular, never recover the avatar through a world or player
 // singleton after the NPC handle has been accepted.
 bool resolve_exact_npc_with_avatar_owner(
     const game_handle &npc_handle, const game_handle &avatar_handle,
     const game_handle_runtime &runtime_generation,
     const std::size_t world_generation, npc *&npc_value,
-    avatar *&avatar_value, std::optional<game_handle_error> &error )
+    Character *&avatar_value, std::optional<game_handle_error> &error )
 {
     npc_value = resolve_exact_npc(
                     npc_handle, runtime_generation, world_generation, error );

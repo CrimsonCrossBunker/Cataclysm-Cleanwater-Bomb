@@ -24,7 +24,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"

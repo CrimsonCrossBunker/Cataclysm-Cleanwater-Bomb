@@ -49,6 +49,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "widget.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
 
 //TODO: Use these variables again later to enhance the limb health widget.
 //static const efftype_id effect_got_checked( "got_checked" );
@@ -181,7 +182,7 @@ void overmap_ui::draw_overmap_chunk( const catacurses::window &w_minimap, const 
 {
     // Map is centered on curs - typically player's global_omt_location
     const point_abs_omt curs = global_omt.xy();
-    const tripoint_abs_omt targ = you.get_active_mission_target();
+    const tripoint_abs_omt targ = ccb::domains::character::get_active_mission_target( you );
     const int start_y = start_input.y;
     const int start_x = start_input.x;
     const point mid( width / 2, height / 2 );
@@ -237,7 +238,7 @@ void overmap_ui::draw_overmap_chunk_imgui( const avatar &you, const tripoint_abs
     const ImVec2 mid { static_cast<float>( width / 2.0 ), static_cast<float>( height / 2.0 ) };
     ImVec2 char_size = ImGui::CalcTextSize( "X" );
     // Map is centered on curs - typically player's global_omt_location
-    const tripoint_abs_omt targ = you.get_active_mission_target();
+    const tripoint_abs_omt targ = ccb::domains::character::get_active_mission_target( you );
     bool drew_mission = targ.is_invalid();
     const int sight_points = ccb::domains::character::overmap_sight_range( you,  g->light_level( you.posz() ) );
 

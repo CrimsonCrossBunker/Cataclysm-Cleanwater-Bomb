@@ -12,7 +12,6 @@
 #include <utility>
 
 #include "action.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -34,7 +33,7 @@
 #include "enums.h"
 #include "event_bus.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "sim/world/world_runtime.h"
@@ -120,17 +119,21 @@ static int veh_lumi( vehicle &veh )
     return LIGHT_RANGE( ( veh_luminance * 3 ) );
 }
 
-void game::calc_driving_offset( vehicle *veh )
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
+
+void calc_driving_offset( ccb::sim::WorldRuntime &wr, vehicle *veh )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
 
     if( veh == nullptr ||
-        !options_manager::get_option<bool>( runtime().options(),  "DRIVING_VIEW_OFFSET" ) ) {
-        set_driving_view_offset( point_rel_ms::zero );
+        !options_manager::get_option<bool>( wr.options(),  "DRIVING_VIEW_OFFSET" ) ) {
+        set_driving_view_offset( wr, point_rel_ms::zero );
         return;
     }
-    const int g_light_level = static_cast<int>( light_level( sim_world().u.posz() ) );
-    const int light_sight_range = sim_world().u.sight_range( g_light_level );
+    const int g_light_level = static_cast<int>( light_level( wr, sw.u.posz() ) );
+    const int light_sight_range = sw.u.sight_range( g_light_level );
     int sight = std::max( veh_lumi( *veh ), light_sight_range );
 
     // The maximal offset will leave at least this many tiles
@@ -142,14 +145,14 @@ void game::calc_driving_offset( vehicle *veh )
                              ( terrain_dims.y + 1 ) / 2 - border_range - 1 );
 
     // velocity at or below this results in no offset at all
-    static const float min_offset_vel = 1 * vehicles::vmiph_per_tile;
+    static const float min_offset_vel = 1 * ::vehicles::vmiph_per_tile;
     // velocity at or above this results in maximal offset
     const float max_offset_vel = std::min( max_offset.y(), max_offset.x() ) *
-                                 vehicles::vmiph_per_tile;
+                                 ::vehicles::vmiph_per_tile;
     float velocity = veh->velocity;
     rl_vec2d offset = ccb::domains::vehicles::kinematics::move_vec( *(veh) );
-    if( !veh->skidding && veh->player_in_control( here,  sim_world().u ) &&
-        std::abs( veh->cruise_velocity - veh->velocity ) < 7 * vehicles::vmiph_per_tile ) {
+    if( !veh->skidding && veh->player_in_control( here,  sw.u ) &&
+        std::abs( veh->cruise_velocity - veh->velocity ) < 7 * ::vehicles::vmiph_per_tile ) {
         // Use cruise_velocity, but only if
         // it is not too different from the actual velocity.
         // The actual velocity changes too often (see above slowdown).
@@ -204,73 +207,76 @@ void game::calc_driving_offset( vehicle *veh )
 
     // Turn the offset into a vector that increments the offset toward the desired position
     // instead of setting it there instantly, should smooth out jerkiness.
-    const point_rel_ms offset_difference( -driving_view_offset + point( offset.x, offset.y ) );
+    const point_rel_ms offset_difference( -sw.driving_view_offset + point( offset.x, offset.y ) );
 
     const point_rel_ms offset_sign( ( offset_difference.x() < 0 ) ? -1 : 1,
                                     ( offset_difference.y() < 0 ) ? -1 : 1 );
     // Shift the current offset in the direction of the calculated offset by one tile
     // per draw event, but snap to calculated offset if we're close enough to avoid jitter.
     offset.x = ( std::abs( offset_difference.x() ) > 1 ) ?
-               ( driving_view_offset.x() + offset_sign.x() ) : offset.x;
+               ( sw.driving_view_offset.x() + offset_sign.x() ) : offset.x;
     offset.y = ( std::abs( offset_difference.y() ) > 1 ) ?
-               ( driving_view_offset.y() + offset_sign.y() ) : offset.y;
+               ( sw.driving_view_offset.y() + offset_sign.y() ) : offset.y;
 
-    set_driving_view_offset( { offset.x, offset.y } );
+    set_driving_view_offset( wr, { offset.x, offset.y } );
 }
 
-void game::set_driving_view_offset( const point_rel_ms &p )
+void set_driving_view_offset( ccb::sim::WorldRuntime &wr, const point_rel_ms &p )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     // remove the previous driving offset,
     // store the new offset and apply the new offset.
-    sim_world().u.mind().view_offset.raw() -=
-                     driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
-    driving_view_offset = p;
-    sim_world().u.mind().view_offset.raw() +=
-                     driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
+    sw.u.mind().view_offset.raw() -=
+        sw.driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
+    sw.driving_view_offset = p;
+    sw.u.mind().view_offset.raw() +=
+        sw.driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
 }
-void game::init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr,
-                                        const nc_color &nccol )
+void init_draw_async_anim_curses( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p,
+                                  const std::string &ncstr, const nc_color &nccol )
 {
     std::pair <std::string, nc_color> anim( ncstr, nccol );
-    async_anim_layer_curses[p] = anim;
+    ccb::internal::game_split::sim_world_ref( wr ).async_anim_layer_curses[p] = anim;
 }
 
-bool game::void_async_anim_curses()
+bool void_async_anim_curses( ccb::sim::WorldRuntime &wr )
 {
-    if( async_anim_layer_curses.empty() ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( sw.async_anim_layer_curses.empty() ) {
         return false;
     }
-    async_anim_layer_curses.clear();
+    sw.async_anim_layer_curses.clear();
     return true;
 }
 
-void game::init_draw_blink_curses( const tripoint_bub_ms &p, const std::string &ncstr,
-                                   const nc_color &nccol )
+void init_draw_blink_curses( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p,
+                             const std::string &ncstr, const nc_color &nccol )
 {
     std::pair <std::string, nc_color> anim( ncstr, nccol );
-    blink_layer_curses[p] = anim;
+    ccb::internal::game_split::sim_world_ref( wr ).blink_layer_curses[p] = anim;
 }
 
-void game::void_blink_curses()
+void void_blink_curses( ccb::sim::WorldRuntime &wr )
 {
-    blink_layer_curses.clear();
+    ccb::internal::game_split::sim_world_ref( wr ).blink_layer_curses.clear();
 }
 
-bool game::has_blink_curses()
+bool has_blink_curses( const ccb::sim::WorldRuntime &wr )
 {
-    return !blink_layer_curses.empty();
+    return !ccb::internal::game_split::sim_world_ref( wr ).blink_layer_curses.empty();
 }
 
-void game::vehicle_turning_assist()
+void vehicle_turning_assist( ccb::sim::WorldRuntime &wr )
 {
-    map &here = runtime().current_map();
-    vehicle *veh = controlled_vehicle( sim_world().u, here );
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    vehicle *veh = controlled_vehicle( sw.u, here );
     if( !veh ) {
         ccb::sim::messages::push( here.world(),  m_info,
                                   _( "You must be driving to choose a turning control point." ) );
         return;
     }
-    if( runtime().mp_hooks() != nullptr && runtime().mp_hooks()->is_client_mode( runtime() ) ) {
+    if( wr.mp_hooks() != nullptr && wr.mp_hooks()->is_client_mode( wr ) ) {
         ccb::sim::messages::push( here.world(),  m_info,
                                   _( "Turning control points are not yet supported on multiplayer clients." ) );
         return;
@@ -282,7 +288,7 @@ void game::vehicle_turning_assist()
     }
     if( veh->velocity <= 0 || veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ||
         veh->can_use_rails( here ) || !ccb::domains::vehicles::kinematics::valid_wheel_config( *(veh),  here ) ||
-        ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  sim_world().u ) ||
+        ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  sw.u ) ||
         veh->is_autodriving || veh->autopilot_on ) {
         ccb::sim::messages::push( here.world(),  m_info,
                  _( "Turning assistance requires a forward-moving land vehicle under your control." ) );
@@ -296,12 +302,12 @@ void game::vehicle_turning_assist()
     const std::optional<tripoint_bub_ms> target =
         target_wc ? std::make_optional( tripoint_bub_ms( target_wc->x, target_wc->y, target_wc->z ) )
         : std::nullopt;
-    if( !target || !lifetime || controlled_vehicle( sim_world().u, here ) != veh ) {
+    if( !target || !lifetime || controlled_vehicle( sw.u, here ) != veh ) {
         return;
     }
     const tripoint_bub_ms origin = veh->pos_bub( here );
     if( target->z() != origin.z() || !here.inbounds( *target ) ||
-        !sim_world().u.sees( here, *target ) ) {
+        !sw.u.sees( here, *target ) ) {
         ccb::sim::messages::push( here.world(),  m_info,
                                   _( "Choose a visible point on the same level as your vehicle." ) );
         return;
@@ -316,29 +322,31 @@ void game::vehicle_turning_assist()
                  _( "That point requires too sharp a turn.  Choose a point farther ahead and to one side." ) );
         return;
     }
-    ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, sim_world().u, 0, 0, 0, arc );
+    ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, sw.u, 0, 0, 0, arc );
     if( lifetime && veh->turning_arc ) {
-        vehicle_guidance = true;
+        sw.vehicle_guidance = true;
         ccb::sim::messages::push( here.world(),  m_info,
                  _( "Turning assistance engaged.  Steer manually, brake, or choose this action again to cancel." ) );
     }
 }
 
-std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next ) const
+std::optional<tripoint_rel_ms> get_veh_dir_indicator_location( const ccb::sim::WorldRuntime &wr,
+        bool next )
 {
-    map &here = runtime().current_map();
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
 
-    if( !options_manager::get_option<bool>( runtime().options(),  "VEHICLE_DIR_INDICATOR" ) ) {
+    if( !options_manager::get_option<bool>( wr.options(),  "VEHICLE_DIR_INDICATOR" ) ) {
         return std::nullopt;
     }
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
-    if( hooks != nullptr && hooks->is_client_mode( runtime() ) &&
-        hooks->client_ctrl_veh( runtime() ) ) {
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    if( hooks != nullptr && hooks->is_client_mode( wr ) &&
+        hooks->client_ctrl_veh( wr ) ) {
         vehicle *veh = nullptr;
-        if( const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() ) ) {
+        if( const optional_vpart_position vp = here.veh_at( sw.u.pos_bub() ) ) {
             veh = &vp->vehicle();
         } else {
-            const ccb::protocol::world_coord vwc = hooks->client_ctrl_veh_abs( runtime() );
+            const ccb::protocol::world_coord vwc = hooks->client_ctrl_veh_abs( wr );
             const tripoint_abs_ms vabs( vwc.x, vwc.y, vwc.z );
             if( here.inbounds( vabs ) ) {
                 if( const optional_vpart_position cvp = here.veh_at( here.get_bub( vabs ) ) ) {
@@ -352,22 +360,24 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
         rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
         float r = 10.0f;
         return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
-                                sim_world().u.posz() );
+                                sw.u.posz() );
     }
-    const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() );
+    const optional_vpart_position vp = here.veh_at( sw.u.pos_bub() );
     if( !vp ) {
         return std::nullopt;
     }
     vehicle *const veh = &vp->vehicle();
     rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
     float r = 10.0f;
-    return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), sim_world().u.posz() );
+    return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), sw.u.posz() );
 }
 
-void game::toggle_debug_hour_timer()
+void toggle_debug_hour_timer( ccb::sim::WorldRuntime &wr )
 {
-    debug_hour_timer.toggle( &runtime() );
+    ccb::internal::game_split::sim_world_ref( wr ).debug_hour_timer.toggle( &wr );
 }
+
+} // namespace ccb::domains::game
 
 void game_debug_hour_timer::toggle( const ccb::sim::WorldRuntime *const rt )
 {

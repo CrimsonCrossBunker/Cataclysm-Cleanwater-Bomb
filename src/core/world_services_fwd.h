@@ -3,13 +3,11 @@
 #define CATA_SRC_CORE_WORLD_SERVICES_FWD_H
 
 class achievements_tracker;
-class avatar;
 class Character;
 class creature_tracker;
 class current_map;
 class event_bus;
 class faction_manager;
-class game;
 class global_variables;
 class Item_factory;
 class item_wakeup_manager;
@@ -56,7 +54,7 @@ class WorldRuntime;
 /**
  * Non-owning binding to an owning WorldRuntime instance.
  * Preserves an existing binding when assigned from a fresh unbound temporary
- * (e.g. `get_map() = map();` or `get_avatar() = avatar();`), while explicit
+ * (e.g. `get_map() = map();`), while explicit
  * `bind(w)` always replaces the stored pointer.
  */
 class WorldBinding

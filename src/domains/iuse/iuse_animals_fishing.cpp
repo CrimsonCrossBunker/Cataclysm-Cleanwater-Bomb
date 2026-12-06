@@ -33,7 +33,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -144,7 +143,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 #include "player_control.h"
 
 namespace
@@ -410,7 +408,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
             return 0;
         }
 
-        avatar &player = world->u();
+        Character &player = world->u();
 
         int success = -50;
         const float surv = player.get_skill_level( skill_survival );

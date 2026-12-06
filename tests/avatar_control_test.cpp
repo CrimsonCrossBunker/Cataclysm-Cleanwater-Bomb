@@ -29,6 +29,7 @@
 #include "player_control.h"
 #include "rng.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 namespace
 {
@@ -54,8 +55,8 @@ class control_fixture
             clear_map();
             ccb::domains::character::setID( local,  g->assign_npc_id(), true );
             local.identity().name = "Local controller";
-            local.set_save_id( "local-control-slot" );
-            local.ensure_player_id();
+            ccb::domains::character::set_save_id( local, "local-control-slot" );
+            ccb::domains::character::ensure_player_id( local );
             g->bind_local_player_control();
             local.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
         }
@@ -98,7 +99,7 @@ TEST_CASE( "local_takeover_cannot_steal_a_multiplayer_actor", "[avatar][control]
     const auto before_remote = saved_character( remote );
     const auto before_rng = rng_get_engine();
     const std::string diagnostic = capture_debugmsg_during( [&]() {
-        fixture.local.control_npc( remote, debug );
+        ccb::domains::character::control_npc( fixture.local, remote, debug );
     } );
     CHECK( diagnostic.find( "multiplayer" ) != std::string::npos );
     CHECK( saved_character( fixture.local ) == before_local );
@@ -112,26 +113,26 @@ TEST_CASE( "local_takeover_keeps_the_save_slot_and_exchanges_character_roles", "
     control_fixture fixture;
     npc &follower = fixture.follower();
     const auto original = fixture.local.getID();
-    const auto player = fixture.local.get_player_id();
+    const auto player = ccb::domains::character::get_player_id( fixture.local );
     const auto target = follower.getID();
     const auto target_position = follower.pos_abs();
     const auto old_control = g->player_controls().find( player );
     REQUIRE( old_control.resolve( g->player_controls() ) == &fixture.local );
     REQUIRE( original != target );
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( fixture.local.getID() == target );
     CHECK( follower.getID() == original );
     CHECK( fixture.local.pos_abs() == target_position );
-    CHECK( fixture.local.get_save_id() == "local-control-slot" );
-    CHECK( fixture.local.get_player_id() == player );
+    CHECK( ccb::domains::character::get_save_id( fixture.local ) == "local-control-slot" );
+    CHECK( ccb::domains::character::get_player_id( fixture.local ) == player );
     CHECK_FALSE( old_control.resolve( g->player_controls() ) );
     CHECK( g->player_controls().find( player ).resolve( g->player_controls() ) == &fixture.local );
     // Returning control must preserve the same local save ownership.
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( fixture.local.getID() == original );
     CHECK( follower.getID() == target );
-    CHECK( fixture.local.get_save_id() == "local-control-slot" );
-    CHECK( fixture.local.get_player_id() == player );
+    CHECK( ccb::domains::character::get_save_id( fixture.local ) == "local-control-slot" );
+    CHECK( ccb::domains::character::get_player_id( fixture.local ) == player );
     CHECK( g->player_controls().find( player ).resolve( g->player_controls() ) == &fixture.local );
 }
 
@@ -141,7 +142,8 @@ TEST_CASE( "local_takeover_cannot_steal_another_local_control_role", "[avatar][c
     npc &other = fixture.follower();
     const player_id second_player( std::string( 32, '8' ) );
     auto second_control = g->player_controls().claim( second_player, other );
-    const auto first_reference = g->player_controls().find( fixture.local.get_player_id() );
+    const auto first_reference = g->player_controls().find(
+                                     ccb::domains::character::get_player_id( fixture.local ) );
     const auto second_reference = g->player_controls().find( second_player );
     REQUIRE( first_reference.resolve( g->player_controls() ) == &fixture.local );
     REQUIRE( second_reference.resolve( g->player_controls() ) == &other );
@@ -151,7 +153,7 @@ TEST_CASE( "local_takeover_cannot_steal_another_local_control_role", "[avatar][c
     const auto rng_before = rng_get_engine();
     const bool debug = GENERATE( false, true );
     const std::string error = capture_debugmsg_during( [&]() {
-        fixture.local.control_npc( other, debug );
+        ccb::domains::character::control_npc( fixture.local, other, debug );
     } );
     CHECK( error.find( "controlled actor" ) != std::string::npos );
     CHECK( saved_character( fixture.local ) == local_before );
@@ -161,9 +163,9 @@ TEST_CASE( "local_takeover_cannot_steal_another_local_control_role", "[avatar][c
     CHECK( second_reference.resolve( g->player_controls() ) == &other );
     second_control.reset();
     CHECK_FALSE( second_reference.resolve( g->player_controls() ) );
-    fixture.local.control_npc( other );
+    ccb::domains::character::control_npc( fixture.local, other );
     CHECK_FALSE( first_reference.resolve( g->player_controls() ) );
-    CHECK( g->player_controls().find( fixture.local.get_player_id() ).resolve(
+    CHECK( g->player_controls().find( ccb::domains::character::get_player_id( fixture.local ) ).resolve(
                g->player_controls() ) == &fixture.local );
 }
 
@@ -171,7 +173,7 @@ TEST_CASE( "world_reset_revokes_local_control_even_if_the_avatar_survives",
            "[avatar][control][lifetime]" )
 {
     control_fixture fixture;
-    const auto player = fixture.local.get_player_id();
+    const auto player = ccb::domains::character::get_player_id( fixture.local );
     const auto id = fixture.local.getID();
     const auto previous = g->player_controls().find( player );
     REQUIRE( previous.resolve( g->player_controls() ) == &fixture.local );
@@ -432,7 +434,7 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
         get_missions().on_creature_death( fixture.local );
         REQUIRE_FALSE( owned->is_assigned() );
     }
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( fixture.local.get_active_mission() == owned );
     CHECK( fixture.local.get_active_missions() == std::vector<mission *> { owned } );
     CHECK( owned->get_assigned_player_id() == target );
@@ -442,7 +444,7 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     CHECK_FALSE( unassigned->is_assigned() );
     CHECK( other->get_assigned_player_id() == other_player );
     CHECK( giver.chatbin.missions_assigned == std::vector<mission *> { owned, unassigned, other } );
-    fixture.local.control_npc( follower );
+    ccb::domains::character::control_npc( fixture.local, follower );
     CHECK( owned->get_assigned_player_id() == original );
     CHECK( ccb::domains::character::get_kill_statistics( fixture.local ).kill_count( killed ) == 8 );
     CHECK( ccb::domains::character::get_kill_statistics( follower ).monster_kill_count() == 0 );

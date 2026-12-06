@@ -13,7 +13,6 @@
 #include "domains/game/game_internal.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "gates.h"
 #include "map.h"
 #include "messages.h"

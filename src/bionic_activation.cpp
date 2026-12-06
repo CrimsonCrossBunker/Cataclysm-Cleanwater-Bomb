@@ -19,7 +19,6 @@
 #include "character_action_guard.h"
 #include "field_type.h"
 #include "flag.h"
-#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "string_formatter.h"

@@ -6,7 +6,7 @@
 #include <bitset>
 #include <string>
 
-#include "avatar.h"
+#include "domains/character/player_session_state.h"
 #include "enums.h"
 #include "game_constants.h"
 #include "map.h"
@@ -16,7 +16,7 @@
 #include "cata_utility.h"
 #include "trap.h"
 
-bool capture_terrain_layer( map &here, const avatar &observer,
+bool capture_terrain_layer( map &here, const Character &observer,
                             const tile_layer_capture_input &input, const std::map<tripoint_bub_ms, ter_id> &overrides,
                             tile_layer_view &output )
 {
@@ -92,7 +92,7 @@ bool capture_terrain_layer( map &here, const avatar &observer,
         }
     } else if( invisible[0] ) {
         // try drawing memory if invisible and not overridden
-        const memorized_tile &mt = observer.get_memorized_tile( here.get_abs( p ) );
+        const memorized_tile &mt = ccb::domains::character::get_memorized_tile( observer, here.get_abs( p ) );
         if( !mt.get_ter_id().empty() ) {
             output.assign( mt.get_ter_id(), TILE_CATEGORY::TERRAIN,
                            std::string{}, p,
@@ -105,7 +105,7 @@ bool capture_terrain_layer( map &here, const avatar &observer,
 
 }
 
-bool capture_furniture_layer( map &here, const avatar &observer,
+bool capture_furniture_layer( map &here, const Character &observer,
                               const tile_layer_capture_input &input, const std::map<tripoint_bub_ms, furn_id> &overrides,
                               tile_layer_view &output )
 {
@@ -202,7 +202,7 @@ bool capture_furniture_layer( map &here, const avatar &observer,
         }
     } else if( invisible[0] ) {
         // try drawing memory if invisible and not overridden
-        const memorized_tile &mt = observer.get_memorized_tile( here.get_abs( p ) );
+        const memorized_tile &mt = ccb::domains::character::get_memorized_tile( observer, here.get_abs( p ) );
         if( string_starts_with( mt.get_dec_id(), "f_" ) ) {
             output.assign( mt.get_dec_id(), TILE_CATEGORY::FURNITURE,
                            std::string{}, p,
@@ -215,7 +215,7 @@ bool capture_furniture_layer( map &here, const avatar &observer,
 
 }
 
-bool capture_trap_layer( map &here, const avatar &observer,
+bool capture_trap_layer( map &here, const Character &observer,
                          const tile_layer_capture_input &input, const std::map<tripoint_bub_ms, trap_id> &overrides,
                          tile_layer_view &output )
 {
@@ -287,7 +287,7 @@ bool capture_trap_layer( map &here, const avatar &observer,
         }
     } else if( invisible[0] ) {
         // try drawing memory if invisible and not overridden
-        const memorized_tile &mt = observer.get_memorized_tile( here.get_abs( p ) );
+        const memorized_tile &mt = ccb::domains::character::get_memorized_tile( observer, here.get_abs( p ) );
         if( string_starts_with( mt.get_dec_id(), "tr_" ) ) {
             output.assign( mt.get_dec_id(), TILE_CATEGORY::TRAP,
                            std::string{}, p,
@@ -301,7 +301,7 @@ bool capture_trap_layer( map &here, const avatar &observer,
 }
 
 
-std::optional<tile_layer_view> capture_terrain_layer( map &here, const avatar &observer,
+std::optional<tile_layer_view> capture_terrain_layer( map &here, const Character &observer,
         const tile_layer_capture_input &input, const std::map<tripoint_bub_ms, ter_id> &overrides )
 {
     tile_layer_view output{ std::string{}, TILE_CATEGORY::NONE, std::string{}, input.position,
@@ -312,7 +312,7 @@ std::optional<tile_layer_view> capture_terrain_layer( map &here, const avatar &o
     return output;
 }
 
-std::optional<tile_layer_view> capture_furniture_layer( map &here, const avatar &observer,
+std::optional<tile_layer_view> capture_furniture_layer( map &here, const Character &observer,
         const tile_layer_capture_input &input, const std::map<tripoint_bub_ms, furn_id> &overrides )
 {
     tile_layer_view output{ std::string{}, TILE_CATEGORY::NONE, std::string{}, input.position,
@@ -323,7 +323,7 @@ std::optional<tile_layer_view> capture_furniture_layer( map &here, const avatar 
     return output;
 }
 
-std::optional<tile_layer_view> capture_trap_layer( map &here, const avatar &observer,
+std::optional<tile_layer_view> capture_trap_layer( map &here, const Character &observer,
         const tile_layer_capture_input &input, const std::map<tripoint_bub_ms, trap_id> &overrides )
 {
     tile_layer_view output{ std::string{}, TILE_CATEGORY::NONE, std::string{}, input.position,

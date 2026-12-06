@@ -2,7 +2,6 @@
 
 #include <set>
 
-#include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "flag.h"
@@ -104,7 +103,7 @@ void client_select_unload( const item_location &root, const item_location &new_c
     if( world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &u = world->u();
+    Character &u = world->u();
     world_session &session = *world->multiplayer_session();
     if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) || u.get_moves() <= 0 ) {
         return;

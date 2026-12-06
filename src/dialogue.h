@@ -289,9 +289,9 @@ struct const_dialogue {
         const_dialogue() = default;
         virtual ~const_dialogue() = default;
         const_dialogue( const const_dialogue & );
-        const_dialogue( const_dialogue && ) = default;
+        const_dialogue( const_dialogue &&d ) noexcept;
         const_dialogue &operator=( const const_dialogue & ) = delete;
-        const_dialogue &operator=( const_dialogue && ) = default;
+        const_dialogue &operator=( const_dialogue &&d ) noexcept;
         const_dialogue(
             std::unique_ptr<const_talker> alpha_in, std::unique_ptr<const_talker> beta_in,
             const std::unordered_map<std::string, std::function<bool( const_dialogue const & )>> &cond = {},
@@ -443,6 +443,10 @@ struct dialogue:
                 std::uint64_t revision, bool is_computer, bool is_not_conversation,
                 bool is_remote );
 
+        void set_session_retire_hook( std::function<void( dialogue & )> hook ) noexcept {
+            session_retire_hook_ = std::move( hook );
+        }
+
         // response conditional result cache
         std::vector<bool> response_condition_exists;
         std::vector<bool> response_condition_eval;
@@ -459,6 +463,8 @@ struct dialogue:
         bool debug_ignore_conditionals = false;
 
     private:
+        void notify_session_retire() noexcept;
+        std::function<void( dialogue & )> session_retire_hook_;
         std::uint64_t response_revision_ = 0;
         bool responses_pending_ = false;
         bool response_step_in_progress_ = false;

@@ -2,6 +2,7 @@
 #include "faction.h"
 #include "messages.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
+#include "sim/world/world_sim_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -87,7 +88,7 @@ sol::table join_npc_to_player(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     npc *entry = nullptr;
-    avatar *owner = nullptr;
+    Character *owner = nullptr;
     if( !resolve_exact_npc_with_avatar_owner(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {
@@ -111,7 +112,13 @@ sol::table join_npc_to_player(
         return make_game_error_result( state, *error );
     }
     const int transferred_cash = entry->identity().cash;
-    owner->follower_ids.insert( entry->getID() );
+    if( owner->world() != nullptr && owner->world()->sim_ops() != nullptr ) {
+        owner->world()->sim_ops()->insert_follower_id( *owner, entry->getID().get_value() );
+    } else if( runtime_generation.world_runtime() != nullptr &&
+               runtime_generation.world_runtime()->sim_ops() != nullptr ) {
+        runtime_generation.world_runtime()->sim_ops()->insert_follower_id(
+            *owner, entry->getID().get_value() );
+    }
     entry->set_attitude( NPCATT_FOLLOW );
     entry->set_fac( faction_your_followers );
     reset_npc_follow_destination( *entry );
@@ -147,7 +154,7 @@ sol::table leave_npc_player(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     npc *entry = nullptr;
-    avatar *owner = nullptr;
+    Character *owner = nullptr;
     if( !resolve_exact_npc_with_avatar_owner(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {
@@ -171,7 +178,10 @@ sol::table leave_npc_player(
         return make_game_error_result( state, *error );
     }
     ccb::sim::messages::push( owner->world(), _( "%s leaves." ), entry->get_name() );
-    owner->follower_ids.erase( entry->getID() );
+    if( world->sim_ops() != nullptr ) {
+        const_cast<ccb::sim::WorldRuntime *>( world )->sim_ops()->erase_follower_id(
+            *owner, entry->getID().get_value() );
+    }
     const faction_id solo_faction(
         "solo_" + entry->identity().name +
         std::to_string( entry->getID().get_value() ) );

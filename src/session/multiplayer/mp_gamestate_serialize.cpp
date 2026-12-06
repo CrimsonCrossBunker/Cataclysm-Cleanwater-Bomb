@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -185,7 +184,7 @@ std::string build_bodyparts_json( const Character &who, std::string *out_log )
     return bparts_json;
 }
 
-std::string build_host_appearance_json( const avatar &host )
+std::string build_host_appearance_json( const Character &host )
 {
     // Build host mutation array — ALL active mutations (cosmetics like skin/hair
     // plus physical mutations like Fangs / Sleek Fur / Spines / Feathered Arms).
@@ -217,7 +216,7 @@ std::string build_host_appearance_json( const avatar &host )
     return host_appearance_json;
 }
 
-std::string build_host_worn_json( remote_player_session &recipient, const avatar &host,
+std::string build_host_worn_json( remote_player_session &recipient, const Character &host,
                                   const std::string &host_appearance_json,
                                   const std::string &host_wielded_type,
                                   const item_location &host_wielded_loc,
@@ -466,7 +465,7 @@ std::string serialize_vehicles_state( const ccb::sim::WorldRuntime &rt,
     return vehicles_json;
 }
 
-std::string build_host_effects_json( const avatar &host )
+std::string build_host_effects_json( const Character &host )
 {
     // Host effects for the observing client's partner markers. The local
     // player receives its complete body/effect projection separately.
@@ -559,7 +558,7 @@ std::string build_kill_statistics_update( remote_player_session &recipient, cons
 }
 
 std::string build_host_fields_json( const ccb::sim::WorldRuntime &rt,
-                                    remote_player_session &recipient, const avatar &host,
+                                    remote_player_session &recipient, const Character &host,
                                     const tripoint_abs_ms &host_pos )
 {
     const std::string host_male_str = host.identity().male ? "true" : "false";
@@ -643,7 +642,7 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
     const tripoint_abs_ms pos = remote->pos_abs();
     mp_log( "[cdda-mp] SRP: npc_abs=" + std::to_string( pos.x() ) + "," + std::to_string( pos.y() ) +
             " bub=" + std::to_string( pos_bub.x() ) + "," + std::to_string( pos_bub.y() ) );
-    const avatar &host = rt.u();
+    const Character &host = rt.u();
     const tripoint_abs_ms host_pos = host.pos_abs();
 
     const std::string viewport = build_viewport( rt, recipient, pos_bub );
@@ -687,7 +686,9 @@ std::string serialize_remote_player_state( const ccb::sim::WorldRuntime &world_r
         build_kill_statistics_update( recipient, *remote, rt.session_domain_ops() );
 
     return "{\"type\":\"state\","
-           "\"host_player\":\"" + host.get_player_id().str() + "\","
+           "\"host_player\":\"" +
+           ( rt.session_domain_ops() != nullptr ?
+             rt.session_domain_ops()->get_player_id_str( host ) : std::string() ) + "\","
            "\"self_player\":\"" + recipient.credentials.id.str() + "\","
            "\"host_actor_id\":" + std::to_string( host.getID().get_value() ) + ","
            "\"self_actor_id\":" + std::to_string( remote->getID().get_value() ) + ","

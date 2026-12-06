@@ -24,10 +24,10 @@
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bionic_activation.h"
 #include "bionics.h"
+#include "domains/character/player_session_state.h"
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -134,7 +134,6 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 namespace
 {
@@ -400,8 +399,9 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
     if( you.world() == nullptr ) {
         return;
     }
-    avatar &player_character = you.world()->u();
-    const bool activated = player_character.translocators.knows_translocator( omt_loc );
+    Character &player_character = you.world()->u();
+    teleporter_list &translocators = ccb::domains::character::translocators( player_character );
+    const bool activated = translocators.knows_translocator( omt_loc );
 
     if( here.has_flag_furn( ter_furn_flag::TFLAG_TRANSLOCATOR_GREATER, examp ) ) {
 
@@ -431,13 +431,13 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
             }
             case ADJUST_ACTIVATION: {
                 if( !activated ) {
-                    player_character.translocators.activate_teleporter( omt_loc, examp );
+                    translocators.activate_teleporter( omt_loc, examp );
                     ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
                 } else {
                     const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
                     if( ccb::sim::prompts::confirm_iexamine_yn(
                             "iexamine::translocator_deactivate", prompt_msg ) ) {
-                        player_character.translocators.deactivate_teleporter( omt_loc, examp );
+                        translocators.deactivate_teleporter( omt_loc, examp );
                     }
                 }
                 break;
@@ -449,13 +449,13 @@ void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
 
     } else {
         if( !activated ) {
-            player_character.translocators.activate_teleporter( omt_loc, examp );
+            translocators.activate_teleporter( omt_loc, examp );
             ccb::sim::messages::push( you.world(),  m_info, _( "Translocator gate active." ) );
         } else {
             const std::string prompt_msg = _( "Do you want to deactivate this active Translocator?" );
             if( ccb::sim::prompts::confirm_iexamine_yn(
                     "iexamine::translocator_deactivate", prompt_msg ) ) {
-                player_character.translocators.deactivate_teleporter( omt_loc, examp );
+                translocators.deactivate_teleporter( omt_loc, examp );
             }
         }
     }

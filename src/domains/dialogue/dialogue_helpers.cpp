@@ -298,7 +298,7 @@ Character *get_character_from_id( const std::string &id_str, ccb::sim::WorldRunt
 
     // Check Avatar
     if( world->primary_avatar() != nullptr ) {
-        avatar &player_character = world->u();
+        Character &player_character = world->u();
         if( char_id == player_character.getID() ) {
             return &player_character;
         }

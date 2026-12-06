@@ -5,7 +5,6 @@
 #include <unordered_map>
 #include <vector>
 
-#include "avatar.h"
 #include "clzones.h"
 #include "coordinates.h"
 #include "craft_reservation.h"

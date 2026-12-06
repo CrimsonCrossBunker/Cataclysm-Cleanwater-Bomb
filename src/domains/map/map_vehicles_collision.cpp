@@ -200,8 +200,8 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh
     ccb::domains::vehicles::autopilot::stop_autodriving( veh );
     ccb::domains::vehicles::autopilot::stop_autodriving( veh2 );
 
-    // Check whether avatar sees the collision, and log a message if so
-    const avatar *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    // Check whether local player sees the collision, and log a message if so
+    const Character *const you = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
     const tripoint_bub_ms part1_pos = veh.bub_part_pos( map_self, vp1 );
     const tripoint_bub_ms part2_pos = veh2.bub_part_pos( map_self, vp2 );
     if( you != nullptr && ( you->sees( map_self, part1_pos ) || you->sees( map_self, part2_pos ) ) ) {

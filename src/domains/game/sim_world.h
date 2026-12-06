@@ -4,15 +4,20 @@
 
 #include <array>
 #include <chrono>
+#include <climits>
 #include <cstdint>
 #include <ctime>
+#include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "calendar.h"
 #include "character_id.h"
+#include "color.h"
 #include "coordinates.h"
 #include "domains/character/character_types.h"
 #include "domains/game/game_types.h"
@@ -24,19 +29,19 @@
 #include "weather.h"
 
 class Character;
+class Creature;
 class achievements_tracker;
-class avatar;
 class creature_tracker;
 class current_map;
 class event_bus;
 class faction_manager;
-class game;
 class item_wakeup_manager;
 class kill_tracker;
 class map;
 class mapbuffer;
 class memorial_logger;
 class mission_store;
+class npc;
 class npc_lifetime_registry;
 class options_manager;
 class overmapbuffer;
@@ -50,6 +55,7 @@ class stats_tracker;
 class timed_event_manager;
 class worldfactory;
 class zone_manager;
+enum action_id : int;
 struct special_game;
 
 namespace cata_mp
@@ -62,6 +68,7 @@ namespace ccb::sim
 
 class IWorldSimOps;
 class SimulationRegion;
+class WorldRuntime;
 struct ContentDatabase;
 struct SimConfig;
 namespace session
@@ -70,20 +77,28 @@ class IMpSessionHooks;
 class ISessionDomainOps;
 } // namespace session
 
+struct SimOvermapNavState {
+    bool overmap_only_auto_travel = false;
+    int distance = INT_MAX;
+    tripoint_abs_omt origin_pos = tripoint_abs_omt( -1, -1, -1 );
+};
+
 /**
  * Simulation-owned world state container held by WorldRuntime.
  * Keeps all authoritative world, entity, tracker, weather, faction, ID-allocator,
  * and session simulation state separated from the legacy game/viewport shell.
  */
 struct SimWorld {
-    explicit SimWorld( const game &gm );
+    SimWorld();
     ~SimWorld();
     SimWorld( const SimWorld & ) = delete;
     SimWorld &operator=( const SimWorld & ) = delete;
 
+    WorldRuntime *owner_runtime = nullptr; // NOLINT(cata-serialize)
+
     pimpl<map> map_ptr; // NOLINT(cata-serialize)
     pimpl<::current_map> current_map_ptr; // NOLINT(cata-serialize)
-    pimpl<avatar> u_ptr; // NOLINT(cata-serialize)
+    pimpl<Character> u_ptr; // NOLINT(cata-serialize)
     pimpl<scent_map> scent_ptr; // NOLINT(cata-serialize)
     pimpl<timed_event_manager> timed_event_manager_ptr; // NOLINT(cata-serialize)
     pimpl<item_wakeup_manager> item_wakeup_manager_ptr;
@@ -95,7 +110,7 @@ struct SimWorld {
     pimpl<mission_store> missions_ptr; // NOLINT(cata-serialize)
     pimpl<spell_events> spell_events_ptr; // NOLINT(cata-serialize)
     pimpl<power_network_manager> power_networks_ptr;
-    pimpl<cata_mp::world_session> multiplayer_session_ptr; // NOLINT(cata-serialize)
+    std::shared_ptr<cata_mp::world_session> multiplayer_session_ptr; // NOLINT(cata-serialize)
     pimpl<npc_lifetime_registry> npc_lifetimes_ptr; // NOLINT(cata-serialize)
     pimpl<player_control_registry> player_controls_ptr; // NOLINT(cata-serialize)
     pimpl<player_control> local_player_control_ptr; // NOLINT(cata-serialize)
@@ -113,7 +128,7 @@ struct SimWorld {
 
     map &m; // NOLINT(cata-serialize)
     ::current_map &current_map; // NOLINT(cata-serialize)
-    avatar &u;
+    Character &u;
     scent_map &scent;
     const scenario *scen = nullptr; // NOLINT(cata-serialize)
     timed_event_manager &timed_events; // NOLINT(cata-serialize)
@@ -157,6 +172,34 @@ struct SimWorld {
     bool swapping_dimensions = false; // NOLINT(cata-serialize)
     bool dimension_checkpoint_pending = false; // NOLINT(cata-serialize)
     dimension_id dimension_prefix;
+
+    // Shared runtime UI-state mirrors accessed by sim world ops and bound by legacy game shell.
+    bool is_looking = false; // NOLINT(cata-serialize)
+    std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> async_anim_layer_curses; // NOLINT(cata-serialize)
+    std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> blink_layer_curses; // NOLINT(cata-serialize)
+    bool blink_active_phase = true; // NOLINT(cata-serialize)
+    bool vehicle_guidance = false; // NOLINT(cata-serialize)
+    std::optional<action_id> displaying_overlays; // NOLINT(cata-serialize)
+    bool should_draw = true; // NOLINT(cata-serialize)
+    tripoint_bub_ms ter_view_p; // NOLINT(cata-serialize)
+    SimOvermapNavState overmap_nav; // NOLINT(cata-serialize)
+    point_rel_ms driving_view_offset;
+    bool debug_pathfinding = false; // NOLINT(cata-serialize)
+    npc *follower_path_to_show = nullptr; // NOLINT(cata-serialize)
+    Creature *displaying_visibility_creature = nullptr; // NOLINT(cata-serialize)
+    int displaying_lighting_condition = 0; // NOLINT(cata-serialize)
+    bool show_panel_adm = false; // NOLINT(cata-serialize)
+    bool fullscreen = false; // NOLINT(cata-serialize)
+    bool was_fullscreen = false; // NOLINT(cata-serialize)
+    bool queue_screenshot = false; // NOLINT(cata-serialize)
+    game_debug_hour_timer debug_hour_timer; // NOLINT(cata-serialize)
+    bool bVMonsterLookFire = false;
+    bool first_redraw_since_waiting_started = true; // NOLINT(cata-serialize)
+    bool skip_mid_step_render = false; // NOLINT(cata-serialize)
+    bool zones_manager_open = false; // NOLINT(cata-serialize)
+    std::vector<tripoint_bub_ms> destination_preview; // NOLINT(cata-serialize)
+    bool save_in_progress = false; // NOLINT(cata-serialize)
+    bool quicksave_in_progress = false; // NOLINT(cata-serialize)
 };
 
 } // namespace ccb::sim

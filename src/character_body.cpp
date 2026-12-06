@@ -9,7 +9,6 @@
 #include <vector>
 
 #include "activity_tracker.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"

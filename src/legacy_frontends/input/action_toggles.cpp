@@ -3,6 +3,8 @@
 
 
 #include "domains/combat/combat_internal.h"
+#include "game.h"
+#include "legacy_frontends/input/action_dispatch.h"
 
 #include <coordinates.h>
 #include <creature.h>
@@ -123,6 +125,7 @@
 #include "mp_melee.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 
 enum class direction : unsigned int;
@@ -158,7 +161,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
                 if( ccb::sim::prompts::confirm_combat_yn(
                         "handle_action", _( "Disconnect from the co-op host?" ) ) ) {
                     if( g_inst.save() ) {
-                        player_character.use_local_map_memory();
+                        ccb::domains::character::use_local_map_memory( player_character );
                         player_character.set_moves( 0 );
                         g_inst.sim_world().uquit = QUIT_NOSAVED;
                         cata_mp::mp_notify_session_ending();
@@ -239,7 +242,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_DIARY:
-            ccb::sim::prompts::show_diary_ui( player_character.get_avatar_diary() );
+            ccb::sim::prompts::show_diary_ui( ccb::domains::character::get_avatar_diary( player_character ) );
             break;
 
         case ACTION_FACTIONS:

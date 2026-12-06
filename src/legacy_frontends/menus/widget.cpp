@@ -59,6 +59,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 const static flag_id json_flag_W_DISABLED_BY_DEFAULT( "W_DISABLED_BY_DEFAULT" );
 const static flag_id json_flag_W_DISABLED_WHEN_EMPTY( "W_DISABLED_WHEN_EMPTY" );
@@ -373,11 +374,12 @@ int widget::get_var_value( const avatar &ava ) const
                     ava.get_max_power_level().value() : 0;
             break;
         case widget_var::log_power_balance: {
-            int value_abs = std::abs( ava.power_balance.value() );
+            const int power_bal = ccb::domains::character::power_balance( ava ).value();
+            int value_abs = std::abs( power_bal );
             if( value_abs < 500 ) {
                 value = 0;
             } else {
-                int sign = ava.power_balance.value() > 0 ? 1 : -1;
+                int sign = power_bal > 0 ? 1 : -1;
                 value = ( sign * 100.0 * std::log10( value_abs / 500.0 ) );
             }
             value += 600;
@@ -417,7 +419,7 @@ int widget::get_var_value( const avatar &ava ) const
             value = ava.get_speed();
             break;
         case widget_var::move:
-            value = ava.movecounter;
+            value = ccb::domains::character::movecounter( ava );
             break;
         case widget_var::move_remainder:
             value = ava.get_moves();

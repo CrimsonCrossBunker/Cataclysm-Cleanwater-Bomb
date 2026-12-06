@@ -15,6 +15,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "display.h"
+#include "domains/game/world_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "explosion.h"

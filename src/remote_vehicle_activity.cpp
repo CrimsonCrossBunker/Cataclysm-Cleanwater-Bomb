@@ -8,14 +8,12 @@
 
 #include "activity_host_context.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "bionics.h"
 #include "units.h"
 #include "character_action_guard.h"
-#include "game.h"
 #include "flag.h"
 #include "item.h"
 #include "item_activation.h"
@@ -161,7 +159,7 @@ void local_vehicle_action( Character &who, item &controller, vehicle &target )
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &view = wr->u();
+    Character &view = wr->u();
     const restore_on_out_of_scope restore_view( view.mind().view_offset );
     const tripoint_bub_ms position = empty( controls ) ? electronics.begin()->pos_bub( here ) :
                                      controls.begin()->pos_bub( here );
@@ -219,7 +217,7 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return false;
     }
-    avatar &view = wr->u();
+    Character &view = wr->u();
     const restore_on_out_of_scope restore_view( view.mind().view_offset );
     std::vector<int64_t> targets;
     std::vector<std::string> labels;

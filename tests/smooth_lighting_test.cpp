@@ -35,6 +35,7 @@
 #include "weather_type.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/map/map_vision_ops.h"
 
 static const field_type_str_id field_fd_clairvoyant( "fd_clairvoyant" );
@@ -478,9 +479,9 @@ TEST_CASE( "cache_generations_never_repeat_across_map_rebuilds", "[smooth_lighti
 TEST_CASE( "dirtying_the_aim_cache_bumps_the_aim_generation", "[smooth_lighting]" )
 {
     avatar &u = get_avatar();
-    const uint64_t before = u.aim_generation();
+    const uint64_t before = ccb::domains::character::aim_generation( u );
     u.mark_aim_cache_dirty();
-    CHECK( u.aim_generation() > before );
+    CHECK( ccb::domains::character::aim_generation( u ) > before );
 }
 
 TEST_CASE( "light_texel_keeps_light_apart_from_hue", "[smooth_lighting]" )

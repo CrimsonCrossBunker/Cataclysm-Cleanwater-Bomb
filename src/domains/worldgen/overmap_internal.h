@@ -36,7 +36,6 @@
 #include <vector>
 
 #include "auto_note.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "cata_path.h"

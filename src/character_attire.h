@@ -37,7 +37,6 @@ class JsonOut;
 class advanced_inv_area;
 class advanced_inv_listitem;
 class advanced_inventory_pane;
-class avatar;
 class npc;
 class player_morale;
 struct bodygraph_info;
@@ -222,9 +221,9 @@ class outfit
         std::vector<layering_item_info> items_cover_bp( const Character &c, const bodypart_id &bp );
         item_penalties get_item_penalties( std::list<item>::const_iterator worn_item_it,
                                            const Character &c, const bodypart_id &_bp );
-        std::vector<advanced_inv_listitem> get_AIM_inventory( size_t &item_index, avatar &you,
+        std::vector<advanced_inv_listitem> get_AIM_inventory( size_t &item_index, Character &you,
                 const advanced_inventory_pane &pane, advanced_inv_area &square );
-        void add_AIM_items_from_area( avatar &you, advanced_inv_area &square,
+        void add_AIM_items_from_area( Character &you, advanced_inv_area &square,
                                       advanced_inventory_pane &pane );
         void fire_options( Character &guy, std::vector<std::string> &options,
                            std::vector<std::function<void()>> &actions );

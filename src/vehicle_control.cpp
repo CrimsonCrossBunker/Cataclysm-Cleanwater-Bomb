@@ -371,9 +371,9 @@ Character *vehicle_operator( const vehicle &target, map &here )
     if( wr == nullptr ) {
         return nullptr;
     }
-    Character &avatar = wr->player();
-    if( !avatar.is_dead_state() && resolve_remote_vehicle( avatar, here ) == &target ) {
-        return &avatar;
+    Character &player_char = wr->player();
+    if( !player_char.is_dead_state() && resolve_remote_vehicle( player_char, here ) == &target ) {
+        return &player_char;
     }
     if( wr->creatures() != nullptr ) {
         for( npc &candidate : wr->creatures()->all_npcs() ) {

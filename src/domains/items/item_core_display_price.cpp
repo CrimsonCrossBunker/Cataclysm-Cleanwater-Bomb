@@ -25,7 +25,6 @@
 
 #include "activity_actor_definitions.h"
 #include "ammo.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "butchery.h"
 #include "cached_options.h"
@@ -438,8 +437,8 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
             break;
     }
     const ccb::sim::WorldRuntime *const world = runtime_state_.world;
-    avatar *const player_character = ( world != nullptr && world->primary_avatar() != nullptr )
-                                     ? &world->u() : nullptr;
+    Character *const player_character = ( world != nullptr && world->primary_avatar() != nullptr )
+                                        ? &world->u() : nullptr;
     int amount = 0;
     int max_amount = 0;
     bool show_amt = false;

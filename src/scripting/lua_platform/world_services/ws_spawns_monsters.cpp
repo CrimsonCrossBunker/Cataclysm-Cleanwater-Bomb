@@ -410,7 +410,7 @@ static bool spawn_hostile_hallucination(
     }
     map &here = require_active_map( world, api_name );
     const tripoint_bub_ms center = require_loaded_position( here, position, api_name );
-    const avatar &observer = ( here.world() != nullptr ? here.world()->u() : world->u() );
+    const Character &observer = ( here.world() != nullptr ? here.world()->u() : world->u() );
     const tripoint_bub_ms origin = observer.pos_bub();
     const std::vector<Creature *> candidates = ( *world->creatures() ).get_creatures_if(
     [&]( const Creature & candidate ) {

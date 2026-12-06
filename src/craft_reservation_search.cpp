@@ -16,7 +16,6 @@
 #include "character.h"
 #include "enums.h"
 #include "flag.h"
-#include "game.h"
 #include "inventory.h"
 #include "itype.h"
 #include "map.h"

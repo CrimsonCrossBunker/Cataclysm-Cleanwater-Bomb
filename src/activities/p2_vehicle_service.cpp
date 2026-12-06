@@ -8,7 +8,6 @@
 #include <stdexcept>
 #include <unordered_set>
 
-#include "avatar.h"
 #include "cata_utility.h"
 #include "creature_tracker.h"
 #include "enums.h"
@@ -99,7 +98,7 @@ void vehicle_part_repair_service_activity_actor::finish( player_activity &act, C
         vehicle *target = ovp ? &ovp->vehicle() : nullptr;
         const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                    nullptr;
-        avatar *u = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+        Character *u = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
         const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                                   u != nullptr &&
                                   marker != nullptr && marker->is_str() && marker->str() == "yes" &&
@@ -297,7 +296,7 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
-    avatar *u = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+    Character *u = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                               u != nullptr &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&
@@ -509,7 +508,7 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
                                nullptr;
-    avatar *player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+    Character *player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
     const bool valid_target = target != nullptr && target->pos_abs() == vehicle_pos &&
                               player_character != nullptr &&
                               marker != nullptr && marker->is_str() && marker->str() == "yes" &&

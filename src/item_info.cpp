@@ -7,6 +7,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/systems/output_text.h"
 #include "lua_platform_runtime.h"
 #include "mod_manager.h"
@@ -82,8 +83,8 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
 
             // only ever do the effect for a snippet the first time you see it
             if( world != nullptr && world->primary_avatar() != nullptr ) {
-                avatar &player_character = world->u();
-                if( !player_character.has_seen_snippet( item_self.snip_id ) ) {
+                Character &player_character = world->u();
+                if( !ccb::domains::character::has_seen_snippet( player_character, item_self.snip_id ) ) {
                     // Lua-first snippets dispatch their named policy directly and
                     // never store an EOC.  Legacy snippets retain their old path.
                     const bool lua_first_snippet =
@@ -99,7 +100,7 @@ void ccb::domains::items::basic_info( const item &item_self,  std::vector<itemin
                     }
 
                     //note that you have seen the snippet
-                    player_character.add_snippet( item_self.snip_id );
+                    ccb::domains::character::add_snippet( player_character, item_self.snip_id );
                 }
             }
         } else if( idescription != item_self.tags_state().item_vars.end() ) {

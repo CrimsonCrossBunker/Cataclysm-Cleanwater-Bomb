@@ -13,9 +13,9 @@
 #include <string>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "city.h"
 #include "color.h"
 #include "coordinates.h"
@@ -375,7 +375,7 @@ std::string food_traits( item const &it, unsigned int /* quantity */,
         if( rt == nullptr || rt->primary_avatar() == nullptr ) {
             return {};
         }
-        const avatar &u = rt->u();
+        const Character &u = rt->u();
         if( it.has_flag( flag_HIDDEN_POISON ) &&
             ccb::domains::character::get_greater_skill_or_knowledge_level( u,
                     skill_survival ) >= 3 ) {

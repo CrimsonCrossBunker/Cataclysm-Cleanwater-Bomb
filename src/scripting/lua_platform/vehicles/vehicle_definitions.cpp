@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "coordinates.h"
 #include "line.h"
 #include "lua_platform_bindings_coords.h"
@@ -519,7 +518,7 @@ sol::table snapshot_live_vehicle(
     state["falling"] = entry.is_falling;
     const ccb::sim::WorldRuntime *const rt =
         world != nullptr ? world : ( here.world() != nullptr ? here.world() : entry.world() );
-    avatar *const player = rt != nullptr ? rt->primary_avatar() : nullptr;
+    Character *const player = rt != nullptr ? rt->primary_avatar() : nullptr;
     state["driven"] =
         player != nullptr && entry.player_in_control( here, *player );
     state["remote_controlled"] =

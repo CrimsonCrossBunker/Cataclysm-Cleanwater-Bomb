@@ -18,7 +18,6 @@
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "clzones.h"
 #include "construction.h"

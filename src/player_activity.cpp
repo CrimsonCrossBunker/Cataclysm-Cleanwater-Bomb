@@ -18,7 +18,6 @@
 #include "activities/activity_helpers.h"
 #include "activity_actor_definitions.h"
 #include "activity_type.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -779,8 +778,11 @@ bool resume_for_multi_activities( Character &you )
 
 } // namespace activity_helpers
 
-bool avatar::allows_local_disassembly_prep() const
+bool Character::allows_local_disassembly_prep() const
 {
+    if( mind_.player_session == nullptr ) {
+        return false;
+    }
     const ccb::sim::WorldRuntime *const wr = world();
     return wr == nullptr || wr->multiplayer_session() == nullptr ||
            !cata_mp::is_client_mode( *wr->multiplayer_session() );

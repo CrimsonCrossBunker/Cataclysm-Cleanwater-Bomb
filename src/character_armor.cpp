@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cata_assert.h"

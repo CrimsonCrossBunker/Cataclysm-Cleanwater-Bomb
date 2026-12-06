@@ -20,7 +20,6 @@
 #include <cstdint>
 
 class Character;
-class avatar;
 class nc_color;
 class temp_crafting_inventory;
 class vpart_reference;
@@ -112,13 +111,13 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
 std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction *>>
 valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
                                  const temp_crafting_inventory &total_inv,
-                                 avatar &player_character );
+                                 Character &player_character );
 void load_available_constructions(
     std::vector<construction_group_str_id> &available,
     std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
     int filter_mode );
 void load_available_constructions(
-    avatar &player_character,
+    Character &player_character,
     std::vector<construction_group_str_id> &available,
     std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
     int filter_mode );
@@ -127,7 +126,7 @@ std::optional<ter_id> excavated_pit_floor( const map &here, const tripoint_bub_m
 void build_construction_info_buffer(
     int w_height, const std::vector<std::string> &notes,
     const std::vector<construction_group_str_id> &constructs,
-    int &select, int filter_mode, avatar &player_character,
+    int &select, int filter_mode, Character &player_character,
     const temp_crafting_inventory &total_inv, int available_window_width,
     const nc_color &color_stage, int &available_buffer_height,
     int &current_construct_breakpoint, std::vector<int> &construct_buffer_breakpoints,
@@ -138,7 +137,7 @@ void finish_place_construction(
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons );
 void finish_place_construction(
-    avatar &player_character,
+    Character &player_character,
     const tripoint_bub_ms &pnt,
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons );

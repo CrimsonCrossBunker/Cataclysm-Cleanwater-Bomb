@@ -7,7 +7,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "condition.h"
@@ -21,7 +20,6 @@
 #include "domains/game/world_ops.h"
 #include "enums.h"
 #include "explosion.h"
-#include "game.h"
 #include "item.h"
 #include "map.h"
 #include "sim/prompts/gameplay_prompt_port.h"

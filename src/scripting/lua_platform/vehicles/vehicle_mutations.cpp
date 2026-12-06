@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "coordinates.h"
 #include "line.h"
 #include "lua_platform_bindings_coords.h"

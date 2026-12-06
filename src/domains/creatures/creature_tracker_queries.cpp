@@ -2,7 +2,6 @@
 
 #include <type_traits>
 
-#include "avatar.h"
 #include "character_id.h"
 #include "creature.h"
 #include "monster.h"
@@ -57,7 +56,6 @@ template shared_ptr_fast<Creature> creature_tracker::shared_from<Creature>
 ( const Creature & ) const;
 template shared_ptr_fast<Character> creature_tracker::shared_from<Character>(
     const Character & ) const;
-template shared_ptr_fast<avatar> creature_tracker::shared_from<avatar>( const avatar & ) const;
 template shared_ptr_fast<monster> creature_tracker::shared_from<monster>( const monster & ) const;
 template shared_ptr_fast<npc> creature_tracker::shared_from<npc>( const npc & ) const;
 
@@ -66,7 +64,7 @@ T *creature_tracker::critter_by_id( const character_id &id ) const
 {
     if( world() != nullptr && world()->primary_character() != nullptr &&
         id == world()->player().getID() ) {
-        if constexpr( std::is_convertible_v<avatar *, T *> ) {
+        if constexpr( std::is_convertible_v<Character *, T *> ) {
             return world()->primary_avatar();
         } else {
             return nullptr;

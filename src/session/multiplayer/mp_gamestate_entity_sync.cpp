@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -340,7 +339,7 @@ std::string build_viewport( const ccb::sim::WorldRuntime &rt,
     constexpr int W = 41;
     constexpr int H = 21;
 
-    avatar &u = rt.u();
+    Character &u = rt.u();
     map &m = ( u.world() != nullptr &&
                u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
              rt.current_map();

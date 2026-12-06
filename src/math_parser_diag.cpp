@@ -14,7 +14,6 @@
 #include <type_traits>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -36,7 +35,6 @@
 #include "enums.h"
 #include "faction.h"
 #include "field.h"
-#include "game.h"
 #include "domains/game/sim_world.h"
 #include "item.h"
 #include "item_location.h"

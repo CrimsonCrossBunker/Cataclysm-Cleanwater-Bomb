@@ -19,8 +19,8 @@ extern "C" {
 #include <string_view>
 #include <utility>
 
-#include "avatar.h"
 #include "calendar.h"
+#include "character.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
 

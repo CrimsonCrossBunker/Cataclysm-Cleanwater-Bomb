@@ -20,7 +20,6 @@ class Character;
 class Creature;
 class computer;
 class faction_manager;
-class game;
 class item;
 class map;
 class mapgendata;
@@ -597,11 +596,6 @@ void notify_character_ready( Character &actor, bool new_character );
 
 /** Notify active Lua runtimes that character mutations, bionics, or conditions changed. */
 void notify_character_conditions_changed( Character &actor );
-
-/** Scoped simulation-world accessors for Lua platform bindings (avoids upward domains/ includes). */
-faction_manager &game_factions( game &gm );
-int game_safe_mode_value( const game &gm );
-std::vector<lua_turn_task> &game_avatar_turn_tasks( game &gm );
 
 } // namespace cata::lua_platform
 

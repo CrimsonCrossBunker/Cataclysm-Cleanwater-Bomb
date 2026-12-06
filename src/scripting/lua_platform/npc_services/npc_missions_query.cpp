@@ -27,7 +27,6 @@ extern "C" {
 #include <vector>
 
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character_action_guard.h"
@@ -88,7 +87,7 @@ mission *first_live_mission(
     return nullptr;
 }
 
-bool rollback_new_assigned_mission( mission *entry, avatar &owner )
+bool rollback_new_assigned_mission( mission *entry, Character &owner )
 {
     if( entry == nullptr || !entry->is_assigned() ) {
         return true;

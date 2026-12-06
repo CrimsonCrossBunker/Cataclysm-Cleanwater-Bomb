@@ -2,7 +2,6 @@
 
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
@@ -16,7 +15,6 @@
 #include "monster.h"
 #include "mtype.h"
 #include "units.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 std::string talker_monster_const::disp_name() const

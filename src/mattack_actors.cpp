@@ -16,7 +16,6 @@
 #include <set>
 #include <string>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -449,7 +448,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     add_msg_if_player_sees( mon.world(), target, spell_instance.message(), mon.disp_name(),
                             spell_instance.name(), target_name );
 
-    avatar fake_player;
+    Character fake_player;
     fake_player.bind_world( mon.world() );
     mon.mod_moves( -spell_instance.casting_time( fake_player, true ) );
     spell_instance.cast_all_effects( mon, target );
@@ -1704,8 +1703,11 @@ bool monster::rejects_additional_grab() const
     return true;
 }
 
-void avatar::on_grab_throw_pocket_spill( const monster &z )
+void Character::on_grab_throw_pocket_spill( const monster &z )
 {
+    if( mind_.player_session == nullptr ) {
+        return;
+    }
     std::vector<item_pocket *> pd = inventory_state().worn.grab_drop_pockets();
     if( !pd.empty() ) {
         int index = ccb::sim::random::range( z.world(),  0, pd.size() - 1 );

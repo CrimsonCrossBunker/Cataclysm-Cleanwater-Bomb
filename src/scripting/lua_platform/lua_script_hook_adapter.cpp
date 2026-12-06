@@ -458,7 +458,7 @@ class LuaDomainScriptPortAdapter final : public ccb::sim::scripting::IDomainScri
         }
         std::optional<ccb::sim::scripting::WidgetCustomHandlerResult> invoke_widget_custom_handler(
             const std::string_view mod_id, const std::string_view widget_id_value,
-            const std::string_view handler_id, const avatar &subject ) override {
+            const std::string_view handler_id, const Character &subject ) override {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
             const std::optional<detail::widget_custom_handler_result> res =
                 cata::lua_platform::detail::invoke_widget_custom_handler(

@@ -21,7 +21,7 @@
 #include "translation.h"
 #include "type_id.h"
 
-class avatar;
+class Character;
 
 struct const_dialogue;
 template <typename E> struct enum_traits;
@@ -278,8 +278,8 @@ struct widget_custom_var {
     std::pair<dbl_or_var::part_t, dbl_or_var::part_t> norm;
 
     void deserialize( const JsonObject &jo );
-    void set_widget_var_range( const avatar &ava, widget &wgt ) const;
-    int get_var_value( const avatar &ava ) const;
+    void set_widget_var_range( const Character &ava, widget &wgt ) const;
+    int get_var_value( const Character &ava ) const;
 };
 
 // A widget is a UI element displaying information from the underlying value of a widget_var.
@@ -324,8 +324,8 @@ class widget
         widget_id id;
         std::vector<std::pair<widget_id, mod_id>> src;
         bool was_loaded = false;
-        std::function<int( const avatar & )> platform_custom_value;
-        std::function<void( const avatar &, widget & )> platform_custom_range;
+        std::function<int( const Character & )> platform_custom_value;
+        std::function<void( const Character &, widget & )> platform_custom_range;
         const widget_clause *get_clause( const std::string &clause_id = "" ) const;
         std::vector<const widget_clause *> get_clauses() const;
         int maximum_separator_width( std::set<widget_id> &visited,
@@ -334,7 +334,7 @@ class widget
         int contextual_label_width( std::set<std::string> &visited,
                                     const label_layout_override &label_override,
                                     const std::string &node_path ) const;
-        std::string layout_internal( const avatar &ava, unsigned int max_width,
+        std::string layout_internal( const Character &ava, unsigned int max_width,
                                      int label_width, bool skip_pad,
                                      const label_layout_override &label_override,
                                      const std::string &node_path = "",
@@ -439,40 +439,40 @@ class widget
         // Layout this widget within max_width, including child widgets. Calling layout on a regular
         // (non-layout style) widget is the same as show(), but will pad with spaces inside the
         // label area, so the returned string is equal to max_width.
-        std::string layout( const avatar &ava, unsigned int max_width = 0, int label_width = 0,
+        std::string layout( const Character &ava, unsigned int max_width = 0, int label_width = 0,
                             bool skip_pad = false );
         // Layout with one explicit label-column width and one shared separator
         // slot applied recursively to padded, labeled descendants.  Widgets
         // marked W_LABEL_NONE and W_NO_PADDING keep their original behavior.
-        std::string layout_with_label_width( const avatar &ava, unsigned int max_width,
+        std::string layout_with_label_width( const Character &ava, unsigned int max_width,
                                              int label_width, bool skip_pad = false );
         // Render one widget subtree with an immutable sidebar-formatting
         // context.  Unlike widget::finalize(), this does not write inherited
         // separator, padding or translated label widths into global widgets.
         // A negative label_width derives one shared width from the current
         // translated labels in this subtree.
-        std::string layout_for_hud( const avatar &ava, unsigned int max_width,
+        std::string layout_for_hud( const Character &ava, unsigned int max_width,
                                     int label_width = -1,
                                     const std::string &label_separator = ": ",
                                     int column_padding = 2,
                                     bool skip_pad = false );
         // Render using a complete, immutable sidebar/custom/loose layout.
-        std::string layout_for_hud( const avatar &ava,
+        std::string layout_for_hud( const Character &ava,
                                     const widget_hud_layout &layout );
         // All statically reachable layout children, including conditional
         // branches.  Used by the Android node-layout editor.
         std::vector<widget_id> all_layout_children() const;
         // Display labeled widget, with value (number, graph, or string) from an avatar
-        std::string show( const avatar &ava, unsigned int max_width );
+        std::string show( const Character &ava, unsigned int max_width );
         // Return a window_panel for rendering this widget at given width (and possibly height)
         window_panel get_window_panel( int width, int req_height = 1 );
         // Return a colorized string for a _var associated with a description function
-        std::string color_text_function_string( const avatar &ava, unsigned int max_width );
+        std::string color_text_function_string( const Character &ava, unsigned int max_width );
         // Return true if the current _var is one which uses a description function
         bool uses_text_function() const;
 
         // Evaluate and return the bound "var" associated value for an avatar
-        int get_var_value( const avatar &ava ) const;
+        int get_var_value( const Character &ava ) const;
         // True if this widget has the given flag. Used to specify certain behaviors.
         bool has_flag( const flag_id &flag ) const;
         bool has_flag( const std::string &flag ) const;
@@ -480,7 +480,7 @@ class widget
         const bodypart_id &only_bp() const;
 
         // Set _var_min, _var_norm, and _var_max to values from the avatar
-        void set_default_var_range( const avatar &ava );
+        void set_default_var_range( const Character &ava );
 
         // Return a color-enhanced value_string
         std::string color_value_string( int value, int width_max = 0 );

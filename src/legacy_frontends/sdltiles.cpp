@@ -7,6 +7,7 @@
 #include "point.h"
 #include "render3d.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/session/frontend_hooks.h"
 
@@ -3667,7 +3668,8 @@ recovery_drain_planner::action recovery_drain_planner::finish_retry_action()
 static std::optional<std::pair<tripoint_abs_omt, std::string>> get_mission_arrow(
     const inclusive_cuboid<tripoint_abs_omt> &overmap_area, const tripoint_abs_omt &center )
 {
-    const tripoint_abs_omt mission_target = get_avatar().get_active_mission_target();
+    const tripoint_abs_omt mission_target =
+        ccb::domains::character::get_active_mission_target( get_avatar() );
 
     if( mission_target == tripoint_abs_omt::invalid ) {
         return std::nullopt;

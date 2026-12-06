@@ -33,7 +33,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -144,7 +143,6 @@
 #include "domains/game/world_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 #include "player_control.h"
 
 namespace

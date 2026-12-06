@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -78,7 +77,7 @@ Character *resolve_actor( sim::WorldRuntime &runtime, actor_handle actor, std::s
     if( !cid.is_valid() ) {
         return fail_ptr( err, "Invalid character id" );
     }
-    avatar &you = runtime.u();
+    Character &you = runtime.u();
     if( you.getID() == cid ) {
         return you.is_dead_state() ? fail_ptr( err, "Actor is dead" ) : &you;
     }

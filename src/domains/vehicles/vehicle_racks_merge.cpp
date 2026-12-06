@@ -38,7 +38,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -461,7 +460,7 @@ bool ccb::domains::vehicles::topology::merge_appliance_into_grid( vehicle &veh_s
             who.grab( object_type::NONE );
         }
     };
-    if( avatar *const u = veh_self.world() != nullptr ? veh_self.world()->primary_avatar() :
+    if( Character *const u = veh_self.world() != nullptr ? veh_self.world()->primary_avatar() :
                           ( here != nullptr && here->world() != nullptr ? here->world()->primary_avatar() : nullptr ) ) {
         release_grab( *u );
     }

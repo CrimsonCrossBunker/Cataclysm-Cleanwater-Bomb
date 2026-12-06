@@ -174,8 +174,11 @@ bool participants_live( const const_dialogue &d )
     for( const bool beta : {
              false, true
          } ) {
-        if( d.has_actor( beta ) && !d.const_actor( beta )->is_valid() ) {
-            return false;
+        if( d.has_actor( beta ) ) {
+            const const_talker *const actor = d.const_actor( beta );
+            if( actor == nullptr || !actor->is_valid() ) {
+                return false;
+            }
         }
     }
     return true;

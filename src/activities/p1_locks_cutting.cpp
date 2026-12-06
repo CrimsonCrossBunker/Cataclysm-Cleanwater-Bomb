@@ -12,7 +12,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "calendar.h"
@@ -605,7 +604,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
                               time_duration::from_moves( act.moves_total ) / duration_proficiency_factor );
 }
 
-std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( avatar &you )
+std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( Character &you )
 {
     map &here = target_map( you );
 

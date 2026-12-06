@@ -14,7 +14,6 @@
 #include "activities/activity_helpers.h"
 #include "activity_item_handling.h"
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "cached_options.h"
 #include "calendar.h"

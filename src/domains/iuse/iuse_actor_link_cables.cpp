@@ -27,7 +27,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h" // IWYU pragma: keep
 #include "bionics.h"
 #include "bodypart.h"
 #include "calendar.h"
@@ -120,7 +119,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 namespace
 {

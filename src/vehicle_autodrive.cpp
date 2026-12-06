@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "character.h"
 #include "coordinates.h"
 #include "creature_tracker.h"

@@ -1,5 +1,6 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
@@ -68,9 +69,10 @@ void ccb::domains::maps::partial_con_remove( map &map_self,  const tripoint_bub_
     ccb::domains::maps::partial_con_remove_impl( map_self,  p );
     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  p, true );
     map_self.set_draw_points_cache_dirty();
-    if( avatar *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr ) {
+    if( Character *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr ) {
         if( player_character->sees( map_self, p ) ) {
-            player_character->memorize_clear_decoration( map_self.get_abs( p ), "tr_" );
+            ccb::domains::character::memorize_clear_decoration(
+                *player_character, map_self.get_abs( p ), "tr_" );
         }
     }
 }
@@ -145,9 +147,10 @@ void map::trap_set( const tripoint_bub_ms &p, const trap_id &type )
 
     ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
     set_draw_points_cache_dirty();
-    if( avatar *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
+    if( Character *const player_character = world() != nullptr ? world()->primary_avatar() : nullptr ) {
         if( player_character->sees( *this, p ) ) {
-            player_character->memorize_clear_decoration( get_abs( p ), "tr_" );
+            ccb::domains::character::memorize_clear_decoration(
+                *player_character, get_abs( p ), "tr_" );
         }
     }
     // If there was already a trap here, remove it.
@@ -180,9 +183,10 @@ void map::remove_trap( const tripoint_bub_ms &p )
         if( world() != nullptr && is_reality_bubble() ) {
             ccb::domains::maps::memory_cache_dec_set_dirty( *this,  p, true );
             set_draw_points_cache_dirty();
-            if( avatar *const player_character = world()->primary_avatar() ) {
+            if( Character *const player_character = world()->primary_avatar() ) {
                 if( player_character->sees( *this, p ) ) {
-                    player_character->memorize_clear_decoration( get_abs( p ), "tr_" );
+                    ccb::domains::character::memorize_clear_decoration(
+                        *player_character, get_abs( p ), "tr_" );
                 }
                 ccb::domains::character::add_known_trap( *player_character, p, tr_null.obj() );
             }

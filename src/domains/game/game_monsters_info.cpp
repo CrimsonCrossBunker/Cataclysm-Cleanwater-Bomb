@@ -1,4 +1,6 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
+#include "domains/character/player_session_state.h"
 #include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
@@ -11,7 +13,6 @@
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "butchery.h"
@@ -71,7 +72,6 @@
 #include "options.h"
 #include "domains/systems/output_text.h"
 #include "overmap.h"
-#include "game.h"
 #include "overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 #include "pathfinding.h"
@@ -112,40 +112,45 @@ static const species_id species_PLANT( "PLANT" );
 static const trait_id trait_M_DEFENDER( "M_DEFENDER" );
 
 static constexpr int DANGEROUS_PROXIMITY = 5;
-void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character *p,
-                            const time_duration &catch_duration ) // catching function
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
+
+void catch_a_monster( ccb::sim::WorldRuntime &wr, monster *fish, const tripoint_bub_ms &pos,
+                      Character *p, const time_duration &catch_duration ) // catching function
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
 
     //spawn the corpse, rotten by a part of the duration
     here.add_item_or_charges( pos, item::make_corpse( fish->type->id,
-                              calendar::now( runtime() ) + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
+                              calendar::now( wr ) + ccb::sim::random::range( ( p != nullptr ? p->world() : nullptr ),
                                       0_turns,
                                       catch_duration ) ) );
-    if( sim_world().u.sees( here, pos ) ) {
-        sim_world().u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );
+    if( sw.u.sees( here, pos ) ) {
+        sw.u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );
     }
     //quietly kill the caught
     fish->no_corpse_quiet = true;
     fish->die( &here, p );
 }
-Creature *game::is_hostile_nearby()
+Creature *is_hostile_nearby( ccb::sim::WorldRuntime &wr )
 {
-    int distance = ( options_manager::get_option<int>( runtime().options(),
+    int distance = ( options_manager::get_option<int>( wr.options(),
         "SAFEMODEPROXIMITY" ) <= 0 ) ? MAX_VIEW_DISTANCE :
-                   options_manager::get_option<int>( runtime().options(), "SAFEMODEPROXIMITY" );
-    return is_hostile_within( distance );
+                   options_manager::get_option<int>( wr.options(), "SAFEMODEPROXIMITY" );
+    return is_hostile_within( wr, distance );
 }
 
-Creature *game::is_hostile_very_close( bool dangerous )
+Creature *is_hostile_very_close( ccb::sim::WorldRuntime &wr, bool dangerous )
 {
-    return is_hostile_within( DANGEROUS_PROXIMITY, dangerous );
+    return is_hostile_within( wr, DANGEROUS_PROXIMITY, dangerous );
 }
 
-Creature *game::is_hostile_within( int distance, bool dangerous )
+Creature *is_hostile_within( ccb::sim::WorldRuntime &wr, int distance, bool dangerous )
 {
-    for( Creature *&critter : ccb::domains::character::get_visible_creatures( sim_world().u,  distance ) ) {
-        if( sim_world().u.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    for( Creature *&critter : ccb::domains::character::get_visible_creatures( sw.u,  distance ) ) {
+        if( sw.u.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
             if( dangerous ) {
                 if( critter->is_ranged_attacker() ) {
                     return critter;
@@ -153,7 +158,7 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 
                 const pathfinding_settings pf_settings = pathfinding_settings{ {{{ damage_bash, 8}}}, distance, distance * 2, 4, true, true, false, true, false, false };
                 const pathfinding_target pf_t = pathfinding_target::point( critter->pos_bub() );
-                if( !ccb::domains::maps::route( runtime().current_map(), sim_world().u.pos_bub(), pf_t,
+                if( !ccb::domains::maps::route( wr.current_map(), sw.u.pos_bub(), pf_t,
                                                 pf_settings ).empty() ) {
                     return critter;
                 }
@@ -166,17 +171,18 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
     return nullptr;
 }
 
-field_entry *game::is_in_dangerous_field()
+field_entry *is_in_dangerous_field( ccb::sim::WorldRuntime &wr )
 {
-    map &here = runtime().current_map();
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
     for( std::pair<const field_type_id, field_entry> &field : here.field_at(
-             sim_world().u.pos_bub() ) ) {
+             sw.u.pos_bub() ) ) {
         if( field.first.obj().has_acid &&
-            !options_manager::get_option<bool>( runtime().options(), "ACID_DANGER_WARNING" ) ) {
+            !options_manager::get_option<bool>( wr.options(), "ACID_DANGER_WARNING" ) ) {
             continue;
         }
-        if( sim_world().u.is_dangerous_field( field.second ) ) {
-            if( sim_world().u.body_state().in_vehicle ) {
+        if( sw.u.is_dangerous_field( field.second ) ) {
+            if( sw.u.body_state().in_vehicle ) {
                 bool not_safe = false;
                 for( const field_effect &fe : field.second.field_effects() ) {
                     not_safe |= !fe.immune_inside_vehicle;
@@ -192,23 +198,23 @@ field_entry *game::is_in_dangerous_field()
     return nullptr;
 }
 
-std::unordered_set<tripoint_abs_ms> game::get_fishable_locations_abs( int distance,
-        const tripoint_bub_ms &fish_pos )
+std::unordered_set<tripoint_abs_ms> get_fishable_locations_abs( ccb::sim::WorldRuntime &wr,
+        int distance, const tripoint_bub_ms &fish_pos )
 {
-    const std::unordered_set<tripoint_bub_ms> temp = game::get_fishable_locations_bub( distance,
+    const std::unordered_set<tripoint_bub_ms> temp = get_fishable_locations_bub( wr, distance,
         fish_pos );
     std::unordered_set<tripoint_abs_ms> result;
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     for( const tripoint_bub_ms pos : temp ) {
         result.insert( here.get_abs( pos ) );
     }
 
     return result;
 }
-std::unordered_set<tripoint_bub_ms> game::get_fishable_locations_bub( int distance,
-        const tripoint_bub_ms &fish_pos )
+std::unordered_set<tripoint_bub_ms> get_fishable_locations_bub( ccb::sim::WorldRuntime &wr,
+        int distance, const tripoint_bub_ms &fish_pos )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     // We're going to get the contiguous fishable terrain starting at
     // the provided fishing location (e.g. where a line was cast or a fish
@@ -235,24 +241,24 @@ std::unordered_set<tripoint_bub_ms> game::get_fishable_locations_bub( int distan
     } );
 }
 
-std::vector<monster *> game::get_fishable_monsters( std::unordered_set<tripoint_abs_ms>
-        &fishable_locations )
+std::vector<monster *> get_fishable_monsters( ccb::sim::WorldRuntime &wr,
+        std::unordered_set<tripoint_abs_ms> &fishable_locations )
 {
-    const map &here = runtime().current_map();
+    const map &here = wr.current_map();
     std::unordered_set<tripoint_bub_ms> temp;
 
     for( const tripoint_abs_ms pos : fishable_locations ) {
         temp.insert( here.get_bub( pos ) );
     }
 
-    return game::get_fishable_monsters( temp );
+    return get_fishable_monsters( wr, temp );
 }
 
-std::vector<monster *> game::get_fishable_monsters( std::unordered_set<tripoint_bub_ms>
-        &fishable_locations )
+std::vector<monster *> get_fishable_monsters( ccb::sim::WorldRuntime &wr,
+        std::unordered_set<tripoint_bub_ms> &fishable_locations )
 {
     std::vector<monster *> unique_fish;
-    for( monster &critter : all_monsters() ) {
+    for( monster &critter : all_monsters( wr ) ) {
         // If it is fishable...
         if( critter.has_flag( mon_flag_FISHABLE ) ) {
             const tripoint_bub_ms critter_pos = critter.pos_bub();
@@ -265,6 +271,8 @@ std::vector<monster *> game::get_fishable_monsters( std::unordered_set<tripoint_
 
     return unique_fish;
 }
+
+} // namespace ccb::domains::game
 
 namespace
 {
@@ -321,12 +329,13 @@ int mon_info_direction_index( const tripoint_bub_ms &view, const tripoint_bub_ms
     return 8;
 }
 
-void process_visible_creature_info( game &gm, const map &here, const tripoint_bub_ms &pos,
+void process_visible_creature_info( ccb::sim::WorldRuntime &wr, const map &here,
+                                    const tripoint_bub_ms &pos,
                                     Creature *c, int index, int iProxyDist,
                                     const time_duration &sm_ignored_turns,
                                     monster_visible_info &mon_visible, int &newseen )
 {
-    ccb::sim::SimWorld &world = gm.sim_world();
+    ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
     monster *m = dynamic_cast<monster *>( c );
     npc *p = dynamic_cast<npc *>( c );
     bool need_processing = false;
@@ -370,7 +379,7 @@ void process_visible_creature_info( game &gm, const map &here, const tripoint_bu
 
                 if( !passmon ) {
                     newseen++;
-                    mon_visible.new_seen_mon.push_back( gm.shared_from( critter ) );
+                    mon_visible.new_seen_mon.push_back( ccb::domains::game::shared_from( wr, critter ) );
                 }
             }
         }
@@ -407,16 +416,18 @@ void process_visible_creature_info( game &gm, const map &here, const tripoint_bu
     }
 }
 
-void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible, int newseen,
+void apply_mon_info_safemode_alerts( ccb::sim::WorldRuntime &wr,
+                                     monster_visible_info &mon_visible, int newseen,
                                      time_point previous_turn )
 {
-    ccb::sim::SimWorld &world = gm.sim_world();
+    ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
     if( uistate.distraction_hostile_spotted && newseen > world.mostseen ) {
         if( newseen - world.mostseen == 1 ) {
             if( !mon_visible.new_seen_mon.empty() ) {
                 monster &critter = *mon_visible.new_seen_mon.back();
-                gm.cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
-                                                    string_format( _( "%s spotted!" ), critter.name() ) );
+                ccb::domains::game::cancel_activity_or_ignore_query(
+                    wr, distraction_type::hostile_spotted_far,
+                    string_format( _( "%s spotted!" ), critter.name() ) );
                 if( world.u.has_trait( trait_M_DEFENDER ) && critter.type->in_species( species_PLANT ) ) {
                     ccb::sim::messages::push( critter.world(),  m_warning,
                                               _( "We have detected a %s - an enemy of the Mycus!" ), critter.name() );
@@ -431,49 +442,55 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
                 }
             } else {
                 //Hostile NPC
-                gm.cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
-                                                    _( "Hostile survivor spotted!" ) );
+                ccb::domains::game::cancel_activity_or_ignore_query(
+                    wr, distraction_type::hostile_spotted_far,
+                    _( "Hostile survivor spotted!" ) );
             }
         } else {
-            gm.cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
-                                                _( "Monsters spotted!" ) );
+            ccb::domains::game::cancel_activity_or_ignore_query(
+                wr, distraction_type::hostile_spotted_far,
+                _( "Monsters spotted!" ) );
         }
         world.turnssincelastmon = 0_turns;
         if( world.safe_mode == SAFE_MODE_ON ) {
-            gm.set_safe_mode( SAFE_MODE_STOP );
+            ccb::domains::game::set_safe_mode( wr, SAFE_MODE_STOP );
         }
-    } else if( calendar::now( gm.runtime() ) > previous_turn &&
-               options_manager::get_option<bool>( gm.runtime().options(), "AUTOSAFEMODE" ) &&
+    } else if( calendar::now( wr ) > previous_turn &&
+               options_manager::get_option<bool>( wr.options(), "AUTOSAFEMODE" ) &&
                newseen == 0 ) { // Auto safe mode, but only if it's a new turn
-        world.turnssincelastmon += calendar::now( gm.runtime() ) - previous_turn;
+        world.turnssincelastmon += calendar::now( wr ) - previous_turn;
         time_duration auto_safe_mode =
-            time_duration::from_turns( options_manager::get_option<int>( gm.runtime().options(),
+            time_duration::from_turns( options_manager::get_option<int>( wr.options(),
                 "AUTOSAFEMODETURNS" ) );
         if( world.turnssincelastmon >= auto_safe_mode && world.safe_mode == SAFE_MODE_OFF ) {
-            gm.set_safe_mode( SAFE_MODE_ON );
-            ccb::sim::messages::push( &gm.runtime(),  m_info, _( "Safe mode ON!" ) );
+            ccb::domains::game::set_safe_mode( wr, SAFE_MODE_ON );
+            ccb::sim::messages::push( &wr,  m_info, _( "Safe mode ON!" ) );
         }
     }
 
     if( newseen == 0 && world.safe_mode == SAFE_MODE_STOP ) {
-        gm.set_safe_mode( SAFE_MODE_ON );
+        ccb::domains::game::set_safe_mode( wr, SAFE_MODE_ON );
     }
 }
 
 } // namespace
 
-void game::mon_info_update( )
+namespace ccb::domains::game
 {
-    const map &here = runtime().current_map();
-    const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
+
+void mon_info_update( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    const map &here = wr.current_map();
+    const tripoint_bub_ms pos = sw.u.pos_bub( here );
 
     int newseen = 0;
-    const int safe_proxy_dist = options_manager::get_option<int>( runtime().options(),
+    const int safe_proxy_dist = options_manager::get_option<int>( wr.options(),
         "SAFEMODEPROXIMITY" );
     const int iProxyDist = ( safe_proxy_dist <= 0 ) ? MAX_VIEW_DISTANCE :
                            safe_proxy_dist;
 
-    monster_visible_info &mon_visible = sim_world().u.get_mon_visible();
+    monster_visible_info &mon_visible = ccb::domains::character::get_mon_visible( sw.u );
     mon_visible.has_dangerous_creature_in_proximity = false;
 
     // 7 0 1    unique_types uses these indices;
@@ -487,50 +504,51 @@ void game::mon_info_update( )
     }
     std::fill( mon_visible.dangerous.begin(), mon_visible.dangerous.end(), false );
 
-    const tripoint_bub_ms view = pos + sim_world().u.mind().view_offset;
+    const tripoint_bub_ms view = pos + sw.u.mind().view_offset;
     mon_visible.new_seen_mon.clear();
 
     static time_point previous_turn = calendar::turn_zero;
     const time_duration sm_ignored_turns =
-        time_duration::from_turns( options_manager::get_option<int>( runtime().options(),
+        time_duration::from_turns( options_manager::get_option<int>( wr.options(),
             "SAFEMODEIGNORETURNS" ) );
 
-    for( Creature *c : ccb::domains::character::get_visible_creatures( sim_world().u, MAPSIZE_X ) ) {
+    for( Creature *c : ccb::domains::character::get_visible_creatures( sw.u, MAPSIZE_X ) ) {
         const int index = mon_info_direction_index( view, c->pos_bub( here ) );
-        process_visible_creature_info( *this, here, pos, c, index, iProxyDist,
+        process_visible_creature_info( wr, here, pos, c, index, iProxyDist,
                                        sm_ignored_turns, mon_visible, newseen );
     }
 
-    apply_mon_info_safemode_alerts( *this, mon_visible, newseen, previous_turn );
+    apply_mon_info_safemode_alerts( wr, mon_visible, newseen, previous_turn );
 
-    if( runtime().mp_hooks() != nullptr ) {
-        runtime().mp_hooks()->mp_log_safemode_check(
-            runtime(), newseen, sim_world().mostseen,
-            static_cast<int>( sim_world().safe_mode ) );
+    if( wr.mp_hooks() != nullptr ) {
+        wr.mp_hooks()->mp_log_safemode_check(
+            wr, newseen, sw.mostseen,
+            static_cast<int>( sw.safe_mode ) );
     }
 
-    previous_turn = calendar::now( runtime() );
-    sim_world().mostseen = newseen;
+    previous_turn = calendar::now( wr );
+    sw.mostseen = newseen;
 }
 
-void game::cleanup_dead()
+void cleanup_dead( ccb::sim::WorldRuntime &wr )
 {
-    map &here = runtime().current_map();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
 
     // Dead monsters need to stay in the tracker until everything else that needs to die does so
     // This is because dying monsters can still interact with other dying monsters (@ref Creature::killer)
-    bool monster_is_dead = sim_world().critter_tracker->kill_marked_for_death();
+    bool monster_is_dead = sw.critter_tracker->kill_marked_for_death();
 
     bool npc_is_dead = false;
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
-    const bool has_regions = hooks != nullptr && hooks->has_regions( runtime() );
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool has_regions = hooks != nullptr && hooks->has_regions( wr );
     // can't use all_npcs as that does not include dead ones
-    for( const auto &n : sim_world().critter_tracker->active_npc ) {
+    for( const auto &n : sw.critter_tracker->active_npc ) {
         if( n->is_dead() ) {
             if( has_regions ) {
                 const tripoint_abs_sm sm_pos = n->pos_abs_sm();
                 map &owner = hooks->map_for_sm(
-                    runtime(), sim_world().m,
+                    wr, sw.m,
                     ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } );
                 const swap_map context( owner );
                 n->die( &owner, nullptr );
@@ -543,21 +561,23 @@ void game::cleanup_dead()
 
     if( monster_is_dead ) {
         // From here on, pointers to creatures get invalidated as dead creatures get removed.
-        sim_world().critter_tracker->remove_dead();
+        sw.critter_tracker->remove_dead();
     }
 
     if( npc_is_dead ) {
-        for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
+        for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end(); ) {
             if( ( *it )->is_dead() ) {
-                sim_world().u.get_mon_visible().remove_npc( ( *it ).get() );
-                remove_npc_follower( ( *it )->getID() );
-                runtime().overmaps()->remove_npc( ( *it )->getID() );
-                it = sim_world().critter_tracker->active_npc.erase( it );
+                ccb::domains::character::get_mon_visible( sw.u ).remove_npc( ( *it ).get() );
+                remove_npc_follower( wr, ( *it )->getID() );
+                wr.overmaps()->remove_npc( ( *it )->getID() );
+                it = sw.critter_tracker->active_npc.erase( it );
             } else {
                 ++it;
             }
         }
     }
 
-    sim_world().critter_died = false;
+    sw.critter_died = false;
 }
+
+} // namespace ccb::domains::game

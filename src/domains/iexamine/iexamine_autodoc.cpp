@@ -23,7 +23,6 @@
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bionic_activation.h"
 #include "bionics.h"
@@ -136,7 +135,6 @@
 #include "domains/character/char_health_ops.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
-#include "character.h"
 
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -501,7 +499,7 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     map &here = you.world()->current_map();
 
     bool adjacent_couch = false;
-    static avatar null_player;
+    Character null_player;
     tripoint_bub_ms couch_pos;
     Character &patient = player_on_couch( you, examp, null_player, adjacent_couch, couch_pos );
     Character &Operator = operator_present( you, examp, null_player );

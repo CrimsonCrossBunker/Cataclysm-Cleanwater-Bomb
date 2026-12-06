@@ -22,7 +22,6 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -125,7 +124,7 @@ void client_start_craft( ccb::sim::WorldRuntime &rt, const craft_command &comman
 void client_resume_craft( ccb::sim::WorldRuntime &rt, const item_location &source )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     const auto *ops = rt.session_domain_ops();
     if( !source || !source->is_craft() || !is_client_mode( session ) ||
         is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
@@ -241,7 +240,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     }
     ccb::sim::WorldRuntime &rt = *world;
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
         ( action != VEHICLE_INSTALL && !part ) ) {
         return;
@@ -359,7 +358,7 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
 void client_start_smash( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &position )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     map &here = rt.current_map();
     if( !is_client_mode( session ) || is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
         !here.inbounds( position ) ) {
@@ -437,7 +436,7 @@ bool client_drive_radio_car( ccb::sim::WorldRuntime &rt, const point_rel_ms &dir
     if( !is_client_mode( *rt.multiplayer_session() ) ) {
         return false;
     }
-    avatar &who = rt.u();
+    Character &who = rt.u();
     map &here = rt.current_map();
     const auto binding = read_radio_car_binding( who, here );
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
@@ -497,7 +496,7 @@ bool client_vehicle_control( ccb::sim::WorldRuntime &rt, const vehicle_control_s
 
 void client_query_vehicle_control( ccb::sim::WorldRuntime &rt )
 {
-    avatar &who = rt.u();
+    Character &who = rt.u();
     map &here = rt.current_map();
     vehicle *target = controlled_vehicle( who, here );
     tripoint_abs_ms position = who.pos_abs();
@@ -520,7 +519,7 @@ void client_query_vehicle_control( ccb::sim::WorldRuntime &rt )
 
 bool client_select_martial_style( ccb::sim::WorldRuntime &rt, const martial_style_choice &choice )
 {
-    avatar &who = rt.u();
+    Character &who = rt.u();
     if( !is_client_mode( *rt.multiplayer_session() ) || !valid_martial_style_choice( who, choice ) ) {
         return false;
     }

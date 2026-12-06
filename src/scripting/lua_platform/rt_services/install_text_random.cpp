@@ -17,8 +17,8 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bionics.h"
+#include "character.h"
 #include "creature.h"
 #include "dialogue.h"
 #include "global_vars.h"
@@ -34,6 +34,7 @@
 #include "translation.h"
 #include "type_id.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "weighted_list.h"
 
 static const efftype_id effect_sleep( "sleep" );
@@ -443,8 +444,9 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
         require_read();
         require_snippet_key( id, "services.lore.knows_snippet" );
         const std::shared_ptr<runtime> owner = weak.lock();
-        return owner->world_runtime->u().has_seen_snippet(
-                   snippet_id( id ) );
+        return owner && owner->world_runtime != nullptr &&
+               owner->world_runtime->sim_ops() != nullptr &&
+               owner->world_runtime->sim_ops()->has_seen_snippet( id );
     } );
     lore.set_function( "remember_snippet", [weak, require_write]( const std::string & id ) {
         require_write();
@@ -455,21 +457,27 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
                 "services.lore.remember_snippet requires an existing identified snippet or the native null id" );
         }
         const std::shared_ptr<runtime> owner = weak.lock();
-        avatar &player = owner->world_runtime->u();
-        const bool known = player.has_seen_snippet( native_id );
-        player.add_snippet( native_id );
+        if( !owner || owner->world_runtime == nullptr ||
+            owner->world_runtime->sim_ops() == nullptr ) {
+            return false;
+        }
+        const bool known = owner->world_runtime->sim_ops()->has_seen_snippet( native_id.str() );
+        owner->world_runtime->sim_ops()->add_snippet( native_id.str() );
         return !known;
     } );
     lore.set_function( "known_snippets", [weak, require_read]( sol::this_state state ) {
         require_read();
         sol::state_view lua_state( state );
         const std::shared_ptr<runtime> owner = weak.lock();
-        const std::set<snippet_id> &known = owner->world_runtime->u().get_snippets();
+        const std::vector<std::string> known =
+            ( owner && owner->world_runtime != nullptr &&
+              owner->world_runtime->sim_ops() != nullptr ) ?
+            owner->world_runtime->sim_ops()->known_snippets() : std::vector<std::string>{};
         sol::table result = lua_state.create_table(
                                 static_cast<int>( known.size() ), 0 );
         std::size_t index = 0;
-        for( const snippet_id &id : known ) {
-            result[++index] = id.str();
+        for( const std::string &id : known ) {
+            result[++index] = id;
         }
         return result;
     } );
@@ -492,7 +500,7 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
         if( !owner ) {
             throw std::runtime_error( "stale Platform runtime" );
         }
-        avatar &player = owner->world_runtime->u();
+        Character &player = owner->world_runtime->u();
         if( player.has_effect( effect_sleep ) || player.is_deaf() ) {
             return false;
         }

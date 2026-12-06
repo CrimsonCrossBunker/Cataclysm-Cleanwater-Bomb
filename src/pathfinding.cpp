@@ -22,7 +22,6 @@
 #include "debug.h"
 #include "domains/game/world_ops.h"
 #include "enums.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "map_scale_constants.h"

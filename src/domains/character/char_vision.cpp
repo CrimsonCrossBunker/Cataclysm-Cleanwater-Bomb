@@ -284,7 +284,7 @@ int ccb::domains::character::overmap_modified_sight_range( const Character &char
     sight += std::max( 0, char_self.posz() ) * 2;
 
     // Binoculars double your sight range.
-    // When adding checks here, also call game::update_overmap_seen at the place they first become true
+    // When adding checks here, also call ccb::domains::game::update_overmap_seen at the place they first become true
     bool has_optic = char_self.cache_has_item_with( flag_ZOOM ) ||
                      char_self.has_flag( json_flag_ENHANCED_VISION ) ||
                      ( char_self.is_mounted() && char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) );

@@ -34,7 +34,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -144,7 +143,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 
 namespace
 {
@@ -334,7 +332,7 @@ static void sendRadioSignal( Character &p, const flag_id &signal )
 
 std::optional<int> iuse::radiocontrol_tick( Character *p, item *it, const tripoint_bub_ms & )
 {
-    // A dropped controller has no operator; it must never alter the host avatar.
+    // A dropped controller has no operator; it must never alter the host player.
     if( !p ) {
         it->active = false;
         return 0;

@@ -1,3 +1,4 @@
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -148,7 +149,7 @@ std::string serialized_translocator_name( const tripoint_abs_omt &position )
     std::ostringstream stream;
     {
         JsonOut json( stream );
-        get_avatar().translocators.serialize( json );
+        ccb::domains::character::translocators( get_avatar() ).serialize( json );
     }
     const JsonObject root = json_loader::from_string( stream.str() ).get_object();
     for( JsonObject entry : root.get_array( "known_teleporters" ) ) {
@@ -776,15 +777,15 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     const tripoint_abs_ms source_position = project_to<coords::ms>( source );
     const tripoint_abs_ms destination_position = project_to<coords::ms>( destination );
 
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( source ) );
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( destination ) );
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( missing_source ) );
-    REQUIRE_FALSE( get_avatar().translocators.knows_translocator( missing_destination ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( source ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( missing_source ) );
+    REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( missing_destination ) );
     on_out_of_scope clear_copy_test_state( [&]() {
-        get_avatar().translocators.remove_translocator( source );
-        get_avatar().translocators.remove_translocator( destination );
-        get_avatar().translocators.remove_translocator( missing_source );
-        get_avatar().translocators.remove_translocator( missing_destination );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( source );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( destination );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( missing_source );
+        ccb::domains::character::translocators( get_avatar() ).remove_translocator( missing_destination );
         MAPBUFFER.clear_outside_reality_bubble();
     } );
 
@@ -824,9 +825,9 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         json.end_array();
         json.end_object();
     }
-    get_avatar().translocators.deserialize(
+    ccb::domains::character::translocators( get_avatar() ).deserialize(
         json_loader::from_string( teleporter_json.str() ).get_object() );
-    REQUIRE( get_avatar().translocators.knows_translocator( source ) );
+    REQUIRE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( source ) );
 
     get_globals().set_global_value( "lua_platform_copy_source", source_position );
     get_globals().set_global_value( "lua_platform_copy_destination", destination_position );
@@ -878,7 +879,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
     for( const parity_case &test_case : cases ) {
         const std::string &key = test_case.key;
         events = timed_event_manager();
-        REQUIRE_FALSE( get_avatar().translocators.knows_translocator( destination ) );
+        REQUIRE_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
         const JsonValue native_json = json_loader::from_string(
                                           native_location_copy_effect_json(
                                               test_case.copy_delay_text, key ) );
@@ -887,7 +888,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                                         "lua_platform_location_copy_native_parity" );
         native_effect.apply( conversation );
         REQUIRE( events.get_all().size() == 4 );
-        REQUIRE( get_avatar().translocators.knows_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
         CHECK( serialized_translocator_name( destination ) == "location-copy-source" );
 
         const std::list<timed_event> &native_queue = events.get_all();
@@ -973,7 +974,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                 };
             }
         }
-        REQUIRE( get_avatar().translocators.remove_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).remove_translocator( destination ) );
         events = timed_event_manager();
 
         const sol::protected_function_result platform_result = copy(
@@ -989,7 +990,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                native_copy_when );
         CHECK( value["key"].get<std::string>() == key );
         CHECK( value["events"].get<int>() == 4 );
-        REQUIRE( get_avatar().translocators.knows_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( destination ) );
         CHECK( serialized_translocator_name( destination ) == "location-copy-source" );
 
         events.add( timed_event_type::CUSTOM_LIGHT_LEVEL, sentinel_when, -1,
@@ -1052,7 +1053,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
         CHECK( native->string_id == "sentinel-id" );
         ++native;
         CHECK( native == queued.end() );
-        REQUIRE( get_avatar().translocators.remove_translocator( destination ) );
+        REQUIRE( ccb::domains::character::translocators( get_avatar() ).remove_translocator( destination ) );
     }
 
     const std::size_t before_missing_source = events.get_all().size();
@@ -1072,7 +1073,7 @@ TEST_CASE( "lua_platform_location_copy_matches_native_timed_submap_copy",
                 cata::lua_platform::script_time_duration::from_native( 1_turns ), missing_key );
     CHECK_FALSE( missing_result.valid() );
     CHECK( events.get_all().size() == before_missing_source );
-    CHECK_FALSE( get_avatar().translocators.knows_translocator( missing_destination ) );
+    CHECK_FALSE( ccb::domains::character::translocators( get_avatar() ).knows_translocator( missing_destination ) );
     for( int x = 0; x < 2; ++x ) {
         for( int y = 0; y < 2; ++y ) {
             CHECK_FALSE( MAPBUFFER.submap_exists( missing_source_base + point( x, y ) ) );

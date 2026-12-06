@@ -64,6 +64,20 @@ tripoint_bub_ms to_bub( const protocol::world_coord &c ) noexcept
 class MpSessionHooksImpl final : public sim::session::IMpSessionHooks
 {
     public:
+        scent_map *scent_for_active_map( const sim::WorldRuntime &rt ) const override {
+            if( rt.multiplayer_session() != nullptr &&
+                rt.multiplayer_session()->has_regions() ) {
+                return rt.multiplayer_session()->scent_for( rt.current_map() );
+            }
+            return nullptr;
+        }
+
+        void bind_world_session( sim::WorldRuntime &rt ) const override {
+            if( rt.multiplayer_session() != nullptr ) {
+                rt.multiplayer_session()->bind_world( &rt );
+            }
+        }
+
         bool is_client_mode( const sim::WorldRuntime &rt ) const override {
             return rt.multiplayer_session() != nullptr &&
                    cata_mp::is_client_mode( *rt.multiplayer_session() );

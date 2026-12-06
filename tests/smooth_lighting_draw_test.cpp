@@ -20,6 +20,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "cursesdef.h"
+#include "domains/character/player_session_state.h"
 #include "game.h"
 #include "level_cache.h"
 #include "legacy_frontends/legacy_world_globals.h"
@@ -223,7 +224,7 @@ TEST_CASE( "map_sprites_take_scene_light_and_overlays_fixed_light", "[smooth_lig
     }
     WHEN( "night on unexplored ground hides the tiles round the avatar" ) {
         // no memory and out of sight, so the tile draws the hidden vision effect
-        get_avatar().clear_map_memory();
+        ccb::domains::character::clear_map_memory( get_avatar() );
         calendar::turn = calendar::turn_zero;
         g->reset_light_level();
         policy_fixture::refresh_caches();

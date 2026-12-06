@@ -32,7 +32,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -69,7 +68,6 @@
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "hacksaw_activity.h"
 #include "vehicle_tool_use.h"
 #include "game_constants.h"

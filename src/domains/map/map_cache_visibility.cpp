@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_haslight( "haslight" );
@@ -144,7 +145,7 @@ void ccb::domains::maps::memory_cache_ter_set_dirty( const map &map_self,  const
 
 void ccb::domains::maps::memory_clear_vehicle_points( const map &map_self,  const vehicle &veh )
 {
-    avatar *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
+    Character *const player_character = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr;
     if( player_character == nullptr ) {
         return;
     }
@@ -153,7 +154,7 @@ void ccb::domains::maps::memory_clear_vehicle_points( const map &map_self,  cons
             continue;
         }
         ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( p ), true );
-        player_character->memorize_clear_decoration( p, "vp_" );
+        ccb::domains::character::memorize_clear_decoration( *player_character, p, "vp_" );
     }
 }
 
@@ -526,7 +527,7 @@ void ccb::domains::maps::build_map_cache( map &map_self,  const int zlev, bool s
         }
         return;
     }
-    avatar &u = map_self.world()->u();
+    Character &u = map_self.world()->u();
     Character::moncam_cache_t mcache = ccb::domains::character::get_active_moncams( u );
     Character::moncam_cache_t diff;
     std::set_symmetric_difference( u.body_state().moncam_cache.begin(), u.body_state().moncam_cache.end(), mcache.begin(),

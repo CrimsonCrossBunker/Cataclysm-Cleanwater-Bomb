@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "cata_variant.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "creature_tracker.h"
@@ -172,7 +171,7 @@ void kill_tracker::notify( const cata::event &event )
         return;
     }
     ccb::sim::WorldRuntime *const killer_wr = killer->world() != nullptr ? killer->world() : wr;
-    avatar &local = killer_wr->u();
+    Character &local = killer_wr->u();
     // Remote player bodies also appear in the legacy follower list. Their
     // persistent server-assigned proxy marker prevents credit leaking to host,
     // including between admission and connection-state publication.

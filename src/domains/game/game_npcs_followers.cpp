@@ -1,4 +1,6 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
+#include "domains/character/player_session_state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +15,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "butchery.h"
@@ -38,7 +39,6 @@
 #include "faction.h"
 #include "fault.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
@@ -128,58 +128,64 @@ static const npc_class_id NC_DOCTOR( "NC_DOCTOR" );
 static const trait_id trait_NPC_STARTING_NPC( "NPC_STARTING_NPC" );
 static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
 
-//Make any nearby overmap npcs active, and put them in the right location.
-void game::load_npcs()
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
-    activate_npcs( here, runtime().overmaps()->get_npcs_near_player( HALF_MAPSIZE - 1 ) );
-    sim_world().npcs_dirty = false;
+
+//Make any nearby overmap npcs active, and put them in the right location.
+void load_npcs( ccb::sim::WorldRuntime &wr )
+{
+    map &here = wr.current_map();
+    activate_npcs( wr, here, wr.overmaps()->get_npcs_near_player( HALF_MAPSIZE - 1 ) );
+    ccb::internal::game_split::sim_world_ref( wr ).npcs_dirty = false;
 }
 
-void game::load_npcs( map *here )
+void load_npcs( ccb::sim::WorldRuntime &wr, map *here )
 {
     const int radius = here->getmapsize() / 2;
     const tripoint_abs_sm center = here->get_abs_sub() + point_rel_sm( radius, radius );
     const swap_map context( *here );
     overmapbuffer &omb = ( here != nullptr && here->world() && here->world()->overmaps() ) ?
-                         *here->world()->overmaps() : *runtime().overmaps();
-    activate_npcs( *here, omb.get_npcs_near( center, radius ) );
+                         *here->world()->overmaps() : *wr.overmaps();
+    activate_npcs( wr, *here, omb.get_npcs_near( center, radius ) );
     if( here != nullptr && here->is_reality_bubble() ) {
-        sim_world().npcs_dirty = false;
+        ccb::internal::game_split::sim_world_ref( wr ).npcs_dirty = false;
     }
 }
 
-void game::unload_creatures_outside_resident_maps()
+void unload_creatures_outside_resident_maps( ccb::sim::WorldRuntime &wr )
 {
-    map &primary = sim_world().m;
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &primary = sw.m;
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
     if( hooks == nullptr ) {
         return;
     }
     const auto is_loaded = [&]( const tripoint_abs_sm &sm_pos ) {
         return hooks->loaded_map_at_sm(
-                   runtime(), primary,
+                   wr, primary,
                    ccb::protocol::world_coord{ sm_pos.x(), sm_pos.y(), sm_pos.z() } ) != nullptr;
     };
-    for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
+    for( auto it = sw.critter_tracker->active_npc.begin(); it != sw.critter_tracker->active_npc.end(); ) {
         npc &actor = **it;
         if( actor.has_native_player_control() || is_loaded( actor.pos_abs_sm() ) ) {
             ++it;
         } else {
             actor.on_unload();
-            it = sim_world().critter_tracker->active_npc.erase( it );
+            it = sw.critter_tracker->active_npc.erase( it );
         }
     }
-    for( monster &actor : all_monsters() ) {
+    for( monster &actor : all_monsters( wr ) ) {
         if( !is_loaded( actor.pos_abs_sm() ) ) {
-            despawn_monster( actor );
+            despawn_monster( wr, actor );
         }
     }
-    sim_world().critter_tracker->invalidate_reachability_cache();
+    sw.critter_tracker->invalidate_reachability_cache();
 }
 
-void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &nearby )
+void activate_npcs( ccb::sim::WorldRuntime &wr, map &here,
+                    const std::vector<shared_ptr_fast<npc>> &nearby )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     std::vector<shared_ptr_fast<npc>> just_added;
     for( const auto &temp : nearby ) {
         const tripoint_abs_sm sm_loc = temp->pos_abs_sm();
@@ -189,12 +195,12 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
             continue;
         }
         const character_id &id = temp->getID();
-        const auto found = std::find_if( sim_world().critter_tracker->active_npc.begin(),
-                                         sim_world().critter_tracker->active_npc.end(),
+        const auto found = std::find_if( sw.critter_tracker->active_npc.begin(),
+                                         sw.critter_tracker->active_npc.end(),
         [id]( const shared_ptr_fast<npc> &n ) {
             return n->getID() == id;
         } );
-        if( found != sim_world().critter_tracker->active_npc.end() || temp->is_active() ) {
+        if( found != sw.critter_tracker->active_npc.end() || temp->is_active() ) {
             continue;
         }
 
@@ -209,7 +215,7 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
         if( temp->marked_for_death ) {
             temp->die( &here, nullptr );
         } else {
-            sim_world().critter_tracker->active_npc.push_back( temp );
+            sw.critter_tracker->active_npc.push_back( temp );
             just_added.push_back( temp );
         }
     }
@@ -219,16 +225,16 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
     }
 }
 
-void game::on_witness_theft( const item &target )
+void on_witness_theft( ccb::sim::WorldRuntime &wr, const item &target )
 {
-    on_witness_theft( target, sim_world().u );
+    on_witness_theft( wr, target, ccb::internal::game_split::sim_world_ref( wr ).u );
 }
 
-void game::on_witness_theft( const item &target, Character &p )
+void on_witness_theft( ccb::sim::WorldRuntime &wr, const item &target, Character &p )
 {
-    const map &here = runtime().current_map();
+    const map &here = wr.current_map();
     std::vector<npc *> witnesses;
-    for( npc &elem : all_npcs() ) {
+    for( npc &elem : all_npcs( wr ) ) {
         if( rl_dist( elem.pos_bub(), p.pos_bub() ) < MAX_VIEW_DISTANCE &&
             elem.sees( here, p ) &&
             target.is_owned_by( elem ) ) {
@@ -248,60 +254,64 @@ void game::on_witness_theft( const item &target, Character &p )
     }
 }
 
-void game::unload_npcs()
+void unload_npcs( ccb::sim::WorldRuntime &wr )
 {
-    for( const auto &npc : sim_world().critter_tracker->active_npc ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    for( const auto &npc : sw.critter_tracker->active_npc ) {
         npc->on_unload();
     }
 
-    sim_world().critter_tracker->clear_npcs();
+    sw.critter_tracker->clear_npcs();
 }
 
-void game::remove_npc( character_id const &id )
+void remove_npc( ccb::sim::WorldRuntime &wr, character_id const &id )
 {
-    std::list<shared_ptr_fast<npc>> &active_npc = sim_world().critter_tracker->active_npc;
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    std::list<shared_ptr_fast<npc>> &active_npc = sw.critter_tracker->active_npc;
     auto const it = std::find_if( active_npc.begin(), active_npc.end(),
     [id]( shared_ptr_fast<npc> const & n ) {
         return n->getID() == id;
     } );
     if( it != active_npc.end() ) {
-        sim_world().u.get_mon_visible().remove_npc( it->get() );
+        ccb::domains::character::get_mon_visible( sw.u ).remove_npc( it->get() );
         retire_npc_lifetime( **it );
         active_npc.erase( it );
     }
 }
 
-void game::reload_npcs()
+void reload_npcs( ccb::sim::WorldRuntime &wr )
 {
     // TODO: Make it not invoke the "on_unload" command for the NPCs that will be loaded anyway
     // and not invoke "on_load" for those NPCs that avoided unloading this way.
-    unload_npcs();
-    load_npcs();
+    unload_npcs( wr );
+    load_npcs( wr );
 }
 
-const kill_statistics &game::get_kill_tracker() const
+const kill_statistics &get_kill_tracker( const ccb::sim::WorldRuntime &wr )
 {
-    return ccb::domains::character::get_kill_statistics( sim_world().u );
+    return ccb::domains::character::get_kill_statistics(
+               ccb::internal::game_split::sim_world_ref( wr ).u );
 }
 
-void game::create_starting_npcs()
+void create_starting_npcs( ccb::sim::WorldRuntime &wr )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     //We don't want more than one starting npc per starting location
     const int radius = 1;
-    overmapbuffer &omb = *runtime().overmaps();
+    overmapbuffer &omb = *wr.overmaps();
     if( !omb.get_npcs_near_player( radius ).empty() ) {
         return; //There is already an NPC in this starting location
     }
 
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
-    tmp->bind_world( &runtime() );
+    tmp->bind_world( &wr );
     tmp->normalize();
     tmp->randomize( ccb::sim::random::chance( omb.world(),  2 ) ? NC_DOCTOR : npc_class_id::NULL_ID() );
     // hardcoded, consistent NPC position
     // start_loc::place_player relies on this and must be updated if this is changed
-    tmp->spawn_at_precise( sim_world().u.pos_abs() + point::north_west );
+    tmp->spawn_at_precise( sw.u.pos_abs() + point::north_west );
     omb.insert_npc( tmp );
-    tmp->form_opinion( sim_world().u );
+    tmp->form_opinion( sw.u );
     tmp->set_attitude( NPCATT_NULL );
     //This sets the NPC mission. This NPC remains in the starting location.
     tmp->mission = NPC_MISSION_SHELTER;
@@ -309,29 +319,33 @@ void game::create_starting_npcs()
     tmp->toggle_trait( trait_NPC_STARTING_NPC );
     tmp->set_fac( faction_no_faction );
     //One random starting NPC mission
-    tmp->add_new_mission( runtime().missions()->reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
+    tmp->add_new_mission( wr.missions()->reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
             tmp->getID() ) );
-    ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn( *tmp, "starting" );
+    ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn( *tmp, "starting" );
 }
-npc *game::find_npc( character_id id )
+npc *find_npc( ccb::sim::WorldRuntime &wr, character_id id )
 {
-    return runtime().overmaps()->find_npc( id ).get();
+    return wr.overmaps()->find_npc( id ).get();
 }
 
-npc *game::find_npc_by_unique_id( const std::string &unique_id )
+npc *find_npc_by_unique_id( ccb::sim::WorldRuntime &wr, const std::string &unique_id )
 {
-    return runtime().overmaps()->find_npc_by_unique_id( unique_id ).get();
+    return wr.overmaps()->find_npc_by_unique_id( unique_id ).get();
 }
 
-void game::add_npc_follower( const character_id &id )
+void add_npc_follower( ccb::sim::WorldRuntime &wr, const character_id &id )
 {
-    sim_world().u.follower_ids.insert( id );
+    ccb::domains::character::follower_ids(
+        ccb::internal::game_split::sim_world_ref( wr ).u ).insert( id );
 }
 
-void game::remove_npc_follower( const character_id &id )
+void remove_npc_follower( ccb::sim::WorldRuntime &wr, const character_id &id )
 {
-    sim_world().u.follower_ids.erase( id );
+    ccb::domains::character::follower_ids(
+        ccb::internal::game_split::sim_world_ref( wr ).u ).erase( id );
 }
+
+} // namespace ccb::domains::game
 
 static void update_faction_api( npc *guy )
 {
@@ -341,9 +355,12 @@ static void update_faction_api( npc *guy )
     }
 }
 
-void game::validate_linked_vehicles()
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
+
+void validate_linked_vehicles( ccb::sim::WorldRuntime &wr )
+{
+    map &here = wr.current_map();
 
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *v = veh.v;
@@ -358,18 +375,18 @@ void game::validate_linked_vehicles()
     }
 }
 
-void game::validate_mounted_npcs()
+void validate_mounted_npcs( ccb::sim::WorldRuntime &wr )
 {
-    for( monster &m : all_monsters() ) {
+    for( monster &m : all_monsters( wr ) ) {
         if( m.has_effect( effect_ridden ) && m.mounted_player_id.is_valid() ) {
-            Character *mounted_pl = critter_by_id<Character>( m.mounted_player_id );
+            Character *mounted_pl = critter_by_id<Character>( wr, m.mounted_player_id );
             if( !mounted_pl ) {
                 // Target no longer valid.
                 m.mounted_player_id = character_id();
                 m.remove_effect( effect_ridden );
                 continue;
             }
-            mounted_pl->body_state().mounted_creature = shared_from( m );
+            mounted_pl->body_state().mounted_creature = shared_from( wr, m );
             mounted_pl->setpos( m.pos_abs() );
             mounted_pl->add_effect( effect_riding, 1_turns, true );
             m.mounted_player = mounted_pl;
@@ -377,55 +394,58 @@ void game::validate_mounted_npcs()
     }
 }
 
-void game::validate_npc_followers()
+void validate_npc_followers( ccb::sim::WorldRuntime &wr )
 {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     // Make sure visible followers are in the list.
-    const std::vector<npc *> visible_followers = get_npcs_if( [&]( const npc & guy ) {
+    const std::vector<npc *> visible_followers = get_npcs_if( wr, [&]( const npc & guy ) {
         return guy.is_player_ally();
     } );
     for( npc *guy : visible_followers ) {
         update_faction_api( guy );
-        add_npc_follower( guy->getID() );
+        add_npc_follower( wr, guy->getID() );
     }
     // Make sure overmapbuffered NPC followers are in the list.
-    for( const auto &temp_guy : runtime().overmaps()->get_npcs_near_player( 300 ) ) {
+    for( const auto &temp_guy : wr.overmaps()->get_npcs_near_player( 300 ) ) {
         npc *guy = temp_guy.get();
         if( guy->is_player_ally() ) {
             update_faction_api( guy );
-            add_npc_follower( guy->getID() );
+            add_npc_follower( wr, guy->getID() );
         }
     }
     // Make sure that serialized player followers sync up with game list
-    for( const character_id &temp_id : sim_world().u.follower_ids ) {
-        add_npc_follower( temp_id );
+    for( const character_id &temp_id : ccb::domains::character::follower_ids( sw.u ) ) {
+        add_npc_follower( wr, temp_id );
     }
 }
 
-void game::validate_camps()
+void validate_camps( ccb::sim::WorldRuntime &wr )
 {
-    map &here = runtime().current_map();
-    overmapbuffer &omb = *runtime().overmaps();
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
+    overmapbuffer &omb = *wr.overmaps();
 
-    basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  sim_world().u.pos_bub() );
+    basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  sw.u.pos_bub() );
     if( camp.is_valid() ) {
         omb.add_camp( camp );
-        ccb::domains::maps::remove_submap_camp( here,  sim_world().u.pos_bub() );
+        ccb::domains::maps::remove_submap_camp( here,  sw.u.pos_bub() );
     } else if( camp.camp_omt_pos() != tripoint_abs_omt() ) {
         std::string camp_name = _( "Faction Camp" );
         camp.set_name( camp_name );
         omb.add_camp( camp );
-        ccb::domains::maps::remove_submap_camp( here,  sim_world().u.pos_bub() );
+        ccb::domains::maps::remove_submap_camp( here,  sw.u.pos_bub() );
     }
 }
 
-std::set<character_id> game::get_follower_list()
+std::set<character_id> get_follower_list( ccb::sim::WorldRuntime &wr )
 {
-    return sim_world().u.get_followers();
+    return ccb::domains::character::get_followers(
+               ccb::internal::game_split::sim_world_ref( wr ).u );
 }
-void game::reset_npc_dispositions()
+void reset_npc_dispositions( ccb::sim::WorldRuntime &wr )
 {
-    overmapbuffer &omb = *runtime().overmaps();
-    for( character_id elem : get_follower_list() ) {
+    overmapbuffer &omb = *wr.overmaps();
+    for( character_id elem : get_follower_list( wr ) ) {
         shared_ptr_fast<npc> npc_to_get = omb.find_npc( elem );
         if( !npc_to_get )  {
             continue;
@@ -436,18 +456,18 @@ void game::reset_npc_dispositions()
         npc_to_add->set_attitude( NPCATT_NULL );
         npc_to_add->op_of_u = npc_opinion();
         npc_to_add->set_fac( faction_no_faction );
-        npc_to_add->add_new_mission( runtime().missions()->reserve_random( ORIGIN_ANY_NPC,
+        npc_to_add->add_new_mission( wr.missions()->reserve_random( ORIGIN_ANY_NPC,
                 npc_to_add->pos_abs_omt(),
                 npc_to_add->getID() ) );
 
     }
 
 }
-void game::disp_NPC_epilogues()
+void disp_NPC_epilogues( ccb::sim::WorldRuntime &wr )
 {
     // TODO: This search needs to be expanded to all NPCs
-    overmapbuffer &omb = *runtime().overmaps();
-    for( character_id elem : get_follower_list() ) {
+    overmapbuffer &omb = *wr.overmaps();
+    for( character_id elem : get_follower_list( wr ) ) {
         shared_ptr_fast<npc> guy = omb.find_npc( elem );
         if( !guy ) {
             continue;
@@ -457,9 +477,10 @@ void game::disp_NPC_epilogues()
     }
 }
 
-void game::display_faction_epilogues()
+void display_faction_epilogues( ccb::sim::WorldRuntime &wr )
 {
-    for( const auto &elem : sim_world().faction_manager_ptr->all() ) {
+    const ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    for( const auto &elem : sw.faction_manager_ptr->all() ) {
         if( elem.second.known_by_u ) {
             const std::vector<std::string> epilogue = elem.second.epilogue();
             if( !epilogue.empty() ) {
@@ -473,21 +494,21 @@ void game::display_faction_epilogues()
         }
     }
 }
-bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &npc_class,
-                      std::string &unique_id,
-                      std::vector<trait_id> &traits, std::optional<time_duration> lifespan )
+bool spawn_npc( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p,
+                const string_id<npc_template> &npc_class, std::string &unique_id,
+                std::vector<trait_id> &traits, std::optional<time_duration> lifespan )
 {
-    if( !unique_id.empty() && unique_npc_exists( unique_id ) ) {
+    if( !unique_id.empty() && unique_npc_exists( wr, unique_id ) ) {
         add_msg_debug( debugmode::DF_NPC, "NPC with unique id %s already exists.", unique_id );
         return false;
     }
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
-    tmp->bind_world( &runtime() );
+    tmp->bind_world( &wr );
     tmp->normalize();
     tmp->load_npc_template( npc_class );
-    tmp->spawn_at_precise( runtime().current_map().get_abs( p ) );
-    if( !runtime().creatures()->creature_at( p, true ) ) {
-        runtime().overmaps()->insert_npc( tmp );
+    tmp->spawn_at_precise( wr.current_map().get_abs( p ) );
+    if( !wr.creatures()->creature_at( p, true ) ) {
+        wr.overmaps()->insert_npc( tmp );
         for( const trait_id &new_trait : traits ) {
             tmp->set_mutation( new_trait );
         }
@@ -497,29 +518,34 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
         if( lifespan.has_value() ) {
             tmp->set_summon_time( lifespan.value() );
         }
-        load_npcs();
-        ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn(
+        load_npcs( wr );
+        ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn(
             *tmp, "summon" );
         return true;
     } else {
         return false;
     }
 }
+
+} // namespace ccb::domains::game
+
 namespace
 {
-faction *forbidden_local_faction( const game &gm, Character &who, bool public_goods )
+faction *forbidden_local_faction( const ccb::sim::WorldRuntime &wr, Character &who,
+                                  bool public_goods )
 {
-    if( !options_manager::get_option<bool>( gm.runtime().options(), "FACTION_TERRITORY_CHECKS" ) ) {
+    if( !options_manager::get_option<bool>( wr.options(), "FACTION_TERRITORY_CHECKS" ) ) {
         return nullptr;
     }
     overmapbuffer &omb = ( who.world() && who.world()->overmaps() ) ? *who.world()->overmaps() :
-                         *gm.runtime().overmaps();
+                         *wr.overmaps();
     const auto camp = omb.find_camp( who.pos_abs_omt().xy() );
     if( !camp ) {
         return nullptr;
     }
     basecamp &base = **camp;
-    faction *owner = gm.sim_world().faction_manager_ptr->get( base.get_owner() );
+    faction *owner = ccb::internal::game_split::sim_world_ref( wr ).faction_manager_ptr->get(
+                         base.get_owner() );
     if( owner == nullptr ||
         ( owner->limited_area_claim && who.pos_abs_omt() != base.camp_omt_pos() ) ||
         base.allowed_access_by( who, public_goods ) || owner->likes_u < -10 ) {
@@ -529,24 +555,28 @@ faction *forbidden_local_faction( const game &gm, Character &who, bool public_go
 }
 } // namespace
 
-std::string game::local_faction_action_warning( Character &who, bool public_goods ) const
+namespace ccb::domains::game
 {
-    const faction *owner = forbidden_local_faction( *this, who, public_goods );
+
+std::string local_faction_action_warning( const ccb::sim::WorldRuntime &wr, Character &who,
+        bool public_goods )
+{
+    const faction *owner = forbidden_local_faction( wr, who, public_goods );
     return owner ? string_format(
                _( "You're in the territory of %s, they probably won't appreciate your actions.  Continue anyway?" ),
                owner->get_name() ) : std::string();
 }
 
-bool game::warn_character_maybe_anger_local_faction( Character &who, bool really_bad_offense,
-        bool public_goods, std::optional<bool> consent ) const
+bool warn_character_maybe_anger_local_faction( const ccb::sim::WorldRuntime &wr, Character &who,
+        bool really_bad_offense, bool public_goods, std::optional<bool> consent )
 {
-    faction *owner = forbidden_local_faction( *this, who, public_goods );
+    faction *owner = forbidden_local_faction( wr, who, public_goods );
     if( !owner ) {
         return true;
     }
     if( !( consent ? *consent : ccb::sim::prompts::confirm_actor_yn_or_decline( who,
             "game::warn_local_faction",
-            local_faction_action_warning( who, public_goods ) ) ) ) {
+            local_faction_action_warning( wr, who, public_goods ) ) ) ) {
         return false;
     }
     owner->likes_u -= really_bad_offense ? 20 : 5;
@@ -555,22 +585,24 @@ bool game::warn_character_maybe_anger_local_faction( Character &who, bool really
     return true;
 }
 
-bool game::warn_player_maybe_anger_local_faction( bool really_bad_offense,
-        bool asking_for_public_goods ) const
+bool warn_player_maybe_anger_local_faction( const ccb::sim::WorldRuntime &wr,
+        bool really_bad_offense, bool asking_for_public_goods )
 {
-    return warn_character_maybe_anger_local_faction( sim_world().u, really_bad_offense,
+    Character &u = const_cast<Character &>( ccb::internal::game_split::sim_world_ref( wr ).u );
+    return warn_character_maybe_anger_local_faction( wr, u, really_bad_offense,
             asking_for_public_goods, std::nullopt );
 }
-void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
+void perhaps_add_random_npc( ccb::sim::WorldRuntime &wr, bool ignore_spawn_timers_and_rates )
 {
-    if( !ignore_spawn_timers_and_rates && !calendar::once_every( runtime(), 1_hours ) ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( !ignore_spawn_timers_and_rates && !calendar::once_every( wr, 1_hours ) ) {
         return;
     }
     // Create a new NPC?
 
-    overmapbuffer &omb = *runtime().overmaps();
-    const double spawn_time = omb.get_settings( sim_world().u.pos_abs_omt() ).npc_spawn_time *
-                              options_manager::get_option<float>( runtime().options(), "NPC_SPAWNTIME" ) / 4.0;
+    overmapbuffer &omb = *wr.overmaps();
+    const double spawn_time = omb.get_settings( sw.u.pos_abs_omt() ).npc_spawn_time *
+                              options_manager::get_option<float>( wr.options(), "NPC_SPAWNTIME" ) / 4.0;
     if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {
         return;
     }
@@ -603,7 +635,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
         if( counter >= 10 ) {
             return;
         }
-        const tripoint_abs_omt u_omt = sim_world().u.pos_abs_omt();
+        const tripoint_abs_omt u_omt = sw.u.pos_abs_omt();
         spawn_point = u_omt + point( ccb::sim::random::range( omb.world(),  -radius_spawn_range,
                                      radius_spawn_range ),
                                      ccb::sim::random::range( omb.world(),  -radius_spawn_range, radius_spawn_range ) );
@@ -617,7 +649,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
         counter += 1;
     }
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
-    tmp->bind_world( &runtime() );
+    tmp->bind_world( &wr );
     tmp->normalize();
     tmp->randomize();
 
@@ -635,18 +667,20 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     new_fac_id += tmp->identity().name;
     new_fac_id += std::to_string( tmp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = sim_world().faction_manager_ptr->add_new_faction( tmp->identity().name, faction_id( new_fac_id ),
+    faction *new_solo_fac = sw.faction_manager_ptr->add_new_faction( tmp->identity().name, faction_id( new_fac_id ),
         faction_no_faction );
     tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     // adds the npc to the correct overmap.
     tmp->spawn_at_omt( spawn_point );
     omb.insert_npc( tmp );
-    tmp->form_opinion( sim_world().u );
+    tmp->form_opinion( sw.u );
     tmp->mission = NPC_MISSION_NULL;
     tmp->long_term_goal_action();
-    tmp->add_new_mission( runtime().missions()->reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
+    tmp->add_new_mission( wr.missions()->reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
             tmp->getID() ) );
     // This will make the new NPC active- if its nearby to the player
-    load_npcs();
-    ccb::sim::scripting::domain_script_port( &runtime() ).dispatch_native_npc_spawn( *tmp, "random" );
+    load_npcs( wr );
+    ccb::sim::scripting::domain_script_port( &wr ).dispatch_native_npc_spawn( *tmp, "random" );
 }
+
+} // namespace ccb::domains::game

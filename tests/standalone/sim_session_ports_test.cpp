@@ -17,7 +17,7 @@
 
 class Creature {};
 class Character {};
-class avatar : public Character {};
+using avatar = Character;
 class npc : public Character {};
 class monster {};
 class item {};

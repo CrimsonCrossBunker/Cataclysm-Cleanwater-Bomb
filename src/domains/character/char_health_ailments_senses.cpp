@@ -86,6 +86,7 @@
 #include "weighted_list.h"
 #include "wound.h"
 #include "domains/character/char_health_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -356,6 +357,10 @@ void Character::vomit()
 
 void Character::clear_nutrition()
 {
+    if( auto *const ps = mind_.player_session_ptr() ) {
+        ps->calorie_diary.clear();
+        ps->calorie_diary.emplace_front();
+    }
     metabolism_.consumption_history.clear();
 }
 

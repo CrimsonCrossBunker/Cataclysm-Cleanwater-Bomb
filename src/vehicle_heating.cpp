@@ -6,7 +6,6 @@
 
 #include "activity_host_context.h"
 #include "activity_actor.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "cached_options.h"
 #include "cata_scope_helpers.h"

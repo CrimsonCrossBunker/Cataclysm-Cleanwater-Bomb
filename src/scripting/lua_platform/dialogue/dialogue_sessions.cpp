@@ -29,7 +29,6 @@
 #include <utility>
 #include <vector>
 
-#include "character.h"
 #include "creature.h"
 #include "event.h"
 #include "event_bus.h"
@@ -302,6 +301,9 @@ void begin_dialogue( ::dialogue &d )
         std::make_shared<dialogue_lifetime>();
     lifetime->native_dialogue = &d;
     registry.lifetimes[&d] = lifetime;
+    d.set_session_retire_hook( []( ::dialogue &target ) noexcept {
+        end_session( target );
+    } );
 }
 
 dialogue_session_ptr begin_session(

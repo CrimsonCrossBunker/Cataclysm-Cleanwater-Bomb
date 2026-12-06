@@ -1,7 +1,8 @@
 #include "lua_platform_content.h"
 #include "sim/session/viewport_presentation_port.h"
 
-#include "game.h" // IWYU pragma: associated
+#include "savegame.h"
+#include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
 
 #include <algorithm>
@@ -16,7 +17,6 @@
 #include <vector>
 
 #include "achievement.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "cata_io.h"
 #include "cata_path.h"
@@ -97,29 +97,33 @@ int savegame_loading_version = savegame_version;
 /*
  * Save to opened character.sav
  */
-void game::serialize_json( std::ostream &fout )
+namespace ccb::domains::game
+{
+
+void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 {
     /*
      * Format version 12: Fully json, save the header. Weather and memorial exist elsewhere.
      * To prevent (or encourage) confusion, there is no version 8. (cata 0.8 uses v7)
      */
     // Header
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     JsonOut json( fout, true ); // pretty-print
 
     json.start_object();
     // basic game state information.
     json.member( "savegame_loading_version", savegame_version );
-    json.member( "turn", calendar::now( runtime() ) );
+    json.member( "turn", calendar::now( wr ) );
     json.member( "debug_mode", debug_mode );
     json.member( "calendar_start", calendar::start_of_cataclysm );
     json.member( "game_start", calendar::start_of_game );
     json.member( "initial_season", static_cast<int>( calendar::initial_season ) );
-    json.member( "dimension_prefix", get_dimension_prefix() );
-    json.member( "auto_travel_mode", sim_world().auto_travel_mode );
-    json.member( "run_mode", static_cast<int>( sim_world().safe_mode ) );
-    json.member( "mostseen", sim_world().mostseen );
+    json.member( "dimension_prefix", get_dimension_prefix( wr ) );
+    json.member( "auto_travel_mode", sw.auto_travel_mode );
+    json.member( "run_mode", static_cast<int>( sw.safe_mode ) );
+    json.member( "mostseen", sw.mostseen );
     // current map coordinates
-    tripoint_abs_sm pos_abs_sm = runtime().current_map().get_abs_sub();
+    tripoint_abs_sm pos_abs_sm = wr.current_map().get_abs_sub();
     point_abs_om pos_om;
     tripoint_om_sm pos_sm;
     std::tie( pos_om, pos_sm ) = project_remain<coords::om>( pos_abs_sm );
@@ -129,28 +133,28 @@ void game::serialize_json( std::ostream &fout )
     json.member( "om_x", pos_om.x() );
     json.member( "om_y", pos_om.y() );
     // view offset
-    json.member( "view_offset_x", sim_world().u.mind().view_offset.x() );
-    json.member( "view_offset_y", sim_world().u.mind().view_offset.y() );
-    json.member( "view_offset_z", sim_world().u.mind().view_offset.z() );
+    json.member( "view_offset_x", sw.u.mind().view_offset.x() );
+    json.member( "view_offset_y", sw.u.mind().view_offset.y() );
+    json.member( "view_offset_z", sw.u.mind().view_offset.z() );
 
-    json.member( "grscent", sim_world().scent.serialize() );
-    json.member( "typescent", sim_world().scent.serialize( true ) );
+    json.member( "grscent", sw.scent.serialize() );
+    json.member( "typescent", sw.scent.serialize( true ) );
 
     // Then each monster
-    json.member( "active_monsters", *sim_world().critter_tracker );
+    json.member( "active_monsters", *sw.critter_tracker );
 
-    json.member( "driving_view_offset", driving_view_offset );
-    json.member( "turnssincelastmon", sim_world().turnssincelastmon );
-    json.member( "bVMonsterLookFire", bVMonsterLookFire );
+    json.member( "driving_view_offset", sw.driving_view_offset );
+    json.member( "turnssincelastmon", sw.turnssincelastmon );
+    json.member( "bVMonsterLookFire", sw.bVMonsterLookFire );
 
     // save stats.
-    json.member( "stats_tracker", *sim_world().stats_tracker_ptr );
-    json.member( "achievements_tracker", *sim_world().achievements_tracker_ptr );
+    json.member( "stats_tracker", *sw.stats_tracker_ptr );
+    json.member( "achievements_tracker", *sw.achievements_tracker_ptr );
 
-    json.member( "player", sim_world().u );
+    json.member( "player", sw.u );
     json.member( "lua_avatar_turn_tasks" );
     json.start_array();
-    for( const lua_turn_task &task : sim_world().lua_avatar_turn_tasks ) {
+    for( const lua_turn_task &task : sw.lua_avatar_turn_tasks ) {
         json.start_object();
         json.member( "due", task.due );
         json.member( "mod", task.mod );
@@ -159,11 +163,13 @@ void game::serialize_json( std::ostream &fout )
         json.end_object();
     }
     json.end_array();
-    sim_world().global_variables_instance.serialize( json );
-    ccb::sim::messages::serialize( &runtime(), json );
-    json.member( "unique_npcs", sim_world().unique_npcs );
+    sw.global_variables_instance.serialize( json );
+    ccb::sim::messages::serialize( &wr, json );
+    json.member( "unique_npcs", sw.unique_npcs );
     json.end_object();
 }
+
+} // namespace ccb::domains::game
 
 std::string scent_map::serialize( bool is_type ) const
 {
@@ -215,35 +221,16 @@ static size_t chkversion( std::istream &fin )
  * Parse an open .sav file.
  */
 
-void game::unserialize( std::istream &fin, const cata_path &path )
+namespace ccb::domains::game
 {
-    try {
-        size_t json_file_offset = chkversion( fin );
-        JsonObject data = json_loader::from_path_at_offset( path, json_file_offset );
-        if( data.has_member( "savegame_loading_version" ) ) {
-            data.read( "savegame_loading_version", savegame_loading_version );
-        }
-        unserialize_impl( data );
-    } catch( const JsonError &jsonerr ) {
-        debugmsg( "Bad save json\n%s", jsonerr.c_str() );
-        throw;
-    }
-}
 
-void game::unserialize( std::string fin )
+namespace
 {
-    try {
-        JsonObject data = json_loader::from_string( std::move( fin ) );
-        savegame_loading_version = data.get_int( "savegame_loading_version" );
-        unserialize_impl( data );
-    } catch( const JsonError &jsonerr ) {
-        debugmsg( "Bad save json\n%s", jsonerr.c_str() );
-        throw;
-    }
-}
 
-void game::unserialize_impl( const JsonObject &data )
+void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
 {
+    data.bind_world( &wr );
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     int tmpturn = 0;
     int tmpcalstart = 0;
     int tmprun = 0;
@@ -262,61 +249,61 @@ void game::unserialize_impl( const JsonObject &data )
             debugmsg( "invalid dimension loaded, using default dimension instead" );
             loaded_dimension_prefix = dimension_world_default;
         }
-        sim_world().dimension_prefix = loaded_dimension_prefix;
-        load_dimension_data();
+        sw.dimension_prefix = loaded_dimension_prefix;
+        load_dimension_data( wr );
     }
 
-    data.read( "auto_travel_mode", sim_world().auto_travel_mode );
+    data.read( "auto_travel_mode", sw.auto_travel_mode );
     data.read( "run_mode", tmprun );
-    data.read( "mostseen", sim_world().mostseen );
+    data.read( "mostseen", sw.mostseen );
     data.read( "levx", lev.x() );
     data.read( "levy", lev.y() );
     data.read( "levz", lev.z() );
     data.read( "om_x", com.x() );
     data.read( "om_y", com.y() );
 
-    data.read( "view_offset_x", sim_world().u.mind().view_offset.x() );
-    data.read( "view_offset_y", sim_world().u.mind().view_offset.y() );
-    data.read( "view_offset_z", sim_world().u.mind().view_offset.z() );
+    data.read( "view_offset_x", sw.u.mind().view_offset.x() );
+    data.read( "view_offset_y", sw.u.mind().view_offset.y() );
+    data.read( "view_offset_z", sw.u.mind().view_offset.z() );
 
-    calendar::set_now( runtime(), time_point( tmpturn ) );
+    calendar::set_now( wr, time_point( tmpturn ) );
     calendar::start_of_cataclysm = time_point( tmpcalstart );
 
     if( !data.read( "game_start", calendar::start_of_game ) ) {
         calendar::start_of_game = calendar::start_of_cataclysm;
     }
 
-    load_map( project_combine( com, lev ), /*pump_events=*/true );
+    load_map( wr, project_combine( com, lev ), /*pump_events=*/true );
 
-    sim_world().safe_mode = static_cast<safe_mode_type>( tmprun );
+    sw.safe_mode = static_cast<safe_mode_type>( tmprun );
 
     std::string linebuff;
     std::string linebuf;
     if( data.read( "grscent", linebuf ) && data.read( "typescent", linebuff ) ) {
-        sim_world().scent.deserialize( linebuf );
-        sim_world().scent.deserialize( linebuff, true );
+        sw.scent.deserialize( linebuf );
+        sw.scent.deserialize( linebuff, true );
     } else {
-        sim_world().scent.reset();
+        sw.scent.reset();
     }
-    data.read( "active_monsters", *sim_world().critter_tracker );
+    data.read( "active_monsters", *sw.critter_tracker );
 
     data.has_null( "stair_monsters" ); // TEMPORARY until 0.G
     data.has_null( "monstairz" ); // TEMPORARY until 0.G
 
-    data.read( "driving_view_offset", driving_view_offset );
-    data.read( "turnssincelastmon", sim_world().turnssincelastmon );
-    data.read( "bVMonsterLookFire", bVMonsterLookFire );
+    data.read( "driving_view_offset", sw.driving_view_offset );
+    data.read( "turnssincelastmon", sw.turnssincelastmon );
+    data.read( "bVMonsterLookFire", sw.bVMonsterLookFire );
 
     // Older saves kept this character's count in the game root. Migrate it
     // before native loading/cache reconstruction, which can query that count.
     const JsonObject player_data = data.get_object( "player" );
     if( !player_data.has_member( "kill_tracker" ) && data.has_object( "kill_tracker" ) ) {
         const JsonObject legacy_kills = data.get_object( "kill_tracker" );
-        sim_world().u.load( player_data, &legacy_kills );
+        sw.u.load( player_data, &legacy_kills );
     } else {
-        sim_world().u.deserialize( player_data );
+        sw.u.deserialize( player_data );
     }
-    sim_world().lua_avatar_turn_tasks.clear();
+    sw.lua_avatar_turn_tasks.clear();
     if( data.has_array( "lua_avatar_turn_tasks" ) ) {
         for( JsonObject elem : data.get_array( "lua_avatar_turn_tasks" ) ) {
             lua_turn_task temp;
@@ -324,7 +311,7 @@ void game::unserialize_impl( const JsonObject &data )
             elem.read( "mod", temp.mod );
             elem.read( "handler", temp.handler );
             elem.read( "data", temp.data );
-            sim_world().lua_avatar_turn_tasks.push_back( std::move( temp ) );
+            sw.lua_avatar_turn_tasks.push_back( std::move( temp ) );
         }
     }
     // D1 save compatibility: gracefully skip legacy global EOC keys from old saves
@@ -336,15 +323,45 @@ void game::unserialize_impl( const JsonObject &data )
             static_cast<void>( data.get_member( legacy_key ) );
         }
     }
-    sim_world().global_variables_instance.unserialize( data );
-    data.read( "unique_npcs", sim_world().unique_npcs );
+    sw.global_variables_instance.unserialize( data );
+    data.read( "unique_npcs", sw.unique_npcs );
     ccb::sim::session::pump_input_events();
-    data.read( "stats_tracker", *sim_world().stats_tracker_ptr );
-    data.read( "achievements_tracker", *sim_world().achievements_tracker_ptr );
+    data.read( "stats_tracker", *sw.stats_tracker_ptr );
+    data.read( "achievements_tracker", *sw.achievements_tracker_ptr );
     ccb::sim::session::pump_input_events();
-    ccb::sim::messages::deserialize( &runtime(), data );
-
+    ccb::sim::messages::deserialize( &wr, data );
 }
+
+} // namespace
+
+void unserialize( ccb::sim::WorldRuntime &wr, std::istream &fin, const cata_path &path )
+{
+    try {
+        size_t json_file_offset = chkversion( fin );
+        JsonObject data = json_loader::from_path_at_offset( path, json_file_offset );
+        if( data.has_member( "savegame_loading_version" ) ) {
+            data.read( "savegame_loading_version", savegame_loading_version );
+        }
+        unserialize_impl( wr, data );
+    } catch( const JsonError &jsonerr ) {
+        debugmsg( "Bad save json\n%s", jsonerr.c_str() );
+        throw;
+    }
+}
+
+void unserialize( ccb::sim::WorldRuntime &wr, std::string fin )
+{
+    try {
+        JsonObject data = json_loader::from_string( std::move( fin ) );
+        savegame_loading_version = data.get_int( "savegame_loading_version" );
+        unserialize_impl( wr, data );
+    } catch( const JsonError &jsonerr ) {
+        debugmsg( "Bad save json\n%s", jsonerr.c_str() );
+        throw;
+    }
+}
+
+} // namespace ccb::domains::game
 
 void scent_map::deserialize( const std::string &data, bool is_type )
 {
@@ -370,14 +387,17 @@ void scent_map::deserialize( const std::string &data, bool is_type )
 }
 
 #if defined(__ANDROID__)
+namespace ccb::domains::game
+{
+
 ///// quick shortcuts
-void game::load_shortcuts( const cata_path &path )
+void load_shortcuts( ccb::sim::WorldRuntime &wr, const cata_path &path )
 {
     try {
         JsonValue jsin = json_loader::from_path( path );
         JsonObject data = jsin.get_object();
 
-        if( options_manager::get_option<bool>( runtime().options(),
+        if( options_manager::get_option<bool>( wr.options(),
                                                "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
             quick_shortcuts_map.clear();
             for( const JsonMember &member : data.get_object( "quick_shortcuts" ) ) {
@@ -393,12 +413,12 @@ void game::load_shortcuts( const cata_path &path )
     }
 }
 
-void game::save_shortcuts( std::ostream &fout )
+void save_shortcuts( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 {
     JsonOut json( fout, true ); // pretty-print
 
     json.start_object();
-    if( options_manager::get_option<bool>( runtime().options(),
+    if( options_manager::get_option<bool>( wr.options(),
                                            "ANDROID_SHORTCUT_PERSISTENCE" ) ) {
         json.member( "quick_shortcuts" );
         json.start_object();
@@ -415,6 +435,8 @@ void game::save_shortcuts( std::ostream &fout )
     }
     json.end_object();
 }
+
+} // namespace ccb::domains::game
 #endif
 
 void overmap::load_monster_groups( const JsonArray &jsin )
@@ -470,6 +492,7 @@ void overmap::unserialize( const cata_path &file_name, std::istream &fin )
 {
     size_t json_offset = chkversion( fin );
     JsonValue jsin = json_loader::from_path_at_offset( file_name, json_offset );
+    jsin.bind_world( world() );
     unserialize( jsin.get_object() );
 }
 
@@ -479,6 +502,7 @@ void overmap::unserialize( std::istream &fin )
     std::string s = std::string( std::istreambuf_iterator<char>( fin ),
                                  std::istreambuf_iterator<char>() );
     JsonValue jsin = json_loader::from_string( std::move( s ) );
+    jsin.bind_world( world() );
     unserialize( jsin.get_object() );
 }
 
@@ -1809,100 +1833,110 @@ static void unserialize_weather( weather_manager &weather, const JsonObject &w )
 static void serialize_timed_events( const timed_event_manager &events_mgr, JsonOut &jsout );
 static void unserialize_timed_events( timed_event_manager &events_mgr, const JsonArray &ja );
 
-void game::unserialize_master( const cata_path &file_name, std::istream &fin )
+namespace ccb::domains::game
+{
+
+void unserialize_master( ccb::sim::WorldRuntime &wr, const cata_path &file_name,
+                         std::istream &fin )
 {
     savegame_loading_version = 0;
     size_t json_offset = chkversion( fin );
     try {
         JsonValue jv = json_loader::from_path_at_offset( file_name, json_offset );
-        unserialize_master( jv );
+        unserialize_master( wr, jv );
     } catch( const JsonError &e ) {
         debugmsg( "error loading %s: %s", SAVE_MASTER, e.c_str() );
     }
 }
 
-void game::unserialize_master( const JsonValue &jv )
+void unserialize_master( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
 {
+    jv.bind_world( &wr );
     // Reset state that has no clear-on-load hook of its own; otherwise a
     // save without the field inherits the previous game's queue.
-    runtime().item_wakeups()->clear();
-    sim_world().north_america_world = false;
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    wr.item_wakeups()->clear();
+    sw.north_america_world = false;
     JsonObject game_json = jv;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "next_mission_id" ) {
-            sim_world().next_mission_id = jsin.get_int();
+            sw.next_mission_id = jsin.get_int();
         } else if( name == "next_npc_id" ) {
-            sim_world().next_npc_id.deserialize( jsin );
+            sw.next_npc_id.deserialize( jsin );
         } else if( name == "next_item_uid" ) {
             int64_t uid = 1;
             jsin.read( uid );
-            runtime().set_next_item_uid( uid );
+            wr.set_next_item_uid( uid );
         } else if( name == "next_monster_uid" ) {
             int64_t uid = 1;
             jsin.read( uid );
-            runtime().set_next_monster_uid( uid );
+            wr.set_next_monster_uid( uid );
         } else if( name == "next_vehicle_uid" ) {
             int64_t uid = 1;
             jsin.read( uid );
-            runtime().set_next_vehicle_uid( uid );
+            wr.set_next_vehicle_uid( uid );
         } else if( name == "next_construction_uid" ) {
             int64_t uid = 1;
             jsin.read( uid );
-            runtime().set_next_construction_uid( uid );
+            wr.set_next_construction_uid( uid );
         } else if( name == "active_missions" ) {
-            runtime().missions()->unserialize_all( jsin );
+            wr.missions()->unserialize_all( jsin );
         } else if( name == "factions" ) {
-            jsin.read( *sim_world().faction_manager_ptr );
+            jsin.read( *sw.faction_manager_ptr );
         } else if( name == "seed" ) {
-            jsin.read( sim_world().seed );
+            jsin.read( sw.seed );
         } else if( name == "north_america_world" ) {
-            sim_world().north_america_world = jsin.get_bool();
+            sw.north_america_world = jsin.get_bool();
         } else if( name == "climate_origin" ) {
-            jsin.read( sim_world().weather.climate_origin );
+            jsin.read( sw.weather.climate_origin );
         } else if( name == "weather" ) {
-            unserialize_weather( *runtime().weather(), jsin );
+            unserialize_weather( *wr.weather(), jsin );
         } else if( name == "timed_events" ) {
-            unserialize_timed_events( *runtime().timed_events(), jsin );
+            unserialize_timed_events( *wr.timed_events(), jsin );
         } else if( name == "item_wakeups" ) {
-            runtime().item_wakeups()->deserialize( jsin );
+            wr.item_wakeups()->deserialize( jsin );
         } else if( name == "overmapbuffer" ) {
-            runtime().overmaps()->global_state.deserialize( jsin );
+            wr.overmaps()->global_state.deserialize( jsin );
         } else if( name == "placed_unique_specials" ) {
-            runtime().overmaps()->deserialize_placed_unique_specials( jsin );
+            wr.overmaps()->deserialize_placed_unique_specials( jsin );
         }
     }
 }
 
-void game::unserialize_dimension_data( const cata_path &file_name, std::istream &fin )
+void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const cata_path &file_name,
+                                 std::istream &fin )
 {
     savegame_loading_version = 0;
     size_t json_offset = chkversion( fin );
     try {
         JsonValue jv = json_loader::from_path_at_offset( file_name, json_offset );
-        unserialize_dimension_data( jv );
+        unserialize_dimension_data( wr, jv );
     } catch( const JsonError &e ) {
         debugmsg( "error loading %s: %s", SAVE_DIMENSION_DATA, e.c_str() );
     }
 }
 
-void game::unserialize_dimension_data( const JsonValue &jv )
+void unserialize_dimension_data( ccb::sim::WorldRuntime &wr, const JsonValue &jv )
 {
-    power_networks().clear();
+    jv.bind_world( &wr );
+    wr.power_networks()->clear();
     JsonObject game_json = jv;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "weather" ) {
-            unserialize_weather( *runtime().weather(), jsin );
+            unserialize_weather( *wr.weather(), jsin );
         } else if( name == "overmapbuffer" ) {
-            runtime().overmaps()->global_state.deserialize( jsin );
+            wr.overmaps()->global_state.deserialize( jsin );
         } else if( name == "placed_unique_specials" ) {
-            runtime().overmaps()->deserialize_placed_unique_specials( jsin );
+            wr.overmaps()->deserialize_placed_unique_specials( jsin );
         } else if( name == "power_networks" ) {
-            power_networks().deserialize( jsin );
+            wr.power_networks()->deserialize( jsin );
         }
     }
 }
+
+} // namespace ccb::domains::game
 
 void mission_store::serialize_all( JsonOut &json ) const
 {
@@ -2004,7 +2038,7 @@ void global_variables::unserialize( const JsonObject &jo )
         }
     }
 
-    game::legacy_migrate_npctalk_var_prefix( global_values );
+    ccb::domains::game::legacy_migrate_npctalk_var_prefix( global_values );
 }
 
 static void unserialize_timed_events( timed_event_manager &events_mgr, const JsonArray &ja )
@@ -2075,36 +2109,40 @@ void timed_event_manager::unserialize_all( const JsonArray &ja )
     unserialize_timed_events( *this, ja );
 }
 
-void game::serialize_master( std::ostream &fout )
+namespace ccb::domains::game
+{
+
+void serialize_master( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 {
     fout << "# version " << savegame_version << std::endl;
     try {
+        ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
         JsonOut json( fout, true ); // pretty-print
         json.start_object();
 
-        json.member( "next_mission_id", sim_world().next_mission_id );
-        json.member( "next_npc_id", sim_world().next_npc_id );
-        json.member( "next_item_uid", runtime().next_item_uid() );
-        json.member( "next_monster_uid", runtime().next_monster_uid() );
-        json.member( "next_vehicle_uid", runtime().next_vehicle_uid() );
-        json.member( "next_construction_uid", runtime().next_construction_uid() );
+        json.member( "next_mission_id", sw.next_mission_id );
+        json.member( "next_npc_id", sw.next_npc_id );
+        json.member( "next_item_uid", wr.next_item_uid() );
+        json.member( "next_monster_uid", wr.next_monster_uid() );
+        json.member( "next_vehicle_uid", wr.next_vehicle_uid() );
+        json.member( "next_construction_uid", wr.next_construction_uid() );
 
         json.member( "active_missions" );
-        runtime().missions()->serialize_all( json );
+        wr.missions()->serialize_all( json );
 
         json.member( "timed_events" );
-        serialize_timed_events( *runtime().timed_events(), json );
+        serialize_timed_events( *wr.timed_events(), json );
 
         json.member( "item_wakeups" );
-        runtime().item_wakeups()->serialize( json );
+        wr.item_wakeups()->serialize( json );
 
-        json.member( "factions", *sim_world().faction_manager_ptr );
-        json.member( "seed", sim_world().seed );
-        if( sim_world().north_america_world ) {
-            json.member( "north_america_world", sim_world().north_america_world );
+        json.member( "factions", *sw.faction_manager_ptr );
+        json.member( "seed", sw.seed );
+        if( sw.north_america_world ) {
+            json.member( "north_america_world", sw.north_america_world );
         }
-        if( sim_world().weather.climate_origin ) {
-            json.member( "climate_origin", *sim_world().weather.climate_origin );
+        if( sw.weather.climate_origin ) {
+            json.member( "climate_origin", *sw.weather.climate_origin );
         }
 
         json.end_object();
@@ -2113,7 +2151,7 @@ void game::serialize_master( std::ostream &fout )
     }
 }
 
-void game::serialize_dimension_data( std::ostream &fout )
+void serialize_dimension_data( ccb::sim::WorldRuntime &wr, std::ostream &fout )
 {
     fout << "# version " << savegame_version << std::endl;
     try {
@@ -2121,19 +2159,21 @@ void game::serialize_dimension_data( std::ostream &fout )
         json.start_object();
 
         json.member( "overmapbuffer" );
-        runtime().overmaps()->global_state.serialize( json );
+        wr.overmaps()->global_state.serialize( json );
 
         json.member( "weather" );
-        serialize_weather( *runtime().weather(), json );
+        serialize_weather( *wr.weather(), json );
 
         json.member( "power_networks" );
-        power_networks().serialize( json );
+        wr.power_networks()->serialize( json );
 
         json.end_object();
     } catch( const JsonError &e ) {
         debugmsg( "error saving to %s: %s", SAVE_DIMENSION_DATA, e.c_str() );
     }
 }
+
+} // namespace ccb::domains::game
 
 void faction_manager::serialize( JsonOut &jsout ) const
 {

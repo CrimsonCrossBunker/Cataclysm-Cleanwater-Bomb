@@ -27,7 +27,6 @@
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "ballistics.h"
 #include "bionics.h"
@@ -428,7 +427,7 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
 }
 
 std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_ctx &ctx,
-        bionic &bio, map &here, avatar *player_character )
+        bionic &bio, map &here, Character *player_character )
 {
     Character &ch = ctx.who;
     if( bio.id == bio_lighter ) {
@@ -741,7 +740,7 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     if( world() == nullptr || world()->active_map_context() == nullptr ) {
         return false;
     }
-    avatar *const player_character = world()->primary_avatar();
+    Character *const player_character = world()->primary_avatar();
     map &here = world()->current_map();
     // On activation effects go here
     if( const std::optional<bool> res = activate_gun_or_weapon_bionic( ctx, bio ) ) {

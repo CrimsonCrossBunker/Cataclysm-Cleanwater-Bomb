@@ -302,7 +302,7 @@ struct platform_test_camp_scope {
     explicit platform_test_camp_scope( const std::string &name,
                                        const tripoint_abs_omt &position,
                                        const faction_id &owner ) : position( position ) {
-        basecamp seed( name, position );
+        basecamp seed( name, position, overmap_buffer.world() );
         seed.set_owner( owner );
         overmap_buffer.add_camp( seed );
         if( const std::optional<basecamp *> found = overmap_buffer.find_camp( position.xy() ) ) {
@@ -342,8 +342,12 @@ struct platform_npc_dialogue_fixture {
         newer_runtime( runtime_owner, 72 ),
         active_runtime( runtime ),
         services( lua.create_table() ) {
+        runtime_owner->set_world_runtime( &g->runtime() );
+        other_runtime_owner->set_world_runtime( &g->runtime() );
+        target.bind_world( &g->runtime() );
         target.normalize();
         ccb::domains::character::setID( target,  character_id( 1271 ), true );
+        speaker.bind_world( &g->runtime() );
         speaker.normalize();
         ccb::domains::character::setID( speaker,  character_id( 1272 ), true );
         target_handle = cata::lua_platform::game_handle::from_creature(
@@ -409,9 +413,11 @@ struct platform_registered_dialogue_call_fixture {
         const int first_character_id ) :
         runtime( runtime_identity ), active_runtime( runtime_identity ),
         active_world( world_generation ), services( lua.create_table() ) {
+        target.bind_world( &g->runtime() );
         target.normalize();
         ccb::domains::character::setID( target,  character_id( first_character_id ), true );
         target.set_attitude( NPCATT_KILL );
+        speaker.bind_world( &g->runtime() );
         speaker.normalize();
         ccb::domains::character::setID( speaker,  character_id( first_character_id + 1 ), true );
         target_handle = cata::lua_platform::game_handle::from_creature(
@@ -550,7 +556,7 @@ struct platform_recipe_task_fixture {
                                            const tripoint_abs_omt &position,
                                            const character_id worker_id ) :
         owner( "your_followers" ),
-        camp( name, position ),
+        camp( name, position, overmap_buffer.world() ),
         worker( make_platform_test_npc( worker_id, owner, position ) ) {
         camp.set_owner( owner );
         worker->set_skill_level( skill_id( "survival" ), 10 );

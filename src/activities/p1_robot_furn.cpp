@@ -7,7 +7,6 @@
 #include <string>
 #include <utility>
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -167,7 +166,7 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
 
 bool disable_activity_actor::can_disable_or_reprogram( const monster &monster )
 {
-    avatar *u = monster.world() != nullptr ? monster.world()->primary_avatar() : nullptr;
+    Character *u = monster.world() != nullptr ? monster.world()->primary_avatar() : nullptr;
     if( u == nullptr ||
         u->get_knowledge_level( skill_electronics ) + u->get_knowledge_level( skill_mechanics ) <= 0 ) {
         return false;

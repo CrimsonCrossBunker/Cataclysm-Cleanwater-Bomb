@@ -1,6 +1,6 @@
 #include "npc_internal.h"
-#include "avatar.h"
 #include "cata_assert.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "calendar.h"
 #include "domains/character/char_bionics_ops.h"
@@ -525,7 +525,7 @@ void npc::execute_action( npc_action action )
             break;
         case npc_talk_to_player:
             cata_assert( rt->primary_avatar() != nullptr );
-            rt->u().talk_to( talker::create( this ) );
+            ccb::domains::character::talk_to( rt->u(), talker::create( this ) );
             set_moves( 0 );
             break;
         case npc_mug_player:

@@ -444,7 +444,7 @@ study_zone_ui_result query_study_zone_skills_ui( study_zone_options &options )
 }
 
 void run_surroundings_menu(
-    avatar &you,
+    Character &you,
     map &m,
     const bool defer_action,
     const int width,

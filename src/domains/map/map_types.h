@@ -195,7 +195,7 @@ struct drawsq_params {
 
         /**
          * Set view center.
-         * Default: uses avatar's current view center.
+         * Default: uses player's current view center.
          */
         //@{
         constexpr drawsq_params &center( const tripoint_bub_ms &p ) {
@@ -351,7 +351,7 @@ struct MapCacheState {
     std::optional<std::pair<tripoint_abs_sm, int>> max_populated_zlev;
 
     bool mapgen_in_progress = false;
-    // This is set for maps loaded in bounds of the main map (g->m).
+    // This is set for maps loaded in bounds of the main map.
     bool _main_requires_cleanup = false;
     std::optional<bool> _main_cleanup_override;
 };

@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "cata_scope_helpers.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -493,7 +492,7 @@ bool query_turret_aim_target( Character &who, map &here, vehicle &target,
     for( vehicle_part *part : options ) {
         choice.turrets.push_back( capture_vehicle_turret( target, *part ) );
     }
-    avatar &viewer = static_cast<avatar &>( who );
+    Character &viewer = who;
     const restore_on_out_of_scope last_target( who.mind().last_target );
     const restore_on_out_of_scope last_position( who.mind().last_target_pos );
     const restore_on_out_of_scope recoil( who.body_state().recoil );

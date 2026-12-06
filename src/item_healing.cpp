@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
@@ -62,7 +61,7 @@ Character *find_healing_patient( Character &healer, character_id id )
         return nullptr;
     }
     if( wr->primary_avatar() != nullptr ) {
-        avatar &player_character = wr->u();
+        Character &player_character = wr->u();
         if( id == player_character.getID() ) {
             return &player_character;
         }

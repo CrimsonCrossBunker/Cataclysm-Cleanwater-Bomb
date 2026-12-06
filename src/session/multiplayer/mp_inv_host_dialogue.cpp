@@ -22,7 +22,6 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -224,12 +223,16 @@ struct owned_dialogue_session {
 
     template<typename Fn>
     auto with_radio_context( ccb::sim::WorldRuntime *world, Fn &&fn ) -> decltype( fn() ) {
-        if( world != nullptr && world->primary_avatar() != nullptr ) {
-            avatar &you = world->u();
-            const restore_on_out_of_scope restore_radio( you.dialogue_by_radio );
-            const restore_on_out_of_scope restore_remote_name( you.dialogue_remote_name );
-            you.dialogue_by_radio = radio_contact;
-            you.dialogue_remote_name = remote_name;
+        if( world != nullptr && world->primary_avatar() != nullptr &&
+            world->session_domain_ops() != nullptr ) {
+            Character &you = world->u();
+            bool &radio_flag = world->session_domain_ops()->dialogue_by_radio( you );
+            std::string &remote_label =
+                world->session_domain_ops()->dialogue_remote_name( you );
+            const restore_on_out_of_scope restore_radio( radio_flag );
+            const restore_on_out_of_scope restore_remote_name( remote_label );
+            radio_flag = radio_contact;
+            remote_label = remote_name;
             return fn();
         }
         return fn();

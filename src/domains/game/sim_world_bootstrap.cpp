@@ -1,97 +1,56 @@
-#include "game.h"
+#include "domains/game/sim_world_bootstrap.h"
 #include "domains/game/game_internal.h"
-#include "overmapbuffer.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/world_command_handlers.h"
 #include "domains/game/world_ops.h"
-#include "session/multiplayer/mp_session_hooks_impl.h"
-#include "sim/world/world_session_hooks.h"
-#include "sim/session/session_domain_ops.h"
 
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <exception>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
-#include <string_view>
-#include <thread>
 #include <utility>
-#include <vector>
 
 #include "achievement.h"
-#include "android_ui_mode.h"
-#include "avatar.h"
 #include "cached_options.h"
-#include "cata_path.h"
-#include "char_validity_check.h"
-#include "craft_reservation.h"
-#include "clzones.h"
+#include "cata_assert.h"
+#include "character.h"
+#include "color.h"
 #include "coordinates.h"
-#include "creature.h"
+#include "craft_reservation.h"
 #include "creature_tracker.h"
 #include "current_map.h"
 #include "debug.h"
-#include "debug_capture.h"
-#include "dialogue.h"
 #include "event.h"
 #include "event_bus.h"
 #include "faction.h"
-#include "filesystem.h"
-#include "game_constants.h"
 #include "gamemode.h"
-#include "game_ui.h"
-#include "global_vars.h"
 #include "init.h"
 #include "item_wakeup.h"
 #include "kill_tracker.h"
-#include "level_cache.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
-#include "magic_enchantment.h"
-#include "map_memory.h"
-#include "map_viewpoint.h"
+#include "magic.h"
+#include "map.h"
 #include "mapbuffer.h"
 #include "memorial_logger.h"
 #include "messages.h"
 #include "mission.h"
-#include "mp_world_session.h"
 #include "npc_lifetime.h"
 #include "options.h"
-#include "output.h"
+#include "overmapbuffer.h"
 #include "past_achievements_info.h"
-#include "path_info.h"
 #include "player_control.h"
 #include "power_network.h"
-#include "render_backend.h"
 #include "scent_map.h"
-#include "session/live_sim_session.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "sim/session/viewport_presentation_port.h"
+#include "sim/session/session_domain_ops.h"
 #include "sim/world/content_database.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_session_hooks.h"
 #include "sim/world/world_sim_ops.h"
-#include "sounds.h"
 #include "stats_tracker.h"
-#include "string_formatter.h"
-#include "talker.h"
 #include "timed_event.h"
-#include "translation.h"
 #include "translations.h"
-#include "uistate.h"
-#include "units.h"
-#include "vpart_position.h"
 #include "worldfactory.h"
-
-//The one and only game instance
-std::unique_ptr<game> g;
-
-//The one and only uistate instance
-uistatedata uistate;
 
 namespace
 {
@@ -100,9 +59,8 @@ const dimension_id dimension_world_default( "default" );
 
 scent_map *resolve_world_scent( const ccb::sim::WorldRuntime &rt ) noexcept
 {
-    const ccb::sim::SimWorld *const sw = rt.sim_world();
-    if( sw != nullptr && sw->multiplayer_session_ptr->has_regions() ) {
-        if( scent_map *const regional = sw->multiplayer_session_ptr->scent_for( rt.current_map() ) ) {
+    if( rt.mp_hooks() != nullptr ) {
+        if( scent_map *const regional = rt.mp_hooks()->scent_for_active_map( rt ) ) {
             return regional;
         }
     }
@@ -164,20 +122,39 @@ void achievement_failed( const ccb::sim::WorldRuntime *const rt,
 
 } // namespace
 
+namespace ccb::internal::game_split
+{
+
+ccb::sim::SimWorld &sim_world_ref( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::SimWorld *const sw = wr.sim_world();
+    cata_assert( sw != nullptr );
+    return *sw;
+}
+
+const ccb::sim::SimWorld &sim_world_ref( const ccb::sim::WorldRuntime &wr )
+{
+    const ccb::sim::SimWorld *const sw = wr.sim_world();
+    cata_assert( sw != nullptr );
+    return *sw;
+}
+
+} // namespace ccb::internal::game_split
+
 namespace ccb::sim
 {
 
-SimWorld::SimWorld( const game &gm ) :
+SimWorld::SimWorld() :
     scent_ptr(),
     achievements_tracker_ptr(
         *stats_tracker_ptr,
-        [ & gm]( const achievement * a, bool enabled )
+        [this]( const achievement * a, bool enabled )
 {
-    achievement_attained( &gm.runtime(), a, enabled );
+    achievement_attained( owner_runtime, a, enabled );
 },
-[&gm]( const achievement *a, bool enabled )
+[this]( const achievement *a, bool enabled )
 {
-    achievement_failed( &gm.runtime(), a, enabled );
+    achievement_failed( owner_runtime, a, enabled );
 },
 true ),
      m( *map_ptr ),
@@ -203,13 +180,19 @@ SimWorld::~SimWorld() = default;
 
 } // namespace ccb::sim
 
-game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
-            zone_manager *zones, options_manager *opts ) :
-    last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
-    frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
+namespace ccb::domains::game
 {
-    auto sim_world_owned = std::make_shared<ccb::sim::SimWorld>( *this );
+
+std::unique_ptr<ccb::sim::WorldRuntime> bootstrap_world_runtime( BootstrapWorldConfig cfg )
+{
+    auto sim_world_owned = std::make_shared<ccb::sim::SimWorld>();
     ccb::sim::SimWorld &sw = *sim_world_owned;
+
+    mapbuffer *submaps = cfg.submaps;
+    overmapbuffer *overmaps = cfg.overmaps;
+    worldfactory *worlds = cfg.worlds;
+    zone_manager *zones = cfg.zones;
+    options_manager *opts = cfg.opts;
 
     if( submaps == nullptr ) {
         sw.owned_submaps_ptr = std::make_unique<mapbuffer>();
@@ -232,9 +215,9 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
         opts = sw.owned_options_ptr.get();
     }
 
-    sw.sim_ops_ptr = ccb::domains::game::create_world_sim_ops( *this );
-    sw.session_domain_ops_ptr = ccb::domains::game::create_session_domain_ops();
-    sw.mp_hooks_ptr = ccb::session::mp::create_mp_session_hooks();
+    sw.session_domain_ops_ptr = create_session_domain_ops();
+    sw.mp_hooks_ptr = std::move( cfg.mp_hooks );
+    sw.multiplayer_session_ptr = std::move( cfg.multiplayer_session );
     sw.critter_tracker->set_primary_character_shared( sw.u_shared_ptr );
 
     ccb::sim::WorldRuntimeServices services;
@@ -260,29 +243,31 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     services.missions = &*sw.missions_ptr;
     services.controls = &*sw.player_controls_ptr;
     services.npc_lifetimes = &*sw.npc_lifetimes_ptr;
-    services.primary_avatar = &sw.u;
     services.primary_character = &sw.u;
     services.player_view = &sw.u;
     services.active_scenario = sw.scen;
     services.worlds = worlds;
     services.current_world = worlds->current_world;
-    services.multiplayer_session = &*sw.multiplayer_session_ptr;
+    services.multiplayer_session = sw.multiplayer_session_ptr.get();
     services.factions = &*sw.faction_manager_ptr;
     services.kills = &*sw.kill_tracker_ptr;
     services.spells = &*sw.spell_events_ptr;
     services.power_networks = &*sw.power_networks_ptr;
-    services.sim_ops = sw.sim_ops_ptr.get();
     services.session_domain_ops = sw.session_domain_ops_ptr.get();
     services.mp_hooks = sw.mp_hooks_ptr.get();
-    services.legacy_host_game = this;
 
-    world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
-    world_runtime_ptr->attach_sim_world( std::move( sim_world_owned ) );
-    world_runtime_ptr->regions().register_primary( sw.primary_region_ptr.get() );
-    world_runtime_ptr->bind_owner_thread(
-        static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
+    auto runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, cfg.seed );
+    ccb::sim::WorldRuntime *const rt = runtime_ptr.get();
+    sw.owner_runtime = rt;
+    sw.sim_ops_ptr = create_world_sim_ops( *rt );
+    rt->set_sim_ops( sw.sim_ops_ptr.get() );
 
-    ccb::sim::WorldRuntime *const rt = world_runtime_ptr.get();
+    rt->attach_sim_world( std::move( sim_world_owned ) );
+    rt->regions().register_primary( sw.primary_region_ptr.get() );
+    if( cfg.owner_thread_id != 0 ) {
+        rt->bind_owner_thread( cfg.owner_thread_id );
+    }
+
     sw.m.bind_world( rt );
     sw.u.bind_world( rt );
     sw.critter_tracker->bind_world( rt );
@@ -295,10 +280,14 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     if( worlds->current_world != nullptr ) {
         worlds->current_world->bind_options( opts );
     }
-    if( DynamicDataLoader::get_instance().options() == nullptr ) {
-        DynamicDataLoader::get_instance().bind_options( opts );
+    if( cfg.bind_global_singletons ) {
+        if( DynamicDataLoader::get_instance().options() == nullptr ) {
+            DynamicDataLoader::get_instance().bind_options( opts );
+        }
+        DynamicDataLoader::get_instance().bind_runtime( rt );
+        get_craft_reservations().bind_world( rt );
+        ccb::sim::messages::bind_world( rt );
     }
-    DynamicDataLoader::get_instance().bind_runtime( rt );
     sw.missions_ptr->bind_world( rt );
     sw.event_bus_ptr->bind_world( rt );
     sw.timed_events.bind_world( rt );
@@ -310,96 +299,21 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     sw.global_variables_instance.bind_world( rt );
     sw.player_controls_ptr->bind_world( rt );
     sw.faction_manager_ptr->bind_world( rt );
-    sw.multiplayer_session_ptr->bind_world( rt );
+    if( sw.mp_hooks_ptr != nullptr ) {
+        sw.mp_hooks_ptr->bind_world_session( *rt );
+    }
     sw.spell_events_ptr->bind_world( rt );
-    get_craft_reservations().bind_world( rt );
-    ccb::sim::messages::bind_world( rt );
 
-    ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
-    ccb::session::shared_live_sim_session().bind_runtime( rt );
+    register_default_world_commands( *rt );
+    reset_light_level( *rt );
 
-    first_redraw_since_waiting_started = true;
-    reset_light_level();
-    events().subscribe( &*sw.stats_tracker_ptr );
-    events().subscribe( &*sw.kill_tracker_ptr );
-    events().subscribe( &*sw.memorial_logger_ptr );
-    events().subscribe( &*sw.achievements_tracker_ptr );
-    events().subscribe( &*sw.spell_events_ptr );
-    debug_menu::debug_capture::instance().on_game_load( events() );
-    render_backend_ptr = create_render_backend();
+    sw.event_bus_ptr->subscribe( &*sw.stats_tracker_ptr );
+    sw.event_bus_ptr->subscribe( &*sw.kill_tracker_ptr );
+    sw.event_bus_ptr->subscribe( &*sw.memorial_logger_ptr );
+    sw.event_bus_ptr->subscribe( &*sw.achievements_tracker_ptr );
+    sw.event_bus_ptr->subscribe( &*sw.spell_events_ptr );
+
+    return runtime_ptr;
 }
 
-game::~game()
-{
-    ccb::sim::session::release_game_windows( this );
-    ccb::session::shared_live_sim_session().bind_runtime( nullptr );
-#if defined(__ANDROID__)
-    if( android_ui_mode::is_new_ui_build() ) {
-        android_hud::clear_snapshot();
-    }
-#endif
-    cata::lua_platform::shutdown();
-    if( debug_menu::debug_capture::is_initialized() ) {
-        debug_menu::debug_capture::instance().on_game_shutdown();
-    }
-}
-
-ccb::sim::SimWorld &game::sim_world()
-{
-    return *world_runtime_ptr->sim_world();
-}
-
-const ccb::sim::SimWorld &game::sim_world() const
-{
-    return *world_runtime_ptr->sim_world();
-}
-
-cata_mp::world_session &game::multiplayer_session()
-{
-    return *sim_world().multiplayer_session_ptr;
-}
-
-npc_lifetime_registry &game::npc_lifetimes()
-{
-    return *sim_world().npc_lifetimes_ptr;
-}
-
-player_control_registry &game::player_controls()
-{
-    return *sim_world().player_controls_ptr;
-}
-
-player_control &game::local_player_controller()
-{
-    return *sim_world().local_player_control_ptr;
-}
-
-dimension_id game::get_dimension_prefix()
-{
-    return sim_world().dimension_prefix;
-}
-
-void game::set_seed( unsigned int s )
-{
-    sim_world().seed = s;
-}
-
-namespace cata::lua_platform
-{
-
-faction_manager &game_factions( game &gm )
-{
-    return *gm.sim_world().faction_manager_ptr;
-}
-
-int game_safe_mode_value( const game &gm )
-{
-    return static_cast<int>( gm.sim_world().safe_mode );
-}
-
-std::vector<lua_turn_task> &game_avatar_turn_tasks( game &gm )
-{
-    return gm.sim_world().lua_avatar_turn_tasks;
-}
-
-} // namespace cata::lua_platform
+} // namespace ccb::domains::game

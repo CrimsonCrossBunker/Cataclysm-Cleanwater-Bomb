@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -22,7 +21,6 @@
 #include "event_bus.h"
 #include "field.h"
 #include "field_type.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"

@@ -21,7 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_path.h"
 #include "cata_scope_helpers.h"

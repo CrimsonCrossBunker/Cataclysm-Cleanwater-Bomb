@@ -22,7 +22,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -550,7 +549,7 @@ void craft_actualize_alarm( ccb::sim::WorldRuntime *rt, item &craft, time_point 
                                   : string_format( _( "%s is ready." ), rec.result_name() );
     const std::string alarm_msg = string_format( _( "Your timer goes off: %s" ), ready_msg );
 
-    avatar &u = rt->u();
+    Character &u = rt->u();
     if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination && ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
         Character *owner = resolve_crafter( rt, ccb::domains::items::get_crafter_id( craft ) );
         const tripoint_bub_ms sound_pos = owner ? owner->pos_bub() :

@@ -25,6 +25,7 @@
 #include "coordinates.h"
 #include "dialogue_chatbin.h"
 #include "display.h"
+#include "domains/character/player_session_state.h"
 #include "enum_traits.h"
 #include "faction.h"
 #include "faction_camp.h"
@@ -151,8 +152,10 @@ bool faction_ui::execute()
                         talk_function::basecamp_mission( *picked_follower );
                         return true;
                     } else {
-                        get_avatar().talk_to( get_talker_for( *picked_follower ), true, false, false,
-                                              picked_follower->chatbin.talk_radio );
+                        ccb::domains::character::talk_to( get_avatar(),
+                                                          get_talker_for( *picked_follower ), true,
+                                                          false, false,
+                                                          picked_follower->chatbin.talk_radio );
                         return true;
                     }
                 } else {
@@ -993,6 +996,6 @@ void faction_ui::radio_the_faction()
         return;
     }
     npc *n = applicable_repres[call_npc_query.ret];
-    get_avatar().talk_to( get_talker_for( n ), true, false, false,
-                          n->chatbin.talk_radio );
+    ccb::domains::character::talk_to( get_avatar(), get_talker_for( n ), true, false, false,
+                                      n->chatbin.talk_radio );
 }

@@ -12,6 +12,7 @@
 #include "dialogue.h"
 #include "dialogue_helpers.h"
 #include "display.h"
+#include "domains/character/player_session_state.h"
 #include "game_constants.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
@@ -214,7 +215,7 @@ void mission_ui_impl::draw_controls()
         }
         if( ImGui::BeginTabItem( _( "POINTS OF INTEREST" ), nullptr, flags ) ) {
             selected_tab = mission_ui_tab_enum::POINTS_OF_INTEREST;
-            upoints_of_interest = get_avatar().get_points_of_interest();
+            upoints_of_interest = ccb::domains::character::get_points_of_interest( get_avatar() );
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -250,13 +251,15 @@ void mission_ui_impl::draw_controls()
             get_avatar().set_active_mission( *umissions[selected_mission] );
         } else if( selected_tab == mission_ui_tab_enum::POINTS_OF_INTEREST &&
                    !upoints_of_interest.empty() ) {
-            get_avatar().add_point_of_interest( upoints_of_interest[selected_mission] );
+            ccb::domains::character::add_point_of_interest( get_avatar(),
+                    upoints_of_interest[selected_mission] );
         }
     }
 
     if( last_action == "DELETE_POINT_OF_INTEREST" &&
         selected_tab == mission_ui_tab_enum::POINTS_OF_INTEREST && !upoints_of_interest.empty() ) {
-        get_avatar().delete_point_of_interest( upoints_of_interest[selected_mission].pos );
+        ccb::domains::character::delete_point_of_interest( get_avatar(),
+                upoints_of_interest[selected_mission].pos );
     }
 
     if( ( selected_tab != mission_ui_tab_enum::POINTS_OF_INTEREST && umissions.empty() ) ||
@@ -274,9 +277,11 @@ void mission_ui_impl::draw_controls()
     if( get_avatar().get_active_mission() ) {
         ImGui::TextWrapped( _( "Current objective: %s" ),
                             get_avatar().get_active_mission()->name().c_str() );
-    } else if( get_avatar().get_active_point_of_interest().pos != tripoint_abs_omt::invalid ) {
+    } else if( ccb::domains::character::get_active_point_of_interest( get_avatar() ).pos !=
+               tripoint_abs_omt::invalid ) {
         ImGui::TextWrapped( _( "Current point of interest: %s" ),
-                            get_avatar().get_active_point_of_interest().text.c_str() );
+                            ccb::domains::character::get_active_point_of_interest(
+                                get_avatar() ).text.c_str() );
     }
 
     if( ImGui::BeginTable( "##MISSION_TABLE", 2, ImGuiTableFlags_None,
@@ -353,7 +358,8 @@ void mission_ui_impl::draw_point_of_interest_names( std::vector<point_of_interes
                                    ImGuiSelectableFlags_AllowDoubleClick ) ) {
                 selected_mission = i;
                 if( ImGui::IsMouseDoubleClicked( ImGuiMouseButton_Left ) ) {
-                    get_avatar().set_active_point_of_interest( points_of_interest[selected_mission] );
+                    ccb::domains::character::set_active_point_of_interest(
+                        get_avatar(), points_of_interest[selected_mission] );
                 }
             }
 

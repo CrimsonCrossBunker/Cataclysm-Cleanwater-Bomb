@@ -630,7 +630,7 @@ weather_type_id get_weather_at_point( ccb::sim::WorldRuntime *const rt,
                                          ccb::domains::game::get_seed( *rt ) );
 }
 
-bool get_and_assign_los( int &los, avatar &player_character, const tripoint_abs_omt &omp,
+bool get_and_assign_los( int &los, Character &player_character, const tripoint_abs_omt &omp,
                          const int &sight_points )
 {
     if( los == -1 ) {
@@ -740,7 +740,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
     overmapbuffer &omb = *rt.overmaps();
 
     oter_id cur_ter = oter_str_id::NULL_ID();
-    avatar &player_character = rt.u();
+    Character &player_character = rt.u();
     std::vector<point_abs_omt> plist;
     const bool blink = opts.blink || ccb::domains::game::overmap_only_auto_travel( rt );
 

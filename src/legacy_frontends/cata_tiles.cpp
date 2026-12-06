@@ -1,5 +1,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
@@ -785,7 +786,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
     {
         CATA_PROFILE_SCOPE_NAMED( "tiles.map_memory_prepare" );
-        you.prepare_map_memory_region(
+        ccb::domains::character::prepare_map_memory_region(
+            you,
             here.get_abs( tripoint_bub_ms( min_mm_reg.x, min_mm_reg.y, center.z() ) ),
             here.get_abs( tripoint_bub_ms( max_mm_reg.x, max_mm_reg.y, center.z() ) )
         );
@@ -2251,7 +2253,7 @@ std::optional<smooth_lighting::lit_failure> smooth_lightmap::fill( const map &he
     for( int z = min_z; z <= max_z; ++z ) {
         const level_cache &ch = here.access_cache( z );
         const smooth_lighting::layer_inputs inputs{ ch.lightmap_generation, ch.visibility_generation,
-                here.seen_generation(), u.aim_generation(),
+                here.seen_generation(), ccb::domains::character::aim_generation( u ),
                 ( u.body_state().recoil < MAX_RECOIL ) &&u.mind().last_target_pos.has_value() };
         if( !keys_.needs_fill( z, inputs ) ) {
             continue;
@@ -4114,7 +4116,7 @@ bool cata_tiles::apply_vision_effects( const tripoint_bub_ms &pos,
 
 const memorized_tile &cata_tiles::get_terrain_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = get_avatar().get_memorized_tile( p );
+    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
     if( !mt.get_ter_id().empty() ) {
         return mt;
     }
@@ -4123,7 +4125,7 @@ const memorized_tile &cata_tiles::get_terrain_memory_at( const tripoint_abs_ms &
 
 const memorized_tile &cata_tiles::get_furniture_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = get_avatar().get_memorized_tile( p );
+    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
     if( string_starts_with( mt.get_dec_id(), "f_" ) ) {
         return mt;
     }
@@ -4132,7 +4134,7 @@ const memorized_tile &cata_tiles::get_furniture_memory_at( const tripoint_abs_ms
 
 const memorized_tile &cata_tiles::get_trap_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = get_avatar().get_memorized_tile( p );
+    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
     if( string_starts_with( mt.get_dec_id(), "tr_" ) ) {
         return mt;
     }
@@ -4141,7 +4143,7 @@ const memorized_tile &cata_tiles::get_trap_memory_at( const tripoint_abs_ms &p )
 
 const memorized_tile &cata_tiles::get_vpart_memory_at( const tripoint_abs_ms &p ) const
 {
-    const memorized_tile &mt = get_avatar().get_memorized_tile( p );
+    const memorized_tile &mt = ccb::domains::character::get_memorized_tile( get_avatar(), p );
     if( string_starts_with( mt.get_dec_id(), "vp_" ) ) {
         return mt;
     }

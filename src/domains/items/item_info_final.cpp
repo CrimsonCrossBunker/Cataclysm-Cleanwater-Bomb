@@ -156,7 +156,7 @@ void append_brew_and_compost_info( const item &item_self, std::vector<iteminfo> 
 }
 
 void append_armor_container_info( const item &item_self, std::vector<iteminfo> &info,
-                                  const iteminfo_query *parts, const avatar &player_character )
+                                  const iteminfo_query *parts, const Character &player_character )
 {
     // Does the item fit into any armor?
     std::vector<std::reference_wrapper<const item>> armor_containers;
@@ -248,7 +248,7 @@ void append_transform_and_notes_info( const item &item_self, std::vector<iteminf
 }
 
 void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo> &info,
-                                     const iteminfo_query *parts, avatar &player_character )
+                                     const iteminfo_query *parts, Character &player_character )
 {
     // Recipes using this item as an ingredient
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES ) ) {
@@ -355,7 +355,7 @@ void ccb::domains::items::final_info( const item &item_self, std::vector<iteminf
         return;
     }
 
-    avatar &player_character = world->u();
+    Character &player_character = world->u();
 
     if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
         && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {

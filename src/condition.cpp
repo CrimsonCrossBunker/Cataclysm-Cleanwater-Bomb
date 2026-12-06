@@ -19,7 +19,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "basecamp.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -38,7 +37,6 @@
 #include "field.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "global_vars.h"
 #include "item.h"

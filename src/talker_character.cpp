@@ -18,8 +18,8 @@
 #include <utility>
 
 #include "addiction.h"
-#include "avatar.h"
 #include "calendar.h"
+#include "domains/character/player_session_state.h"
 #include "cata_assert.h"
 #include "cata_utility.h"
 #include "character_attire.h"
@@ -84,7 +84,11 @@ map &target_map( const Character &who )
 struct bionic;
 
 static const flag_id json_flag_FIT( "FIT" );
+static const itype_id itype_foodperson_mask( "foodperson_mask" );
+static const itype_id itype_foodperson_mask_on( "foodperson_mask_on" );
+static const json_character_flag json_flag_PSYCHOPATH( "PSYCHOPATH" );
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
+static const trait_id trait_PROF_FOODP( "PROF_FOODP" );
 
 std::string talker_character_const::disp_name() const
 {
@@ -1609,4 +1613,78 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
 ccb::sim::WorldRuntime *talker_character_const::world() const noexcept
 {
     return me_chr_const != nullptr ? me_chr_const->world() : nullptr;
+}
+
+std::vector<std::string> talker_character_const::get_topics( bool ) const
+{
+    std::vector<std::string> add_topics;
+    if( me_chr_const == nullptr || !ccb::domains::character::has_player_session( *me_chr_const ) ) {
+        return add_topics;
+    }
+    if( has_trait( trait_PROF_FOODP ) &&
+        !( is_wearing( itype_foodperson_mask ) ||
+           is_wearing( itype_foodperson_mask_on ) ) ) {
+        add_topics.emplace_back( "TALK_NOFACE" );
+    }
+    return add_topics;
+}
+
+int talker_character_const::parse_mod( const std::string &attribute, const int factor ) const
+{
+    if( me_chr_const == nullptr || !ccb::domains::character::has_player_session( *me_chr_const ) ) {
+        return 0;
+    }
+    int modifier = 0;
+    if( attribute == "U_INTIMIDATE" ) {
+        modifier = me_chr_const->intimidation();
+    } else if( attribute.find( "u_has_trait" ) != std::string::npos ) {
+        const std::string after = "u_has_trait: ";
+        const trait_id checked_trait = trait_id( attribute.substr( after.size() ) );
+        modifier = me_chr_const->has_trait( checked_trait ) ? 1 : 0;
+    } else if( attribute == "LOWFUNC_PSYCHOPATH" ) {
+        modifier = me_chr_const->has_flag( json_flag_PSYCHOPATH ) &&
+                   me_chr_const->get_int() <= 8 ? 1 : 0;
+    } else if( attribute == "HIGHFUNC_PSYCHOPATH" ) {
+        modifier = me_chr_const->has_flag( json_flag_PSYCHOPATH ) &&
+                   me_chr_const->get_int() >= 16 ? 1 : 0;
+    }
+
+    modifier *= factor;
+    return modifier;
+}
+
+int talker_character_const::trial_chance_mod( const std::string &trial_type ) const
+{
+    if( me_chr_const == nullptr || !ccb::domains::character::has_player_session( *me_chr_const ) ) {
+        return 0;
+    }
+    int chance = 0;
+    const social_modifiers &me_mods =
+        ccb::domains::character::get_mutation_bionic_social_mods( *me_chr_const );
+    if( trial_type == "lie" ) {
+        chance += ccb::domains::character::lie_skill( *me_chr_const ) + me_mods.lie;
+    } else if( trial_type == "persuade" ) {
+        chance += ccb::domains::character::persuade_skill( *me_chr_const ) + me_mods.persuade;
+    } else if( trial_type == "intimidate" ) {
+        chance += me_chr_const->intimidation() + me_mods.intimidate;
+    }
+    return chance;
+}
+
+int talker_character_const::get_daily_calories( int day, std::string const &type ) const
+{
+    if( me_chr_const == nullptr || !ccb::domains::character::has_player_session( *me_chr_const ) ) {
+        return 0;
+    }
+    return me_chr_const->get_daily_calories( day, type );
+}
+
+std::unique_ptr<talker> talker::create( Character &me )
+{
+    return me.make_talker();
+}
+
+std::unique_ptr<talker> talker::create( Character *me )
+{
+    return me ? me->make_talker() : std::make_unique<talker_character>( nullptr );
 }

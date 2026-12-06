@@ -1,5 +1,6 @@
 #include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/scripting/domain_script_port.h"
@@ -247,17 +248,19 @@ void dialogue::finish_conversation()
     }
 }
 
-avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
-                                       bool radio_contact, bool is_computer,
-                                       bool is_not_conversation,
-                                       const std::string &debug_topic,
-                                       const std::string &remote_name,
-                                       bool force_debug_topic )
+avatar_talk_to_result ccb::domains::character::talk_to(
+    Character &who,
+    std::unique_ptr < talker > talk_with,
+    const bool radio_contact, const bool is_computer,
+    const bool is_not_conversation,
+    const std::string &debug_topic,
+    const std::string &remote_name,
+    const bool force_debug_topic )
 {
     if( !talk_with ) {
         return avatar_talk_to_result::not_started;
     }
-    ccb::sim::WorldRuntime *const wr = world();
+    ccb::sim::WorldRuntime *const wr = who.world();
     if( wr != nullptr && wr->mp_hooks() != nullptr &&
         wr->mp_hooks()->is_client_mode( *wr ) &&
         ( talk_with->get_const_npc() != nullptr || talk_with->get_const_monster() != nullptr ) ) {
@@ -269,11 +272,13 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
             return *handled ? avatar_talk_to_result::completed : avatar_talk_to_result::not_started;
         }
     }
-    dialogue d( talker::create( *this ), std::move( talk_with ), {} );
-    const restore_on_out_of_scope restore_radio( dialogue_by_radio );
-    const restore_on_out_of_scope restore_remote_name( dialogue_remote_name );
-    dialogue_by_radio = radio_contact;
-    dialogue_remote_name = remote_name;
+    dialogue d( talker::create( who ), std::move( talk_with ), {} );
+    bool &radio_flag = dialogue_by_radio( who );
+    std::string &remote_label = dialogue_remote_name( who );
+    const restore_on_out_of_scope restore_radio( radio_flag );
+    const restore_on_out_of_scope restore_remote_name( remote_label );
+    radio_flag = radio_contact;
+    remote_label = remote_name;
     const dialogue_start_result started = d.begin_conversation(
             radio_contact, debug_topic, force_debug_topic );
     if( started != dialogue_start_result::started ) {
@@ -295,7 +300,7 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
                                    ? d.prepared_challenge()
                                    : string_format( "%s: %s", speaker, d.prepared_challenge() );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
-            ccb::sim::ChoiceSession::consume_active( world(), ccb::protocol::ChoiceSpec::select_one(
+            ccb::sim::ChoiceSession::consume_active( who.world(), ccb::protocol::ChoiceSpec::select_one(
                     "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
                     prompt, std::move( options ) ) );
         if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
@@ -314,17 +319,18 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
         return avatar_talk_to_result::completed;
     }
 
-    if( mind_.activity.id() == ACT_AIM && !has_weapon() ) {
-        cancel_activity();
+    if( who.mind().activity.id() == ACT_AIM && !who.has_weapon() ) {
+        who.cancel_activity();
         // don't query certain activities that are started from dialogue
-    } else if( mind_.activity.id() == ACT_TRAIN || mind_.activity.id() == ACT_WAIT_NPC ||
-               mind_.activity.id() == ACT_SOCIALIZE || mind_.activity.index == d.actor( true )->getID().get_value() ) {
+    } else if( who.mind().activity.id() == ACT_TRAIN || who.mind().activity.id() == ACT_WAIT_NPC ||
+               who.mind().activity.id() == ACT_SOCIALIZE ||
+               who.mind().activity.index == d.actor( true )->getID().get_value() ) {
         return avatar_talk_to_result::completed;
     }
 
     if( uistate.distraction_conversation &&
         !d.actor( true )->has_effect( effect_under_operation, bodypart_str_id::NULL_ID() ) ) {
-        ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() : d.world();
+        ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : d.world();
         cata_assert( rt != nullptr );
         ccb::domains::game::cancel_activity_or_ignore_query(
             *rt, distraction_type::talked_to,
@@ -526,9 +532,49 @@ dialogue::dialogue( const dialogue &d )
     }
 }
 
+void dialogue::notify_session_retire() noexcept
+{
+    if( session_retire_hook_ ) {
+        std::function<void( dialogue & )> hook = std::move( session_retire_hook_ );
+        session_retire_hook_ = {};
+        hook( *this );
+    }
+    ccb::sim::scripting::domain_script_port( world() ).end_dialogue_session( *this );
+}
+
+const_dialogue::const_dialogue( const_dialogue &&d ) noexcept
+{
+    *this = std::move( d );
+}
+
+const_dialogue &const_dialogue::operator=( const_dialogue &&d ) noexcept
+{
+    if( this == &d ) {
+        return *this;
+    }
+    cur_item = std::move( d.cur_item );
+    reason = std::move( d.reason );
+    missions_assigned = std::move( d.missions_assigned );
+    by_radio = d.by_radio;
+    alpha = std::move( d.alpha );
+    beta = std::move( d.beta );
+    context = std::move( d.context );
+    callstack = std::move( d.callstack );
+    conditionals = std::move( d.conditionals );
+    world_ = std::move( d.world_ );
+    has_alpha = static_cast<bool>( alpha );
+    has_beta = static_cast<bool>( beta );
+    d.has_alpha = false;
+    d.has_beta = false;
+    d.by_radio = false;
+    d.missions_assigned.clear();
+    d.bind_world( nullptr );
+    return *this;
+}
+
 dialogue::~dialogue() noexcept
 {
-    ccb::sim::scripting::domain_script_port( world() ).end_dialogue_session( *this );
+    notify_session_retire();
 }
 
 dialogue::dialogue( dialogue &&d ) noexcept
@@ -542,8 +588,8 @@ dialogue &dialogue::operator=( dialogue &&d ) noexcept
         return *this;
     }
 
-    ccb::sim::scripting::domain_script_port( world() ).end_dialogue_session( *this );
-    ccb::sim::scripting::domain_script_port( d.world() ).end_dialogue_session( d );
+    notify_session_retire();
+    d.notify_session_retire();
     responses_pending_ = false;
     d.responses_pending_ = false;
     conversation_active_ = false;
@@ -567,6 +613,11 @@ dialogue &dialogue::operator=( dialogue &&d ) noexcept
     debug_ignore_conditionals = d.debug_ignore_conditionals;
     alpha = std::move( d.alpha );
     beta = std::move( d.beta );
+    has_alpha = static_cast<bool>( alpha );
+    has_beta = static_cast<bool>( beta );
+    d.has_alpha = false;
+    d.has_beta = false;
+    d.done = false;
     return *this;
 }
 

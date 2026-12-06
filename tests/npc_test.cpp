@@ -38,6 +38,7 @@
 #include "field_type.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/player_session_state.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_group.h"
@@ -7552,13 +7553,15 @@ TEST_CASE( "npc_deserialization_does_not_require_loaded_terrain", "[npc][regress
     original.randomize();
     // This serialization fixture is not registered in an overmap. Initialize
     // its position without trying to migrate a nonexistent registry entry.
-    original.set_pos_abs_only( get_map().get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
+    ccb::domains::character::set_pos_abs_only(
+        original, get_map().get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
     // This mutation supplies a passive field emitter, like Magiclysm auras.
     // Rebuilding personality traits must not activate it during deserialization.
     original.personality.aggression = 10;
     original.set_mutation( trait_id( "TEST_ENCH_MUTATION" ) );
     map unloaded;
-    original.set_pos_abs_only( unloaded.get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
+    ccb::domains::character::set_pos_abs_only(
+        original, unloaded.get_abs( tripoint_bub_ms( 59, 106, -4 ) ) );
     std::ostringstream saved;
     JsonOut out( saved );
     original.serialize( out );

@@ -15,6 +15,7 @@
 
 #include "avatar.h"
 #include "coordinates.h"
+#include "domains/character/player_session_state.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
 #include "game_inventory.h"
@@ -58,7 +59,7 @@ std::optional<tripoint_bub_ms> choose_visible_map_square_ui(
         popup.message( "%s", message );
     }
     avatar viewpoint;
-    viewpoint.set_pos_abs_only( get_avatar().pos_abs() );
+    ccb::domains::character::set_pos_abs_only( viewpoint, get_avatar().pos_abs() );
     const target_handler::trajectory trajectory =
         target_handler::mode_select_only( viewpoint, range );
     if( trajectory.empty() ) {

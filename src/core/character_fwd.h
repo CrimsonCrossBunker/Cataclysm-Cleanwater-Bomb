@@ -4,7 +4,6 @@
 
 class Creature;
 class Character;
-class avatar;
 class npc;
 class monster;
 

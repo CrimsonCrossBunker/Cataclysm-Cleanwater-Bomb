@@ -13,7 +13,6 @@
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -192,7 +191,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     ccb::sim::WorldRuntime *const rt = who.world();
-    avatar &you = *rt->primary_avatar();
+    Character &you = *rt->primary_avatar();
 
     if( turret_vehicle_id != 0 ) {
         // Direct fire uses the verified vehicle-control command, which requires no active activity.
@@ -476,7 +475,7 @@ void aim_activity_actor::update_bionic_weapon( unsigned int uid, const item &wea
 
 void aim_activity_actor::restore_view( Character &who ) const
 {
-    avatar *const player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
+    Character *const player_character = who.world() != nullptr ? who.world()->primary_avatar() : nullptr;
     if( player_character == nullptr || &who != player_character ) {
         return;
     }

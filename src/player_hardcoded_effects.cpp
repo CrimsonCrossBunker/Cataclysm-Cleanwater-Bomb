@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "activities/activity_helpers.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"
@@ -28,7 +27,6 @@
 #include "event_bus.h"
 #include "field_type.h"
 #include "fungal_effects.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item_location.h"
 #include "magic_enchantment.h"
@@ -211,7 +209,7 @@ static void eff_fun_fake_common_cold( Character &u, effect & )
     }
 
     if( u.world() != nullptr ) {
-        avatar &you = u.world()->u(); // No NPCs for now.
+        Character &you = u.world()->u(); // No NPCs for now.
         if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you, false );
         }
@@ -226,7 +224,7 @@ static void eff_fun_fake_flu( Character &u, effect & )
     }
 
     if( u.world() != nullptr ) {
-        avatar &you = u.world()->u(); // No NPCs for now.
+        Character &you = u.world()->u(); // No NPCs for now.
         if( rl_dist( u.pos_bub(), you.pos_bub() ) <= 1 ) {
             ccb::domains::character::get_sick( you, true );
         }

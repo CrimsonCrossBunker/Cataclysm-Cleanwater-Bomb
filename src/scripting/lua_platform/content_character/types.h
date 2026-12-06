@@ -48,7 +48,6 @@ extern "C" {
 }
 
 class Character;
-class avatar;
 namespace sounds
 {
 enum class sound_t : int;

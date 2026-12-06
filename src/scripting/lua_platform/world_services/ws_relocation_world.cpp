@@ -116,7 +116,7 @@ static sol::table travel_to_dimension(
     std::vector<npc *> travellers;
     if( options.npc_travel_radius > 0 &&
         options.npc_travel_filter != "none" ) {
-        avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
+        Character &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
         const int radius = options.npc_travel_radius;
         const std::string filter = options.npc_travel_filter;
         travellers = ( *world->creatures() ).get_npcs_if( [&player, radius,
@@ -254,7 +254,7 @@ static sol::table relocate_local(
     map &here = require_active_map( world, api_name );
     const tripoint_bub_ms destination = require_loaded_position(
                                             here, requested_position, api_name );
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
+    Character &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
     sol::state_view state( lua );
     if( destination == player.pos_bub( here ) ) {
         return relocation_snapshot( state, world, false );
@@ -414,7 +414,7 @@ void register_relocation_world_services(
         if( world == nullptr ) {
             throw std::runtime_error( std::string( api_name ) + " requires an active game" );
         }
-        avatar &player = world->u();
+        Character &player = world->u();
         if( !has_avatar_death_callback() || !player.is_dead_state() ) {
             throw std::runtime_error( "services.relocation.teleport_deceased_avatar requires avatar_death" );
         }

@@ -1,12 +1,10 @@
-#include "game.h" // IWYU pragma: associated
-
 #include <calendar.h>
 #include <coordinates.h>
 #include <enums.h>
 #include <algorithm>
 #include <cstdlib>
 
-#include "avatar.h"
+#include "domains/character/player_session_state.h"
 #include "grab.h"
 #include "character_action_guard.h"
 #include "cata_scope_helpers.h"
@@ -158,6 +156,9 @@ void grabbed_object::deserialize( const JsonObject &data )
 
 void Character::grab( object_type type, const tripoint_rel_ms &point )
 {
+    if( mind_.player_session != nullptr ) {
+        ccb::domains::character::refresh_grab_memory( *this, false );
+    }
     ++body_state_.grab_generation_;
     body_state_.grab_type = type;
     body_state_.grab_point = type == object_type::NONE ? tripoint_rel_ms::zero : point;
@@ -168,6 +169,9 @@ void Character::grab( object_type type, const tripoint_rel_ms &point )
         cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
         map &here = wr->current_map();
         ccb::domains::character::rebind_grab( *this,  here, pos_bub() + point );
+    }
+    if( mind_.player_session != nullptr ) {
+        ccb::domains::character::refresh_grab_memory( *this );
     }
 }
 
@@ -424,28 +428,33 @@ bool execute_grab( Character &who, map &here, const grab_selection &choice )
     return true;
 }
 
-bool game::grabbed_veh_move_helper( const tripoint_rel_ms &dp, bool stairs_move )
-{
-    return grabbed_veh_move_helper( runtime().u(), dp, stairs_move );
-}
-
-bool game::grabbed_veh_move_stairs( const tripoint_rel_ms &dp )
-{
-    return grabbed_veh_move_stairs( runtime().u(), dp );
-}
-
-bool game::grabbed_veh_move( const tripoint_rel_ms &dp )
-{
-    return grabbed_veh_move( runtime().u(), dp );
-}
-
 namespace
 {
 bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp );
 bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp );
 } // namespace
 
-bool game::grabbed_veh_move_helper( Character &who, const tripoint_rel_ms &dp, bool stairs_move )
+namespace ccb::domains::game
+{
+
+bool grabbed_veh_move_helper( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp,
+                              bool stairs_move )
+{
+    return grabbed_veh_move_helper( wr, wr.u(), dp, stairs_move );
+}
+
+bool grabbed_veh_move_stairs( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp )
+{
+    return grabbed_veh_move_stairs( wr, wr.u(), dp );
+}
+
+bool grabbed_veh_move( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp )
+{
+    return grabbed_veh_move( wr, wr.u(), dp );
+}
+
+bool grabbed_veh_move_helper( ccb::sim::WorldRuntime & /*wr*/, Character &who,
+                              const tripoint_rel_ms &dp, bool stairs_move )
 {
     if( stairs_move ) {
         return grabbed_veh_move_stairs_impl( who, dp );
@@ -453,10 +462,18 @@ bool game::grabbed_veh_move_helper( Character &who, const tripoint_rel_ms &dp, b
     return grabbed_veh_move_impl( who, dp );
 }
 
-bool game::grabbed_veh_move_stairs( Character &who, const tripoint_rel_ms &dp )
+bool grabbed_veh_move_stairs( ccb::sim::WorldRuntime & /*wr*/, Character &who,
+                              const tripoint_rel_ms &dp )
 {
     return grabbed_veh_move_stairs_impl( who, dp );
 }
+
+bool grabbed_veh_move( ccb::sim::WorldRuntime & /*wr*/, Character &who, const tripoint_rel_ms &dp )
+{
+    return grabbed_veh_move_impl( who, dp );
+}
+
+} // namespace ccb::domains::game
 
 namespace
 {
@@ -574,11 +591,6 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
     return true;
 }
 } // namespace
-
-bool game::grabbed_veh_move( Character &who, const tripoint_rel_ms &dp )
-{
-    return grabbed_veh_move_impl( who, dp );
-}
 
 namespace
 {

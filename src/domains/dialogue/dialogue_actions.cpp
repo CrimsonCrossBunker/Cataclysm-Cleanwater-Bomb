@@ -1,5 +1,6 @@
 #include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "mission.h"
@@ -388,12 +389,13 @@ std::function<bool( const dialogue & )> dialogue_action::open_conversation( str_
             speaker != &rt->player() ) {
             return false;
         }
-        avatar &player_character = rt->u();
+        Character &player_character = rt->u();
         if( actual_topic.empty() ) {
-            player_character.talk_to( d.actor( true )->clone() );
+            ccb::domains::character::talk_to( player_character, d.actor( true )->clone() );
         } else {
-            player_character.talk_to( talker::create( std::vector<std::string> { actual_topic } ),
-                                  false, false, true );
+            ccb::domains::character::talk_to(
+                player_character, talker::create( std::vector<std::string> { actual_topic } ),
+                false, false, true );
         }
         return true;
     };

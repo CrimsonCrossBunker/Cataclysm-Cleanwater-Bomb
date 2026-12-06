@@ -1,6 +1,7 @@
 #include "domains/dialogue/dialogue_internal.h"
 
-#include "game.h"
+#include "domains/character/player_session_state.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
@@ -189,10 +190,13 @@ static int npc_activities_menu( ccb::sim::WorldRuntime *const wr )
     return entries[*idx].retval;
 }
 
-void game::chat( const std::optional<tripoint_bub_ms> &p )
+namespace ccb::domains::game
+{
+
+void chat( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
 {
     game_chat_context ctx;
-    if( !build_game_chat_context( runtime(), p, ctx ) ) {
+    if( !build_game_chat_context( wr, p, ctx ) ) {
         return;
     }
     std::vector<ccb::protocol::ChoiceOption> chat_options;
@@ -201,7 +205,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         chat_options.push_back( { std::to_string( entry.retval ), entry.label, entry.enabled } );
     }
     const std::optional<int> menu_idx = query_indexed_option(
-                                            &runtime(),
+                                            &wr,
                                             "npctalk::game_chat", "game_chat",
                                             _( "What do you want to do?" ), std::move( chat_options ) );
     if( !menu_idx || static_cast<std::size_t>( *menu_idx ) >= ctx.chat_entries.size() ) {
@@ -215,12 +219,12 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
     bool is_order = true;
     switch( menu_ret ) {
         case NPC_CHAT_TALK: {
-            const int npcselect = creature_select_menu( &runtime(), ctx.available, _( "Talk to whom?" ),
+            const int npcselect = creature_select_menu( &wr, ctx.available, _( "Talk to whom?" ),
                                   false );
             if( npcselect < 0 ) {
                 return;
             }
-            runtime().u().talk_to( talker::create( *ctx.available[npcselect] ) );
+            ccb::domains::character::talk_to( wr.u(), talker::create( *ctx.available[npcselect] ) );
             break;
         }
         case NPC_CHAT_YELL:
@@ -229,7 +233,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             break;
         case NPC_CHAT_SENTENCE: {
             const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
-                    &runtime(),
+                    &wr,
                     ccb::protocol::ChoiceSpec::text_input(
                         "npctalk::yell_sentence", _( "Enter a sentence to yell" ) ) );
             if( res && !res->cancelled ) {
@@ -240,7 +244,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         }
         case NPC_CHAT_EMOTE: {
             const ccb::protocol::ChoiceAnswer *const res = ccb::sim::ChoiceSession::query_active(
-                    &runtime(),
+                    &wr,
                     ccb::protocol::ChoiceSpec::text_input(
                         "npctalk::emote",
                         _( "What do you want to emote?  (This will have no in-game effect!)" ) ) );
@@ -251,16 +255,16 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             break;
         }
         case NPC_CHAT_START_SEMINAR: {
-            const std::string t = training_select_menu( runtime().player(),
+            const std::string t = training_select_menu( wr.player(),
                 _( "What would you like to teach?" ) );
             if( t.empty() ) {
                 return;
             }
-            start_seminar_for_selection( runtime().player(), ctx.followers, t );
+            start_seminar_for_selection( wr.player(), ctx.followers, t );
             break;
         }
         case NPC_CHAT_GUARD: {
-            const int npcselect = npc_select_menu( &runtime(), ctx.followers, _( "Who should guard here?" ) );
+            const int npcselect = npc_select_menu( &wr, ctx.followers, _( "Who should guard here?" ) );
             if( npcselect < 0 ) {
                 return;
             }
@@ -268,26 +272,26 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             break;
         }
         case NPC_CHAT_MOVE_TO_POS: {
-            const int npcselect = npc_select_menu( &runtime(), ctx.followers, _( "Who should move?" ) );
+            const int npcselect = npc_select_menu( &wr, ctx.followers, _( "Who should move?" ) );
             if( npcselect < 0 ) {
                 return;
             }
             const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
-                    &runtime(),
+                    &wr,
                     ccb::protocol::ChoiceSpec::target_coord(
                         "npctalk::move_to_pos", _( "Choose destination:" ) ) );
             if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
                 return;
             }
-            const tripoint_bub_ms pos = runtime().current_map().get_bub( tripoint_abs_ms(
+            const tripoint_bub_ms pos = wr.current_map().get_bub( tripoint_abs_ms(
                 pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
-            if( !apply_game_chat_move_to_pos( runtime(), ctx.followers, npcselect, pos, yell_msg ) ) {
+            if( !apply_game_chat_move_to_pos( wr, ctx.followers, npcselect, pos, yell_msg ) ) {
                 return;
             }
             break;
         }
         case NPC_CHAT_FOLLOW: {
-            const int npcselect = npc_select_menu( &runtime(), ctx.guards, _( "Who should follow you?" ) );
+            const int npcselect = npc_select_menu( &wr, ctx.guards, _( "Who should follow you?" ) );
             if( npcselect < 0 ) {
                 return;
             }
@@ -302,16 +306,16 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             apply_game_chat_simple_team_order( menu_ret, ctx.followers, yell_msg );
             break;
         case NPC_CHAT_ORDERS:
-            npc_temp_orders_menu( &runtime(), ctx.followers );
+            npc_temp_orders_menu( &wr, ctx.followers );
             break;
         case NPC_CHAT_ANIMAL_VEHICLE_FOLLOW:
         case NPC_CHAT_ANIMAL_VEHICLE_STOP_FOLLOW:
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_FOLLOW:
         case NPC_CHAT_COMMAND_MAGIC_VEHICLE_STOP_FOLLOW:
-            apply_game_chat_vehicle_order( runtime(), menu_ret );
+            apply_game_chat_vehicle_order( wr, menu_ret );
             break;
         case NPC_CHAT_ACTIVITIES: {
-            const int activity = npc_activities_menu( &runtime() );
+            const int activity = npc_activities_menu( &wr );
             if( activity < 0 ) {
                 return;
             }
@@ -333,8 +337,10 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
         default:
             return;
     }
-    finalize_game_chat( runtime(), message, yell_msg, emote_msg, is_order, ctx.volume );
+    finalize_game_chat( wr, message, yell_msg, emote_msg, is_order, ctx.volume );
 }
+
+} // namespace ccb::domains::game
 
 namespace ccb::internal::dialogue_split
 {

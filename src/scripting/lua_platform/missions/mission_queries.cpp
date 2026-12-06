@@ -21,8 +21,8 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
+#include "character.h"
 #include "character_action_guard.h"
 #include "character_id.h"
 #include "dialogue_helpers.h"
@@ -267,7 +267,7 @@ sol::table list_instances(
         read_instance_options( requested_options );
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {
@@ -360,7 +360,7 @@ sol::table selected_instance(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {
@@ -660,7 +660,7 @@ sol::table select_instance(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {

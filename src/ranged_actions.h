@@ -9,17 +9,8 @@
 #include "coordinates.h"
 
 class Character;
-class gun_mode;
 class item;
 class item_location;
-class map;
-
-// Gameplay operations take an explicit actor. Keep these out of ranged.h,
-// which is transitively included by the core Character declaration.
-bool gunmode_checks_common( Character &you, const map &m,
-                            std::vector<std::string> &messages, const gun_mode &gmode );
-bool gunmode_checks_weapon( Character &you, const map &m,
-                            std::vector<std::string> &messages, const gun_mode &gmode );
 
 // Native firearm operations shared by local UI and authoritative remote input.
 bool prepare_gun_to_fire( Character &who, item &it );

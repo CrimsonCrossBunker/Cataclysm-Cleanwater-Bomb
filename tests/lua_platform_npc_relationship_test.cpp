@@ -1,4 +1,5 @@
 #include "domains/character/char_inventory_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -148,7 +149,7 @@ TEST_CASE( "lua_platform_npc_follow_preserves_native_state_transitions",
     CHECK( migrated.identity().custom_profession == legacy.identity().custom_profession );
     if( !temporary ) {
         CHECK( migrated.get_faction()->id == legacy.get_faction()->id );
-        CHECK( player.follower_ids.count( migrated.getID() ) == 1 );
+        CHECK( ccb::domains::character::follower_ids( player ).count( migrated.getID() ) == 1 );
     }
 }
 

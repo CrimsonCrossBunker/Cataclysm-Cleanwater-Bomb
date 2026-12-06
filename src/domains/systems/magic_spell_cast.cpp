@@ -22,7 +22,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -95,7 +94,7 @@ std::string format_exp_progress( const int xp, const int this_level_xp, const in
 }
 
 bool init_fake_spell_avatar( ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &target,
-                             avatar &fake_avatar )
+                             Character &fake_avatar )
 {
     if( world == nullptr || world->active_map_context() == nullptr ) {
         return false;
@@ -583,7 +582,7 @@ int spell::heal( const tripoint_bub_ms &target, Creature &caster ) const
 void spell::cast_spell_effect( ccb::sim::WorldRuntime *const world,
                               const tripoint_bub_ms &target ) const
 {
-    avatar fake_avatar;
+    Character fake_avatar;
     if( !init_fake_spell_avatar( world, target, fake_avatar ) ) {
         return;
     }
@@ -617,7 +616,7 @@ void spell::cast_spell_effect( Creature &source, const tripoint_bub_ms &target )
 void spell::cast_all_effects( ccb::sim::WorldRuntime *const world,
                               const tripoint_bub_ms &target ) const
 {
-    avatar fake_avatar;
+    Character fake_avatar;
     if( !init_fake_spell_avatar( world, target, fake_avatar ) ) {
         return;
     }
@@ -695,7 +694,7 @@ void spell::cast_all_effects( Creature &source, const tripoint_bub_ms &target ) 
 void spell::cast_extra_spell_effects( ccb::sim::WorldRuntime *const world,
                                       const tripoint_bub_ms &target ) const
 {
-    avatar fake_avatar;
+    Character fake_avatar;
     if( !init_fake_spell_avatar( world, target, fake_avatar ) ) {
         return;
     }

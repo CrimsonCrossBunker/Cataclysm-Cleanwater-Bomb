@@ -7,7 +7,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_assert.h"
 #include "lua_platform_content.h"
@@ -30,7 +29,6 @@
 #include "trap.h"
 #include "type_id.h"
 #include "value_ptr.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 template<typename T> struct weighted_int_list;
@@ -286,7 +284,7 @@ void ter_furn_transform::transform( map &m, const tripoint_bub_ms &location ) co
 {
     ccb::sim::WorldRuntime *const wr = m.world();
     cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
-    avatar &you = wr->u();
+    Character &you = wr->u();
     const ter_id &ter_at_loc = m.ter( location );
     std::optional<std::pair<ter_str_id, std::pair<translation, bool>>> ter_potential = next_ter(
                 ter_at_loc->id, m.world() );

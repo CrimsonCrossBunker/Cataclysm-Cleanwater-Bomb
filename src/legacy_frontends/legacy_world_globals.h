@@ -20,8 +20,8 @@ class WorldRuntime;
 } // namespace ccb::sim
 
 class achievements_tracker;
-class avatar;
 class Character;
+using avatar = Character;
 class computer;
 class const_talker;
 class Creature;

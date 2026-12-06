@@ -23,7 +23,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_type.h"
-#include "avatar.h"
 #include "butchery.h"
 #include "cached_options.h"
 #include "calendar.h"

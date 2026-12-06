@@ -9,7 +9,6 @@
 #include <type_traits>
 #include <vector>
 
-#include "avatar.h"
 #include "basecamp.h"
 #include "bodygraph.h"
 #include "calendar.h"
@@ -51,6 +50,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -382,9 +382,9 @@ std::string display::sundial_text_color( const Character &u, int width )
     return ret + "]";
 }
 
-std::pair<std::string, nc_color> display::morale_face_color( const avatar &u )
+std::pair<std::string, nc_color> display::morale_face_color( const Character &u )
 {
-    const mood_face_id &face = u.character_mood_face();
+    const mood_face_id &face = ccb::domains::character::character_mood_face( u );
     if( face.is_null() ) {
         return std::make_pair( "ERR", c_white );
     }
@@ -498,12 +498,12 @@ std::pair<std::string, nc_color> display::power_text_color( const Character &u )
     return std::make_pair( s_pwr, c_pwr );
 }
 
-std::pair<std::string, nc_color> display::power_balance_text_color( const avatar &u )
+std::pair<std::string, nc_color> display::power_balance_text_color( const Character &u )
 {
     nc_color c_pwr = c_red;
     std::string s_pwr;
 
-    units::energy balance = u.power_balance;
+    units::energy balance = ccb::domains::character::power_balance( u );
     units::energy abs_balance = units::from_millijoule( std::abs( balance.value() ) );
 
     if( balance < -1_kJ ) {
@@ -1161,15 +1161,16 @@ std::pair<std::string, nc_color> display::move_mode_letter_color( const Characte
 }
 
 // Movement counter and mode letter, like "50(R)" or "100(W)"
-std::pair<std::string, nc_color> display::move_count_and_mode_text_color( const avatar &u )
+std::pair<std::string, nc_color> display::move_count_and_mode_text_color( const Character &u )
 {
     std::pair<std::string, nc_color> mode_pair = display::move_mode_letter_color( u );
-    std::string count_and_mode = string_format( "%d(%s)", u.movecounter, mode_pair.first );
+    std::string count_and_mode = string_format( "%d(%s)", ccb::domains::character::movecounter( u ),
+                                                mode_pair.first );
     return std::make_pair( count_and_mode, mode_pair.second );
 }
 
 // Weight carried, relative to capacity, in %, like "90%".
-std::pair<std::string, nc_color> display::carry_weight_text_color( const avatar &u )
+std::pair<std::string, nc_color> display::carry_weight_text_color( const Character &u )
 {
     int carry_wt;
 
@@ -1198,7 +1199,7 @@ std::pair<std::string, nc_color> display::carry_weight_text_color( const avatar 
 }
 
 // Weight carried, formatted as "current/max" in kg
-std::pair<std::string, nc_color> display::carry_weight_value_color( const avatar &ava )
+std::pair<std::string, nc_color> display::carry_weight_value_color( const Character &ava )
 {
     float carry_wt = convert_weight( ava.weight_carried() );
     float max_wt = convert_weight( ava.weight_capacity() );
@@ -1318,7 +1319,7 @@ std::pair<std::string, nc_color> display::overmap_note_symbol_color( std::string
     return std::make_pair( ter_sym, ter_color );
 }
 
-std::string display::colorized_overmap_text( const avatar &u, const int width, const int height )
+std::string display::colorized_overmap_text( const Character &u, const int width, const int height )
 {
     std::string overmap_text;
     ccb::sim::WorldRuntime *const wr = u.world();
@@ -1329,7 +1330,7 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
 
     // Map is roughly centered around this point
     const tripoint_abs_omt &center_xyz = u.pos_abs_omt();
-    const tripoint_abs_omt &mission_xyz = u.get_active_mission_target();
+    const tripoint_abs_omt &mission_xyz = ccb::domains::character::get_active_mission_target( u );
     // Retrieve cached string instead of constantly rebuilding it
     if( disp_om_cache.is_valid_for( center_xyz, mission_xyz, width ) ) {
         return disp_om_cache.get_val();
@@ -1403,11 +1404,11 @@ std::string display::current_position_text( const tripoint_abs_omt &loc,
 
 // Return (x, y) position of mission target, relative to avatar location, within an overmap of the
 // given width and height.
-point display::mission_arrow_offset( const avatar &you, int width, int height )
+point display::mission_arrow_offset( const Character &you, int width, int height )
 {
     // FIXME: Use tripoint for curs
     const point_abs_omt curs = you.pos_abs_omt().xy();
-    const tripoint_abs_omt targ = you.get_active_mission_target();
+    const tripoint_abs_omt targ = ccb::domains::character::get_active_mission_target( you );
     const point mid( width / 2, height / 2 );
 
     // If x-coordinates are the same, mission is either due north or due south
@@ -1469,7 +1470,7 @@ static std::string get_compass_for_direction( const ccb::sim::WorldRuntime &rt,
     if( rt.primary_avatar() == nullptr ) {
         return "";
     }
-    const monster_visible_info &mon_visible = rt.u().get_mon_visible();
+    const monster_visible_info &mon_visible = ccb::domains::character::get_mon_visible( rt.u() );
     std::vector<std::pair<std::string, nc_color>> syms;
     for( const safe_reference<Creature> &entry : mon_visible.unique_types[d] ) {
         if( !entry ) {
@@ -1518,7 +1519,7 @@ std::string display::colorized_compass_legend_text( const ccb::sim::WorldRuntime
         height = 0;
         return "";
     }
-    const monster_visible_info &mon_visible = rt.u().get_mon_visible();
+    const monster_visible_info &mon_visible = ccb::domains::character::get_mon_visible( rt.u() );
     std::vector<std::string> names;
     for( const auto &visible : mon_visible.unique_types ) {
         for( const safe_reference<Creature> &entry : visible ) {

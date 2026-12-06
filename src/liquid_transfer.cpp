@@ -15,7 +15,6 @@
 #include "character_action_guard.h"
 #include "finite_water.h"
 #include "fermentation_vessel.h"
-#include "game.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
 #include "item.h"

@@ -1,10 +1,8 @@
 #include "view_action.h"
 
-#include "avatar.h"
 #include "character.h"
 #include "creature.h"
 #include "creature_tracker.h"
-#include "game.h"
 #include "map.h"
 #include "sim/world/world_runtime.h"
 #include "domains/map/map_vision_ops.h"

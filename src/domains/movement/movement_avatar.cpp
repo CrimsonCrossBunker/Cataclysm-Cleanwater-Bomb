@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "action.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "character_action_guard.h"
 #include "creature.h"

@@ -7,7 +7,6 @@
 #include <set>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character_action_guard.h"
 #include "computer.h"
@@ -16,7 +15,6 @@
 #include "current_map.h"
 #include "debug.h"
 #include "dialogue.h"
-#include "game.h"
 #include "item.h"
 #include "line.h"
 #include "map.h"

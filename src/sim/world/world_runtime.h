@@ -103,7 +103,6 @@ struct WorldRuntimeServices {
     scripting::IDomainScriptPort *domain_script_port = nullptr;
     options_manager *options = nullptr;
     npc_lifetime_registry *npc_lifetimes = nullptr;
-    avatar *primary_avatar = nullptr;
     Character *primary_character = nullptr;
     viewer *player_view = nullptr;
     const scenario *active_scenario = nullptr;
@@ -118,7 +117,6 @@ struct WorldRuntimeServices {
     IWorldSimOps *sim_ops = nullptr;
     session::ISessionDomainOps *session_domain_ops = nullptr;
     session::IMpSessionHooks *mp_hooks = nullptr;
-    ::game *legacy_host_game = nullptr;
 };
 
 /**
@@ -315,14 +313,14 @@ class WorldRuntime
         npc_lifetime_registry *npc_lifetimes() const noexcept {
             return services_.npc_lifetimes;
         }
-        avatar *primary_avatar() const noexcept {
-            return services_.primary_avatar;
+        Character *primary_avatar() const noexcept {
+            return services_.primary_character;
         }
         Character *primary_character() const noexcept {
             return services_.primary_character;
         }
-        ::avatar &u() const noexcept {
-            return *services_.primary_avatar;
+        Character &u() const noexcept {
+            return *services_.primary_character;
         }
         Character &player() const noexcept {
             return *services_.primary_character;
@@ -368,12 +366,6 @@ class WorldRuntime
         }
         session::IMpSessionHooks *mp_hooks() const noexcept {
             return services_.mp_hooks;
-        }
-        ::game *legacy_host_game() const noexcept {
-            return services_.legacy_host_game;
-        }
-        void set_legacy_host_game( ::game *gm ) noexcept {
-            services_.legacy_host_game = gm;
         }
 
         std::int64_t assign_item_uid() const noexcept;

@@ -22,7 +22,6 @@
 #include "enums.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item_disposition.h"
 #include "item_location.h"

@@ -19,7 +19,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "character_action_guard.h"
-#include "avatar.h"
 #include "build_reqs.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -120,7 +119,7 @@ bool has_pre_terrain( const map &here, const Character &you, const construction 
     return false;
 }
 
-void load_available_constructions( avatar &player_character,
+void load_available_constructions( Character &player_character,
                                    std::vector<construction_group_str_id> &available,
                                    std::map<construction_category_id, std::vector<construction_group_str_id>> &cat_available,
                                    int filter_mode )
@@ -223,7 +222,7 @@ bool can_construct( const map &here, const Character &you, const construction &c
 
 std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >>
 valid_constructions_near_player( const std::vector<construction_group_str_id> &groups,
-                                 const temp_crafting_inventory &total_inv, avatar &player_character )
+                                 const temp_crafting_inventory &total_inv, Character &player_character )
 {
     std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >> ret;
     std::map<tripoint_bub_ms, const construction *> &valid = ret.first;

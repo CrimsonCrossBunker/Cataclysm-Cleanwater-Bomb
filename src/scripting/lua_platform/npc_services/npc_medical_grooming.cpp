@@ -28,7 +28,6 @@ extern "C" {
 #include <vector>
 
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character_action_guard.h"
@@ -53,7 +52,6 @@ extern "C" {
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 #include "player_control.h"
 
 static const efftype_id effect_bite( "bite" );
@@ -187,7 +185,7 @@ Character *resolve_npc_service_character(
     std::optional<game_handle_error> &error )
 {
     if( avatar_only ) {
-        avatar *patient = resolve_exact_avatar(
+        Character *patient = resolve_exact_avatar(
                               handle, runtime_generation, world_generation, error );
         ccb::sim::WorldRuntime *const world =
             ( patient != nullptr && patient->world() != nullptr )

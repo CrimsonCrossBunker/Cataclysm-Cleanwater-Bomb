@@ -16,7 +16,6 @@
 #include "enum_conversions.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "json.h"
 #include "lua_platform_content.h"

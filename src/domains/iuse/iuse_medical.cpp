@@ -147,7 +147,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
-#include "character.h"
 #include "player_control.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );

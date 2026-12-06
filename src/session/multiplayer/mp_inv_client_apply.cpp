@@ -23,7 +23,6 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -298,7 +297,7 @@ void dialogue_view_prompt::deserialize( const JsonObject &data )
     }
 }
 
-static void apply_activity_view_prompts( avatar &u, inventory_activity_client_state &view,
+static void apply_activity_view_prompts( Character &u, inventory_activity_client_state &view,
         const JsonObject &response )
 {
     view.item_use_progress = response.get_string( "item_use_progress", "" );
@@ -374,7 +373,7 @@ bool apply_inventory_activity_result( ccb::sim::WorldRuntime &rt, const JsonObje
     world_session &session = *rt.multiplayer_session();
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( &rt ) );
     inventory_activity_client_state &view = session.client_inventory_activity;
-    avatar &u = rt.u();
+    Character &u = rt.u();
 
     JsonObject combat = response.get_object( "combat" );
     combat.allow_omitted_members();

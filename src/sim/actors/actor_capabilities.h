@@ -16,7 +16,7 @@ enum class ActorArchetype : std::uint8_t {
 
 /**
  * Capability flags describing what simulation subsystems an actor may access
- * without branching on avatar / NPC / monster concrete types.
+ * without branching on character / NPC / monster concrete types.
  */
 struct ActorCapabilities {
     ActorArchetype archetype = ActorArchetype::character;

@@ -283,7 +283,7 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
         }
     };
     if( world() != nullptr ) {
-        if( avatar *const u = world()->primary_avatar() ) {
+        if( Character *const u = world()->primary_avatar() ) {
             walk_character( *u );
         }
         if( creature_tracker *const creatures = world()->creatures() ) {

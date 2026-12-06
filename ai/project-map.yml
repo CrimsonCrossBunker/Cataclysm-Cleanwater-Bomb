@@ -58,7 +58,7 @@ entries:
       - Platform v1 declarations, registrations, generated inventory, and contract checks are authoritative.
       - This is a contract-validation route within the sole Platform runtime, not a second Lua system.
   - id: lua-first-platform
-    paths: [data/lua/, data/mods/Lua_First_Example/, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, ai/lua-first-replacement-ledger.yml, ai/lua-first-replacement-ledger.schema.json, tools/lua_api/, tools/agent/*lua_first*, tools/create_lua_mod.py, tools/migrate_lua_first.py, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h', src/mod_manager.cpp, src/mod_manager.h, src/legacy_frontends/menus/mod_manager_ui.cpp, src/game_io.cpp, src/game.cpp, src/do_turn.cpp]
+    paths: [data/lua/, data/mods/Lua_First_Example/, ai/lua-first-roadmap.yml, ai/lua-first-roadmap.schema.json, ai/lua-first-replacement-ledger.yml, ai/lua-first-replacement-ledger.schema.json, tools/lua_api/, tools/agent/*lua_first*, tools/create_lua_mod.py, tools/migrate_lua_first.py, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h', src/mod_manager.cpp, src/mod_manager.h, src/legacy_frontends/menus/mod_manager_ui.cpp, src/game_io.cpp, src/domains/game/sim_world_bootstrap.cpp, src/legacy_frontends/legacy_game_app.cpp, src/do_turn.cpp]
     purpose: Sole CCB Lua runtime, pure-Lua authoring architecture, EOC-capability workflow, replacement boundary, and checked implementation roadmap.
     instructions: data/lua/AGENTS.md
     validation_ids: [agent-context]

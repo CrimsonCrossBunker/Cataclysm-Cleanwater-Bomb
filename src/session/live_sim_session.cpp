@@ -5,7 +5,6 @@
 #include <optional>
 #include <utility>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
 #include "memory_fast.h"
@@ -32,7 +31,7 @@ Character *resolve_live_character( sim::WorldRuntime *const world, const protoco
     if( !cid.is_valid() ) {
         return nullptr;
     }
-    avatar &you = world->u();
+    Character &you = world->u();
     if( you.getID() == cid ) {
         return you.is_dead_state() ? nullptr : &you;
     }
@@ -59,7 +58,7 @@ void live_sim_session::sync( sim::WorldRuntime *const world )
     bind_runtime( world );
     shared_live_zeus_adapter().bind_runtime( world );
     shared_live_dialogue_sessions().bind_runtime( world );
-    const avatar &you = world->u();
+    const Character &you = world->u();
     const character_id avatar_id = you.getID();
     if( !avatar_id.is_valid() ) {
         return;

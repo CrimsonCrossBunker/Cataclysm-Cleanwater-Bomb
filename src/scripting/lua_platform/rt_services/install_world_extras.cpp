@@ -15,7 +15,7 @@
 #include <vector>
 
 #include "achievement.h"
-#include "avatar.h"
+#include "character.h"
 #include "coordinates.h"
 #include "recipe_categories.h"
 #include "item_location.h"
@@ -303,7 +303,7 @@ void install_services_sound_extras( sol::table &services,
             owner->world_runtime->primary_avatar() == nullptr ) {
             throw std::runtime_error( "services.sound requires an active world runtime" );
         }
-        avatar &player = owner->world_runtime->u();
+        Character &player = owner->world_runtime->u();
         if( player.has_effect( effect_sleep ) || player.is_deaf() ) {
             return false;
         }

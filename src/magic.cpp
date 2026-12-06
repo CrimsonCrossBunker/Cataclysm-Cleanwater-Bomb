@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "cata_assert.h"
 #include "color.h"
@@ -25,7 +24,6 @@
 #include "translations.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/prompt_port_registry.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::internal::magic_split

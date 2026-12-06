@@ -1,4 +1,5 @@
 #include "domains/character/character_components.h"
+#include "domains/character/player_session_state.h"
 
 #include <algorithm>
 #include <functional>
@@ -125,6 +126,14 @@ CharacterMind::CharacterMind() = default;
 CharacterMind::~CharacterMind() = default;
 CharacterMind::CharacterMind( CharacterMind && ) noexcept( map_is_noexcept ) = default;
 CharacterMind &CharacterMind::operator=( CharacterMind && ) noexcept( list_is_noexcept ) = default;
+
+PlayerSessionState &CharacterMind::ensure_player_session()
+{
+    if( !player_session ) {
+        player_session = std::make_unique<PlayerSessionState>();
+    }
+    return *player_session;
+}
 
 bool CharacterHasMissionItemFilter::operator()( const item &it ) const
 {

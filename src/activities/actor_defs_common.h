@@ -60,7 +60,6 @@
 class Character;
 class Creature;
 class JsonOut;
-class avatar;
 class npc;
 class SkillLevel;
 class player_activity;

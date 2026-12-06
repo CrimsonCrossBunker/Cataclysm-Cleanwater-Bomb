@@ -386,7 +386,7 @@ static int vehicle_part_service_labor_cost( const std::map<skill_id, int> &skill
 }
 
 static std::vector<vehicle_part_install_candidate> vehicle_part_sources(
-    avatar &player_character, npc &mechanic, const vpart_info &part,
+    Character &player_character, npc &mechanic, const vpart_info &part,
     const time_duration &install_time, const trade_item_locations &trade_items )
 {
     std::vector<vehicle_part_install_candidate> candidates;
@@ -449,7 +449,7 @@ namespace ccb::internal::dialogue_split
 
 vehicle *marked_vehicle_part_repair_target( map &here )
 {
-    avatar &player_character = here.world()->u();
+    Character &player_character = here.world()->u();
     for( wrapped_vehicle &wrapped : here.get_vehicles() ) {
         vehicle &veh = *wrapped.v;
         const diag_value *marker = veh.maybe_get_value( vehicle_part_repair_target );
@@ -468,7 +468,7 @@ bool vehicle_part_repair_is_selectable( const vehicle_part &part )
            ( part.damage() > 0 || part.degradation() > 0 || !part.faults().empty() );
 }
 
-void execute_vehicle_part_repair_service( map &here, npc &p, avatar &player_character,
+void execute_vehicle_part_repair_service( map &here, npc &p, Character &player_character,
         vehicle &veh, const std::string &vehicle_snapshot, int part_index )
 {
     if( part_index < 0 || part_index >= veh.part_count() ) {
@@ -523,7 +523,7 @@ void execute_vehicle_part_repair_service( map &here, npc &p, avatar &player_char
                               p.get_name(), veh.name, part.name() );
 }
 
-void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_character,
+void execute_vehicle_part_remove_service( map &here, npc &p, Character &player_character,
         vehicle &veh, const std::string &vehicle_snapshot, int part_index )
 {
     if( part_index < 0 || part_index >= veh.part_count() ||
@@ -684,7 +684,7 @@ static bool confirm_vehicle_part_install_warnings(
     return install_ans && !install_ans->cancelled && install_ans->confirmed;
 }
 
-void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_character,
+void execute_vehicle_part_install_service( map &here, npc &p, Character &player_character,
         vehicle &veh, const std::string &vehicle_snapshot,
         const trade_item_locations &trade_items, const vpart_id &part_id, bool batch,
         const point_rel_ms &mount, const std::vector<point_rel_ms> &batch_mounts,

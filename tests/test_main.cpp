@@ -45,6 +45,7 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "domains/character/player_session_state.h"
 #include "json.h"
 #include "map.h"
 #include "messages.h"
@@ -185,9 +186,9 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     overmap_buffer.init_region_layout();
 
     get_avatar() = avatar();
-    get_avatar().create( character_type::NOW );
+    ccb::legacy_frontends::create_avatar( get_avatar(), character_type::NOW );
     ccb::domains::character::setID( get_avatar(),  g->assign_npc_id(), false );
-    get_avatar().ensure_player_id();
+    ccb::domains::character::ensure_player_id( get_avatar() );
     g->bind_local_player_control();
 
     get_map() = map();

@@ -1,10 +1,9 @@
-#include "game.h"
+#include "domains/game/world_ops.h"
 
 #include <optional>
 
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "coordinates.h"
 #include "enums.h"
 #include "line.h"
@@ -16,10 +15,14 @@
 #include "translations.h"
 #include "vertical_movement.h"
 
-void game::execute_contextual_action( const action_id action, const tripoint_bub_ms &target )
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
-    avatar &player_character = runtime().u();
+
+void execute_contextual_action( ccb::sim::WorldRuntime &wr, const action_id action,
+                                const tripoint_bub_ms &target )
+{
+    map &here = wr.current_map();
+    Character &player_character = wr.u();
 
     if( !can_interact_at( action, here, target ) ) {
         ccb::sim::messages::push( player_character.world(),  m_info,
@@ -49,16 +52,16 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
             }
             break;
         case ACTION_EXAMINE:
-            examine( target );
+            examine( wr, target );
             break;
         case ACTION_PICKUP:
-            pickup( target );
+            pickup( wr, target );
             break;
         case ACTION_BUTCHER:
-            butcher( target );
+            butcher( wr, target );
             break;
         case ACTION_CHAT:
-            chat( target );
+            chat( wr, target );
             break;
         case ACTION_MOVE_UP:
         case ACTION_MOVE_DOWN: {
@@ -78,3 +81,5 @@ void game::execute_contextual_action( const action_id action, const tripoint_bub
             break;
     }
 }
+
+} // namespace ccb::domains::game

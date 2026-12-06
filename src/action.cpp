@@ -11,7 +11,6 @@
 #include <string>
 #include <utility>
 
-#include "avatar.h"
 #include "cached_options.h" // IWYU pragma: keep
 #include "cata_assert.h"
 #include "cata_utility.h"
@@ -736,7 +735,7 @@ bool can_interact_at( action_id action, map &here, const tripoint_bub_ms &p )
     }
     ccb::sim::WorldRuntime *const wr = here.world();
     cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
-    avatar &u = wr->u();
+    Character &u = wr->u();
     tripoint_bub_ms player_pos = u.pos_bub();
     switch( action ) {
         case ACTION_OPEN:

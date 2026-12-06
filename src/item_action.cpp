@@ -13,7 +13,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "clone_ptr.h"

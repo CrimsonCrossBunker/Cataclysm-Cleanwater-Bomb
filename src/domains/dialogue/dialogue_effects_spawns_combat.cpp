@@ -483,7 +483,7 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
 
     ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->creatures() != nullptr );
-    avatar &player_character = rt->u();
+    Character &player_character = rt->u();
     int visible_spawns = 0;
     int spawns = 0;
     for( int i = 0; i < hallucination_count; i++ ) {
@@ -654,7 +654,7 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
         ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : d.world();
         cata_assert( rt != nullptr && rt->primary_avatar() != nullptr &&
                      rt->creatures() != nullptr );
-        avatar &player_character = rt->u();
+        Character &player_character = rt->u();
         int visible_spawns = 0;
         int spawns = 0;
         for( int i = 0; i < real_count; i++ ) {

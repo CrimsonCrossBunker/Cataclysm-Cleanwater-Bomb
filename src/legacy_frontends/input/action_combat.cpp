@@ -2,6 +2,8 @@
 
 
 #include "domains/combat/combat_internal.h"
+#include "game.h"
+#include "legacy_frontends/input/action_dispatch.h"
 #include "legacy_frontends/input/avatar_action_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"

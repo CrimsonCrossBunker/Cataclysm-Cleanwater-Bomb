@@ -34,6 +34,7 @@
 #include "string_formatter.h"
 #include "type_id.h"
 #include "vehicle.h"
+#include "domains/character/player_session_state.h"
 #include "domains/items/item_combat_ops.h"
 
 static const faction_id faction_your_followers( "your_followers" );
@@ -325,7 +326,7 @@ void trade_ui::_draw_header()
                                   format_money( std::abs( _balance ) ) );
     }
     center_print( _header_w, 2, trade_color, cost_str );
-    const std::string &rname = get_avatar().dialogue_remote_name;
+    const std::string &rname = ccb::domains::character::dialogue_remote_name( get_avatar() );
     mvwprintz( _header_w, { 1, 3 }, c_white, rname.empty() ? _parties[_trader]->get_name() : rname );
     right_print( _header_w, 3, 1, c_white, _( "You" ) );
     center_print( _header_w, header_size - 1, c_white,

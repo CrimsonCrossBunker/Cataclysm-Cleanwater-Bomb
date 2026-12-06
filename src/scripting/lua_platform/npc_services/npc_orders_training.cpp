@@ -27,7 +27,6 @@ extern "C" {
 #include <vector>
 
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character_action_guard.h"
@@ -357,7 +356,7 @@ sol::table add_assigned_npc_mission(
     if( provider == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar *owner = resolve_exact_avatar(
+    Character *owner = resolve_exact_avatar(
                         owner_handle, runtime_generation,
                         world_generation, error );
     if( owner == nullptr ) {

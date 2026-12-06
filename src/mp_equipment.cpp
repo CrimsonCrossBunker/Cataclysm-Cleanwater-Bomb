@@ -5,7 +5,6 @@
 #include <utility>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "cata_assert.h"
 #include "character.h"
@@ -63,7 +62,7 @@ bool valid_quantity( const Character &who, const item &source, const equipment_i
                            ( intent.operation == "wield" && !who.is_wielding( source ) && !who.is_worn( source ) ) ) );
 }
 
-std::optional<equipment_intent> query_equipment( avatar &who, item_location source,
+std::optional<equipment_intent> query_equipment( Character &who, item_location source,
         const std::string &operation, bool unseal, int quantity )
 {
     if( !source ) {
@@ -325,7 +324,7 @@ void client_select_equipment( const std::string &operation, item_location source
     if( world == nullptr || world->primary_avatar() == nullptr ) {
         return;
     }
-    avatar &who = world->u();
+    Character &who = world->u();
     cata_mp::world_session &session = *world->multiplayer_session();
     if( !is_client_mode( session ) || who.get_moves() <= 0 ||
         is_client_waiting_for_ack( session ) ) {
@@ -354,7 +353,7 @@ void client_select_wear( const std::vector<item_location> &sources,
         world->active_map_context() == nullptr ) {
         return;
     }
-    avatar &who = world->u();
+    Character &who = world->u();
     cata_mp::world_session &session = *world->multiplayer_session();
     if( !is_client_mode( session ) || who.get_moves() <= 0 ||
         is_client_waiting_for_ack( session ) ) {
@@ -385,7 +384,7 @@ void client_request_equipment( ccb::sim::WorldRuntime &rt, const equipment_inten
     if( rt.primary_avatar() == nullptr ) {
         return;
     }
-    avatar &who = rt.u();
+    Character &who = rt.u();
     cata_mp::world_session &session = *rt.multiplayer_session();
     if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ) {
         return;

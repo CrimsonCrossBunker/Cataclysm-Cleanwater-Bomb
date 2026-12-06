@@ -11,7 +11,6 @@
 
 #include "action.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodypart.h"
@@ -39,7 +38,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -122,14 +120,18 @@ static const json_character_flag json_flag_CLIMB_FLYING( "CLIMB_FLYING" );
 static const proficiency_id proficiency_prof_parkour( "prof_parkour" );
 static const trait_id trait_BADKNEES( "BADKNEES" );
 
-float game::slip_down_chance( climb_maneuver maneuver, climbing_aid_id aid_id,
-                              bool show_chance_messages )
+namespace ccb::domains::game
 {
-    return slip_down_chance( sim_world().u, maneuver, aid_id, show_chance_messages );
+
+float slip_down_chance( ccb::sim::WorldRuntime &wr, game_climb_maneuver maneuver,
+                        climbing_aid_id aid_id, bool show_chance_messages )
+{
+    return slip_down_chance( wr, ccb::internal::game_split::sim_world_ref( wr ).u, maneuver, aid_id,
+                             show_chance_messages );
 }
 
-float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid_id aid_id,
-                              bool show_chance_messages )
+float slip_down_chance( ccb::sim::WorldRuntime &, const Character &who, game_climb_maneuver,
+                        climbing_aid_id aid_id, bool show_chance_messages )
 {
     if( aid_id.is_null() ) {
         // The NULL climbing aid ID may be passed as a default argument.
@@ -275,22 +277,23 @@ float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid
     return slip;
 }
 
-bool game::slip_down( climb_maneuver maneuver, climbing_aid_id aid_id,
-                      bool show_chance_messages )
+bool slip_down( ccb::sim::WorldRuntime &wr, game_climb_maneuver maneuver,
+                climbing_aid_id aid_id, bool show_chance_messages )
 {
-    return slip_down( sim_world().u, maneuver, aid_id, show_chance_messages );
+    return slip_down( wr, ccb::internal::game_split::sim_world_ref( wr ).u, maneuver, aid_id,
+                      show_chance_messages );
 }
 
-bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id aid_id,
-                      bool show_chance_messages )
+bool slip_down( ccb::sim::WorldRuntime &wr, Character &who, game_climb_maneuver maneuver,
+                climbing_aid_id aid_id, bool show_chance_messages )
 {
     const character_action_guard lifetime( who );
     if( !lifetime ) {
         return true;
     }
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
-    float slip = slip_down_chance( who, maneuver, aid_id, show_chance_messages );
+    float slip = slip_down_chance( wr, who, maneuver, aid_id, show_chance_messages );
 
     if( ccb::sim::random::ratio( who.world(),  slip, 100 ) ) {
         who.add_msg_if_player( m_bad, _( "You slip while climbing and fall down." ) );
@@ -298,7 +301,7 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
             who.add_msg_if_player( m_bad, _( "Climbing is impossible in your current state." ) );
         }
         // Check for traps and gravity if climbing up or down.
-        if( maneuver != climb_maneuver::over_obstacle ) {
+        if( maneuver != game_climb_maneuver::over_obstacle ) {
             ccb::domains::maps::creature_on_trap( here,  who );
             if( lifetime ) {
                 who.gravity_check();
@@ -308,31 +311,33 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
     }
     return false;
 }
-void game::climb_down( const tripoint_bub_ms &examp )
+void climb_down( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &examp )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     const tripoint_abs_ms abs_examp = here.get_abs( examp );
-    if( runtime().mp_hooks() != nullptr &&
-        runtime().mp_hooks()->client_query_vertical_move(
-            runtime(), -1,
+    if( wr.mp_hooks() != nullptr &&
+        wr.mp_hooks()->client_query_vertical_move(
+            wr, -1,
             ccb::protocol::world_coord{ abs_examp.x(), abs_examp.y(), abs_examp.z() } ) ) {
         return;
     }
-    if( const auto choice = query_climb_down( sim_world().u, here, examp ) ) {
-        execute_vertical_move( sim_world().u, here, *choice );
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( const auto choice = query_climb_down( sw.u, here, examp ) ) {
+        execute_vertical_move( sw.u, here, *choice );
     }
 }
 
-void game::climb_down_using( const tripoint_bub_ms &examp, climbing_aid_id aid_id,
-                             bool deploy_affordance )
+void climb_down_using( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &examp,
+                       climbing_aid_id aid_id, bool deploy_affordance )
 {
-    climb_down_using( sim_world().u, examp, aid_id, deploy_affordance, false );
+    climb_down_using( wr, ccb::internal::game_split::sim_world_ref( wr ).u, examp, aid_id,
+                      deploy_affordance, false );
 }
 
-bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
-                                 climbing_aid_id aid_id )
+bool can_climb_down_using( ccb::sim::WorldRuntime &wr, Character &who,
+                           const tripoint_bub_ms &examp, climbing_aid_id aid_id )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     if( !aid_id.is_valid() || !here.inbounds( examp ) || who.posz() != examp.z() ||
         square_dist( who.pos_bub().xy(), examp.xy() ) > 1 ||
         !ccb::domains::maps::valid_move( here,  who.pos_bub(), examp, false, true ) ) {
@@ -346,7 +351,7 @@ bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
 } ) ) {
         return false;
     }
-    const climbing_aid::fall_scan fall( runtime(), examp );
+    const climbing_aid::fall_scan fall( wr, examp );
     const int height = ccb::internal::game_split::effective_vehicle_ladder_climb_height( aid,
         conditions, aid.down.max_height );
     return fall.height > 0 && height > 0 &&
@@ -355,16 +360,16 @@ bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
            ( aid.down.allow_remaining_height || height >= fall.height );
 }
 
-std::optional<std::string> game::climb_down_prompt( Character &you,
+std::optional<std::string> climb_down_prompt( ccb::sim::WorldRuntime &wr, Character &you,
         const tripoint_bub_ms &examp, climbing_aid_id aid_id )
 {
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( you.world() ) );
-    if( !can_climb_down_using( you, examp, aid_id ) ) {
+    if( !can_climb_down_using( wr, you, examp, aid_id ) ) {
         return std::nullopt;
     }
     const climbing_aid &aid = aid_id.obj();
-    map &here = runtime().current_map();
-    const climbing_aid::fall_scan fall( runtime(), examp );
+    map &here = wr.current_map();
+    const climbing_aid::fall_scan fall( wr, examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
                                          aid, conditions,
@@ -386,7 +391,7 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
     //   Climb down the rope?
 
     // Calculate chance of slipping.  Prints possible causes to log.
-    float slip_chance = slip_down_chance( you, climb_maneuver::down, aid_id, false );
+    float slip_chance = slip_down_chance( wr, you, game_climb_maneuver::down, aid_id, false );
 
     // Roughly estimate damage if we should fall.
     int damage_estimate = 10 * fall.height;
@@ -497,6 +502,8 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
     return string_format( query, here.disp_name( fall.pos_furniture_or_floor() ) );
 }
 
+} // namespace ccb::domains::game
+
 namespace
 {
 
@@ -545,7 +552,8 @@ bool consume_climb_down_aid( Character &you, const climbing_aid &aid,
     return true;
 }
 
-void finalize_climb_down( game &gm, Character &you, map &here, const climbing_aid &aid,
+void finalize_climb_down( ccb::sim::WorldRuntime &wr, Character &you, map &here,
+                          const climbing_aid &aid,
                           const character_action_guard &lifetime,
                           const tripoint_abs_ms &ledge_position, bool &aid_paid,
                           int descended_levels )
@@ -578,7 +586,7 @@ void finalize_climb_down( game &gm, Character &you, map &here, const climbing_ai
     }
 
     // vertical_move with force=true triggers traps at the end of the move.
-    gm.vertical_move( you, -descended_levels, true );
+    ccb::domains::game::vertical_move( wr, you, -descended_levels, true );
     if( !lifetime ) {
         return;
     }
@@ -588,7 +596,7 @@ void finalize_climb_down( game &gm, Character &you, map &here, const climbing_ai
             you.add_msg_if_player( _( "You climb down and stand on the water's surface." ) );
         } else {
             ccb::domains::character::set_underwater( you, true );
-            gm.water_affect_items( you );
+            ccb::domains::game::water_affect_items( wr, you );
             you.add_msg_if_player( _( "You climb down and dive underwater." ) );
         }
     }
@@ -596,12 +604,16 @@ void finalize_climb_down( game &gm, Character &you, map &here, const climbing_ai
 
 } // namespace
 
-void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
-                             climbing_aid_id aid_id, bool /*deploy_affordance*/, bool confirmed )
+namespace ccb::domains::game
 {
+
+void climb_down_using( ccb::sim::WorldRuntime &wr, Character &you, const tripoint_bub_ms &examp,
+                       climbing_aid_id aid_id, bool /*deploy_affordance*/, bool confirmed )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const character_action_guard lifetime( you );
-    if( !lifetime || ( &you != &sim_world().u && !confirmed ) ||
-        !can_climb_down_using( you, examp, aid_id ) ) {
+    if( !lifetime || ( &you != &sw.u && !confirmed ) ||
+        !can_climb_down_using( wr, you, examp, aid_id ) ) {
         return;
     }
     const tripoint_abs_ms origin = you.pos_abs();
@@ -610,7 +622,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     };
     const climbing_aid &aid = aid_id.obj();
 
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     // If player is grabbed, trapped, or somehow otherwise movement-impeded, first try to break free
     if( !you.move_effects( false ) ) {
@@ -621,13 +633,13 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
         return;
     }
 
-    if( !at_origin() || !can_climb_down_using( you, examp, aid_id ) ) {
+    if( !at_origin() || !can_climb_down_using( wr, you, examp, aid_id ) ) {
         // Can't move horizontally to the ledge
         return;
     }
 
     // Scan the height of the drop and what's in the way.
-    const climbing_aid::fall_scan fall( runtime(), examp );
+    const climbing_aid::fall_scan fall( wr, examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
                                          aid, conditions,
@@ -639,15 +651,15 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
 
     const float fall_mod = you.fall_damage_mod();
     if( !confirmed ) {
-        const auto prompt = climb_down_prompt( you, examp, aid_id );
+        const auto prompt = climb_down_prompt( wr, you, examp, aid_id );
         if( !prompt || ( !prompt->empty() &&
-                         ( &you != &sim_world().u ||
+                         ( &you != &sw.u ||
                            !ccb::sim::prompts::confirm_movement_yn( "game::climb_down",
                                    *prompt ) ) ) ) {
             return;
         }
     }
-    if( !at_origin() || !can_climb_down_using( you, examp, aid_id ) ) {
+    if( !at_origin() || !can_climb_down_using( wr, you, examp, aid_id ) ) {
         return;
     }
     ccb::domains::character::set_activity_level( you, ACTIVE_EXERCISE );
@@ -676,7 +688,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     // Descent: perform one slip check per level.
     tripoint_bub_ms descent_pos = here.get_bub( ledge_position );
     for( int i = 0; i < fall.height && i < effective_max_height; ++i ) {
-        if( slip_down( you, climb_maneuver::down, aid_id, false ) ) {
+        if( slip_down( wr, you, game_climb_maneuver::down, aid_id, false ) ) {
             // The player has slipped and probably fallen.
             return;
         }
@@ -707,8 +719,10 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     const int descended_levels = ledge_position.z() - descent_pos.z();
     add_msg_debug( debugmode::DF_IEXAMINE, "Safe movement down %d Z-levels", descended_levels );
 
-    finalize_climb_down( *this, you, here, aid, lifetime, ledge_position, aid_paid, descended_levels );
+    finalize_climb_down( wr, you, here, aid, lifetime, ledge_position, aid_paid, descended_levels );
 }
+
+} // namespace ccb::domains::game
 
 namespace ccb::internal::game_split
 {

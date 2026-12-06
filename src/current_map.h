@@ -18,7 +18,6 @@ struct SimWorld;
 // the context and every override that references them.
 class current_map
 {
-        friend class game;
         friend struct ccb::sim::SimWorld;
         friend class swap_map;
 

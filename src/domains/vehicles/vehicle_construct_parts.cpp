@@ -38,10 +38,10 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
+#include "domains/character/player_session_state.h"
 #include "cata_assert.h"
 #include "cata_bitset.h"
 #include "cata_utility.h"
@@ -215,7 +215,7 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
 {
     const ccb::sim::WorldRuntime *const wr = veh.world() != nullptr ? veh.world() :
             ( here != nullptr && here->world() != nullptr ? here->world() : world_ );
-    avatar *const player_character = wr != nullptr ? wr->primary_avatar() : nullptr;
+    Character *const player_character = wr != nullptr ? wr->primary_avatar() : nullptr;
     const vehicle_part &vp = veh.part( part );
     const tripoint_bub_ms part_pos = veh.bub_part_pos( *here, vp );
 
@@ -252,15 +252,15 @@ void DefaultRemovePartHandler::removed( map *here, vehicle &veh, const int part 
             ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  fake_pos, true );
         }
         if( player_character != nullptr ) {
-            player_character->memorize_clear_decoration(
-                here->get_abs( fake_pos ), "vp_" + vp.info().id.str() );
+            ccb::domains::character::memorize_clear_decoration(
+                *player_character, here->get_abs( fake_pos ), "vp_" + vp.info().id.str() );
         }
     }
     ccb::domains::maps::add_vehicle_to_cache( *(here),  &veh );
     ccb::domains::maps::memory_cache_dec_set_dirty( *(here),  part_pos, true );
     if( player_character != nullptr ) {
-        player_character->memorize_clear_decoration(
-            here->get_abs( part_pos ), "vp_" + vp.info().id.str() );
+        ccb::domains::character::memorize_clear_decoration(
+            *player_character, here->get_abs( part_pos ), "vp_" + vp.info().id.str() );
     }
 }
 
@@ -364,10 +364,10 @@ bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_
 
 bool ccb::domains::vehicles::topology::remove_part( vehicle &veh_self,  vehicle_part &vp, RemovePartHandler &handler )
 {
-    // NOTE: Don't access g or g->m or anything from it directly here.
+    // NOTE: Don't access global game state or the main map directly here.
     // Forward all access to the handler.
     // There are currently two implementations of it:
-    // - one for normal game play (vehicle is on the main map g->m),
+    // - one for normal game play (vehicle is on the main map),
     // - one for mapgen (vehicle is on a temporary map used only during mapgen).
     const vpart_info &vpi = vp.info();
     if( vp.removed ) {

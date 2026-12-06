@@ -27,7 +27,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "ballistics.h"
 #include "bionics.h"
 #include "bodypart.h"
@@ -160,7 +159,7 @@ target_handler::trajectory target_handler::mode_select_only( Character &you, int
     return query_target_trajectory( you, "ranged::mode_select_only", range );
 }
 
-target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_actor &activity )
+target_handler::trajectory target_handler::mode_fire( Character &you, aim_activity_actor &activity )
 {
     item *const relevant = &*activity.get_weapon( you );
     gun_mode gun = ccb::domains::items::gun_current_mode( *relevant );
@@ -197,21 +196,21 @@ target_handler::trajectory target_handler::mode_throw( Character &you, item &rel
                you, blind_from ? "ranged::mode_throw_blind" : "ranged::mode_throw", range );
 }
 
-target_handler::trajectory target_handler::mode_sling( avatar &you, item &ammo, int /*moves*/ )
+target_handler::trajectory target_handler::mode_sling( Character &you, item &ammo, int /*moves*/ )
 {
     const int range = ccb::domains::character::throw_range( you, ammo );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return query_target_trajectory( you, "ranged::mode_sling", range );
 }
 
-target_handler::trajectory target_handler::mode_reach( avatar &you, item_location weapon )
+target_handler::trajectory target_handler::mode_reach( Character &you, item_location weapon )
 {
     const int range = weapon ? ccb::domains::items::current_reach_range( *weapon, you ).first : 1;
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return query_target_trajectory( you, "ranged::mode_reach", range );
 }
 
-target_handler::trajectory target_handler::mode_unarmed_reach( avatar &you )
+target_handler::trajectory target_handler::mode_unarmed_reach( Character &you )
 {
     const int range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
                                 enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
@@ -219,14 +218,14 @@ target_handler::trajectory target_handler::mode_unarmed_reach( avatar &you )
     return query_target_trajectory( you, "ranged::mode_unarmed_reach", range );
 }
 
-target_handler::trajectory target_handler::mode_turret_manual( avatar &you, turret_data &turret,
+target_handler::trajectory target_handler::mode_turret_manual( Character &you, turret_data &turret,
         item & /*preview*/, std::optional<firearm_sweep> * /*sweep*/, bool /*reaiming*/ )
 {
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
     return query_target_trajectory( you, "ranged::mode_turret_manual", turret.range() );
 }
 
-target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &veh,
+target_handler::trajectory target_handler::mode_turrets( Character &you, vehicle &veh,
         const std::vector<vehicle_part *> &turrets )
 {
     map &here = target_map( you );
@@ -274,18 +273,6 @@ void mark_ranged_target( Character &you, bool harmful )
     lt_ptr->mark_ranged_hit_by_player();
 }
 
-
-bool gunmode_checks_common( avatar &you, const map &m, std::vector < std::string > &messages,
-                            const gun_mode &gmode )
-{
-    return gunmode_checks_common( static_cast < Character & >( you ), m, messages, gmode );
-}
-
-bool gunmode_checks_weapon( avatar &you, const map &m, std::vector < std::string > &messages,
-                            const gun_mode &gmode )
-{
-    return gunmode_checks_weapon( static_cast < Character & >( you ), m, messages, gmode );
-}
 
 bool gunmode_checks_common( Character &you, const map &m, std::vector < std::string > &messages,
                             const gun_mode &gmode )

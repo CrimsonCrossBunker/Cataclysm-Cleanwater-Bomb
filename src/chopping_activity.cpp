@@ -11,7 +11,6 @@
 
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
 #include "calendar.h"

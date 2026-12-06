@@ -204,14 +204,14 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
             const Character &actor, const char *source, const std::string &msg ) override {
             const ccb::sim::WorldRuntime *rt = actor.world() != nullptr ? actor.world() :
                                                ( g != nullptr ? &g->runtime() : nullptr );
-            const bool is_local_actor = rt != nullptr && rt->services().primary_avatar == &actor;
+            const bool is_local_actor = rt != nullptr && rt->primary_character() == &actor;
             return !is_local_actor || menus::confirm_yn( source, msg );
         }
         bool confirm_actor_yn_or_decline(
             const Character &actor, const char *source, const std::string &msg ) override {
             const ccb::sim::WorldRuntime *rt = actor.world() != nullptr ? actor.world() :
                                                ( g != nullptr ? &g->runtime() : nullptr );
-            const bool is_local_actor = rt != nullptr && rt->services().primary_avatar == &actor;
+            const bool is_local_actor = rt != nullptr && rt->primary_character() == &actor;
             return is_local_actor && menus::confirm_yn( source, msg );
         }
         bool notify_item_popup(

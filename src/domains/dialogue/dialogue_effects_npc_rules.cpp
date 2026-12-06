@@ -1,5 +1,6 @@
 #include "cata_assert.h"
 #include "dialogue_internal.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/choice_session.h"
@@ -369,7 +370,7 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
             }
             // Would probably need an else-if for every possible distraction type, like this:
             //else if (interrupt_type == "hostile_spotted_near"){
-            //    g->cancel_activity_or_ignore_query(distraction_type::hostile_spotted_near, "sample message");
+            //    ccb::domains::game::cancel_activity_or_ignore_query(*rt, distraction_type::hostile_spotted_near, "sample message");
             //}
             // I leave this to contributors who might actually wish to implement such interrupts,
             // so as to not overcomplicate the code.
@@ -447,7 +448,7 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
         ccb::sim::WorldRuntime *const alpha_rt =
             ( alpha != nullptr && alpha->world() != nullptr ) ? alpha->world() : d.world();
         if( alpha == nullptr || alpha_rt == nullptr || alpha_rt->primary_avatar() == nullptr ||
-            alpha != &alpha_rt->player() ) { //only take control if the avatar is alpha
+            alpha != &alpha_rt->player() ) { //only take control if the player character is alpha
             run_eoc_vector( false_eocs, d );
             return;
         } else if( d.actor( true )->get_npc() != nullptr ) {
@@ -455,7 +456,7 @@ talk_effect_fun_t::func f_take_control( const JsonObject &jo, std::string_view,
             ccb::sim::WorldRuntime *const npc_rt =
                 target_npc->world() != nullptr ? target_npc->world() : alpha_rt;
             cata_assert( npc_rt != nullptr && npc_rt->primary_avatar() != nullptr );
-            npc_rt->u().control_npc( *target_npc );
+            ccb::domains::character::control_npc( npc_rt->u(), *target_npc );
         }
         run_eoc_vector( true_eocs, d );
     };
@@ -466,7 +467,7 @@ talk_effect_fun_t::func f_take_control_menu()
     return []( dialogue const & d ) {
         ccb::sim::WorldRuntime *const rt = d.world();
         if( rt != nullptr && rt->primary_avatar() != nullptr ) {
-            rt->u().control_npc_menu();
+            ccb::domains::character::control_npc_menu( rt->u() );
         }
     };
 }

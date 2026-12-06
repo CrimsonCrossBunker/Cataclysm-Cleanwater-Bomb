@@ -1,3 +1,4 @@
+#include "legacy_frontends/zone_manager_ui.h"
 #include "clzones.h" // IWYU pragma: associated
 
 #include <coordinates.h>

@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -69,7 +68,7 @@ using namespace cata_mp;
 
 void client_teleport_avatar( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &abs_pos )
 {
-    avatar &u = rt.u();
+    Character &u = rt.u();
     map &terrain = rt.current_map();
     if( !terrain.inbounds_z( abs_pos.z() ) ) {
         return;

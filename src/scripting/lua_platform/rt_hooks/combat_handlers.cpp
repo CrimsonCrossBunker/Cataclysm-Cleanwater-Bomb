@@ -9,7 +9,6 @@
 #include "move_mode.h"
 #include "sim/world/world_runtime.h"
 #include "weakpoint.h"
-#include "character.h"
 #include "player_control.h"
 
 static const damage_type_id damage_bash( "bash" );

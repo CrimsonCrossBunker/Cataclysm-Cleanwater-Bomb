@@ -10,12 +10,12 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "character_id.h"
 #include "coordinates.h"
 #include "creature.h"
 #include "cube_direction.h"
 #include "debug.h"
+#include "domains/character/player_session_state.h"
 #include "enum_conversions.h"
 #include "enums.h"
 #include "creature_tracker.h"
@@ -482,8 +482,10 @@ class jmapgen_remove_npcs : public jmapgen_piece
                     map *const bubble = bubble_map_or_null( dat.m );
                     if( bubble != nullptr && bubble->inbounds( npc->pos_abs() ) ) {
                         ccb::domains::game::remove_npc( *dat.m.world(), npc->getID() );
-                        if( avatar *const u = dat.m.world()->primary_avatar() ) {
-                            u->get_mon_visible().remove_npc( npc.get() );
+                        if( Character *const u = dat.m.world()->primary_avatar() ) {
+                            if( ccb::domains::character::has_player_session( *u ) ) {
+                                ccb::domains::character::get_mon_visible( *u ).remove_npc( npc.get() );
+                            }
                         }
                     }
                 }

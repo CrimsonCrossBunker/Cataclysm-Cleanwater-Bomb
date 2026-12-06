@@ -653,7 +653,7 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
             return static_cast<study_zone_ui_result>( 1 );
         }
         void run_surroundings_menu(
-            avatar & /*y*/, map & /*m*/, bool, int,
+            Character & /*y*/, map & /*m*/, bool, int,
             const std::optional<world_coord> & /*path_start*/,
             const std::function<void( const view_action & )> & /*e*/ ) override {}
         void run_editmap_handle_action() override {}

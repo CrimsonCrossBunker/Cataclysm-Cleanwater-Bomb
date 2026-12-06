@@ -15,7 +15,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"

@@ -24,7 +24,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "character.h"
 #include "coordinates.h"

@@ -12,7 +12,6 @@
 #include <vector>
 
 #include "action.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "creature.h"
@@ -409,7 +408,7 @@ aim_type get_default_aim_type()
     return { _( "Immediate" ), "", "", false, static_cast<int>( MAX_RECOIL ) };
 }
 
-bool has_vehicle_control( avatar &player_character )
+bool has_vehicle_control( Character &player_character )
 {
     map &here = target_map( player_character );
 

@@ -480,12 +480,15 @@ static matype_id choose_ma_style( const character_type type, const std::vector<m
     }
 }
 
-bool avatar::create( character_type type, const std::string &tempname )
+namespace ccb::legacy_frontends
+{
+
+bool create_avatar( Character &u, character_type type, const std::string &tempname )
 {
     loading_ui::done();
-    set_wielded_item( item() );
+    u.set_wielded_item( item() );
 
-    identity_.prof = profession::generic();
+    u.identity().prof = profession::generic();
     set_scenario( scenario::generic() );
 
     const bool interactive = type != character_type::NOW &&
@@ -500,26 +503,26 @@ bool avatar::create( character_type type, const std::string &tempname )
     switch( type ) {
         case character_type::CUSTOM:
             if( !get_option<std::string>( "DEF_CHAR_NAME" ).empty() ) {
-                identity_.name = get_option<std::string>( "DEF_CHAR_NAME" );
+                u.identity().name = get_option<std::string>( "DEF_CHAR_NAME" );
             }
-            ccb::domains::character::randomize_blood( *this );
-            ccb::domains::character::randomize_cosmetics( *this );
+            ccb::domains::character::randomize_blood( u );
+            ccb::domains::character::randomize_cosmetics( u );
             break;
         case character_type::RANDOM:
             //random scenario, default name if exist
-            randomize( true );
+            u.randomize( true );
             //tabs.position.last();
             break;
         case character_type::NOW:
             //default world, fixed scenario, random name
-            randomize( false, true );
+            u.randomize( false, true );
             break;
         case character_type::FULL_RANDOM:
             //default world, random scenario, random name
-            randomize( true, true );
+            u.randomize( true, true );
             break;
         case character_type::TEMPLATE:
-            if( !load_template( tempname, /*out*/ pool ) ) {
+            if( !load_avatar_template( u, tempname, /*out*/ pool ) ) {
                 return false;
             }
 
@@ -527,7 +530,7 @@ bool avatar::create( character_type type, const std::string &tempname )
             // new character. The recipe list will be rebuilt when entering the game.
             // Except if it is a character transfer template
             if( pool != pool_type::TRANSFER ) {
-                ccb::domains::character::forget_all_recipes( *this );
+                ccb::domains::character::forget_all_recipes( u );
             }
             //tabs.position.last();
             break;
@@ -535,7 +538,7 @@ bool avatar::create( character_type type, const std::string &tempname )
     // Don't apply the default backgrounds on a template or scenario with SKIP_DEFAULT_BACKGROUND
     if( type != character_type::TEMPLATE &&
         !get_scenario()->has_flag( flag_SKIP_DEFAULT_BACKGROUND ) ) {
-        ccb::domains::character::add_default_background( *this );
+        ccb::domains::character::add_default_background( u );
     }
 
     auto nameExists = [&]( const std::string & name ) {
@@ -544,7 +547,7 @@ bool avatar::create( character_type type, const std::string &tempname )
                       "Saving will overwrite the already existing character.\n\n"
                       "Continue anyways?" ), name );
     };
-    set_body();
+    u.set_body();
 
     if( pool == pool_type::TRANSFER ) {
         return true;
@@ -552,7 +555,7 @@ bool avatar::create( character_type type, const std::string &tempname )
 
     if( !interactive ) {
         // no window is created because "Play now" does not require any configuration
-        if( nameExists( identity_.name ) ) {
+        if( nameExists( u.identity().name ) ) {
             return false;
         }
     } else {
@@ -568,55 +571,56 @@ bool avatar::create( character_type type, const std::string &tempname )
             return false;
         }
     }
-    save_template( _( "Last Character" ), pool );
+    save_avatar_template( u, _( "Last Character" ), pool );
 
-    initialize( type );
+    initialize_avatar( u, type );
 
     return true;
 }
 
-void avatar::initialize( character_type type )
+void initialize_avatar( Character &u, character_type type )
 {
-    this->as_character()->initialize();
+    u.initialize();
 
-    for( const matype_id &ma : identity_.prof->ma_known() ) {
-        if( !progression_.martial_arts_data->has_martialart( ma ) ) {
-            progression_.martial_arts_data->add_martialart( ma );
+    for( const matype_id &ma : u.identity().prof->ma_known() ) {
+        if( !u.progression().martial_arts_data->has_martialart( ma ) ) {
+            u.progression().martial_arts_data->add_martialart( ma );
         }
     }
 
-    if( !identity_.prof->ma_choices().empty() ) {
-        for( int i = 0; i < identity_.prof->ma_choice_amount; i++ ) {
+    if( !u.identity().prof->ma_choices().empty() ) {
+        for( int i = 0; i < u.identity().prof->ma_choice_amount; i++ ) {
             std::vector<matype_id> styles;
-            for( const matype_id &ma : identity_.prof->ma_choices() ) {
-                if( !progression_.martial_arts_data->has_martialart( ma ) ) {
+            for( const matype_id &ma : u.identity().prof->ma_choices() ) {
+                if( !u.progression().martial_arts_data->has_martialart( ma ) ) {
                     styles.push_back( ma );
                 }
             }
             if( !styles.empty() ) {
-                const matype_id ma_type = choose_ma_style( type, styles, *this );
-                progression_.martial_arts_data->add_martialart( ma_type );
+                const matype_id ma_type = choose_ma_style( type, styles, u );
+                u.progression().martial_arts_data->add_martialart( ma_type );
             } else {
                 break;
             }
         }
     }
 
-    for( const trait_id &t : ccb::domains::character::get_base_traits( *this ) ) {
+    for( const trait_id &t : ccb::domains::character::get_base_traits( u ) ) {
         std::vector<matype_id> styles;
         for( const matype_id &s : t->initial_ma_styles ) {
-            if( !progression_.martial_arts_data->has_martialart( s ) ) {
+            if( !u.progression().martial_arts_data->has_martialart( s ) ) {
                 styles.push_back( s );
             }
         }
         if( !styles.empty() ) {
-            const matype_id ma_type = choose_ma_style( type, styles, *this );
-            progression_.martial_arts_data->add_martialart( ma_type );
+            const matype_id ma_type = choose_ma_style( type, styles, u );
+            u.progression().martial_arts_data->add_martialart( ma_type );
         }
     }
 
     // Select a random known style
-    std::vector<matype_id> selectable_styles = progression_.martial_arts_data->get_known_styles( false );
+    std::vector<matype_id> selectable_styles =
+        u.progression().martial_arts_data->get_known_styles( false );
     if( !selectable_styles.empty() ) {
         std::vector<matype_id>::iterator it_max_priority = std::max_element( selectable_styles.begin(),
         selectable_styles.end(), []( const matype_id & a, const matype_id & b ) {
@@ -628,25 +632,28 @@ void avatar::initialize( character_type type )
             return style->priority != max_priority;
         } ), selectable_styles.end() );
     }
-    progression_.martial_arts_data->set_style( random_entry( selectable_styles, style_none ) );
+    u.progression().martial_arts_data->set_style( random_entry( selectable_styles, style_none ) );
 
-    for( const mtype_id &elem : identity_.prof->pets() ) {
-        starting_pets.push_back( elem );
+    auto &pets = ccb::domains::character::starting_pets( u );
+    for( const mtype_id &elem : u.identity().prof->pets() ) {
+        pets.push_back( elem );
     }
 
     const scenario *scen = get_scenario();
     if( scen->vehicle() != vproto_id::NULL_ID() ) {
-        starting_vehicle = scen->vehicle();
+        ccb::domains::character::starting_vehicle( u ) = scen->vehicle();
     } else {
-        starting_vehicle = identity_.prof->vehicle();
+        ccb::domains::character::starting_vehicle( u ) = u.identity().prof->vehicle();
     }
 
     const point_rel_om &offset = scen->get_origin_offset();
     if( offset != point_rel_om::zero ) {
-        identity_.world_origin = identity_.world_origin.value_or( point_abs_om() ) + offset;
+        u.identity().world_origin = u.identity().world_origin.value_or( point_abs_om() ) + offset;
     }
 
 }
+
+} // namespace ccb::legacy_frontends
 
 namespace char_creation
 {
@@ -1780,12 +1787,15 @@ std::optional<std::string> query_for_template_name()
     }
 }
 
-void avatar::character_to_template( const std::string &name )
+namespace ccb::legacy_frontends
 {
-    save_template( name, pool_type::TRANSFER );
+
+void character_to_template( const Character &u, const std::string &name )
+{
+    save_avatar_template( u, name, pool_type::TRANSFER );
 }
 
-void avatar::save_template( const std::string &name, pool_type pool )
+void save_avatar_template( const Character &u, const std::string &name, pool_type pool )
 {
     write_to_file( PATH_INFO::templatedir() + name + ".template", [&]( std::ostream & fout ) {
         JsonOut jsout( fout, true );
@@ -1794,25 +1804,25 @@ void avatar::save_template( const std::string &name, pool_type pool )
 
         jsout.start_object();
         jsout.member( "limit", pool );
-        jsout.member( "random_start_location", identity_.random_start_location );
-        jsout.member( "start_outskirts", identity_.start_outskirts );
-        if( !identity_.random_start_location ) {
-            jsout.member( "start_location", identity_.start_location );
+        jsout.member( "random_start_location", u.identity().random_start_location );
+        jsout.member( "start_outskirts", u.identity().start_outskirts );
+        if( !u.identity().random_start_location ) {
+            jsout.member( "start_location", u.identity().start_location );
         }
         jsout.member( "outfit_gender", outfit );
         jsout.end_object();
 
-        serialize( jsout );
+        u.serialize( jsout );
 
         jsout.end_array();
     }, _( "player template" ) );
 }
 
-bool avatar::load_template( const std::string &template_name, pool_type &pool )
+bool load_avatar_template( Character &u, const std::string &template_name, pool_type &pool )
 {
     return read_from_file_json( PATH_INFO::templatedir_path() / ( template_name + ".template" ), [&](
     const JsonValue & jv ) {
-        identity_.start_outskirts = true;
+        u.identity().start_outskirts = true;
         // Legacy templates are an object. Current templates are an array of 0, 1, or 2 objects.
         JsonObject legacy_template;
         if( jv.test_array() ) {
@@ -1830,17 +1840,17 @@ bool avatar::load_template( const std::string &template_name, pool_type &pool )
 
             pool = static_cast<pool_type>( jobj.get_int( "limit" ) );
 
-            identity_.random_start_location = jobj.get_bool( "random_start_location", true );
-            identity_.start_outskirts = jobj.get_bool( "start_outskirts", true );
+            u.identity().random_start_location = jobj.get_bool( "random_start_location", true );
+            u.identity().start_outskirts = jobj.get_bool( "start_outskirts", true );
             const std::string jobj_start_location = jobj.get_string( "start_location", "" );
 
             outfit = jobj.get_bool( "outfit_gender", true );
 
-            // get_scenario()->allowed_start( loc.ident() ) is checked once scenario loads in avatar::load()
+            // get_scenario()->allowed_start( loc.ident() ) is checked once scenario loads in load()
             for( const class start_location &loc : start_locations::get_all() ) {
                 if( loc.id.str() == jobj_start_location ) {
-                    identity_.random_start_location = false;
-                    this->identity().start_location = loc.id;
+                    u.identity().random_start_location = false;
+                    u.identity().start_location = loc.id;
                     break;
                 }
             }
@@ -1851,20 +1861,22 @@ bool avatar::load_template( const std::string &template_name, pool_type &pool )
             legacy_template = template_array.get_object( 1 );
         }
 
-        deserialize( legacy_template );
+        u.deserialize( legacy_template );
 
         // If stored_calories the template is under a million (kcals < 1000), assume it predates the
         // kilocalorie-to-literal-calorie conversion and is off by a factor of 1000.
-        if( get_stored_kcal() < 1000 ) {
-            set_stored_kcal( 1000 * get_stored_kcal() );
+        if( u.get_stored_kcal() < 1000 ) {
+            u.set_stored_kcal( 1000 * u.get_stored_kcal() );
         }
 
         if( MAP_SHARING::isSharing() ) {
             // just to make sure we have the right name
-            identity_.name = MAP_SHARING::getUsername();
+            u.identity().name = MAP_SHARING::getUsername();
         }
     } );
 }
+
+} // namespace ccb::legacy_frontends
 
 void reset_scenario( avatar &u, const scenario *scen )
 {
@@ -2809,7 +2821,7 @@ bool character_creator_ui::display( pool_type &pool )
                            adaptive_character_creator_action_type::save_template ) {
                     if( !mobile_action->value.empty() &&
                         mobile_action->value.find( '/' ) == std::string::npos ) {
-                        get_avatar().save_template( mobile_action->value, cc_uistate.pool );
+                        ccb::legacy_frontends::save_avatar_template( get_avatar(), mobile_action->value, cc_uistate.pool );
                     }
                 } else {
                     std::shared_ptr<uilist> menu = get_current_tab_uilist();
@@ -3558,7 +3570,7 @@ bool character_creator_ui::handle_action( const std::string &action )
         cc_uistate.top_bar_is_open = !cc_uistate.top_bar_is_open;
     } else if( action == "SAVE_TEMPLATE" ) {
         if( const auto name = query_for_template_name() ) {
-            you.save_template( *name, cc_uistate.pool );
+            ccb::legacy_frontends::save_avatar_template( you, *name, cc_uistate.pool );
         }
     } else if( action == "RANDOMIZE_CHAR_NAME" ) {
         // Don't allow random names when sharing maps.

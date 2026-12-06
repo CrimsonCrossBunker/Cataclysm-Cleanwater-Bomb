@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/world/world_sim_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -146,17 +147,19 @@ sol::table open_npc_dialogue(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    avatar *player = resolve_exact_avatar(
-                         speaker_handle, runtime_generation,
-                         world_generation, error );
+    Character *player = resolve_exact_avatar(
+                            speaker_handle, runtime_generation,
+                            world_generation, error );
     if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const std::int64_t speaker_id_before =
         player->getID().get_value();
-    const avatar_talk_to_result result = player->talk_to(
-            talker::create( entry ), false, false, false,
-            topic, std::string(), false );
+    ccb::sim::WorldRuntime *const talk_world =
+        player->world() != nullptr ? player->world() : runtime_generation.world_runtime();
+    const int result =
+        ( talk_world != nullptr && talk_world->sim_ops() != nullptr ) ?
+        talk_world->sim_ops()->talk_to_npc( *player, *entry, topic ) : 0;
     const std::int64_t speaker_id_after =
         player->getID().get_value();
     const bool handles_invalidated =
@@ -210,15 +213,19 @@ sol::table open_npc_control_menu(
 {
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
-    avatar *player = resolve_exact_avatar(
-                         avatar_handle, runtime_generation,
-                         world_generation, error );
+    Character *player = resolve_exact_avatar(
+                            avatar_handle, runtime_generation,
+                            world_generation, error );
     if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
     const std::int64_t speaker_id_before =
         player->getID().get_value();
-    player->control_npc_menu();
+    ccb::sim::WorldRuntime *const ctrl_world =
+        player->world() != nullptr ? player->world() : runtime_generation.world_runtime();
+    if( ctrl_world != nullptr && ctrl_world->sim_ops() != nullptr ) {
+        ctrl_world->sim_ops()->control_npc_menu( *player );
+    }
     const std::int64_t speaker_id_after =
         player->getID().get_value();
     const bool changed = speaker_id_before != speaker_id_after;
@@ -248,7 +255,7 @@ sol::table take_control_of_npc(
     sol::state_view state( lua );
     std::optional<game_handle_error> error;
     npc *entry = nullptr;
-    avatar *owner = nullptr;
+    Character *owner = nullptr;
     if( !resolve_exact_npc_with_avatar_owner(
             handle, avatar_handle, runtime_generation, world_generation,
             entry, owner, error ) ) {
@@ -272,7 +279,9 @@ sol::table take_control_of_npc(
     const std::int64_t controlled_id =
         entry->getID().get_value();
     const std::string controlled_name = entry->get_name();
-    owner->control_npc( *entry );
+    if( world->sim_ops() != nullptr ) {
+        const_cast<ccb::sim::WorldRuntime *>( world )->sim_ops()->control_npc( *owner, *entry );
+    }
 
     // control_npc swaps native Character storage and logical identities.
     // Invalidate every pre-swap handle instead of allowing a safe_reference

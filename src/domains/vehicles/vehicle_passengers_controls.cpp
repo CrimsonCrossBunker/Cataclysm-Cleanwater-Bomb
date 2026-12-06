@@ -38,7 +38,6 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "cached_options.h"
@@ -235,7 +234,7 @@ Character *vehicle::get_driver( map &here ) const
         }
     }
     // Controls can be installed without a seat. Resolve their occupants through
-    // the spatial index instead of treating the avatar as an implicit driver or
+    // the spatial index instead of treating the local player as an implicit driver or
     // scanning every character for every parked vehicle.
     for( const char *feature : {
              "CONTROLS", "CONTROL_ANIMAL"

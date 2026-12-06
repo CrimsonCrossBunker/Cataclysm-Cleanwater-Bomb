@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/player_session_state.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
@@ -346,8 +347,8 @@ std::unique_ptr<vehicle> ccb::domains::maps::detach_vehicle( map &map_self,  veh
                 if( map_self.inbounds( pt ) ) {
                     ccb::domains::maps::memory_cache_dec_set_dirty( map_self,  map_self.get_bub( pt ), true );
                 }
-                if( avatar *const u = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr ) {
-                    u->memorize_clear_decoration( pt, "vp_" );
+                if( Character *const u = map_self.world() != nullptr ? map_self.world()->primary_avatar() : nullptr ) {
+                    ccb::domains::character::memorize_clear_decoration( *u, pt, "vp_" );
                 }
             }
             ch.vehicle_list.erase( veh );

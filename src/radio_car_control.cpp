@@ -12,7 +12,6 @@
 #include "character_action_guard.h"
 #include "creature_tracker.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"

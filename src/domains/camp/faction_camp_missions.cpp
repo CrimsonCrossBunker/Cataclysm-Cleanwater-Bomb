@@ -12,12 +12,11 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "build_reqs.h"
 #include "calendar.h"
 #include "cata_assert.h"
-#include "character.h"
 #include "character_id.h"
+#include "domains/character/player_session_state.h"
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
@@ -70,7 +69,7 @@ void basecamp::choose_new_leader()
     ccb::sim::WorldRuntime *const rt = world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr && rt->primary_character() != nullptr &&
                  rt->global_vars() != nullptr && rt->overmaps() != nullptr );
-    avatar &u = rt->u();
+    Character &u = rt->u();
     Character &player_character = rt->player();
     time_point last_succession_time = time_point::from_turn(
                                           u.get_value( var_timer_time_of_last_succession ).dbl() );
@@ -110,7 +109,7 @@ void basecamp::choose_new_leader()
                 _( "As an experienced leader, only you know what will be required of future leaders.  You will choose.\n\nIs this acceptable?" ) ) ) {
             return;
         }
-        u.control_npc_menu( false );
+        ccb::domains::character::control_npc_menu( u, false );
         // Possible to exit menu and not choose a *new* leader. However this doesn't reset global timer. 100% on purpose, since you are "choosing" yourself.
         player_character.set_value( var_timer_time_of_last_succession, current_time_int );
     }
@@ -155,7 +154,7 @@ void basecamp::choose_new_leader()
         ccb::sim::prompts::notify_gameplay_popup(
             "basecamp::choose_new_leader",
             string_format( _( "Fate chooses %s to lead your faction." ), chosen->get_name() ) );
-        u.control_npc( *chosen, false );
+        ccb::domains::character::control_npc( u, *chosen, false );
         return;
     }
 
@@ -181,7 +180,7 @@ void basecamp::choose_new_leader()
             string_format(
                 _( "%1$s wins the election with a popularity of %2$s!  The runner-up had a popularity of %3$s." ),
                 elected->get_name(), followers.at( 0 ).second, followers.at( 1 ).second ) );
-        u.control_npc( *elected, false );
+        ccb::domains::character::control_npc( u, *elected, false );
     }
 }
 

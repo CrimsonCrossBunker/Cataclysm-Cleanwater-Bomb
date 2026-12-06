@@ -9,7 +9,6 @@
 #include <stdexcept>
 #include <vector>
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "bodypart.h"
 #include "butchery_requirements.h"

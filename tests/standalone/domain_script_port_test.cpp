@@ -160,7 +160,7 @@ class TestDomainScriptPort final : public ccb::sim::scripting::IDomainScriptPort
             return std::nullopt;
         }
         std::optional<ccb::sim::scripting::WidgetCustomHandlerResult> invoke_widget_custom_handler(
-            std::string_view, std::string_view, std::string_view, const avatar & ) override {
+            std::string_view, std::string_view, std::string_view, const Character & ) override {
             return std::nullopt;
         }
 };

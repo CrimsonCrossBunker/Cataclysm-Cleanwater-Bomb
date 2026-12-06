@@ -1,4 +1,6 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
+#include "domains/character/player_session_state.h"
 #include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
@@ -14,7 +16,6 @@
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodypart.h"
@@ -39,7 +40,6 @@
 #include "faction.h"
 #include "fault.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "sim/world/world_runtime.h"
@@ -131,36 +131,41 @@ static const ter_str_id ter_t_manhole_cover( "t_manhole_cover" );
 static const trait_id trait_VINES2( "VINES2" );
 static const trait_id trait_VINES3( "VINES3" );
 
-bool game::cancel_activity_or_ignore_query( const distraction_type type, const std::string &text )
+namespace ccb::domains::game
 {
-    if( ccb::domains::character::has_distant_destination( sim_world().u ) ) {
-        if( ccb::internal::game_split::cancel_auto_move( sim_world().u, text ) ) {
+
+bool cancel_activity_or_ignore_query( ccb::sim::WorldRuntime &wr, const distraction_type type,
+                                      const std::string &text )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( ccb::domains::character::has_distant_destination( sw.u ) ) {
+        if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
             return true;
         } else {
-            ccb::domains::character::set_destination( sim_world().u,  ccb::domains::character::get_auto_move_route( sim_world().u ), player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
-    if( !sim_world().u.mind().activity || sim_world().u.mind().activity.is_distraction_ignored( type ) ) {
+    if( !sw.u.mind().activity || sw.u.mind().activity.is_distraction_ignored( type ) ) {
         return false;
     }
 
     const std::string action =
         ccb::sim::prompts::prompt_cancel_activity_or_ignore(
-            text, sim_world().u.mind().activity.get_stop_phrase() );
+            text, sw.u.mind().activity.get_stop_phrase() );
 
     if( action == "YES" ) {
-        sim_world().u.cancel_activity();
+        sw.u.cancel_activity();
         return true;
     }
     if( action == "IGNORE" ) {
-        sim_world().u.mind().activity.ignore_distraction( type );
-        for( player_activity &activity : sim_world().u.mind().backlog ) {
+        sw.u.mind().activity.ignore_distraction( type );
+        for( player_activity &activity : sw.u.mind().backlog ) {
             activity.ignore_distraction( type );
         }
     }
     if( action == "MANAGER" ) {
-        sim_world().u.cancel_activity();
+        sw.u.cancel_activity();
         ccb::sim::prompts::show_distraction_manager_ui();
         return true;
     }
@@ -171,25 +176,27 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     return false;
 }
 
-bool game::portal_storm_query( const distraction_type type, const std::string &text )
+bool portal_storm_query( ccb::sim::WorldRuntime &wr, const distraction_type type,
+                         const std::string &text )
 {
-    if( ccb::domains::character::has_distant_destination( sim_world().u ) ) {
-        if( ccb::internal::game_split::cancel_auto_move( sim_world().u, text ) ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( ccb::domains::character::has_distant_destination( sw.u ) ) {
+        if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
             return true;
         } else {
-            ccb::domains::character::set_destination( sim_world().u,  ccb::domains::character::get_auto_move_route( sim_world().u ), player_activity( travel_activity_actor() ) );
+            ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
-    if( !sim_world().u.mind().activity || sim_world().u.mind().activity.is_distraction_ignored( type ) ) {
+    if( !sw.u.mind().activity || sw.u.mind().activity.is_distraction_ignored( type ) ) {
         return false;
     }
 
     ccb::sim::prompts::prompt_portal_storm_ack( text );
 
     // ensure it never happens again during this activity - shouldn't be an issue anyway
-    sim_world().u.mind().activity.ignore_distraction( type );
-    for( player_activity &activity : sim_world().u.mind().backlog ) {
+    sw.u.mind().activity.ignore_distraction( type );
+    for( player_activity &activity : sw.u.mind().backlog ) {
         activity.ignore_distraction( type );
     }
 
@@ -199,64 +206,69 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
     return false;
 }
 
-bool game::cancel_activity_query( const std::string &text )
+bool cancel_activity_query( ccb::sim::WorldRuntime &wr, const std::string &text )
 {
-    if( sim_world().u.has_destination() ) {
-        if( ccb::internal::game_split::cancel_auto_move( sim_world().u, text ) ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( sw.u.has_destination() ) {
+        if( ccb::internal::game_split::cancel_auto_move( sw.u, text ) ) {
             return true;
-        } else if( ccb::domains::character::has_distant_destination( sim_world().u ) ) {
-            ccb::domains::character::set_destination( sim_world().u,  ccb::domains::character::get_auto_move_route( sim_world().u ), player_activity( travel_activity_actor() ) );
+        } else if( ccb::domains::character::has_distant_destination( sw.u ) ) {
+            ccb::domains::character::set_destination( sw.u,  ccb::domains::character::get_auto_move_route( sw.u ), player_activity( travel_activity_actor() ) );
             return false;
         }
     }
-    if( !sim_world().u.mind().activity ) {
+    if( !sw.u.mind().activity ) {
         return false;
     }
     ccb::sim::session::invalidate_main_ui();
     if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_activity_query",
-            string_format( "%s %s", text, sim_world().u.mind().activity.get_stop_phrase() ) ) ) {
-        sim_world().u.cancel_activity();
-        ccb::domains::character::abort_automove( sim_world().u );
-        sim_world().u.resume_backlog_activity();
+            string_format( "%s %s", text, sw.u.mind().activity.get_stop_phrase() ) ) ) {
+        sw.u.cancel_activity();
+        ccb::domains::character::abort_automove( sw.u );
+        sw.u.resume_backlog_activity();
         return true;
     }
     return false;
 }
-bool game::check_zone( const zone_type_id &type, const tripoint_bub_ms &where ) const
+bool check_zone( const ccb::sim::WorldRuntime &wr, const zone_type_id &type,
+                 const tripoint_bub_ms &where )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
-    return runtime().zones()->has( type, here.get_abs( where ) );
+    return wr.zones()->has( type, here.get_abs( where ) );
 }
 
-bool game::check_near_zone( const zone_type_id &type, const tripoint_bub_ms &where ) const
+bool check_near_zone( const ccb::sim::WorldRuntime &wr, const zone_type_id &type,
+                      const tripoint_bub_ms &where )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
-    return runtime().zones()->has_near( type, here.get_abs( where ) );
+    return wr.zones()->has_near( type, here.get_abs( where ) );
 }
 
-bool game::is_zones_manager_open() const
+bool is_zones_manager_open( const ccb::sim::WorldRuntime &wr )
 {
-    return zones_manager_open;
+    return ccb::internal::game_split::sim_world_ref( wr ).zones_manager_open;
 }
-void game::try_activate_zone_sort_viewport()
+void try_activate_zone_sort_viewport( ccb::sim::WorldRuntime &wr )
 {
-    if( sim_world().u.zone_sort_viewport.active ) {
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    auto &zone_sort_viewport = ccb::domains::character::player_session( sw.u ).zone_sort_viewport;
+    if( zone_sort_viewport.active ) {
         return;  // already active
     }
 
     std::unordered_set<tripoint_abs_ms> all_tiles;
     bool has_active_viewport = false;
     const activity_actor *sort_actor = nullptr;
-    if( sim_world().u.mind().activity && sim_world().u.mind().activity.id() == ACT_MOVE_LOOT && sim_world().u.mind().activity.actor ) {
-        if( sim_world().u.mind().activity.actor->collect_zone_sort_viewport_tiles(
+    if( sw.u.mind().activity && sw.u.mind().activity.id() == ACT_MOVE_LOOT && sw.u.mind().activity.actor ) {
+        if( sw.u.mind().activity.actor->collect_zone_sort_viewport_tiles(
                 all_tiles, has_active_viewport ) ) {
-            sort_actor = sim_world().u.mind().activity.actor.get();
+            sort_actor = sw.u.mind().activity.actor.get();
         }
     }
     if( !sort_actor ) {
-        const player_activity &dest = ccb::domains::character::peek_destination_activity( sim_world().u );
+        const player_activity &dest = ccb::domains::character::peek_destination_activity( sw.u );
         if( !dest.is_null() && dest.id() == ACT_MOVE_LOOT && dest.actor ) {
             if( dest.actor->collect_zone_sort_viewport_tiles(
                     all_tiles, has_active_viewport ) ) {
@@ -276,17 +288,17 @@ void game::try_activate_zone_sort_viewport()
                      tw_w, tw_h,
                      ccb::sim::session::get_zoom(), sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( ccb::sim::session::get_zoom() ) );
 
-    sim_world().u.zone_sort_viewport.active = true;
-    sim_world().u.zone_sort_viewport.center = bbox.centroid;
-    sim_world().u.zone_sort_viewport.target_zoom = target;
-    sim_world().u.zone_sort_viewport.bbox_min = bbox.min_corner;
-    sim_world().u.zone_sort_viewport.bbox_max = bbox.max_corner;
+    zone_sort_viewport.active = true;
+    zone_sort_viewport.center = bbox.centroid;
+    zone_sort_viewport.target_zoom = target;
+    zone_sort_viewport.bbox_min = bbox.min_corner;
+    zone_sort_viewport.bbox_max = bbox.max_corner;
     if( !test_mode ) {
         ccb::sim::session::set_zoom( target );
         ccb::sim::session::mark_main_ui_resize();
     }
 }
-std::optional<tripoint_bub_ms> game::find_stairs( const map &mp, int z_after,
+std::optional<tripoint_bub_ms> find_stairs( ccb::sim::WorldRuntime &, const map &mp, int z_after,
         const tripoint_bub_ms &pos )
 {
     if( !mp.inbounds( pos ) || !mp.inbounds_z( z_after ) ) {
@@ -332,11 +344,14 @@ std::optional<tripoint_bub_ms> game::find_stairs( const map &mp, int z_after,
     return stairs;
 }
 
-std::optional<tripoint_bub_ms> game::find_or_make_stairs( map &mp, const int z_after,
-        bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos )
+std::optional<tripoint_bub_ms> find_or_make_stairs( ccb::sim::WorldRuntime &wr, map &mp,
+        const int z_after, bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos )
 {
-    return find_or_make_stairs( sim_world().u, mp, z_after, rope_ladder, peeking, pos, nullptr );
+    return find_or_make_stairs( wr, ccb::internal::game_split::sim_world_ref( wr ).u, mp, z_after,
+                                rope_ladder, peeking, pos, nullptr );
 }
+
+} // namespace ccb::domains::game
 
 std::string Creature::describe_stairs_blocker() const
 {
@@ -392,8 +407,8 @@ bool confirm_stairs_blocker( const ccb::sim::WorldRuntime &wr, Character &who,
     return true;
 }
 
-std::optional<tripoint_bub_ms> resolve_ascend_without_stairs( game &gm, Character &who,
-        const map &mp, const tripoint_bub_ms &stairs_pos, bool local_input,
+std::optional<tripoint_bub_ms> resolve_ascend_without_stairs( ccb::sim::WorldRuntime &wr,
+        Character &who, const map &mp, const tripoint_bub_ms &stairs_pos, bool local_input,
         const vertical_move_choices *choices )
 {
     if( mp.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, stairs_pos ) ) {
@@ -426,7 +441,7 @@ std::optional<tripoint_bub_ms> resolve_ascend_without_stairs( game &gm, Characte
     const std::optional<tripoint_bub_ms> pnt = choices ?
             ( choices->landing && mp.inbounds( *choices->landing ) ?
               std::make_optional( mp.get_bub( *choices->landing ) ) : std::nullopt ) :
-            local_input ? gm.point_selection_menu( pts ) : std::nullopt;
+            local_input ? ccb::domains::game::point_selection_menu( wr, pts ) : std::nullopt;
     if( !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
         return std::nullopt;
     }
@@ -522,12 +537,15 @@ bool resolve_sheer_drop_descent( Character &who, const character_action_guard &l
 
 } // namespace
 
-std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &mp,
-        const int z_after, bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos,
+namespace ccb::domains::game
+{
+
+std::optional<tripoint_bub_ms> find_or_make_stairs( ccb::sim::WorldRuntime &wr, Character &who,
+        map &mp, const int z_after, bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos,
         const vertical_move_choices *choices )
 {
     const bool is_actor = who.pos_bub( mp ) == pos;
-    const bool local_input = &who == &sim_world().u && !choices;
+    const bool local_input = &who == &ccb::internal::game_split::sim_world_ref( wr ).u && !choices;
     const tripoint_abs_ms origin = who.pos_abs();
     const character_action_guard lifetime( who );
     if( !lifetime || !mp.inbounds_z( z_after ) ) {
@@ -536,13 +554,13 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     const int movez = z_after - pos.z();
 
     // Try to find the stairs.
-    std::optional<tripoint_bub_ms> stairs = find_stairs( mp, z_after, pos );
+    std::optional<tripoint_bub_ms> stairs = find_stairs( wr, mp, z_after, pos );
 
     if( stairs.has_value() ) {
         if( choices && choices->landing && mp.get_abs( *stairs ) != *choices->landing ) {
             return std::nullopt;
         }
-        if( is_actor && !confirm_stairs_blocker( runtime(), who, *stairs, peeking, local_input,
+        if( is_actor && !confirm_stairs_blocker( wr, who, *stairs, peeking, local_input,
                 choices ) ) {
             return std::nullopt;
         }
@@ -593,7 +611,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     }
 
     if( movez > 0 ) {
-        stairs = resolve_ascend_without_stairs( *this, who, mp, *stairs, local_input, choices );
+        stairs = resolve_ascend_without_stairs( wr, who, mp, *stairs, local_input, choices );
         // Manhole covers need this to work
         // Maybe require manhole cover here and fail otherwise?
         if( !stairs || !lifetime || who.pos_abs() != origin ) {
@@ -617,12 +635,14 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     return stairs;
 }
 // Redraw window and show spinner, so cata window doesn't look frozen while pathfinding on overmap
-void game::display_om_pathfinding_progress( size_t /* open_set */, size_t /* known_size */ )
+void display_om_pathfinding_progress( size_t /* open_set */, size_t /* known_size */ )
 {
     ccb::sim::prompts::show_gameplay_wait_spinner( _( "Hang on a bit…" ) );
 }
 
-void game::wait_popup_reset()
+void wait_popup_reset( ccb::sim::WorldRuntime & )
 {
     ccb::sim::prompts::reset_gameplay_wait_popup();
 }
+
+} // namespace ccb::domains::game

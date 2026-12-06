@@ -16,7 +16,6 @@
 #include "action.h"
 #include "activities/fill_liquid_activity.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_utility.h"

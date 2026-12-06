@@ -13,7 +13,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bionics.h"
@@ -37,7 +36,6 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -114,18 +112,22 @@ static const trait_id trait_CENOBITE( "CENOBITE" );
 static const trait_id trait_MASOCHIST( "MASOCHIST" );
 static const trait_id trait_MASOCHIST_MED( "MASOCHIST_MED" );
 
-bool game::phasing_move( const tripoint_bub_ms &dest_loc, const bool via_ramp )
+namespace ccb::domains::game
 {
-    return phasing_move( sim_world().u, dest_loc, via_ramp );
+
+bool phasing_move( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc, const bool via_ramp )
+{
+    return phasing_move( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc, via_ramp );
 }
 
-bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp )
+bool phasing_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_bub_ms &dest_loc,
+                   const bool via_ramp )
 {
     const character_action_guard lifetime( who );
     if( !lifetime ) {
         return false;
     }
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     if( !here.inbounds( dest_loc ) || dest_loc == pos ) {
         return false;
@@ -148,7 +150,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
     // tile is impassable
     int tunneldist = 0;
     const point_rel_ms d( sgn( dest.x() - pos.x() ), sgn( dest.y() - pos.y() ) );
-    creature_tracker &creatures = *runtime().creatures();
+    creature_tracker &creatures = *wr.creatures();
     while( here.inbounds( dest ) && ( here.impassable( dest ) ||
                                       ( creatures.creature_at( dest ) != nullptr && tunneldist > 0 ) ) ) {
         //add 1 to tunnel distance for each impassable tile in the line
@@ -198,13 +200,13 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
         }
 
         who.grab( object_type::NONE );
-        on_move_effects( who );
+        on_move_effects( wr, who );
         if( !lifetime ) {
             return true;
         }
         ccb::domains::maps::creature_on_trap( here,  who );
-        if( lifetime && &who == &sim_world().u ) {
-            runtime().events()->send<event_type::phase_move>( tunneldist, true );
+        if( lifetime && &who == &ccb::internal::game_split::sim_world_ref( wr ).u ) {
+            wr.events()->send<event_type::phase_move>( tunneldist, true );
         }
         return true;
     }
@@ -212,19 +214,21 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
     return false;
 }
 
-bool game::phasing_move_enchant( const tripoint_bub_ms &dest_loc, const int phase_distance )
+bool phasing_move_enchant( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc,
+                           const int phase_distance )
 {
-    return phasing_move_enchant( sim_world().u, dest_loc, phase_distance );
+    return phasing_move_enchant( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc,
+                                 phase_distance );
 }
 
-bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc,
-                                 const int phase_distance )
+bool phasing_move_enchant( ccb::sim::WorldRuntime &wr, Character &who,
+                           const tripoint_bub_ms &dest_loc, const int phase_distance )
 {
     const character_action_guard lifetime( who );
     if( !lifetime ) {
         return false;
     }
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     if( !here.inbounds( dest_loc ) || dest_loc == pos ) {
         return false;
@@ -241,7 +245,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
     tripoint_bub_ms dest = dest_loc;
     const tripoint_rel_ms d( sgn( dest.x() - pos.x() ), sgn( dest.y() - pos.y() ),
                              sgn( dest.z() - pos.z() ) );
-    creature_tracker &creatures = *runtime().creatures();
+    creature_tracker &creatures = *wr.creatures();
 
     while( here.inbounds( dest ) && ( here.impassable( dest ) ||
                                       ( creatures.creature_at( dest ) != nullptr && tunneldist > 0 ) ) ) {
@@ -269,9 +273,9 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
             ccb::domains::maps::unboard_vehicle( here,  pos );
         }
 
-        if( &who == &sim_world().u && dest.z() != pos.z() ) {
+        if( &who == &ccb::internal::game_split::sim_world_ref( wr ).u && dest.z() != pos.z() ) {
             // calling vertical_shift here doesn't actually move the character for some reason, but it does perform other necessary tasks for vertical movement
-            vertical_shift( dest.z() );
+            vertical_shift( wr, dest.z() );
         }
 
         const bool is_diagonal = d.x() != 0 && d.y() != 0;
@@ -288,14 +292,14 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
         }
 
         who.grab( object_type::NONE );
-        on_move_effects( who );
+        on_move_effects( wr, who );
         if( !lifetime ) {
             return true;
         }
         ccb::domains::maps::creature_on_trap( here,  who );
 
-        if( lifetime && &who == &sim_world().u ) {
-            runtime().events()->send<event_type::phase_move>( tunneldist, false );
+        if( lifetime && &who == &ccb::internal::game_split::sim_world_ref( wr ).u ) {
+            wr.events()->send<event_type::phase_move>( tunneldist, false );
         }
         return true;
     }
@@ -303,28 +307,30 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
     return false;
 }
 
-bool game::can_move_furniture( tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
+bool can_move_furniture( ccb::sim::WorldRuntime &wr, tripoint_bub_ms fdest,
+                         const tripoint_rel_ms &dp )
 {
-    return can_move_furniture( sim_world().u, fdest, dp );
+    return can_move_furniture( wr, ccb::internal::game_split::sim_world_ref( wr ).u, fdest, dp );
 }
 
-int game::grabbed_furn_move_time( const tripoint_rel_ms &dp )
+int grabbed_furn_move_time( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp )
 {
-    return grabbed_furn_move_time( sim_world().u, dp );
+    return grabbed_furn_move_time( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dp );
 }
 
-bool game::grabbed_furn_move( const tripoint_rel_ms &dp )
+bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp )
 {
-    return grabbed_furn_move( sim_world().u, dp );
+    return grabbed_furn_move( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dp );
 }
 
-bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
+bool can_move_furniture( ccb::sim::WorldRuntime &wr, Character &who, tripoint_bub_ms fdest,
+                         const tripoint_rel_ms &dp )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
     const bool has_floor = ccb::domains::maps::has_floor_or_water( here,  fdest );
-    creature_tracker &creatures = *runtime().creatures();
+    creature_tracker &creatures = *wr.creatures();
     bool is_ramp_or_road = here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, fdest ) ||
                            here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, fdest ) ||
                            here.has_flag( ter_furn_flag::TFLAG_ROAD, fdest );
@@ -336,7 +342,7 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
             return false;
         }
     }
-    if( !( !pulling_furniture || is_empty( who.pos_bub() + dp ) ) &&
+    if( !( !pulling_furniture || is_empty( wr, who.pos_bub() + dp ) ) &&
         ( !has_floor || here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ||
           is_ramp_or_road ) ) {
         return false;
@@ -355,9 +361,10 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
     return true;
 }
 
-int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
+int grabbed_furn_move_time( ccb::sim::WorldRuntime &wr, Character &who,
+                            const tripoint_rel_ms &dp )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
     if( !ccb::domains::character::validate_grab( who,  here ) ) {
         return 0;
     }
@@ -372,7 +379,7 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
 
     tripoint_bub_ms fdest = fpos + tripoint_rel_ms( dp.xy(), 0 ); // intended destination of furniture.
 
-    const bool canmove = can_move_furniture( who, fdest, dp );
+    const bool canmove = can_move_furniture( wr, who, fdest, dp );
     const furn_t &furntype = here.furn( fpos ).obj();
     const map_stack &ms = here.i_at( fdest );
     const int dst_items = ms.size();
@@ -427,6 +434,8 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
     }
     return moves_total;
 }
+
+} // namespace ccb::domains::game
 
 namespace
 {
@@ -491,7 +500,7 @@ bool check_furn_move_constraints( Character &who, const furn_t &furntype, bool c
     return false;
 }
 
-bool finish_furn_ground_move( const game &gm, map &here, Character &who,
+bool finish_furn_ground_move( const ccb::sim::WorldRuntime &wr, map &here, Character &who,
                               const tripoint_bub_ms &fpos, const tripoint_bub_ms &fdest,
                               const tripoint_rel_ms &dp, const furn_t &furntype,
                               int src_items, int dst_items, bool src_item_ok, bool dst_item_ok,
@@ -533,7 +542,7 @@ bool finish_furn_ground_move( const game &gm, map &here, Character &who,
 
     if( !ccb::domains::maps::has_floor_or_water( here, fdest ) &&
         !here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ) {
-        std::string danger_tile = enumerate_as_string( gm.get_dangerous_tile( fdest ) );
+        std::string danger_tile = enumerate_as_string( ccb::domains::game::get_dangerous_tile( wr, fdest ) );
         who.add_msg_if_player( _( "You let go of the %1$s as it falls down the %2$s." ), furntype.name(),
                                danger_tile );
         who.grab( object_type::NONE );
@@ -564,9 +573,12 @@ bool finish_furn_ground_move( const game &gm, map &here, Character &who,
 
 } // namespace
 
-bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
+
+bool grabbed_furn_move( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_rel_ms &dp )
+{
+    map &here = wr.current_map();
     if( !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
         return false;
@@ -586,7 +598,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
     const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
     const bool shifting_furniture = !pushing_furniture && !pulling_furniture;
     const tripoint_bub_ms fdest = fpos + dp;
-    const bool canmove = can_move_furniture( who, fdest, dp );
+    const bool canmove = can_move_furniture( wr, who, fdest, dp );
 
     const furn_t furntype = here.furn( fpos ).obj();
     const int src_items = here.i_at( fpos ).size();
@@ -619,7 +631,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         return true;
     }
 
-    sounds::sound( &runtime(), fdest, furntype.move_str_req * 2, sounds::sound_t::movement,
+    sounds::sound( &wr, fdest, furntype.move_str_req * 2, sounds::sound_t::movement,
                    _( "a scraping noise." ), true, "misc", "scraping" );
 
     if( here.veh_at( fdest ) ) {
@@ -637,19 +649,21 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         }
         return shifting_furniture;
     }
-    return finish_furn_ground_move( *this, here, who, fpos, fdest, dp, furntype, src_items,
+    return finish_furn_ground_move( wr, here, who, fpos, fdest, dp, furntype, src_items,
                                     dst_items, src_item_ok, dst_item_ok, only_liquid_items,
                                     fire_intensity, fire_age, pulling_furniture,
                                     pushing_furniture, shifting_furniture );
 }
 
-bool game::grabbed_move( const tripoint_rel_ms &dp, const bool via_ramp, bool stairs_move )
+bool grabbed_move( ccb::sim::WorldRuntime &wr, const tripoint_rel_ms &dp, const bool via_ramp,
+                   bool stairs_move )
 {
-    return grabbed_move( sim_world().u, dp, via_ramp, stairs_move );
+    return grabbed_move( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dp, via_ramp,
+                         stairs_move );
 }
 
-bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool via_ramp,
-                         bool stairs_move, const walk_move_choices *choices )
+bool grabbed_move( ccb::sim::WorldRuntime &, Character &who, const tripoint_rel_ms &dp,
+                   const bool via_ramp, bool stairs_move, const walk_move_choices *choices )
 {
     if( who.get_grab_type() == object_type::NONE ) {
         return false;
@@ -678,25 +692,28 @@ bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool v
     return false;
 }
 
-bool game::walk_move( const tripoint_bub_ms &dest_loc, const bool via_ramp,
-                      const bool furniture_move )
+bool walk_move( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc, const bool via_ramp,
+                const bool furniture_move )
 {
-    return walk_move( sim_world().u, dest_loc, via_ramp, furniture_move );
+    return walk_move( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc, via_ramp,
+                      furniture_move );
 }
 
-bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp,
-                      const bool furniture_move, const walk_move_choices *choices )
+bool walk_move( ccb::sim::WorldRuntime &, Character &who, const tripoint_bub_ms &dest_loc,
+                const bool via_ramp, const bool furniture_move, const walk_move_choices *choices )
 {
     return ccb::domains::movement::default_movement_system().execute_walk(
                who, dest_loc, via_ramp, furniture_move, choices );
 }
 
-void game::vertical_move( Character &who, int movez, bool force, bool peeking,
-                          const vertical_move_choices *choices )
+void vertical_move( ccb::sim::WorldRuntime &, Character &who, int movez, bool force, bool peeking,
+                    const vertical_move_choices *choices )
 {
     ccb::domains::movement::default_movement_system().execute_vertical(
         who, movez, force, peeking, choices );
 }
+
+} // namespace ccb::domains::game
 
 namespace ccb::internal::game_split
 {

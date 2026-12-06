@@ -1,5 +1,4 @@
 #include "mon_internal.h"
-#include "avatar.h"
 #include "cata_assert.h"
 #include "domains/game/world_ops.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -579,12 +578,10 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
 
 bool Character::marks_monster_hit_by_player( const Character &observer ) const
 {
+    if( mind_.player_session != nullptr ) {
+        return true;
+    }
     return observer.attitude_to( *this ) == Attitude::FRIENDLY;
-}
-
-bool avatar::marks_monster_hit_by_player( const Character & ) const
-{
-    return true;
 }
 
 void Creature::on_monster_melee_outcome( const monster &, const Character &, bool, bool, bool,
@@ -592,54 +589,50 @@ void Creature::on_monster_melee_outcome( const monster &, const Character &, boo
 {
 }
 
-void avatar::on_monster_melee_outcome( const monster &attacker, const Character &,
-                                       const bool u_see_me, const bool u_see_spot, bool,
-                                       const bool missed, const bool monster_missed,
-                                       const bool dealt_any, int, const bodypart_id &bp_hit )
-{
-    if( missed ) {
-        if( u_see_spot && !in_sleep_state() ) {
-            if( monster_missed ) {
-                ccb::sim::messages::push( attacker.world(),  _( "%s misses you." ),
-                                          u_see_me ? attacker.disp_name( false, true ) : _( "Something" ) );
-            } else {
-                ccb::sim::messages::push( attacker.world(),  _( "You dodge %s." ),
-                                          u_see_me ? attacker.disp_name() : _( "something" ) );
-            }
-        } else {
-            ccb::sim::messages::push( attacker.world(),  _( "You dodge an attack from an unseen source." ) );
-        }
-    } else if( dealt_any ) {
-        if( u_see_spot ) {
-            sfx::play_variant_sound( world(), "melee_attack", "monster_melee_hit",
-                                     sfx::get_heard_volume( world(), pos_bub() ) );
-            if( !bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
-                play_hurt_sfx( false );
-            }
-            ccb::sim::messages::push( attacker.world(),  m_bad, _( "%1$s hits your %2$s." ),
-                     u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                     body_part_name_accusative( bp_hit ) );
-        } else {
-            ccb::sim::messages::push( attacker.world(),  m_bad, _( "Something hits your %s." ),
-                                      body_part_name_accusative( bp_hit ) );
-        }
-    } else if( u_see_spot ) {
-        ccb::sim::messages::push( attacker.world(),
-                                  _( "%1$s hits your %2$s, but your %3$s protects you." ),
-                                  u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
-                                  body_part_name_accusative( bp_hit ), skin_name() );
-    } else {
-        ccb::sim::messages::push( attacker.world(),
-                                  _( "Something hits your %1$s, but your %2$s protects you." ),
-                                  body_part_name_accusative( bp_hit ), skin_name() );
-    }
-}
-
 void Character::on_monster_melee_outcome( const monster &attacker, const Character &observer,
         const bool u_see_me, const bool u_see_spot, bool, const bool missed,
         const bool monster_missed, const bool dealt_any, const int total_dealt,
         const bodypart_id &bp_hit )
 {
+    if( mind_.player_session != nullptr ) {
+        if( missed ) {
+            if( u_see_spot && !in_sleep_state() ) {
+                if( monster_missed ) {
+                    ccb::sim::messages::push( attacker.world(),  _( "%s misses you." ),
+                                              u_see_me ? attacker.disp_name( false, true ) : _( "Something" ) );
+                } else {
+                    ccb::sim::messages::push( attacker.world(),  _( "You dodge %s." ),
+                                              u_see_me ? attacker.disp_name() : _( "something" ) );
+                }
+            } else {
+                ccb::sim::messages::push( attacker.world(),  _( "You dodge an attack from an unseen source." ) );
+            }
+        } else if( dealt_any ) {
+            if( u_see_spot ) {
+                sfx::play_variant_sound( world(), "melee_attack", "monster_melee_hit",
+                                         sfx::get_heard_volume( world(), pos_bub() ) );
+                if( !bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
+                    play_hurt_sfx( false );
+                }
+                ccb::sim::messages::push( attacker.world(),  m_bad, _( "%1$s hits your %2$s." ),
+                         u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                         body_part_name_accusative( bp_hit ) );
+            } else {
+                ccb::sim::messages::push( attacker.world(),  m_bad, _( "Something hits your %s." ),
+                                          body_part_name_accusative( bp_hit ) );
+            }
+        } else if( u_see_spot ) {
+            ccb::sim::messages::push( attacker.world(),
+                                      _( "%1$s hits your %2$s, but your %3$s protects you." ),
+                                      u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                                      body_part_name_accusative( bp_hit ), skin_name() );
+        } else {
+            ccb::sim::messages::push( attacker.world(),
+                                      _( "Something hits your %1$s, but your %2$s protects you." ),
+                                      body_part_name_accusative( bp_hit ), skin_name() );
+        }
+        return;
+    }
     if( !u_see_spot ) {
         return;
     }

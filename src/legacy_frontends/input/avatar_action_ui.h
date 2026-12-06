@@ -8,7 +8,7 @@
 #include "walking.h"
 
 class Character;
-class avatar;
+using avatar = Character;
 class map;
 
 namespace ccb::legacy_frontends::input

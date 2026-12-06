@@ -1018,7 +1018,7 @@ static void show_bionics_menu( Character &actor )
     }
 }
 
-void character_ui::show_power_bionics( avatar &who )
+void character_ui::show_power_bionics( Character &who )
 {
     show_bionics_menu( who );
 }

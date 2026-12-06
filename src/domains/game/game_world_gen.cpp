@@ -1,4 +1,6 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
+#include "domains/character/player_session_state.h"
 
 #include <algorithm>
 #include <array>
@@ -16,7 +18,6 @@
 #include "activity_item_handling.h"
 #include "auto_note.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "butchery.h"
@@ -42,7 +43,6 @@
 #include "faction.h"
 #include "fault.h"
 #include "field.h"
-#include "game.h"
 #include "flexbuffer_json-inl.h"
 #include "game_constants.h"
 #include "gamemode.h"
@@ -140,7 +140,7 @@ namespace
 {
 
 tripoint_abs_omt find_starting_omt(
-    avatar &u, const start_location &start_loc, overmapbuffer &omb, mapbuffer &mb,
+    Character &u, const start_location &start_loc, overmapbuffer &omb, mapbuffer &mb,
     std::unordered_map<std::string, std::string> &associated_parameters )
 {
     tripoint_abs_omt omtstart = tripoint_abs_omt::invalid;
@@ -192,28 +192,28 @@ tripoint_abs_omt find_starting_omt(
 }
 
 void prepare_starting_map_and_player(
-    game &gm, const start_location &start_loc, const tripoint_abs_omt &omtstart,
+    ccb::sim::WorldRuntime &wr, const start_location &start_loc, const tripoint_abs_omt &omtstart,
     const std::unordered_map<std::string, std::string> &associated_parameters, overmapbuffer &omb )
 {
-    ccb::sim::SimWorld &world = gm.sim_world();
+    ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
     // Set parameter(s) if specified in chosen start_loc
     start_loc.set_parameters( omb, omtstart, associated_parameters );
 
-    start_loc.prepare_map( &gm.runtime(), omtstart );
+    start_loc.prepare_map( &wr, omtstart );
 
     if( world.scen->has_map_extra() ) {
         // Map extras can add monster spawn points and similar and should be done before the main
         // map is loaded.
-        start_loc.add_map_extra( &gm.runtime(), omtstart, world.scen->get_map_extra() );
+        start_loc.add_map_extra( &wr, omtstart, world.scen->get_map_extra() );
     }
 
     tripoint_abs_sm lev = project_to<coords::sm>( omtstart );
     // The player is centered in the map, but lev[xyz] refers to the top left point of the map
     lev -= point( HALF_MAPSIZE, HALF_MAPSIZE );
-    gm.load_map( lev, /*pump_events=*/true );
+    ccb::domains::game::load_map( wr, lev, /*pump_events=*/true );
 
     start_loc.place_player( world.u, omtstart );
-    WORLD *cur = gm.runtime().current_world();
+    WORLD *cur = wr.current_world();
     if( !world.weather.climate_origin && cur != nullptr && cur->world_saves.empty() ) {
         world.weather.climate_origin = world.u.pos_abs().xy();
     }
@@ -230,17 +230,17 @@ void prepare_starting_map_and_player(
     here.invalidate_map_cache( level );
     ccb::domains::maps::build_map_cache( here, level );
     // Start the overmap with out immediate neighborhood visible, this needs to be after place_player
-    const bool atlas_start = north_america::active( &gm.runtime() );
+    const bool atlas_start = north_america::active( &wr );
     const auto reveal_start = [atlas_start, &omb]( const tripoint_abs_omt & center, int radius ) {
         omb.reveal( center, radius, []( const oter_id & ) {
             return true;
         }, atlas_start );
     };
     reveal_start( tripoint_abs_omt( world.u.pos_abs_omt().xy(), 0 ),
-                  gm.runtime().scenario()->get_distance_initial_visibility() );
+                  wr.scenario()->get_distance_initial_visibility() );
 
     const int city_size = omb.get_settings( world.u.pos_abs_omt() ).get_settings_city().city_size;
-    if( gm.runtime().scenario()->get_reveal_locale() && city_size > 0 ) {
+    if( wr.scenario()->get_reveal_locale() && city_size > 0 ) {
         city_reference nearest_city = omb.closest_city( here.get_abs_sub() );
         const tripoint_abs_omt city_center_omt = project_to<coords::omt>( nearest_city.abs_sm_pos );
         // Very necessary little hack: We look for roads around our start, and path from the closest. Because the most common start(evac shelter) cannot be pathed through...
@@ -267,24 +267,24 @@ void prepare_starting_map_and_player(
     get_auto_notes_settings().default_initialize();
 }
 
-void spawn_starting_monsters( game &gm, map &here, const start_location &start_loc,
-                              const tripoint_abs_omt &omtstart )
+void spawn_starting_monsters( ccb::sim::WorldRuntime &wr, map &here,
+                              const start_location &start_loc, const tripoint_abs_omt &omtstart )
 {
-    ccb::sim::SimWorld &world = gm.sim_world();
+    ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
     // Spawn the monsters
     // Surrounded start ones
     std::vector<std::pair<mongroup_id, float>> surround_groups =
-        gm.runtime().scenario()->surround_groups();
+        wr.scenario()->surround_groups();
     const bool surrounded_start_scenario = !surround_groups.empty();
     const bool surrounded_start_options = options_manager::get_option<bool>
-                                          ( gm.runtime().options(), "BLACK_ROAD" );
+                                          ( wr.options(), "BLACK_ROAD" );
     if( surrounded_start_options && !surrounded_start_scenario ) {
         surround_groups.emplace_back( GROUP_BLACK_ROAD, 70.0f );
     }
     const bool spawn_near = surrounded_start_options || surrounded_start_scenario;
     if( spawn_near ) {
         for( const std::pair<mongroup_id, float> &sg : surround_groups ) {
-            start_loc.surround_with_monsters( omtstart, sg.first, sg.second, &gm.runtime() );
+            start_loc.surround_with_monsters( omtstart, sg.first, sg.second, &wr );
         }
     }
 
@@ -293,21 +293,21 @@ void spawn_starting_monsters( game &gm, map &here, const start_location &start_l
     // Make sure that no monsters are near the player
     // This can happen in lab starts
     if( !spawn_near ) {
-        for( monster &critter : gm.all_monsters() ) {
+        for( monster &critter : ccb::domains::game::all_monsters( wr ) ) {
             if( rl_dist( critter.pos_bub(), world.u.pos_bub() ) <= 5 ||
                 here.clear_path( critter.pos_bub(), world.u.pos_bub(), 40, 1, 100 ) ) {
-                gm.remove_zombie( critter );
+                ccb::domains::game::remove_zombie( wr, critter );
             }
         }
     }
 }
 
-void apply_starting_scenario_world_effects( game &gm, map &here, const start_location &start_loc,
-        const tripoint_abs_omt &omtstart )
+void apply_starting_scenario_world_effects( ccb::sim::WorldRuntime &wr, map &here,
+        const start_location &start_loc, const tripoint_abs_omt &omtstart )
 {
-    ccb::sim::SimWorld &world = gm.sim_world();
+    ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
     if( world.scen->has_flag( "FIRE_START" ) ) {
-        start_loc.burn( &gm.runtime(), omtstart, 3, 3 );
+        start_loc.burn( &wr, omtstart, 3, 3 );
     }
     if( world.scen->has_flag( "HELI_CRASH" ) ) {
         start_loc.handle_heli_crash( world.u );
@@ -353,7 +353,7 @@ void apply_starting_scenario_world_effects( game &gm, map &here, const start_loc
         int up_y = omt.y() < 50 ? 1 : omt.y() - 50;
         int down_y = omt.y() > 129 ? 179 : omt.y() + 50;
 
-        overmap &starting_om = gm.get_cur_om();
+        overmap &starting_om = ccb::domains::game::get_cur_om( wr );
 
         for( int x = left_x; x <= right_x; x++ ) {
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
@@ -385,7 +385,7 @@ void apply_starting_scenario_world_effects( game &gm, map &here, const start_loc
     }
 }
 
-void assign_starting_missions( const ccb::sim::WorldRuntime &wr, avatar &u, const scenario &scen )
+void assign_starting_missions( const ccb::sim::WorldRuntime &wr, Character &u, const scenario &scen )
 {
     mission_store *const missions = ( u.world() != nullptr ? u.world() : &wr )->missions();
     // Assign all of this scenario's missions to the player.
@@ -412,25 +412,25 @@ void assign_starting_missions( const ccb::sim::WorldRuntime &wr, avatar &u, cons
     }
 }
 
-void finalize_new_game_session( game &gm, overmapbuffer &omb )
+void finalize_new_game_session( ccb::sim::WorldRuntime &wr, overmapbuffer &omb )
 {
-    ccb::sim::SimWorld &world = gm.sim_world();
-    gm.bind_local_player_control();
-    if( ccb::sim::scripting::domain_script_port( &gm.runtime() ).is_enabled() ) {
-        ccb::sim::scripting::domain_script_port( &gm.runtime() ).on_world_ready( &gm.runtime(), true );
+    ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
+    ccb::domains::game::bind_local_player_control( wr );
+    if( ccb::sim::scripting::domain_script_port( &wr ).is_enabled() ) {
+        ccb::sim::scripting::domain_script_port( &wr ).on_world_ready( &wr, true );
     }
-    gm.runtime().events()->send<event_type::game_start>( getVersionString() );
-    gm.runtime().events()->send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
+    wr.events()->send<event_type::game_start>( getVersionString() );
+    wr.events()->send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
             world.u.getID(), world.u.identity().name, world.u.identity().custom_profession );
     world.time_played_at_last_load = std::chrono::seconds( 0 );
     world.time_of_last_load = std::chrono::steady_clock::now();
     tripoint_abs_omt abs_omt = world.u.pos_abs_omt();
     const oter_id &cur_ter = omb.ter( abs_omt );
-    gm.runtime().events()->send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
+    wr.events()->send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
 
     ccb::domains::character::init_new_character( world.u );
-    if( debug_menu::is_debug_character( &gm.runtime() ) ) {
-        debug_menu::do_debug_quick_setup( &gm.runtime() );
+    if( debug_menu::is_debug_character( &wr ) ) {
+        debug_menu::do_debug_quick_setup( &wr );
         ccb::sim::messages::push( omb.world(),  m_good,
                                   _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );
     }
@@ -438,104 +438,108 @@ void finalize_new_game_session( game &gm, overmapbuffer &omb )
 
 } // namespace
 
-// Set up all default values for a new game
-bool game::start_game()
+namespace ccb::domains::game
 {
-    if( !sim_world().gamemode ) {
-        sim_world().gamemode = std::make_unique<special_game>();
+
+// Set up all default values for a new game
+bool start_game( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( !sw.gamemode ) {
+        sw.gamemode = std::make_unique<special_game>();
     }
 
-    sim_world().new_game = true;
-    start_calendar();
-    sim_world().weather.nextweather = calendar::now( runtime() );
-    sim_world().safe_mode = options_manager::get_option<bool>( runtime().options(),
+    sw.new_game = true;
+    start_calendar( wr );
+    sw.weather.nextweather = calendar::now( wr );
+    sw.safe_mode = options_manager::get_option<bool>( wr.options(),
         "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
-    sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
+    sw.mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
     get_safemode().load_global();
 
-    init_autosave();
+    init_autosave( wr );
     //Needs to be explicitly reset so a previously loaded world state doesn't leak into the new game
-    sim_world().dimension_prefix = dimension_world_default;
-    overmapbuffer &omb = *runtime().overmaps();
+    sw.dimension_prefix = dimension_world_default;
+    overmapbuffer &omb = *wr.overmaps();
     omb.init_region_layout();
 
     ccb::sim::prompts::ScopedGameplayWorldGenWait world_gen_wait(
         _( "Please wait as we build your world" ) );
 
-    load_master();
-    if( north_america::offer_starting_city( &runtime() ) ) {
-        sim_world().north_america_world = true;
+    load_master( wr );
+    if( north_america::offer_starting_city( &wr ) ) {
+        sw.north_america_world = true;
     }
-    if( runtime().mp_hooks() != nullptr ) {
-        runtime().mp_hooks()->mp_client_prepare_spawn( runtime() );
+    if( wr.mp_hooks() != nullptr ) {
+        wr.mp_hooks()->mp_client_prepare_spawn( wr );
     }
-    ccb::domains::character::setID( sim_world().u,  assign_npc_id() ); // should be as soon as possible, but *after* load_master
+    ccb::domains::character::setID( sw.u,  assign_npc_id( wr ) ); // should be as soon as possible, but *after* load_master
     // A template can carry a previous world's profile. Starting a new game
     // creates a new local player even when its character was imported.
-    sim_world().u.assign_new_player_id();
-    bind_local_player_control();
+    ccb::domains::character::assign_new_player_id( sw.u );
+    bind_local_player_control( wr );
 
     // Make sure the items are added after the calendar is started
-    ccb::domains::character::add_profession_items( sim_world().u );
+    ccb::domains::character::add_profession_items( sw.u );
     // Move items from the raw inventory to item_location s. See header TODO.
-    ccb::domains::character::migrate_items_to_storage( sim_world().u,  true );
+    ccb::domains::character::migrate_items_to_storage( sw.u,  true );
 
-    const start_location &start_loc = sim_world().u.identity().random_start_location ?
-                                      sim_world().scen->random_start_location( omb.world() ).obj() :
-                                      sim_world().u.identity().start_location.obj();
+    const start_location &start_loc = sw.u.identity().random_start_location ?
+                                      sw.scen->random_start_location( omb.world() ).obj() :
+                                      sw.u.identity().start_location.obj();
     std::unordered_map<std::string, std::string> associated_parameters;
-    const tripoint_abs_omt omtstart = find_starting_omt( sim_world().u, start_loc, omb,
-                                      *runtime().submaps(), associated_parameters );
+    const tripoint_abs_omt omtstart = find_starting_omt( sw.u, start_loc, omb,
+                                      *wr.submaps(), associated_parameters );
     if( omtstart.is_invalid() ) {
         return false;
     }
 
-    prepare_starting_map_and_player( *this, start_loc, omtstart, associated_parameters, omb );
+    prepare_starting_map_and_player( wr, start_loc, omtstart, associated_parameters, omb );
 
     // spawn the starting NPC, assuming it's not disallowed by the scenario
-    if( !runtime().scenario()->has_flag( "LONE_START" ) ) {
-        create_starting_npcs();
+    if( !wr.scenario()->has_flag( "LONE_START" ) ) {
+        create_starting_npcs( wr );
     }
     //Load NPCs. Set nearby npcs to active.
-    load_npcs();
-    map &here = sim_world().m;
-    spawn_starting_monsters( *this, here, start_loc, omtstart );
+    load_npcs( wr );
+    map &here = sw.m;
+    spawn_starting_monsters( wr, here, start_loc, omtstart );
 
     //Create mutation_category_level
-    ccb::domains::character::calc_mutation_levels( sim_world().u );
+    ccb::domains::character::calc_mutation_levels( sw.u );
     //Calculate mutation drench protection stats
-    ccb::domains::character::drench_mut_calc( sim_world().u );
-    apply_starting_scenario_world_effects( *this, here, start_loc, omtstart );
+    ccb::domains::character::drench_mut_calc( sw.u );
+    apply_starting_scenario_world_effects( wr, here, start_loc, omtstart );
 
-    for( item *&e : sim_world().u.inv_dump() ) {
-        e->set_owner( sim_world().u );
+    for( item *&e : sw.u.inv_dump() ) {
+        e->set_owner( sw.u );
     }
     // Now that we're done handling coordinates, ensure the player's submap is in the center of the map
-    update_map( sim_world().u );
+    update_map( wr, sw.u );
     // Profession pets
-    for( const mtype_id &elem : sim_world().u.starting_pets ) {
-        if( monster *const mon = place_critter_around( elem, sim_world().u.pos_bub(), 5 ) ) {
+    for( const mtype_id &elem : ccb::domains::character::starting_pets( sw.u ) ) {
+        if( monster *const mon = place_critter_around( wr, elem, sw.u.pos_bub(), 5 ) ) {
             mon->friendly = -1;
             mon->add_effect( effect_pet, 1_turns, true );
         } else {
             add_msg_debug( debugmode::DF_GAME, "cannot place starting pet, no space!" );
         }
     }
-    if( sim_world().u.starting_vehicle &&
-        !place_vehicle_nearby( sim_world().u.starting_vehicle, sim_world().u.pos_abs_omt().xy(), 1, 30,
-                               std::vector<std::string> {} ) ) {
+    if( ccb::domains::character::starting_vehicle( sw.u ) &&
+        !place_vehicle_nearby( wr, ccb::domains::character::starting_vehicle( sw.u ),
+                               sw.u.pos_abs_omt().xy(), 1, 30, std::vector<std::string> {} ) ) {
         debugmsg( "could not place starting vehicle" );
     }
-    assign_starting_missions( runtime(), sim_world().u, *sim_world().scen );
-    finalize_new_game_session( *this, omb );
+    assign_starting_missions( wr, sw.u, *sw.scen );
+    finalize_new_game_session( wr, omb );
     return true;
 }
 
-vehicle *game::place_vehicle_nearby(
-    const vproto_id &id, const point_abs_omt &origin, int min_distance,
-    int max_distance, const std::vector<std::string> &omt_search_types )
+vehicle *place_vehicle_nearby(
+    ccb::sim::WorldRuntime &wr, const vproto_id &id, const point_abs_omt &origin,
+    int min_distance, int max_distance, const std::vector<std::string> &omt_search_types )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     std::vector<std::string> search_types = omt_search_types;
     // The large airship spans more than one overmap tile. A 24x24 tinymap
@@ -568,7 +572,7 @@ vehicle *game::place_vehicle_nearby(
             search_types.insert( search_types.end(), water_types.begin(), water_types.end() );
         }
     }
-    overmapbuffer &omb = *runtime().overmaps();
+    overmapbuffer &omb = *wr.overmaps();
     for( const std::string &search_type : search_types ) {
         omt_find_params find_params;
         find_params.types.emplace_back( search_type, ot_match_type::type );
@@ -579,7 +583,7 @@ vehicle *game::place_vehicle_nearby(
         const tripoint_abs_omt omt_origin( origin, 0 );
         for( const tripoint_abs_omt &goal : omb.find_all( omt_origin, find_params ) ) {
             // try place vehicle there.
-            vehicle_spawn_map target_map( map_size, &runtime() );
+            vehicle_spawn_map target_map( map_size, &wr );
             const int offset = map_size / 2 - 1;
             target_map.load( project_to<coords::sm>( goal ) - tripoint( offset, offset, 0 ), false );
             // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
@@ -609,3 +613,5 @@ vehicle *game::place_vehicle_nearby(
     }
     return nullptr;
 }
+
+} // namespace ccb::domains::game

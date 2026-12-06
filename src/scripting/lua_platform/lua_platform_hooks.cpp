@@ -429,10 +429,10 @@ talk_topic apply_lua_dialogue_response(
 }
 
 bool begin_native_npc_interaction(
-    const Character &avatar, const Character &npc )
+    const Character &avatar_actor, const Character &npc )
 {
     const native_callback_arguments payload = {
-        { "avatar", &avatar },
+        { "avatar", &avatar_actor },
         { "npc", &npc }
     };
     if( !dispatch_native_hook( "on_try_npc_interaction", payload ) ) {
@@ -443,10 +443,10 @@ bool begin_native_npc_interaction(
 }
 
 bool allow_native_monster_interaction(
-    const Character &avatar, const Creature &monster )
+    const Character &avatar_actor, const Creature &monster )
 {
     return dispatch_native_hook( "on_try_monster_interaction", {
-        { "avatar", &avatar },
+        { "avatar", &avatar_actor },
         { "monster", &monster }
     } );
 }

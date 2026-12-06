@@ -28,7 +28,7 @@
 #include "mod_tileset.h"
 #include "translation.h"
 
-class avatar;
+class Character;
 class const_talker;
 class mission;
 class spell;
@@ -321,7 +321,7 @@ std::optional<bool> invoke_widget_condition_handler(
     std::string_view bodypart );
 std::optional<widget_custom_handler_result> invoke_widget_custom_handler(
     std::string_view mod_id, std::string_view widget_id_value,
-    std::string_view handler_id, const avatar &subject );
+    std::string_view handler_id, const Character &subject );
 struct enchantment_environment_inputs {
     std::vector<std::string> terrain_flags;
     std::vector<std::string> fields;

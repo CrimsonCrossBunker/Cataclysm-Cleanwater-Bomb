@@ -470,9 +470,10 @@ void shutdown()
     flush_bytecode_cache();
     flush_static_fb_cache();
     discard_prepared_mods();
-    const auto active = detail::active_runtime_values();
-    unmount_lua_script_hook_registry(
-        !active.empty() && active.front() ? active.front()->world_runtime : nullptr );
+    const auto &active = detail::active_runtime_values();
+    ccb::sim::WorldRuntime *const mounted_world =
+        !active.empty() && active.front() ? active.front()->world_runtime : nullptr;
+    unmount_lua_script_hook_registry( mounted_world );
     clear_active_runtimes();
     stash_baseline_states_if_active( s );
     s.active_states.clear();

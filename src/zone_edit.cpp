@@ -7,12 +7,10 @@
 #include <tuple>
 #include <utility>
 
-#include "avatar.h"
 #include "character.h"
 #include "construction.h"
 #include "construction_group.h"
 #include "debug.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item_group.h"
 #include "itype.h"

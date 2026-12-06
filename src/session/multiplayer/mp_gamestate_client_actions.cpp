@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -73,7 +72,7 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 item_location client_firearm_weapon( const ccb::sim::WorldRuntime &rt )
 {
-    avatar &who = rt.u();
+    Character &who = rt.u();
     item_location weapon;
     if( who.mind().activity && who.mind().activity.actor &&
         who.mind().activity.actor->resolve_aim_weapon( who, weapon ) ) {
@@ -172,7 +171,7 @@ firearm_view_phase client_firearm_phase( const world_session &session )
 void client_finish_ready_firearm_activity( ccb::sim::WorldRuntime &rt )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &u = rt.u();
+    Character &u = rt.u();
     if( !is_client_mode( session ) ) {
         return;
     }
@@ -241,7 +240,7 @@ void client_request_firearm( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &
                              const std::string &action, const item_location &ammo, int burst_rounds )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     const item_location weapon = client_firearm_weapon( rt );
     if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ||
         !weapon || !client_uses_firearm_intents( rt, *weapon ) ) {
@@ -332,7 +331,7 @@ bool client_name_monster( ccb::sim::WorldRuntime &rt, const monster &subject,
 void client_request_throw( ccb::sim::WorldRuntime &rt, const throw_intent &intent )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     const auto peek = client_peek_authorization( rt );
     if( !is_client_mode( session ) || who.get_moves() <= 0 ||
         is_client_waiting_for_ack( session ) ||
@@ -376,7 +375,7 @@ void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &ta
                            melee_action action, const matec_id &technique )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ) {
         return;
     }
@@ -441,7 +440,7 @@ void client_request_melee( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &ta
 void client_request_pickup( ccb::sim::WorldRuntime &rt, const Pickup::selection &selection )
 {
     world_session &session = *rt.multiplayer_session();
-    avatar &who = rt.u();
+    Character &who = rt.u();
     if( !is_client_mode( session ) || who.get_moves() <= 0 || is_client_waiting_for_ack( session ) ) {
         return;
     }
@@ -482,7 +481,7 @@ void mp_client_post_action( ccb::sim::WorldRuntime &rt, int pre_moves )
         // fire UI also handles reach attacks, which send their own request.
         return;
     }
-    avatar &u = rt.u();
+    Character &u = rt.u();
     if( u.get_moves() >= pre_moves ) {
         return;
     }
@@ -570,7 +569,7 @@ void client_send_activity_start( world_session &session, const std::string &acti
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_start\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
     if( session.world() != nullptr ) {
-        const avatar &u = session.world()->u();
+        const Character &u = session.world()->u();
         const player_activity &cur = u.mind().activity;
         mp_log( "[cdda-mp] ACT-START SEND: id=" + activity_id_str
                 + " g_client_turn_activity=" + session.client_turn.client_turn_activity
@@ -597,7 +596,7 @@ void client_send_activity_end( world_session &session, const std::string &activi
     const std::string json = "{\"type\":\"action\",\"action\":\"activity_end\","
                              "\"activity_id\":\"" + activity_id_str + "\"}";
     if( session.world() != nullptr ) {
-        const avatar &u = session.world()->u();
+        const Character &u = session.world()->u();
         const player_activity &cur = u.mind().activity;
         mp_log( "[cdda-mp] ACT-END SEND: id=" + activity_id_str
                 + " g_client_turn_activity=" + session.client_turn.client_turn_activity

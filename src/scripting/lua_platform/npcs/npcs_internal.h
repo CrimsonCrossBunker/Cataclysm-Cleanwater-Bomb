@@ -38,7 +38,6 @@
 #include <vector>
 
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "calendar.h"
 #include "coordinates.h"
@@ -173,7 +172,7 @@ void require_npc_domain_id(
 bool resolve_exact_npc_with_avatar_owner(
     const game_handle &npc_handle, const game_handle &avatar_handle,
     const game_handle_runtime &runtime_generation, std::size_t world_generation,
-    npc *&npc_value, avatar *&avatar_value, std::optional<game_handle_error> &error );
+    npc *&npc_value, Character *&avatar_value, std::optional<game_handle_error> &error );
 game_handle make_npc_handle(
     npc &entry, const game_handle_runtime &runtime_generation, std::size_t world_generation );
 sol::table snapshot_opinion( sol::state_view lua, npc_opinion snapshot );

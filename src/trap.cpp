@@ -18,7 +18,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "lua_platform_content.h"

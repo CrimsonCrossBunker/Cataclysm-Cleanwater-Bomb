@@ -257,7 +257,7 @@ static sol::table commit_monster_relocation(
 
 static std::optional<game_handle_error> resolve_relocation_avatar(
     const game_handle &handle, const game_handle_runtime &runtime_generation,
-    const std::size_t world_generation, avatar *&value )
+    const std::size_t world_generation, Character *&value )
 {
     if( handle.kind() != game_handle_kind::creature ||
         handle.subtype_name() != "avatar" ) {
@@ -285,7 +285,7 @@ static std::optional<game_handle_error> resolve_relocation_avatar(
     return std::nullopt;
 }
 
-static std::optional<game_handle_error> avatar_relocation_state_error( const avatar &value )
+static std::optional<game_handle_error> avatar_relocation_state_error( const Character &value )
 {
     if( value.is_mounted() || value.body_state().mounted_creature != nullptr ) {
         return game_handle_error{
@@ -329,7 +329,7 @@ static std::optional<game_handle_error> avatar_relocation_state_error( const ava
 
 static std::optional<game_handle_error> validate_avatar_relocation_target(
     ccb::sim::WorldRuntime *world,
-    const avatar &value, map &here,
+    const Character &value, map &here,
     const tripoint_abs_ms &source_abs, const tripoint_abs_ms &target_abs,
     const tripoint_bub_ms &target_local )
 {
@@ -439,7 +439,7 @@ sol::table relocate_avatar(
         read_relocation_move_options( requested_options );
     static_cast<void>( options );
 
-    avatar *value = nullptr;
+    Character *value = nullptr;
     if( const std::optional<game_handle_error> handle_error =
             resolve_relocation_avatar( handle, runtime_generation, world_generation, value ) ) {
         return make_game_error_result( state, *handle_error );
@@ -510,7 +510,7 @@ sol::table travel_avatar_to_omt(
     }
 
     std::optional<game_handle_error> error;
-    avatar *value = resolve_exact_avatar(
+    Character *value = resolve_exact_avatar(
                         handle, runtime_generation, world_generation, error );
     if( value == nullptr ) {
         if( error && ( error->code == "wrong_subtype" ||

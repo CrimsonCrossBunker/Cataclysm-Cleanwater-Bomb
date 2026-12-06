@@ -17,9 +17,8 @@
 
 /*
  * Talker wrapper class for const Character access.
- * Should never be invoked directly.  Only talker_avatar and talker_npc are really valid.
  */
-class talker_character_const: virtual public const_talker
+class talker_character_const: public const_talker_cloner<talker_character_const>
 {
     public:
         talker_character_const( const talker_character_const & ) = default;
@@ -123,6 +122,11 @@ class talker_character_const: virtual public const_talker
         bool is_deaf() const override;
         bool is_mute() const override;
         diag_value const *maybe_get_value( const std::string &var_name ) const override;
+
+        int parse_mod( const std::string &attribute, int factor ) const override;
+        int trial_chance_mod( const std::string &trial_type ) const override;
+        std::vector<std::string> get_topics( bool radio_contact ) const override;
+        int get_daily_calories( int day, std::string const &type ) const override;
 
         // stats, skills, traits, bionics, magic, and proficiencies
         std::vector<skill_id> skills_teacheable() const override;
@@ -238,16 +242,17 @@ class talker_character_const: virtual public const_talker
 
 /*
  * Talker wrapper class for mutable Character access.
- * Should never be invoked directly.  Only talker_avatar and talker_npc are really valid.
  */
-class talker_character: virtual public talker
+class talker_character: virtual public talker_character_const,
+    public talker_cloner<talker_character, talker>
 {
     public:
         talker_character( const talker_character & ) = default;
         talker_character( talker_character && ) = delete;
         talker_character &operator=( const talker_character & ) = default;
         talker_character &operator=( talker_character && ) = delete;
-        explicit talker_character( Character *new_me ) : me_chr( new_me ) {};
+        explicit talker_character( Character *new_me ) : talker_character_const( new_me ),
+            me_chr( new_me ) {};
         ~talker_character() override = default;
 
         Character *get_character() override {

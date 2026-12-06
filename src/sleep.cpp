@@ -5,7 +5,6 @@
 #include <string>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character.h"
 #include "character_action_guard.h"
 #include "debug.h"

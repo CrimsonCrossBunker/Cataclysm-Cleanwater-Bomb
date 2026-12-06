@@ -7,6 +7,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/character/player_session_state.h"
 #include "cata_path.h"
 #include "cata_scope_helpers.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
@@ -146,11 +147,11 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
         REQUIRE_FALSE( you.sees( here, hidden ) );
-        you.memorize_terrain( absolute, "t_wall", 0, 0 );
+        ccb::domains::character::memorize_terrain( you, absolute, "t_wall", 0, 0 );
         REQUIRE( you.has_memory_at( absolute ) );
         tilecontext->set_draw_cache_dirty();
         const auto remembered = draw_boundary_pixels( center );
-        CHECK( you.get_memorized_tile( absolute ).get_ter_id() == "t_wall" );
+        CHECK( ccb::domains::character::get_memorized_tile( you, absolute ).get_ter_id() == "t_wall" );
         bool captured_hidden = false;
         for( const draw_points_cache_t::row_vec &row :
              renderer_recovery_test_support::cached_map_rows( *tilecontext, 0 ) ) {
@@ -165,7 +166,7 @@ TEST_CASE( "complete_renderer_consumes_values_across_projection_and_resource_lif
             }
         }
         REQUIRE( captured_hidden );
-        you.memorize_terrain( absolute, "t_floor", 0, 0 );
+        ccb::domains::character::memorize_terrain( you, absolute, "t_floor", 0, 0 );
         tilecontext->set_draw_cache_dirty();
         const auto refreshed = draw_boundary_pixels( center );
         CHECK( remembered != refreshed );

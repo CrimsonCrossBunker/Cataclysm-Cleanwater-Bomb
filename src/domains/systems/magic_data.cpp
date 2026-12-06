@@ -23,7 +23,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_utility.h"
@@ -309,7 +308,7 @@ bool string_id<spell_type>::is_valid() const
 
 std::pair<int, int> spell_type::damage_at_max_level() const
 {
-    avatar guy;
+    Character guy;
     const_dialogue d( get_const_talker_for( guy ), nullptr );
 
     spell cur_spell( id );
@@ -326,10 +325,10 @@ std::pair<int, int> spell_type::damage_at_max_level() const
 
 std::pair<float, float> spell_type::calculate_damage_increment() const
 {
-    avatar min_guy;
+    Character min_guy;
     const_dialogue min_d( get_const_talker_for( min_guy ), nullptr );
 
-    avatar max_guy;
+    Character max_guy;
     const_dialogue max_d( get_const_talker_for( max_guy ), nullptr );
 
     spell spell_0( id );

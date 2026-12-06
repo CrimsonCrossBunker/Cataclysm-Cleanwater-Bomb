@@ -5,14 +5,12 @@
 #include "lua_platform_runtime.h"
 #include <algorithm>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "condition.h"
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "item_category.h"

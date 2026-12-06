@@ -14,7 +14,6 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
-#include "game.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
 #include "map.h"

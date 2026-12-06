@@ -25,7 +25,6 @@
 
 #include "activity_actor_definitions.h"
 #include "ammo.h"
-#include "avatar.h"
 #include "bionics.h"
 #include "butchery.h"
 #include "cached_options.h"
@@ -368,7 +367,7 @@ bool _stacks_clothing_size( item const &lhs, item const &rhs )
     if( world == nullptr || world->primary_avatar() == nullptr ) {
         return ( lhs.combined_hot_flags() & mask ) == ( rhs.combined_hot_flags() & mask );
     }
-    avatar &u = world->u();
+    Character &u = world->u();
     item::sizing const u_sizing = ccb::domains::items::get_sizing( lhs,  u );
     return u_sizing == ccb::domains::items::get_sizing( rhs,  u ) &&
            ( u_sizing == item::sizing::ignore ||

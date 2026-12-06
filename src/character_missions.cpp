@@ -1,4 +1,5 @@
 #include "character.h"
+#include "domains/character/player_session_state.h"
 
 #include <algorithm>
 #include <vector>
@@ -124,6 +125,9 @@ void Character::set_active_mission( mission &cur_mission )
         return;
     }
     identity_.active_mission = &cur_mission;
+    if( auto *const ps = mind_.player_session_ptr() ) {
+        ps->active_point_of_interest.pos = tripoint_abs_omt::invalid;
+    }
 }
 
 void ccb::domains::character::transfer_missions_to( Character &char_self,  Character &successor )

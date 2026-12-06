@@ -1,7 +1,6 @@
 #pragma once
 #ifndef CATA_SRC_CHARACTER_H
 #define CATA_SRC_CHARACTER_H
-
 #include <crafting_enums.h>
 #include <item_components.h>
 #include <cstdint>
@@ -55,7 +54,6 @@
 #include "visitable.h"
 #include "weakpoint.h"
 #include "weighted_list.h"
-
 class JsonObject;
 class JsonOut;
 class SkillLevel;
@@ -97,7 +95,6 @@ struct pathfinding_settings;
 struct trait_and_var;
 struct trap;
 template <typename E> struct enum_traits;
-
 class Character : public Creature, public visitable
 {
         friend struct character_ui;
@@ -128,16 +125,14 @@ class Character : public Creature, public visitable
         ccb::domains::character::CharacterProgression &progression() { return progression_; }
         const ccb::domains::character::CharacterMind &mind() const { return mind_; }
         ccb::domains::character::CharacterMind &mind() { return mind_; }
-
-        Character( const Character & ) = delete;
-        Character &operator=( const Character & ) = delete;
-        ~Character() override;
-
+        Character() ; Character( Character && ) noexcept( map_is_noexcept );
+        Character( const Character & ) = delete; Character &operator=( const Character & ) = delete;
+        Character &operator=( Character && ) noexcept( list_is_noexcept ); ~Character() override;
         void initialize( bool learn_recipes = true );
         Character *as_character() override { return this; }
         const Character *as_character() const override { return this; }
         bool is_npc() const override { return false; }
-        std::string_view script_actor_kind() const override { return "character"; }
+        std::string_view script_actor_kind() const override;
         std::optional<int> character_stable_id() const override;
         bool has_multi_part_anatomy() const override { return true; }
         void bind_monster_as_ally( monster &victim ) const override;
@@ -170,9 +165,14 @@ class Character : public Creature, public visitable
         virtual bool counts_as_npc_for_missions() const { return false; }
         virtual bool uses_npc_activity_catchup() const { return false; }
         virtual bool allows_unwitnessed_vehicle_theft() const { return false; }
-        virtual bool triggers_grab_theft_prompt() const { return false; }
-        virtual bool allows_local_disassembly_prep() const { return false; }
-        virtual bool can_manage_basecamp() const { return false; }
+        virtual bool triggers_grab_theft_prompt() const;
+        virtual bool allows_local_disassembly_prep() const;
+        virtual bool can_manage_basecamp() const;
+        void witness_thievery( item * ) override {}
+        bool matches_gun_targeting_mask( bool players, bool, bool ) const override;
+        void report_multi_projectile_hit( int count, const std::string &proj_name, const std::string &dam_desc ) const override;
+        void on_gate_hit_message( const std::string &door_name ) const override;
+        void on_grab_throw_pocket_spill( const monster &z ) override;
         virtual void on_sleep_activity_reset() {}
         virtual void complain_if_autonomous( const std::string &, const time_duration &, const std::string &, bool = false ) {}
         virtual void on_camp_mutiny() {}
@@ -203,16 +203,14 @@ class Character : public Creature, public visitable
         virtual bool is_mp_player_proxy() const { return false; }
         virtual bool is_harvest_self_care_goal() const { return false; }
         virtual void configure_script_death_flags( std::optional<bool>, std::optional<bool> ) {}
-        virtual void deserialize( const JsonObject &jsobj ) = 0;
-        virtual void serialize( JsonOut &jsout ) const = 0;
-
+        virtual void deserialize( const JsonObject &jsobj );
+        virtual void serialize( JsonOut &jsout ) const;
         using Creature::mod_speed_bonus;
         using Creature::add_msg_if_player;
         using Creature::add_msg_player_or_npc;
         using Creature::add_msg_player_or_say;
         using Creature::has_flag;
         static const std::vector<material_id> fleshy;
-
         character_id getID() const;
         field_type_id bloodType() const override;
         field_type_id gibType() const override;
@@ -294,8 +292,8 @@ class Character : public Creature, public visitable
         virtual faction *get_faction() const;
         faction_id get_faction_id() const;
         void set_fac_id( const std::string &my_fac_id );
-        virtual bool is_ally( const Character &p ) const = 0;
-        virtual bool is_obeying( const Character &p ) const = 0;
+        virtual bool is_ally( const Character &p ) const;
+        virtual bool is_obeying( const Character &p ) const;
         const profession *get_profession() const;
         std::set<const profession *> get_hobbies() const;
         int get_dodges_left() const;
@@ -328,27 +326,32 @@ class Character : public Creature, public visitable
         bool has_native_player_control() const;
         bool is_controlled_in( const player_control_registry &controls ) const override;
         ccb::sim::ActorCapabilities capabilities() const override;
+        std::unique_ptr<talker> make_talker() override;
+        std::unique_ptr<const_talker> make_const_talker() const override;
+        void translocate( const std::set<tripoint_bub_ms> &targets ) override;
+        mfaction_id get_monster_faction() const override;
+        nc_color basic_symbol_color() const override;
         virtual std::string display_name( bool possessive = false, bool capitalize_first = false ) const;
-        virtual void advance_daily_calories() {}
-        virtual int get_daily_ingested_kcal( bool /*yesterday*/ ) const { return 0; }
-        virtual int get_daily_spent_kcal( bool /*yesterday*/ ) const { return 0; }
-        virtual int get_daily_calories( unsigned /*days_ago*/, const std::string &/*type*/ ) const { return 0; }
-        virtual bool has_calorie_diary() const { return false; }
-        virtual void invalidate_mood_face_cache() const {}
-        virtual void mark_aim_cache_dirty() {}
-        virtual bool cant_see( const tripoint_bub_ms &/*p*/ ) const { return false; }
-        virtual void record_seen_snippet( const snippet_id &/*snippet*/ ) {}
-        virtual bool is_map_memory_valid() const { return false; }
-        virtual bool has_memory_at( const tripoint_abs_ms &/*p*/ ) const { return false; }
-        virtual bool is_tile_memorized( const tripoint_abs_ms &/*p*/ ) const { return false; }
-        virtual void register_follower( const character_id &/*id*/ ) {}
-        virtual monster_visible_info *get_mon_visible_ptr() { return nullptr; }
-        virtual const monster_visible_info *get_mon_visible_ptr() const { return nullptr; }
-        virtual ccb::domains::character::zone_sort_viewport_t *zone_sort_viewport_ptr() { return nullptr; }
-        virtual const ccb::domains::character::zone_sort_viewport_t *zone_sort_viewport_ptr() const { return nullptr; }
+        virtual void advance_daily_calories();
+        virtual int get_daily_ingested_kcal( bool yesterday ) const;
+        virtual int get_daily_spent_kcal( bool yesterday ) const;
+        virtual int get_daily_calories( unsigned days_ago, const std::string &type ) const;
+        virtual bool has_calorie_diary() const;
+        virtual void invalidate_mood_face_cache() const;
+        virtual void mark_aim_cache_dirty();
+        virtual bool cant_see( const tripoint_bub_ms &p ) const;
+        virtual void record_seen_snippet( const snippet_id &snippet );
+        virtual bool is_map_memory_valid() const;
+        virtual bool has_memory_at( const tripoint_abs_ms &p ) const;
+        virtual bool is_tile_memorized( const tripoint_abs_ms &p ) const;
+        virtual void register_follower( const character_id &id );
+        virtual monster_visible_info *get_mon_visible_ptr();
+        virtual const monster_visible_info *get_mon_visible_ptr() const;
+        virtual ccb::domains::character::zone_sort_viewport_t *zone_sort_viewport_ptr();
+        virtual const ccb::domains::character::zone_sort_viewport_t *zone_sort_viewport_ptr() const;
         virtual const std::string &get_preferred_aiming_mode() const;
-        virtual void set_preferred_aiming_mode( const std::string &/*mode*/ ) {}
-        virtual void reset_for_chargen() {}
+        virtual void set_preferred_aiming_mode( const std::string &mode );
+        virtual void reset_for_chargen();
         virtual void update_health();
         void update_body();
         void update_body( const time_point &from, const time_point &to );
@@ -480,7 +483,7 @@ class Character : public Creature, public visitable
         void store( item &container, item &put, bool penalties = true, int base_cost = INVENTORY_HANDLING_PENALTY, pocket_type pk_type = pocket_type::CONTAINER, bool check_best_pkt = false );
         void store( item_pocket *pocket, item &put, bool penalties = true, int base_cost = INVENTORY_HANDLING_PENALTY );
         bool list_ammo( const item_location &base, std::vector<item::reload_option> &ammo_list, bool empty = true, bool per_well_targets = false ) const;
-        virtual item::reload_option select_ammo( const item_location &base, bool prompt = false, bool empty = true ) = 0;
+        virtual item::reload_option select_ammo( const item_location &base, bool prompt = false, bool empty = true );
         units::energy get_power_level() const;
         units::energy get_max_power_level() const;
         void set_power_level( const units::energy &npower );
@@ -661,7 +664,7 @@ class Character : public Creature, public visitable
         int get_stamina_max() const;
         void set_stamina( int new_stamina );
         void mod_stamina( int mod );
-        virtual void update_cardio_acc() = 0;
+        virtual void update_cardio_acc();
         int fire_gun( const tripoint_bub_ms &target, int shots = 1 );
         int fire_gun( map &here, const tripoint_bub_ms &target, const gun_mode &mode, const item_location &ammo = item_location(), int burst_rounds = 0 );
         int fire_gun( map &here, const tripoint_bub_ms &target, int shots, item &gun, item_location ammo = item_location() );
@@ -773,24 +776,21 @@ class Character : public Creature, public visitable
         void on_glow_trap_effect( const tripoint_bub_ms &p ) override;
         bool on_map_regen_trap( map &here, const tripoint_bub_ms &p ) override;
         void apply_life_drain_trap() override;
+        void swap_character( Character &other );
 
     protected:
-        Character();
-        Character( Character && ) noexcept( map_is_noexcept );
+        struct no_player_session_tag {};
+        explicit Character( no_player_session_tag );
         void on_move( const tripoint_abs_ms &old_pos ) override;
         void calc_bmi_encumb( std::map<bodypart_id, encumbrance_data> &vals ) const;
         void calc_bmi_encumb() const;
         void on_damage_of_type( const effect_source &source, int adjusted_damage, const damage_type_id &dt, const bodypart_id &bp ) override;
-        Character &operator=( Character && ) noexcept( list_is_noexcept );
-        void swap_character( Character &other );
-
         ccb::domains::character::CharacterIdentity identity_;
         ccb::domains::character::CharacterBody body_state_;
         ccb::domains::character::CharacterMetabolism metabolism_;
         ccb::domains::character::CharacterInventoryAndWorn inventory_;
         ccb::domains::character::CharacterProgression progression_;
         ccb::domains::character::CharacterMind mind_;
-
     private:
         struct bionic_fuels;
         bionic_fuels bionic_fuel_check( bionic &bio, bool start );

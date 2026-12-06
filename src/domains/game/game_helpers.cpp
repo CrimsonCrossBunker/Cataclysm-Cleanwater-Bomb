@@ -13,7 +13,6 @@
 #include "achievement.h"
 #include "action.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "cata_utility.h"
 #include "character_attire.h"
@@ -98,86 +97,9 @@ bool cancel_auto_move( Character &you, const std::string &text )
     }
     return false;
 }
-} // namespace ccb::internal::game_split
-unsigned int game::get_seed() const
-{
-    return sim_world().seed;
-}
-
-void game::set_npcs_dirty()
-{
-    sim_world().npcs_dirty = true;
-}
-
-void game::set_critter_died()
-{
-    sim_world().critter_died = true;
-}
-int game::assign_mission_id()
-{
-    int ret = sim_world().next_mission_id;
-    sim_world().next_mission_id++;
-    return ret;
-}
-character_id game::assign_npc_id()
-{
-    if( sim_world().next_npc_id.get_value() == std::numeric_limits<int>::max() ) {
-        throw std::overflow_error( "Character ID space exhausted" );
-    }
-    character_id ret = sim_world().next_npc_id;
-    ++sim_world().next_npc_id;
-    return ret;
-}
-
-void game::observe_npc_id( character_id id )
-{
-    if( !id.is_valid() || id.get_value() == std::numeric_limits<int>::max() ) {
-        throw std::invalid_argument( "Invalid persisted character ID" );
-    }
-    if( !( id < sim_world().next_npc_id ) ) {
-        sim_world().next_npc_id = character_id( id.get_value() + 1 );
-    }
-}
-
-int64_t game::assign_item_uid()
-{
-    return runtime().assign_item_uid();
-}
-
-int64_t game::assign_monster_uid()
-{
-    return runtime().assign_monster_uid();
-}
-
-void game::observe_monster_uid( const int64_t uid )
-{
-    runtime().observe_monster_uid( uid );
-}
-
-int64_t game::assign_vehicle_uid()
-{
-    return runtime().assign_vehicle_uid();
-}
-
-void game::observe_vehicle_uid( const int64_t uid )
-{
-    runtime().observe_vehicle_uid( uid );
-}
-
-int64_t game::assign_construction_uid()
-{
-    return runtime().assign_construction_uid();
-}
-
-void game::observe_construction_uid( int64_t uid )
-{
-    runtime().observe_construction_uid( uid );
-}
-namespace ccb::internal::game_split
-{
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
-hint_rating rate_action_insert( const avatar &you, const item_location &loc )
+hint_rating rate_action_insert( const Character &you, const item_location &loc )
 {
     if( ccb::domains::items::will_spill_if_unsealed( *(loc) )
         && loc.where() != item_location::type::map

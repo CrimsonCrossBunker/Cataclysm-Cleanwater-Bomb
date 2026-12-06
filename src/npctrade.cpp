@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cached_options.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
@@ -554,7 +553,7 @@ bool npc_trading::trade( npc &np, int cost, const std::string &deal )
 
     ccb::sim::WorldRuntime *const wr = np.world();
     cata_assert( wr != nullptr && wr->primary_avatar() != nullptr );
-    avatar &player = wr->u();
+    Character &player = wr->u();
     trade_run_result trade_result;
     ccb::sim::prompts::run_trade_ui( player, np, cost, deal, trade_result );
 

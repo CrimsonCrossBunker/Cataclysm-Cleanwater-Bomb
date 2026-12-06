@@ -18,11 +18,9 @@ class Creature;
 class JsonObject;
 class JsonValue;
 class achievements_tracker;
-class avatar;
 class cata_path;
 class event_bus;
 class field_entry;
-class game;
 class input_context;
 class inventory_selector_preset;
 class item;
@@ -130,7 +128,9 @@ class game_draw_callback_t
         explicit game_draw_callback_t( const std::function<void()> &cb );
         ~game_draw_callback_t();
         void operator()();
-        friend class game;
+        void set_added( bool v ) noexcept {
+            added = v;
+        }
     private:
         std::function<void()> cb;
         bool added = false;
@@ -212,13 +212,13 @@ class game_non_dead_range
 class game_monster_range : public game_non_dead_range<monster>
 {
     public:
-        explicit game_monster_range( game &game_ref );
+        explicit game_monster_range( ccb::sim::WorldRuntime &wr );
 };
 
 class game_npc_range : public game_non_dead_range<npc>
 {
     public:
-        explicit game_npc_range( game &game_ref );
+        explicit game_npc_range( ccb::sim::WorldRuntime &wr );
 };
 
 class game_creature_range : public game_non_dead_range<Creature>
@@ -227,7 +227,7 @@ class game_creature_range : public game_non_dead_range<Creature>
         shared_ptr_fast<Character> u;
 
     public:
-        explicit game_creature_range( game &game_ref );
+        explicit game_creature_range( ccb::sim::WorldRuntime &wr );
 };
 
 #endif // CATA_SRC_DOMAINS_GAME_GAME_TYPES_H

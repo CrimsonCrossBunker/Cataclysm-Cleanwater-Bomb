@@ -11,7 +11,6 @@
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodypart.h"
@@ -32,6 +31,7 @@
 #include "current_map.h"
 #include "damage.h"
 #include "dialogue.h"
+#include "domains/character/player_session_state.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "faction.h"
@@ -39,7 +39,6 @@
 #include "field.h"
 #include "field_type.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -373,9 +372,10 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
     return still_at_origin();
 }
 
-bool displace_monster_at_dest( game &gm, map &here, Character &who, const tripoint_bub_ms &dest_loc )
+bool displace_monster_at_dest( ccb::sim::WorldRuntime &wr, map &here, Character &who,
+                               const tripoint_bub_ms &dest_loc )
 {
-    const auto mon_ptr = gm.runtime().creatures()->find( here.get_abs( dest_loc ) );
+    const auto mon_ptr = wr.creatures()->find( here.get_abs( dest_loc ) );
     if( !mon_ptr ) {
         return true;
     }
@@ -387,7 +387,7 @@ bool displace_monster_at_dest( game &gm, map &here, Character &who, const tripoi
         if( who.is_mounted() ) {
             std::vector<tripoint_bub_ms> maybe_valid;
             for( const tripoint_bub_ms &jk : here.points_in_radius( critter.pos_bub(), 1 ) ) {
-                if( gm.is_empty( jk ) ) {
+                if( ccb::domains::game::is_empty( wr, jk ) ) {
                     maybe_valid.push_back( jk );
                 }
             }
@@ -457,11 +457,11 @@ void run_auto_forage( map &here, Character &who )
     }
 }
 
-void list_items_at_character( const game &gm, map &here, Character &who )
+void list_items_at_character( const ccb::sim::WorldRuntime &wr, map &here, Character &who )
 {
-    if( !options_manager::get_option<bool>( gm.runtime().options(),
+    if( !options_manager::get_option<bool>( wr.options(),
                                             "NO_AUTO_PICKUP_ZONES_LIST_ITEMS" ) &&
-        gm.check_zone( zone_type_NO_AUTO_PICKUP, who.pos_bub() ) ) {
+        ccb::domains::game::check_zone( wr, zone_type_NO_AUTO_PICKUP, who.pos_bub() ) ) {
         return;
     }
     const map_stack &ms = here.i_at( who.pos_bub() );
@@ -513,7 +513,7 @@ void list_items_at_character( const game &gm, map &here, Character &who )
             and_the_rest += counts[i];
         }
     }
-    if( options_manager::get_option<bool>( gm.runtime().options(), "LOG_ITEMS_ON_THE_GROUND" ) ) {
+    if( options_manager::get_option<bool>( wr.options(), "LOG_ITEMS_ON_THE_GROUND" ) ) {
         if( names.size() == 1 ) {
             who.add_msg_if_player( _( "You see here %s." ), names[0] );
         } else if( names.size() == 2 ) {
@@ -530,7 +530,7 @@ void list_items_at_character( const game &gm, map &here, Character &who )
     }
 }
 
-bool apply_post_place_effects( const game &gm, map &here, Character &who,
+bool apply_post_place_effects( const ccb::sim::WorldRuntime &wr, map &here, Character &who,
                                const character_action_guard &lifetime, bool quick,
                                bool was_in_control_same_pos )
 {
@@ -557,9 +557,9 @@ bool apply_post_place_effects( const game &gm, map &here, Character &who,
     if( !lifetime ) {
         return false;
     }
-    if( &who == &( here.world() != nullptr ? here.world()->u() : gm.runtime().u() ) && !quick &&
+    if( &who == &( here.world() != nullptr ? here.world()->u() : wr.u() ) && !quick &&
         !here.has_flag( ter_furn_flag::TFLAG_SEALED, who.pos_bub() ) ) {
-        list_items_at_character( gm, here, who );
+        list_items_at_character( wr, here, who );
     }
     if( !was_in_control_same_pos &&
         ( here.veh_at( who.pos_bub() ).part_with_feature( "CONTROL_ANIMAL", true ) ||
@@ -579,19 +579,24 @@ bool apply_post_place_effects( const game &gm, map &here, Character &who,
 
 } // namespace
 
-point_rel_sm game::place_player( const tripoint_bub_ms &dest_loc, bool quick )
+namespace ccb::domains::game
 {
-    return place_character( sim_world().u, dest_loc, quick );
+
+point_rel_sm place_player( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc, bool quick )
+{
+    return place_character( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc, quick );
 }
 
-point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_loc, bool quick )
+point_rel_sm place_character( ccb::sim::WorldRuntime &wr, Character &who,
+                              const tripoint_bub_ms &dest_loc, bool quick )
 {
-    map &here = runtime().current_map();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
     const character_action_guard lifetime( who );
     if( !here.inbounds( dest_loc ) || !lifetime ) {
         return point_rel_sm::zero;
     }
-    if( const Character *occupant = runtime().creatures()->creature_at<Character>( dest_loc ) ) {
+    if( const Character *occupant = wr.creatures()->creature_at<Character>( dest_loc ) ) {
         if( occupant != &who ) {
             return point_rel_sm::zero;
         }
@@ -601,7 +606,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( !apply_destination_markings_and_hazards( here, who, dest_loc, vp1, lifetime, original_position ) ) {
         return point_rel_sm::zero;
     }
-    if( !displace_monster_at_dest( *this, here, who, dest_loc ) ||
+    if( !displace_monster_at_dest( wr, here, who, dest_loc ) ||
         !lifetime || who.pos_abs() != original_position ) {
         return point_rel_sm::zero;
     }
@@ -617,12 +622,12 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         }
     }
     bool z_level_changed = false;
-    if( &who == &sim_world().u && dest_loc.z() != here.get_abs_sub().z() ) {
-        z_level_changed = vertical_shift( dest_loc.z() );
+    if( &who == &sw.u && dest_loc.z() != here.get_abs_sub().z() ) {
+        z_level_changed = vertical_shift( wr, dest_loc.z() );
     }
     if( who.is_hauling() && ( !here.can_put_items( dest_loc ) ||
                               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, dest_loc ) || vp1 ) ) {
-        if( &who == &sim_world().u &&
+        if( &who == &sw.u &&
             ccb::internal::game_split::cancel_auto_move( who, _( "You're about to stop hauling!" ) ) ) {
             return point_rel_sm::zero;
         }
@@ -641,14 +646,14 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    const point_rel_sm submap_shift = &who == &sim_world().u ?
-                                      update_map( who, z_level_changed ) : point_rel_sm::zero;
+    const point_rel_sm submap_shift = &who == &sw.u ?
+                                      update_map( wr, who, z_level_changed ) : point_rel_sm::zero;
     if( !lifetime ) {
         return point_rel_sm::zero;
     }
-    if( &who == &sim_world().u && !quick &&
-        options_manager::get_option<bool>( runtime().options(), "AUTO_FEATURES" ) &&
-        sim_world().mostseen == 0 && !who.is_mounted() ) {
+    if( &who == &sw.u && !quick &&
+        options_manager::get_option<bool>( wr.options(), "AUTO_FEATURES" ) &&
+        sw.mostseen == 0 && !who.is_mounted() ) {
         run_auto_forage( here, who );
         autopulp_or_butcher( who );
     }
@@ -656,45 +661,47 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     const monster_visible_info *mvi = who.get_mon_visible_ptr();
-    if( &who == &sim_world().u && !quick && !who.is_mounted() &&
-        options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP" ) &&
+    if( &who == &sw.u && !quick && !who.is_mounted() &&
+        options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP" ) &&
         !who.is_hauling() &&
-        ( !options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP_SAFEMODE" ) ||
+        ( !options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP_SAFEMODE" ) ||
           !mvi || !mvi->has_dangerous_creature_in_proximity ) &&
         ( here.has_items( who.pos_bub() ) ||
-          options_manager::get_option<bool>( runtime().options(), "AUTO_PICKUP_ADJACENT" ) ) ) {
-        Pickup::autopickup( runtime(), who.pos_bub() );
+          options_manager::get_option<bool>( wr.options(), "AUTO_PICKUP_ADJACENT" ) ) ) {
+        Pickup::autopickup( wr, who.pos_bub() );
     }
-    if( !lifetime || !apply_post_place_effects( *this, here, who, lifetime, quick, was_in_control_same_pos ) ) {
+    if( !lifetime || !apply_post_place_effects( wr, here, who, lifetime, quick, was_in_control_same_pos ) ) {
         return point_rel_sm::zero;
     }
     return submap_shift;
 }
 
-void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_player )
+void place_player_overmap( ccb::sim::WorldRuntime &wr, const tripoint_abs_omt &om_dest,
+                           bool move_player )
 {
-    map &here = runtime().current_map();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    map &here = wr.current_map();
 
     // if player is teleporting around, they don't bring their horse with them
-    if( sim_world().u.is_mounted() ) {
-        sim_world().u.remove_effect( effect_riding );
-        sim_world().u.body_state().mounted_creature->remove_effect( effect_ridden );
-        sim_world().u.body_state().mounted_creature = nullptr;
+    if( sw.u.is_mounted() ) {
+        sw.u.remove_effect( effect_riding );
+        sw.u.body_state().mounted_creature->remove_effect( effect_ridden );
+        sw.u.body_state().mounted_creature = nullptr;
     }
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
-    const bool hosting = hooks != nullptr && hooks->is_hosting( runtime() ) &&
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool hosting = hooks != nullptr && hooks->is_hosting( wr ) &&
                          here.is_reality_bubble();
     if( hosting ) {
-        hooks->refresh_resident_regions( runtime(), true );
+        hooks->refresh_resident_regions( wr, true );
     }
-    if( !hosting || !hooks->has_regions( runtime() ) ) {
-        unload_npcs();
-        for( monster &critter : all_monsters() ) {
-            despawn_monster( critter );
+    if( !hosting || !hooks->has_regions( wr ) ) {
+        unload_npcs( wr );
+        for( monster &critter : all_monsters( wr ) ) {
+            despawn_monster( wr, critter );
         }
     }
-    if( sim_world().u.body_state().in_vehicle ) {
-        ccb::domains::maps::unboard_vehicle( here,  sim_world().u.pos_bub() );
+    if( sw.u.body_state().in_vehicle ) {
+        ccb::domains::maps::unboard_vehicle( here,  sw.u.pos_bub() );
     }
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
         ccb::domains::maps::clear_vehicle_list( here,  z );
@@ -706,21 +713,23 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     // player will be centered in the middle of the map.
     const tripoint_abs_sm map_sm_pos =
         project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
-    const tripoint_bub_ms player_pos( sim_world().u.pos_bub().xy(), map_sm_pos.z() );
-    load_map( map_sm_pos );
+    const tripoint_bub_ms player_pos( sw.u.pos_bub().xy(), map_sm_pos.z() );
+    load_map( wr, map_sm_pos );
     if( hosting ) {
-        unload_creatures_outside_resident_maps();
+        unload_creatures_outside_resident_maps( wr );
     }
-    load_npcs();
+    load_npcs( wr );
     if( hosting ) {
-        hooks->spawn_monsters_with_regions( runtime(), here );
+        hooks->spawn_monsters_with_regions( wr, here );
     } else {
         here.spawn_monsters( true ); // Static monsters
     }
-    update_overmap_seen();
+    update_overmap_seen( wr );
     // update weather now as it could be different on the new location
-    sim_world().weather.set_nextweather( calendar::now( runtime() ) );
+    sw.weather.set_nextweather( calendar::now( wr ) );
     if( move_player ) {
-        place_player( player_pos );
+        place_player( wr, player_pos );
     }
 }
+
+} // namespace ccb::domains::game

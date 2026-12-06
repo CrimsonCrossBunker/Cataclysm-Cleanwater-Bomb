@@ -36,7 +36,6 @@
     #include <unistd.h>
 #endif
 
-#include "avatar.h"
 #include "calendar.h"
 #include "catacharset.h"
 #include "character_id.h"
@@ -244,7 +243,7 @@ void write_status_fields( JsonOut &js )
         js.member( "unread_errors", static_cast<int>( state().errors.size() ) );
     }
     if( ready ) {
-        const avatar &you = rt->u();
+        const Character &you = rt->u();
         js.member( "player" );
         js.start_object();
         js.member( "name", you.identity().name );
@@ -500,7 +499,7 @@ std::string handle_screen_text()
     return os.str();
 }
 
-void write_snapshot_player( JsonOut &js, const avatar &you )
+void write_snapshot_player( JsonOut &js, const Character &you )
 {
     js.member( "player" );
     js.start_object();
@@ -547,7 +546,7 @@ void write_snapshot_player( JsonOut &js, const avatar &you )
     js.member( "inventory" );
     js.start_array();
     int inv_count = 0;
-    for( const item_location &loc : const_cast<avatar &>( you ).all_items_loc() ) {
+    for( const item_location &loc : const_cast<Character &>( you ).all_items_loc() ) {
         if( !loc ) {
             continue;
         }
@@ -564,7 +563,7 @@ void write_snapshot_player( JsonOut &js, const avatar &you )
     js.end_object();
 }
 
-void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int radius,
+void write_snapshot_creatures( JsonOut &js, const Character &you, map &here, int radius,
                                bool want_monsters, bool want_npcs )
 {
     if( want_monsters ) {
@@ -661,7 +660,7 @@ std::string handle_snapshot( const JsonObject &params )
         }
     }
 
-    const avatar &you = rt->u();
+    const Character &you = rt->u();
     map &here = rt->current_map();
 
     std::ostringstream os;
@@ -736,7 +735,7 @@ std::string handle_reload_lua()
     return os.str();
 }
 
-void handle_debug_give_item( const JsonObject &params, avatar &you, map &here, JsonOut &js )
+void handle_debug_give_item( const JsonObject &params, Character &you, map &here, JsonOut &js )
 {
     const std::string item_id_str = params.get_string( "item_id", "" );
     const itype_id iid( item_id_str );
@@ -774,7 +773,7 @@ void handle_debug_give_item( const JsonObject &params, avatar &you, map &here, J
 }
 
 void handle_debug_spawn_npc( const JsonObject &params, ccb::sim::WorldRuntime &rt,
-                             avatar &you, map &here, JsonOut &js )
+                             Character &you, map &here, JsonOut &js )
 {
     const std::string npc_id_str = params.get_string( "npc_id", "bandit" );
     const npc_template_id tid( npc_id_str );
@@ -853,7 +852,7 @@ std::string handle_debug_action( const JsonObject &params )
     if( action.empty() ) {
         throw std::runtime_error( "debug_action requires non-empty 'action'" );
     }
-    avatar &you = rt->u();
+    Character &you = rt->u();
     map &here = rt->current_map();
 
     std::ostringstream os;

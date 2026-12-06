@@ -23,7 +23,6 @@
 #include "activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -318,7 +317,7 @@ Character *resolve_crafter( ccb::sim::WorldRuntime *rt, const character_id &cid 
     if( !cid.is_valid() || rt == nullptr ) {
         return nullptr;
     }
-    avatar &u = rt->u();
+    Character &u = rt->u();
     if( u.getID() == cid ) {
         return &u;
     }

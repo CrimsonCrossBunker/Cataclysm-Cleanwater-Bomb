@@ -3,7 +3,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "coordinates.h"
@@ -15,7 +14,6 @@
 #include "tileray.h"
 #include "units.h"
 #include "vehicle.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

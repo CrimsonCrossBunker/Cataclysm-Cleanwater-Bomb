@@ -31,6 +31,7 @@
 #include "legacy_frontends/menus/trade_ui.h"
 #include "legacy_frontends/menus/veh_appliance_ui.h"
 #include "legacy_frontends/menus/veh_interact.h"
+#include "legacy_frontends/zone_manager_ui.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmap_ui.h"

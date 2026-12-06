@@ -1,4 +1,6 @@
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
+#include "domains/character/player_session_state.h"
 #include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
@@ -10,7 +12,6 @@
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodygraph.h"
@@ -39,7 +40,6 @@
 #include "fault.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
-#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -144,7 +144,7 @@ enum npc_menu_choices : int {
 };
 
 std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
-    const avatar &u, const npc &who, const bool obeys )
+    const Character &u, const npc &who, const bool obeys )
 {
     struct npc_menu_entry {
         int retval;
@@ -201,15 +201,15 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
     return options;
 }
 
-void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const bool obeys )
+void handle_npc_menu_displacement( ccb::sim::WorldRuntime &wr, npc &who, const int choice,
+                                   const bool obeys )
 {
-    avatar &u = gm.sim_world().u;
-    ccb::sim::WorldRuntime &rt = gm.runtime();
-    const ccb::sim::session::IMpSessionHooks *const hooks = rt.mp_hooks();
-    const bool mp_partner = hooks != nullptr && hooks->is_client_mode( rt ) &&
-                            hooks->is_partner_npc( rt, who.getID().get_value() );
+    Character &u = ccb::internal::game_split::sim_world_ref( wr ).u;
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool mp_partner = hooks != nullptr && hooks->is_client_mode( wr ) &&
+                            hooks->is_partner_npc( wr, who.getID().get_value() );
     if( choice == npc_choice_swap_pos ) {
-        if( !gm.prompt_dangerous_tile( who.pos_bub() ) ) {
+        if( !ccb::domains::game::prompt_dangerous_tile( wr, who.pos_bub() ) ) {
             return;
         }
         if( u.get_grab_type() != object_type::NONE ) {
@@ -217,15 +217,15 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
         } else {
             if( mp_partner ) {
                 ccb::sim::messages::push( u.world(),  _( "You swap places with %s." ), who.get_name() );
-                hooks->client_send_partner_action( rt, "swap_with_partner", who.getID().get_value() );
+                hooks->client_send_partner_action( wr, "swap_with_partner", who.getID().get_value() );
                 u.mod_moves( -200 );
             } else {
                 ccb::sim::messages::push( u.world(),  _( "You swap places with %s." ), who.get_name() );
-                gm.swap_critters( u, who );
+                ccb::domains::game::swap_critters( wr, u, who );
                 u.mod_moves( -200 );
-                if( hooks != nullptr && hooks->is_hosting( rt ) &&
-                    hooks->is_partner_npc( rt, who.getID().get_value() ) ) {
-                    hooks->mark_partner_swap_pending( rt, who.getID().get_value() );
+                if( hooks != nullptr && hooks->is_hosting( wr ) &&
+                    hooks->is_partner_npc( wr, who.getID().get_value() ) ) {
+                    hooks->mark_partner_swap_pending( wr, who.getID().get_value() );
                 }
             }
         }
@@ -244,7 +244,7 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
     }
     if( mp_partner ) {
         ccb::sim::messages::push( u.world(),  _( "You push %s." ), who.get_name() );
-        hooks->client_send_partner_action( rt, "push_partner", who.getID().get_value() );
+        hooks->client_send_partner_action( wr, "push_partner", who.getID().get_value() );
         u.mod_moves( -20 );
     } else {
         const tripoint_bub_ms oldpos = who.pos_bub();
@@ -252,9 +252,9 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
         u.mod_moves( -20 );
         if( oldpos != who.pos_bub() ) {
             ccb::sim::messages::push( u.world(),  _( "%s moves out of the way." ), who.get_name() );
-            if( hooks != nullptr && hooks->is_hosting( rt ) &&
-                hooks->is_partner_npc( rt, who.getID().get_value() ) ) {
-                hooks->mark_partner_push_pending( rt, who.getID().get_value() );
+            if( hooks != nullptr && hooks->is_hosting( wr ) &&
+                hooks->is_partner_npc( wr, who.getID().get_value() ) ) {
+                hooks->mark_partner_push_pending( wr, who.getID().get_value() );
             }
         } else {
             ccb::sim::messages::push( u.world(),  m_warning, _( "%s has nowhere to go!" ), who.get_name() );
@@ -262,7 +262,7 @@ void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const b
     }
 }
 
-bool handle_npc_menu_use_item( avatar &u, npc &who )
+bool handle_npc_menu_use_item( Character &u, npc &who )
 {
     static const std::string heal_string( "heal" );
     const auto will_accept = [&who]( const item & it ) {
@@ -301,7 +301,7 @@ bool handle_npc_menu_use_item( avatar &u, npc &who )
     return true;
 }
 
-void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
+void handle_npc_menu_examine_and_combat( Character &u, npc &who, const int choice )
 {
     if( choice == npc_choice_examine_wounds ) {
         float prof_bonus = u.get_skill_level( skill_firstaid );
@@ -359,62 +359,68 @@ void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
 
 } // namespace
 
-bool game::npc_menu( npc &who )
+namespace ccb::domains::game
 {
-    if( !ccb::sim::scripting::domain_script_port( &runtime() ).begin_native_npc_interaction(
-            sim_world().u, who ) ) {
+
+bool npc_menu( ccb::sim::WorldRuntime &wr, npc &who )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( !ccb::sim::scripting::domain_script_port( &wr ).begin_native_npc_interaction(
+            sw.u, who ) ) {
         return false;
     }
 
-    const bool obeys = debug_mode || ( who.is_friendly( sim_world().u ) && !who.in_sleep_state() );
+    const bool obeys = debug_mode || ( who.is_friendly( sw.u ) && !who.in_sleep_state() );
     std::vector<ccb::sim::prompts::PromptMenuOption> options =
-        build_npc_menu_options( sim_world().u, who, obeys );
+        build_npc_menu_options( sw.u, who, obeys );
     ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = string_format( _( "What to do with %s?" ), who.disp_name() );
     cfg.allow_cancel = true;
     const int choice = ccb::sim::prompts::choose_gameplay_menu(
                            "game::npc_menu", cfg, options );
-    const ccb::sim::session::IMpSessionHooks *const hooks = runtime().mp_hooks();
-    const bool mp_partner = hooks != nullptr && hooks->is_client_mode( runtime() ) &&
-                            hooks->is_partner_npc( runtime(), who.getID().get_value() );
+    const ccb::sim::session::IMpSessionHooks *const hooks = wr.mp_hooks();
+    const bool mp_partner = hooks != nullptr && hooks->is_client_mode( wr ) &&
+                            hooks->is_partner_npc( wr, who.getID().get_value() );
     if( choice == npc_choice_talk ) {
-        sim_world().u.talk_to( talker::create( who ) );
+        ccb::domains::character::talk_to( sw.u, talker::create( who ) );
     } else if( choice == npc_choice_swap_pos || choice == npc_choice_push ) {
-        handle_npc_menu_displacement( *this, who, choice, obeys );
+        handle_npc_menu_displacement( wr, who, choice, obeys );
     } else if( choice == npc_choice_tap_shoulder ) {
         if( mp_partner ) {
             ccb::sim::messages::push( who.world(),  _( "You tap %s on the shoulder." ), who.get_name() );
-            hooks->client_send_partner_action( runtime(), "tap_partner", who.getID().get_value() );
-            sim_world().u.mod_moves( -10 );
-        } else if( hooks != nullptr && hooks->is_hosting( runtime() ) &&
-                   hooks->is_partner_npc( runtime(), who.getID().get_value() ) ) {
+            hooks->client_send_partner_action( wr, "tap_partner", who.getID().get_value() );
+            sw.u.mod_moves( -10 );
+        } else if( hooks != nullptr && hooks->is_hosting( wr ) &&
+                   hooks->is_partner_npc( wr, who.getID().get_value() ) ) {
             const std::string name = who.get_name();
-            if( hooks->tap_waiting_partner( sim_world().u, who ) ) {
+            if( hooks->tap_waiting_partner( sw.u, who ) ) {
                 ccb::sim::messages::push( who.world(),  _( "You tap %s on the shoulder." ), name );
-                sim_world().u.mod_moves( -10 );
+                sw.u.mod_moves( -10 );
             }
         }
     } else if( choice == npc_choice_help_with_task ) {
-        if( hooks != nullptr && hooks->start_helping_partner( runtime(), who.getID().get_value() ) ) {
+        if( hooks != nullptr && hooks->start_helping_partner( wr, who.getID().get_value() ) ) {
             ccb::sim::messages::push( who.world(),  m_info, _( "You join %s to help with their task." ),
                                       who.identity().name );
         }
     } else if( choice == npc_choice_pass_item ) {
         if( hooks != nullptr ) {
-            hooks->mp_handle_pass_item( runtime(), who.getID().get_value() );
+            hooks->mp_handle_pass_item( wr, who.getID().get_value() );
         }
     } else if( choice == npc_choice_high_five ) {
         if( hooks != nullptr ) {
-            hooks->mp_high_five( runtime(), who.getID().get_value() );
+            hooks->mp_high_five( wr, who.getID().get_value() );
         }
     } else if( choice == npc_choice_use_item ) {
-        return handle_npc_menu_use_item( sim_world().u, who );
+        return handle_npc_menu_use_item( sw.u, who );
     } else {
-        handle_npc_menu_examine_and_combat( sim_world().u, who, choice );
+        handle_npc_menu_examine_and_combat( sw.u, who, choice );
     }
 
     return true;
 }
+
+} // namespace ccb::domains::game
 // These helpers map climbing aid IDs to/from integers for use as return values in menu list.
 //   The integers are offset by 4096 to avoid collision with other options (see iexamine::ledge)
 static int climb_affordance_menu_encode( const climbing_aid_id &aid_id )
@@ -503,14 +509,20 @@ ccb::internal::game_split::collect_climb_down_options( Character &you,
     return entries;
 }
 
-bool game::climb_down_menu_pick( const tripoint_bub_ms &examp, int retval )
+namespace ccb::domains::game
+{
+
+bool climb_down_menu_pick( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &examp, int retval )
 {
     climbing_aid_id aid_id = climbing_aid_default;
 
     if( climb_affordance_menu_decode( retval, aid_id ) ) {
-        climb_down_using( examp, aid_id );
+        climb_down_using( wr, ccb::internal::game_split::sim_world_ref( wr ).u, examp, aid_id,
+                          false, false );
         return true;
     } else {
         return false;
     }
 }
+
+} // namespace ccb::domains::game

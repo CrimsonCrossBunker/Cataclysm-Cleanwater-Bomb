@@ -62,4 +62,12 @@ struct game_tile_info_ui {
     static bool handle_player_turn_action( game &g_inst );
 };
 
+namespace ccb::internal::game_split
+{
+void mark_tileset_draw_cache_dirty();
+float calc_imgui_text_width( const char *text );
+float calc_imgui_menu_padding_width();
+float calc_imgui_viewport_width();
+} // namespace ccb::internal::game_split
+
 #endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_GAME_TILE_INFO_UI_H

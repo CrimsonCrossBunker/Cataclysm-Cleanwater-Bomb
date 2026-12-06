@@ -9,7 +9,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -21,7 +20,7 @@
 #include "effect.h"
 #include "faction.h"
 #include "domains/game/world_ops.h"
-#include "game.h"
+#include "savegame.h"
 #include "itype.h"
 #include "json.h"
 #include "map.h"
@@ -519,7 +518,7 @@ void Creature::load( const JsonObject &jsin )
         }
     }
 
-    game::legacy_migrate_npctalk_var_prefix( values );
+    ccb::domains::game::legacy_migrate_npctalk_var_prefix( values );
 
     jsin.read( "damage_over_time_map", damage_over_time_map );
 

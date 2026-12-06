@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/world/world_internal.h"
 #include "item_reload.h"
+#include "sim/world/world_sim_ops.h"
 #include "timed_event.h"
 #include "calendar.h"
 
@@ -502,8 +503,11 @@ sol::table schedule_world_location_copy(
             keys[index + 1] = key;
         }
     }
-    rt->u().translocators.copy_translocator(
-        source, destination );
+    if( rt->sim_ops() != nullptr ) {
+        rt->sim_ops()->copy_translocator(
+            { source.x(), source.y(), source.z() },
+            { destination.x(), destination.y(), destination.z() } );
+    }
     if( map *bubble = resolve_bubble_map( rt ) ) {
         bubble->invalidate_map_cache( destination.z() );
     }

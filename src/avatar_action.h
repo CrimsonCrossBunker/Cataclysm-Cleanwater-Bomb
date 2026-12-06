@@ -9,7 +9,6 @@
 #include "walking.h"
 
 class Character;
-class avatar;
 class item;
 class item_location;
 class map;
@@ -21,41 +20,41 @@ namespace avatar_action
 {
 
 /** Eat food or fuel  'E' (or 'a') */
-void eat( avatar &you, item_location &loc );
+void eat( Character &you, item_location &loc );
 
 // special rules for eating: grazing etc
 // returns false if no rules are needed
 bool eat_here( Character &you );
-void eat_or_use( avatar &you, item_location loc );
+void eat_or_use( Character &you, item_location loc );
 
 // Standard movement; handles attacks, traps, &c. Returns false if auto move
 // should be canceled
-bool move( avatar &you, map &m, const tripoint_rel_ms &d );
+bool move( Character &you, map &m, const tripoint_rel_ms &d );
 // Shared native simulation. Explicit choices never open the host player's UI.
 bool move( Character &you, map &m, const tripoint_rel_ms &d,
            const walk_move_choices *choices );
 /** Handles swimming by the player. Called by avatar_action::move(). */
-void swim( map &m, avatar &you, const tripoint_bub_ms &p );
+void swim( map &m, Character &you, const tripoint_bub_ms &p );
 void swim( map &m, Character &you, const tripoint_bub_ms &p,
            const walk_move_choices *choices );
 
 bool confirm_non_hostile_melee_attack( Character &you, const monster &critter );
-void autoattack( avatar &you, map &m );
+void autoattack( Character &you, map &m );
 /** Whether the currently wielded weapon offers a usable mounted charge. */
-bool mounted_charge_available( const avatar &you );
-void mounted_charge( avatar &you );
+bool mounted_charge_available( const Character &you );
+void mounted_charge( Character &you );
 
-void mend( avatar &you, item_location loc );
+void mend( Character &you, item_location loc );
 
 /**
  * Checks if the weapon is valid and if the player meets certain conditions for firing it.
  * Used for validating ACT_AIM and turret weapon
  * @return True if all conditions are true, otherwise false.
  */
-bool can_fire_weapon( avatar &you, const map &m, const item &weapon );
+bool can_fire_weapon( Character &you, const map &m, const item &weapon );
 
 /** Checks if the wielded weapon is a gun and can be fired then starts interactive aiming */
-void fire_wielded_weapon( avatar &you, bool sweeping = false );
+void fire_wielded_weapon( Character &you, bool sweeping = false );
 
 /** Stores fake gun specified by the mutation and starts interactive aiming */
 void fire_ranged_mutation( Character &you, const item &fake_gun );
@@ -69,14 +68,14 @@ void fire_ranged_bionic( Character &you, const item &fake_gun, unsigned int uid 
  * Assumes that the turret is on player position.
  * @return true if attempt to fire was successful (aim then cancel is also considered success)
  */
-bool fire_turret_manual( avatar &you, map &m, turret_data &turret, bool sweeping = false );
+bool fire_turret_manual( Character &you, map &m, turret_data &turret, bool sweeping = false );
 
 // Throw an item  't'
-void plthrow( avatar &you, item_location loc,
+void plthrow( Character &you, item_location loc,
               const std::optional<tripoint_bub_ms> &blind_throw_from_pos = std::nullopt );
 
 // Throw the wielded item
-void plthrow_wielded( avatar &you,
+void plthrow_wielded( Character &you,
                       const std::optional<tripoint_bub_ms> &blind_throw_from_pos = std::nullopt );
 
 // Use item; also tries E,R,W  'a'

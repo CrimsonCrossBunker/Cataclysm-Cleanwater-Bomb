@@ -47,6 +47,7 @@
 #include "worldfactory.h"
 #include "zzip_stack.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/map/map_world_ops.h"
 
@@ -463,7 +464,7 @@ TEST_CASE( "map_memory_refreshes_visibility_after_avatar_moves", "[map_memory][v
     // place_player() may shift the reality bubble, so convert the destination
     // only after the map has settled at the starting position.
     const tripoint_abs_ms destination_abs = here.get_abs( destination );
-    you.clear_map_memory();
+    ccb::domains::character::clear_map_memory( you );
     ccb::domains::character::recalc_sight_limits( you );
     REQUIRE( here.ter_set( destination, ter_t_floor ) );
 
@@ -480,7 +481,7 @@ TEST_CASE( "map_memory_refreshes_visibility_after_avatar_moves", "[map_memory][v
     you.setpos( here, destination, false );
     ccb::domains::maps::update_map_memory( here,  you );
 
-    CHECK( you.get_memorized_tile( destination_abs ).get_ter_id() == ter_t_floor.str() );
+    CHECK( ccb::domains::character::get_memorized_tile( you, destination_abs ).get_ter_id() == ter_t_floor.str() );
 }
 
 TEST_CASE( "map_memory_refreshes_visibility_after_transparency_changes", "[map_memory][vision]" )
@@ -499,7 +500,7 @@ TEST_CASE( "map_memory_refreshes_visibility_after_transparency_changes", "[map_m
     const tripoint_bub_ms blocker = start + tripoint::east;
     const tripoint_bub_ms target = start + tripoint::east * 10;
     const tripoint_abs_ms target_abs = here.get_abs( target );
-    you.clear_map_memory();
+    ccb::domains::character::clear_map_memory( you );
     g->reset_light_level();
     ccb::domains::character::recalc_sight_limits( you );
     REQUIRE( here.ter_set( blocker, ter_t_wall ) );
@@ -526,7 +527,7 @@ TEST_CASE( "map_memory_refreshes_visibility_after_transparency_changes", "[map_m
     ccb::domains::maps::update_map_memory( here,  you );
 
     CHECK( target_is_clear() );
-    CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == ter_t_floor.str() );
+    CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_id() == ter_t_floor.str() );
 }
 
 TEST_CASE( "map_memory_refreshes_visibility_dependencies", "[map_memory][vision]" )
@@ -557,7 +558,7 @@ TEST_CASE( "map_memory_refreshes_visibility_dependencies", "[map_memory][vision]
     SECTION( "loss and recovery of sight without movement" ) {
         ccb::domains::maps::update_map_memory( here,  you );
         REQUIRE( target_is_clear() );
-        you.clear_map_memory();
+        ccb::domains::character::clear_map_memory( you );
         you.add_effect( effect_blind, 1_turns );
         ccb::domains::character::recalc_sight_limits( you );
         ccb::domains::maps::update_map_memory( here,  you );
@@ -567,21 +568,21 @@ TEST_CASE( "map_memory_refreshes_visibility_dependencies", "[map_memory][vision]
         ccb::domains::character::recalc_sight_limits( you );
         ccb::domains::maps::update_map_memory( here,  you );
         CHECK( target_is_clear() );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == ter_t_floor.str() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_id() == ter_t_floor.str() );
     }
     SECTION( "light source changes without movement" ) {
         set_time( calendar::turn_zero );
         ccb::domains::maps::update_map_memory( here,  you );
         REQUIRE_FALSE( target_is_clear() );
-        you.clear_map_memory();
+        ccb::domains::character::clear_map_memory( you );
         here.ter_set( target, ter_t_utility_light );
         ccb::domains::maps::update_map_memory( here,  you );
         CHECK( target_is_clear() );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == "t_utility_light" );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_id() == "t_utility_light" );
         here.ter_set( target, ter_t_floor );
         ccb::domains::maps::update_map_memory( here,  you );
         CHECK_FALSE( target_is_clear() );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == "t_utility_light" );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_id() == "t_utility_light" );
     }
     SECTION( "natural light classification changes without an explicit map invalidation" ) {
         ccb::domains::maps::update_map_memory( here,  you );
@@ -599,12 +600,12 @@ TEST_CASE( "map_memory_refreshes_visibility_dependencies", "[map_memory][vision]
         }
         ccb::domains::maps::update_map_memory( here,  you );
         REQUIRE_FALSE( target_is_clear() );
-        you.clear_map_memory();
+        ccb::domains::character::clear_map_memory( you );
         const field_type_id clairvoyant( "fd_clairvoyant" );
         REQUIRE( here.add_field( target, clairvoyant, 1 ) );
         ccb::domains::maps::update_map_memory( here,  you );
         CHECK( target_is_clear() );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == ter_t_floor.str() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_id() == ter_t_floor.str() );
         here.delete_field( target, clairvoyant );
         ccb::domains::maps::update_map_memory( here,  you );
         CHECK_FALSE( target_is_clear() );
@@ -628,7 +629,7 @@ TEST_CASE( "map_memory_preserves_clean_terrain_and_refreshes_connections", "[map
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
     const tripoint_bub_ms target( 64, 60, 0 );
     const tripoint_abs_ms target_abs = here.get_abs( target );
-    you.clear_map_memory();
+    ccb::domains::character::clear_map_memory( you );
 
     SECTION( "clean non-connecting memory is retained and real changes are recorded" ) {
         REQUIRE( ter_t_grass->connect_to_groups.none() );
@@ -637,25 +638,25 @@ TEST_CASE( "map_memory_preserves_clean_terrain_and_refreshes_connections", "[map
         REQUIRE( here.ter_set( target, ter_t_grass ) );
         REQUIRE( ccb::domains::maps::memory_cache_ter_is_dirty( here,  target ) );
         ccb::domains::maps::update_map_memory( here,  you );
-        const memorized_tile before = you.get_memorized_tile( target_abs );
+        const memorized_tile before = ccb::domains::character::get_memorized_tile( you, target_abs );
         REQUIRE( before.get_ter_id() == ter_t_grass.str() );
         REQUIRE_FALSE( ccb::domains::maps::memory_cache_ter_is_dirty( here,  target ) );
         ccb::domains::maps::update_map_memory( here,  you );
-        const memorized_tile &after = you.get_memorized_tile( target_abs );
+        const memorized_tile &after = ccb::domains::character::get_memorized_tile( you, target_abs );
         CHECK( after.get_ter_id() == before.get_ter_id() );
         CHECK( after.get_ter_subtile() == before.get_ter_subtile() );
         CHECK( after.get_ter_rotation() == before.get_ter_rotation() );
         CHECK( after.symbol == before.symbol );
         here.ter_set( target, ter_t_floor );
         ccb::domains::maps::update_map_memory( here,  you );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_id() == ter_t_floor.str() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_id() == ter_t_floor.str() );
     }
 
     SECTION( "clean connecting terrain follows neighbour changes without a frame" ) {
         REQUIRE( ter_t_wall->connect_to_groups.any() );
         here.ter_set( target, ter_t_wall );
         ccb::domains::maps::update_map_memory( here,  you );
-        const memorized_tile before = you.get_memorized_tile( target_abs );
+        const memorized_tile before = ccb::domains::character::get_memorized_tile( you, target_abs );
         REQUIRE( before.get_ter_id() == ter_t_wall.str() );
         REQUIRE_FALSE( ccb::domains::maps::memory_cache_ter_is_dirty( here,  target ) );
         const tripoint_bub_ms neighbour = target + tripoint::south;
@@ -666,14 +667,14 @@ TEST_CASE( "map_memory_preserves_clean_terrain_and_refreshes_connections", "[map
         int rotation = 0;
         ccb::domains::maps::get_connect_values( target, subtile, rotation,
                                  ter_t_wall->connect_to_groups, ter_t_wall->rotate_to_groups, {} );
-        const memorized_tile &connected = you.get_memorized_tile( target_abs );
+        const memorized_tile &connected = ccb::domains::character::get_memorized_tile( you, target_abs );
         CHECK( connected.get_ter_subtile() == subtile );
         CHECK( connected.get_ter_rotation() == rotation );
         CHECK( connected.get_ter_subtile() != before.get_ter_subtile() );
         here.ter_set( neighbour, ter_t_grass );
         ccb::domains::maps::update_map_memory( here,  you );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_subtile() == before.get_ter_subtile() );
-        CHECK( you.get_memorized_tile( target_abs ).get_ter_rotation() == before.get_ter_rotation() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_subtile() == before.get_ter_subtile() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, target_abs ).get_ter_rotation() == before.get_ter_rotation() );
     }
 }
 
@@ -692,7 +693,7 @@ BENCHMARK_TEST_CASE( "unchanged_map_memory_refresh", "[map_memory][vision][map_c
     } );
     set_time( calendar::turn_zero + 12_hours );
     you.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
-    you.clear_map_memory();
+    ccb::domains::character::clear_map_memory( you );
     ccb::domains::maps::update_map_memory( here,  you );
     BENCHMARK( "unchanged daytime map memory update" ) {
         ccb::domains::maps::update_map_memory( here,  you );
@@ -717,7 +718,7 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
     g->place_player( tripoint_bub_ms( 50, 50, 0 ) );
     const tripoint_bub_ms p = you.pos_bub( here );
     const tripoint_abs_ms abs_p = here.get_abs( p );
-    you.clear_map_memory();
+    ccb::domains::character::clear_map_memory( you );
     g->reset_light_level();
     ccb::domains::character::recalc_sight_limits( you );
 
@@ -733,14 +734,14 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
     const char32_t chair_symbol = furn_f_chair->symbol( calendar::turn );
     REQUIRE( grass_symbol != chair_symbol );
 
-    you.prepare_map_memory_region( abs_p, abs_p );
+    ccb::domains::character::prepare_map_memory_region( you, abs_p, abs_p );
     const auto check_grass_memory = [&]() {
-        CHECK( you.get_memorized_tile( abs_p ).get_ter_id() == ter_t_grass.str() );
-        CHECK( you.get_memorized_tile( abs_p ).symbol == grass_symbol );
+        CHECK( ccb::domains::character::get_memorized_tile( you, abs_p ).get_ter_id() == ter_t_grass.str() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == grass_symbol );
     };
 
     SECTION( "visible_grass_is_recorded_without_any_render" ) {
-        REQUIRE( you.get_memorized_tile( abs_p ).symbol == 0 );
+        REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == 0 );
         ccb::domains::maps::update_map_memory( here,  you );
         check_grass_memory();
 
@@ -769,7 +770,7 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         REQUIRE_FALSE( you.has_destination_activity() );
 
         tripoint_bub_ms last_memorized_pos = p - tripoint::east;
-        REQUIRE( you.get_memorized_tile( abs_p ).symbol == 0 );
+        REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == 0 );
         g->render_mid_step( you, here, last_memorized_pos );
         CHECK( last_memorized_pos == p );
         check_grass_memory();
@@ -796,24 +797,24 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         const bool had_terrain_memory = GENERATE( false, true );
         INFO( "had terrain memory before drawing: " << had_terrain_memory );
         if( had_terrain_memory ) {
-            you.memorize_terrain( abs_p, ter_t_grass.str(), 0, 0 );
+            ccb::domains::character::memorize_terrain( you, abs_p, ter_t_grass.str(), 0, 0 );
         }
         // An immediate screenshot or route frame can draw before map-memory maintenance.
         memorize_ascii();
-        REQUIRE( you.get_memorized_tile( abs_p ).symbol == grass_symbol );
+        REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == grass_symbol );
         REQUIRE_FALSE( here.memory_cache_ter_is_dirty( p ) );
         REQUIRE( here.memory_cache_dec_is_dirty( p ) );
 
-        INFO( "after first draw: symbol=" << static_cast<int>( you.get_memorized_tile( abs_p ).symbol )
+        INFO( "after first draw: symbol=" << static_cast<int>( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol )
               << " ter_dirty=" << here.memory_cache_ter_is_dirty( p )
               << " dec_dirty=" << here.memory_cache_dec_is_dirty( p ) );
         here.update_map_memory( you );
-        INFO( "after simulation: symbol=" << static_cast<int>( you.get_memorized_tile( abs_p ).symbol )
+        INFO( "after simulation: symbol=" << static_cast<int>( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol )
               << " ter_dirty=" << here.memory_cache_ter_is_dirty( p )
               << " dec_dirty=" << here.memory_cache_dec_is_dirty( p ) );
         check_grass_memory();
         memorize_ascii();
-        INFO( "after second draw: symbol=" << static_cast<int>( you.get_memorized_tile( abs_p ).symbol )
+        INFO( "after second draw: symbol=" << static_cast<int>( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol )
               << " ter_dirty=" << here.memory_cache_ter_is_dirty( p )
               << " dec_dirty=" << here.memory_cache_dec_is_dirty( p ) );
         check_grass_memory();
@@ -823,13 +824,13 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
     SECTION( "visible_grass_repairs_a_missing_symbol_with_clean_caches" ) {
         ccb::domains::maps::update_map_memory( here,  you );
         // Model the valid glyph and clean cache from an earlier saved view.
-        you.memorize_symbol( abs_p, grass_symbol );
+        ccb::domains::character::memorize_symbol( you, abs_p, grass_symbol );
         ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, false );
-        REQUIRE( you.get_memorized_tile( abs_p ).get_ter_id() == ter_t_grass.str() );
+        REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).get_ter_id() == ter_t_grass.str() );
         REQUIRE_FALSE( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) );
         REQUIRE_FALSE( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) );
         // Model an existing saved grass entry whose ASCII glyph was lost.
-        you.memorize_symbol( abs_p, 0 );
+        ccb::domains::character::memorize_symbol( you, abs_p, 0 );
         ccb::domains::maps::update_map_memory( here,  you );
         check_grass_memory();
     }
@@ -839,9 +840,9 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         // this section isolates decoration invalidation from first visibility.
         ccb::domains::maps::update_map_memory( here,  you );
         // Model the valid glyph and clean cache from an earlier saved view.
-        you.memorize_symbol( abs_p, grass_symbol );
+        ccb::domains::character::memorize_symbol( you, abs_p, grass_symbol );
         ccb::domains::maps::memory_cache_ter_set_dirty( here,  p, false );
-        REQUIRE( you.get_memorized_tile( abs_p ).symbol == grass_symbol );
+        REQUIRE( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == grass_symbol );
         REQUIRE_FALSE( ccb::domains::maps::memory_cache_ter_is_dirty( here,  p ) );
         REQUIRE_FALSE( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) );
 
@@ -849,13 +850,13 @@ TEST_CASE( "ascii_map_memory_survives_simulation_and_decoration_updates",
         REQUIRE( ccb::domains::maps::memory_cache_dec_is_dirty( here,  p ) );
         // The current implementation only dirties decorations for furn_set.
         ccb::domains::maps::update_map_memory( here,  you );
-        CHECK( you.get_memorized_tile( abs_p ).get_ter_id() == ter_t_grass.str() );
-        CHECK( you.get_memorized_tile( abs_p ).get_dec_id() == furn_f_chair.str() );
-        CHECK( you.get_memorized_tile( abs_p ).symbol == chair_symbol );
+        CHECK( ccb::domains::character::get_memorized_tile( you, abs_p ).get_ter_id() == ter_t_grass.str() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, abs_p ).get_dec_id() == furn_f_chair.str() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, abs_p ).symbol == chair_symbol );
 
         REQUIRE( here.furn_set( p, furn_str_id::NULL_ID() ) );
         ccb::domains::maps::update_map_memory( here,  you );
-        CHECK( you.get_memorized_tile( abs_p ).get_dec_id().empty() );
+        CHECK( ccb::domains::character::get_memorized_tile( you, abs_p ).get_dec_id().empty() );
         check_grass_memory();
     }
 }

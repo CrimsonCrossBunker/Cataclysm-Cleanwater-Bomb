@@ -466,7 +466,8 @@ void npc::store( JsonOut &json ) const
     }
     json.end_array();
     json.member( "faction_representative", faction_representative );
-    json.member( "chatbin", chatbin );
+    json.member( "chatbin" );
+    chatbin.serialize( json, world() );
     json.member( "rules", rules );
 
     if( !real_weapon.is_null() ) {
@@ -491,4 +492,191 @@ void npc::store( JsonOut &json ) const
     json.member( "platform_identity_generation", platform_identity_generation_ );
     json.member( "may_activity_occupancy_after_end_items_loc",
                  inventory_.may_activity_occupancy_after_end_items_loc );
+}
+
+void npc_follower_rules::serialize( JsonOut &json ) const
+{
+    json.start_object();
+    json.member( "engagement", static_cast<int>( engagement ) );
+    json.member( "aim", static_cast<int>( aim ) );
+    json.member( "burst", static_cast<int>( burst ) );
+    json.member( "allow_sweep", allow_sweep );
+    json.member( "cbm_reserve", static_cast<int>( cbm_reserve ) );
+    json.member( "cbm_recharge", static_cast<int>( cbm_recharge ) );
+
+    // serialize the flags so they can be changed between save games
+    for( const auto &rule : ally_rule_strs ) {
+        json.member( "rule_" + rule.first, has_flag( rule.second.rule, false ) );
+    }
+    for( const auto &rule : ally_rule_strs ) {
+        json.member( "override_enable_" + rule.first, has_override_enable( rule.second.rule ) );
+    }
+    for( const auto &rule : ally_rule_strs ) {
+        json.member( "override_" + rule.first, has_override( rule.second.rule ) );
+    }
+
+    json.member( "pickup_whitelist", *pickup_whitelist );
+
+    json.end_object();
+}
+
+void npc_follower_rules::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+    int tmpeng = 0;
+    data.read( "engagement", tmpeng );
+    engagement = static_cast<combat_engagement>( tmpeng );
+    int tmpaim = 0;
+    data.read( "aim", tmpaim );
+    aim = static_cast<aim_rule>( tmpaim );
+    int saved_burst = static_cast<int>( burst_rule::ADAPTIVE );
+    data.read( "burst", saved_burst );
+    allow_sweep = data.get_bool( "allow_sweep", false );
+    burst = saved_burst >= static_cast<int>( burst_rule::ADAPTIVE ) &&
+            saved_burst <= static_cast<int>( burst_rule::FULL_AUTO )
+            ? static_cast<burst_rule>( saved_burst ) : burst_rule::ADAPTIVE;
+    int tmpreserve = static_cast<int>( cbm_reserve_rule::CBM_RESERVE_AUTO );
+    data.read( "cbm_reserve", tmpreserve );
+    cbm_reserve = static_cast<cbm_reserve_rule>( tmpreserve );
+    int tmprecharge = static_cast<int>( cbm_recharge_rule::CBM_RECHARGE_AUTO );
+    data.read( "cbm_recharge", tmprecharge );
+    cbm_recharge = static_cast<cbm_recharge_rule>( tmprecharge );
+
+    // Missing rules inherit current defaults; saved commands take precedence.
+    const npc_follower_rules defaults;
+    for( const auto &rule : ally_rule_strs ) {
+        bool tmpflag = defaults.has_flag( rule.second.rule, false );
+        // Legacy unprefixed values are superseded by explicitly saved rules.
+        data.read( rule.first, tmpflag );
+        data.read( "rule_" + rule.first, tmpflag );
+        if( tmpflag ) {
+            set_flag( rule.second.rule );
+        } else {
+            clear_flag( rule.second.rule );
+        }
+        tmpflag = false;
+        data.read( "override_enable_" + rule.first, tmpflag );
+        if( tmpflag ) {
+            enable_override( rule.second.rule );
+        } else {
+            disable_override( rule.second.rule );
+        }
+        tmpflag = false;
+        data.read( "override_" + rule.first, tmpflag );
+        if( tmpflag ) {
+            set_override( rule.second.rule );
+        } else {
+            clear_override( rule.second.rule );
+        }
+
+        // This and the following two entries are for legacy save game handling.
+        // "avoid_combat" was renamed "follow_close" to better reflect behavior.
+        if( data.has_member( "rule_avoid_combat" ) ) {
+            data.read( "rule_avoid_combat", tmpflag );
+            if( tmpflag ) {
+                set_flag( ally_rule::follow_close );
+            } else {
+                clear_flag( ally_rule::follow_close );
+            }
+        }
+        if( data.has_member( "override_enable_avoid_combat" ) ) {
+            data.read( "override_enable_avoid_combat", tmpflag );
+            if( tmpflag ) {
+                enable_override( ally_rule::follow_close );
+            } else {
+                disable_override( ally_rule::follow_close );
+            }
+        }
+        if( data.has_member( "override_avoid_combat" ) ) {
+            data.read( "override_avoid_combat", tmpflag );
+            if( tmpflag ) {
+                set_override( ally_rule::follow_close );
+            } else {
+                clear_override( ally_rule::follow_close );
+            }
+        }
+    }
+
+    data.read( "pickup_whitelist", *pickup_whitelist );
+}
+
+void dialogue_chatbin::serialize( JsonOut &json, const ccb::sim::WorldRuntime *world ) const
+{
+    json.start_object();
+    json.member( "first_topic", first_topic );
+    json.member( "talk_radio", talk_radio );
+    json.member( "talk_leader", talk_leader );
+    json.member( "talk_friend", talk_friend );
+    json.member( "talk_stole_item", talk_stole_item );
+    json.member( "talk_wake_up", talk_wake_up );
+    json.member( "talk_mug", talk_mug );
+    json.member( "talk_stranger_aggressive", talk_stranger_aggressive );
+    json.member( "talk_stranger_scared", talk_stranger_scared );
+    json.member( "talk_stranger_wary", talk_stranger_wary );
+    json.member( "talk_stranger_friendly", talk_stranger_friendly );
+    json.member( "talk_stranger_neutral", talk_stranger_neutral );
+    json.member( "talk_friend_guard", talk_friend_guard );
+    json.member( "talk_mission_inquire", talk_mission_inquire );
+    json.member( "talk_mission_describe_urgent", talk_mission_describe_urgent );
+
+    if( mission_selected != nullptr ) {
+        json.member( "mission_selected", mission_selected->get_id() );
+    }
+    json.member( "skill", skill );
+    json.member( "style", style );
+    json.member( "dialogue_spell", dialogue_spell );
+    json.member( "proficiency", proficiency );
+    json.member( "missions", mission::to_uid_vector( world, missions ) );
+    json.member( "missions_assigned", mission::to_uid_vector( world, missions_assigned ) );
+    json.end_object();
+}
+
+void dialogue_chatbin::deserialize( const JsonObject &data )
+{
+    data.allow_omitted_members();
+
+    if( data.has_int( "first_topic" ) ) {
+        int tmptopic = 0;
+        data.read( "first_topic", tmptopic );
+        first_topic = convert_talk_topic( static_cast<talk_topic_enum>( tmptopic ) );
+    } else {
+        data.read( "first_topic", first_topic );
+    }
+    data.read( "talk_radio", talk_radio );
+    data.read( "talk_leader", talk_leader );
+    data.read( "talk_friend", talk_friend );
+    data.read( "talk_stole_item", talk_stole_item );
+    data.read( "talk_wake_up", talk_wake_up );
+    data.read( "talk_mug", talk_mug );
+    data.read( "talk_stranger_aggressive", talk_stranger_aggressive );
+    data.read( "talk_stranger_scared", talk_stranger_scared );
+    data.read( "talk_stranger_wary", talk_stranger_wary );
+    data.read( "talk_stranger_friendly", talk_stranger_friendly );
+    data.read( "talk_stranger_neutral", talk_stranger_neutral );
+    data.read( "talk_friend_guard", talk_friend_guard );
+    data.read( "skill", skill );
+    data.read( "style", style );
+    data.read( "dialogue_spell", dialogue_spell );
+    data.read( "proficiency", proficiency );
+    data.read( "talk_mission_inquire", talk_mission_inquire );
+    data.read( "talk_mission_describe_urgent", talk_mission_describe_urgent );
+
+    std::vector<int> tmpmissions;
+    data.read( "missions", tmpmissions );
+    ccb::sim::WorldRuntime *const world = data.world();
+    missions = ( world != nullptr && world->missions() != nullptr ) ?
+               world->missions()->to_ptr_vector( tmpmissions, /* ok_missing */ true ) :
+               std::vector<mission *>();
+    std::vector<int> tmpmissions_assigned;
+    data.read( "missions_assigned", tmpmissions_assigned );
+    missions_assigned = ( world != nullptr && world->missions() != nullptr ) ?
+                        world->missions()->to_ptr_vector( tmpmissions_assigned, /* ok_missing */ true ) :
+                        std::vector<mission *>();
+
+    int tmpmission_selected = 0;
+    mission_selected = nullptr;
+    if( data.read( "mission_selected", tmpmission_selected ) && tmpmission_selected != -1 &&
+        world != nullptr && world->missions() != nullptr ) {
+        mission_selected = world->missions()->find( tmpmission_selected, /* ok_missing */ true );
+    }
 }

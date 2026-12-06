@@ -309,8 +309,14 @@ creature_size Character::get_size() const
     return body_state_.size_class;
 }
 
-std::string Character::display_name( bool possessive, bool /*capitalize_first*/ ) const
+std::string Character::display_name( bool possessive, bool capitalize_first ) const
 {
+    if( mind_.player_session != nullptr ) {
+        if( !possessive ) {
+            return capitalize_first ? _( "You" ) : _( "you" );
+        }
+        return capitalize_first ? _( "Your" ) : _( "your" );
+    }
     return possessive ? string_format( _( "%1$s's" ), get_name() ) : get_name();
 }
 

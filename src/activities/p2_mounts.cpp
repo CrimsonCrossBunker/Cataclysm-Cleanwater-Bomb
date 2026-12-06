@@ -6,7 +6,6 @@
 #include <array>
 #include <stdexcept>
 
-#include "avatar.h"
 #include "avatar_action.h"
 #include "calendar.h"
 #include "character_id.h"

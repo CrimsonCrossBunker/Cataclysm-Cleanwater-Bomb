@@ -11,7 +11,6 @@
 #include "player_activity.h"
 
 #include "sim/world/world_runtime.h"
-#include "game.h"
 zone_query_context active_zone_query( const Character &who )
 {
     const auto query = [&]( const player_activity & activity ) -> std::optional<zone_query_context> {

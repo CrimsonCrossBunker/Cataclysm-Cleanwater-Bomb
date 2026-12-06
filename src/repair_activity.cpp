@@ -7,7 +7,6 @@
 #include <utility>
 
 #include "activities/repair_item_activity.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -18,7 +17,6 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "item.h"

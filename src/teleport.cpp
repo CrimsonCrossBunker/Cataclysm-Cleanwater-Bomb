@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -27,7 +26,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "explosion.h"
-#include "game.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"

@@ -2098,7 +2098,7 @@ bool main_menu::new_character_tab()
                     debugmsg( "Error: %s", err.what() );
                     continue;
                 }
-                if( !pc.create( character_type::TEMPLATE, templates[opt_val] ) ) {
+                if( !ccb::legacy_frontends::create_avatar( pc, character_type::TEMPLATE, templates[opt_val] ) ) {
                     load_char_templates();
                     MAPBUFFER.clear();
                     overmap_buffer.clear();
@@ -2168,7 +2168,7 @@ bool main_menu::new_character_tab()
                 play_type = character_type::FULL_RANDOM;
                 break;
         }
-        if( !pc.create( play_type ) ) {
+        if( !ccb::legacy_frontends::create_avatar( pc, play_type ) ) {
             load_char_templates();
             MAPBUFFER.clear();
             overmap_buffer.clear();
@@ -2447,7 +2447,7 @@ auto clear_world = [this, &worldname]( bool do_delete ) {
                 avatar &pc = get_avatar();
                 ccb::domains::character::setID( pc,  character_id(), true );
                 ccb::domains::character::reset_all_missions( pc );
-                pc.character_to_template( pc.identity().name );
+                ccb::legacy_frontends::character_to_template( pc, pc.identity().name );
                 pc = avatar();
                 MAPBUFFER.clear();
                 overmap_buffer.clear();

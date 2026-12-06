@@ -78,6 +78,7 @@ if (BUILD_TESTING)
             add_dependencies(cata_test-tiles test_mo)
         endif()
         target_link_libraries(cata_test-tiles PRIVATE cataclysm-tiles-common)
+        target_include_directories(cata_test-tiles PRIVATE ${CMAKE_SOURCE_DIR}/src/legacy_frontends)
 	target_compile_definitions(cata_test-tiles PUBLIC SDL_MAIN_HANDLED)
         add_test(NAME cata.tiles.default
                 COMMAND cata_test-tiles ${_test_filter} --rng-seed time --warn NoTests
@@ -109,6 +110,7 @@ if (BUILD_TESTING)
             add_dependencies(cata_test test_mo)
         endif()
         target_link_libraries(cata_test PRIVATE cataclysm-common)
+        target_include_directories(cata_test PRIVATE ${CMAKE_SOURCE_DIR}/src/legacy_frontends)
         if (CATA_TEST_SUITE STREQUAL "all")
             # Keep broad batches in separate processes, as in the hosted suite.
             set(_curses_numbers 1 2)

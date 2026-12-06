@@ -22,7 +22,6 @@
 
 #include "activity_actor.h"
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
 #include "item_location.h"
@@ -123,7 +122,7 @@ static bool client_activate_item_impl( ccb::sim::WorldRuntime &rt, const item_lo
         ( kind == "item_use" && ops != nullptr && ops->has_relic_activation( *source ) ) ) {
         return false;
     }
-    avatar &who = rt.u();
+    Character &who = rt.u();
     if( is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
         session.client_inventory_activity.active ) {
         return true;
@@ -253,7 +252,7 @@ std::optional<bool> client_bionic_action( ccb::sim::WorldRuntime &rt, const bion
     if( !is_client_mode( session ) ) {
         return std::nullopt;
     }
-    avatar &who = rt.u();
+    Character &who = rt.u();
     const character_action_guard lifetime( who );
     if( is_client_waiting_for_ack( session ) || who.get_moves() <= 0 ||
         session.client_inventory_activity.active ) {
@@ -354,7 +353,7 @@ bool client_start_read( ccb::sim::WorldRuntime &rt, const item_location &book,
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( rt, view ) ) {
-        avatar &you = rt.u();
+        Character &you = rt.u();
         send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
             out.member( "kind", "read" );
             out.member( "book", capture_item_source( you, book ) );
@@ -376,7 +375,7 @@ void client_start_reload( ccb::sim::WorldRuntime &rt, const item_location &selec
     if( !begin_client_inventory_activity( rt, reload_activity_actor::client_view() ) ) {
         return;
     }
-    avatar &you = rt.u();
+    Character &you = rt.u();
     send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "reload" );
         out.member( "selected", capture_item_source( you, selected ) );
@@ -434,7 +433,7 @@ void client_start_consume( ccb::sim::WorldRuntime &rt, const item_location &sour
 void client_start_consume_ground( ccb::sim::WorldRuntime &rt, const ground_food_target &target,
                                   bool allow_consequences )
 {
-    avatar &who = rt.u();
+    Character &who = rt.u();
     map &here = rt.current_map();
     if( !target.matches( who, here ) ||
         !begin_client_inventory_activity( rt, consume_activity_actor::client_view() ) ) {
@@ -504,7 +503,7 @@ bool client_auto_mine( ccb::sim::WorldRuntime &rt, const tripoint_abs_ms &target
         !options_manager::get_option<bool>( rt.options(), "AUTO_MINING" ) ) {
         return false;
     }
-    avatar &who = rt.u();
+    Character &who = rt.u();
     map &here = rt.current_map();
     std::string method = automatic_mining_method( who, here, target );
     if( method.empty() ) {
@@ -532,7 +531,7 @@ void client_start_firstaid( ccb::sim::WorldRuntime &rt, const item_location &sou
     if( !begin_client_inventory_activity( rt, firstaid_activity_actor::client_view( reprompt ) ) ) {
         return;
     }
-    avatar &you = rt.u();
+    Character &you = rt.u();
     send_inventory_activity( rt, "start", [&]( JsonOut & out ) {
         out.member( "kind", "firstaid" );
         out.member( "source", capture_item_source( you, source ) );

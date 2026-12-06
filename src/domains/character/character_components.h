@@ -69,6 +69,8 @@ struct player_control_state;
 namespace ccb::domains::character
 {
 
+struct PlayerSessionState;
+
 struct CharacterTraitData {
     int corrupted = 0;
     bool powered = false;
@@ -380,6 +382,15 @@ struct CharacterMind {
     bool manual_examine = false;
     time_point melee_warning_turn = calendar::turn_zero;
     mutable std::map<std::string, double> cached_info;
+    std::unique_ptr<PlayerSessionState> player_session; // NOLINT(cata-serialize)
+
+    PlayerSessionState *player_session_ptr() noexcept {
+        return player_session.get();
+    }
+    const PlayerSessionState *player_session_ptr() const noexcept {
+        return player_session.get();
+    }
+    PlayerSessionState &ensure_player_session();
 };
 
 } // namespace ccb::domains::character

@@ -129,7 +129,7 @@ static std::vector<std::vector<item_location>> item_list_to_stack(
     return ret;
 }
 
-std::vector<advanced_inv_listitem> outfit::get_AIM_inventory( size_t &item_index, avatar &you,
+std::vector<advanced_inv_listitem> outfit::get_AIM_inventory( size_t &item_index, Character &you,
         const advanced_inventory_pane &pane, advanced_inv_area &square )
 {
     std::vector<advanced_inv_listitem> items;
@@ -158,15 +158,15 @@ std::vector<advanced_inv_listitem> outfit::get_AIM_inventory( size_t &item_index
     return items;
 }
 
-std::vector<advanced_inv_listitem> avatar::get_AIM_inventory( const advanced_inventory_pane &pane,
-        advanced_inv_area &square )
+static std::vector<advanced_inv_listitem> get_character_AIM_inventory( Character &you,
+        const advanced_inventory_pane &pane, advanced_inv_area &square )
 {
     size_t item_index = 0;
 
-    std::vector<advanced_inv_listitem> items = inventory_.worn.get_AIM_inventory( item_index, *this, pane,
-        square );
+    std::vector<advanced_inv_listitem> items = you.inventory_state().worn.get_AIM_inventory(
+        item_index, you, pane, square );
 
-    item_location weapon = get_wielded_item();
+    item_location weapon = you.get_wielded_item();
     if( weapon && weapon->is_container() ) {
         for( const std::vector<item_location> &it_stack : item_list_to_stack( weapon,
                 weapon->all_items_top( pocket_type::CONTAINER ) ) ) {
@@ -188,7 +188,7 @@ std::vector<advanced_inv_listitem> avatar::get_AIM_inventory( const advanced_inv
     return items;
 }
 
-void outfit::add_AIM_items_from_area( avatar &you, advanced_inv_area &square,
+void outfit::add_AIM_items_from_area( Character &you, advanced_inv_area &square,
                                       advanced_inventory_pane &pane )
 {
     auto iter = worn.begin();
@@ -211,13 +211,13 @@ void advanced_inventory_pane::add_items_from_area( advanced_inv_area &square,
         return;
     }
     map &m = get_map();
-    avatar &u = get_avatar();
+    Character &u = get_avatar();
     // Existing items are *not* cleared on purpose, this might be called
     // several times in case all surrounding squares are to be shown.
     if( square.id == AIM_INVENTORY ) {
         square.volume = 0_ml;
         square.weight = 0_gram;
-        items = u.get_AIM_inventory( *this, square );
+        items = get_character_AIM_inventory( u, *this, square );
     } else if( square.id == AIM_WORN ) {
         square.volume = 0_ml;
         square.weight = 0_gram;

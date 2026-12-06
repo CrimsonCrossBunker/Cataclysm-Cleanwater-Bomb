@@ -71,7 +71,6 @@ class WorldRuntime;
 struct map_draw_ui;
 class Character;
 class Creature;
-class avatar;
 class basecamp;
 class character_id;
 class computer;

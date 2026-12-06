@@ -27,7 +27,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -438,7 +437,7 @@ bool should_fast_forward( const ccb::sim::WorldRuntime &rt )
     if( !is_hosting( session ) && !is_client_mode( session ) ) {
         return false;
     }
-    const avatar &u = rt.u();
+    const Character &u = rt.u();
     const player_activity &activity = u.mind().activity;
     if( !u.has_effect( effect_sleep ) &&
         ( !activity || !is_passive_activity( activity.id().str() ) ) ) {
@@ -478,7 +477,7 @@ void mp_log_safemode_check( const ccb::sim::WorldRuntime &rt, int newseen, int m
     if( !is_client_mode( session ) && !is_hosting( session ) ) {
         return;
     }
-    avatar &u = rt.u();
+    Character &u = rt.u();
     const tripoint_abs_ms apos = u.pos_abs();
     int nearest = 9999;
     bool nearest_synced = false;

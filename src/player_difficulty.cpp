@@ -6,7 +6,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "character.h"
 #include "character_martial_arts.h"
@@ -64,7 +63,7 @@ player_difficulty::player_difficulty()
 }
 
 // creates an npc with similar stats to an avatar for testing
-void player_difficulty::npc_from_avatar( const avatar &u, npc &dummy )
+void player_difficulty::npc_from_avatar( const Character &u, npc &dummy )
 {
     // set stats
     dummy.set_str_base( u.get_str_base() );
@@ -512,7 +511,7 @@ std::map<rating_category, OP_level> player_difficulty::get_ratings() const
     return ratings;
 }
 
-std::string player_difficulty::difficulty_to_string( const avatar &u )
+std::string player_difficulty::difficulty_to_string( const Character &u )
 {
     // make a faux avatar that can have the effects of creation applied to it
     npc n = npc();

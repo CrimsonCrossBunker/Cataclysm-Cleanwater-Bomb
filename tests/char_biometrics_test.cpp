@@ -24,6 +24,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 static const mtype_id mon_cow( "mon_cow" );
 static const mtype_id mon_dog_gpyrenees( "mon_dog_gpyrenees" );
@@ -463,7 +464,7 @@ TEST_CASE( "activity_levels_and_calories_in_daily_diary", "[avatar][biometrics][
     clear_character( dummy );
 
     SECTION( "shows all zero at start of day 61" ) {
-        CHECK( condensed_spaces( dummy.total_daily_calories_string() ) ==
+        CHECK( condensed_spaces( ccb::domains::character::total_daily_calories_string( dummy ) ) ==
                "<color_c_white> Minutes at each exercise level Calories per day</color>\n"
                "<color_c_yellow> Day Sleep None Light Moderate Brisk Active Extra Gained Spent Total</color>\n"
                "<color_c_light_gray> 61 0 0 0 0 0 0 0 0 0</color><color_c_light_gray> 0</color>\n" );
@@ -483,7 +484,8 @@ TEST_CASE( "activity_levels_and_calories_in_daily_diary", "[avatar][biometrics][
         int expect_net_kcal = 594;
         int expect_spent_kcal = 690;
 
-        CHECK( condensed_spaces( dummy.total_daily_calories_string() ) == string_format(
+        CHECK( condensed_spaces( ccb::domains::character::total_daily_calories_string( dummy ) ) ==
+               string_format(
                    "<color_c_white> Minutes at each exercise level Calories per day</color>\n"
                    "<color_c_yellow> Day Sleep None Light Moderate Brisk Active Extra Gained Spent Total</color>\n"
                    "<color_c_light_gray> 61 0 60 45 30 20 20 5 %d %d</color><color_c_light_blue> %d</color>\n",

@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-#include "avatar.h"
+#include "character.h"
 #include "computer.h"
 #include "coordinates.h"
 #include "dialogue.h"

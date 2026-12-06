@@ -22,7 +22,6 @@
 #include <vector>
 
 #include "ammo.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"

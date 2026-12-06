@@ -24,7 +24,6 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "lua_platform_bindings_coords.h"

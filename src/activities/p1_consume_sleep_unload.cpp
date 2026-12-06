@@ -9,7 +9,6 @@
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "calendar.h"

@@ -48,6 +48,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "domains/character/player_session_state.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_vision_ops.h"
@@ -562,7 +563,7 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
         you.remove_effect( efftype_id( "blind" ) );
         you.mind().last_target_pos.reset();
         you.body_state().recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
         you.setpos( here, old_pos );
         set_time( old_time );
     } );
@@ -590,7 +591,7 @@ TEST_CASE( "visibility_grid_refresh_uses_current_observer", "[vision][map][cache
              tripoint_bub_ms( 60, 64, 0 )
          } ) {
         you.setpos( here, pos );
-        you.aim_cache_dirty = true;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
         ccb::domains::maps::build_map_cache( here,  0 );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );
@@ -626,7 +627,7 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     on_out_of_scope restore_aim( [&]() {
         you.mind().last_target_pos.reset();
         you.body_state().recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
     } );
     const field_type_id clairvoyant_field = field_type_str_id( "fd_clairvoyant" );
     if( clairvoyant ) {
@@ -634,7 +635,7 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     }
     you.mind().last_target_pos = here.get_abs( target );
     you.body_state().recoil = aiming ? 0 : MAX_RECOIL;
-    you.aim_cache_dirty = true;
+    ccb::domains::character::aim_cache_dirty( you ) = true;
     level_cache &cache = here.access_cache( 0 );
     // Even a bright emitter is invisible without a direct, camera or
     // clairvoyant path. The classification must not depend on ambient light.
@@ -655,11 +656,11 @@ TEST_CASE( "unseen_light_sources_preserve_camera_clairvoyance_and_lazy_aiming",
     }
     const auto expected_rng = rng_get_engine(); // NOLINT(cata-determinism)
     rng_get_engine() = rng_before;
-    you.aim_cache_dirty = true;
+    ccb::domains::character::aim_cache_dirty( you ) = true;
     CHECK( ccb::domains::maps::apparent_light_at( here,  target, variables ) == expected );
     // Preserve the original lazy aim-cache rebuild, even for an unseen tile.
     // Clairvoyance returns before consulting that cache.
-    CHECK( you.aim_cache_dirty == ( !aiming || clairvoyant ) );
+    CHECK( ccb::domains::character::aim_cache_dirty( you ) == ( !aiming || clairvoyant ) );
     CHECK( rng_get_engine() == expected_rng );
     here.invalidate_visibility_cache();
     here.update_visibility_cache( 0 );
@@ -685,7 +686,7 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     on_out_of_scope restore_aim( [&]() {
         you.mind().last_target_pos.reset();
         you.body_state().recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
     } );
     you.mind().last_target_pos = here.get_abs( tripoint_bub_ms( 64, 60, 0 ) );
     you.body_state().recoil = aiming ? 0 : MAX_RECOIL;
@@ -710,7 +711,7 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
     // exploration counts, retaining its x/y traversal and lazy aim/RNG effects.
     cata::mdarray<lit_level, point_bub_ms> expected;
     cata::mdarray<int, point_bub_sm> expected_seen = {};
-    you.aim_cache_dirty = true;
+    ccb::domains::character::aim_cache_dirty( you ) = true;
     const auto rng_before = rng_get_engine(); // NOLINT(cata-determinism)
     for( int x = 0; x < MAPSIZE_X; ++x ) {
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
@@ -720,13 +721,13 @@ TEST_CASE( "visibility_grid_preserves_ordered_point_queries_for_unseen_cells",
         }
     }
     const auto expected_rng = rng_get_engine(); // NOLINT(cata-determinism)
-    const bool expected_aim_dirty = you.aim_cache_dirty;
+    const bool expected_aim_dirty = ccb::domains::character::aim_cache_dirty( you );
     rng_get_engine() = rng_before;
-    you.aim_cache_dirty = true;
+    ccb::domains::character::aim_cache_dirty( you ) = true;
     cata::mdarray<int, point_bub_sm> actual_seen = {};
     rebuild_visibility_cache_grid( here, cache, 0, variables, submaps, actual_seen );
     CHECK( rng_get_engine() == expected_rng );
-    CHECK( you.aim_cache_dirty == expected_aim_dirty );
+    CHECK( ccb::domains::character::aim_cache_dirty( you ) == expected_aim_dirty );
     for( int x = 0; x < MAPSIZE_X; ++x ) {
         for( int y = 0; y < MAPSIZE_Y; ++y ) {
             CAPTURE( x, y );
@@ -753,7 +754,7 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
         you.remove_effect( efftype_id( "blind" ) );
         you.mind().last_target_pos.reset();
         you.body_state().recoil = MAX_RECOIL;
-        you.aim_cache_dirty = true;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
         you.setpos( here, old_pos );
         set_time( old_time );
     } );
@@ -775,7 +776,7 @@ TEST_CASE( "visibility_grid_tracks_fields_across_submap_boundaries", "[vision][m
     }
     const field_type_id clairvoyant = field_type_str_id( "fd_clairvoyant" );
     const auto refresh = [&]() {
-        you.aim_cache_dirty = true;
+        ccb::domains::character::aim_cache_dirty( you ) = true;
         ccb::domains::maps::build_map_cache( here,  0 );
         here.invalidate_visibility_cache();
         here.update_visibility_cache( 0 );

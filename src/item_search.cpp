@@ -8,10 +8,10 @@
 #include <unordered_set>
 #include <utility>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "cata_compiler_support.h"
 #include "cata_utility.h"
+#include "character.h"
 #include "creature.h"
 #include "enums.h"
 #include "flag.h"

@@ -52,7 +52,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -297,7 +296,7 @@ void ccb::domains::character::stagger( Character &char_self )
         }
         if( here.passable( dest ) && !blocked &&
             ( creatures == nullptr || creatures->creature_at( dest, char_self.is_hallucination() ) == nullptr ) ) {
-            avatar *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+            Character *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
             if( player_avatar != nullptr && &char_self == player_avatar &&
                 player_avatar->get_grab_type() != object_type::NONE ) {
                 player_avatar->grab( object_type::NONE );

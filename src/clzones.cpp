@@ -21,7 +21,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_path.h"
 #include "cata_utility.h"
@@ -1359,7 +1358,7 @@ void zone_manager::cache_data( bool update_avatar )
     if( world() == nullptr ) {
         return;
     }
-    avatar &player_character = world()->u();
+    Character &player_character = world()->u();
     tripoint_abs_ms cached_shift = player_character.pos_abs();
     for( zone_data &elem : zones ) {
         if( !elem.get_enabled() || ( elem.get_is_personal() && elem.get_personal_owner().is_valid() &&
@@ -1407,7 +1406,7 @@ void zone_manager::cache_avatar_location()
         return;
     }
 
-    avatar &player_character = world()->u();
+    Character &player_character = world()->u();
     tripoint_abs_ms cached_shift = player_character.pos_abs();
     for( zone_data &elem : zones ) {
         // update the current cached locations for each personal zone

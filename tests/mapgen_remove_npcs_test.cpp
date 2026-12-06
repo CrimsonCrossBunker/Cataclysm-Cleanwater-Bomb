@@ -8,6 +8,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "creature_tracker.h"
+#include "domains/character/player_session_state.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
@@ -61,7 +62,8 @@ void remove_npc_and_check( map &m, tripoint_bub_ms const &loc, update_mapgen_id 
     manual_mapgen( omt, manual_update_mapgen, id );
     check_creature( loc, nid, false );
 
-    for( const auto &visible_npcs : get_avatar().get_mon_visible().unique_types ) {
+    for( const auto &visible_npcs :
+         ccb::domains::character::get_mon_visible( get_avatar() ).unique_types ) {
         for( const safe_reference<Creature> &entry : visible_npcs ) {
             REQUIRE( entry );
             const npc *visible = entry->as_npc();

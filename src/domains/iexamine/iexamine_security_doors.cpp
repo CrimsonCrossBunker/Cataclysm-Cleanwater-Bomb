@@ -23,10 +23,10 @@
 #include "ammo.h"
 #include "arc_furnace.h"
 #include "autoclave.h"
-#include "avatar.h"
 #include "basecamp.h"
 #include "bionic_activation.h"
 #include "bionics.h"
+#include "domains/character/player_session_state.h"
 #include "bodypart.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -141,7 +141,6 @@
 #include "sim/world/world_runtime.h"
 #include "domains/game/game_types.h"
 #include "domains/game/world_ops.h"
-#include "character.h"
 
 namespace
 {
@@ -315,7 +314,8 @@ void iexamine::intercom_balthazar( Character &you, const tripoint_bub_ms &examp 
     } else {
         // TODO: This needs to be converted a talker_console or something
         if( you.world() != nullptr ) {
-            you.world()->u().talk_to( talker::create( *intercom_npcs.front() ), false );
+            ccb::domains::character::talk_to( you.world()->u(), talker::create( *intercom_npcs.front() ),
+                                              false );
         }
     }
 }
@@ -365,9 +365,9 @@ void iexamine::intercom( Character &you, const tripoint_bub_ms &examp )
     if( !op ) {
         you.add_msg_if_player( m_info, _( "No one responds." ) );
     } else if( you.world() != nullptr ) {
-        you.world()->u().talk_to( talker::create( *op ),
-                                  false, false, false, "",
-                                  _( "the intercom" ) );
+        ccb::domains::character::talk_to( you.world()->u(), talker::create( *op ),
+                                          false, false, false, "",
+                                          _( "the intercom" ) );
     }
 }
 

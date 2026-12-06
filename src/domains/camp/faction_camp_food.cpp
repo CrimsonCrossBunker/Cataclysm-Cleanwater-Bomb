@@ -10,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "character.h"
 #include "clzones.h"
 #include "color.h"

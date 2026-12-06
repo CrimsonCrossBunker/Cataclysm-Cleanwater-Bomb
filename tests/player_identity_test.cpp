@@ -14,6 +14,7 @@
 #include "player_identity.h"
 #include "rng.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/player_session_state.h"
 
 namespace
 {
@@ -34,23 +35,24 @@ TEST_CASE( "local_player_identity_is_independent_of_character_and_filename",
     first.normalize();
     second.normalize();
     first.identity().name = second.identity().name = "Same name";
-    first.set_save_id( "same-slot" );
-    second.set_save_id( "same-slot" );
+    ccb::domains::character::set_save_id( first, "same-slot" );
+    ccb::domains::character::set_save_id( second, "same-slot" );
     ccb::domains::character::setID( first,  character_id( 12020 ), true );
     ccb::domains::character::setID( second,  first.getID(), true );
     const auto before = rng_get_engine();
-    first.ensure_player_id();
-    second.ensure_player_id();
-    REQUIRE( first.get_player_id().valid() );
-    REQUIRE( second.get_player_id().valid() );
-    CHECK_FALSE( first.get_player_id() == second.get_player_id() );
+    ccb::domains::character::ensure_player_id( first );
+    ccb::domains::character::ensure_player_id( second );
+    REQUIRE( ccb::domains::character::get_player_id( first ).valid() );
+    REQUIRE( ccb::domains::character::get_player_id( second ).valid() );
+    CHECK_FALSE( ccb::domains::character::get_player_id( first ) ==
+                 ccb::domains::character::get_player_id( second ) );
     CHECK( rng_get_engine() == before );
-    const auto player = first.get_player_id();
+    const auto player = ccb::domains::character::get_player_id( first );
     first.identity().name = "Renamed character";
-    first.set_save_id( "moved-slot" );
+    ccb::domains::character::set_save_id( first, "moved-slot" );
     ccb::domains::character::setID( first,  character_id( 12021 ), true );
-    first.ensure_player_id();
-    CHECK( first.get_player_id() == player );
+    ccb::domains::character::ensure_player_id( first );
+    CHECK( ccb::domains::character::get_player_id( first ) == player );
     CHECK( rng_get_engine() == before );
 }
 
@@ -62,7 +64,7 @@ TEST_CASE( "local_player_save_migration_preserves_simulation_rng_and_roundtrips"
     ccb::domains::character::setID( original,  character_id( 12022 ), true );
     const std::string legacy = save_player( original );
     REQUIRE( legacy.find( "local_player_id" ) == std::string::npos );
-    original.ensure_player_id();
+    ccb::domains::character::ensure_player_id( original );
     const std::string current = save_player( original );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const auto before_load = rng_get_engine();
@@ -75,8 +77,8 @@ TEST_CASE( "local_player_save_migration_preserves_simulation_rng_and_roundtrips"
         restored.normalize();
         // Loading a legacy save into a reused object must not retain its old
         // profile, even when both characters have the same name and ID.
-        restored.ensure_player_id();
-        const auto previous_player = restored.get_player_id();
+        ccb::domains::character::ensure_player_id( restored );
+        const auto previous_player = ccb::domains::character::get_player_id( restored );
         rng_get_engine() = before_load;
         restored.deserialize( json_loader::from_string( old_save ? legacy : current ).get_object() );
         if( after_load ) {
@@ -85,17 +87,19 @@ TEST_CASE( "local_player_save_migration_preserves_simulation_rng_and_roundtrips"
             after_load = rng_get_engine();
         }
         CHECK( restored.getID() == original.getID() );
-        CHECK( restored.get_player_id().valid() == !old_save );
-        restored.ensure_player_id();
+        CHECK( ccb::domains::character::get_player_id( restored ).valid() == !old_save );
+        ccb::domains::character::ensure_player_id( restored );
         CHECK( rng_get_engine() == *after_load );
-        REQUIRE( restored.get_player_id().valid() );
-        CHECK_FALSE( restored.get_player_id() == previous_player );
+        REQUIRE( ccb::domains::character::get_player_id( restored ).valid() );
+        CHECK_FALSE( ccb::domains::character::get_player_id( restored ) == previous_player );
         if( !old_save ) {
-            CHECK( restored.get_player_id() == original.get_player_id() );
+            CHECK( ccb::domains::character::get_player_id( restored ) ==
+                   ccb::domains::character::get_player_id( original ) );
         }
         avatar reloaded;
         reloaded.deserialize( json_loader::from_string( save_player( restored ) ).get_object() );
-        CHECK( reloaded.get_player_id() == restored.get_player_id() );
+        CHECK( ccb::domains::character::get_player_id( reloaded ) ==
+               ccb::domains::character::get_player_id( restored ) );
         CHECK( reloaded.getID() == restored.getID() );
     }
 }
@@ -105,7 +109,7 @@ TEST_CASE( "local_player_identity_corruption_is_not_migrated_as_a_new_player",
 {
     avatar who;
     who.normalize();
-    who.ensure_player_id();
+    ccb::domains::character::ensure_player_id( who );
     const std::string original = save_player( who );
     const std::string replacement = GENERATE( "null", "true", "42", "\"\"", "\"../../bad\"",
                                     "\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"" );
@@ -131,15 +135,17 @@ TEST_CASE( "starting_a_new_player_does_not_reuse_an_imported_profile",
     avatar original;
     original.normalize();
     ccb::domains::character::setID( original,  character_id( 12023 ), true );
-    original.ensure_player_id();
+    ccb::domains::character::ensure_player_id( original );
     avatar imported;
     imported.deserialize( json_loader::from_string( save_player( original ) ).get_object() );
-    REQUIRE( imported.get_player_id() == original.get_player_id() );
+    REQUIRE( ccb::domains::character::get_player_id( imported ) ==
+             ccb::domains::character::get_player_id( original ) );
     const auto before = rng_get_engine();
     // The new-game lifecycle calls this even for transfer templates. An
     // ordinary reload calls ensure_player_id instead and retains its profile.
-    imported.assign_new_player_id();
-    CHECK_FALSE( imported.get_player_id() == original.get_player_id() );
+    ccb::domains::character::assign_new_player_id( imported );
+    CHECK_FALSE( ccb::domains::character::get_player_id( imported ) ==
+                 ccb::domains::character::get_player_id( original ) );
     CHECK( imported.getID() == original.getID() );
     CHECK( rng_get_engine() == before );
 }
@@ -157,22 +163,23 @@ TEST_CASE( "local_player_identity_records_and_replays_without_simulation_rng",
     } );
     avatar first;
     first.normalize();
-    first.set_save_id( "first slot" );
+    ccb::domains::character::set_save_id( first, "first slot" );
     const auto before = rng_get_engine();
     input_replay::set_record_seed( 20261103 );
     REQUIRE( input_replay::begin_record( path.string() ) );
-    first.assign_new_player_id();
+    ccb::domains::character::assign_new_player_id( first );
     input_replay::on_record( input_event( 46, input_event_t::keyboard_code ) );
     input_replay::finish();
     CHECK( rng_get_engine() == before );
 
     avatar restored;
     restored.normalize();
-    restored.set_save_id( "another filename" );
+    ccb::domains::character::set_save_id( restored, "another filename" );
     const auto before_replay = rng_get_engine();
     REQUIRE( input_replay::begin_replay( path.string() ) );
-    restored.assign_new_player_id();
-    CHECK( restored.get_player_id() == first.get_player_id() );
+    ccb::domains::character::assign_new_player_id( restored );
+    CHECK( ccb::domains::character::get_player_id( restored ) ==
+           ccb::domains::character::get_player_id( first ) );
     CHECK( input_replay::replay_remaining() == 1 );
     CHECK( rng_get_engine() == before_replay );
 }

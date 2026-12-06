@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
 #include "calendar.h"
 
@@ -14,21 +15,23 @@ uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const t
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
     std::function<bool( const tripoint_bub_ms & )> is_memorized;
-    avatar *const player_character = map_self.world() != nullptr ?
-                                   map_self.world()->primary_avatar() : nullptr;
+    Character *const player_character = map_self.world() != nullptr ?
+                                          map_self.world()->primary_avatar() : nullptr;
 #ifdef TILES
     if( use_tiles ) {
         is_memorized =
         [&]( const tripoint_bub_ms & q ) {
             return player_character != nullptr &&
-                   !player_character->get_memorized_tile( map_self.get_abs( q ) ).get_ter_id().empty();
+                   !ccb::domains::character::get_memorized_tile(
+                       *player_character, map_self.get_abs( q ) ).get_ter_id().empty();
         };
     } else {
 #endif
         is_memorized =
         [&]( const tripoint_bub_ms & q ) {
             return player_character != nullptr &&
-                   player_character->get_memorized_tile( map_self.get_abs( q ) ).symbol != 0;
+                   ccb::domains::character::get_memorized_tile(
+                       *player_character, map_self.get_abs( q ) ).symbol != 0;
         };
 #ifdef TILES
     }
@@ -105,19 +108,21 @@ uint8_t ccb::domains::maps::get_known_connections_f( const map &map_self,  const
     const level_cache &ch = map_self.access_cache( p.z() );
     uint8_t val = 0;
     std::function<bool( const tripoint_bub_ms & )> is_memorized;
-    avatar *const player_character = map_self.world() != nullptr ?
-                                   map_self.world()->primary_avatar() : nullptr;
+    Character *const player_character = map_self.world() != nullptr ?
+                                          map_self.world()->primary_avatar() : nullptr;
 #ifdef TILES
     if( use_tiles ) {
         is_memorized = [&]( const tripoint_bub_ms & q ) {
             return player_character != nullptr &&
-                   !player_character->get_memorized_tile( map_self.get_abs( q ) ).get_dec_id().empty();
+                   !ccb::domains::character::get_memorized_tile(
+                       *player_character, map_self.get_abs( q ) ).get_dec_id().empty();
         };
     } else {
 #endif
         is_memorized = [&]( const tripoint_bub_ms & q ) {
             return player_character != nullptr &&
-                   player_character->get_memorized_tile( map_self.get_abs( q ) ).symbol != 0;
+                   ccb::domains::character::get_memorized_tile(
+                       *player_character, map_self.get_abs( q ) ).symbol != 0;
         };
 #ifdef TILES
     }

@@ -26,7 +26,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -376,7 +375,7 @@ void mp_cull_local_npcs( ccb::sim::WorldRuntime &rt )
 namespace
 {
 
-shared_ptr_fast<npc> build_remote_player_actor( ccb::sim::WorldRuntime &rt, const avatar &u,
+shared_ptr_fast<npc> build_remote_player_actor( ccb::sim::WorldRuntime &rt, const Character &u,
         const std::optional<std::string> &saved, const JsonObject *initial,
         bool &saved_in_current_dimension )
 {
@@ -410,7 +409,7 @@ shared_ptr_fast<npc> build_remote_player_actor( ccb::sim::WorldRuntime &rt, cons
     return remote;
 }
 
-tripoint_abs_ms select_remote_spawn_position( ccb::sim::WorldRuntime &rt, const avatar &u,
+tripoint_abs_ms select_remote_spawn_position( ccb::sim::WorldRuntime &rt, const Character &u,
         map &primary, const player_credentials &player, const npc &remote,
         const bool saved_in_current_dimension, map *&spawn_map, bool &created_region )
 {
@@ -531,7 +530,7 @@ void spawn_remote_player( ccb::sim::WorldRuntime &rt, const std::string &name,
         return;
     }
 
-    avatar &u = rt.u();
+    Character &u = rt.u();
     map &primary = u.world() != nullptr ? u.bubble_map() : *rt.primary_map();
     bool saved_in_current_dimension = false;
     shared_ptr_fast<npc> remote =
@@ -707,13 +706,16 @@ void mp_on_world_exit( ccb::sim::WorldRuntime &rt )
 {
     world_session &session = *rt.multiplayer_session();
     mp_clear_pending_host_start( session );
-    avatar &u = rt.u();
-    if( u.has_guest_map_memory() ) {
-        if( !u.save_map_memory() ) {
+    Character &u = rt.u();
+    const auto *const ops = rt.session_domain_ops();
+    if( ops != nullptr && ops->has_guest_map_memory( u ) ) {
+        if( !ops->save_map_memory( u ) ) {
             mp_log_client( "Could not save this player's map memory before disconnect" );
         }
     }
-    u.use_local_map_memory();
+    if( ops != nullptr ) {
+        ops->use_local_map_memory( u );
+    }
     // One owner stops/joins producers before discarding simulation and UI state.
     session.reset();
 }

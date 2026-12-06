@@ -16,7 +16,6 @@
 #include <string>
 #include <vector>
 
-class avatar;
 class computer;
 class Creature;
 class faction;
@@ -797,8 +796,8 @@ class talker: virtual public const_talker
     public:
         static std::unique_ptr<talker> create( Creature &me );
         static std::unique_ptr<talker> create( Creature *me );
-        static std::unique_ptr<talker> create( avatar &me );
-        static std::unique_ptr<talker> create( avatar *me );
+        static std::unique_ptr<talker> create( Character &me );
+        static std::unique_ptr<talker> create( Character *me );
         static std::unique_ptr<talker> create( npc &guy );
         static std::unique_ptr<talker> create( npc *guy );
         static std::unique_ptr<talker> create( item_location &it );

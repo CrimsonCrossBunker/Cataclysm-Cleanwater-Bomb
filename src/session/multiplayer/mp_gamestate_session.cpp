@@ -27,9 +27,9 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
+#include "character.h"
 #include "coordinates.h"
 #include "json.h"
 #include "json_loader.h"
@@ -185,7 +185,7 @@ void mp_start_pending_host( ccb::sim::WorldRuntime &rt )
             throw std::runtime_error( "No active world" );
         }
         WORLD &world = *cur;
-        const avatar &u = rt.u();
+        const Character &u = rt.u();
         const tripoint_abs_omt location = u.pos_abs_omt();
         const auto *sim = rt.sim_ops();
         const auto *ops = rt.session_domain_ops();
@@ -290,7 +290,7 @@ std::string client_connect_error( const world_session &session )
     return session.client.error();
 }
 
-// Client: called from game::start_game() right after seed = rng_bits() and
+// Client: called from ccb::domains::game::start_game() right after seed = rng_bits() and
 // before the host-area overmap is generated. Adopts the host's stashed seed so
 // the client's base terrain matches the host's. The spawn OMT was already set by
 // mp_store_pending_welcome() (read via mp_client_spawn_omt()). No-op on the host
@@ -466,7 +466,7 @@ bool mp_world_coop_block( const worldfactory *wf, const std::string &worldname,
     // lowest level, which sets NPC_SPAWNTIME = 10 ("Where is everyone?").  A
     // standalone world keeps the default (4) or a higher spawn rate.  Note the
     // sense of the value: LARGER NPC_SPAWNTIME = rarer NPCs, and 0 means random
-    // NPCs are fully off (game::perhaps_add_random_npc early-returns).  So a
+    // NPCs are fully off (ccb::domains::game::perhaps_add_random_npc early-returns).  So a
     // world spawns more random NPCs than co-op allows iff 0 < spawn_time < 10.
     // Random NPCs aren't synced to the other player yet, so warn (per design).
     const auto it = w->WORLD_OPTIONS.find( "NPC_SPAWNTIME" );

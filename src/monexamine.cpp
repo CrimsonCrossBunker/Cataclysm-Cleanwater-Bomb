@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -22,6 +21,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "debug.h"
+#include "domains/character/player_session_state.h"
 #include "enums.h"
 #include "flag.h"
 #include "game_inventory.h"
@@ -288,7 +288,7 @@ void attach_bag_to( monster &z )
 
     const ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-    avatar &player_character = rt->u();
+    Character &player_character = rt->u();
     item_location loc;
     ccb::sim::prompts::inv_titled_filter_item_into( filter, player_character, _( "Bag item" ), -1, {}, loc );
 
@@ -382,7 +382,7 @@ bool give_items_to( monster &z )
     units::length max_length = ccb::domains::items::max_containable_length( storage );
     const ccb::sim::WorldRuntime *const rt = z.world();
     cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-    avatar &player_character = rt->u();
+    Character &player_character = rt->u();
     drop_locations items;
     ccb::sim::prompts::inv_multidrop_into( player_character, [&items]( const item_location & loc, const int qty ) { items.emplace_back( loc, qty ); } );
     drop_locations to_move;
@@ -1143,7 +1143,7 @@ void handle_pet_care_or_combat_choice(
             {
                 const ccb::sim::WorldRuntime *const rt = z.world();
                 cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-                rt->u().talk_to( talker::create( z ) );
+                ccb::domains::character::talk_to( rt->u(), talker::create( z ) );
             }
             break;
         case pet_menu_choice::stop_bleeding:
@@ -1353,7 +1353,7 @@ bool monexamine::mfriend_menu( monster &z )
             {
                 const ccb::sim::WorldRuntime *const rt = z.world();
                 cata_assert( rt != nullptr && rt->primary_avatar() != nullptr );
-                rt->u().talk_to( talker::create( z ) );
+                ccb::domains::character::talk_to( rt->u(), talker::create( z ) );
             }
             break;
         case stop_bleeding:

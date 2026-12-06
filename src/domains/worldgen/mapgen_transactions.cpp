@@ -20,6 +20,7 @@
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "point.h"
+#include "savegame.h"
 #include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "submap.h"

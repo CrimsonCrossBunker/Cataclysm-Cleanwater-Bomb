@@ -6,7 +6,6 @@
 #include <unordered_map>
 #include <utility>
 
-#include "avatar.h"
 #include "cached_options.h"
 #include "character.h"
 #include "character_attire.h"

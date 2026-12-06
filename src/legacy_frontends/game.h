@@ -1,6 +1,6 @@
 #pragma once
-#ifndef CATA_SRC_GAME_H
-#define CATA_SRC_GAME_H
+#ifndef CATA_SRC_LEGACY_FRONTENDS_GAME_H
+#define CATA_SRC_LEGACY_FRONTENDS_GAME_H
 
 #include <chrono>
 #include <cstdint>
@@ -26,8 +26,10 @@
 #include "enums.h"
 #include "global_vars.h"
 #include "item_location.h"
+#include "legacy_frontends/avatar.h"
 #include "memory_fast.h"
 #include "overmap_ui.h"
+#include "savegame.h"
 #include "type_id.h"
 #include "units_fwd.h"
 #include "view_action.h"
@@ -37,20 +39,13 @@ class options_manager;
 class overmapbuffer;
 class worldfactory;
 class zone_manager;
-extern const int savegame_version;
-extern int savegame_loading_version;
 
 input_context get_default_mode_input_context();
 bool is_valid_in_w_terrain( const point_rel_ms &p );
 namespace turn_handler
 {
 bool cleanup_at_end();
-bool cleanup_at_end_for_runtime( ccb::sim::WorldRuntime &wr );
 } // namespace turn_handler
-namespace ccb::domains::game
-{
-struct host_access;
-} // namespace ccb::domains::game
 
 // Legacy main-loop and viewport shell; all authoritative simulation state lives
 // inside ccb::sim::SimWorld owned by world_runtime_ptr.
@@ -64,8 +59,6 @@ class game
         friend struct starting_vehicle_test_access;
         friend struct grabbed_vehicle_test_access;
         friend bool turn_handler::cleanup_at_end();
-        friend bool turn_handler::cleanup_at_end_for_runtime( ccb::sim::WorldRuntime & );
-        friend struct ccb::domains::game::host_access;
     public:
         using draw_callback_t = game_draw_callback_t;
         using debug_hour_timer_t = game_debug_hour_timer;
@@ -92,7 +85,7 @@ class game
 
         bool do_turn();
         bool step_headless_turn( bool process_avatar_activities = true );
-        void render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_pos );
+        void render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorized_pos );
         void simulate_turn_prefix();
         bool do_avatar_action_loop();
         void simulate_turn_suffix();
@@ -105,11 +98,6 @@ class game
         void load_world_modfiles();
         void load_packs( const std::string &msg, const std::vector<mod_id> &packs );
         void on_options_changed();
-    protected:
-        void load_data_from_dir( const cata_path &path, const std::string &src );
-        void load_mod_data_from_dir( const cata_path &path, const std::string &src );
-        void load_mod_interaction_data_from_dir( const cata_path &path, const std::string &src );
-    public:
         bool setup();
         void reset_game_state();
         bool reload_active_save( const save_t &save_file );
@@ -121,9 +109,6 @@ class game
         void unserialize_dimension_data( const JsonValue &jv );
         void unserialize_master( const cata_path &file_name, std::istream &fin );
         void unserialize_master( const JsonValue &jv );
-    private:
-        void unserialize_impl( const JsonObject &data );
-    public:
         bool save();
         std::vector<std::string> list_active_saves();
         void write_memorial_file( std::string sLastWords );
@@ -166,7 +151,7 @@ class game
         void vertical_notes( int z_before, int z_after );
         void use_computer( const tripoint_bub_ms &p );
 
-        template<typename T = Creature> T * critter_by_id( const character_id &id );
+        template<typename T = Creature> T *critter_by_id( const character_id &id );
         template<typename T = Creature> shared_ptr_fast<T> shared_from( const T &critter );
 
         monster *place_critter_at( const mtype_id &id, const tripoint_bub_ms &p );
@@ -225,10 +210,6 @@ class game
         void unload_creatures_outside_resident_maps();
         void on_witness_theft( const item &target );
         void on_witness_theft( const item &target, Character &p );
-    private:
-        void activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &nearby );
-        void unload_npcs();
-    public:
         void reload_npcs();
         void remove_npc( character_id const &id );
         const kill_statistics &get_kill_tracker() const;
@@ -374,46 +355,6 @@ class game
         bool walk_move( Character &who, const tripoint_bub_ms &dest, bool via_ramp = false, bool furniture_move = false, const walk_move_choices *choices = nullptr );
         void on_move_effects();
         void on_move_effects( Character &who );
-    private:
-        bool load( const save_t &name );
-        void load_master();
-#if defined(__ANDROID__)
-        void load_shortcuts( const cata_path &path );
-        void save_shortcuts( std::ostream &fout );
-#endif
-        bool start_game();
-        bool save_factions_missions_npcs();
-        bool save_external_options_record();
-        bool save_dimension_data();
-        bool load_dimension_data();
-        void reset_npc_dispositions();
-        void serialize_dimension_data( std::ostream &fout );
-        void serialize_master( std::ostream &fout );
-        bool save_maps();
-        void init_autosave();
-        void create_starting_npcs();
-        vehicle *place_vehicle_nearby( const vproto_id &id, const point_abs_omt &origin, int min_distance,
-                                       int max_distance, const std::vector<std::string> &omt_search_types = {} );
-        std::optional<view_action> list_surroundings( bool defer_action = false );
-        bool grabbed_move( const tripoint_rel_ms &dp, bool via_ramp, bool stairs_move = false );
-        bool grabbed_move( Character &who, const tripoint_rel_ms &dp, bool via_ramp, bool stairs_move = false, const walk_move_choices *choices = nullptr );
-        bool grabbed_veh_move_helper( const tripoint_rel_ms &dp, bool stairs_move );
-        bool grabbed_veh_move_helper( Character &who, const tripoint_rel_ms &dp, bool stairs_move );
-        bool grabbed_veh_move_stairs( const tripoint_rel_ms &dp );
-        bool grabbed_veh_move_stairs( Character &who, const tripoint_rel_ms &dp );
-        bool grabbed_veh_move( const tripoint_rel_ms &dp );
-        bool grabbed_veh_move( Character &who, const tripoint_rel_ms &dp );
-        void control_vehicle( const std::optional<tripoint_bub_ms> &p = std::nullopt );
-        void examine( const tripoint_bub_ms &p, bool with_pickup = false );
-        void examine( bool with_pickup = true );
-        std::string get_fire_fuel_string( const tripoint_bub_ms &examp ) const;
-        void pickup();
-        void pickup_all();
-        void unload_container( const std::optional<tripoint_bub_ms> &p = std::nullopt );
-        void drop_in_direction( const tripoint_bub_ms &pnt );
-        void butcher( const std::optional<tripoint_bub_ms> &p = std::nullopt );
-        void reload( item_location &loc, bool prompt = false, bool empty = true );
-    public:
         bool warn_player_maybe_anger_local_faction( bool really_bad_offense = false, bool asking_for_public_goods = false ) const;
         std::string local_faction_action_warning( Character &who, bool public_goods = false ) const;
         bool warn_character_maybe_anger_local_faction( Character &who, bool really_bad_offense, bool public_goods, std::optional<bool> consent ) const;
@@ -495,11 +436,42 @@ class game
         bool can_pulp_corpse( const Character &you, const mtype &corpse_mtype );
         bool can_pulp_corpse( const pulp_data &pd );
         bool can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype );
+        bool start_game();
+        void reload( item_location &loc, bool prompt = false, bool empty = true );
+        void drop_in_direction( const tripoint_bub_ms &pnt );
+        void unload_container( const std::optional<tripoint_bub_ms> &p = std::nullopt );
+        void pickup();
+        void pickup_all();
+        void butcher( const std::optional<tripoint_bub_ms> &p = std::nullopt );
+        void examine( const tripoint_bub_ms &p, bool with_pickup = false );
+        void examine( bool with_pickup = true );
+        std::string get_fire_fuel_string( const tripoint_bub_ms &examp ) const;
+        void control_vehicle( const std::optional<tripoint_bub_ms> &p = std::nullopt );
+        bool grabbed_veh_move( const tripoint_rel_ms &dp );
+        bool grabbed_veh_move( Character &who, const tripoint_rel_ms &dp );
+        bool grabbed_veh_move_stairs( const tripoint_rel_ms &dp );
+        bool grabbed_veh_move_stairs( Character &who, const tripoint_rel_ms &dp );
+        bool grabbed_veh_move_helper( const tripoint_rel_ms &dp, bool stairs_move );
+        bool grabbed_veh_move_helper( Character &who, const tripoint_rel_ms &dp, bool stairs_move );
+        bool grabbed_move( const tripoint_rel_ms &dp, bool via_ramp, bool stairs_move = false );
+        bool grabbed_move( Character &who, const tripoint_rel_ms &dp, bool via_ramp, bool stairs_move = false, const walk_move_choices *choices = nullptr );
+        bool save_maps();
+        bool save_factions_missions_npcs();
+        bool save_achievements();
+        void move_save_to_graveyard();
+        bool save_dimension_data();
+        bool load_dimension_data();
+        bool load( const save_t &name );
+        void load_master();
+#if defined(__ANDROID__)
+        void load_shortcuts( const cata_path &path );
+        void save_shortcuts( std::ostream &fout );
+#endif
+
     private:
         input_context get_player_input( std::string &action );
-        void shift_monsters( const tripoint_rel_sm &shift );
         void open_consume_item_menu();
-        bool do_regular_action( action_id &act, avatar &player_character, const std::optional<tripoint_bub_ms> &mouse_target );
+        bool do_regular_action( action_id &act, Character &player_character, const std::optional<tripoint_bub_ms> &mouse_target );
         bool handle_action();
         bool try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_target );
         bool try_get_left_click_action( action_id &act, const tripoint_bub_ms &mouse_target );
@@ -507,15 +479,8 @@ class game
         bool is_game_over();
         void bury_screen() const;
         void death_screen();
-        void autosave();
         bool handle_mouseview( input_context &ctxt, std::string &action );
-        void display_faction_epilogues();
-        void disp_NPC_epilogues();
-        Creature *is_hostile_within( int distance, bool dangerous = false );
         static std::string timestamp_now();
-        void move_save_to_graveyard();
-        bool save_player_data();
-        bool save_achievements();
         event_bus &events();
         memorial_logger &memorial();
         std::pair<tripoint_rel_ms, tripoint_rel_ms> mouse_edge_scrolling( input_context &ctxt, int speed, const tripoint_rel_ms &last, bool iso );
@@ -524,39 +489,38 @@ class game
         // Simulation runtime container (declared first so it outlives shell/UI fields).
         std::unique_ptr<ccb::sim::WorldRuntime> world_runtime_ptr; // NOLINT(cata-serialize)
 
-        // Legacy viewport / frontend shell state only (no simulation state fields).
-        bool is_looking = false; // NOLINT(cata-serialize)
-        std::vector<weak_ptr_fast<draw_callback_t>> draw_callbacks; // NOLINT(cata-serialize)
+        // References into SimWorld mirrors + legacy viewport / frontend shell state.
     protected:
-        std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> async_anim_layer_curses; // NOLINT(cata-serialize)
-        std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> blink_layer_curses; // NOLINT(cata-serialize)
+        bool &is_looking;
+        std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> &async_anim_layer_curses;
+        std::map<tripoint_bub_ms, std::pair<std::string, nc_color>> &blink_layer_curses;
     public:
-        bool blink_active_phase = true; // NOLINT(cata-serialize)
-        bool vehicle_guidance = false; // NOLINT(cata-serialize)
-        std::optional<action_id> displaying_overlays; // NOLINT(cata-serialize)
-        bool should_draw = true; // NOLINT(cata-serialize)
-        tripoint_bub_ms ter_view_p; // NOLINT(cata-serialize)
+        bool &blink_active_phase;
+        bool &vehicle_guidance;
+        std::optional<action_id> &displaying_overlays;
+        bool &should_draw;
+        tripoint_bub_ms &ter_view_p;
         overmap_ui::overmap_draw_data_t overmap_data; // NOLINT(cata-serialize)
-        point_rel_ms driving_view_offset;
-        bool debug_pathfinding = false; // NOLINT(cata-serialize)
-        npc *follower_path_to_show = nullptr; // NOLINT(cata-serialize)
-        Creature *displaying_visibility_creature = nullptr; // NOLINT(cata-serialize)
-        int displaying_lighting_condition = 0; // NOLINT(cata-serialize)
-        bool show_panel_adm = false; // NOLINT(cata-serialize)
-        bool fullscreen = false; // NOLINT(cata-serialize)
-        bool was_fullscreen = false; // NOLINT(cata-serialize)
-        bool queue_screenshot = false; // NOLINT(cata-serialize)
+        point_rel_ms &driving_view_offset;
+        bool &debug_pathfinding;
+        npc *&follower_path_to_show;
+        Creature *&displaying_visibility_creature;
+        int &displaying_lighting_condition;
+        bool &show_panel_adm;
+        bool &fullscreen;
+        bool &was_fullscreen;
+        bool &queue_screenshot;
     private:
-        debug_hour_timer_t debug_hour_timer; // NOLINT(cata-serialize)
+        game_debug_hour_timer &debug_hour_timer;
         std::string sFilter; // NOLINT(cata-serialize)
         std::string list_item_upvote; // NOLINT(cata-serialize)
         std::string list_item_downvote; // NOLINT(cata-serialize)
-        bool bVMonsterLookFire = false;
-        bool first_redraw_since_waiting_started = true; // NOLINT(cata-serialize)
-        bool skip_mid_step_render = false; // NOLINT(cata-serialize)
-        bool zones_manager_open = false; // NOLINT(cata-serialize)
-        int user_action_counter = 0; // NOLINT(cata-serialize)
-        std::vector<tripoint_bub_ms> destination_preview; // NOLINT(cata-serialize)
+        bool &bVMonsterLookFire;
+        bool &first_redraw_since_waiting_started;
+        bool &skip_mid_step_render;
+        bool &zones_manager_open;
+        std::vector<tripoint_bub_ms> &destination_preview;
+        std::vector<weak_ptr_fast<draw_callback_t>> draw_callbacks; // NOLINT(cata-serialize)
         std::chrono::time_point<std::chrono::steady_clock> last_mouse_edge_scroll; // NOLINT(cata-serialize)
         tripoint_rel_ms last_mouse_edge_scroll_vector_terrain; // NOLINT(cata-serialize)
         tripoint_rel_omt last_mouse_edge_scroll_vector_overmap; // NOLINT(cata-serialize)
@@ -565,10 +529,4 @@ class game
         std::unique_ptr<game_frontend_windows, void ( * )( game_frontend_windows * )> frontend_windows_; // NOLINT(cata-serialize)
 };
 
-namespace cata_event_dispatch
-{
-void avatar_moves( const tripoint_abs_ms &old_abs_pos, Character &u, const map &m );
-void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const map &m );
-} // namespace cata_event_dispatch
-
-#endif // CATA_SRC_GAME_H
+#endif // CATA_SRC_LEGACY_FRONTENDS_GAME_H

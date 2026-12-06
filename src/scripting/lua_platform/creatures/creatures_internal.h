@@ -42,7 +42,6 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character.h"

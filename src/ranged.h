@@ -15,7 +15,6 @@
 class Character;
 class Creature;
 class aim_activity_actor;
-class avatar;
 class gun_mode;
 class item;
 class item_location;
@@ -90,7 +89,7 @@ trajectory mode_select_only( Character &you, int range );
 /**
  * Firing ranged weapon. This mode allows spending moves on aiming.
  */
-trajectory mode_fire( avatar &you, aim_activity_actor &activity );
+trajectory mode_fire( Character &you, aim_activity_actor &activity );
 
 /** Throwing item */
 trajectory mode_throw( Character &you, item &relevant,
@@ -98,17 +97,17 @@ trajectory mode_throw( Character &you, item &relevant,
 
 
 /** Reach attacking */
-trajectory mode_reach( avatar &you, item_location weapon );
+trajectory mode_reach( Character &you, item_location weapon );
 
 /** Unarmed reach attacking */
-trajectory mode_unarmed_reach( avatar &you );
+trajectory mode_unarmed_reach( Character &you );
 
 /** Select a manual turret shot using an owned preview gun and resource view. */
-trajectory mode_turret_manual( avatar &you, turret_data &turret, item &preview,
+trajectory mode_turret_manual( Character &you, turret_data &turret, item &preview,
                                std::optional<firearm_sweep> *sweep = nullptr, bool reaiming = false );
 
 /** Selecting target for turrets (when using vehicle controls) */
-trajectory mode_turrets( avatar &you, vehicle &veh, const std::vector<vehicle_part *> &turrets );
+trajectory mode_turrets( Character &you, vehicle &veh, const std::vector<vehicle_part *> &turrets );
 
 /** Casting a spell */
 trajectory mode_spell( Character &you, spell &casting, bool no_fail, bool no_mana );
@@ -123,7 +122,7 @@ int range_with_even_chance_of_good_hit( int dispersion );
  * @param messages Used to store messages describing failed checks
  * @return True if all conditions are true
  */
-bool gunmode_checks_common( avatar &you, const map &m, std::vector<std::string> &messages,
+bool gunmode_checks_common( Character &you, const map &m, std::vector<std::string> &messages,
                             const gun_mode &gmode );
 
 /**
@@ -131,7 +130,7 @@ bool gunmode_checks_common( avatar &you, const map &m, std::vector<std::string> 
  * @param messages Used to store messages describing failed checks
  * @return True if all conditions are true
  */
-bool gunmode_checks_weapon( avatar &you, const map &m, std::vector<std::string> &messages,
+bool gunmode_checks_weapon( Character &you, const map &m, std::vector<std::string> &messages,
                             const gun_mode &gmode );
 
 int throw_cost( const Character &c, const item &to_throw );

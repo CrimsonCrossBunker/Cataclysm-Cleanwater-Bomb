@@ -1,3 +1,5 @@
+#include "domains/savegame/savegame_internal.h"
+
 #include <algorithm>
 #include <array>
 #include <climits>
@@ -17,8 +19,8 @@
 #include "activity_type.h"
 #include "addiction.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "bionics.h"
+#include "domains/character/player_session_state.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -88,7 +90,7 @@ obj_type_name = { { "OBJECT_NONE", "OBJECT_ITEM", "OBJECT_ACTOR", "OBJECT_PLAYER
     }
 };
 
-///// Character.h, avatar + npc
+///// Character.h, player + npc
 
 void Character::trait_data::serialize( JsonOut &json ) const
 {
@@ -183,7 +185,7 @@ void activity_tracker::deserialize( const JsonObject &jo )
 }
 
 /**
- * Gather variables for saving. These variables are common to both the avatar and NPCs.
+ * Gather variables for saving. These variables are common to both player characters and NPCs.
  */
 void ccb::domains::character::store_grab_state( const Character &char_self,  JsonOut &out )
 {
@@ -215,9 +217,12 @@ void ccb::domains::character::load_grab_state( Character &char_self,  const Json
 void ccb::domains::character::store_mission_state( const Character &char_self,  JsonOut &out )
 {
     out.member( "active_mission", char_self.identity().active_mission ? char_self.identity().active_mission->get_id() : -1 );
-    out.member( "active_missions", mission::to_uid_vector( char_self.identity().active_missions ) );
-    out.member( "completed_missions", mission::to_uid_vector( char_self.identity().completed_missions ) );
-    out.member( "failed_missions", mission::to_uid_vector( char_self.identity().failed_missions ) );
+    out.member( "active_missions", mission::to_uid_vector( char_self.world(),
+                char_self.identity().active_missions ) );
+    out.member( "completed_missions", mission::to_uid_vector( char_self.world(),
+                char_self.identity().completed_missions ) );
+    out.member( "failed_missions", mission::to_uid_vector( char_self.world(),
+                char_self.identity().failed_missions ) );
 }
 
 void ccb::domains::character::load_mission_state( Character &char_self,  const JsonObject &data )
@@ -551,7 +556,7 @@ void store_character_inventory_and_tasks( const Character &ch, JsonOut &json )
 } // namespace
 
 /**
- * Load variables from json into object. These variables are common to both the avatar and NPCs.
+ * Load variables from json into object. These variables are common to both player characters and NPCs.
  */
 void Character::store( JsonOut &json ) const
 {
@@ -559,4 +564,7 @@ void Character::store( JsonOut &json ) const
     store_character_stats_and_needs( *this, json );
     store_character_traits_and_progression( *this, json );
     store_character_inventory_and_tasks( *this, json );
+    if( ccb::domains::character::has_player_session( *this ) ) {
+        ccb::internal::savegame_split::store_player_session_fields( *this, json );
+    }
 }

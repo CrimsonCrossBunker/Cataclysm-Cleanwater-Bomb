@@ -27,7 +27,6 @@ extern "C" {
 #include <vector>
 
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "character_action_guard.h"

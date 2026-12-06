@@ -54,7 +54,12 @@ file(GLOB_RECURSE CATA_MODULAR_SOURCES CONFIGURE_DEPENDS
      ${CATA_REPO_ROOT}/src/domains/*.cpp
      ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp
      ${CATA_REPO_ROOT}/src/activities/*.cpp)
+file(GLOB_RECURSE CATA_LEGACY_FRONTEND_SOURCES CONFIGURE_DEPENDS
+     ${CATA_REPO_ROOT}/src/legacy_frontends/*.cpp)
 list(APPEND CATA_SOURCES ${CATA_MODULAR_SOURCES})
+set_source_files_properties(
+  ${CATA_LEGACY_FRONTEND_SOURCES} ${CATA_REPO_ROOT}/src/main.cpp
+  PROPERTIES INCLUDE_DIRECTORIES "${CATA_REPO_ROOT}/src/legacy_frontends")
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 file(GLOB_RECURSE BUILTIN_MOD_SOURCES CONFIGURE_DEPENDS

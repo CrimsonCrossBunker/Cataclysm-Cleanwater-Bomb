@@ -53,11 +53,13 @@
 #include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/ui_prompt_hook.h"
+#include "legacy_frontends/zone_manager_ui.h"
 #include "damage.h"
 #include "debug.h"
 #include "display.h"
 #include "domains/character/character_actions.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/world_ops.h"
 #include "domains/items/item_sub_internal.h"
 #include "enums.h"
 #include "flag.h"
@@ -5546,7 +5548,7 @@ look_around_result game::look_around(
             blink = !blink;
         }
         if( action == "LIST_ITEMS" ) {
-            result.selection = list_surroundings( peeking );
+            result.selection = ccb::domains::game::list_surroundings( runtime(), peeking );
             if( result.selection ) {
                 break;
             }

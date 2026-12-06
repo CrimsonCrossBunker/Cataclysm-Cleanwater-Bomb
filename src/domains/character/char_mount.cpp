@@ -51,7 +51,6 @@
 #include "activity_actor_definitions.h"
 #include "addiction.h"
 #include "anatomy.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bionics.h"
 #include "bonuses.h"
@@ -195,7 +194,7 @@ void ccb::domains::character::mount_creature( Character &char_self,  monster &z 
     }
     char_self.body_state().mounted_creature = mons;
     mons->mounted_player = (&char_self);
-    avatar *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+    Character *const player_avatar = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
     if( player_avatar != nullptr && &char_self == player_avatar &&
         player_avatar->get_grab_type() != object_type::NONE ) {
         ccb::sim::messages::push( char_self.world(), m_warning, _( "You let go of the grabbed object." ) );
@@ -533,7 +532,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
                        "Forced_dismount could not find a square to deposit player" );
     }
     if( char_self.world() != nullptr && char_self.world()->primary_avatar() == &char_self ) {
-        avatar &player_character = *char_self.world()->primary_avatar();
+        Character &player_character = *char_self.world()->primary_avatar();
         if( player_character.get_grab_type() != object_type::NONE ) {
             ccb::sim::messages::push( player_character.world(),  m_warning,
                                       _( "You let go of the grabbed object." ) );
@@ -583,7 +582,7 @@ void ccb::domains::character::dismount( Character &char_self )
             char_self.inventory_state().weapon.typeId() == critter->type->mech_weapon ) {
             char_self.remove_item( char_self.inventory_state().weapon );
         }
-        avatar *const player_character = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
+        Character *const player_character = char_self.world() != nullptr ? char_self.world()->primary_avatar() : nullptr;
         if( player_character != nullptr && &char_self == player_character &&
             player_character->get_grab_type() != object_type::NONE ) {
             ccb::sim::messages::push( player_character->world(),  m_warning,

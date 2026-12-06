@@ -178,10 +178,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/avatar.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/avatar_action.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -435,6 +431,18 @@
       "min_headless_guards": 0
     },
     "src/domains/character/char_vision.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/player_session_ops_core.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/player_session_ops_memory.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/character/player_session_ops_profile.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -963,6 +971,14 @@
       "min_headless_guards": 0
     },
     "src/domains/game/legacy_command_bridge.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/session_domain_ops_impl.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/game/sim_world_bootstrap.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -1650,10 +1666,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/savegame/savegame_avatar.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/domains/savegame/savegame_basecamp_helpers.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
@@ -1711,6 +1723,10 @@
       "min_headless_guards": 0
     },
     "src/domains/savegame/savegame_npc.cpp": {
+      "max_legacy_calls": 0,
+      "min_headless_guards": 0
+    },
+    "src/domains/savegame/savegame_player_session.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
@@ -2039,10 +2055,6 @@
       "min_headless_guards": 0
     },
     "src/domains/worldgen/worldfactory_ops.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
-    "src/game.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },

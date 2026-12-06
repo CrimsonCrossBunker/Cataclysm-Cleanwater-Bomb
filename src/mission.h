@@ -29,7 +29,6 @@ class Creature;
 class JsonArray;
 class JsonObject;
 class JsonOut;
-class avatar;
 class item;
 class mission;
 class npc;
@@ -443,7 +442,8 @@ class mission
 
         static mission_status status_from_string( const std::string &s );
         static std::string status_to_string( mission_status st );
-        static std::vector < int > to_uid_vector( const std::vector < mission * > &vec );
+        static std::vector < int > to_uid_vector( const ccb::sim::WorldRuntime *world,
+                const std::vector < mission * > &vec );
 
     private:
 

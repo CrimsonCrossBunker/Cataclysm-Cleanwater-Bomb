@@ -8,7 +8,6 @@
 #include <unordered_set>
 
 #include "activity_liquid_handling.h"
-#include "avatar.h"
 #include "cached_options.h"
 #include "character_action_guard.h"
 #include "construction.h"

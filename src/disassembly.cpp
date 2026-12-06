@@ -12,7 +12,6 @@
 #include "character.h"
 #include "cata_utility.h"
 #include "crafting.h"
-#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"

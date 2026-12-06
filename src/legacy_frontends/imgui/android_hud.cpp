@@ -1381,7 +1381,7 @@ void set_subscriptions( std::string_view )
 {
 }
 
-void publish_snapshot( const avatar &, int )
+void publish_snapshot( const Character &, int )
 {
 }
 

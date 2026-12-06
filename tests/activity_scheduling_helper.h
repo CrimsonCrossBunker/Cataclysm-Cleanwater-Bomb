@@ -11,7 +11,8 @@
 #include "clone_ptr.h"
 #include "type_id.h"
 
-class avatar;
+class Character;
+using avatar = Character;
 
 struct schedule {
     virtual void setup( avatar & ) const = 0;

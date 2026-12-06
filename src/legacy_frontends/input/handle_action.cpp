@@ -1,5 +1,6 @@
 #include "game.h" // IWYU pragma: associated
 #include "domains/game/sim_world.h"
+#include "domains/character/player_session_state.h"
 #include "domains/combat/combat_internal.h"
 
 #include <coordinates.h>
@@ -646,7 +647,6 @@ bool game::handle_action()
         }
 
         if( can_action_change_worldstate( act ) ) {
-            user_action_counter += 1;
             runtime().increment_user_action_counter();
         }
 
@@ -739,10 +739,11 @@ bool game::handle_action()
 
     sim_world().gamemode->post_action( act, &runtime() );
 
-    player_character.movecounter = ( !player_character.is_dead_state() ? ( before_action_moves -
-        player_character.get_moves() ) : 0 );
+    ccb::domains::character::movecounter( player_character ) = ( !player_character.is_dead_state() ?
+        ( before_action_moves - player_character.get_moves() ) : 0 );
     dbg( D_INFO ) << string_format( "%s: [%d] %d - %d = %d", action_ident( act ),
-                                    to_turn<int>( calendar::turn ), before_action_moves, player_character.movecounter,
+                                    to_turn<int>( calendar::turn ), before_action_moves,
+                                    ccb::domains::character::movecounter( player_character ),
                                     player_character.get_moves() );
     return !player_character.is_dead_state();
 }

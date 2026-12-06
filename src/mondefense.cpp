@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "ballistics.h"
 #include "bodypart.h"
 #include "cata_assert.h"
@@ -33,7 +32,6 @@
 #include "viewer.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

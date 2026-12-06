@@ -8,10 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "domains/character/player_session_state.h"
 #include "field_type.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -210,7 +210,7 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
                                     flags_.test( jmapgen_flags::erase_furniture_before_placing_terrain );
     if( !platform_transaction && is_original_furn_removed && rt != nullptr &&
         rt->primary_avatar() != nullptr ) {
-        rt->primary_avatar()->translocators.remove_translocator( omt_pos );
+        ccb::domains::character::translocators( *rt->primary_avatar() ).remove_translocator( omt_pos );
     }
 
     return u;

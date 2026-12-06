@@ -1,5 +1,6 @@
 #include "domains/game/game_internal.h"
 #include "domains/game/world_ops.h"
+#include "domains/character/player_session_state.h"
 #include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
@@ -20,7 +21,6 @@
 #include "activity_item_handling.h"
 #include "activity_type.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bionics.h"
@@ -44,7 +44,6 @@
 #include "event_bus.h"
 #include "faction.h"
 #include "fault.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 #include "field.h"
 #include "field_type.h"
@@ -145,38 +144,42 @@ static const mtype_id mon_manhack( "mon_manhack" );
 static const trait_id trait_PROF_CHURL( "PROF_CHURL" );
 static const trap_str_id tr_thick_ice( "tr_thick_ice" );
 
-bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
+namespace ccb::domains::game
 {
-    if( !repeat_safe_mode_warnings && sim_world().safe_mode_warning_logged ) {
+
+bool check_safe_mode_allowed( ccb::sim::WorldRuntime &wr, bool repeat_safe_mode_warnings )
+{
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    if( !repeat_safe_mode_warnings && sw.safe_mode_warning_logged ) {
         // Already warned player since safe_mode_warning_logged is set.
         return false;
     }
 
     const std::string msg_ignore = lowercase_first_letter( press_x( ACTION_IGNORE_ENEMY ) );
 
-    if( sim_world().u.has_effect( effect_laserlocked ) ) {
+    if( sw.u.has_effect( effect_laserlocked ) ) {
         // Automatic and mandatory safemode.  Make BLOODY sure the player notices!
-        if( sim_world().u.get_int_base() < 5 || sim_world().u.has_trait( trait_PROF_CHURL ) ) {
-            ccb::sim::messages::push( &runtime(),  game_message_params{ m_warning, gmf_bypass_cooldown },
+        if( sw.u.get_int_base() < 5 || sw.u.has_trait( trait_PROF_CHURL ) ) {
+            ccb::sim::messages::push( &wr,  game_message_params{ m_warning, gmf_bypass_cooldown },
                      _( "There's an angry red dot on your body, %s to brush it off." ), msg_ignore );
         } else {
-            ccb::sim::messages::push( &runtime(),  game_message_params{ m_warning, gmf_bypass_cooldown },
+            ccb::sim::messages::push( &wr,  game_message_params{ m_warning, gmf_bypass_cooldown },
                      _( "You are being laser-targeted, %s to ignore." ), msg_ignore );
         }
-        sim_world().safe_mode_warning_logged = true;
+        sw.safe_mode_warning_logged = true;
         return false;
     }
-    if( sim_world().safe_mode != SAFE_MODE_STOP ) {
+    if( sw.safe_mode != SAFE_MODE_STOP ) {
         return true;
     }
     // Currently driving around, ignore the monster, they have no chance against a proper car anyway (-:
-    if( sim_world().u.body_state().controlling_vehicle &&
-        !options_manager::get_option<bool>( runtime().options(), "SAFEMODEVEH" ) ) {
+    if( sw.u.body_state().controlling_vehicle &&
+        !options_manager::get_option<bool>( wr.options(), "SAFEMODEVEH" ) ) {
         return true;
     }
     // Monsters around and we don't want to run
     std::string spotted_creature_text;
-    const monster_visible_info &mon_visible = sim_world().u.get_mon_visible();
+    const monster_visible_info &mon_visible = ccb::domains::character::get_mon_visible( sw.u );
     const std::vector<shared_ptr_fast<monster>> &new_seen_mon = mon_visible.new_seen_mon;
 
     const nc_color mon_color = c_red;
@@ -187,11 +190,11 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
         get_safemode().lastmon_whitelist = get_safemode().npc_type_name();
     } else if( new_seen_mon.size() == 1 ) {
         const shared_ptr_fast<monster> &mon = new_seen_mon.back();
-        const std::string dist_text = string_format( _( "%d tiles" ), rl_dist( sim_world().u.pos_bub(),
+        const std::string dist_text = string_format( _( "%d tiles" ), rl_dist( sw.u.pos_bub(),
             mon->pos_bub() ) );
         //~ %s: Cardinal/ordinal direction ("east")
         const std::string dir_text = string_format( _( "to the %s" ),
-            colorize( direction_name( direction_from( sim_world().u.pos_bub(), mon->pos_bub() ) ), dir_color ) );
+            colorize( direction_name( direction_from( sw.u.pos_bub(), mon->pos_bub() ) ), dir_color ) );
         //~ %1$s: Name of monster spotted ("headless zombie")
         //~ %2$s: Distance to monster ("17 tiles")
         //~ %3$s: Description of where the monster is ("to the east")
@@ -208,8 +211,8 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
         // Find the most frequent type to call out by name.
         std::unordered_map<std::string, std::vector<const monster *>> mons_by_name;
         for( const shared_ptr_fast<monster> &mon : new_seen_mon ) {
-            min_dist = std::min( min_dist, rl_dist( sim_world().u.pos_bub(), mon->pos_bub() ) );
-            max_dist = std::max( min_dist, rl_dist( sim_world().u.pos_bub(), mon->pos_bub() ) );
+            min_dist = std::min( min_dist, rl_dist( sw.u.pos_bub(), mon->pos_bub() ) );
+            max_dist = std::max( min_dist, rl_dist( sw.u.pos_bub(), mon->pos_bub() ) );
             mons_by_name[mon->name()].push_back( mon.get() );
         }
         const std::vector<const monster *> &most_frequent_mon = std::max_element( mons_by_name.begin(),
@@ -234,7 +237,7 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
         std::transform( most_frequent_mon.begin(), most_frequent_mon.end(),
                         std::inserter( most_frequent_mon_dirs,
         most_frequent_mon_dirs.begin() ), [&]( const monster * const mon ) {
-            return direction_from( sim_world().u.pos_bub(), mon->pos_bub() );
+            return direction_from( sw.u.pos_bub(), mon->pos_bub() );
         } );
         std::string dir_text;
         if( most_frequent_mon_dirs.size() == 1 ) {
@@ -278,22 +281,23 @@ bool game::check_safe_mode_allowed( bool repeat_safe_mode_warnings )
     }
 
     const std::string msg_safe_mode = press_x( ACTION_TOGGLE_SAFEMODE );
-    ccb::sim::messages::push( &runtime(),  game_message_params{ m_warning, gmf_bypass_cooldown },
+    ccb::sim::messages::push( &wr,  game_message_params{ m_warning, gmf_bypass_cooldown },
              _( "Spotted %1$s -- safe mode is on!  (%2$s to turn it off, %3$s to ignore monster%4$s)" ),
              spotted_creature_text, msg_safe_mode, msg_ignore, whitelist );
-    sim_world().safe_mode_warning_logged = true;
+    sw.safe_mode_warning_logged = true;
     return false;
 }
 
-void game::set_safe_mode( safe_mode_type mode )
+void set_safe_mode( ccb::sim::WorldRuntime &wr, safe_mode_type mode )
 {
-    sim_world().safe_mode = mode;
-    sim_world().safe_mode_warning_logged = false;
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    sw.safe_mode = mode;
+    sw.safe_mode_warning_logged = false;
 }
 
-bool game::disable_robot( const tripoint_bub_ms &p )
+bool disable_robot( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
-    monster *const mon_ptr = runtime().creatures()->creature_at<monster>( p );
+    monster *const mon_ptr = wr.creatures()->creature_at<monster>( p );
     if( !mon_ptr ) {
         return false;
     }
@@ -302,14 +306,15 @@ bool game::disable_robot( const tripoint_bub_ms &p )
         return false;
     }
 
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     const mtype_id mid = critter.type->id;
     const itype_id mon_item_id = critter.type->revert_to_itype;
     if( !mon_item_id.is_empty() &&
         ccb::sim::prompts::confirm_movement_yn( "game::disable_robot",
                 string_format( _( "Deactivate the %s?" ), critter.name() ) ) ) {
         const disable_activity_actor actor( p,
-                                            disable_activity_actor::get_disable_turns( sim_world().u ), false );
-        sim_world().u.assign_activity( actor );
+                                            disable_activity_actor::get_disable_turns( sw.u ), false );
+        sw.u.assign_activity( actor );
         return true;
     }
     // Manhacks are special, they have their own menu here.
@@ -319,34 +324,36 @@ bool game::disable_robot( const tripoint_bub_ms &p )
                                       ? _( "Engage targets." )
                                       : _( "Follow me." );
         if( ccb::sim::prompts::query_reprogram_manhack_menu( title, opt_label ) ) {
-            sim_world().u.assign_activity( disable_activity_actor(
-                                                 p, disable_activity_actor::get_disable_turns( sim_world().u ), true ) );
+            sw.u.assign_activity( disable_activity_actor(
+                                     p, disable_activity_actor::get_disable_turns( sw.u ), true ) );
         }
     }
     return false;
 }
 
-bool game::is_dangerous_tile( const tripoint_bub_ms &dest_loc ) const
+bool is_dangerous_tile( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc )
 {
-    return !get_dangerous_tile( dest_loc, 1 ).empty();
+    return !get_dangerous_tile( wr, dest_loc, 1 ).empty();
 }
 
-bool game::prompt_dangerous_tile( const tripoint_bub_ms &dest_loc,
-                                  std::vector<std::string> *harmful_stuff ) const
+bool prompt_dangerous_tile( const ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &dest_loc,
+                            std::vector<std::string> *harmful_stuff )
 {
-    return prompt_dangerous_tile( sim_world().u, dest_loc, harmful_stuff );
+    return prompt_dangerous_tile( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc,
+                                  harmful_stuff );
 }
 
-std::vector<std::string> game::get_dangerous_tile( const tripoint_bub_ms &dest_loc,
-        const size_t max ) const
+std::vector<std::string> get_dangerous_tile( const ccb::sim::WorldRuntime &wr,
+        const tripoint_bub_ms &dest_loc, const size_t max )
 {
-    return get_dangerous_tile( sim_world().u, dest_loc, max );
+    return get_dangerous_tile( wr, ccb::internal::game_split::sim_world_ref( wr ).u, dest_loc, max );
 }
 
-bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
-                                  std::vector<std::string> *harmful_stuff ) const
+bool prompt_dangerous_tile( const ccb::sim::WorldRuntime &wr, Character &who,
+                            const tripoint_bub_ms &dest_loc,
+                            std::vector<std::string> *harmful_stuff )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     if( who.has_effect( effect_stunned ) || who.has_effect( effect_psi_stunned ) ) {
         return true;
@@ -354,7 +361,7 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
 
     std::vector<std::string> dangerous_tile;
     if( harmful_stuff == nullptr ) {
-        dangerous_tile = get_dangerous_tile( who, dest_loc );
+        dangerous_tile = get_dangerous_tile( wr, who, dest_loc );
         harmful_stuff = &dangerous_tile;
     }
 
@@ -366,7 +373,8 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     }
 
     if( !harmful_stuff->empty() && !skip_confirmation &&
-        ( &who != &sim_world().u || !ccb::sim::prompts::confirm_movement_yn(
+        ( &who != &ccb::internal::game_split::sim_world_ref( wr ).u ||
+          !ccb::sim::prompts::confirm_movement_yn(
               "game::prompt_dangerous_tile",
               string_format( _( "Really step into %s?" ),
                              enumerate_as_string( *harmful_stuff ) ) ) ) ) {
@@ -380,11 +388,10 @@ bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_lo
     return true;
 }
 
-std::vector<std::string> game::get_dangerous_tile( const Character &who,
-        const tripoint_bub_ms &dest_loc,
-        const size_t max ) const
+std::vector<std::string> get_dangerous_tile( const ccb::sim::WorldRuntime &wr,
+        const Character &who, const tripoint_bub_ms &dest_loc, const size_t max )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     if( who.is_blind() ) {
         return {}; // blinded players don't see dangerous tiles
@@ -399,7 +406,7 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
 
     for( const std::pair<const field_type_id, field_entry> &e : here.field_at( dest_loc ) ) {
         if( ( e.first.obj().has_acid &&
-              !options_manager::get_option<bool>( runtime().options(), "ACID_DANGER_WARNING" ) ) ||
+              !options_manager::get_option<bool>( wr.options(), "ACID_DANGER_WARNING" ) ) ||
             !who.is_dangerous_field( e.second ) ) {
             continue;
         }
@@ -504,12 +511,12 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
 
     return harmful_stuff;
 }
-void game::on_move_effects()
+void on_move_effects( ccb::sim::WorldRuntime &wr )
 {
-    on_move_effects( sim_world().u );
+    on_move_effects( wr, ccb::internal::game_split::sim_world_ref( wr ).u );
 }
 
-void game::on_move_effects( Character &who )
+void on_move_effects( ccb::sim::WorldRuntime &wr, Character &who )
 {
     const character_action_guard lifetime( who );
     if( !lifetime ) {
@@ -571,11 +578,11 @@ void game::on_move_effects( Character &who )
     // apply martial art move bonuses
     who.progression().martial_arts_data->ma_onmove_effects( who );
 
-    if( lifetime && &who == &sim_world().u ) {
+    if( lifetime && &who == &ccb::internal::game_split::sim_world_ref( wr ).u ) {
         sfx::do_ambient( who.world() );
     }
 }
-void game::water_affect_items( Character &ch ) const
+void water_affect_items( const ccb::sim::WorldRuntime &, Character &ch )
 {
     bool gear_waterproofed = ch.has_flag( json_flag_ITEM_WATERPROOFING );
 
@@ -612,14 +619,14 @@ void game::water_affect_items( Character &ch ) const
         }
     }
 }
-void game::start_hauling( const tripoint_bub_ms &pos )
+void start_hauling( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &pos )
 {
-    start_hauling( sim_world().u, pos );
+    start_hauling( wr, ccb::internal::game_split::sim_world_ref( wr ).u, pos );
 }
 
-void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
+void start_hauling( ccb::sim::WorldRuntime &wr, Character &who, const tripoint_bub_ms &pos )
 {
-    map &here = runtime().current_map();
+    map &here = wr.current_map();
 
     std::vector<item_location> candidate_items = ccb::domains::maps::get_haulable_items( here,  pos );
     candidate_items.erase( std::remove_if( candidate_items.begin(), candidate_items.end(),
@@ -671,6 +678,8 @@ void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
     activity.set_execution( who.mind().activity.execution() );
     who.assign_activity( activity );
 }
+
+} // namespace ccb::domains::game
 
 namespace ccb::internal::game_split
 {

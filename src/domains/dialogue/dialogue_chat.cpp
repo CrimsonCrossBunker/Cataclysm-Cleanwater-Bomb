@@ -1,6 +1,7 @@
 #include "cata_assert.h"
 #include "creature_tracker.h"
 #include "dialogue_internal.h"
+#include "domains/character/player_session_state.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -361,7 +362,7 @@ bool build_game_chat_context( ccb::sim::WorldRuntime &world,
         if( target ) {
             auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
             if( it != ctx.available.end() ) {
-                world.u().talk_to( talker::create( **it ) );
+                ccb::domains::character::talk_to( world.u(), talker::create( **it ) );
                 return false;
             }
         }

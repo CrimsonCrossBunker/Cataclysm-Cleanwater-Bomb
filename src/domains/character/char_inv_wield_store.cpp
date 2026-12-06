@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "activity_actor_definitions.h"
+#include "avatar_action.h"
 #include "bionics.h"
 #include "body_part_set.h"
 #include "bodypart.h"
@@ -357,6 +358,9 @@ bool ccb::domains::character::unwield( Character &char_self )
 
 bool Character::wield( item &it, std::optional<int> obtain_cost, bool combat )
 {
+    if( mind_.player_session != nullptr && !avatar_action::check_stealing( *this, it ) ) {
+        return false;
+    }
     return ccb::domains::character::wield_impl( *this,  it, obtain_cost, combat, nullptr, nullptr );
 }
 

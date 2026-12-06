@@ -11,7 +11,6 @@
 #include <string>
 #include <utility>
 
-#include "avatar.h"
 #include "condition.h"
 #include "creature.h"
 #include "debug.h"

@@ -13,7 +13,6 @@
 #include "monster_oracle.h"
 #include "type_id.h"
 #include "domains/items/item_combat_ops.h"
-#include "game.h"
 #include "sim/world/world_runtime.h"
 
 namespace

@@ -51,7 +51,6 @@
 #include "monster_movement_plan.h"
 #include "monster_oracle.h"
 #include "monster_planning_reaction.h"
-#include "avatar.h"
 #include "monster_step_selection.h"
 #include "monster_target_selection.h"
 #include "mtype.h"

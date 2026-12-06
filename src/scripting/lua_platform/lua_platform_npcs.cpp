@@ -8,21 +8,22 @@ namespace cata::lua_platform
 {
 
 sol::table detail::make_npc_dialogue_result(
-    sol::state_view state, const avatar_talk_to_result result )
+    sol::state_view state, const int result )
 {
     sol::table value = state.create_table();
     switch( result ) {
-        case avatar_talk_to_result::completed:
+        case 2:
             value["status"] = "completed";
             value["started"] = true;
             value["completed"] = true;
             break;
-        case avatar_talk_to_result::rejected:
+        case 1:
             value["status"] = "rejected";
             value["started"] = false;
             value["completed"] = false;
             break;
-        case avatar_talk_to_result::not_started:
+        case 0:
+        default:
             value["status"] = "not_started";
             value["started"] = false;
             value["completed"] = false;

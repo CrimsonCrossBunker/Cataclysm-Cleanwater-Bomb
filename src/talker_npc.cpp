@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "character_action_guard.h"
 #include "character_id.h"
@@ -581,7 +580,7 @@ std::string talker_npc::give_item_to( const bool to_use )
     if( wr == nullptr || wr->primary_avatar() == nullptr ) {
         return _( "You cannot offer an item right now." );
     }
-    avatar &player_character = wr->u();
+    Character &player_character = wr->u();
     if( interlocutor_character() != &player_character ) {
         return _( "You cannot offer an item right now." );
     }

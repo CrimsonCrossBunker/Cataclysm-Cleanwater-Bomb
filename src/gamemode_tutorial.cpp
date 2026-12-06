@@ -7,7 +7,6 @@
 #include <string>
 
 #include "action.h"
-#include "avatar.h"
 #include "calendar.h"
 #include "coordinates.h"
 #include "debug.h"
@@ -154,7 +153,7 @@ bool tutorial_game::init( ccb::sim::WorldRuntime *const rt )
     rt->scent()->reset();
     // We use a Z-factor of 10 so that we don't plop down tutorial rooms in the
     // middle of the "real" game world
-    avatar &player_character = rt->u();
+    Character &player_character = rt->u();
     player_character.normalize();
 
     player_character.set_all_parts_hp_to_max();

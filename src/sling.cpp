@@ -13,7 +13,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "ballistics.h"
 #include "cata_assert.h"
 #include "cata_scope_helpers.h"
@@ -27,7 +26,6 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "item.h"
@@ -241,7 +239,7 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     return result;
 }
 
-void aim_sling( avatar &who )
+void aim_sling( Character &who )
 {
     ccb::sim::WorldRuntime *const wr = who.world();
     const cata_mp::world_session *const session = wr != nullptr ? wr->multiplayer_session() : nullptr;

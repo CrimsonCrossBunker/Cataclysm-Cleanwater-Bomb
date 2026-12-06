@@ -27,7 +27,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
@@ -291,7 +290,7 @@ void apply_client_bodyparts_and_damage( ccb::sim::WorldRuntime &rt, const JsonOb
 {
     world_session &session = *rt.multiplayer_session();
     if( jo.has_array( "bodyparts" ) ) {
-        avatar &av = rt.u();
+        Character &av = rt.u();
         int total_damage = 0;
         int n_parts = 0;          // parts in this sync
         int n_dropped = 0;        // parts whose HP fell vs. baseline
@@ -383,10 +382,10 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
                                            client_identity_scope( session ) );
             }
             const world_id &host = session.admission.host_world;
-            if( host.valid() ) {
-                rt.u().use_guest_map_memory( PATH_INFO::config_dir_path() /
-                                             "mp_map_memory" / host.str() /
-                                             session.local_player->id.str() );
+            if( host.valid() && rt.session_domain_ops() != nullptr ) {
+                rt.session_domain_ops()->use_guest_map_memory( rt.u(),
+                        PATH_INFO::config_dir_path() / "mp_map_memory" / host.str() /
+                        session.local_player->id.str() );
             }
             client_send_join( session, *session.local_player );
         } catch( const std::exception & ) {
@@ -472,7 +471,7 @@ void client_process_incoming( ccb::sim::WorldRuntime &rt )
 
 std::string client_enrich_action( const ccb::sim::WorldRuntime &rt, const std::string &json )
 {
-    const avatar &av = rt.u();
+    const Character &av = rt.u();
     world_session &session = *rt.multiplayer_session();
 
     std::string enriched = json;

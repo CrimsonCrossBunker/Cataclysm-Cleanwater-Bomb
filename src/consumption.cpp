@@ -20,7 +20,6 @@
 #include <vector>
 
 #include "addiction.h"
-#include "avatar.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "cata_assert.h"
@@ -31,6 +30,7 @@
 #include "creature.h"
 #include "debug.h"
 #include "dialogue.h"
+#include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "effect.h"
 #include "enums.h"
@@ -1961,7 +1961,7 @@ bool ccb::domains::character::consume_effects( Character &char_self,  item &food
     ccb::sim::WorldRuntime *const wr = char_self.world();
     if( wr != nullptr && wr->primary_character() != nullptr && &char_self == &wr->player() &&
         wr->primary_avatar() != nullptr ) {
-        wr->u().add_ingested_kcal( ingested.nutr.calories / 1000 );
+        ccb::domains::character::add_ingested_kcal( wr->u(), ingested.nutr.calories / 1000 );
     }
     for( const auto &v : ingested.nutr.vitamins() ) {
         // update the estimated values for daily vitamins

@@ -15,7 +15,6 @@
 #include <random>
 #include <string>
 
-#include "avatar.h"
 #include "cata_utility.h"
 #include "debug.h"
 #include "dialogue.h"

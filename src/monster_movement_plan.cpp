@@ -6,7 +6,6 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "effect.h"
-#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "monster.h"

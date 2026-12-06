@@ -11,6 +11,10 @@
 class JsonObject;
 class JsonOut;
 class mission;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 struct dialogue_chatbin {
     /**
@@ -60,7 +64,7 @@ struct dialogue_chatbin {
     dialogue_chatbin() = default;
 
     void clear_all();
-    void serialize( JsonOut &json ) const;
+    void serialize( JsonOut &json, const ccb::sim::WorldRuntime *world ) const;
     void deserialize( const JsonObject &data );
 
     std::string first_topic = "TALK_NONE";

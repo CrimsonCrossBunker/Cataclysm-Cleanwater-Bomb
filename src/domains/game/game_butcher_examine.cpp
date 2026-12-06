@@ -12,7 +12,6 @@
 #include "activity_actor_definitions.h"
 #include "activity_item_handling.h"
 #include "auto_pickup.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "butchery.h"
@@ -32,7 +31,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "debug_capture.h"
-#include "game.h"
+#include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
 #include "enums.h"
 #include "event_bus.h"
@@ -270,7 +269,7 @@ struct butcher_menu_choice {
 };
 
 butcher_tile_candidates collect_butcher_candidates(
-    avatar &u, map &here, const tripoint_bub_ms &pos,
+    Character &u, map &here, const tripoint_bub_ms &pos,
     const int factor, const int factorD )
 {
     static const std::string salvage_string = "salvage";
@@ -315,7 +314,7 @@ butcher_tile_candidates collect_butcher_candidates(
 }
 
 std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
-    avatar &u,
+    Character &u,
     const butcher_tile_candidates &cand,
     const std::vector<std::pair<map_stack::iterator, int>> &disassembly_stacks,
     const std::vector<std::pair<map_stack::iterator, int>> &salvage_stacks )
@@ -417,7 +416,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
 }
 
 void execute_butcher_choice(
-    avatar &u, map &here, const tripoint_bub_ms &pos,
+    Character &u, map &here, const tripoint_bub_ms &pos,
     butcher_tile_candidates &cand,
     const std::vector<std::pair<map_stack::iterator, int>> &disassembly_stacks,
     const std::vector<std::pair<map_stack::iterator, int>> &salvage_stacks,
@@ -504,10 +503,13 @@ void execute_butcher_choice(
 
 } // namespace
 
-void game::butcher( const std::optional<tripoint_bub_ms> &p )
+namespace ccb::domains::game
 {
-    map &here = runtime().current_map();
-    avatar &u = sim_world().u;
+
+void butcher( ccb::sim::WorldRuntime &wr, const std::optional<tripoint_bub_ms> &p )
+{
+    map &here = wr.current_map();
+    Character &u = ccb::internal::game_split::sim_world_ref( wr ).u;
     if( u.body_state().controlling_vehicle ) {
         ccb::sim::messages::push( u.world(),  m_info, _( "You can't butcher while driving!" ) );
         return;
@@ -545,7 +547,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         return;
     }
 
-    if( Creature *hostile_critter = is_hostile_very_close( true ); hostile_critter != nullptr ) {
+    if( Creature *hostile_critter = is_hostile_very_close( wr, true ); hostile_critter != nullptr ) {
         if( !ccb::sim::prompts::confirm_crafting_yn( "game::butcher_hostile",
                 string_format( _( "You see %s nearby!  Start butchering anyway?" ),
                                hostile_critter->disp_name() ) ) ) {
@@ -581,7 +583,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     }
     execute_butcher_choice( u, here, pos, cand, disassembly_stacks, salvage_stacks, *choice );
 }
-pulp_data game::calculate_character_ability_to_pulp( const Character &you )
+pulp_data calculate_character_ability_to_pulp( ccb::sim::WorldRuntime &wr, const Character &you )
 {
     pulp_data pd{};
 
@@ -669,21 +671,22 @@ pulp_data game::calculate_character_ability_to_pulp( const Character &you )
     // we would assume there is some time between attacks, where you try to reach some sweet spot,
     // cut the part with a knife, or plain rest because you are not athletic enough
     // REGEN_RATE + 1 purely to prevent you regening all of your stamina in the process + apply muscle strain when it be implemented
-    pd.pulp_effort = options_manager::get_option<float>( runtime().options(),
+    pd.pulp_effort = options_manager::get_option<float>( wr.options(),
         "PLAYER_BASE_STAMINA_REGEN_RATE" ) + 1;
 
     return pd;
 }
 
-pulp_data game::calculate_pulpability( const Character &you, const mtype &corpse_mtype )
+pulp_data calculate_pulpability( ccb::sim::WorldRuntime &wr, const Character &you,
+                                 const mtype &corpse_mtype )
 {
-    pulp_data pd = calculate_character_ability_to_pulp( you );
+    pulp_data pd = calculate_character_ability_to_pulp( wr, you );
 
-    return calculate_pulpability( you, corpse_mtype, pd );
+    return calculate_pulpability( wr, you, corpse_mtype, pd );
 }
 
-pulp_data game::calculate_pulpability( const Character &you, const mtype &corpse_mtype,
-                                       pulp_data pd )
+pulp_data calculate_pulpability( ccb::sim::WorldRuntime & /*wr*/, const Character &you,
+                                 const mtype &corpse_mtype, pulp_data pd )
 {
     // potentially make a new var and stash all this calculations in corpse
 
@@ -744,23 +747,24 @@ pulp_data game::calculate_pulpability( const Character &you, const mtype &corpse
     return pd;
 }
 
-bool game::can_pulp_corpse( const Character &you, const mtype &corpse_mtype )
+bool can_pulp_corpse( ccb::sim::WorldRuntime &wr, const Character &you, const mtype &corpse_mtype )
 {
-    pulp_data pd = calculate_pulpability( you, corpse_mtype );
+    pulp_data pd = calculate_pulpability( wr, you, corpse_mtype );
 
-    return can_pulp_corpse( pd );
+    return can_pulp_corpse( wr, pd );
 }
 
-bool game::can_pulp_corpse( const pulp_data &pd )
+bool can_pulp_corpse( ccb::sim::WorldRuntime & /*wr*/, const pulp_data &pd )
 {
     // if pulping is longer than an hour, this is a hard no
     return pd.time_to_pulp < 3600;
 }
 
-bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype )
+bool can_pulp_acid_corpse( ccb::sim::WorldRuntime &wr, const Character &you,
+                           const mtype &corpse_mtype )
 {
-    if( &you == &sim_world().u &&
-        !options_manager::get_option<bool>( runtime().options(), "ACID_DANGER_WARNING" ) ) {
+    if( &you == &ccb::internal::game_split::sim_world_ref( wr ).u &&
+        !options_manager::get_option<bool>( wr.options(), "ACID_DANGER_WARNING" ) ) {
         return true;
     }
     const bool acid_immune = you.is_immune_damage( damage_acid ) ||
@@ -774,3 +778,5 @@ bool game::can_pulp_acid_corpse( const Character &you, const mtype &corpse_mtype
 
     return true;
 }
+
+} // namespace ccb::domains::game

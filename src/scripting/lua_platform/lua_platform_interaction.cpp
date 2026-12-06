@@ -22,8 +22,8 @@ extern "C" {
 #include <vector>
 
 #include "action.h"
-#include "avatar.h"
 #include "cached_options.h"
+#include "character.h"
 #include "coordinates.h"
 #include "lua_platform_bindings_coords.h"
 #include "map.h"
@@ -114,7 +114,7 @@ sol::object choose_map_square(
         message, "message", "services.targeting.choose_map_square" );
     map &here = require_active_map(
                     world, "services.targeting.choose_map_square" );
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
+    Character &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
     tripoint_bub_ms center =
         player.pos_bub( here ) + player.mind().view_offset;
     if( requested_center ) {
@@ -233,7 +233,7 @@ sol::object choose_area(
         message, "message", "services.targeting.choose_area" );
     map &here = require_active_map(
                     world, "services.targeting.choose_area" );
-    avatar &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
+    Character &player = ( here.world() != nullptr ? here.world()->u() : world->u() );
     tripoint_bub_ms center =
         player.pos_bub( here ) + player.mind().view_offset;
     if( requested_start ) {

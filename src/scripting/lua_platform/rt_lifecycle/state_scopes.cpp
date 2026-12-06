@@ -21,10 +21,10 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "cata_path.h"
 #include "cata_scope_helpers.h"
+#include "character.h"
 #include "character_action_guard.h"
 #include "safe_reference.h"
 #include "creature_tracker.h"

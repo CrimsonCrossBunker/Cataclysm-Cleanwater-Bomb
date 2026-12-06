@@ -20,7 +20,7 @@
 #include "character_id.h"
 #include "core/world_services_fwd.h"
 #include "cuboid_rectangle.h"
-#include "game.h"
+#include "domains/game/game_types.h"
 #include "map_scale_constants.h"
 #include "memory_fast.h"
 #include "point.h"
@@ -1015,24 +1015,6 @@ class zone_manager
         }
     private:
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
-};
-
-/**
-* TO-DO: update to ImGui
-*/
-class zone_edit_session;
-
-class zone_manager_ui
-{
-    public:
-        static void display_zone_actions( const std::shared_ptr < zone_edit_session > &server_draft =
-                                              nullptr );
-        static void display_zone_manager( const std::shared_ptr < zone_edit_session > &server_draft =
-                                              nullptr );
-        static shared_ptr_fast < game::draw_callback_t > create_zone_callback(
-            const std::optional < tripoint_bub_ms > &zone_start,
-            const std::optional < tripoint_bub_ms > &zone_end,
-            const bool &zone_blink, const bool &zone_cursor, const bool &is_moving_zone = false );
 };
 
 void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end,

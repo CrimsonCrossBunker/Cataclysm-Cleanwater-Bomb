@@ -5,7 +5,6 @@
 #include <list>
 #include <stdexcept>
 
-#include "avatar.h"
 #include "avatar_action.h"
 #include "bodypart.h"
 #include "cata_utility.h"

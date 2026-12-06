@@ -4,6 +4,7 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
+#include "domains/character/player_session_state.h"
 #include "enums.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
@@ -69,10 +70,10 @@ TEST_CASE( "memory_layer_values_own_content_and_classify_decoration_prefixes",
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 50, 50, 0 );
     const tripoint_abs_ms absolute = here.get_abs( pos );
-    you.prepare_map_memory_region( absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
-    you.memorize_terrain( absolute, "t_floor", 2, 3 );
-    you.memorize_decoration( absolute, "f_chair", 1, 2 );
-    const memorized_tile before = you.get_memorized_tile( absolute );
+    ccb::domains::character::prepare_map_memory_region( you, absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
+    ccb::domains::character::memorize_terrain( you, absolute, "t_floor", 2, 3 );
+    ccb::domains::character::memorize_decoration( you, absolute, "f_chair", 1, 2 );
+    const memorized_tile before = ccb::domains::character::get_memorized_tile( you, absolute );
     tile_render_info::sprite cached{ lit_level::MEMORIZED, { true, true, true, true, true } };
     const tile_layer_capture_input input{ pos, lit_level::DARK, cached.invisible, cached, true, false };
     const auto terrain = capture_terrain_layer( here, you, input, {} );
@@ -85,14 +86,14 @@ TEST_CASE( "memory_layer_values_own_content_and_classify_decoration_prefixes",
     CHECK( terrain->light == lit_level::MEMORIZED );
     CHECK( terrain->night_vision );
     CHECK_FALSE( capture_trap_layer( here, you, input, {} ) );
-    CHECK( you.get_memorized_tile( absolute ) == before );
-    you.memorize_decoration( absolute, "tr_beartrap", 3, 1 );
+    CHECK( ccb::domains::character::get_memorized_tile( you, absolute ) == before );
+    ccb::domains::character::memorize_decoration( you, absolute, "tr_beartrap", 3, 1 );
     const auto trap = capture_trap_layer( here, you, input, {} );
     REQUIRE( trap );
     CHECK( trap->id == "tr_beartrap" );
     CHECK( trap->rotation == 1 );
     CHECK_FALSE( capture_furniture_layer( here, you, input, {} ) );
-    you.memorize_clear_decoration( absolute );
+    ccb::domains::character::memorize_clear_decoration( you, absolute );
     CHECK( furniture->id == "f_chair" );
     CHECK( trap->id == "tr_beartrap" );
 }
@@ -105,8 +106,8 @@ TEST_CASE( "explicit_layer_overrides_keep_full_light_and_do_not_memorize", "[til
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 50, 50, 0 );
     const tripoint_abs_ms absolute = here.get_abs( pos );
-    you.prepare_map_memory_region( absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
-    const memorized_tile before = you.get_memorized_tile( absolute );
+    ccb::domains::character::prepare_map_memory_region( you, absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
+    const memorized_tile before = ccb::domains::character::get_memorized_tile( you, absolute );
     tile_render_info::sprite cached{ lit_level::DARK, {} };
     for( bool hidden : {
              false, true
@@ -132,7 +133,7 @@ TEST_CASE( "explicit_layer_overrides_keep_full_light_and_do_not_memorize", "[til
             CHECK( view->fixed_light );
             CHECK( view->absolute_position == absolute );
         }
-        CHECK( you.get_memorized_tile( absolute ) == before );
+        CHECK( ccb::domains::character::get_memorized_tile( you, absolute ) == before );
     }
 }
 TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
@@ -144,7 +145,7 @@ TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
     avatar &you = get_avatar();
     const tripoint_bub_ms pos( 50, 50, 0 );
     const tripoint_abs_ms absolute = here.get_abs( pos );
-    you.prepare_map_memory_region( absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
+    ccb::domains::character::prepare_map_memory_region( you, absolute - tripoint( 2, 2, 0 ), absolute + tripoint( 2, 2, 0 ) );
     tile_render_info::sprite cached{ lit_level::LOW, {} };
     cached.set_ter_content( ter_id( "t_floor" ), 3, 1 );
     cached.set_furn_content( furn_id( "f_chair" ), 2, 2 );
@@ -190,8 +191,8 @@ TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
     CHECK( retained.night_vision );
     // Reusing storage must still query this capture's preview/memory state.
     // Seed existing memory explicitly; clear_avatar need not clear every region.
-    you.memorize_terrain( here.get_abs( pos ), "t_floor", 2, 1 );
-    const memorized_tile before_preview = you.get_memorized_tile( here.get_abs( pos ) );
+    ccb::domains::character::memorize_terrain( you, here.get_abs( pos ), "t_floor", 2, 1 );
+    const memorized_tile before_preview = ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) );
     input.invisible.fill( true );
     REQUIRE( capture_terrain_layer( here, you, input,
     { { pos, ter_id( "t_wall" ) } }, output ) );
@@ -199,19 +200,19 @@ TEST_CASE( "reused_layer_capture_keeps_owned_values_and_refreshes_every_field",
     CHECK( output.light == lit_level::LIT );
     CHECK_FALSE( output.night_vision );
     CHECK( output.fixed_light );
-    CHECK( you.get_memorized_tile( here.get_abs( pos ) ).get_ter_id() == before_preview.get_ter_id() );
-    CHECK( you.get_memorized_tile( here.get_abs( pos ) ).get_ter_subtile() ==
+    CHECK( ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) ).get_ter_id() == before_preview.get_ter_id() );
+    CHECK( ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) ).get_ter_subtile() ==
            before_preview.get_ter_subtile() );
-    CHECK( you.get_memorized_tile( here.get_abs( pos ) ).get_ter_rotation() ==
+    CHECK( ccb::domains::character::get_memorized_tile( you, here.get_abs( pos ) ).get_ter_rotation() ==
            before_preview.get_ter_rotation() );
-    you.memorize_terrain( here.get_abs( pos ), "t_grass", 4, 3 );
+    ccb::domains::character::memorize_terrain( you, here.get_abs( pos ), "t_grass", 4, 3 );
     REQUIRE( capture_terrain_layer( here, you, input, {}, output ) );
     CHECK( output.id == "t_grass" );
     CHECK( output.subtile == 4 );
     CHECK( output.rotation == 3 );
     CHECK( output.light == lit_level::MEMORIZED );
     CHECK_FALSE( output.fixed_light );
-    you.memorize_terrain( here.get_abs( pos ), "", 0, 0 );
+    ccb::domains::character::memorize_terrain( you, here.get_abs( pos ), "", 0, 0 );
     CHECK_FALSE( capture_terrain_layer( here, you, input, {}, output ) );
     CHECK( rng_get_engine() == engine );
 }

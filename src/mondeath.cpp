@@ -14,7 +14,6 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "enums.h"
-#include "game.h"
 #include "harvest.h"
 #include "item.h"
 #include "itype.h"

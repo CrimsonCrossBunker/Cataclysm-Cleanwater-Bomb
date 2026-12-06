@@ -1,5 +1,4 @@
 #include "item_activation.h"
-#include "avatar.h"
 #include "remote_vehicle_activity.h"
 #include "tool_activity_target.h"
 
@@ -97,7 +96,7 @@ bool query_item_activation_choices( const item_location &location, const std::st
         const use_function *use = source.type->get_use( method );
         const iuse_actor *link = use ? use->get_actor_ptr() : nullptr;
         cable_link_selection selection;
-        avatar &you = wr->u();
+        Character &you = wr->u();
         map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
                     ? you.world()->current_map()
                     : wr->current_map();

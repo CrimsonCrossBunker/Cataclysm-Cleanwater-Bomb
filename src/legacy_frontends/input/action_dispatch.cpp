@@ -4,6 +4,7 @@
 #include "domains/game/sim_world.h"
 
 #include "domains/combat/combat_internal.h"
+#include "legacy_frontends/input/action_dispatch.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "sim/prompts/session_prompt_port.h"
 
@@ -55,6 +56,8 @@
 #include "distraction_manager.h"
 #include "do_turn.h"
 #include "domains/character/character_actions.h"
+#include "domains/character/player_session_state.h"
+#include "domains/game/world_ops.h"
 #include "event.h"
 #include "event_bus.h"
 #include "faction.h"
@@ -161,7 +164,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             return *handled;
         }
         if( act == ACTION_LIST_ITEMS ) {
-            list_surroundings();
+            ccb::domains::game::list_surroundings( runtime() );
             return false;
         }
         if( act == ACTION_PICKUP || act == ACTION_PICKUP_ALL ) {
@@ -447,7 +450,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_LIST_ITEMS:
-            list_surroundings();
+            ccb::domains::game::list_surroundings( runtime() );
             break;
 
         case ACTION_ZONES:
@@ -567,7 +570,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         case ACTION_IGNORE_ENEMY:
             if( sim_world().safe_mode == SAFE_MODE_STOP ) {
                 add_msg( m_info, _( "Ignoring enemy!" ) );
-                for( auto &elem : player_character.get_mon_visible().new_seen_mon ) {
+                for( auto &elem : ccb::domains::character::get_mon_visible( player_character ).new_seen_mon ) {
                     monster &critter = *elem;
                     critter.ignoring = rl_dist( player_character.pos_bub(), critter.pos_bub() );
                 }

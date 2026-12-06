@@ -290,7 +290,7 @@ conditional_t::func f_is_avatar( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
         const Character *ch = d.const_actor( is_npc )->get_const_character();
-        return ch != nullptr && ch->world() != nullptr && ch == ch->world()->primary_character();
+        return ch != nullptr && ch->script_actor_kind() == "avatar";
     };
 }
 

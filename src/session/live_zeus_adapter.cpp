@@ -11,7 +11,6 @@
 #include <variant>
 #include <vector>
 
-#include "avatar.h"
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
@@ -100,7 +99,7 @@ Character *resolve_character( sim::WorldRuntime *world, const std::int64_t raw_i
     }
     const character_id cid( static_cast<int>( raw_id ) );
     if( !cid.is_valid() ) { err = "Invalid character id"; return nullptr; }
-    avatar &you = world->u();
+    Character &you = world->u();
     if( you.getID() == cid ) {
         return !you.is_dead_state() ? &you : ( err = "Avatar is dead", nullptr );
     }

@@ -19,7 +19,6 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "character_action_guard.h"
-#include "avatar.h"
 #include "build_reqs.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -362,7 +361,7 @@ namespace
 
 std::vector<std::string> format_construction_stage_buffer(
     const construction &current_con, const int stage_counter, const bool multi_stage,
-    avatar &player_character, const temp_crafting_inventory &total_inv,
+    Character &player_character, const temp_crafting_inventory &total_inv,
     const int available_window_width, const nc_color &color_stage )
 {
     std::vector<std::string> current_buffer;
@@ -452,7 +451,7 @@ std::vector<std::string> format_construction_stage_buffer(
 void build_construction_info_buffer(
     const int w_height, const std::vector<std::string> &notes,
     const std::vector<construction_group_str_id> &constructs,
-    int &select, const int filter_mode, avatar &player_character,
+    int &select, const int filter_mode, Character &player_character,
     const temp_crafting_inventory &total_inv, const int available_window_width,
     const nc_color &color_stage, int &available_buffer_height,
     int &current_construct_breakpoint, std::vector<int> &construct_buffer_breakpoints,
@@ -514,7 +513,7 @@ void build_construction_info_buffer(
 }
 
 void finish_place_construction(
-    avatar &player_character,
+    Character &player_character,
     const tripoint_bub_ms &pnt,
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons )

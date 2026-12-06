@@ -40,7 +40,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "avatar.h"
 #include "avatar_action.h"
 #include "construction.h"
 #include "craft_command.h"

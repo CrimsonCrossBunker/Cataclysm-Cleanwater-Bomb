@@ -1,4 +1,5 @@
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_sim_ops.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -397,8 +398,10 @@ sol::table visible_monsters_by_direction(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    const monster_visible_info *visible_ptr = character->get_mon_visible_ptr();
-    if( visible_ptr == nullptr ) {
+    const ccb::sim::WorldRuntime *const world =
+        character->world() != nullptr ? character->world() : runtime_generation.world_runtime();
+    if( world == nullptr || world->sim_ops() == nullptr ||
+        !world->sim_ops()->has_player_session( *character ) ) {
         return make_game_error_result( state, {
             "wrong_subtype", "visible_monsters requires an avatar handle"
         } );
@@ -411,18 +414,15 @@ sol::table visible_monsters_by_direction(
             "N, NE, E, SE, S, SW, W, NW, or L" );
     }
     const std::size_t index = static_cast<std::size_t>( *parsed );
-    const monster_visible_info &visible = *visible_ptr;
-    int total = 0;
-    for( const auto &entry : visible.unique_mons[index] ) {
-        total += std::max( entry.second, 0 );
-    }
+    const ccb::sim::MonsterVisibleSummary summary =
+        world->sim_ops()->monster_visible_summary();
+    const ccb::sim::MonsterVisibleDirectionSummary &dir = summary.directions[index];
     sol::table result = state.create_table();
     result["direction"] = requested_direction;
-    result["count"] = total;
-    result["type_count"] = visible.unique_mons[index].size();
-    result["present"] = !visible.unique_mons[index].empty();
-    result["dangerous"] = index < visible.dangerous.size() &&
-                          visible.dangerous[index];
+    result["count"] = static_cast<int>( dir.monsters );
+    result["type_count"] = dir.monster_groups;
+    result["present"] = dir.monster_groups > 0;
+    result["dangerous"] = dir.dangerous;
     return result;
 }
 
