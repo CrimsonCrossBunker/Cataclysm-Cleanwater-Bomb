@@ -1,4 +1,5 @@
 #include "domains/savegame/savegame_internal.h"
+#include "domains/savegame/character_component_codec.h"
 
 #include <algorithm>
 #include <array>
@@ -289,54 +290,33 @@ void store_character_stats_and_needs( const Character &ch, JsonOut &json )
         json.member( "weapon", inv.weapon ); // also saves contents
     }
 
-    // stat
-    json.member( "str_max", body.str_max );
-    json.member( "dex_max", body.dex_max );
-    json.member( "int_max", body.int_max );
-    json.member( "per_max", body.per_max );
+    // stat + core scalar identity/body/metabolism components via versioned declarative codec
+    json.member( "ccb_component_schema_version",
+                 static_cast<int>( ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION ) );
+    ccb::domains::savegame::write_schema_fields_json(
+        ccb::domains::savegame::character_body_scalar_schema(), body, json );
 
     json.member( "str_bonus", ch.get_str_bonus() );
     json.member( "dex_bonus", ch.get_dex_bonus() );
     json.member( "per_bonus", ch.get_per_bonus() );
     json.member( "int_bonus", ch.get_int_bonus() );
 
-    json.member( "name", ident.name );
+    ccb::domains::savegame::write_schema_fields_json(
+        ccb::domains::savegame::character_identity_scalar_schema(), ident, json );
     json.member( "play_name", ident.play_name );
-
-    json.member( "base_age", ident.init_age );
-    json.member( "base_height", ident.init_height );
     json.member_as_string( "blood_type", body.my_blood_type );
-    json.member( "blood_rh_factor", body.blood_rh_factor );
-    json.member( "avg_nat_bpm", body.avg_nat_bpm );
 
-    json.member( "custom_profession", ident.custom_profession );
+    // metabolism scalars (including stored_calories)
+    ccb::domains::savegame::write_schema_fields_json(
+        ccb::domains::savegame::character_metabolism_scalar_schema(), met, json );
 
-    // health
-    json.member( "healthy", met.lifestyle );
-    json.member( "healthy_mod", met.daily_health );
-    json.member( "health_tally", met.health_tally );
-
-    // sensitivity
-    json.member( "sensitive", met.sensitive );
-    json.member( "sensitive_mod", met.sensitive_mod );
-
-    // sleep
+    // sleep & activity durations / compound fields
     json.member( "daily_sleep", met.daily_sleep );
     json.member( "continuous_sleep", met.continuous_sleep );
 
-    // needs
-    json.member( "thirst", met.thirst );
-    json.member( "hunger", met.hunger );
-    json.member( "sleepiness", met.sleepiness );
-    json.member( "cardio_acc", met.cardio_acc );
     json.member( "activity_history", met.activity_history );
-    json.member( "sleep_deprivation", met.sleep_deprivation );
-    json.member( "stored_calories", met.stored_calories );
-    json.member( "radiation", met.radiation );
-    json.member( "stamina", met.stamina );
     json.member( "vitamin_levels", met.vitamin_levels );
     json.member( "daily_vitamins", met.daily_vitamins );
-    json.member( "pkill", met.pkill );
     json.member( "omt_path", mnd.omt_path );
     json.member( "consumption_history", met.consumption_history );
 
@@ -355,21 +335,16 @@ void store_character_stats_and_needs( const Character &ch, JsonOut &json )
         json.member( "fetch_data", things_to_fetch );
     }
 
-    json.member( "stim", met.stim );
     json.member( "type_of_scent", body.type_of_scent );
     json.member( "focus_pool", mnd.focus_pool );
 
-    json.member( "kill_xp", ident.kill_xp );
-
     json.member( "mental_metrics" );
     json.start_object();
-    json.member( "guilt_kills", mnd.mental_metric_guilt_kills );
-    json.member( "human_dissections", mnd.mental_metric_human_dissections );
-    json.member( "cannibalism", mnd.mental_metric_cannibalism );
+    ccb::domains::savegame::write_schema_fields_json(
+        ccb::domains::savegame::character_mental_metrics_schema(), mnd, json );
     json.end_object();
 
     json.member( "underwater", ch.underwater );
-    json.member( "oxygen", met.oxygen );
 }
 
 void store_character_traits_and_progression( const Character &ch, JsonOut &json )

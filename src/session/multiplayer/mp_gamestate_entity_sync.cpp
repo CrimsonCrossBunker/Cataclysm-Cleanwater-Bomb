@@ -38,6 +38,7 @@
 #include "mp_world_session.h"
 #include "npc.h"
 #include "player_activity.h"
+#include "sim/world/component_codec.h"
 #include "point.h"
 #include "rng.h"
 #include "sim/world/world_runtime.h"
@@ -263,17 +264,17 @@ std::string build_monster_list( const ccb::sim::WorldRuntime &rt,
         const uint32_t nid = rt.multiplayer_session()->replication.entity_ids.assign( *mon_ptr );
         seen_nids.insert( nid );
         const int mon_facing = ( mon_ptr->facing == FacingDirection::LEFT ) ? 0 : 1;
-        std::ostringstream nickname;
-        JsonOut name_out( nickname );
-        name_out.write( mon_ptr->nickname );
-        std::string rec = "{\"nid\":" + std::to_string( nid )
-                          + R"(,"id":")" + mon_ptr->type->id.str() + "\""
-                          + ",\"x\":" + std::to_string( mp.x() )
-                          + ",\"y\":" + std::to_string( mp.y() )
-                          + ",\"z\":" + std::to_string( mp.z() )
-                          + ",\"hp\":" + std::to_string( mon_ptr->get_hp() )
-                          + ",\"facing\":" + std::to_string( mon_facing )
-                          + ",\"nickname\":" + nickname.str() + "}";
+        const ccb::sim::mp_monster_snapshot_record snap{
+            nid,
+            mon_ptr->type->id.str(),
+            mp.x(),
+            mp.y(),
+            mp.z(),
+            mon_ptr->get_hp(),
+            mon_facing,
+            mon_ptr->nickname
+        };
+        const std::string rec = ccb::sim::encode_mp_monster_snapshot_json( snap );
         // Delta gate: emit only if new or changed since last broadcast. nid + id
         // are stable, so an identical record string means x/y/z/hp/facing are all
         // unchanged → the client already holds this exact state, omit it.

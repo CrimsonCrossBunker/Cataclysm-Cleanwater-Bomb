@@ -1,4 +1,5 @@
 #include "sim/world/blueprint.h"
+#include "sim/world/component_codec.h"
 
 #include <algorithm>
 #include <cctype>
@@ -61,6 +62,9 @@ class lua_bp_parser
                 return false;
             }
 
+            blueprint_header_record hdr;
+            const auto &hdr_schema = blueprint_header_schema();
+            hdr_schema.apply_defaults( hdr );
             blueprint bp;
             while( true ) {
                 skip_ws_and_comments();
@@ -79,29 +83,31 @@ class lua_bp_parser
                 }
                 skip_ws_and_comments();
 
-                if( key == "id" ) {
-                    if( !parse_string( bp.id, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "width" ) {
-                    if( !parse_int( bp.width, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "height" ) {
-                    if( !parse_int( bp.height, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "min_dz" ) {
-                    if( !parse_int( bp.min_dz, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "max_dz" ) {
-                    if( !parse_int( bp.max_dz, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "cells" ) {
+                if( key == "cells" ) {
                     if( !parse_cells( bp.cells, out_error ) ) {
                         return false;
+                    }
+                } else if( const auto *desc = hdr_schema.find_field( key ) ) {
+                    if( std::holds_alternative<std::string>( desc->default_value ) ) {
+                        std::string sv;
+                        if( !parse_string( sv, out_error ) ) {
+                            return false;
+                        }
+                        desc->setter( hdr, ccb::protocol::field_value{ std::move( sv ) } );
+                    } else {
+                        int iv = 0;
+                        if( !parse_int( iv, out_error ) ) {
+                            return false;
+                        }
+                        if( std::holds_alternative<std::uint64_t>( desc->default_value ) ) {
+                            if( iv < 0 ) {
+                                out_error = make_error( "Unsigned blueprint field '" + key + "' cannot be negative" );
+                                return false;
+                            }
+                            desc->setter( hdr, ccb::protocol::field_value{ static_cast<std::uint64_t>( iv ) } );
+                        } else {
+                            desc->setter( hdr, ccb::protocol::field_value{ static_cast<std::int64_t>( iv ) } );
+                        }
                     }
                 } else {
                     out_error = make_error( "Unknown blueprint field '" + key + "'" );
@@ -110,6 +116,12 @@ class lua_bp_parser
 
                 skip_separator();
             }
+            bp.id = std::move( hdr.id );
+            bp.width = hdr.width;
+            bp.height = hdr.height;
+            bp.min_dz = hdr.min_dz;
+            bp.max_dz = hdr.max_dz;
+            bp.schema_version = hdr.schema_version;
 
             skip_ws_and_comments();
             if( pos_ != src_.size() ) {
@@ -367,25 +379,19 @@ class lua_bp_parser
                 }
                 skip_ws_and_comments();
 
-                if( key == "dx" ) {
-                    if( !parse_int( out_cell.dx, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "dy" ) {
-                    if( !parse_int( out_cell.dy, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "dz" ) {
-                    if( !parse_int( out_cell.dz, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "terrain_id" ) {
-                    if( !parse_string( out_cell.terrain_id, out_error ) ) {
-                        return false;
-                    }
-                } else if( key == "furniture_id" ) {
-                    if( !parse_string( out_cell.furniture_id, out_error ) ) {
-                        return false;
+                if( const auto *desc = blueprint_cell_schema().find_field( key ) ) {
+                    if( std::holds_alternative<std::string>( desc->default_value ) ) {
+                        std::string sv;
+                        if( !parse_string( sv, out_error ) ) {
+                            return false;
+                        }
+                        desc->setter( out_cell, ccb::protocol::field_value{ std::move( sv ) } );
+                    } else {
+                        int iv = 0;
+                        if( !parse_int( iv, out_error ) ) {
+                            return false;
+                        }
+                        desc->setter( out_cell, ccb::protocol::field_value{ static_cast<std::int64_t>( iv ) } );
                     }
                 } else {
                     out_error = make_error( "Unknown blueprint cell field '" + key + "'" );
@@ -444,6 +450,18 @@ blueprint rotate_blueprint( const blueprint &src, const int rotation_steps )
     return rotated;
 }
 
+std::vector<std::uint8_t> export_blueprint_binary( const blueprint &bp )
+{
+    return encode_blueprint_binary( bp );
+}
+
+bool parse_blueprint_binary( const std::vector<std::uint8_t> &bytes,
+                             blueprint &out_bp,
+                             std::string &out_error )
+{
+    return decode_blueprint_binary( bytes, out_bp, out_error );
+}
+
 std::string export_blueprint_lua( const blueprint &bp )
 {
     std::vector<blueprint_cell> sorted_cells = bp.cells;
@@ -453,20 +471,46 @@ std::string export_blueprint_lua( const blueprint &bp )
                std::tie( b.dz, b.dy, b.dx, b.terrain_id, b.furniture_id );
     } );
 
+    const blueprint_header_record hdr{
+        bp.id,
+        bp.width,
+        bp.height,
+        bp.min_dz,
+        bp.max_dz,
+        bp.schema_version != 0 ? bp.schema_version : 1U
+    };
     std::ostringstream out;
     out << "return {\n";
-    out << "    id = \"" << escape_lua_string( bp.id ) << "\",\n";
-    out << "    width = " << bp.width << ",\n";
-    out << "    height = " << bp.height << ",\n";
-    out << "    min_dz = " << bp.min_dz << ",\n";
-    out << "    max_dz = " << bp.max_dz << ",\n";
+    for( const auto &f : blueprint_header_schema().fields ) {
+        const ccb::protocol::field_value val = f.getter( hdr );
+        out << "    " << f.name << " = ";
+        if( const auto *sv = std::get_if<std::string>( &val ) ) {
+            out << "\"" << escape_lua_string( *sv ) << "\"";
+        } else if( const auto *iv = std::get_if<std::int64_t>( &val ) ) {
+            out << *iv;
+        } else if( const auto *uv = std::get_if<std::uint64_t>( &val ) ) {
+            out << *uv;
+        }
+        out << ",\n";
+    }
     out << "    cells = {\n";
+    const auto &cell_schema = blueprint_cell_schema();
     for( const blueprint_cell &cell : sorted_cells ) {
-        out << "        { dx = " << cell.dx
-            << ", dy = " << cell.dy
-            << ", dz = " << cell.dz
-            << ", terrain_id = \"" << escape_lua_string( cell.terrain_id ) << "\""
-            << ", furniture_id = \"" << escape_lua_string( cell.furniture_id ) << "\" },\n";
+        out << "        { ";
+        for( std::size_t idx = 0; idx < cell_schema.fields.size(); ++idx ) {
+            const auto &cf = cell_schema.fields[idx];
+            if( idx > 0 ) {
+                out << ", ";
+            }
+            const ccb::protocol::field_value val = cf.getter( cell );
+            out << cf.name << " = ";
+            if( const auto *sv = std::get_if<std::string>( &val ) ) {
+                out << "\"" << escape_lua_string( *sv ) << "\"";
+            } else if( const auto *iv = std::get_if<std::int64_t>( &val ) ) {
+                out << *iv;
+            }
+        }
+        out << " },\n";
     }
     out << "    },\n";
     out << "}\n";

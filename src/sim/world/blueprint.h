@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_SIM_WORLD_BLUEPRINT_H
 #define CATA_SRC_SIM_WORLD_BLUEPRINT_H
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,7 @@ struct blueprint {
     int min_dz = 0;
     int max_dz = 0;
     std::vector<blueprint_cell> cells;
+    std::uint32_t schema_version = 1;
 };
 
 blueprint rotate_blueprint( const blueprint &src, int rotation_steps );
@@ -32,6 +34,12 @@ std::string export_blueprint_lua( const blueprint &bp );
 bool parse_blueprint_lua( const std::string &lua_source,
                           blueprint &out_bp,
                           std::string &out_error );
+
+std::vector<std::uint8_t> export_blueprint_binary( const blueprint &bp );
+
+bool parse_blueprint_binary( const std::vector<std::uint8_t> &bytes,
+                             blueprint &out_bp,
+                             std::string &out_error );
 
 } // namespace ccb::sim
 

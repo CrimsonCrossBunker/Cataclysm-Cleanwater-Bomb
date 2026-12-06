@@ -1,4 +1,5 @@
 #include "domains/savegame/savegame_internal.h"
+#include "domains/savegame/character_component_codec.h"
 #include "savegame.h"
 
 #include <algorithm>
@@ -115,11 +116,26 @@ void load_character_core_stats( Character &who, const JsonObject &data )
     auto &mind = who.mind();
     auto &progression = who.progression();
 
-    // stats
-    data.read( "str_max", body.str_max );
-    data.read( "dex_max", body.dex_max );
-    data.read( "int_max", body.int_max );
-    data.read( "per_max", body.per_max );
+    // Core scalar identity/body/metabolism components via versioned declarative codec
+    int component_schema_ver = savegame_loading_version;
+    if( data.has_member( "ccb_component_schema_version" ) ) {
+        int explicit_ver = 0;
+        data.read( "ccb_component_schema_version", explicit_ver );
+        if( savegame_loading_version > 31 ) {
+            component_schema_ver = explicit_ver;
+        } else {
+            component_schema_ver = std::min( savegame_loading_version, explicit_ver );
+        }
+    }
+    const ccb::protocol::schema_version_t codec_ver =
+        component_schema_ver > 0
+        ? static_cast<ccb::protocol::schema_version_t>( component_schema_ver )
+        : ccb::protocol::schema_version_t{ 0 };
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_body_scalar_schema(), data, body, codec_ver );
+    if( !data.read( "blood_type", body.my_blood_type ) || !data.has_member( "blood_rh_factor" ) ) {
+        ccb::domains::character::randomize_blood( who );
+    }
 
     int loaded_str_bonus = 0;
     int loaded_dex_bonus = 0;
@@ -135,36 +151,18 @@ void load_character_core_stats( Character &who, const JsonObject &data )
     who.set_int_bonus( loaded_int_bonus );
     data.read( "omt_path", mind.omt_path );
 
-    data.read( "name", identity.name );
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_identity_scalar_schema(), data, identity, codec_ver );
     data.read( "play_name", identity.play_name );
-    data.read( "base_age", identity.init_age );
-    data.read( "base_height", identity.init_height );
-    if( !data.read( "blood_type", body.my_blood_type ) ||
-        !data.read( "blood_rh_factor", body.blood_rh_factor ) ) {
-        ccb::domains::character::randomize_blood( who );
-    }
-    data.read( "avg_nat_bpm", body.avg_nat_bpm );
-    data.read( "custom_profession", identity.custom_profession );
 
     // sleep
     data.read( "daily_sleep", metabolism.daily_sleep );
     data.read( "continuous_sleep", metabolism.continuous_sleep );
 
-    // needs
-    data.read( "thirst", metabolism.thirst );
-    data.read( "hunger", metabolism.hunger );
-    data.read( "sleepiness", metabolism.sleepiness );
-    data.read( "cardio_acc", metabolism.cardio_acc );
+    // needs (including declarative stored_calories <= 31 kcal -> cal migration)
     data.read( "activity_history", metabolism.activity_history );
-    data.read( "sleep_deprivation", metabolism.sleep_deprivation );
-    data.read( "stored_calories", metabolism.stored_calories );
-    // stored_calories was changed from being in kcal to being in just cal
-    if( savegame_loading_version <= 31 ) {
-        metabolism.stored_calories *= 1000;
-    }
-    data.read( "radiation", metabolism.radiation );
-    data.read( "oxygen", metabolism.oxygen );
-    data.read( "pkill", metabolism.pkill );
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_metabolism_scalar_schema(), data, metabolism, codec_ver );
     data.read( "type_of_scent", body.type_of_scent );
     data.read( "focus_pool", mind.focus_pool );
 
@@ -207,9 +205,7 @@ void load_character_core_stats( Character &who, const JsonObject &data )
 
 void load_character_health_and_progression( Character &who, const JsonObject &data )
 {
-    auto &identity = who.identity();
     auto &body = who.body_state();
-    auto &metabolism = who.metabolism();
     auto &mind = who.mind();
     auto &progression = who.progression();
 
@@ -218,13 +214,6 @@ void load_character_health_and_progression( Character &who, const JsonObject &da
     data.read( "stashed_outbounds_backlog", mind.stashed_outbounds_backlog );
     // npc activity on vehicles.
     data.read( "activity_vehicle_part_index", mind.activity_vehicle_part_index );
-    // health
-    data.read( "healthy", metabolism.lifestyle );
-    data.read( "healthy_mod", metabolism.daily_health );
-    data.read( "health_tally", metabolism.health_tally );
-    // sensitivity
-    data.read( "sensitive", metabolism.sensitive );
-    data.read( "sensitive_mod", metabolism.sensitive_mod );
 
     data.read( "proficiencies", progression._proficiencies );
     data.read( "learned_recipes", *progression.learned_recipes );
@@ -236,18 +225,15 @@ void load_character_health_and_progression( Character &who, const JsonObject &da
         }
     }
 
-    // energy
-    data.read( "stim", metabolism.stim );
-    data.read( "stamina", metabolism.stamina );
-    // legacy value, maintained until kill_xp dependency removed from in-repo mods
-    data.read( "kill_xp", identity.kill_xp );
-
     if( data.has_member( "mental_metrics" ) ) {
         JsonObject mental_metrics = data.get_object( "mental_metrics" );
         mental_metrics.allow_omitted_members();
-        mental_metrics.read( "guilt_kills", mind.mental_metric_guilt_kills );
-        mental_metrics.read( "human_dissections", mind.mental_metric_human_dissections );
-        mental_metrics.read( "cannibalism", mind.mental_metric_cannibalism );
+        ccb::domains::savegame::read_schema_fields_json(
+            ccb::domains::savegame::character_mental_metrics_schema(),
+            mental_metrics,
+            mind,
+            ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+            false );
     }
 
     data.read( "moncams", body.moncams );

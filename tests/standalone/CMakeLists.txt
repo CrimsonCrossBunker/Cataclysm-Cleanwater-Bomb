@@ -185,6 +185,7 @@ add_executable(zeus_world_edit_test
     "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
     "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
     "${CCB_ROOT}/src/sim/world/blueprint.cpp"
+    "${CCB_ROOT}/src/sim/world/component_codec.cpp"
     "${CCB_ROOT}/src/sim/world/zeus_executor.cpp"
     "${CCB_ROOT}/src/sim/control/player_control_modes.cpp"
     "${CCB_ROOT}/src/sim/control/prompt_queue.cpp")
@@ -199,6 +200,7 @@ add_executable(sim_session_test
     "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
     "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
     "${CCB_ROOT}/src/sim/world/blueprint.cpp"
+    "${CCB_ROOT}/src/sim/world/component_codec.cpp"
     "${CCB_ROOT}/src/sim/world/zeus_executor.cpp")
 target_include_directories(sim_session_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_session COMMAND sim_session_test)
@@ -333,3 +335,13 @@ add_executable(world_runtime_isolation_test
     "${CCB_ROOT}/src/sim/scripting/script_hook_registry.cpp")
 target_include_directories(world_runtime_isolation_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME world_runtime_isolation COMMAND world_runtime_isolation_test)
+
+add_executable(component_codec_test
+    component_codec_test.cpp
+    "${CCB_ROOT}/src/sim/inspect/inspector.cpp"
+    "${CCB_ROOT}/src/sim/world/blueprint.cpp"
+    "${CCB_ROOT}/src/sim/world/component_codec.cpp"
+    "${CCB_ROOT}/src/sim/world/undo_stack.cpp"
+    "${CCB_ROOT}/src/sim/world/zeus_executor.cpp")
+target_include_directories(component_codec_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME component_codec COMMAND component_codec_test)

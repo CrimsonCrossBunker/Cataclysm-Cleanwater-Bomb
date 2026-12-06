@@ -1,4 +1,5 @@
 #include "sim/world/zeus_executor.h"
+#include "sim/world/component_codec.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -57,32 +58,65 @@ core::status apply_tile_batch( zeus_world_iface &world,
 
 undo_entry make_tile_batch_undo( std::string label,
                                  zeus_world_iface *world_ptr,
-                                 std::vector<tile_edit_record> records )
+                                 const std::vector<tile_edit_record> &records )
 {
+    std::vector<zeus_tile_snapshot_record> before_snaps;
+    std::vector<zeus_tile_snapshot_record> after_snaps;
+    before_snaps.reserve( records.size() );
+    after_snaps.reserve( records.size() );
+    for( const tile_edit_record &rec : records ) {
+        before_snaps.push_back( zeus_tile_snapshot_record{
+            rec.pos.x, rec.pos.y, rec.pos.z, rec.old_terrain_id, rec.old_furniture_id
+        } );
+        after_snaps.push_back( zeus_tile_snapshot_record{
+            rec.pos.x, rec.pos.y, rec.pos.z, rec.new_terrain_id, rec.new_furniture_id
+        } );
+    }
+    std::vector<std::uint8_t> before_blob = encode_zeus_tiles_binary( before_snaps );
+    std::vector<std::uint8_t> after_blob = encode_zeus_tiles_binary( after_snaps );
     return undo_entry{
         std::move( label ),
-        [world_ptr, records]() -> core::status {
-            for( auto it = records.rbegin(); it != records.rend(); ++it )
+        [world_ptr, before_blob]() -> core::status {
+            std::vector<zeus_tile_snapshot_record> decoded;
+            if( !decode_zeus_tiles_binary( before_blob, decoded ) ) {
+                return core::status::failure(
+                    core::status_code::precondition_failed,
+                    "Failed to decode Zeus tile undo snapshot" );
+            }
+            for( auto it = decoded.rbegin(); it != decoded.rend(); ++it )
             {
                 const core::status st = world_ptr->write_tile(
-                    it->pos, it->old_terrain_id, it->old_furniture_id );
+                    protocol::world_coord{ it->x, it->y, it->z },
+                    it->terrain_id,
+                    it->furniture_id );
                 if( !st.ok() ) {
                     return st;
                 }
             }
             return core::status::success();
         },
-        [world_ptr, records]() -> core::status {
-            for( const tile_edit_record &rec : records )
+        [world_ptr, after_blob]() -> core::status {
+            std::vector<zeus_tile_snapshot_record> decoded;
+            if( !decode_zeus_tiles_binary( after_blob, decoded ) ) {
+                return core::status::failure(
+                    core::status_code::precondition_failed,
+                    "Failed to decode Zeus tile redo snapshot" );
+            }
+            for( const zeus_tile_snapshot_record &rec : decoded )
             {
                 const core::status st = world_ptr->write_tile(
-                    rec.pos, rec.new_terrain_id, rec.new_furniture_id );
+                    protocol::world_coord{ rec.x, rec.y, rec.z },
+                    rec.terrain_id,
+                    rec.furniture_id );
                 if( !st.ok() ) {
                     return st;
                 }
             }
             return core::status::success();
-        }
+        },
+        zeus_tile_snapshot_schema().current_version,
+        before_blob,
+        after_blob
     };
 }
 
@@ -109,6 +143,17 @@ zeus_exec_result exec_spawn_entity( const protocol::spawn_entity_cmd &payload,
     zeus_world_iface *world_ptr = &world;
     auto handles = std::make_shared<std::vector<protocol::entity_ref>>( sr.spawned );
     const protocol::spawn_entity_cmd cmd_copy = payload;
+    zeus_entity_property_snapshot_record spawn_snap;
+    if( !sr.spawned.empty() ) {
+        spawn_snap.entity_uid = sr.spawned.front().raw_id();
+        spawn_snap.entity_kind = static_cast<std::uint32_t>( sr.spawned.front().kind() );
+    }
+    spawn_snap.x = payload.position.x;
+    spawn_snap.y = payload.position.y;
+    spawn_snap.z = payload.position.z;
+    spawn_snap.property_key = "spawn_type";
+    spawn_snap.property_value = payload.type_id;
+    std::vector<std::uint8_t> after_blob = encode_zeus_entity_snapshot_binary( spawn_snap );
     history.push( undo_entry{
         "spawn_entity:" + payload.type_id,
         [world_ptr, handles]() -> core::status {
@@ -133,7 +178,10 @@ zeus_exec_result exec_spawn_entity( const protocol::spawn_entity_cmd &payload,
             }
             *handles = std::move( redo_sr.spawned );
             return core::status::success();
-        }
+        },
+        zeus_entity_property_snapshot_schema().current_version,
+        {},
+        std::move( after_blob )
     } );
 
     const std::size_t count = sr.spawned.size();
@@ -158,17 +206,57 @@ zeus_exec_result exec_teleport_entity( const protocol::teleport_entity_cmd &payl
 
     zeus_world_iface *world_ptr = &world;
     const protocol::world_target target_copy = payload.target;
-    const protocol::world_coord dest_copy = payload.destination;
+    zeus_entity_property_snapshot_record before_snap;
+    if( const auto *er = std::get_if<protocol::entity_ref>( &target_copy ) ) {
+        before_snap.entity_uid = er->raw_id();
+        before_snap.entity_kind = static_cast<std::uint32_t>( er->kind() );
+    } else if( const auto *ah = std::get_if<protocol::actor_handle>( &target_copy ) ) {
+        before_snap.entity_uid = static_cast<std::uint64_t>( ah->value );
+    } else if( const auto *wc = std::get_if<protocol::world_coord>( &target_copy ) ) {
+        before_snap.x = wc->x;
+        before_snap.y = wc->y;
+        before_snap.z = wc->z;
+    }
+    before_snap.x = prev_pos.x;
+    before_snap.y = prev_pos.y;
+    before_snap.z = prev_pos.z;
+    zeus_entity_property_snapshot_record after_snap = before_snap;
+    after_snap.x = payload.destination.x;
+    after_snap.y = payload.destination.y;
+    after_snap.z = payload.destination.z;
+    std::vector<std::uint8_t> before_blob = encode_zeus_entity_snapshot_binary( before_snap );
+    std::vector<std::uint8_t> after_blob = encode_zeus_entity_snapshot_binary( after_snap );
     history.push( undo_entry{
         "teleport_entity",
-        [world_ptr, target_copy, prev_pos]() -> core::status {
+        [world_ptr, target_copy, before_blob]() -> core::status {
+            zeus_entity_property_snapshot_record decoded;
+            if( !decode_zeus_entity_snapshot_binary( before_blob, decoded ) ) {
+                return core::status::failure(
+                    core::status_code::precondition_failed,
+                    "Failed to decode Zeus teleport undo snapshot" );
+            }
             protocol::world_coord ignored;
-            return world_ptr->teleport_entity( target_copy, prev_pos, ignored );
+            return world_ptr->teleport_entity(
+                target_copy,
+                protocol::world_coord{ decoded.x, decoded.y, decoded.z },
+                ignored );
         },
-        [world_ptr, target_copy, dest_copy]() -> core::status {
+        [world_ptr, target_copy, after_blob]() -> core::status {
+            zeus_entity_property_snapshot_record decoded;
+            if( !decode_zeus_entity_snapshot_binary( after_blob, decoded ) ) {
+                return core::status::failure(
+                    core::status_code::precondition_failed,
+                    "Failed to decode Zeus teleport redo snapshot" );
+            }
             protocol::world_coord ignored;
-            return world_ptr->teleport_entity( target_copy, dest_copy, ignored );
-        }
+            return world_ptr->teleport_entity(
+                target_copy,
+                protocol::world_coord{ decoded.x, decoded.y, decoded.z },
+                ignored );
+        },
+        zeus_entity_property_snapshot_schema().current_version,
+        std::move( before_blob ),
+        std::move( after_blob )
     } );
     return zeus_exec_result{ st, 1, {}, {} };
 }
@@ -373,18 +461,45 @@ zeus_exec_result exec_edit_property( const protocol::edit_property_cmd &payload,
     if( ar.inverse.has_value() ) {
         const protocol::world_target target_copy = payload.target;
         const protocol::property_patch inverse_patch = *ar.inverse;
-        const std::string key_copy = payload.key;
-        const std::string val_copy = payload.value_repr;
+        zeus_entity_property_snapshot_record before_snap;
+        if( const auto *er = std::get_if<protocol::entity_ref>( &target_copy ) ) {
+            before_snap.entity_uid = er->raw_id();
+            before_snap.entity_kind = static_cast<std::uint32_t>( er->kind() );
+        } else if( const auto *ah = std::get_if<protocol::actor_handle>( &target_copy ) ) {
+            before_snap.entity_uid = static_cast<std::uint64_t>( ah->value );
+        } else if( const auto *wc = std::get_if<protocol::world_coord>( &target_copy ) ) {
+            before_snap.x = wc->x;
+            before_snap.y = wc->y;
+            before_snap.z = wc->z;
+        }
+        before_snap.property_key = payload.key;
+        zeus_entity_property_snapshot_record after_snap = before_snap;
+        after_snap.property_value = payload.value_repr;
+        std::vector<std::uint8_t> before_blob = encode_zeus_entity_snapshot_binary( before_snap );
+        std::vector<std::uint8_t> after_blob = encode_zeus_entity_snapshot_binary( after_snap );
         history.push( undo_entry{
             "edit_property:" + payload.key,
             [inspect_backend, target_copy, inverse_patch]() -> core::status {
                 inspect_engine eng;
                 return eng.apply_typed_patch( *inspect_backend, target_copy, inverse_patch ).status;
             },
-            [inspect_backend, target_copy, key_copy, val_copy]() -> core::status {
+            [inspect_backend, target_copy, after_blob]() -> core::status {
+                zeus_entity_property_snapshot_record decoded;
+                if( !decode_zeus_entity_snapshot_binary( after_blob, decoded ) ) {
+                    return core::status::failure(
+                        core::status_code::precondition_failed,
+                        "Failed to decode Zeus property redo snapshot" );
+                }
                 inspect_engine eng;
-                return eng.apply_string_edit( *inspect_backend, target_copy, key_copy, val_copy ).status;
-            }
+                return eng.apply_string_edit(
+                    *inspect_backend,
+                    target_copy,
+                    decoded.property_key,
+                    decoded.property_value ).status;
+            },
+            zeus_entity_property_snapshot_schema().current_version,
+            std::move( before_blob ),
+            std::move( after_blob )
         } );
     }
     return zeus_exec_result{ ar.status, 1, {}, {} };

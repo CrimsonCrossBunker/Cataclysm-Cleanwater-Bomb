@@ -37,7 +37,9 @@
 #include "mp_world_session.h"
 #include "player_activity.h"
 #include "point.h"
+#include "protocol/component_schema.h"
 #include "rng.h"
+#include "sim/world/component_codec.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "creature_tracker.h"
@@ -419,6 +421,36 @@ monster *adopt_or_spawn_monster_mirror( ccb::sim::WorldRuntime &rt, JsonObject &
     return best;
 }
 
+ccb::sim::mp_monster_snapshot_record decode_mp_monster_snapshot( const JsonObject &mo )
+{
+    ccb::sim::mp_monster_snapshot_record rec;
+    const auto &schema = ccb::sim::mp_monster_snapshot_schema();
+    schema.apply_defaults( rec );
+    for( const ccb::protocol::field_descriptor<ccb::sim::mp_monster_snapshot_record> &f : schema.fields ) {
+        const std::string key( f.name );
+        if( !mo.has_member( key ) || !f.setter ) {
+            continue;
+        }
+        if( std::holds_alternative<std::uint64_t>( f.default_value ) ) {
+            std::int64_t iv = 0;
+            if( mo.read( key, iv ) && iv >= 0 ) {
+                f.setter( rec, ccb::protocol::field_value{ static_cast<std::uint64_t>( iv ) } );
+            }
+        } else if( std::holds_alternative<std::int64_t>( f.default_value ) ) {
+            std::int64_t iv = 0;
+            if( mo.read( key, iv ) ) {
+                f.setter( rec, ccb::protocol::field_value{ iv } );
+            }
+        } else if( std::holds_alternative<std::string>( f.default_value ) ) {
+            std::string sv;
+            if( mo.read( key, sv ) ) {
+                f.setter( rec, ccb::protocol::field_value{ std::move( sv ) } );
+            }
+        }
+    }
+    return rec;
+}
+
 void sync_host_monster_entries( ccb::sim::WorldRuntime &rt, JsonObject &jo, creature_tracker &ct,
                                 const std::vector<shared_ptr_fast<monster>> &mons,
                                 map &m, monster_mirrors &mirrors,
@@ -433,17 +465,17 @@ void sync_host_monster_entries( ccb::sim::WorldRuntime &rt, JsonObject &jo, crea
         mo.allow_omitted_members();
         ++stats.n_recv;
 
-        const int wire_id = mo.get_int( "nid", 0 );
-        if( wire_id <= 0 || !received_ids.insert( static_cast<uint32_t>( wire_id ) ).second ) {
+        const ccb::sim::mp_monster_snapshot_record snap = decode_mp_monster_snapshot( mo );
+        if( snap.nid == 0 || !received_ids.insert( snap.nid ).second ) {
             continue;
         }
-        const uint32_t nid = static_cast<uint32_t>( wire_id );
-        const int server_hp = mo.get_int( "hp", -1 );
+        const uint32_t nid = snap.nid;
+        const int server_hp = snap.hp;
         if( server_hp == 0 ) {
             remove_monster_mirror( rt, mirrors, in_region, stats, nid );
             continue;
         }
-        const tripoint_abs_ms target{ mo.get_int( "x" ), mo.get_int( "y" ), mo.get_int( "z" ) };
+        const tripoint_abs_ms target{ snap.x, snap.y, snap.z };
 
         monster *best = adopt_or_spawn_monster_mirror(
                             rt, mo, nid, server_hp, target, mons, m, mirrors, matched, stats );
@@ -463,9 +495,11 @@ void sync_host_monster_entries( ccb::sim::WorldRuntime &rt, JsonObject &jo, crea
         if( server_hp > 0 ) {
             best->set_hp( server_hp );
         }
-        mo.read( "nickname", best->nickname );
-        if( mo.has_int( "facing" ) ) {
-            best->facing = mo.get_int( "facing" ) == 0 ? FacingDirection::LEFT : FacingDirection::RIGHT;
+        if( mo.has_member( "nickname" ) ) {
+            best->nickname = snap.nickname;
+        }
+        if( snap.facing >= 0 ) {
+            best->facing = snap.facing == 0 ? FacingDirection::LEFT : FacingDirection::RIGHT;
         }
     }
 }

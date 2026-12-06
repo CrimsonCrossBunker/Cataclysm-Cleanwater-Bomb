@@ -75,6 +75,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "vitamin.h"
+#include "domains/savegame/character_component_codec.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -432,47 +433,42 @@ void load_player_core_fields( Character &ch, const JsonObject &data )
     auto &progression = ch.progression();
     auto &inventory = ch.inventory_state();
 
-    read_required_player_field( data, "str_max", body_state.str_max );
-    read_required_player_field( data, "dex_max", body_state.dex_max );
-    read_required_player_field( data, "int_max", body_state.int_max );
-    read_required_player_field( data, "per_max", body_state.per_max );
+    if( data.has_member( "ccb_component_schema_version" ) ) {
+        int dummy_ver = 0;
+        data.read( "ccb_component_schema_version", dummy_ver );
+    }
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_body_scalar_schema(),
+        data,
+        body_state,
+        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        true );
     load_stat_bonuses_from_json( data, ch, "Missing player character state field" );
-    read_required_player_field( data, "name", identity.name );
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_identity_scalar_schema(),
+        data,
+        identity,
+        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        true );
     read_required_player_field( data, "play_name", identity.play_name );
-    read_required_player_field( data, "base_age", identity.init_age );
-    read_required_player_field( data, "base_height", identity.init_height );
     read_required_player_field( data, "blood_type", body_state.my_blood_type );
-    read_required_player_field( data, "blood_rh_factor", body_state.blood_rh_factor );
-    read_required_player_field( data, "avg_nat_bpm", body_state.avg_nat_bpm );
-    read_required_player_field( data, "custom_profession", identity.custom_profession );
-    read_required_player_field( data, "healthy", metabolism.lifestyle );
-    read_required_player_field( data, "healthy_mod", metabolism.daily_health );
-    read_required_player_field( data, "health_tally", metabolism.health_tally );
-    read_required_player_field( data, "sensitive", metabolism.sensitive );
-    read_required_player_field( data, "sensitive_mod", metabolism.sensitive_mod );
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_metabolism_scalar_schema(),
+        data,
+        metabolism,
+        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        true );
     read_required_player_field( data, "daily_sleep", metabolism.daily_sleep );
     read_required_player_field( data, "continuous_sleep", metabolism.continuous_sleep );
-    read_required_player_field( data, "thirst", metabolism.thirst );
-    read_required_player_field( data, "hunger", metabolism.hunger );
-    read_required_player_field( data, "sleepiness", metabolism.sleepiness );
-    read_required_player_field( data, "cardio_acc", metabolism.cardio_acc );
     read_required_player_field( data, "activity_history", metabolism.activity_history );
-    read_required_player_field( data, "sleep_deprivation", metabolism.sleep_deprivation );
-    read_required_player_field( data, "stored_calories", metabolism.stored_calories );
-    read_required_player_field( data, "radiation", metabolism.radiation );
-    read_required_player_field( data, "stamina", metabolism.stamina );
     read_required_player_field( data, "vitamin_levels", metabolism.vitamin_levels );
     read_required_player_field( data, "daily_vitamins", metabolism.daily_vitamins );
-    read_required_player_field( data, "pkill", metabolism.pkill );
     read_required_player_field( data, "consumption_history", metabolism.consumption_history );
-    read_required_player_field( data, "stim", metabolism.stim );
     read_required_player_field( data, "type_of_scent", body_state.type_of_scent );
     read_required_player_field( data, "focus_pool", mind.focus_pool );
-    read_required_player_field( data, "kill_xp", identity.kill_xp );
     // Personal history travels with an initially imported character. This
     // loader is not an in-session client authority update path.
     read_required_player_field( data, "kill_tracker", identity.kill_statistics_ );
-    read_required_player_field( data, "oxygen", metabolism.oxygen );
     read_required_player_field( data, "traits", body_state.my_traits );
     read_required_player_field( data, "mutations", body_state.my_mutations );
     read_required_player_field( data, "cached_mutations", body_state.cached_mutations );
@@ -514,9 +510,12 @@ void load_player_progression_and_morale( Character &ch, const JsonObject &data )
     auto &mind = ch.mind();
     auto &progression = ch.progression();
     const JsonObject metrics = data.get_object( "mental_metrics" );
-    mind.mental_metric_guilt_kills = metrics.get_int( "guilt_kills" );
-    mind.mental_metric_human_dissections = metrics.get_int( "human_dissections" );
-    mind.mental_metric_cannibalism = metrics.get_int( "cannibalism" );
+    ccb::domains::savegame::read_schema_fields_json(
+        ccb::domains::savegame::character_mental_metrics_schema(),
+        metrics,
+        mind,
+        ccb::domains::savegame::CHARACTER_COMPONENT_SCHEMA_VERSION,
+        true );
     // These loaders have legacy merge behavior; start from empty owners.
     *progression.magic = known_magic();
     read_required_player_field( data, "magic", progression.magic );
