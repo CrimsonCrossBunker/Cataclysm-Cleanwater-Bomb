@@ -1613,6 +1613,22 @@ void terrain_color( const int id, float &r, float &g, float &b )
     b = gray + ( bb - gray ) * 0.55f;
 }
 
+void grade_fallback_color( const std::optional<color_grading_mask> &mask,
+                           float &r, float &g, float &b )
+{
+    if( !mask || !mask->active() ) {
+        return;
+    }
+    const RGBColor graded = mask->apply( RGBColor{
+        static_cast<uint8_t>( std::lround( r * 255.0f ) ),
+        static_cast<uint8_t>( std::lround( g * 255.0f ) ),
+        static_cast<uint8_t>( std::lround( b * 255.0f ) ), 255
+    } );
+    r = graded.r / 255.0f;
+    g = graded.g / 255.0f;
+    b = graded.b / 255.0f;
+}
+
 // SDL_Texture -> its backing GPU texture (same pattern as cata_shader.cpp's
 // gpu_texture_of; valid because our renderer is always the GPU-backed one)
 SDL_GPUTexture *gpu_texture_of( SDL_Texture *texture )
@@ -2012,12 +2028,20 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
                               const TILE_CATEGORY cat, const tripoint_bub_ms &p,
                               const int subtile, const int rota, const bool force_rota,
                               sprite_lookup_3d &out, const std::string &variant = "",
-                              const std::optional<color_grading_mask> &mask = std::nullopt,
+                              const std::optional<color_grading_mask> &requested_mask = std::nullopt,
                               bool frozen_fallback = false )
 {
     out = sprite_lookup_3d{};
     if( !tiles ) {
         return false;
+    }
+    std::optional<color_grading_mask> mask = requested_mask;
+    if( cat == TILE_CATEGORY::TERRAIN ) {
+        const ter_str_id type( id );
+        mask = type.is_valid() ? type->color_grading : std::nullopt;
+    } else if( cat == TILE_CATEGORY::FURNITURE ) {
+        const furn_str_id type( id );
+        mask = type.is_valid() ? type->color_grading : std::nullopt;
     }
 
     const std::shared_ptr<const tileset> &current_tileset = tiles->get_tileset_3d();
@@ -2868,10 +2892,14 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         traits.ground_sprite.u1 = traits.ground_sprite.gu1;
         traits.ground_sprite.v1 = traits.ground_sprite.gv1;
         traits.object_sprite = layers.fg;
-        const auto color_for = []( const sprite_info & spr )
+        const auto color_for = [&t]( const sprite_info & spr )
         {
             const float base = spr.atlas ? 1.0f : 0.45f;
-            return std::array<float, 3> { base * 0.78f, base * 0.88f, base };
+            std::array<float, 3> color{ base * 0.78f, base * 0.88f, base };
+            if( !spr.atlas ) {
+                grade_fallback_color( t.color_grading, color[0], color[1], color[2] );
+            }
+            return color;
         };
         traits.ground_color = color_for( traits.ground_sprite );
         traits.object_color = color_for( traits.object_sprite );
@@ -3109,6 +3137,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             float fb = 1.0f;
             if( !ftex ) {
                 terrain_color( furn_id( fid ).to_i() * 31 + 7, fr, fg, fb );
+                grade_fallback_color( fid->color_grading, fr, fg, fb );
             }
             const float fw = FURN_QUAD_HEIGHT * std::clamp( fspr.aspect, 0.5f, 2.0f );
             const bool flat = flat_furniture( fid.obj() );
@@ -3258,6 +3287,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         if( !ground_tex )
         {
             terrain_color( ter_int, gr, gg, gb );
+            grade_fallback_color( t.color_grading, gr, gg, gb );
         }
         if( plain_floor && !btex && !dtex && ground_spr.has_transparency )
         {
@@ -3292,6 +3322,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         if( !ftex )
         {
             terrain_color( ter_int, or_, og, ob );
+            grade_fallback_color( t.color_grading, or_, og, ob );
         }
         // the wall sprite clamping a panel or backing a doorway's lintel:
         // consecutive doors/windows/openings are one run, scanned along the
@@ -3825,6 +3856,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 float gb = tone.shade;
                 if( !ground_tex ) {
                     terrain_color( t.to_i(), gr, gg, gb );
+                    grade_fallback_color( t->color_grading, gr, gg, gb );
                     gr *= tone.shade;
                     gg *= tone.shade;
                     gb *= tone.shade;
@@ -3834,6 +3866,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 float ob = tone.shade;
                 if( !ftex ) {
                     terrain_color( t.to_i(), or_, og, ob );
+                    grade_fallback_color( t->color_grading, or_, og, ob );
                     or_ *= tone.shade;
                     og *= tone.shade;
                     ob *= tone.shade;
@@ -4327,6 +4360,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     float fb = tone.shade;
                     if( !ftex ) {
                         terrain_color( f.to_i() * 31 + 7, fr, fg, fb );
+                        grade_fallback_color( f->color_grading, fr, fg, fb );
                         fr *= tone.shade;
                         fg *= tone.shade;
                         fb *= tone.shade;
