@@ -4533,8 +4533,8 @@ bool cata_tiles::draw_sprite_at(
     if( pending_gray_overlay_ ) {
         const SDL_Color &color = *pending_gray_overlay_;
         command.gray_overlay = std::array<std::uint8_t, 4> { color.r, color.g, color.b,
-            static_cast<std::uint8_t>( std::lround( color.a * opacity ) )
-        };
+                static_cast<std::uint8_t>( std::lround( color.a * opacity ) )
+                                                           };
     }
     bool d3d_adjustment = false;
 #if defined(_WIN32) && defined(CROSS_LINUX)
