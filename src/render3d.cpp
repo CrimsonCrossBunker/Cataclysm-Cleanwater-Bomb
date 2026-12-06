@@ -91,6 +91,7 @@
 #include "weather_type.h"
 #include "worldfactory.h"
 
+static const ter_str_id ter_t_soil( "t_soil" );
 static const vpart_location_id vpart_location_on_roof( "on_roof" );
 
 namespace render3d
@@ -212,8 +213,8 @@ struct terrain_grid_bucket {
     std::vector<Uint32> indices;
 };
 
-constexpr uint64_t TERRAIN_GRID_HASH_BASIS = 14695981039346656037ull;
-constexpr uint64_t TERRAIN_GRID_HASH_PRIME = 1099511628211ull;
+constexpr uint64_t TERRAIN_GRID_HASH_BASIS = 14695981039346656037ULL;
+constexpr uint64_t TERRAIN_GRID_HASH_PRIME = 1099511628211ULL;
 
 uint64_t terrain_grid_hash_u32( uint64_t hash, const uint32_t value )
 {
@@ -232,7 +233,7 @@ uint64_t terrain_grid_hash_float( uint64_t hash, const float value )
     return terrain_grid_hash_u32( hash, bits );
 }
 
-struct terrain_grid_gather {
+struct terrain_grid_gather { // NOLINT(cata-xy)
     std::vector<float> materials;
     std::vector<terrain_grid_bucket> buckets;
     std::vector<Uint32> cells;
@@ -609,7 +610,8 @@ bool bounds_in_frustum( const view_frustum &f, const float x0, const float y0,
 {
     float zmin = wz - CULL_Z_BELOW;
     float zmax = wz + CULL_Z_ABOVE;
-    if( terrain_height_enabled() && g_terrain_height.center_z + std::lround( wz / LEVEL_HEIGHT ) >= 0 ) {
+    if( terrain_height_enabled() &&
+        g_terrain_height.center_z + std::lround( wz / LEVEL_HEIGHT ) >= 0 ) {
         zmin += g_terrain_height.min_z;
         zmax += g_terrain_height.max_z;
     }
@@ -622,18 +624,13 @@ bool bounds_fully_in_frustum( const view_frustum &f, const float x0, const float
 {
     float zmin = wz - CULL_Z_BELOW;
     float zmax = wz + CULL_Z_ABOVE;
-    if( terrain_height_enabled() && g_terrain_height.center_z + std::lround( wz / LEVEL_HEIGHT ) >= 0 ) {
+    if( terrain_height_enabled() &&
+        g_terrain_height.center_z + std::lround( wz / LEVEL_HEIGHT ) >= 0 ) {
         zmin += g_terrain_height.min_z;
         zmax += g_terrain_height.max_z;
     }
     return aabb_fully_in_frustum( f, { x0 - CULL_XY_MARGIN, y0 - CULL_XY_MARGIN, zmin },
     { x1 + CULL_XY_MARGIN, y1 + CULL_XY_MARGIN, zmax } );
-}
-
-bool tile_in_frustum( const view_frustum &f, const point d, const float wz )
-{
-    return bounds_in_frustum( f, static_cast<float>( d.x ), static_cast<float>( d.y ),
-                              static_cast<float>( d.x + 1 ), static_cast<float>( d.y + 1 ), wz );
 }
 
 bool bounds_in_frusta( const view_frustum &main, const view_frustum *casters,
@@ -971,13 +968,14 @@ float sample_terrain_height( const float x, const float y )
     }
     const float gx = x - TERRAIN_HEIGHT_ORIGIN;
     const float gy = y - TERRAIN_HEIGHT_ORIGIN;
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int x0 = std::clamp( static_cast<int>( std::floor( gx ) ), 0, TERRAIN_HEIGHT_SIZE - 1 );
     const int y0 = std::clamp( static_cast<int>( std::floor( gy ) ), 0, TERRAIN_HEIGHT_SIZE - 1 );
     const int x1 = std::min( x0 + 1, TERRAIN_HEIGHT_SIZE - 1 );
     const int y1 = std::min( y0 + 1, TERRAIN_HEIGHT_SIZE - 1 );
     const float fx = std::clamp( gx - std::floor( gx ), 0.0f, 1.0f );
     const float fy = std::clamp( gy - std::floor( gy ), 0.0f, 1.0f );
-    const auto at = [&]( const int sx, const int sy ) {
+    const auto at = [&]( const int sx, const int sy ) { // NOLINT(cata-xy)
         return g_terrain_height.samples[static_cast<size_t>( sy ) * TERRAIN_HEIGHT_SIZE + sx];
     };
     const float top = at( x0, y0 ) + ( at( x1, y0 ) - at( x0, y0 ) ) * fx;
@@ -985,7 +983,7 @@ float sample_terrain_height( const float x, const float y )
     return top + ( bottom - top ) * fy;
 }
 
-float terrain_flat_height_at_grid( const int x, const int y )
+float terrain_flat_height_at_grid( const int x, const int y ) // NOLINT(cata-xy)
 {
     if( !terrain_height_enabled() || g_terrain_height.tile_heights.empty() ||
         x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
@@ -1018,7 +1016,7 @@ float terrain_display_height( const point_abs_ms &position )
                                   static_cast<float>( relative.y + TERRAIN_HEIGHT_ORIGIN ) + 0.5f );
 }
 
-const float *terrain_grid_material( const int tx, const int ty )
+const float *terrain_grid_material( const int tx, const int ty ) // NOLINT(cata-xy)
 {
     if( tx < 0 || ty < 0 || tx + 1 >= TERRAIN_HEIGHT_SIZE || ty + 1 >= TERRAIN_HEIGHT_SIZE ||
         g_terrain_grid.materials.size() !=
@@ -1031,8 +1029,9 @@ const float *terrain_grid_material( const int tx, const int ty )
     return data[14] > 0.5f ? data : nullptr;
 }
 
-float terrain_grid_center_height( const int tx, const int ty )
+float terrain_grid_center_height( const int tx, const int ty ) // NOLINT(cata-xy)
 {
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int cx = std::clamp( tx, 0, TERRAIN_HEIGHT_SIZE - 2 );
     const int cy = std::clamp( ty, 0, TERRAIN_HEIGHT_SIZE - 2 );
     if( const float *data = terrain_grid_material( cx, cy ); data && data[13] > 0.5f ) {
@@ -1048,6 +1047,7 @@ float sample_terrain_transport_height( const float x, const float y )
 {
     const float gx = x - TERRAIN_HEIGHT_ORIGIN - 0.5f;
     const float gy = y - TERRAIN_HEIGHT_ORIGIN - 0.5f;
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int x0 = static_cast<int>( std::floor( gx ) );
     const int y0 = static_cast<int>( std::floor( gy ) );
     const float fx = gx - std::floor( gx );
@@ -1059,7 +1059,9 @@ float sample_terrain_transport_height( const float x, const float y )
     return top * ( 1.0f - fy ) + bottom * fy;
 }
 
-float terrain_grid_surface_height( const int tx, const int ty, const float world_x,
+// NOLINTNEXTLINE(cata-xy)
+float terrain_grid_surface_height( const int tx, const int ty,
+                                   const float world_x,
                                    const float world_y )
 {
     if( const float *data = terrain_grid_material( tx, ty ) ) {
@@ -1073,7 +1075,7 @@ float terrain_grid_surface_height( const int tx, const int ty, const float world
     return sample_terrain_height( world_x, world_y );
 }
 
-float terrain_picking_flat_height( const int tx, const int ty )
+float terrain_picking_flat_height( const int tx, const int ty ) // NOLINT(cata-xy)
 {
     if( const float *data = terrain_grid_material( tx, ty ) ) {
         if( data[13] > TERRAIN_DISPLAY_TRANSPORT - 0.5f ) {
@@ -1088,14 +1090,16 @@ float terrain_picking_flat_height( const int tx, const int ty )
 
 // CPU counterpart of the two rendered top triangles. The shared diagonal is
 // (0,0)->(1,1), not the bilinear surface used to generate the corner samples.
-float sample_terrain_picking_height( const int tx, const int ty, const float local_x,
+// NOLINTNEXTLINE(cata-xy)
+float sample_terrain_picking_height( const int tx, const int ty,
+                                     const float local_x,
                                      const float local_y, const bool first_triangle )
 {
     const float flat = terrain_picking_flat_height( tx, ty );
     if( std::isfinite( flat ) ) {
         return flat;
     }
-    const auto at = [&]( const int x, const int y ) {
+    const auto at = [&]( const int x, const int y ) { // NOLINT(cata-xy)
         return terrain_grid_surface_height( tx, ty,
                                             static_cast<float>( tx + TERRAIN_HEIGHT_ORIGIN + x ),
                                             static_cast<float>( ty + TERRAIN_HEIGHT_ORIGIN + y ) );
@@ -1376,6 +1380,7 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
                               TERRAIN_HEIGHT_SIZE - 1 );
     const point_abs_omt first_omt = project_to<coords::omt>( g_terrain_height.origin );
     const point_abs_omt last_omt = project_to<coords::omt>( last );
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     constexpr int span_x = SEEX * 2;
     constexpr int span_y = SEEY * 2;
     for( int omt_y = first_omt.y(); omt_y <= last_omt.y(); ++omt_y ) {
@@ -1400,7 +1405,7 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
                     const float height = static_cast<float>( ( metres - g_terrain_height.reference_m ) *
                                          vertical_scale );
                     g_terrain_height.samples[static_cast<size_t>( relative.y ) * TERRAIN_HEIGHT_SIZE +
-                                             relative.x] = height;
+                                                                  relative.x] = height;
                     g_terrain_height.min_z = std::min( g_terrain_height.min_z, height );
                     g_terrain_height.max_z = std::max( g_terrain_height.max_z, height );
                 }
@@ -1409,8 +1414,8 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
     }
 
     g_terrain_height.tile_heights.assign( TERRAIN_HEIGHT_SAMPLE_COUNT,
-                                         std::numeric_limits<float>::quiet_NaN() );
-    const auto tile_center = [&]( const int x, const int y ) {
+                                          std::numeric_limits<float>::quiet_NaN() );
+    const auto tile_center = [&]( const int x, const int y ) { // NOLINT(cata-xy)
         const size_t i = static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x;
         return 0.25f * ( g_terrain_height.samples[i] + g_terrain_height.samples[i + 1] +
                          g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE] +
@@ -1557,7 +1562,7 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
     }
 
     auto *material = static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
-                                         slot.terrain_grid_material_tb, false ) );
+                                          slot.terrain_grid_material_tb, false ) );
     auto *index_data = has_indices ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
                        slot.terrain_grid_index_tb, false ) ) : nullptr;
     if( !material || ( has_indices && !index_data ) ) {
@@ -2311,7 +2316,7 @@ bool upload_scene_light( SDL_GPUCommandBuffer *cmd, frame_slot &slot, map &here 
         return true;
     }
     auto *mapped = static_cast<std::byte *>( SDL_MapGPUTransferBuffer( g_ctx.device, slot.light_tb,
-                      false ) );
+                   false ) );
     if( !mapped ) {
         return false;
     }
@@ -2715,11 +2720,12 @@ bool probe( SDL_Renderer *renderer )
         write_status( "depth prepass unavailable; GTAO disabled" );
     }
 
-    SDL_GPUShader *grid_vs = load_shader( device, "terrain_grid.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
+    SDL_GPUShader *grid_vs = load_shader( device, "terrain_grid.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1,
+                                          2 );
     SDL_GPUShader *grid_shadow_vs = load_shader( device, "terrain_grid_shadow.vert",
-                                      SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
+                                    SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
     SDL_GPUShader *grid_shadow_fs = load_shader( device, "terrain_grid_shadow.frag",
-                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 0 );
+                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 0 );
     if( grid_vs ) {
         SDL_GPUGraphicsPipelineCreateInfo grid_pi = pi;
         grid_pi.vertex_shader = grid_vs;
@@ -2761,7 +2767,8 @@ bool probe( SDL_Renderer *renderer )
     SDL_ReleaseGPUShader( device, vs );
     SDL_ReleaseGPUShader( device, fs );
 
-    SDL_GPUShader *shadow_vs = load_shader( device, "terrain3d_shadow.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
+    SDL_GPUShader *shadow_vs = load_shader( device, "terrain3d_shadow.vert", SDL_GPU_SHADERSTAGE_VERTEX,
+                                            1, 2 );
     SDL_GPUShader *shadow_fs = load_shader( device, "terrain3d_shadow.frag",
                                             SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1 );
     if( shadow_vs && shadow_fs ) {
@@ -2838,20 +2845,22 @@ bool probe( SDL_Renderer *renderer )
     }
 
     SDL_GPUShader *post_vs = load_shader( device, "post3d.vert", SDL_GPU_SHADERSTAGE_VERTEX, 0 );
-    SDL_GPUShader *post_fs = load_shader( device, "tonemap3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
+    SDL_GPUShader *post_fs = load_shader( device, "tonemap3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1,
+                                          1 );
     SDL_GPUShader *gtao_fs = load_shader( device, "gtao3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
-    SDL_GPUShader *ao_blur_fs = load_shader( device, "gtao3d_blur.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 0,
-                                 1 );
+    SDL_GPUShader *ao_blur_fs = load_shader( device, "gtao3d_blur.frag", SDL_GPU_SHADERSTAGE_FRAGMENT,
+                                0,
+                                1 );
     SDL_GPUShader *bloom_extract_fs = load_shader( device, "bloom3d_extract.frag",
                                       SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 2 );
     SDL_GPUShader *bloom_blur_fs = load_shader( device, "bloom3d_blur.frag",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
+                                   SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
     SDL_GPUShader *bounce_extract_fs = load_shader( device, "bounce3d_extract.frag",
                                        SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4 );
     SDL_GPUShader *bounce_blur_fs = load_shader( device, "bounce3d_blur.frag",
                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
     SDL_GPUShader *bounce_apply_fs = load_shader( device, "bounce3d_apply.frag",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4 );
+                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4 );
     SDL_GPUShader *post_bloom_fs = load_shader( device, "tonemap3d_bloom.frag",
                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
     SDL_GPUShader *water_fs = load_shader( device, "water3d.frag",
@@ -3764,9 +3773,11 @@ std::vector<Uint32> &terrain_grid_bucket_for( SDL_Texture *atlas )
     return g_terrain_grid.buckets[index].indices;
 }
 
+// NOLINTNEXTLINE(cata-xy)
 void register_grid_ground_height( const int dx, const int dy, const graded_surface *grade,
                                   const bool transport = false, const float water_depth = 0.0f )
 {
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
     if( x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
@@ -3775,7 +3786,7 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
     const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
     float *out = g_terrain_grid.materials.data() +
                  static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
-    const int material_flags = static_cast<int>( out[8] + 0.5f );
+    const int material_flags = static_cast<int>( std::lround( out[8] ) );
     out[8] = static_cast<float>( g_shadow_only_gather ? material_flags | SHADOW_ONLY_FLAG :
                                  material_flags & ~SHADOW_ONLY_FLAG );
     const float flat = grade ? terrain_grade_height_offset( *grade ) :
@@ -3795,7 +3806,7 @@ void register_grid_ground_height( const int dx, const int dy, const graded_surfa
     g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, y );
 }
 
-void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
+void push_grid_ground( const int dx, const int dy, const sprite_info &spr, // NOLINT(cata-xy)
                        const float r, const float g, const float b, const int rota4 = 0,
                        const bool ghost = false, const float saturation = 1.0f,
                        const bool memory = false, const bool lod = false,
@@ -3803,6 +3814,7 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
                        const graded_surface *grade = nullptr, const bool transport = false,
                        const float water_depth = 0.0f )
 {
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
     if( x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
@@ -3865,11 +3877,12 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     ++g_profile.height_instances;
 }
 
-float terrain_grid_water_depth( const int x, const int y )
+float terrain_grid_water_depth( const int x, const int y ) // NOLINT(cata-xy)
 {
     if( !terrain_height_enabled() ) {
         return 0.0f;
     }
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int cx = std::clamp( x, 0, TERRAIN_HEIGHT_SIZE - 2 );
     const int cy = std::clamp( y, 0, TERRAIN_HEIGHT_SIZE - 2 );
     const size_t material = ( static_cast<size_t>( cy ) * TERRAIN_HEIGHT_SIZE + cx ) *
@@ -3884,6 +3897,7 @@ float sample_terrain_water_depth( const float x, const float y )
 {
     const float gx = x - TERRAIN_HEIGHT_ORIGIN - 0.5f;
     const float gy = y - TERRAIN_HEIGHT_ORIGIN - 0.5f;
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int x0 = static_cast<int>( std::floor( gx ) );
     const int y0 = static_cast<int>( std::floor( gy ) );
     const float fx = gx - std::floor( gx );
@@ -3895,6 +3909,7 @@ float sample_terrain_water_depth( const float x, const float y )
     return top * ( 1.0f - fy ) + bottom * fy;
 }
 
+// NOLINTNEXTLINE(cata-xy)
 float terrain_grid_corner_height( const int x, const int y, const int corner_x, const int corner_y )
 {
     const float world_x = static_cast<float>( x + TERRAIN_HEIGHT_ORIGIN + corner_x );
@@ -3906,16 +3921,18 @@ float terrain_grid_corner_height( const int x, const int y, const int corner_x, 
 void build_terrain_cliffs()
 {
     static constexpr std::array<point, 4> directions = { point::east, point::south, point::west,
-            point::north };
+                                                         point::north
+                                                       };
     static constexpr std::array<std::array<point, 2>, 4> corners = {{
-            { point( 1, 0 ), point( 1, 1 ) }, // east
-            { point( 1, 1 ), point( 0, 1 ) }, // south
-            { point( 0, 1 ), point( 0, 0 ) }, // west
-            { point( 0, 0 ), point( 1, 0 ) }  // north
+            { point::east, point::south_east }, // east
+            { point::south_east, point::south }, // south
+            { point::south, point::zero }, // west
+            { point::zero, point::east }  // north
         }
     };
     const Uint32 side_base = static_cast<Uint32>( TERRAIN_HEIGHT_SAMPLE_COUNT * 4 );
     for( const Uint32 cell : g_terrain_grid.cells ) {
+        // NOLINTNEXTLINE(cata-combine-locals-into-point)
         const int x = static_cast<int>( cell % TERRAIN_HEIGHT_SIZE );
         const int y = static_cast<int>( cell / TERRAIN_HEIGHT_SIZE );
         for( int dir = 0; dir < 4; ++dir ) {
@@ -4036,9 +4053,9 @@ std::array<float, 4> emission_from_light( const float emitted,
     const bool has_color = light_color.r > 0.0f || light_color.g > 0.0f || light_color.b > 0.0f;
     const light_color_rgb color = has_color
                                   ? light_color : light_color_rgb{ 1.0f, 0.82f, 0.6f };
-    return { gain * std::clamp( color.r, 0.0f, 1.0f ),
-             gain * std::clamp( color.g, 0.0f, 1.0f ),
-             gain * std::clamp( color.b, 0.0f, 1.0f ), 1.0f };
+    return { gain *std::clamp( color.r, 0.0f, 1.0f ),
+             gain *std::clamp( color.g, 0.0f, 1.0f ),
+             gain *std::clamp( color.b, 0.0f, 1.0f ), 1.0f };
 }
 
 void push_instance( instance_sink out, const float dx, const float dy,
@@ -4387,6 +4404,7 @@ std::optional<std::pair<float, float>> raycast_map_pos( const point &logical_pix
                                       std::max( std::abs( g_terrain_height.min_z ), std::abs( g_terrain_height.max_z ) ) );
         const float grid_eye_x = g_eye.x - TERRAIN_HEIGHT_ORIGIN;
         const float grid_eye_y = g_eye.y - TERRAIN_HEIGHT_ORIGIN;
+        // NOLINTNEXTLINE(cata-combine-locals-into-point)
         int tx = static_cast<int>( std::floor( grid_eye_x ) );
         int ty = static_cast<int>( std::floor( grid_eye_y ) );
         // At an exact grid boundary, a negative ray starts in the cell behind it.
@@ -4525,6 +4543,7 @@ std::optional<std::pair<tripoint_bub_ms, point>> subtile_at_pixel( const point &
     const float ty = std::floor( wy );
     const tripoint_bub_ms tile = g_center + tripoint( static_cast<int>( tx ),
                                  static_cast<int>( ty ), 0 );
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
     const int sx = std::clamp( static_cast<int>( std::floor( ( wx - tx ) * 8.0f ) ), 0, 7 );
     const int sy = std::clamp( static_cast<int>( std::floor( ( wy - ty ) * 8.0f ) ), 0, 7 );
     return std::make_pair( tile, point( sx, sy ) );
@@ -4773,6 +4792,7 @@ uint8_t terrain_connections_cached( map &here, const avatar &you,
 // decals at every distance. This mirrors cata_tiles::draw_subtile_vpart_entry
 // and the geometry draw_sprite_at prepares for it; the 2D path is untouched.
 // Returns a sprite for the compact shadow proxy, when anything was drawn.
+// NOLINTNEXTLINE(cata-xy)
 std::optional<sprite_info> gather_subtile_vehicle_skin( cata_tiles *tiles, const vehicle &veh,
         const optional_vpart_position &ovp, const tripoint_bub_ms &p,
         const int dx, const int dy, const float wz, const bool ghost,
@@ -4810,7 +4830,7 @@ std::optional<sprite_info> gather_subtile_vehicle_skin( cata_tiles *tiles, const
         ++count;
     };
     const auto push_layer = [&]( const vehicle_part_sprite & entry, const sprite_lookup_3d & vl,
-                                 const sprite_info & base, const bool foreground ) {
+    const sprite_info & base, const bool foreground ) {
         if( count >= MAX_DRAW_INSTANCES ) {
             return;
         }
@@ -4897,7 +4917,7 @@ std::optional<sprite_info> gather_subtile_vehicle_skin( cata_tiles *tiles, const
     // furniture without the part's offset/scale/rotation
     const auto push_tile_decal = [&]( const vehicle_part_sprite & entry, const sprite_info & spr,
                                       const float z, const float sx, const float sy,
-                                      const point & sheet_offset, const int rot4 ) {
+    const point & sheet_offset, const int rot4 ) {
         if( count >= MAX_DRAW_INSTANCES ) {
             return;
         }
@@ -4969,8 +4989,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         g_cliff_color = { 1.0f, 1.0f, 1.0f };
     } else {
         g_cliff_sprite.atlas = nullptr;
-        const ter_str_id soil_id( "t_soil" );
-        terrain_color( soil_id.is_valid() ? ter_id( soil_id ).to_i() : 0,
+        terrain_color( ter_t_soil.is_valid() ? ter_id( ter_t_soil ).to_i() : 0,
                        g_cliff_color[0], g_cliff_color[1], g_cliff_color[2] );
     }
     g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
@@ -5111,12 +5130,13 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         const bool is_fence = !is_panel && t.has_flag( "THIN_OBSTACLE" );
         const bool is_upright = upright_equipment_terrain( t );
         const bool is_wall = !is_tree && !is_shrub && !is_panel && !is_fence &&
-                             !is_upright && t.movecost == 0;
+        !is_upright && t.movecost == 0;
         const bool plain_floor = draw_floor && !is_tree && !is_shrub && !is_panel && !is_fence &&
-                                 !is_upright && !is_wall;
+        !is_upright && !is_wall;
         int subtile = is_wall ? SUBTILE_EDGE : -1;
         int rota = is_wall ? 1 : 0;
-        if( plain_floor ) {
+        if( plain_floor )
+        {
             char connections = 0;
             char rotation_targets = CHAR_MAX;
             if( t.rotate_to_groups.any() ) {
@@ -5147,7 +5167,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                    ( static_cast<uint64_t>( subtile + 1 ) << 8 ) |
                                    static_cast<uint64_t>( rota & 0xFF );
         const auto cached = structure_traits_cache.find( cache_key );
-        if( cached != structure_traits_cache.end() ) {
+        if( cached != structure_traits_cache.end() )
+        {
             return cached->second;
         }
         structure_traits traits;
@@ -5184,7 +5205,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // Structural LOD uses the near renderer's bg/fg layering and connection
     // shapes, but keeps one sprite variant per terrain shape.
     const auto gather_structure_tile = [&]( const ter_t & t, const tripoint_bub_ms & p,
-    const point d, float wz, const graded_surface *grade,
+                                            const point d, float wz, const graded_surface * grade,
     const std::array<ter_id, 4> &neighborhood ) -> bool {
         g_emit_logical_z = wz;
         wz += terrain_height_offset( here.get_abs( p ), grade );
@@ -5201,14 +5222,14 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             const bool separate_water_surface = deform_floor && traits.is_water && traits.floor_overlay;
             if( deform_floor && traits.is_water ) {
                 sprite_info bed_sprite = traits.ground_background ? traits.ground_sprite :
-                                           g_cliff_sprite;
+                g_cliff_sprite;
                 bed_sprite.u0 = bed_sprite.gu0;
                 bed_sprite.v0 = bed_sprite.gv0;
                 bed_sprite.u1 = bed_sprite.gu1;
                 bed_sprite.v1 = bed_sprite.gv1;
                 const auto &bed_color = traits.ground_background ? color : g_cliff_color;
                 push_grid_ground( d.x, d.y, bed_sprite, bed_color[0], bed_color[1], bed_color[2],
-                                  0, false, 1.0f, false, true, {}, false, grade, false, traits.water_depth );
+                0, false, 1.0f, false, true, {}, false, grade, false, traits.water_depth );
             }
             if( separate_water_surface ) {
                 // The foreground below is the sole surface. The old background
@@ -5419,7 +5440,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     float wz, const bool with_furniture, const graded_surface *grade = nullptr ) -> bool {
         g_emit_logical_z = wz;
         wz += grade ? terrain_height_offset( here.get_abs( p ), grade ) :
-              terrain_height_offset( here, p );
+        terrain_height_offset( here, p );
         const graded_surface *active_grade = grade ? grade : terrain_grade_at( here, p );
         const bool deform_floor = terrain_height_enabled() && p.z() == 0;
         const int &dx = d.x;
@@ -8052,7 +8073,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         snapshot.terrain[y * SEEX + x] = sm.get_ter( local );
                         const graded_surface *grade = sm.get_grade( local );
                         snapshot.grades[y * SEEX + x] = grade ? *grade :
-                        graded_surface{ std::numeric_limits<int>::min(), 0 };
+                                                        graded_surface{ std::numeric_limits<int>::min(), 0 };
                         any_grade = any_grade || grade;
                     }
                 }
@@ -8138,10 +8159,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                                       static_cast<float>( smd.x + SEEX ),
                                                       static_cast<float>( smd.y + SEEY ), wz ) ||
                                                   ( caster_frustum && bounds_fully_in_frustum(
-                                                          *caster_frustum, static_cast<float>( smd.x ),
-                                                          static_cast<float>( smd.y ),
-                                                          static_cast<float>( smd.x + SEEX ),
-                                                          static_cast<float>( smd.y + SEEY ), wz ) );
+                                                        *caster_frustum, static_cast<float>( smd.x ),
+                                                        static_cast<float>( smd.y ),
+                                                        static_cast<float>( smd.x + SEEX ),
+                                                        static_cast<float>( smd.y + SEEY ), wz ) );
                     z_frustum[zlev - far_z_min] = fully_in_frustum ? 2 : 1;
                     any_in_frustum = true;
                 }
@@ -8186,15 +8207,19 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     // needs the adjacent snapshot, looked up at most once per direction.
                     std::array<const distant_terrain_snapshot *, 4> neighbor_snapshots{};
                     std::array<bool, 4> neighbor_searched{};
+                    // NOLINTNEXTLINE(cata-xy)
                     const auto neighbor_terrain = [&]( const int direction, const int lx,
                     const int ly ) -> ter_id {
                         const point offset = offsets[direction];
+                        // NOLINTNEXTLINE(cata-combine-locals-into-point)
                         const int nx = lx + offset.x;
                         const int ny = ly + offset.y;
-                        if( nx >= 0 && nx < SEEX && ny >= 0 && ny < SEEY ) {
+                        if( nx >= 0 && nx < SEEX && ny >= 0 && ny < SEEY )
+                        {
                             return snapshot->terrain_at( point_sm_ms( nx, ny ) );
                         }
-                        if( !neighbor_searched[direction] ) {
+                        if( !neighbor_searched[direction] )
+                        {
                             neighbor_searched[direction] = true;
                             const tripoint_abs_sm neighbor_pos = sm_pos + point_rel_sm( offset.x, offset.y );
                             neighbor_snapshots[direction] = snapshot_for( neighbor_pos );
@@ -8203,7 +8228,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             }
                         }
                         const distant_terrain_snapshot *neighbor = neighbor_snapshots[direction];
-                        if( !neighbor ) {
+                        if( !neighbor )
+                        {
                             return t_null;
                         }
                         const point_sm_ms local( ( nx + SEEX ) % SEEX, ( ny + SEEY ) % SEEY );
@@ -8489,7 +8515,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     // also skipped where the movement marker already sits: two slabs at the same
     // spot would z-fight, and the movement meaning wins there.
     if( !g_mouse_captured && g_game_cursors.empty() ) {
-        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel( g_last_mouse ) ) {
+        if( const std::optional<std::pair<tripoint_bub_ms, point>> hov = subtile_at_pixel(
+                    g_last_mouse ) ) {
             if( !move_marker || *move_marker != hov->first ) {
                 std::optional<point> hov_sub;
                 const optional_vpart_position vp = here.veh_at( hov->first );
@@ -8656,6 +8683,7 @@ bool ensure_available( SDL_Renderer *renderer )
     return g_available;
 }
 
+// NOLINTNEXTLINE(readability-function-size)
 void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                           const tripoint_bub_ms &center, cata_tiles *tiles )
 {
@@ -8775,8 +8803,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     // below-horizon normals at night.  This changes display only.
     const float visual_sun_alt = sun_up ? std::clamp( sun_alt, 0.38f, 0.82f ) : 0.48f;
     const float visual_sun_az = sun_up ? sun_az : sun_az + 3.14159265f;
-    const vec3 sun_dir{ -std::sin( visual_sun_az ) * std::cos( visual_sun_alt ),
-                        std::cos( visual_sun_az ) * std::cos( visual_sun_alt ),
+    const vec3 sun_dir{ -std::sin( visual_sun_az ) *std::cos( visual_sun_alt ),
+                        std::cos( visual_sun_az ) *std::cos( visual_sun_alt ),
                         std::sin( visual_sun_alt ) };
     const float shadow_extent = std::clamp( g_cam_dist * 2.2f, 32.0f, 72.0f );
     const float light_distance = 80.0f + 2.0f * height_relief;
@@ -9021,8 +9049,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             break;
     }
     const float target_cover = std::clamp(
-                                   std::max( std::max( solar_occlusion, ambient_occlusion * 0.85f ),
-                                           precipitation_cover ), 0.0f, 1.0f );
+                                   std::max( { solar_occlusion, ambient_occlusion * 0.85f, precipitation_cover } ),
+                                   0.0f, 1.0f );
     const float target_storm = std::clamp( ( target_cover - 0.5f ) * 0.9f +
                                            precipitation * 0.45f, 0.0f, 1.0f );
     const bool precipitation_animation = center.z() >= 0 && get_option<bool>( "ANIMATIONS" ) &&
@@ -9106,7 +9134,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                             std::clamp( weather.windspeed / 20.0f, 0.0f, 1.0f ), 0.0f
                           };
     uniforms.height_mapping = { static_cast<float>( TERRAIN_HEIGHT_ORIGIN ),
-                                static_cast<float>( TERRAIN_HEIGHT_ORIGIN ), -center.z() * LEVEL_HEIGHT,
+                                static_cast<float>( TERRAIN_HEIGHT_ORIGIN ), -center.z() *LEVEL_HEIGHT,
                                 terrain_height_enabled() ? static_cast<float>( g_terrain_grid.serial ) : 0.0f
                               };
     vert_uniforms shadow_uniforms = uniforms;
@@ -9281,17 +9309,20 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     frag_ub.sunlight_color = day_key
                              ? std::array<float, 4> { 1.0f, 0.92f - 0.27f * low_sun,
                                      0.78f - 0.40f * low_sun,
-                                     ( 1.10f + 1.15f * daylight ) * cloud_key_loss
+                                     ( 1.10f + 1.15f * daylight ) *cloud_key_loss
                                                     }
-                             : std::array<float, 4> { 0.42f, 0.54f, 0.86f, 0.22f };
+                             :
+                             std::array<float, 4> { 0.42f, 0.54f, 0.86f, 0.22f };
     frag_ub.ambient_color = day_key
                             ? std::array<float, 4> { 0.48f, 0.62f, 0.88f,
                                     0.68f + 0.10f * cloudiness
                                                    }
-                            : std::array<float, 4> { 0.20f, 0.28f, 0.46f, 0.78f };
+                            :
+                            std::array<float, 4> { 0.20f, 0.28f, 0.46f, 0.78f };
     frag_ub.ground_color = day_key
                            ? std::array<float, 4> { 0.28f, 0.24f, 0.18f, 0.0f }
-                           : std::array<float, 4> { 0.065f, 0.075f, 0.12f, 0.0f };
+                           :
+                           std::array<float, 4> { 0.065f, 0.075f, 0.12f, 0.0f };
     frag_ub.lighting_params = { night_amount, 0.85f, 45.0f, 95.0f };
     frag_ub.mask_mapping = { static_cast<float>( center.x() ), static_cast<float>( center.y() ),
                              LEVEL_HEIGHT, static_cast<float>( WEATHER_MASK_LAYERS )
@@ -9691,7 +9722,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                 sampler_binds[5].texture = slot.terrain_grid_material_tex;
                 sampler_binds[5].sampler = g_ctx.sampler;
                 sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                             g_ctx.fallback_tex;
+                                           g_ctx.fallback_tex;
                 sampler_binds[6].sampler = g_ctx.sampler;
                 SDL_BindGPUFragmentSamplers( prepass, 0, sampler_binds.data(), sampler_binds.size() );
                 uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
@@ -9740,7 +9771,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                                        g_ctx.fallback_tex;
             sampler_binds[5].sampler = g_ctx.sampler;
             sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                             g_ctx.fallback_tex;
+                                       g_ctx.fallback_tex;
             sampler_binds[6].sampler = g_ctx.sampler;
             SDL_BindGPUFragmentSamplers( prepass, 0, sampler_binds.data(), sampler_binds.size() );
             uniforms.params = { static_cast<float>( seg.mode ), 0.0f, 0.0f, 0.0f };
@@ -9804,7 +9835,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     depth_target.clear_depth = 1.0f;
 
     SDL_GPURenderPass *pass = SDL_BeginGPURenderPass( cmd, world_targets,
-                                mrt_active ? 2 : 1, &depth_target );
+                              mrt_active ? 2 : 1, &depth_target );
     if( terrain_grid_ready && !grid_segments.empty() &&
         ( mrt_active ? g_ctx.terrain_grid_pipeline_mrt : g_ctx.terrain_grid_pipeline ) ) {
         SDL_BindGPUGraphicsPipeline( pass, mrt_active ? g_ctx.terrain_grid_pipeline_mrt :
@@ -9829,7 +9860,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             sampler_binds[5].texture = slot.terrain_grid_material_tex;
             sampler_binds[5].sampler = g_ctx.sampler;
             sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                         g_ctx.fallback_tex;
+                                       g_ctx.fallback_tex;
             sampler_binds[6].sampler = g_ctx.sampler;
             SDL_BindGPUFragmentSamplers( pass, 0, sampler_binds.data(), sampler_binds.size() );
             uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
@@ -9891,7 +9922,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                                    g_ctx.fallback_tex;
         sampler_binds[5].sampler = g_ctx.sampler;
         sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
-                                       g_ctx.fallback_tex;
+                                   g_ctx.fallback_tex;
         sampler_binds[6].sampler = g_ctx.sampler;
         SDL_BindGPUFragmentSamplers( pass, 0, sampler_binds.data(), sampler_binds.size() );
         // decal modes share their geometry path with the plain modes
@@ -9947,7 +9978,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         extract_target.clear_color = { 0.0f, 0.0f, 0.0f, camera_far };
         SDL_GPURenderPass *extract_pass = SDL_BeginGPURenderPass( cmd, &extract_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( extract_pass, g_ctx.bounce_extract_pipeline );
-        SDL_GPUTextureSamplerBinding extract_samplers[4]{};
+        SDL_GPUTextureSamplerBinding extract_samplers[4] {};
         extract_samplers[0].texture = slot.hdr_tex;
         extract_samplers[0].sampler = g_ctx.linear_sampler;
         extract_samplers[1].texture = slot.depth_tex;
@@ -9961,8 +9992,8 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_DrawGPUPrimitives( extract_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( extract_pass );
 
-        const float source_w = static_cast<float>( ( w + 1 ) / 2 );
-        const float source_h = static_cast<float>( ( h + 1 ) / 2 );
+        const float source_w = std::ceil( static_cast<float>( w ) / 2.0f );
+        const float source_h = std::ceil( static_cast<float>( h ) / 2.0f );
         for( int axis = 0; axis < 2; ++axis ) {
             SDL_GPUColorTargetInfo blur_target{};
             blur_target.texture = axis == 0 ? slot.bounce_blur_tex[1] : slot.bounce_blur_tex[0];
@@ -9998,7 +10029,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_GPURenderPass *apply_pass = SDL_BeginGPURenderPass( cmd, &apply_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( apply_pass, g_ctx.bounce_apply_pipeline );
         // The emissive target's alpha carries the world pass's receiver weight.
-        SDL_GPUTextureSamplerBinding apply_samplers[4]{};
+        SDL_GPUTextureSamplerBinding apply_samplers[4] {};
         apply_samplers[0].texture = slot.bounce_raw_tex;
         apply_samplers[0].sampler = g_ctx.linear_sampler;
         apply_samplers[1].texture = slot.bounce_blur_tex[0];
@@ -10025,7 +10056,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_GPURenderPass *precipitation_pass = SDL_BeginGPURenderPass( cmd, &precipitation_target, 1,
                                                 &precipitation_depth );
         SDL_BindGPUGraphicsPipeline( precipitation_pass, g_ctx.precipitation_pipeline );
-        SDL_GPUTextureSamplerBinding mask_samplers[3]{};
+        SDL_GPUTextureSamplerBinding mask_samplers[3] {};
         mask_samplers[0].texture = slot.weather_mask_tex;
         mask_samplers[0].sampler = g_ctx.sampler;
         mask_samplers[1].texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
@@ -10058,7 +10089,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         water_target.clear_color = { 0.0f, 0.0f, 0.0f, 1.0f };
         SDL_GPURenderPass *water_pass = SDL_BeginGPURenderPass( cmd, &water_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( water_pass, g_ctx.water_pipeline );
-        SDL_GPUTextureSamplerBinding water_samplers[5]{};
+        SDL_GPUTextureSamplerBinding water_samplers[5] {};
         water_samplers[0].texture = slot.hdr_tex;
         water_samplers[0].sampler = g_ctx.linear_sampler;
         water_samplers[1].texture = slot.depth_tex;
@@ -10101,9 +10132,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         for( int level = 0; level < BLOOM_LEVEL_COUNT; ++level ) {
             const int source_divisor = 1 << ( level + 1 );
             const float source_w = static_cast<float>( std::max( 1, ( w + source_divisor - 1 ) /
-                                                   source_divisor ) );
+                                   source_divisor ) );
             const float source_h = static_cast<float>( std::max( 1, ( h + source_divisor - 1 ) /
-                                                   source_divisor ) );
+                                   source_divisor ) );
             for( int axis = 0; axis < 2; ++axis ) {
                 const int target_index = axis == 0 ? 1 : 0;
                 SDL_GPUColorTargetInfo blur_target{};
@@ -10139,7 +10170,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     SDL_GPURenderPass *post_pass = SDL_BeginGPURenderPass( cmd, &post_target, 1, nullptr );
     SDL_BindGPUGraphicsPipeline( post_pass,
                                  bloom_ready ? g_ctx.post_bloom_pipeline : g_ctx.post_pipeline );
-    std::array<SDL_GPUTextureSamplerBinding, 1 + BLOOM_LEVEL_COUNT> post_samplers{};
+    std::array < SDL_GPUTextureSamplerBinding, 1 + BLOOM_LEVEL_COUNT > post_samplers{};
     post_samplers[0].texture = water_ready ? slot.water_tex : slot.hdr_tex;
     post_samplers[0].sampler = g_ctx.sampler;
     for( int level = 0; level < BLOOM_LEVEL_COUNT; ++level ) {
