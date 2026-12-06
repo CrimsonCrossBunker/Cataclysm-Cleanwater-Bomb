@@ -3,7 +3,10 @@
 #define CATA_SRC_LUA_PLATFORM_VALUES_H
 
 #include <cstddef>
+#include <optional>
 #include <string>
+
+#include "color_grading_mask.h"
 
 #include "lua_platform_sol.h"
 #include "lua_platform_state.h"
@@ -36,6 +39,11 @@ sol::object script_diag_value_to_lua(
 // the bundled sol optional<table> does not consume an explicit nil argument.
 sol::optional<sol::table> read_optional_table(
     const sol::object &value, const std::string &description );
+
+std::optional<color_grading_mask> color_grading_mask_from_lua(
+    const sol::object &value, const std::string &description );
+sol::object color_grading_mask_to_lua(
+    sol::state_view lua, const std::optional<color_grading_mask> &mask );
 
 struct script_value_map_limits {
     std::size_t entries = 32;

@@ -336,6 +336,24 @@ guards, and failure behavior. Read operations require a readable active
 Platform context. Mutations require the correct transaction or runtime phase.
 Callbacks receive typed payloads and handles, not arbitrary engine objects.
 
+`services.items` and `services.creatures` expose
+`get_color_grading_mask(handle)` and `set_color_grading_mask(handle, mask)` for
+exact live handles. Reads require a readable runtime context; writes use the
+existing domain write guard. Results contain the effective mask or `nil`.
+The mask has optional `color` (an opaque color string or dense three-integer RGB
+array), `intensity`, and `opacity`; both numbers must be finite and in `0..1`,
+defaulting to `1`. Unknown members are rejected before mutation. A `nil` setter
+argument clears the saved instance override and restores the type default;
+`{}` installs an identity override. Returned tables and snapshot fields are
+copies. Item stacking distinguishes instance overrides.
+
+These masks affect corresponding sprites, including equipment overlays, in the
+2D and experimental 3D renderers. They do not change visibility or gameplay.
+Static Item and Monster JSON can define the same `color_grading_mask` object;
+this addition does not introduce a raw JSON loader or a new content builder.
+See [sprite color grading](../../doc/TILESET.md#item-and-creature-color-grading)
+for inheritance, per-sprite alpha, and frozen-variant fallback.
+
 `services.mutations.remove_type(character, type)` removes every mutation whose
 native `types` contains the requested string, using `unset_mutation` semantics
 (no purifier downgrade or prerequisite restoration). The explicit Character

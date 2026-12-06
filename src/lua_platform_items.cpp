@@ -58,6 +58,7 @@ extern "C" {
 #include "cata_utility.h"
 #include "catacharset.h"
 #include "character.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "damage.h"
 #include "faction.h"
@@ -1524,6 +1525,8 @@ sol::table snapshot_item(
     result["id"] = script_game_id(
                        "item", entry.typeId().str() );
     result["name"] = bounded_item_text( entry.tname() );
+    result["color_grading_mask"] = color_grading_mask_to_lua( lua,
+                                    entry.get_color_grading_mask() );
     result["display_name"] =
         bounded_item_text( entry.display_name() );
     result["type_name"] =
@@ -7448,6 +7451,36 @@ void install_item_api(
                    lua_state, handle, relation_limit,
                    current_runtime_generation(),
                    current_world_generation() );
+    } );
+    items.set_function(
+        "get_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle &handle ) {
+        require_read();
+        sol::state_view state( lua_state );
+        const native_handle_result<item> resolved = handle.resolve_item(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
+    } );
+    items.set_function(
+        "set_color_grading_mask",
+        [current_runtime_generation, current_world_generation, require_item_write](
+    sol::this_state lua_state, const game_handle &handle, const sol::object &mask ) {
+        require_item_write();
+        sol::state_view state( lua_state );
+        const native_handle_result<item> resolved = handle.resolve_item(
+                    current_runtime_generation(), current_world_generation() );
+        if( !resolved ) {
+            return make_game_error_result( state, *resolved.error );
+        }
+        resolved.value->set_color_grading_mask( color_grading_mask_from_lua(
+                mask, "services.items.set_color_grading_mask" ) );
+        return make_game_value_result( state, color_grading_mask_to_lua(
+                                           state, resolved.value->get_color_grading_mask() ) );
     } );
     items.set_function(
         "transfer",

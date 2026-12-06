@@ -1,14 +1,31 @@
 #include "color_grading_mask.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <string>
 
+#include "hsv_color.h"
 #include "json.h"
 
 bool color_grading_mask::active() const
 {
     return ( color && intensity > 0.0f ) || opacity < 1.0f;
+}
+
+std::optional<RGBColor> color_grading_mask::parse_color( const std::string &value )
+{
+    if( !value.empty() && value.front() == '#' ) {
+        if( ( value.size() != 4 && value.size() != 5 && value.size() != 7 && value.size() != 9 ) ||
+            !std::all_of( value.begin() + 1, value.end(), []( const unsigned char channel ) {
+        return std::isxdigit( channel );
+        } ) ) {
+            return std::nullopt;
+        }
+    }
+    const std::optional<RGBColor> parsed = RGBColor::try_parse( value );
+    return parsed && parsed->a == 255 ? parsed : std::nullopt;
 }
 
 RGBColor color_grading_mask::apply( const RGBColor &source ) const
@@ -36,12 +53,25 @@ void color_grading_mask::deserialize( const JsonObject &jo )
     }
     color.reset();
     if( jo.has_member( "color" ) ) {
-        RGBColor parsed;
-        parsed.deserialize( jo.get_member( "color" ) );
-        if( parsed.a != 255 ) {
-            jo.throw_error_at( "color", "use opacity instead of a color alpha channel" );
+        if( jo.has_string( "color" ) ) {
+            color = parse_color( jo.get_string( "color" ) );
+            if( !color ) {
+                jo.throw_error_at( "color", "expected an opaque RGB color; use opacity for transparency" );
+            }
+        } else {
+            const JsonArray rgb = jo.get_array( "color" );
+            if( rgb.size() != 3 ) {
+                jo.throw_error_at( "color", "expected three RGB channels" );
+            }
+            const auto channel = [&rgb, &jo]( const int index ) {
+                const double value = rgb.get_float( index );
+                if( !std::isfinite( value ) || value < 0 || value > 255 || std::floor( value ) != value ) {
+                    jo.throw_error_at( "color", "RGB channels must be integers from 0 to 255" );
+                }
+                return static_cast<uint8_t>( value );
+            };
+            color = RGBColor{ channel( 0 ), channel( 1 ), channel( 2 ), 255 };
         }
-        color = parsed;
     }
     const auto read_fraction = [&jo]( const std::string &name ) {
         const double value = jo.get_float( name, 1.0 );
@@ -80,7 +110,7 @@ bool color_grading_mask::operator!=( const color_grading_mask &other ) const
 }
 
 void load_color_grading_mask( const JsonObject &jo,
-                              std::optional<color_grading_mask> &mask )
+                             std::optional<color_grading_mask> &mask )
 {
     if( !jo.has_member( "color_grading_mask" ) ) {
         return;

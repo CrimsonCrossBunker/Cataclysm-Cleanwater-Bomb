@@ -10185,6 +10185,11 @@ function CcbItemCategoriesApi.set_spawn_rate(id, rate) end
 ---@return CcbResult result `value` is a CcbItemCategorySpawnRateBatchResult.
 function CcbItemCategoriesApi.set_spawn_rates(updates) end
 
+---@class CcbColorGradingMask
+---@field color? string|integer[] Opaque color string or dense three-channel RGB array (0..255); reads normalize to a color string.
+---@field intensity? number Finite 0..1 blend with the vehicle-paint recoloring result; defaults to 1.
+---@field opacity? number Finite 0..1 multiplier of the source sprite alpha; defaults to 1.
+
 ---@class CcbItemsApi
 local CcbItemsApi = {}
 
@@ -10201,8 +10206,15 @@ function CcbItemsApi.transfer(item_handle, source_holder, destination_holder, qu
 function CcbItemsApi.page(holder, options, continuation) end
 ---@param handle GameHandle Exact live item handle.
 ---@param relation_limit? integer
----@return CcbResult result `value` is a detached bounded item snapshot.
+---@return CcbResult result `value` is a detached bounded item snapshot, including optional effective `color_grading_mask` (CcbColorGradingMask).
 function CcbItemsApi.snapshot(handle, relation_limit) end
+---@param handle GameHandle Exact live item handle.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil.
+function CcbItemsApi.get_color_grading_mask(handle) end
+---@param handle GameHandle Exact live item handle.
+---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
+function CcbItemsApi.set_color_grading_mask(handle, mask) end
 ---@param id GameId GameId<item>
 ---@return integer
 function CcbItemsApi.food_fun(id) end
@@ -12577,6 +12589,7 @@ local CcbPlatformGameplayApi = {}
 ---@field truncated boolean
 
 ---@class CcbCreatureSnapshot
+---@field color_grading_mask? CcbColorGradingMask Effective type or instance mask; changing the snapshot does not mutate the creature.
 ---@field kind 'avatar'|'npc'|'monster'|'creature'
 ---@field name string
 ---@field display_name string
@@ -12611,6 +12624,15 @@ function CcbCreaturesApi.avatar() end
 ---@param handle GameHandle Exact live Creature handle.
 ---@return CcbResult result `value` is a detached CcbCreatureSnapshot; stale or dead handles fail closed.
 function CcbCreaturesApi.snapshot(handle) end
+
+---@param handle GameHandle Exact live avatar, NPC or monster.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil.
+function CcbCreaturesApi.get_color_grading_mask(handle) end
+
+---@param handle GameHandle Exact live avatar, NPC or monster.
+---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
+function CcbCreaturesApi.set_color_grading_mask(handle, mask) end
 
 ---@param observer GameHandle Exact live Character observer handle.
 ---@param options? CcbCreatureNearbyOptions Query limits and filters; results contain generation-safe handles and detached values.
