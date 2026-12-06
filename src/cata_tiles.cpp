@@ -4322,9 +4322,10 @@ bool cata_tiles::draw_sprite_at(
         }
     }
 
-    const auto apply_mask = [this, sprite_index, &sprite_tex]( const color_grading_mask & mask ) {
+    const auto apply_mask = [this, sprite_index, &sprite_tex]( const color_grading_mask & mask,
+    const std::string &filter = "" ) {
         if( const texture *graded = tileset_ptr->get_color_graded_tile(
-                                        renderer, sprite_index, mask, sprite_tex ) ) {
+                                        renderer, sprite_index, mask, sprite_tex, filter ) ) {
             sprite_tex = graded;
         } else if( renderer_boundary_recovery_pending() ||
                    display_buffer_scope_recovery_pending() ) {
