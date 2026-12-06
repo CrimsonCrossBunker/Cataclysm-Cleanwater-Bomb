@@ -759,7 +759,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 714
+          "line": 281
         },
         "direct_roots": [
           "AsciiArtDefinition",
@@ -793,7 +793,7 @@
         "namespace": "ccb",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 459
+          "line": 26
         },
         "direct_roots": [
           "AchievementDefinition",
@@ -1109,7 +1109,7 @@
         "namespace": "global",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-          "line": 677
+          "line": 686
         },
         "direct_roots": [
           "GameHandle"
@@ -1121,7 +1121,7 @@
         "namespace": "global",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-          "line": 691
+          "line": 690
         },
         "direct_roots": [
           "MissionToken"
@@ -1299,7 +1299,7 @@
         "callee": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 783
+          "line": 350
         },
         "surfaces": [
           "platform_v1"
@@ -1310,7 +1310,7 @@
         "callee": "platform_v1.items_content_transaction.install_lua_api",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 788
+          "line": 355
         },
         "surfaces": [
           "platform_v1"
@@ -1343,7 +1343,7 @@
         "callee": "platform_v1.creatures_content_transaction.install_lua_api",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 789
+          "line": 356
         },
         "surfaces": [
           "platform_v1"
@@ -1365,7 +1365,7 @@
         "callee": "platform_v1.character_content_transaction.install_lua_api",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 790
+          "line": 357
         },
         "surfaces": [
           "platform_v1"
@@ -1387,7 +1387,7 @@
         "callee": "platform_v1.presentation_content_transaction.install_lua_api",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 791
+          "line": 358
         },
         "surfaces": [
           "platform_v1"
@@ -1398,7 +1398,7 @@
         "callee": "platform_v1.worldgen_content_transaction.install_lua_api",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 792
+          "line": 359
         },
         "surfaces": [
           "platform_v1"
@@ -1431,7 +1431,7 @@
         "callee": "platform_v1.world_content_transaction.install_lua_api",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-          "line": 793
+          "line": 360
         },
         "surfaces": [
           "platform_v1"
@@ -1590,7 +1590,7 @@
       "registration_name": "AchievementDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 565,
+        "line": 132,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -1632,7 +1632,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 567
+                "line": 134
               }
             ]
           },
@@ -1649,7 +1649,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 566
+                "line": 133
               }
             ]
           },
@@ -1665,8 +1665,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 424
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 417
               }
             ]
           },
@@ -1682,8 +1682,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 425
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 418
               }
             ]
           }
@@ -1838,7 +1838,7 @@
       "registration_name": "AddictionTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 491,
+        "line": 58,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -1880,7 +1880,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 492
+                "line": 59
               }
             ]
           },
@@ -1896,8 +1896,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 244
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 237
               }
             ]
           },
@@ -1913,8 +1913,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 245
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 238
               }
             ]
           },
@@ -1931,7 +1931,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 493
+                "line": 60
               }
             ]
           }
@@ -2437,7 +2437,7 @@
       "registration_name": "AsciiArtDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 768,
+        "line": 335,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -2478,7 +2478,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 769
+                "line": 336
               }
             ]
           },
@@ -2495,7 +2495,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 770
+                "line": 337
               }
             ]
           },
@@ -2511,8 +2511,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 156
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 149
               }
             ]
           },
@@ -2528,8 +2528,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 157
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 150
               }
             ]
           }
@@ -2543,7 +2543,7 @@
       "registration_name": "AttackVectorDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 530,
+        "line": 97,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -2585,7 +2585,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 532
+                "line": 99
               }
             ]
           },
@@ -2602,7 +2602,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 533
+                "line": 100
               }
             ]
           },
@@ -2619,7 +2619,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 531
+                "line": 98
               }
             ]
           },
@@ -2636,7 +2636,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 531
+                "line": 98
               }
             ]
           },
@@ -2652,8 +2652,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 430
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 423
               }
             ]
           },
@@ -2669,8 +2669,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 431
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 424
               }
             ]
           },
@@ -2687,7 +2687,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 533
+                "line": 100
               }
             ]
           },
@@ -2704,7 +2704,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 532
+                "line": 99
               }
             ]
           }
@@ -2718,7 +2718,7 @@
       "registration_name": "BashDamageProfileDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 775,
+        "line": 342,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -2759,7 +2759,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 777
+                "line": 344
               }
             ]
           },
@@ -2776,7 +2776,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 776
+                "line": 343
               }
             ]
           },
@@ -2792,8 +2792,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 172
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 165
               }
             ]
           },
@@ -2809,8 +2809,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 173
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 166
               }
             ]
           }
@@ -3447,7 +3447,7 @@
       "registration_name": "BlacklistDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 569,
+        "line": 136,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -3489,7 +3489,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 570
+                "line": 137
               }
             ]
           },
@@ -3506,7 +3506,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 570
+                "line": 137
               }
             ]
           },
@@ -3522,8 +3522,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 380
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 373
               }
             ]
           },
@@ -3539,8 +3539,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 381
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 374
               }
             ]
           },
@@ -3557,7 +3557,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 570
+                "line": 137
               }
             ]
           }
@@ -4673,7 +4673,7 @@
       "registration_name": "CharacterModifierDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 494,
+        "line": 61,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -4715,7 +4715,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 497
+                "line": 64
               }
             ]
           },
@@ -4732,7 +4732,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 496
+                "line": 63
               }
             ]
           },
@@ -4748,8 +4748,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 250
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 243
               }
             ]
           },
@@ -4765,8 +4765,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 251
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 244
               }
             ]
           }
@@ -4975,7 +4975,7 @@
       "registration_name": "ClimbingAidDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 504,
+        "line": 71,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -5017,7 +5017,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 505
+                "line": 72
               }
             ]
           },
@@ -5034,7 +5034,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 506
+                "line": 73
               }
             ]
           },
@@ -5051,7 +5051,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 506
+                "line": 73
               }
             ]
           },
@@ -5068,7 +5068,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 506
+                "line": 73
               }
             ]
           },
@@ -5085,7 +5085,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 505
+                "line": 72
               }
             ]
           },
@@ -5101,8 +5101,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 266
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 259
               }
             ]
           },
@@ -5118,8 +5118,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 267
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 260
               }
             ]
           }
@@ -5133,7 +5133,7 @@
       "registration_name": "ClothingModDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 778,
+        "line": 345,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -5174,7 +5174,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 779
+                "line": 346
               }
             ]
           },
@@ -5191,7 +5191,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 780
+                "line": 347
               }
             ]
           },
@@ -5207,8 +5207,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 178
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 171
               }
             ]
           },
@@ -5224,8 +5224,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 179
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 172
               }
             ]
           }
@@ -5556,7 +5556,7 @@
       "registration_name": "ConstructionCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 750,
+        "line": 317,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -5597,7 +5597,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 751
+                "line": 318
               }
             ]
           },
@@ -5613,8 +5613,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 114
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 107
               }
             ]
           },
@@ -5630,8 +5630,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 115
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 108
               }
             ]
           }
@@ -5645,7 +5645,7 @@
       "registration_name": "ConstructionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 539,
+        "line": 106,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -5687,7 +5687,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 540
+                "line": 107
               }
             ]
           },
@@ -5703,8 +5703,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 327
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 320
               }
             ]
           },
@@ -5720,8 +5720,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 328
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 321
               }
             ]
           },
@@ -5738,7 +5738,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 543
+                "line": 110
               }
             ]
           },
@@ -5755,7 +5755,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 542
+                "line": 109
               }
             ]
           },
@@ -5772,7 +5772,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 542
+                "line": 109
               }
             ]
           },
@@ -5789,7 +5789,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 541
+                "line": 108
               }
             ]
           },
@@ -5806,7 +5806,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 540
+                "line": 107
               }
             ]
           },
@@ -5823,7 +5823,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 541
+                "line": 108
               }
             ]
           }
@@ -5837,7 +5837,7 @@
       "registration_name": "ConstructionGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 752,
+        "line": 319,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -5878,7 +5878,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 753
+                "line": 320
               }
             ]
           },
@@ -5894,8 +5894,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 119
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 112
               }
             ]
           },
@@ -5911,8 +5911,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 120
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 113
               }
             ]
           }
@@ -5926,7 +5926,7 @@
       "registration_name": "DamageInfoOrderDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 759,
+        "line": 326,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -5967,7 +5967,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 760
+                "line": 327
               }
             ]
           },
@@ -5983,8 +5983,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 135
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 128
               }
             ]
           },
@@ -6000,8 +6000,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 136
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 129
               }
             ]
           },
@@ -6018,7 +6018,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 761
+                "line": 328
               }
             ]
           }
@@ -6548,7 +6548,7 @@
       "registration_name": "DreamDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 563,
+        "line": 130,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -6590,7 +6590,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 564
+                "line": 131
               }
             ]
           },
@@ -6606,8 +6606,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 374
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 367
               }
             ]
           },
@@ -6623,8 +6623,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 375
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 368
               }
             ]
           }
@@ -7730,7 +7730,7 @@
       "registration_name": "EventStatisticDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 520,
+        "line": 87,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -7772,7 +7772,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 521
+                "line": 88
               }
             ]
           },
@@ -7788,8 +7788,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 301
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 294
               }
             ]
           },
@@ -7805,8 +7805,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 302
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 295
               }
             ]
           }
@@ -7820,7 +7820,7 @@
       "registration_name": "EventTransformationDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 514,
+        "line": 81,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -7862,7 +7862,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 515
+                "line": 82
               }
             ]
           },
@@ -7879,7 +7879,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 516
+                "line": 83
               }
             ]
           },
@@ -7896,7 +7896,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 515
+                "line": 82
               }
             ]
           },
@@ -7912,8 +7912,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 287
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 280
               }
             ]
           },
@@ -7929,8 +7929,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 288
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 281
               }
             ]
           },
@@ -7947,7 +7947,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 517
+                "line": 84
               }
             ]
           },
@@ -7964,7 +7964,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 516
+                "line": 83
               }
             ]
           },
@@ -7981,7 +7981,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 519
+                "line": 86
               }
             ]
           },
@@ -7998,7 +7998,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 519
+                "line": 86
               }
             ]
           },
@@ -8015,7 +8015,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 518
+                "line": 85
               }
             ]
           },
@@ -8032,7 +8032,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 518
+                "line": 85
               }
             ]
           },
@@ -8049,7 +8049,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 517
+                "line": 84
               }
             ]
           }
@@ -8063,7 +8063,7 @@
       "registration_name": "ExplosionLightDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 487,
+        "line": 54,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -8105,7 +8105,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 489
+                "line": 56
               }
             ]
           },
@@ -8122,7 +8122,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 488
+                "line": 55
               }
             ]
           },
@@ -8138,8 +8138,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 234
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 227
               }
             ]
           },
@@ -8155,8 +8155,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 235
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 228
               }
             ]
           },
@@ -8173,7 +8173,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 490
+                "line": 57
               }
             ]
           },
@@ -8190,7 +8190,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 490
+                "line": 57
               }
             ]
           },
@@ -8207,7 +8207,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 488
+                "line": 55
               }
             ]
           },
@@ -8224,7 +8224,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 489
+                "line": 56
               }
             ]
           }
@@ -8671,7 +8671,7 @@
       "registration_name": "FaultDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 556,
+        "line": 123,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -8713,7 +8713,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 558
+                "line": 125
               }
             ]
           },
@@ -8730,7 +8730,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 558
+                "line": 125
               }
             ]
           },
@@ -8747,7 +8747,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 557
+                "line": 124
               }
             ]
           },
@@ -8764,7 +8764,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 557
+                "line": 124
               }
             ]
           },
@@ -8780,8 +8780,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 358
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 351
               }
             ]
           },
@@ -8797,8 +8797,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 359
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 352
               }
             ]
           }
@@ -8812,7 +8812,7 @@
       "registration_name": "FaultFixDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 560,
+        "line": 127,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -8854,7 +8854,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 562
+                "line": 129
               }
             ]
           },
@@ -8871,7 +8871,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 561
+                "line": 128
               }
             ]
           },
@@ -8887,8 +8887,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 366
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 359
               }
             ]
           },
@@ -8904,8 +8904,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 367
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 360
               }
             ]
           },
@@ -8922,7 +8922,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 562
+                "line": 129
               }
             ]
           },
@@ -8939,7 +8939,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 561
+                "line": 128
               }
             ]
           }
@@ -8953,7 +8953,7 @@
       "registration_name": "FaultGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 483,
+        "line": 50,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -8995,7 +8995,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 485
+                "line": 52
               }
             ]
           },
@@ -9012,7 +9012,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 484
+                "line": 51
               }
             ]
           },
@@ -9028,8 +9028,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 228
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 221
               }
             ]
           },
@@ -9045,8 +9045,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 229
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 222
               }
             ]
           }
@@ -9708,7 +9708,7 @@
       "registration_name": "FurnitureDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 545,
+        "line": 112,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -9750,7 +9750,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 546
+                "line": 113
               }
             ]
           },
@@ -9767,7 +9767,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 546
+                "line": 113
               }
             ]
           },
@@ -9783,8 +9783,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 338
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 331
               }
             ]
           },
@@ -9800,8 +9800,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 339
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 332
               }
             ]
           },
@@ -9818,7 +9818,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 547
+                "line": 114
               }
             ]
           }
@@ -9951,7 +9951,7 @@
       "registration_name": "GameHandle",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-        "line": 683,
+        "line": 692,
         "installer": "shared.install_game_handle_api",
         "namespace": "global"
       },
@@ -9995,7 +9995,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 687
+                "line": 696
               }
             ]
           },
@@ -10012,7 +10012,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 691
+                "line": 700
               }
             ]
           },
@@ -10029,7 +10029,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 685
+                "line": 694
               }
             ]
           },
@@ -10046,7 +10046,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 688
+                "line": 697
               }
             ]
           },
@@ -10063,7 +10063,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 168
+                "line": 171
               }
             ]
           },
@@ -10080,7 +10080,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 171
+                "line": 174
               }
             ]
           },
@@ -10097,7 +10097,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 174
+                "line": 177
               }
             ]
           },
@@ -10114,7 +10114,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 164
+                "line": 167
               }
             ]
           },
@@ -10131,7 +10131,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 200
+                "line": 203
               }
             ]
           },
@@ -10151,7 +10151,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 193
+                "line": 196
               }
             ]
           },
@@ -10168,7 +10168,7 @@
             "evidence": [
               {
                 "path": "src/lua_platform_handle.h",
-                "line": 165
+                "line": 168
               }
             ]
           },
@@ -10185,7 +10185,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 696
+                "line": 705
               }
             ]
           },
@@ -10202,7 +10202,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 686
+                "line": 695
               }
             ]
           }
@@ -10351,7 +10351,7 @@
       "registration_name": "GateDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 552,
+        "line": 119,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -10393,7 +10393,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 553
+                "line": 120
               }
             ]
           },
@@ -10409,8 +10409,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 352
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 345
               }
             ]
           },
@@ -10426,8 +10426,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 353
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 346
               }
             ]
           },
@@ -10444,7 +10444,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 554
+                "line": 121
               }
             ]
           }
@@ -10458,7 +10458,7 @@
       "registration_name": "HarvestDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 747,
+        "line": 314,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -10499,7 +10499,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 748
+                "line": 315
               }
             ]
           },
@@ -10516,7 +10516,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 748
+                "line": 315
               }
             ]
           },
@@ -10533,7 +10533,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 749
+                "line": 316
               }
             ]
           },
@@ -10550,7 +10550,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 749
+                "line": 316
               }
             ]
           },
@@ -10566,8 +10566,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 106
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 99
               }
             ]
           },
@@ -10583,8 +10583,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 107
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 100
               }
             ]
           }
@@ -10598,7 +10598,7 @@
       "registration_name": "HarvestDropTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 743,
+        "line": 310,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -10639,7 +10639,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 744
+                "line": 311
               }
             ]
           },
@@ -10655,8 +10655,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 100
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 93
               }
             ]
           },
@@ -10672,8 +10672,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 101
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 94
               }
             ]
           },
@@ -10690,7 +10690,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 745
+                "line": 312
               }
             ]
           }
@@ -10811,7 +10811,7 @@
       "registration_name": "HitRangeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 773,
+        "line": 340,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -10852,7 +10852,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 774
+                "line": 341
               }
             ]
           },
@@ -10868,8 +10868,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 167
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 160
               }
             ]
           },
@@ -10885,8 +10885,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 168
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 161
               }
             ]
           }
@@ -13536,7 +13536,7 @@
       "registration_name": "LimbScoreDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 771,
+        "line": 338,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -13577,7 +13577,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 772
+                "line": 339
               }
             ]
           },
@@ -13593,8 +13593,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 162
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 155
               }
             ]
           },
@@ -13610,8 +13610,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 163
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 156
               }
             ]
           }
@@ -13868,7 +13868,7 @@
       "registration_name": "MapExtraCollectionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 469,
+        "line": 36,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -13910,7 +13910,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 472
+                "line": 39
               }
             ]
           },
@@ -13927,7 +13927,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 471
+                "line": 38
               }
             ]
           },
@@ -13943,8 +13943,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 203
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 196
               }
             ]
           },
@@ -13960,8 +13960,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 204
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 197
               }
             ]
           }
@@ -13975,7 +13975,7 @@
       "registration_name": "MapExtraDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 571,
+        "line": 138,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -14017,7 +14017,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 573
+                "line": 140
               }
             ]
           },
@@ -14034,7 +14034,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 572
+                "line": 139
               }
             ]
           },
@@ -14050,8 +14050,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 388
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 381
               }
             ]
           },
@@ -14067,8 +14067,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 389
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 382
               }
             ]
           }
@@ -15144,7 +15144,7 @@
       "registration_name": "MigrationDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 580,
+        "line": 147,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -15185,8 +15185,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 403
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 396
               }
             ]
           },
@@ -15202,8 +15202,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 404
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 397
               }
             ]
           }
@@ -15478,7 +15478,7 @@
       "registration_name": "MissionToken",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-        "line": 699,
+        "line": 698,
         "installer": "shared.install_mission_api",
         "namespace": "global"
       },
@@ -15520,7 +15520,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 720
+                "line": 719
               }
             ]
           },
@@ -15537,7 +15537,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 718
+                "line": 717
               }
             ]
           },
@@ -15554,7 +15554,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 702
+                "line": 701
               }
             ]
           },
@@ -15569,7 +15569,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 710
+                "line": 709
               }
             ]
           },
@@ -15622,7 +15622,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 704
+                "line": 703
               }
             ]
           },
@@ -15639,7 +15639,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 701
+                "line": 700
               }
             ]
           },
@@ -15656,7 +15656,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_missions.cpp",
-                "line": 707
+                "line": 706
               }
             ]
           }
@@ -16097,7 +16097,7 @@
       "registration_name": "MonsterAdjustmentDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 587,
+        "line": 154,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -16138,8 +16138,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 407
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 400
               }
             ]
           },
@@ -16155,8 +16155,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 408
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 401
               }
             ]
           }
@@ -16992,7 +16992,7 @@
       "registration_name": "MonsterGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 734,
+        "line": 301,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -17033,7 +17033,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 736
+                "line": 303
               }
             ]
           },
@@ -17050,7 +17050,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 735
+                "line": 302
               }
             ]
           },
@@ -17067,7 +17067,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 736
+                "line": 303
               }
             ]
           },
@@ -17083,8 +17083,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 81
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 74
               }
             ]
           },
@@ -17100,8 +17100,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 82
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 75
               }
             ]
           }
@@ -17115,7 +17115,7 @@
       "registration_name": "MoodFaceDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 756,
+        "line": 323,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -17156,7 +17156,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 757
+                "line": 324
               }
             ]
           },
@@ -17172,8 +17172,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 129
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 122
               }
             ]
           },
@@ -17189,8 +17189,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 130
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 123
               }
             ]
           },
@@ -17207,7 +17207,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 758
+                "line": 325
               }
             ]
           }
@@ -17999,7 +17999,7 @@
       "registration_name": "NamedColorDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 764,
+        "line": 331,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18040,7 +18040,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 765
+                "line": 332
               }
             ]
           },
@@ -18056,8 +18056,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 146
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 139
               }
             ]
           },
@@ -18073,8 +18073,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 147
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 140
               }
             ]
           }
@@ -18775,7 +18775,7 @@
       "registration_name": "OvermapConnectionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 737,
+        "line": 304,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18816,7 +18816,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 738
+                "line": 305
               }
             ]
           },
@@ -18832,8 +18832,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 88
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 81
               }
             ]
           },
@@ -18849,8 +18849,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 89
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 82
               }
             ]
           },
@@ -18867,7 +18867,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 739
+                "line": 306
               }
             ]
           }
@@ -18881,7 +18881,7 @@
       "registration_name": "OvermapLandUseCodeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 781,
+        "line": 348,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -18922,7 +18922,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 782
+                "line": 349
               }
             ]
           },
@@ -18938,8 +18938,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 184
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 177
               }
             ]
           },
@@ -18955,8 +18955,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 185
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 178
               }
             ]
           }
@@ -18970,7 +18970,7 @@
       "registration_name": "OvermapLocationDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 466,
+        "line": 33,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -19012,7 +19012,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 467
+                "line": 34
               }
             ]
           },
@@ -19028,8 +19028,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 196
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 189
               }
             ]
           },
@@ -19045,8 +19045,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 197
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 190
               }
             ]
           },
@@ -19063,7 +19063,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 468
+                "line": 35
               }
             ]
           },
@@ -19080,7 +19080,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 468
+                "line": 35
               }
             ]
           }
@@ -19350,7 +19350,7 @@
       "registration_name": "OvermapVisionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 462,
+        "line": 29,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -19392,7 +19392,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 464
+                "line": 31
               }
             ]
           },
@@ -19409,7 +19409,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 464
+                "line": 31
               }
             ]
           },
@@ -19426,7 +19426,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 463
+                "line": 30
               }
             ]
           },
@@ -19442,8 +19442,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 189
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 182
               }
             ]
           },
@@ -19459,8 +19459,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 190
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 183
               }
             ]
           }
@@ -21075,7 +21075,7 @@
       "registration_name": "PostProcessGeneratorDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 721,
+        "line": 288,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -21116,7 +21116,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 722
+                "line": 289
               }
             ]
           },
@@ -21132,8 +21132,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 56
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 49
               }
             ]
           },
@@ -21149,8 +21149,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 57
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 50
               }
             ]
           },
@@ -21167,7 +21167,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 723
+                "line": 290
               }
             ]
           }
@@ -26178,7 +26178,7 @@
       "registration_name": "RelicProcgenDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 523,
+        "line": 90,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -26220,7 +26220,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 526
+                "line": 93
               }
             ]
           },
@@ -26237,7 +26237,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 528
+                "line": 95
               }
             ]
           },
@@ -26254,7 +26254,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 524
+                "line": 91
               }
             ]
           },
@@ -26271,7 +26271,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 528
+                "line": 95
               }
             ]
           },
@@ -26287,8 +26287,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 306
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 299
               }
             ]
           },
@@ -26304,8 +26304,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 307
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 300
               }
             ]
           },
@@ -26322,7 +26322,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 527
+                "line": 94
               }
             ]
           },
@@ -26339,7 +26339,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 526
+                "line": 93
               }
             ]
           },
@@ -26356,7 +26356,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 525
+                "line": 92
               }
             ]
           },
@@ -26373,7 +26373,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 525
+                "line": 92
               }
             ]
           },
@@ -26390,7 +26390,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 527
+                "line": 94
               }
             ]
           }
@@ -26614,7 +26614,7 @@
       "registration_name": "RotatableSymbolDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 766,
+        "line": 333,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -26655,7 +26655,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 767
+                "line": 334
               }
             ]
           },
@@ -26671,8 +26671,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 151
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 144
               }
             ]
           },
@@ -26688,8 +26688,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 152
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 145
               }
             ]
           }
@@ -26703,7 +26703,7 @@
       "registration_name": "ScenarioDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 725,
+        "line": 292,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -26744,7 +26744,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 727
+                "line": 294
               }
             ]
           },
@@ -26761,7 +26761,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 729
+                "line": 296
               }
             ]
           },
@@ -26778,7 +26778,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 728
+                "line": 295
               }
             ]
           },
@@ -26795,7 +26795,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 728
+                "line": 295
               }
             ]
           },
@@ -26812,7 +26812,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 726
+                "line": 293
               }
             ]
           },
@@ -26829,7 +26829,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 726
+                "line": 293
               }
             ]
           },
@@ -26845,8 +26845,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 62
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 55
               }
             ]
           },
@@ -26862,8 +26862,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 63
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 56
               }
             ]
           },
@@ -26880,7 +26880,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 729
+                "line": 296
               }
             ]
           },
@@ -26897,7 +26897,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 727
+                "line": 294
               }
             ]
           },
@@ -26914,7 +26914,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 729
+                "line": 296
               }
             ]
           }
@@ -28164,7 +28164,7 @@
       "registration_name": "ShopkeeperDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 581,
+        "line": 148,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -28206,7 +28206,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 583
+                "line": 150
               }
             ]
           },
@@ -28223,7 +28223,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 582
+                "line": 149
               }
             ]
           },
@@ -28239,8 +28239,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 418
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 411
               }
             ]
           },
@@ -28256,8 +28256,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 419
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 412
               }
             ]
           }
@@ -29118,7 +29118,7 @@
       "registration_name": "SpeedDescriptionDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 740,
+        "line": 307,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -29159,7 +29159,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 741
+                "line": 308
               }
             ]
           },
@@ -29175,8 +29175,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 94
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 87
               }
             ]
           },
@@ -29192,8 +29192,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 95
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 88
               }
             ]
           },
@@ -29210,7 +29210,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 742
+                "line": 309
               }
             ]
           }
@@ -29570,7 +29570,7 @@
       "registration_name": "StartLocationDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 499,
+        "line": 66,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -29612,7 +29612,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 502
+                "line": 69
               }
             ]
           },
@@ -29629,7 +29629,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 501
+                "line": 68
               }
             ]
           },
@@ -29646,7 +29646,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 501
+                "line": 68
               }
             ]
           },
@@ -29663,7 +29663,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 500
+                "line": 67
               }
             ]
           },
@@ -29679,8 +29679,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 256
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 249
               }
             ]
           },
@@ -29696,8 +29696,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 257
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 250
               }
             ]
           },
@@ -29714,7 +29714,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 500
+                "line": 67
               }
             ]
           },
@@ -29731,7 +29731,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 502
+                "line": 69
               }
             ]
           }
@@ -30262,7 +30262,7 @@
       "registration_name": "TerrainDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 549,
+        "line": 116,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -30304,7 +30304,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 550
+                "line": 117
               }
             ]
           },
@@ -30321,7 +30321,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 550
+                "line": 117
               }
             ]
           },
@@ -30337,8 +30337,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 345
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 338
               }
             ]
           },
@@ -30354,8 +30354,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 346
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 339
               }
             ]
           },
@@ -30372,7 +30372,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 551
+                "line": 118
               }
             ]
           }
@@ -30386,7 +30386,7 @@
       "registration_name": "TerrainTransformDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 718,
+        "line": 285,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -30427,7 +30427,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 720
+                "line": 287
               }
             ]
           },
@@ -30444,7 +30444,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 720
+                "line": 287
               }
             ]
           },
@@ -30461,7 +30461,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 719
+                "line": 286
               }
             ]
           },
@@ -30477,8 +30477,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 47
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 40
               }
             ]
           },
@@ -30494,8 +30494,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 48
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 41
               }
             ]
           },
@@ -30512,7 +30512,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 719
+                "line": 286
               }
             ]
           },
@@ -30529,7 +30529,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 720
+                "line": 287
               }
             ]
           }
@@ -31640,7 +31640,7 @@
       "registration_name": "TraitGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 585,
+        "line": 152,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -31682,7 +31682,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 586
+                "line": 153
               }
             ]
           },
@@ -31699,7 +31699,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 586
+                "line": 153
               }
             ]
           },
@@ -31715,8 +31715,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 411
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 404
               }
             ]
           },
@@ -31732,8 +31732,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 412
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 405
               }
             ]
           },
@@ -31750,7 +31750,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 586
+                "line": 153
               }
             ]
           }
@@ -31764,7 +31764,7 @@
       "registration_name": "TrapDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 535,
+        "line": 102,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -31806,7 +31806,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 537
+                "line": 104
               }
             ]
           },
@@ -31823,7 +31823,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 536
+                "line": 103
               }
             ]
           },
@@ -31840,7 +31840,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 536
+                "line": 103
               }
             ]
           },
@@ -31856,8 +31856,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 319
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 312
               }
             ]
           },
@@ -31873,8 +31873,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 320
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 313
               }
             ]
           },
@@ -31891,7 +31891,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 537
+                "line": 104
               }
             ]
           }
@@ -32803,7 +32803,7 @@
       "registration_name": "VehicleColorPaletteDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 730,
+        "line": 297,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -32844,7 +32844,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 732
+                "line": 299
               }
             ]
           },
@@ -32861,7 +32861,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 731
+                "line": 298
               }
             ]
           },
@@ -32877,8 +32877,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 75
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 68
               }
             ]
           },
@@ -32894,8 +32894,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 76
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 69
               }
             ]
           }
@@ -32962,7 +32962,7 @@
       "registration_name": "VehicleGroupDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 473,
+        "line": 40,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -33004,7 +33004,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 474
+                "line": 41
               }
             ]
           },
@@ -33020,8 +33020,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 209
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 202
               }
             ]
           },
@@ -33037,8 +33037,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 210
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 203
               }
             ]
           },
@@ -33055,7 +33055,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 475
+                "line": 42
               }
             ]
           }
@@ -33069,7 +33069,7 @@
       "registration_name": "VehiclePartCategoryDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 762,
+        "line": 329,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -33110,7 +33110,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 763
+                "line": 330
               }
             ]
           },
@@ -33126,8 +33126,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 141
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 134
               }
             ]
           },
@@ -33143,8 +33143,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 142
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 135
               }
             ]
           }
@@ -33211,7 +33211,7 @@
       "registration_name": "VehiclePartLocationDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 754,
+        "line": 321,
         "installer": "platform_v1.content_transaction.install_lua_api",
         "namespace": "ccb"
       },
@@ -33252,7 +33252,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 755
+                "line": 322
               }
             ]
           },
@@ -33268,8 +33268,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 124
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 117
               }
             ]
           },
@@ -33285,8 +33285,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 125
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 118
               }
             ]
           }
@@ -33300,7 +33300,7 @@
       "registration_name": "VehiclePlacementDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 476,
+        "line": 43,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -33342,7 +33342,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 477
+                "line": 44
               }
             ]
           },
@@ -33359,7 +33359,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 478
+                "line": 45
               }
             ]
           },
@@ -33375,8 +33375,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 215
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 208
               }
             ]
           },
@@ -33392,8 +33392,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 216
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 209
               }
             ]
           }
@@ -33407,7 +33407,7 @@
       "registration_name": "VehicleSpawnDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 480,
+        "line": 47,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -33449,7 +33449,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 482
+                "line": 49
               }
             ]
           },
@@ -33466,7 +33466,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 481
+                "line": 48
               }
             ]
           },
@@ -33482,8 +33482,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 221
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 214
               }
             ]
           },
@@ -33499,8 +33499,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 222
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 215
               }
             ]
           },
@@ -33517,7 +33517,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 482
+                "line": 49
               }
             ]
           }
@@ -34005,7 +34005,7 @@
       "registration_name": "WeatherGeneratorDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 575,
+        "line": 142,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -34047,7 +34047,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 577
+                "line": 144
               }
             ]
           },
@@ -34064,7 +34064,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 579
+                "line": 146
               }
             ]
           },
@@ -34081,7 +34081,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 579
+                "line": 146
               }
             ]
           },
@@ -34098,7 +34098,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 576
+                "line": 143
               }
             ]
           },
@@ -34114,8 +34114,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 394
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 387
               }
             ]
           },
@@ -34131,8 +34131,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 395
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 388
               }
             ]
           },
@@ -34149,7 +34149,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 578
+                "line": 145
               }
             ]
           }
@@ -34163,7 +34163,7 @@
       "registration_name": "WeatherTypeDefinition",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-        "line": 508,
+        "line": 75,
         "installer": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
         "namespace": "ccb"
       },
@@ -34205,7 +34205,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 510
+                "line": 77
               }
             ]
           },
@@ -34222,7 +34222,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 511
+                "line": 78
               }
             ]
           },
@@ -34239,7 +34239,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 512
+                "line": 79
               }
             ]
           },
@@ -34256,7 +34256,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 509
+                "line": 76
               }
             ]
           },
@@ -34273,7 +34273,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 509
+                "line": 76
               }
             ]
           },
@@ -34289,8 +34289,8 @@
             "reason": "The transaction-owned definition payload is only reachable through audited builder methods.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 275
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 268
               }
             ]
           },
@@ -34306,8 +34306,8 @@
             "reason": "The owner token enforces transaction lifetime and is never public Lua state.",
             "evidence": [
               {
-                "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 276
+                "path": "src/scripting/lua_platform/rt_core/handles.h",
+                "line": 269
               }
             ]
           },
@@ -34324,7 +34324,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 511
+                "line": 78
               }
             ]
           },
@@ -34341,7 +34341,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 510
+                "line": 77
               }
             ]
           },
@@ -34358,7 +34358,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
-                "line": 510
+                "line": 77
               }
             ]
           }

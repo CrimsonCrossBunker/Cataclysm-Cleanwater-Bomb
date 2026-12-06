@@ -4,7 +4,8 @@
 #include "dialogue.h"
 #include "effect.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
+#include "domains/map/map_query_ops.h"
 #include "mapdata.h"
 #include "mtype.h"
 #include "creature.h"
@@ -107,9 +108,9 @@ void monster::populate_render_view( creature_render_view &view,
 std::optional<creature_render_view> capture_creature_render_view( const map &here,
         Character &you, const Creature *critter, const tripoint_bub_ms &p, bool invisible )
 {
-    ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : you.world();
+    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( here ) != nullptr ? ccb::sim::map_world( here ) : you.world();
     if( critter && critter->is_underwater() &&
-        here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
+        ccb::domains::maps::has_flag( here, ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
         critter = you.pos_bub() == p ? &you :
                   ( wr != nullptr && wr->creatures() != nullptr ?
                     wr->creatures()->creature_at<npc>( p ) : nullptr );

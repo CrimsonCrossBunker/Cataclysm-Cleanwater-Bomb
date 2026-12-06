@@ -23,6 +23,7 @@
 #include "horde_map.h"
 #include "item_group.h"
 #include "map.h"
+#include "domains/map/tinymap.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "memory_fast.h"

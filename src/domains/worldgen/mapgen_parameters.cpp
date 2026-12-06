@@ -12,7 +12,7 @@
 #include "debug.h"
 #include "enum_conversions.h"
 #include "generic_factory.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
 #include "rng.h"

@@ -28,7 +28,7 @@
 #include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "character.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "sim/world/world_runtime.h"
 #include "catacharset.h"
 #include "chopping_activity.h"
@@ -100,7 +100,7 @@ class iuse_function_wrapper : public iuse_actor
             if( it.runtime_state().world == nullptr ) {
                 ccb::sim::WorldRuntime *const wr =
                     ( p != nullptr && p->world() != nullptr ) ? p->world() :
-                    ( here != nullptr ? here->world() : nullptr );
+                    ( here != nullptr ? ccb::sim::map_world( *here ) : nullptr );
                 if( wr != nullptr ) {
                     ccb::domains::items::bind_item_world( it, wr );
                 }
@@ -162,7 +162,7 @@ class iuse_function_wrapper : public iuse_actor
                                              const item_activation_choices &choices ) const override {
             const time_point now = calendar::now(
                                        who != nullptr && who->world() != nullptr ? who->world() :
-                                       ( here != nullptr ? here->world() : nullptr ) );
+                                       ( here != nullptr ? ccb::sim::map_world( *here ) : nullptr ) );
             if( cpp_function == &iuse::lumber ) {
                 return who && valid_activation_choices( choices, now ) &&
                        start_plank_work( *who, locate_cutting_tool( *who, source ), *choices.lumber ) ?

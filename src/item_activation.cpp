@@ -18,7 +18,7 @@
 #include "iuse_actor.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "player_activity.h"
 #include "ret_val.h"
 #include "json.h"
@@ -161,7 +161,7 @@ static bool activate_owned_item( Character &who, item_location source,
         ( examine_pry ? ccb::domains::items::get_quality( *( source ),  quality_id( "PRY" ) ) < 1 :
           !valid_item_activation_choices( *source, method, choices, calendar::now( who.world() ) ) ) ||
         source->is_broken() ||
-        who.has_effect( efftype_id( "incorporeal" ) ) || !here.inbounds( target ) ||
+        who.has_effect( efftype_id( "incorporeal" ) ) || !ccb::domains::maps::inbounds( here, target ) ||
         rl_dist( who.pos_abs(), target ) > 1 ||
         ( !source->is_owned_by( who, true ) && !allow_theft ) ) {
         return false;
@@ -191,7 +191,7 @@ static bool activate_owned_item( Character &who, item_location source,
             return false;
         }
     }
-    const tripoint_bub_ms position = here.get_bub( target );
+    const tripoint_bub_ms position = ccb::domains::maps::get_bub( here, target );
     if( !examine_pry && !method.empty() ) {
         const item *used = ccb::domains::items::get_usable_item( *(source),  method );
         const use_function *use = used ? used->type->get_use( method ) : nullptr;

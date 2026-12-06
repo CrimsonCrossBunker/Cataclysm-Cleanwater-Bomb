@@ -27,7 +27,7 @@
 #include "item_wakeup.h"
 #include "kill_tracker.h"
 #include "magic.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "mapbuffer.h"
 #include "memorial_logger.h"
 #include "messages.h"

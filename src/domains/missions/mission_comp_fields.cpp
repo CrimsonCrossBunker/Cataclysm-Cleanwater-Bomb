@@ -16,7 +16,9 @@
 #include "iexamine.h"
 #include "item_location.h"
 #include "itype.h"
+#include "domains/map/map_query_ops.h"
 #include "map.h"
+#include "domains/map/tinymap.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -194,7 +196,7 @@ void collect_harvestable_plants( tinymap &bay, std::vector<itype_id> &plant_type
         bay.grow_plant( plot );
         map *bay_map = bay.cast_to_map();
         map_stack items = bay.i_at( plot );
-        if( iexamine::is_plant_harvestable( *bay_map, bay_map->get_bub( bay.get_abs( plot ) ) ) &&
+        if( iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) ) ) &&
             !items.empty() ) {
             // Can't use item_stack::only_item() since there might be fertilizer
             map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
@@ -227,7 +229,7 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
     for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
         bay.grow_plant( plot );
         map *bay_map = bay.cast_to_map();
-        if( iexamine::is_plant_harvestable( *bay_map, bay_map->get_bub( bay.get_abs( plot ) ) ) ) {
+        if( iexamine::is_plant_harvestable( *bay_map, ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) ) ) ) {
             // Can't use item_stack::only_item() since there might be fertilizer
             map_stack items = bay.i_at( plot );
             map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
@@ -249,7 +251,7 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
                     const int seed_cnt = std::max( 1, ccb::sim::random::range( p.world(),  plant_count / 4,
                                                    plant_count / 2 ) );
 
-                    const tripoint_bub_ms bub_plot = bay_map->get_bub( bay.get_abs( plot ) );
+                    const tripoint_bub_ms bub_plot = ccb::domains::maps::get_bub( *bay_map, bay.get_abs( plot ) );
 
                     // Send global event before per-seed/per-furniture hooks.
                     const furn_str_id furn_id = bay.furn( plot ).id();

@@ -9,7 +9,7 @@
 #include "damage.h"
 #include "debug.h"
 #include "effect.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "monster.h"

@@ -21,7 +21,7 @@
 #include "event_bus.h"
 #include "flag.h"
 #include "sim/scripting/domain_script_port.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "messages.h"
 #include "monster.h"
 #include "pimpl.h"
@@ -440,7 +440,7 @@ void Creature::process_effects()
                       ( rt != nullptr && this == rt->primary_character() ) ) ) {
                     send_effect_death_event( *event );
                 }
-                die( &here, e.get_source().resolve_creature( here.world() ) );
+                die( &here, e.get_source().resolve_creature( ccb::sim::map_world( here ) ) );
             }
         }
     }

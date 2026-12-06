@@ -18,6 +18,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "line.h"
 #include "map.h"
+#include "domains/map/tinymap.h"
 #include "mapgen_functions.h"
 #include "mission_companion.h"
 #include "npc.h"

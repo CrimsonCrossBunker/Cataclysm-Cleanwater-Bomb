@@ -70,7 +70,7 @@
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "mapdata.h"
@@ -286,8 +286,7 @@ float ccb::domains::character::workbench_crafting_speed_multiplier( const Charac
         multiplier = f.workbench->multiplier;
         allowed_mass = f.workbench->allowed_mass;
         allowed_volume = f.workbench->allowed_volume;
-    } else if( const std::optional<vpart_reference> vp = here.veh_at(
-            *loc ).part_with_feature( "WORKBENCH", true ) ) {
+    } else if( const std::optional<vpart_reference> vp = ccb::domains::maps::veh_at( here, *loc ).part_with_feature( "WORKBENCH", true ) ) {
         // Vehicle workbench
         const vpart_info &vp_info = vp->part().info();
         if( const std::optional<vpslot_workbench> &wb_info = vp_info.workbench_info ) {
@@ -298,7 +297,7 @@ float ccb::domains::character::workbench_crafting_speed_multiplier( const Charac
             debugmsg( "part '%S' with WORKBENCH flag has no workbench info", vp->part().name() );
             return 0.0f;
         }
-    } else if( const auto &fw = here.furn( *loc ).obj().workbench ) {
+    } else if( const auto &fw = ccb::domains::maps::furn( here, *loc ).obj().workbench ) {
         // Furniture workbench
         multiplier = fw->multiplier;
         allowed_mass = fw->allowed_mass;

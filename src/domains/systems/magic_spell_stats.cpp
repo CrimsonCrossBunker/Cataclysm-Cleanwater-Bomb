@@ -49,7 +49,7 @@
 #include "json.h"
 #include "localized_comparator.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_iterator.h"
 #include "math_parser_jmath.h"
 #include "messages.h"
@@ -361,7 +361,7 @@ std::vector<tripoint_bub_ms> spell::targetable_locations( const Character &sourc
     // TODO: put this in a namespace for reuse
     const auto has_obstruction = [&]( const tripoint_bub_ms & at ) {
         for( const tripoint_bub_ms &line_point : line_to( char_pos, at ) ) {
-            if( here.impassable( line_point ) ) {
+            if( ccb::domains::maps::impassable( here, line_point ) ) {
                 return true;
             }
         }
@@ -369,7 +369,7 @@ std::vector<tripoint_bub_ms> spell::targetable_locations( const Character &sourc
     };
 
     std::vector<tripoint_bub_ms> selectable_targets;
-    for( const tripoint_bub_ms &query : here.points_in_radius( char_pos, range( source ) ) ) {
+    for( const tripoint_bub_ms &query : ccb::domains::maps::points_in_radius( here, char_pos, range( source ) ) ) {
         if( !ignore_walls && has_obstruction( query ) ) {
             // it's blocked somewhere!
             continue;

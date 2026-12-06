@@ -22,6 +22,7 @@
 #include <utility>
 
 #include "ai_reachability_owner.h"
+#include "creature_tracker_split_internal.h"
 #include "cata_assert.h"
 #include "cata_compiler_support.h"
 #include "character_id.h"
@@ -30,7 +31,6 @@
 #include "debug.h"
 #include "flood_fill.h"
 #include "level_cache.h"
-#include "map.h"
 #include "mapdata.h"
 #include "maptile_fwd.h"
 #include "mongroup.h"
@@ -39,7 +39,6 @@
 #include "mp_gamestate.h"
 #include "mp_world_session.h"
 #include "mtype.h"
-#include "npc.h"
 #include "options.h"
 #include "overmapbuffer.h"
 #include "point.h"
@@ -57,38 +56,11 @@ static const efftype_id effect_ridden( "ridden" );
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
-namespace
-{
-
-map &tracker_map( const creature_tracker &ct )
+map &creature_tracker_map( const creature_tracker &ct )
 {
     cata_assert( ct.world() != nullptr && ct.world()->active_map_context() != nullptr );
     return ct.world()->current_map();
 }
-
-} // namespace
-
-struct creature_tracker::reachability_zones {
-    safe_reference<map> window;
-    passability_grid passable;
-    // An actor may belong to different zones in two overlapping windows.
-    std::unordered_map<const Creature *, int> assignments;
-    std::map<int, reachable_factions> members;
-    int next_zone = 1;
-};
-
-struct creature_tracker::reachability_state {
-    // Scratch has no world references. Destroy preparation (and drain workers)
-    // before releasing the owner's reusable traversal buffers.
-    ff::flood_fill_10_workspace flood;
-    std::optional<ai_reachability::frame> preparation;
-    std::unordered_map<map *, std::unique_ptr<reachability_zones>> regions;
-};
-
-struct creature_tracker::target_candidate_state {
-    monster_target_candidates table{ MAX_VIEW_DISTANCE };
-    std::unordered_map<const monster *, std::size_t> slots;
-};
 
 bool creature_tracker::nearby_monster_targets( const tripoint_abs_ms &origin,
         std::vector<shared_ptr_fast<monster>> &out )
@@ -187,7 +159,7 @@ shared_ptr_fast<monster> creature_tracker::from_temporary_id( const int id )
 bool creature_tracker::add( const shared_ptr_fast<monster> &critter_ptr )
 {
     cata_assert( critter_ptr );
-    map *here = &tracker_map( *this );
+    map *here = &creature_tracker_map( *this );
     monster &critter = *critter_ptr;
 
     if( critter.type->id.is_null() ) { // Don't want to spawn null monsters o.O
@@ -279,7 +251,7 @@ size_t creature_tracker::size() const
 bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms &old_pos,
                                    const tripoint_abs_ms &new_pos )
 {
-    map &here = tracker_map( *this );
+    map &here = creature_tracker_map( *this );
 
     if( critter.is_dead() ) {
         // find ignores dead critters anyway, changing their position in the
@@ -468,7 +440,7 @@ void creature_tracker::swap_positions( monster &first, monster &second )
 
 bool creature_tracker::kill_marked_for_death()
 {
-    map &here = tracker_map( *this );
+    map &here = creature_tracker_map( *this );
     const cata_mp::world_session *const session =
         world() != nullptr ? world()->multiplayer_session() : nullptr;
     const bool regional = session != nullptr && session->has_regions();
@@ -519,7 +491,7 @@ void creature_tracker::remove_dead()
 template<typename T>
 T *creature_tracker::creature_at( const tripoint_bub_ms &p, bool allow_hallucination )
 {
-    return creature_at<T>( tracker_map( *this ).get_abs( p ), allow_hallucination );
+    return creature_at<T>( creature_tracker_map( *this ).get_abs( p ), allow_hallucination );
 }
 
 template<typename T>
@@ -566,375 +538,10 @@ T *creature_tracker::creature_at( const tripoint_abs_ms &p, bool allow_hallucina
     return nullptr;
 }
 
-void creature_tracker::invalidate_reachability_preparation()
-{
-    if( reachability_state_ && reachability_state_->preparation ) {
-        reachability_state_->preparation->invalidate();
-    }
-}
-void creature_tracker::invalidate_reachability_cache()
-{
-    dirty_ = true;
-    invalidate_reachability_preparation();
-}
-
-const ai_reachability::output *creature_tracker::prepare_reachability_geometry()
-{
-    const int workers = options_manager::get_option<int>(
-                            world() != nullptr ? world()->options() : nullptr, "AI_REACHABILITY_WORKERS" );
-    const bool session_active = world() != nullptr && world()->multiplayer_session() != nullptr &&
-                                cata_mp::is_session_active( *world()->multiplayer_session() );
-    if( workers == 0 || session_active || is_pool_worker_thread() ) {
-        return nullptr;
-    }
-    if( reachability_state_ && reachability_state_->preparation ) {
-        if( const ai_reachability::output *ready = reachability_state_->preparation->result() ) {
-            // A local owner view validates each input block before its first use
-            // during this flood; tiny zones need not scan the entire bubble.
-            return ready;
-        }
-    }
-    if( !ai_reachability::should_prepare( monsters_list.size(),
-                                          std::max( reachability_flood_cost_ms_, reachability_bitmap_cost_ms_ ), true ) ) {
-        return nullptr;
-    }
-    try {
-        if( !reachability_state_ ) {
-            reachability_state_ = std::make_unique<reachability_state>();
-        }
-        if( !reachability_state_->preparation ) {
-            reachability_state_->preparation.emplace( workers == 1 ? 0 : workers );
-        }
-        ai_reachability::frame &preparation = *reachability_state_->preparation;
-        ai_reachability::frame::lease request = preparation.try_acquire();
-        if( !request ) {
-            return nullptr;
-        }
-        {
-            CATA_PROFILE_SCOPE_NAMED( "ai.reachability.capture" );
-            if( !ai_reachability::capture_geometry( tracker_map( *this ), preparation.capture() ) ) {
-                return nullptr;
-            }
-        }
-        if( preparation.prepare( request ) ) {
-            const ai_reachability::snapshot *values = preparation.captured();
-            if( values && ai_reachability::geometry_matches( tracker_map( *this ), *values ) ) {
-                return preparation.result();
-            }
-            preparation.invalidate();
-        }
-    } catch( const std::bad_alloc & ) {
-        // No partial result is published; retain the original owner query.
-    }
-    return nullptr;
-}
-
-void creature_tracker::rebuild_passability_bitmap()
-{
-    CATA_PROFILE_SCOPE_NAMED( "ai.reachability.passability" );
-    map &here = tracker_map( *this );
-    // Preserve the original dirty-cache publication point. Geometry-only stamps
-    // do not track fields or vehicles: a horizontal result must always come
-    // from a fresh capture in this owner interval, never a cached ready frame.
-    invalidate_reachability_preparation();
-    if( const auto *prepared = prepare_reachability_geometry() ) {
-        const ai_reachability::snapshot *values = reachability_state_->preparation->captured();
-        if( values && ai_reachability::geometry_matches( here, *values ) ) {
-            CATA_PROFILE_SCOPE_NAMED( "ai.reachability.publish_bitmap" );
-            passability_bitmap_ = prepared->passable;
-            return;
-        }
-        invalidate_reachability_preparation();
-    }
-    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    fill_passability_bitmap( here, passability_bitmap_ );
-    // This is a measured serial alternative, not the parallel wait cost. Keep
-    // it until a later serial rebuild or world reset; tiny individual floods
-    // must not hide the cost of rebuilding the whole passability bitmap.
-    reachability_bitmap_cost_ms_ = std::chrono::duration<double, std::milli>(
-                                       std::chrono::steady_clock::now() - start ).count();
-}
-
-void creature_tracker::fill_passability_bitmap( const map &terrain, passability_grid &bitmap )
-{
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        const level_cache &cache = terrain.get_cache_ref( z );
-        const auto &transparent_wo_fields = cache.transparent_cache_wo_fields;
-        auto &layer = bitmap[z + OVERMAP_DEPTH];
-        for( int x = 0; x < MAPSIZE_X; x++ ) {
-            for( int y = 0; y < MAPSIZE_Y; y++ ) {
-                tripoint_bub_ms loc( x, y, z );
-                layer[x][y] = transparent_wo_fields[x][y] || terrain.passable( loc );
-            }
-        }
-    }
-}
-
-void creature_tracker::reset_reachability_zones()
-{
-    creatures_by_zone_and_faction_.clear();
-    if( reachability_state_ ) {
-        reachability_state_->regions.clear();
-    }
-    zone_tick_ = -zone_tick_;
-    zone_number_ = 1;
-}
-
-creature_tracker::reachability_zones &creature_tracker::zones_for( map &terrain )
-{
-    if( !reachability_state_ ) {
-        reachability_state_ = std::make_unique<reachability_state>();
-    }
-    auto &zones = reachability_state_->regions[&terrain];
-    if( !zones || zones->window.get() != &terrain ) {
-        zones = std::make_unique<reachability_zones>();
-        zones->window = terrain.get_context_reference();
-        ccb::domains::maps::build_map_cache( terrain,  terrain.get_abs_sub().z(), true );
-        fill_passability_bitmap( terrain, zones->passable );
-    }
-    return *zones;
-}
-
-creature_tracker::reachable_factions *creature_tracker::reachable_creatures(
-    const Creature &origin )
-{
-    const cata_mp::world_session *const session =
-        world() != nullptr ? world()->multiplayer_session() : nullptr;
-    if( session != nullptr && session->has_regions() ) {
-        map &terrain = tracker_map( *this );
-        if( !terrain.has_loaded_submap( origin.pos_abs_sm() ) || origin.is_dead_state() ) {
-            return nullptr;
-        }
-        if( dirty_ ) {
-            reset_reachability_zones();
-            dirty_ = false;
-        }
-        reachability_zones &zones = zones_for( terrain );
-        flood_fill_zone( origin, terrain, zones.passable, &zones, nullptr );
-        const auto assigned = zones.assignments.find( &origin );
-        return assigned == zones.assignments.end() ? nullptr : &zones.members.at( assigned->second );
-    }
-    if( reachability_state_ && !reachability_state_->regions.empty() ) {
-        invalidate_reachability_cache();
-    }
-    flood_fill_zone( origin );
-    const auto zone = creatures_by_zone_and_faction_.find( origin.get_reachable_zone() );
-    return zone == creatures_by_zone_and_faction_.end() ? nullptr : &zone->second;
-}
-
-/** This is lazily evaluated on demand. Each creature in a zone is visited
- * as it flood fills, then the zone number is incremented. At the end all creatures in
- * the same zone will have the same zone number assigned, which can be used to have creatures in
- * different zones ignore each other very cheaply.
- */
-void creature_tracker::flood_fill_zone( const Creature &origin,
-                                        const creature_reachability_filter *occupancy )
-{
-    if( dirty_ ) {
-        reset_reachability_zones();
-        rebuild_passability_bitmap();
-        dirty_ = false;
-    }
-    flood_fill_zone( origin, tracker_map( *this ), passability_bitmap_, nullptr, occupancy );
-}
-
-void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
-                                        const passability_grid &bitmap, reachability_zones *regional,
-                                        const creature_reachability_filter *occupancy )
-{
-    if( regional ) {
-        const auto assigned = regional->assignments.find( &origin );
-        if( assigned != regional->assignments.end() ) {
-            return;
-        }
-    } else if( origin.get_reachable_zone() * zone_tick_ > 0 ) {
-        return;
-    }
-    const tripoint_bub_ms start_position = origin.pos_bub( here );
-    if( !here.has_loaded_submap( start_position ) ) {
-        return;
-    }
-
-    CATA_PROFILE_SCOPE_NAMED( "ai.reachability.flood" );
-    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    if( !reachability_state_ ) {
-        try {
-            reachability_state_ = std::make_unique<reachability_state>();
-        } catch( const std::bad_alloc & ) {
-            // Scratch allocation is optional; the original local algorithm is
-            // still available. Do not catch exceptions from the flood itself.
-        }
-    }
-    const ai_reachability::output *prepared = regional ? nullptr : prepare_reachability_geometry();
-    std::optional<ai_reachability::geometry_view> geometry;
-    if( prepared ) {
-        geometry.emplace( here, *reachability_state_->preparation->captured() );
-    }
-    struct reachability_predicate {
-        const passability_grid &bitmap;
-        map &here;
-        const ai_reachability::output *prepared;
-        std::optional<ai_reachability::geometry_view> &geometry;
-
-        // Keep the per-cell check inline even when scratch is passed by reference.
-        CATA_FORCEINLINE bool operator()( const tripoint_bub_ms &loc, int direction ) const {
-            if( direction == 0 ) {
-                return loc.z() >= -OVERMAP_DEPTH && loc.z() <= OVERMAP_HEIGHT &&
-                       loc.y() >= 0 && loc.y() < MAPSIZE_Y &&
-                       loc.x() >= 0 && loc.x() < MAPSIZE_X &&
-                       bitmap[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()];
-            }
-
-            if( prepared && geometry->matches_at( loc, direction ) ) {
-                return direction == 1 ? prepared->up[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()] :
-                       prepared->down[loc.z() + OVERMAP_DEPTH][loc.x()][loc.y()];
-            }
-
-            auto check_location_passable_down = [loc, this]( const maptile & mt, const ter_t & ter ) {
-                return ( ( ter.movecost != 0 && mt.get_furn_t().movecost >= 0 ) ||
-                         ccb::domains::maps::is_transparent_wo_fields( here,  loc ) ) &&
-                       ( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-                         ter.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
-            };
-
-            if( direction == 1 ) {
-                const maptile &up = here.maptile_at( loc );
-                const ter_t &up_ter = up.get_ter_t();
-                if( up_ter.id.is_null() ) {
-                    return false;
-                }
-                if( check_location_passable_down( up, up_ter ) ) {
-                    return true;
-                }
-            }
-            if( direction == -1 ) {
-                const maptile &up = here.maptile_at( loc + tripoint::above );
-                const ter_t &up_ter = up.get_ter_t();
-                if( up_ter.id.is_null() ) {
-                    return false;
-                }
-                const maptile &down = here.maptile_at( loc );
-                const ter_t &down_ter = up.get_ter_t();
-                if( down_ter.id.is_null() ) {
-                    return false;
-                }
-                if( check_location_passable_down( down, down_ter ) ) {
-                    return true;
-                }
-            }
-            return false;
-        }
-    };
-    const reachability_predicate passable{ bitmap, here, prepared, geometry };
-    std::optional<creature_reachability_filter> local_occupancy;
-    if( !occupancy ) {
-        local_occupancy.emplace( creature_locations_for_flood() );
-        occupancy = &*local_occupancy;
-    }
-    const int zone = regional ? regional->next_zone : zone_number_ * zone_tick_;
-    const auto visit = [this, occupancy, &here, regional, zone]( const tripoint_bub_ms & loc ) {
-        const tripoint_abs_ms position = here.get_abs( loc );
-        if( !occupancy->may_contain( position ) || ( regional && !here.has_loaded_submap( loc ) ) ) {
-            return;
-        }
-        if( Creature *creature = this->creature_at<Creature>( position, true ) ) {
-            if( shared_ptr_fast<Creature> ptr = this->shared_from( *creature ) ) {
-                if( regional ) {
-                    regional->assignments.insert_or_assign( creature, zone );
-                    regional->members[zone][creature->get_monster_faction()].emplace_back( std::move( ptr ) );
-                } else {
-                    creatures_by_zone_and_faction_[zone][creature->get_monster_faction()].emplace_back(
-                        std::move( ptr ) );
-                    creature->set_reachable_zone( zone );
-                }
-            }
-        }
-    };
-    if( reachability_state_ ) {
-        ff::flood_fill_visit_10_connected( start_position, passable, visit, reachability_state_->flood );
-    } else {
-        ff::flood_fill_visit_10_connected( start_position, passable, visit );
-    }
-    if( regional ) {
-        ++regional->next_zone;
-        return;
-    }
-    if( geometry && geometry->stale() ) {
-        // Reads already fell back cell-by-cell, so no partial zone rollback is
-        // needed. Rebuild the value preparation before its next admitted use.
-        reachability_state_->preparation->invalidate();
-    }
-    reachability_flood_cost_ms_ = std::max( reachability_flood_cost_ms_ * 0.9,
-                                            std::chrono::duration<double, std::milli>(
-                                                    std::chrono::steady_clock::now() - start ).count() );
-    if( zone_number_ == std::numeric_limits<int>::max() ) {
-        zone_number_ = 1;
-    } else {
-        zone_number_++;
-    }
-}
-
-creature_reachability_filter creature_tracker::creature_locations_for_flood() const
-{
-    // Traversal coverage is coarser than the point-query index. Keep it local
-    // to this synchronous pass, and use canonical keys rather than current actor positions.
-    creature_reachability_filter result;
-    for( const auto &entry : monsters_by_location ) {
-        result.mark( entry.first );
-    }
-    for( const auto &person : active_npc ) {
-        result.mark( person->pos_abs() );
-    }
-    if( world() != nullptr && world()->primary_avatar() != nullptr ) {
-        result.mark( world()->u().pos_abs() );
-    }
-    return result;
-}
-
-void creature_tracker::precompute_all_zones()
-{
-    CATA_PROFILE_SCOPE_NAMED( "ai.reachability.precompute" );
-    const cata_mp::world_session *const session =
-        world() != nullptr ? world()->multiplayer_session() : nullptr;
-    if( session != nullptr && session->has_regions() ) {
-        reset_reachability_zones();
-        dirty_ = false;
-        return;
-    }
-    if( dirty_ ) {
-        reset_reachability_zones();
-        rebuild_passability_bitmap();
-        dirty_ = false;
-    }
-    // Snapshot the original order, as before. No worker reads a live creature,
-    // runs a flood visitor or assigns zones; later origins observe prior floods.
-    std::vector<Creature *> needs_zone;
-    for( const auto &m : monsters_list ) {
-        if( m && !m->is_dead() && !( m->get_reachable_zone() * zone_tick_ > 0 ) ) {
-            needs_zone.push_back( m.get() );
-        }
-    }
-    for( const auto &n : active_npc ) {
-        if( n && !n->is_dead() && !( n->get_reachable_zone() * zone_tick_ > 0 ) ) {
-            needs_zone.push_back( n.get() );
-        }
-    }
-    if( needs_zone.empty() ) {
-        return;
-    }
-    const creature_reachability_filter occupancy = creature_locations_for_flood();
-    // These floods only assign zones; their predicates and visitors invoke no
-    // gameplay callbacks or movement. The captured filter ends with this pass.
-    // Later lazy floods take a new snapshot, including any intervening movement.
-    for( Creature *creature : needs_zone ) {
-        flood_fill_zone( *creature, &occupancy );
-    }
-}
-
 template<typename T>
 const T *creature_tracker::creature_at( const tripoint_bub_ms &p, bool allow_hallucination ) const
 {
-    return creature_at<T>( tracker_map( *this ).get_abs( p ), allow_hallucination );
+    return creature_at<T>( creature_tracker_map( *this ).get_abs( p ), allow_hallucination );
 }
 
 template<typename T>

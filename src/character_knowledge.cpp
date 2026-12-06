@@ -28,7 +28,7 @@
 #include "itype.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "martialarts.h"
 #include "recipe.h"
 #include "messages.h"
@@ -426,7 +426,7 @@ bool ccb::domains::character::knows_trap( const Character &char_self,  const tri
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     const map &here = wr->current_map();
-    const tripoint_abs_ms p = here.get_abs( pos );
+    const tripoint_abs_ms p = ccb::domains::maps::get_abs( here, pos );
     return char_self.progression().known_traps.count( p ) > 0;
 }
 
@@ -435,7 +435,7 @@ void ccb::domains::character::add_known_trap( Character &char_self,  const tripo
     const ccb::sim::WorldRuntime *const wr = char_self.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     const map &here = wr->current_map();
-    const tripoint_abs_ms p = here.get_abs( pos );
+    const tripoint_abs_ms p = ccb::domains::maps::get_abs( here, pos );
     if( t.is_null() ) {
         char_self.progression().known_traps.erase( p );
     } else {
@@ -541,7 +541,7 @@ read_condition_result ccb::domains::character::check_read_condition( const Chara
     if( !book.is_book() ) {
         result |= read_condition_result::NOT_BOOK;
     } else {
-        const optional_vpart_position vp = here.veh_at( char_self.pos_bub() );
+        const optional_vpart_position vp = ccb::domains::maps::veh_at( here, char_self.pos_bub() );
         if( vp && vp->vehicle().player_in_control( here, char_self ) ) {
             result |= read_condition_result::DRIVING;
         }

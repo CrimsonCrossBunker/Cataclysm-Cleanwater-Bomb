@@ -16,7 +16,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #ifdef MP_ENABLED
     #include "mp_client_conn.h"
     #include "mp_inventory_activity.h"
@@ -148,7 +148,7 @@ repair_target capture_target( Character &who, const item_location &target )
 item_location resolve_target( Character &who, map &here, const repair_target &selection )
 {
     if( who.is_dead_state() || who.pos_abs() != selection.origin ||
-        !here.inbounds( selection.origin ) ||
+        !ccb::domains::maps::inbounds( here, selection.origin ) ||
         who.fine_detail_vision_mod() > 4 ) {
         return {};
     }
@@ -166,7 +166,7 @@ item_location resolve_target( Character &who, map &here, const repair_target &se
 
     vehicle *veh = source.vehicle > 0 ? vehicle::find_vehicle_by_uid( here, source.vehicle ) : nullptr;
     if( !veh || source.path.size() != 1 || source.path.front() <= 0 ||
-        !here.inbounds( source.position ) || source.position.z() != selection.origin.z() ||
+        !ccb::domains::maps::inbounds( here, source.position ) || source.position.z() != selection.origin.z() ||
         veh->magic || std::abs( veh->velocity ) > 100 || who.body_state().controlling_vehicle ||
         !who.has_morale_to_craft() || veh->get_owner() != selection.vehicle_owner ||
         ( veh->has_owner() && !veh->is_owned_by( who ) && !selection.allow_theft ) ||
@@ -197,7 +197,7 @@ bool confirm_target_ownership( Character &who, const item_location &target,
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    const auto context = here.get_context_reference();
+    const auto context = ccb::domains::maps::get_context_reference( here );
     if( selection.source.kind == "vehicle_part" ) {
         const vehicle_cursor *cursor = target.veh_cursor();
         if( !cursor ) {
@@ -234,7 +234,7 @@ bool authorize_vehicle_work( Character &who, map &here, repair_target &selection
     }
     vehicle &veh = target.veh_cursor()->veh;
     const auto vehicle_ref = veh.get_safe_reference();
-    const auto context = here.get_context_reference();
+    const auto context = ccb::domains::maps::get_context_reference( here );
     const character_action_guard lifetime( who );
     const auto generation = who.mind().activity.identity_generation();
     if( !veh.handle_potential_theft( who, false, false ) || !lifetime || !context ||

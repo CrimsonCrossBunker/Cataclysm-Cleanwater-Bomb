@@ -18,7 +18,7 @@
 #include "item_location.h"
 #include "item_uid.h"
 #include "json.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "mp_world_session.h"
 #include "sim/world/world_runtime.h"
 #include "type_id.h"

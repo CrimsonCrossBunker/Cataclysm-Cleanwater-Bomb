@@ -275,6 +275,10 @@ class DynamicDataLoader
         };
 
     private:
+        static void run_finalization_batch_1();
+        static void run_consistency_batch_1( ccb::sim::WorldRuntime *rt );
+        static void run_consistency_batch_2();
+        static void unload_gameplay_and_creature_data();
         const mod_manager *resolve_mod_manager( const mod_manager *explicit_mman = nullptr ) const noexcept;
         options_manager *options_ = nullptr;
         const mod_manager *mod_manager_ = nullptr;

@@ -28,7 +28,7 @@
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "mapdata.h"
@@ -245,7 +245,7 @@ bool sim_is_reload_candidate( const map &here, const item_location &target,
         return false;
     }
     if( loc->made_of( phase_id::LIQUID ) && loc.where() == item_location::type::map &&
-        !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_LIQUIDCONT, loc.pos_bub( here ) ) ) {
+        !ccb::domains::maps::has_flag_ter_or_furn( here, ter_furn_flag::TFLAG_LIQUIDCONT, loc.pos_bub( here ) ) ) {
         return false;
     }
     if( ccb::domains::items::is_frozen_liquid( *loc ) ) {
@@ -319,13 +319,13 @@ std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
     }
     for( const tripoint_bub_ms &pos : closest_points_first( you.pos_bub(), 1 ) ) {
         if( you.pos_bub() != pos &&
-            !here.clear_path( you.pos_bub(), pos, rl_dist( you.pos_bub(), pos ), 1, 100 ) ) {
+            !ccb::domains::maps::clear_path( here, you.pos_bub(), pos, rl_dist( you.pos_bub(), pos ), 1, 100 ) ) {
             continue;
         }
         if( ccb::domains::maps::accessible_items( here, pos ) ) {
-            for( item &it : here.i_at( pos ) ) {
+            for( item *it : ccb::domains::maps::items_at( here, pos ) ) {
                 collect_sim_reload_candidates( here, loc, targets,
-                                               item_location( map_cursor( here, pos ), &it ), empty,
+                                               item_location( map_cursor( here, pos ), it ), empty,
                                                candidates );
             }
         }

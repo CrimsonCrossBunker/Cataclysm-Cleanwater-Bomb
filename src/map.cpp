@@ -1,6 +1,12 @@
 #include "domains/map/map_internal.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/map/map_world_access.h"
 #include "sim/world/world_runtime.h"
+
+ccb::sim::WorldRuntime *ccb::sim::map_world( const map &m ) noexcept
+{
+    return m.world();
+}
 
 // a check to see if the lower floor needs to be rendered in tiles
 bool ccb::domains::maps::dont_draw_lower_floor( const map &map_self,  const tripoint_bub_ms &p )

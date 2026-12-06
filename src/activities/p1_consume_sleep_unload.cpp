@@ -32,7 +32,7 @@
 #include "iuse.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "mapdata.h"
 #include "omdata.h"
 #include "overmap.h"
@@ -163,7 +163,7 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     const bool reprompt = reprompt_consume_menu;
     const auto ground = ground_continuation;
     map &here = target_map( who );
-    const auto context = ground ? here.get_context_reference() : safe_reference<map>();
+    const auto context = ground ? ccb::domains::maps::get_context_reference( here ) : safe_reference<map>();
     bool consumed_ground_food = false;
     if( !was_canceled ) {
         if( location && consumes_vehicle_water() ) {

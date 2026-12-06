@@ -46,7 +46,7 @@
 #include "line.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -569,7 +569,7 @@ bool read_activity_actor::npc_read( npc &learner )
             }
 
             if( display_messages ) {
-                ccb::sim::messages::push( here.world(), m_good, _( "%s increases their %s level." ),
+                ccb::sim::messages::push( ccb::sim::map_world( here ), m_good, _( "%s increases their %s level." ),
                                           learner.disp_name(), skill_name );
             }
 
@@ -578,19 +578,19 @@ bool read_activity_actor::npc_read( npc &learner )
             continuous = false;
 
         } else if( display_messages ) {
-            ccb::sim::messages::push( here.world(), m_info, _( "%s learns a little about %s!" ),
+            ccb::sim::messages::push( ccb::sim::map_world( here ), m_info, _( "%s learns a little about %s!" ),
                                       learner.disp_name(), skill_name );
         }
 
         if( display_messages &&
             ( skill_level == islotbook->level || !skill_level.can_train() ||
               ccb::domains::character::schizo_symptoms( learner,  25 ) ) ) {
-            ccb::sim::messages::push( here.world(), m_info, _( "%s can no longer learn from %s." ),
+            ccb::sim::messages::push( ccb::sim::map_world( here ), m_info, _( "%s can no longer learn from %s." ),
                                       learner.disp_name(), book->type_name() );
         }
 
     } else if( display_messages && skill ) {
-        ccb::sim::messages::push( here.world(), m_info, _( "%s can no longer learn from %s." ),
+        ccb::sim::messages::push( ccb::sim::map_world( here ), m_info, _( "%s can no longer learn from %s." ),
                                   learner.disp_name(), book->type_name() );
         continuous = false;
         // read non-skill books only once

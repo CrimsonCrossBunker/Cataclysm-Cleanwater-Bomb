@@ -23,7 +23,7 @@
 #include "savegame.h"
 #include "itype.h"
 #include "json.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "mattack_common.h"
 #include "memory_fast.h"
 #include "mission.h"
@@ -223,8 +223,8 @@ void monster::load( const JsonObject &data )
         data.read( "wandz", wand.z() );
         if( world() != nullptr && world()->active_map_context() != nullptr ) {
             const map &here = world()->current_map();
-            set_pos_abs_only( here.get_abs( legacy_pos ) );
-            wander_pos = here.get_abs( wand );
+            set_pos_abs_only( ccb::domains::maps::get_abs( here, legacy_pos ) );
+            wander_pos = ccb::domains::maps::get_abs( here, wand );
         }
         tripoint_rel_ms destination;
         data.read( "destination", destination );

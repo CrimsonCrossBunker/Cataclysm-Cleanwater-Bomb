@@ -50,7 +50,7 @@
 #include "json.h"
 #include "localized_comparator.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_iterator.h"
 #include "math_parser_jmath.h"
 #include "messages.h"
@@ -458,7 +458,7 @@ void known_magic::channel_magic( Character &guy )
         return;
     }
     const map &here = guy.world()->current_map();
-    tripoint_bub_ms target = here.get_bub( guy.mind().last_magic_target_pos.value() );
+    tripoint_bub_ms target = ccb::domains::maps::get_bub( here, guy.mind().last_magic_target_pos.value() );
     // choose the spell to channel, use channel_end_spell if the effect intensity is equal to max channelling_turns
     spell_id channel_spell_id = guy.get_effect_int( effect_magic_channeling ) < sp_id->channelling_turns
                                 ? spell_id( sp_id->channel_spell ) : spell_id( sp_id ->channel_end_spell );
@@ -507,7 +507,7 @@ void known_magic::break_channeling( Character &guy )
                 return;
             }
             const map &here = guy.world()->current_map();
-            tripoint_bub_ms target = here.get_bub( guy.mind().last_magic_target_pos.value() );
+            tripoint_bub_ms target = ccb::domains::maps::get_bub( here, guy.mind().last_magic_target_pos.value() );
             interrupt_spell.cast_all_effects( guy, target );
         }
     }

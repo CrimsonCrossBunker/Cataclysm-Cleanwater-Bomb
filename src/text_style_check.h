@@ -4,7 +4,11 @@
 
 // This is used in both the game itself and the clang-tidy check,
 // so only system headers should be included here.
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <iterator>
 #include <string>
 
 enum class text_style_fix : int {
@@ -23,48 +27,43 @@ enum class escape_unicode : int {
     yes
 };
 
-// Check text style in the c++ code and json files.
-template <typename Iter>
-void text_style_check( Iter beg, Iter end,
-                       const fix_end_of_string_spaces eos_spaces,
-                       const escape_unicode esc_unicode,
-                       const std::function<void( text_style_fix, const std::string & /*msg*/,
-                               const Iter & /*beg*/, const Iter & /*end*/,
-                               const Iter & /*at*/,
-                               const Iter & /*from*/, const Iter & /*to*/,
-                               const std::string & /*fix*/ )> &suggest_fix )
+namespace text_style_check_detail
 {
-    struct punctuation {
-        std::u32string symbol;
-        std::u32string follow;
-        struct {
-            bool check = false;
-            size_t min_string_length = 0;
-            size_t min_word_length = 0;
-            size_t fix_spaces_min = 0;
-            size_t fix_spaces_max = 0;
-            size_t fix_spaces_to = 0;
-            // remove unnecessary spaces at string end
-            size_t fix_end_max = 0;
-            // remove unnecessary spaces at line end (before '\n')
-            size_t fix_line_end_max = 0;
-            // remove unnecessary spaces after a symbol that starts a string
-            size_t fix_start_max = 0;
-            // remove unnecessary spaces after a symbol that starts a line (after '\n')
-            size_t fix_line_start_max = 0;
-            // remove unnecessary spaces before the symbol
-            size_t fix_before_max = 0;
-        } spaces;
-        // NOLINTBEGIN(readability-redundant-member-init)
-        struct {
-            bool yes = false;
-            std::string str {};
-            std::string escaped {};
-            std::string sym_desc {};
-            std::string replace_desc {};
-        } replace;
-        // NOLINTEND(readability-redundant-member-init)
-    };
+
+struct punctuation {
+    std::u32string symbol;
+    std::u32string follow;
+    struct {
+        bool check = false;
+        size_t min_string_length = 0;
+        size_t min_word_length = 0;
+        size_t fix_spaces_min = 0;
+        size_t fix_spaces_max = 0;
+        size_t fix_spaces_to = 0;
+        // remove unnecessary spaces at string end
+        size_t fix_end_max = 0;
+        // remove unnecessary spaces at line end (before '\n')
+        size_t fix_line_end_max = 0;
+        // remove unnecessary spaces after a symbol that starts a string
+        size_t fix_start_max = 0;
+        // remove unnecessary spaces after a symbol that starts a line (after '\n')
+        size_t fix_line_start_max = 0;
+        // remove unnecessary spaces before the symbol
+        size_t fix_before_max = 0;
+    } spaces;
+    // NOLINTBEGIN(readability-redundant-member-init)
+    struct {
+        bool yes = false;
+        std::string str {};
+        std::string escaped {};
+        std::string sym_desc {};
+        std::string replace_desc {};
+    } replace;
+    // NOLINTEND(readability-redundant-member-init)
+};
+
+inline const std::array<punctuation, 19> &get_punctuations()
+{
     // always put the longest (in u32) symbols at the front, since we'll iterate
     // and search for them in this order.
     // *INDENT-OFF*
@@ -92,32 +91,156 @@ void text_style_check( Iter beg, Iter end,
         { U"\t",     U"",   { false,                              }, {  true, "    ",   "    ",      "tab",             "spaces"   } },
     }};
     // *INDENT-ON*
+    return punctuations;
+}
 
-    const size_t text_length = std::distance( beg, end );
-    for( Iter it = beg; it < end; ) {
-        Iter itpunc = it;
-        auto punc = punctuations.begin();
-        for( ; punc < punctuations.end(); ++punc ) {
-            Iter itpuncend = it;
-            bool matches = true;
-            for( auto isym = punc->symbol.begin(); isym < punc->symbol.end(); ++isym, ++itpuncend ) {
-                if( itpuncend >= end || *isym != *itpuncend ) {
-                    matches = false;
-                    break;
-                }
+template <typename Iter>
+const punctuation *match_punctuation( Iter &it, const Iter end,
+                                      const std::array<punctuation, 19> &punctuations )
+{
+    for( auto punc = punctuations.begin(); punc < punctuations.end(); ++punc ) {
+        Iter itpuncend = it;
+        bool matches = true;
+        for( auto isym = punc->symbol.begin(); isym < punc->symbol.end(); ++isym, ++itpuncend ) {
+            if( itpuncend >= end || *isym != *itpuncend ) {
+                matches = false;
+                break;
             }
-            if( !matches ) {
-                continue;
+        }
+        if( !matches ) {
+            continue;
+        }
+        for( ; itpuncend < end; ++itpuncend ) {
+            if( punc->follow.find( *itpuncend ) == std::u32string::npos ) {
+                break;
             }
-            for( ; itpuncend < end; ++itpuncend ) {
-                if( punc->follow.find( *itpuncend ) == std::u32string::npos ) {
-                    break;
-                }
-            }
-            it = itpuncend;
+        }
+        it = itpuncend;
+        return &*punc;
+    }
+    return nullptr;
+}
+
+template <typename Iter, typename SuggestFix>
+void check_spaces_before( const punctuation &punc, const Iter beg, const Iter end,
+                          const Iter itpunc, const SuggestFix &suggest_fix )
+{
+    size_t spacesbefore = 0;
+    Iter itspacebefore = itpunc;
+    for( ; itspacebefore > beg; --itspacebefore, ++spacesbefore ) {
+        const uint32_t ch = *( itspacebefore - 1 );
+        if( ch != U' ' ) {
             break;
         }
-        if( punc >= punctuations.end() ) {
+    }
+    if( spacesbefore > 0 && spacesbefore <= punc.spaces.fix_before_max ) {
+        suggest_fix( text_style_fix::removal,
+                     "unnecessary spaces before this location.",
+                     beg, end, itpunc, itspacebefore, itpunc, {} );
+    }
+}
+
+template <typename Iter>
+bool is_after_word( const punctuation &punc, const Iter beg, const Iter itpunc )
+{
+    size_t wordlen = 0;
+    for( Iter itword = itpunc; itword > beg; --itword, ++wordlen ) {
+        const uint32_t ch = *( itword - 1 );
+        if( ( ch < U'a' || ch > U'z' ) && ( ch < U'A' || ch > U'Z' ) &&
+            ( ch < U'0' || ch > U'9' ) && ch != U'-' ) {
+            break;
+        }
+    }
+    return wordlen >= punc.spaces.min_word_length;
+}
+
+template <typename Iter, typename SuggestFix>
+void check_inline_spaces_after( const punctuation &punc, const Iter beg, const Iter end,
+                                const Iter it, const Iter itspaceend, const size_t spacelen,
+                                const SuggestFix &suggest_fix )
+{
+    if( spacelen >= punc.spaces.fix_spaces_min && spacelen < punc.spaces.fix_spaces_to ) {
+        suggest_fix( text_style_fix::insertion,
+                     "insufficient spaces at this location.  " +
+                     std::to_string( punc.spaces.fix_spaces_to ) +
+                     " required, but only " + std::to_string( spacelen ) +
+                     " found.",
+                     beg, end, it, it, it,
+                     std::string( punc.spaces.fix_spaces_to - spacelen, ' ' ) );
+    } else if( spacelen > punc.spaces.fix_spaces_to &&
+               spacelen <= punc.spaces.fix_spaces_max ) {
+        suggest_fix( text_style_fix::removal,
+                     "excessive spaces at this location.  " +
+                     std::to_string( punc.spaces.fix_spaces_to ) +
+                     " required, but " + std::to_string( spacelen ) +
+                     " found.",
+                     beg, end, it, itspaceend - ( spacelen - punc.spaces.fix_spaces_to ),
+                     itspaceend, {} );
+    }
+}
+
+template <typename Iter, typename SuggestFix>
+void check_spaces_after( const punctuation &punc, const Iter beg, const Iter end,
+                         const Iter itpunc, Iter &it, const fix_end_of_string_spaces eos_spaces,
+                         const SuggestFix &suggest_fix )
+{
+    const bool after_word = is_after_word( punc, beg, itpunc );
+    Iter itspaceend = it;
+    size_t spacelen = 0;
+    for( ; itspaceend < end && *itspaceend == U' '; ++itspaceend, ++spacelen ) {
+    }
+    if( after_word && itspaceend >= end ) {
+        if( eos_spaces == fix_end_of_string_spaces::yes &&
+            spacelen > 0 && spacelen <= punc.spaces.fix_end_max ) {
+            suggest_fix( text_style_fix::removal,
+                         "unnecessary spaces at end of string.",
+                         beg, end, it, it, itspaceend, {} );
+        }
+    } else if( after_word && *itspaceend == U'\n' ) {
+        if( spacelen > 0 && spacelen <= punc.spaces.fix_line_end_max ) {
+            suggest_fix( text_style_fix::removal,
+                         "unnecessary spaces at end of line.",
+                         beg, end, it, it, itspaceend, {} );
+        }
+    } else if( itpunc <= beg ) {
+        if( spacelen > 0 && spacelen <= punc.spaces.fix_line_start_max ) {
+            suggest_fix( text_style_fix::removal,
+                         "undesired spaces after a punctuation that starts a string.",
+                         beg, end, it, it, itspaceend, {} );
+        }
+    } else if( itpunc > beg && *( itpunc - 1 ) == U'\n' ) {
+        if( spacelen > 0 && spacelen <= punc.spaces.fix_start_max ) {
+            suggest_fix( text_style_fix::removal,
+                         "undesired spaces after a punctuation that starts a line.",
+                         beg, end, it, it, itspaceend, {} );
+        }
+    } else if( after_word ) {
+        check_inline_spaces_after( punc, beg, end, it, itspaceend, spacelen, suggest_fix );
+    }
+    it = itspaceend;
+}
+
+} // namespace text_style_check_detail
+
+// Check text style in the c++ code and json files.
+template <typename Iter>
+void text_style_check( Iter beg, Iter end,
+                       const fix_end_of_string_spaces eos_spaces,
+                       const escape_unicode esc_unicode,
+                       const std::function<void( text_style_fix, const std::string & /*msg*/,
+                               const Iter & /*beg*/, const Iter & /*end*/,
+                               const Iter & /*at*/,
+                               const Iter & /*from*/, const Iter & /*to*/,
+                               const std::string & /*fix*/ )> &suggest_fix )
+{
+    const std::array<text_style_check_detail::punctuation, 19> &punctuations =
+        text_style_check_detail::get_punctuations();
+    const size_t text_length = std::distance( beg, end );
+    for( Iter it = beg; it < end; ) {
+        const Iter itpunc = it;
+        const text_style_check_detail::punctuation *punc =
+            text_style_check_detail::match_punctuation( it, end, punctuations );
+        if( punc == nullptr ) {
             ++it;
             continue;
         }
@@ -129,79 +252,9 @@ void text_style_check( Iter beg, Iter end,
                          beg, end, itpunc, itpunc, it, replace );
         }
         if( punc->spaces.check && text_length >= punc->spaces.min_string_length ) {
-            size_t spacesbefore = 0;
-            Iter itspacebefore = itpunc;
-            for( ; itspacebefore > beg; --itspacebefore, ++spacesbefore ) {
-                const uint32_t ch = *( itspacebefore - 1 );
-                if( ch != U' ' ) {
-                    break;
-                }
-            }
-            if( spacesbefore > 0 && spacesbefore <= punc->spaces.fix_before_max ) {
-                suggest_fix( text_style_fix::removal,
-                             "unnecessary spaces before this location.",
-                             beg, end, itpunc, itspacebefore, itpunc, {} );
-            }
-            size_t wordlen = 0;
-            for( Iter itword = itpunc; itword > beg; --itword, ++wordlen ) {
-                const uint32_t ch = *( itword - 1 );
-                if( ( ch < U'a' || ch > U'z' ) && ( ch < U'A' || ch > U'Z' ) &&
-                    ( ch < U'0' || ch > U'9' ) && ch != U'-' ) {
-                    break;
-                }
-            }
-            bool after_word = wordlen >= punc->spaces.min_word_length;
-            Iter itspaceend = it;
-            size_t spacelen = 0;
-            for( ; itspaceend < end && *itspaceend == U' '; ++itspaceend, ++spacelen ) {
-            }
-            if( after_word && itspaceend >= end ) {
-                if( eos_spaces == fix_end_of_string_spaces::yes &&
-                    spacelen > 0 && spacelen <= punc->spaces.fix_end_max ) {
-                    suggest_fix( text_style_fix::removal,
-                                 "unnecessary spaces at end of string.",
-                                 beg, end, it, it, itspaceend, {} );
-                }
-            } else if( after_word && *itspaceend == U'\n' ) {
-                if( spacelen > 0 && spacelen <= punc->spaces.fix_line_end_max ) {
-                    suggest_fix( text_style_fix::removal,
-                                 "unnecessary spaces at end of line.",
-                                 beg, end, it, it, itspaceend, {} );
-                }
-            } else if( itpunc <= beg ) {
-                if( spacelen > 0 && spacelen <= punc->spaces.fix_line_start_max ) {
-                    suggest_fix( text_style_fix::removal,
-                                 "undesired spaces after a punctuation that starts a string.",
-                                 beg, end, it, it, itspaceend, {} );
-                }
-            } else if( itpunc > beg && *( itpunc - 1 ) == U'\n' ) {
-                if( spacelen > 0 && spacelen <= punc->spaces.fix_start_max ) {
-                    suggest_fix( text_style_fix::removal,
-                                 "undesired spaces after a punctuation that starts a line.",
-                                 beg, end, it, it, itspaceend, {} );
-                }
-            } else if( after_word ) {
-                if( spacelen >= punc->spaces.fix_spaces_min &&
-                    spacelen < punc->spaces.fix_spaces_to ) {
-                    suggest_fix( text_style_fix::insertion,
-                                 "insufficient spaces at this location.  " +
-                                 std::to_string( punc->spaces.fix_spaces_to ) +
-                                 " required, but only " + std::to_string( spacelen ) +
-                                 " found.",
-                                 beg, end, it, it, it,
-                                 std::string( punc->spaces.fix_spaces_to - spacelen, ' ' ) );
-                } else if( spacelen > punc->spaces.fix_spaces_to &&
-                           spacelen <= punc->spaces.fix_spaces_max ) {
-                    suggest_fix( text_style_fix::removal,
-                                 "excessive spaces at this location.  " +
-                                 std::to_string( punc->spaces.fix_spaces_to ) +
-                                 " required, but " + std::to_string( spacelen ) +
-                                 " found.",
-                                 beg, end, it, itspaceend - ( spacelen - punc->spaces.fix_spaces_to ),
-                                 itspaceend, {} );
-                }
-            }
-            it = itspaceend;
+            text_style_check_detail::check_spaces_before( *punc, beg, end, itpunc, suggest_fix );
+            text_style_check_detail::check_spaces_after(
+                *punc, beg, end, itpunc, it, eos_spaces, suggest_fix );
         }
     }
 }

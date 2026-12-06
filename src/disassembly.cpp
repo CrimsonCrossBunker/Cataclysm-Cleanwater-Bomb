@@ -19,7 +19,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "mp_gamestate.h"
 #include "options.h"
 #include "output.h"
@@ -119,7 +119,7 @@ bool accessible_disassembly( Character &who, const item_location &target )
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     return resolve_item_source( who, here, capture_item_source( who, target ) ) == target &&
-           ( target.held_by( who ) || here.clear_path( who.pos_bub(), target.pos_bub( here ), 1, 1, 100 ) );
+           ( target.held_by( who ) || ccb::domains::maps::clear_path( here, who.pos_bub(), target.pos_bub( here ), 1, 1, 100 ) );
 }
 
 disassembly_selection capture_disassembly( Character &who, const item_location &target,

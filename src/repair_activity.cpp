@@ -1,11 +1,10 @@
 #include "repair_activity.h"
+#include "repair_activity_split_internal.h"
 #include "sim/prompts/inventory_prompt_port.h"
-
 #include <algorithm>
 #include <cmath>
 #include <set>
 #include <utility>
-
 #include "activities/repair_item_activity.h"
 #include "cached_options.h"
 #include "calendar.h"
@@ -14,18 +13,15 @@
 #include "line.h"
 #include "units.h"
 #include "cata_scope_helpers.h"
-#include "character.h"
 #include "character_action_guard.h"
 #include "flag.h"
 #include "game_constants.h"
 #include "game_inventory.h"
-#include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "iuse_actor.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
-#include "map.h"
 #include "mp_inventory_activity.h"
 #include "mp_client_conn.h"
 #include "player_activity.h"
@@ -34,7 +30,6 @@
 #include "string_formatter.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
-#include "vehicle.h"
 #include "vehicle_control.h"
 #include "veh_type.h"
 #include "vpart_range.h"
@@ -49,14 +44,15 @@
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
 
-namespace
-{
-map &target_map( const Creature &who )
+map &repair_activity_detail::target_map( const Creature &who )
 {
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     return wr->current_map();
 }
+
+namespace
+{
 
 static const ammotype ammo_battery( "battery" );
 
@@ -144,7 +140,10 @@ const repair_item_actor *repair_method( const item &tool, const std::string &met
     return actor ? actor->get_repair_item_actor() : nullptr;
 }
 
-bool supplies( const vehicle &target, const vehicle_part &part, const repair_tool_source &source )
+} // namespace
+
+bool repair_activity_detail::supplies( const vehicle &target, const vehicle_part &part,
+        const repair_tool_source &source )
 {
     if( part.removed || !part.is_available() || part.get_base().uid().get_value() != source.part ) {
         return false;
@@ -161,10 +160,12 @@ bool supplies( const vehicle &target, const vehicle_part &part, const repair_too
     } );
 }
 
+namespace
+{
 bool hardware_present( const vehicle &target, const repair_tool_source &source )
 {
     for( const vpart_reference &part : target.get_all_parts() ) {
-        if( part.pos_abs() == source.position && supplies( target, part.part(), source ) ) {
+        if( part.pos_abs() == source.position && repair_activity_detail::supplies( target, part.part(), source ) ) {
             return true;
         }
     }
@@ -187,7 +188,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
         return std::nullopt;
     }
     const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
-    map &here = target_map( who );
+    map &here = repair_activity_detail::target_map( who );
     prepared_tool result;
     if( source.vehicle_id ) {
         vehicle *target = vehicle::find_vehicle_by_uid( here, source.vehicle_id );
@@ -234,7 +235,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
 item_location resolve_repair_workpiece( Character &who, const item_source &source,
                                         const std::optional<item_repair::repair_target> &preferred )
 {
-    map &here = target_map( who );
+    map &here = repair_activity_detail::target_map( who );
     if( preferred && preferred->matches( source ) ) {
         return item_repair::resolve_target( who, here, *preferred );
     }
@@ -257,38 +258,12 @@ item_location repair_target( Character &who, const repair_activity_choice &choic
     return target;
 }
 
-std::optional<repair_tool_source> mounted_source( vehicle &target, const tripoint_abs_ms &position,
-        const itype_id &type, const std::string &method )
-{
-    repair_tool_source result;
-    result.vehicle_id = target.uid().get_value();
-    result.position = position;
-    result.tool = type.str();
-    result.method = method;
-    for( const vpart_reference &part : target.get_all_parts() ) {
-        if( part.pos_abs() != position || !part.part().is_available() ) {
-            continue;
-        }
-        result.part = part.part().get_base().uid().get_value();
-        result.installed_tool = 0;
-        if( supplies( target, part.part(), result ) ) {
-            return result;
-        }
-        for( const item &installed : target.get_tools( part.part() ) ) {
-            if( installed.typeId() == type ) {
-                result.installed_tool = installed.uid().get_value();
-                return result;
-            }
-        }
-    }
-    return std::nullopt;
-}
 } // namespace
 
 repair_repeat query_repair_repeat( Character &who, const item &tool, const item &fix,
                                    const repair_item_actor &actor, repair_repeat previous )
 {
-    map &here = target_map( who );
+    map &here = repair_activity_detail::target_map( who );
     const bool can_refit = fix.has_flag( flag_VARSIZE ) && !fix.has_flag( flag_FIT );
     const int level = who.get_skill_level( actor.used_skill );
     repair_item_actor::repair_type action_type = actor.default_action( who, fix, level );
@@ -457,7 +432,7 @@ bool repair_activity_actor::apply_choice( Character &who, const repair_activity_
         preferred_target.reset();
     } else if( preferred_target && preferred_target->source.kind == "vehicle_part" ) {
         auto authorized = *preferred_target;
-        if( !item_repair::authorize_vehicle_work( who, target_map( who ), authorized ) ) {
+        if( !item_repair::authorize_vehicle_work( who, repair_activity_detail::target_map( who ), authorized ) ) {
             return false;
         }
         tool = prepare_tool( who, source );
@@ -504,7 +479,7 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
     // together with the repaired item containing it.
     if( attempt != repair_item_actor::AS_DESTROYED && attempt != repair_item_actor::AS_CANT &&
         ( tool->proxy || tool->portable ) ) {
-        map &here = target_map( who );
+        map &here = repair_activity_detail::target_map( who );
         ccb::domains::items::consume_tool_uses( *( tool->tool ),  1, here, who.pos_bub(), &who );
         if( !lifetime ) {
             return;
@@ -684,7 +659,7 @@ bool start_owned_repair( Character &who, item_location tool, const std::string &
         return false;
     }
     if( selected ) {
-        map &here = target_map( who );
+        map &here = repair_activity_detail::target_map( who );
         const item_location target = item_repair::resolve_target( who, here, *selected );
         if( !target || target.get_item() == prepared->tool || target->damage() <= target->degradation() ||
             !can_remove_from_item_pockets( who, tool ) ||
@@ -699,116 +674,8 @@ bool start_owned_repair( Character &who, item_location tool, const std::string &
     return lifetime && who.mind().activity.id() == actor.get_type();
 }
 
-bool valid_vehicle_repair( Character &who, map &, vehicle &target,
-                           const tripoint_abs_ms &position, const repair_tool_source &source )
+bool repair_activity_detail::has_valid_prepared_tool( Character &who,
+        const repair_tool_source &source )
 {
-    return source.vehicle_id == target.uid().get_value() && source.position == position &&
-           prepare_tool( who, source ).has_value();
-}
-
-bool execute_vehicle_repair( Character &who, const repair_tool_source &source )
-{
-    if( !source.vehicle_id || !prepare_tool( who, source ) ) {
-        return false;
-    }
-    repair_activity_actor actor;
-    actor.source = source;
-    const character_action_guard lifetime( who );
-    who.assign_activity( actor );
-    if( lifetime ) {
-        who.mind().activity.set_execution( activity_execution::authoritative );
-    }
-    return true;
-}
-
-namespace
-{
-std::set<std::pair<itype_id, std::string>> repair_tools( const vehicle &target,
-        const tripoint_abs_ms &position )
-{
-    std::set<std::pair<itype_id, std::string>> result;
-    const auto add = [&]( const itype_id & type ) {
-        for( const auto &method : type->use_methods ) {
-            if( method.second.get_actor_ptr() && method.second.get_actor_ptr()->is_repair_actor() ) {
-                result.emplace( type, method.first );
-            }
-        }
-    };
-    for( const vpart_reference &part : target.get_all_parts() ) {
-        if( part.pos_abs() != position || !part.part().is_available() ) {
-            continue;
-        }
-        for( const auto &tool : part.part().info().get_pseudo_tools() ) {
-            add( tool.first );
-        }
-        for( const item &tool : target.get_tools( part.part() ) ) {
-            add( tool.typeId() );
-        }
-    }
-    return result;
-}
-} // namespace
-
-bool has_vehicle_repair_tool( const vehicle &target, const tripoint_abs_ms &position )
-{
-    return !repair_tools( target, position ).empty();
-}
-
-std::optional<vehicle_control_selection> query_vehicle_repair( Character &who, map &here,
-        vehicle &target, const tripoint_abs_ms &position )
-{
-    const auto found = repair_tools( target, position );
-    const std::vector<std::pair<itype_id, std::string>> options( found.begin(), found.end() );
-    if( options.empty() ) {
-        return std::nullopt;
-    }
-    int selected = 0;
-    if( options.size() > 1 ) {
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = _( "Select a repair tool" );
-        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-        menu_opts.reserve( options.size() );
-        for( size_t i = 0; i < options.size(); ++i ) {
-            menu_opts.push_back( {
-                static_cast<int>( i ), std::to_string( i ),
-                string_format( "%s: %s", options[i].first->nname( 1 ),
-                               options[i].first->get_use( options[i].second )->get_name() ),
-                true, -1
-            } );
-        }
-        selected = ccb::sim::prompts::choose_gameplay_menu(
-                       "repair_activity::query_vehicle_repair", cfg, menu_opts );
-    }
-    if( selected < 0 || static_cast<size_t>( selected ) >= options.size() ) {
-        return std::nullopt;
-    }
-    auto request = query_vehicle_control( who, here, target, position, "repair" );
-    if( request ) {
-        request->repair = mounted_source( target, position, options[selected].first,
-                                          options[selected].second );
-    }
-    return request;
-}
-
-bool query_mounted_repair( Character &who, const item &tool, const tripoint_bub_ms &position,
-                           const std::string &method )
-{
-    ccb::sim::WorldRuntime *const wr = who.world();
-    if( wr == nullptr || wr->primary_avatar() == nullptr || &who != &wr->u() ) {
-        return false;
-    }
-    map &here = target_map( who );
-    const optional_vpart_position part = here.veh_at( position );
-    if( !part ) {
-        return false;
-    }
-    auto request = query_vehicle_control( who, here, part->vehicle(), here.get_abs( position ),
-                                          "repair" );
-    if( !request ) {
-        return false;
-    }
-    request->repair = mounted_source( part->vehicle(), request->position, tool.typeId(), method );
-    return request->repair &&
-           ( cata_mp::client_vehicle_control( *wr, *request ) ||
-             execute_vehicle_control( who, here, *request ) );
+    return prepare_tool( who, source ).has_value();
 }

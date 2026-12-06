@@ -3,7 +3,7 @@
 
 #include "current_map.h"
 #include "domains/game/sim_world.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "sim/world/world_runtime.h"
 
 current_map::current_map( map &initial ) : current( &initial ), base( &initial )
@@ -34,7 +34,7 @@ map &ccb::sim::WorldRuntime::current_map() const
     return services_.active_map->get();
 }
 
-swap_map::swap_map( map &new_map ) : swap_map( *new_map.world()->active_map_context(), new_map )
+swap_map::swap_map( map &new_map ) : swap_map( *ccb::sim::map_world( new_map )->active_map_context(), new_map )
 {
 }
 

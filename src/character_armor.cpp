@@ -21,7 +21,7 @@
 #include "itype.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "material.h"
 #include "memorial_logger.h"
 #include "mutation.h"
@@ -241,7 +241,7 @@ void ccb::domains::character::absorb_damage( Character &char_self,  const bodypa
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
     for( item &remain : worn_remains ) {
-        here.add_item_or_charges( char_self.pos_bub(), remain );
+        ccb::domains::maps::add_item_or_charges( here, char_self.pos_bub(), remain );
     }
     if( armor_destroyed ) {
         ccb::domains::character::drop_invalid_inventory( char_self );

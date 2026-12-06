@@ -106,7 +106,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "character.h"
 #include "domains/items/item_thermal_ops.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "sim/world/world_runtime.h"
 #include "vehicle.h"
 
@@ -205,7 +205,7 @@ int getlight_emit_impl( const item &item_self, const map *here )
     }
 
     const ccb::sim::WorldRuntime *const world =
-        here != nullptr ? here->world() : item_self.runtime_state().world;
+        here != nullptr ? ccb::sim::map_world( *here ) : item_self.runtime_state().world;
     if( ccb::domains::items::ammo_required( item_self ) == 0 ||
         ( item_self.has_flag( flag_USE_UPS ) &&
           ccb::domains::items::ammo_capacity( item_self, ammo_battery, false, world ) == 0 ) ||

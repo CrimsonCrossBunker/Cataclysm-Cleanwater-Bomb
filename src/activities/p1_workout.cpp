@@ -29,7 +29,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "domains/systems/output_text.h"
@@ -88,8 +88,8 @@ void workout_activity_actor::start( player_activity &act, Character &who )
     // free training requires all limbs intact, but specialized workout machines
     // train upper or lower parts of body only and may permit workout with
     // broken limbs as long as they are not involved by the machine
-    bool hand_equipment = here.has_flag_furn( ter_furn_flag::TFLAG_WORKOUT_ARMS, location );
-    bool leg_equipment = here.has_flag_furn( ter_furn_flag::TFLAG_WORKOUT_LEGS, location );
+    bool hand_equipment = ccb::domains::maps::has_flag_furn( here, ter_furn_flag::TFLAG_WORKOUT_ARMS, location );
+    bool leg_equipment = ccb::domains::maps::has_flag_furn( here, ter_furn_flag::TFLAG_WORKOUT_LEGS, location );
 
     if( hand_equipment && ( who.is_limb_broken( body_part_arm_l ) ||
                             who.is_limb_broken( body_part_arm_r ) ) ) {

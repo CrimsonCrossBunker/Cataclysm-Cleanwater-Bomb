@@ -14,7 +14,8 @@
 #include "color.h"
 #include "faction.h"
 #include "localized_comparator.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
+#include "domains/map/map_query_ops.h"
 #include "mission_companion.h"
 #include "npc.h"
 #include "overmapbuffer.h"
@@ -381,7 +382,7 @@ void add_farming_dir_missions( basecamp &camp, mission_data &mission_key,
             const ccb::sim::WorldRuntime *const rt = camp.world();
             cata_assert( rt != nullptr && rt->active_map_context() != nullptr && rt->weather() != nullptr );
             const map &here = rt->current_map();
-            const tripoint_bub_ms target_pnt = here.get_bub( project_to<coords::ms>( target_omt ) );
+            const tripoint_bub_ms target_pnt = ccb::domains::maps::get_bub( here, project_to<coords::ms>( target_omt ) );
             // FIXME/HACK: Always checks buckwheat seeds!
             mission_key.add_start( miss_id, camp.name_display_of( miss_id ), entry,
                                    plots > 0 &&
@@ -626,7 +627,7 @@ void basecamp::get_available_missions_by_dir( mission_data &mission_key, const p
 void basecamp::get_available_missions( mission_data &mission_key, map &here )
 {
     if( mission_key.world() == nullptr ) {
-        mission_key.bind_world( world() != nullptr ? world() : here.world() );
+        mission_key.bind_world( world() != nullptr ? world() : ccb::sim::map_world( here ) );
     }
     const point_rel_omt &base_dir = base_camps::base_dir;
     reset_camp_resources( here );

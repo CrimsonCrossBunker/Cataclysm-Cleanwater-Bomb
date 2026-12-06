@@ -49,7 +49,7 @@
 #include "itype.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "domains/game/world_ops.h"
@@ -361,7 +361,7 @@ int ccb::domains::character::get_standard_stamina_cost( const Character &char_se
 void Character::die( map *here, Creature *nkiller )
 {
     ccb::sim::WorldRuntime *const wr = world() != nullptr ? world() :
-                                       ( here != nullptr ? here->world() : nullptr );
+                                       ( here != nullptr ? ccb::sim::map_world( *here ) : nullptr );
     if( wr != nullptr ) {
         ccb::domains::game::set_critter_died( *wr );
     }

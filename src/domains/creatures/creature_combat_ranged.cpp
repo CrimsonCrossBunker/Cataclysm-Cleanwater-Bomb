@@ -21,7 +21,7 @@
 #include "game_constants.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "messages.h"
 #include "monster.h"
 #include "mtype.h"

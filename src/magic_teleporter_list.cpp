@@ -20,6 +20,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 #include "map.h"
+#include "domains/map/tinymap.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "messages.h"

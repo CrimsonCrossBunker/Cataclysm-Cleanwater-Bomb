@@ -69,6 +69,136 @@ static std::function< bool( const item & )> can_contain_filter( std::string_view
     };
 }
 
+namespace
+{
+
+std::function<bool( const item & )> make_bodypart_filter( const std::string &filter )
+{
+    std::unordered_set<bodypart_id> filtered_bodyparts;
+    std::unordered_set<sub_bodypart_id> filtered_sub_bodyparts;
+    for( const body_part &bp : all_body_parts ) {
+        const bodypart_str_id &bp_str_id = convert_bp( bp );
+        if( lcmatch( body_part_name( bp_str_id, 1 ), filter )
+            || lcmatch( body_part_name( bp_str_id, 2 ), filter ) ) {
+            filtered_bodyparts.insert( bp_str_id->id );
+        }
+        for( const sub_bodypart_str_id &sbp : bp_str_id->sub_parts ) {
+            if( lcmatch( sbp->name.translated(), filter )
+                || lcmatch( sbp->name_multiple.translated(), filter ) ) {
+                filtered_sub_bodyparts.insert( sbp->id );
+            }
+        }
+    }
+    return [filtered_bodyparts, filtered_sub_bodyparts]( const item & i ) {
+        return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
+        [&i]( const bodypart_id & bp ) {
+            return ccb::domains::items::covers( i,  bp );
+        } )
+        || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
+        [&i]( const sub_bodypart_id & sbp ) {
+            return ccb::domains::items::covers( i,  sbp );
+        } );
+    };
+}
+
+std::function<bool( const item & )> make_layer_filter( const std::string &filter )
+{
+    std::unordered_set<layer_level> filtered_layers;
+    for( layer_level layer = layer_level( 0 ); layer != layer_level::NUM_LAYER_LEVELS; ++layer ) {
+        if( lcmatch( ccb::domains::items::layer_to_string( layer ), filter ) ) {
+            filtered_layers.insert( layer );
+        }
+    }
+    return [filtered_layers]( const item & i ) {
+        const std::vector<layer_level> layers = ccb::domains::items::get_layer( i );
+        return std::any_of( layers.begin(), layers.end(), [&filtered_layers]( layer_level l ) {
+            return filtered_layers.count( l );
+        } );
+    };
+}
+
+std::function<bool( const item & )> make_size_contain_filter( char flag, const std::string &filter )
+{
+    switch( flag ) {
+        case 'L':
+            return can_contain_filter<units::length>(
+                       "Failed to convert '%s' to length.\nValid examples:\n122 cm\n1101mm\n2   meter",
+            filter, units::length::max(), units::length_units, []( itype * typ, units::length len ) {
+                typ->longest_side = len;
+                item itm( typ );
+                itm.set_flag( flag_HARD );
+                return itm;
+            } );
+        case 'V':
+            return can_contain_filter<units::volume>(
+                       "Failed to convert '%s' to volume.\nValid examples:\n750 ml\n4L",
+            filter, units::volume::max(), units::volume_units, []( itype * typ, units::volume vol ) {
+                typ->volume = vol;
+                return item( typ );
+            } );
+        case 'M':
+            return can_contain_filter<units::mass>(
+                       "Failed to convert '%s' to mass.\nValid examples:\n12 mg\n400g\n25  kg",
+            filter, units::mass::max(), units::mass_units, []( itype * typ, units::mass mas ) {
+                typ->weight = mas;
+                return item( typ );
+            } );
+        default:
+            return {};
+    }
+}
+
+std::function<bool( const item & )> make_metadata_item_filter( char flag,
+        const std::string &filter, const ccb::sim::WorldRuntime *world )
+{
+    switch( flag ) {
+        // disassembled components
+        case 'd':
+            return [filter]( const item & i ) {
+                const auto &components = ccb::domains::items::get_uncraft_components( i );
+                for( const item_comp &component : components ) {
+                    if( lcmatch( component.to_string(), filter ) ) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+        // item notes
+        case 'n':
+            return [filter]( const item & i ) {
+                const std::string note = i.get_var( "item_note" );
+                return !note.empty() && lcmatch( note, filter );
+            };
+        // item flags, must type in whole flag string name(case insensitive) so as to avoid revealing hidden flags.
+        case 'f':
+            return [filter]( const item & i ) {
+                std::string flag_filter = filter;
+                transform( flag_filter.begin(), flag_filter.end(), flag_filter.begin(), ::toupper );
+                const flag_id fsearch( flag_filter );
+                if( fsearch.is_valid() ) {
+                    return i.has_flag( fsearch );
+                } else {
+                    return false;
+                }
+            };
+        // by book skill
+        case 's':
+            return [filter, world]( const item & i ) {
+                const ccb::sim::WorldRuntime *const resolved =
+                    world != nullptr ? world : i.runtime_state().world;
+                if( resolved != nullptr && resolved->primary_avatar() != nullptr &&
+                    resolved->u().has_identified( i.typeId() ) ) {
+                    return lcmatch( ccb::domains::items::get_book_skill( i ), filter );
+                }
+                return false;
+            };
+        default:
+            return {};
+    }
+}
+
+} // namespace
+
 std::function<bool( const item & )> basic_item_filter( std::string filter )
 {
     return basic_item_filter( std::move( filter ), nullptr );
@@ -111,115 +241,19 @@ std::function<bool( const item & )> basic_item_filter( std::string filter,
                 return item_filter_from_string( pair.first, world )( i )
                        && item_filter_from_string( pair.second, world )( i );
             };
-        // disassembled components
         case 'd':
-            return [filter]( const item & i ) {
-                const auto &components = ccb::domains::items::get_uncraft_components( i );
-                for( const item_comp &component : components ) {
-                    if( lcmatch( component.to_string(), filter ) ) {
-                        return true;
-                    }
-                }
-                return false;
-            };
-        // item notes
         case 'n':
-            return [filter]( const item & i ) {
-                const std::string note = i.get_var( "item_note" );
-                return !note.empty() && lcmatch( note, filter );
-            };
-        // item flags, must type in whole flag string name(case insensitive) so as to avoid revealing hidden flags.
         case 'f':
-            return [filter]( const item & i ) {
-                std::string flag_filter = filter;
-                transform( flag_filter.begin(), flag_filter.end(), flag_filter.begin(), ::toupper );
-                const flag_id fsearch( flag_filter );
-                if( fsearch.is_valid() ) {
-                    return i.has_flag( fsearch );
-                } else {
-                    return false;
-                }
-            };
-        // by book skill
         case 's':
-            return [filter, world]( const item & i ) {
-                const ccb::sim::WorldRuntime *const resolved =
-                    world != nullptr ? world : i.runtime_state().world;
-                if( resolved != nullptr && resolved->primary_avatar() != nullptr &&
-                    resolved->u().has_identified( i.typeId() ) ) {
-                    return lcmatch( ccb::domains::items::get_book_skill( i ), filter );
-                }
-                return false;
-            };
-        // by can contain length
-        case 'L': {
-            return can_contain_filter<units::length>( "Failed to convert '%s' to length.\nValid examples:\n122 cm\n1101mm\n2   meter",
-            filter, units::length::max(), units::length_units, []( itype * typ, units::length len ) {
-                typ->longest_side = len;
-                item itm( typ );
-                itm.set_flag( flag_HARD );
-                return itm;
-            } );
-        }
-        // by can contain volume
-        case 'V': {
-            return can_contain_filter<units::volume>( "Failed to convert '%s' to volume.\nValid examples:\n750 ml\n4L",
-            filter, units::volume::max(), units::volume_units, []( itype * typ, units::volume vol ) {
-                typ->volume = vol;
-                return item( typ );
-            } );
-        }
-        // by can contain mass
-        case 'M': {
-            return can_contain_filter<units::mass>( "Failed to convert '%s' to mass.\nValid examples:\n12 mg\n400g\n25  kg",
-            filter, units::mass::max(), units::mass_units, []( itype * typ, units::mass mas ) {
-                typ->weight = mas;
-                return item( typ );
-            } );
-        }
-        // covers bodypart
-        case 'v': {
-            std::unordered_set<bodypart_id> filtered_bodyparts;
-            std::unordered_set<sub_bodypart_id> filtered_sub_bodyparts;
-            for( const body_part &bp : all_body_parts ) {
-                const bodypart_str_id &bp_str_id = convert_bp( bp );
-                if( lcmatch( body_part_name( bp_str_id, 1 ), filter )
-                    || lcmatch( body_part_name( bp_str_id, 2 ), filter ) ) {
-                    filtered_bodyparts.insert( bp_str_id->id );
-                }
-                for( const sub_bodypart_str_id &sbp : bp_str_id->sub_parts ) {
-                    if( lcmatch( sbp->name.translated(), filter )
-                        || lcmatch( sbp->name_multiple.translated(), filter ) ) {
-                        filtered_sub_bodyparts.insert( sbp->id );
-                    }
-                }
-            }
-            return [filtered_bodyparts, filtered_sub_bodyparts]( const item & i ) {
-                return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
-                [&i]( const bodypart_id & bp ) {
-                    return ccb::domains::items::covers( i,  bp );
-                } )
-                || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
-                [&i]( const sub_bodypart_id & sbp ) {
-                    return ccb::domains::items::covers( i,  sbp );
-                } );
-            };
-        }
-        // covers layer
-        case 'e': {
-            std::unordered_set<layer_level> filtered_layers;
-            for( layer_level layer = layer_level( 0 ); layer != layer_level::NUM_LAYER_LEVELS; ++layer ) {
-                if( lcmatch( ccb::domains::items::layer_to_string( layer ), filter ) ) {
-                    filtered_layers.insert( layer );
-                }
-            }
-            return [filtered_layers]( const item & i ) {
-                const std::vector<layer_level> layers = ccb::domains::items::get_layer( i );
-                return std::any_of( layers.begin(), layers.end(), [&filtered_layers]( layer_level l ) {
-                    return filtered_layers.count( l );
-                } );
-            };
-        }
+            return make_metadata_item_filter( flag, filter, world );
+        case 'L':
+        case 'V':
+        case 'M':
+            return make_size_contain_filter( flag, filter );
+        case 'v':
+            return make_bodypart_filter( filter );
+        case 'e':
+            return make_layer_filter( filter );
         // by name
         default:
             return [filter]( const item & a ) {

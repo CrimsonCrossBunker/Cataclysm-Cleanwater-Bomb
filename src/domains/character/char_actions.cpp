@@ -29,7 +29,7 @@
 #include "iuse.h"
 #include "sim/world/choice_session.h"
 #include "magic.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "martialarts.h"
 #include "move_mode.h"
 #include "sim/world/world_session_hooks.h"
@@ -409,7 +409,7 @@ void longpull_interactive( Character &actor, const std::string &name )
         const std::optional<tripoint_abs_ms> &last_target = actor.mind().last_target_pos;
         if( last_target ) {
             const map &here = actor.active_map();
-            actor.longpull( name, here.get_bub( *last_target ) );
+            actor.longpull( name, ccb::domains::maps::get_bub( here, *last_target ) );
         }
         return;
     }

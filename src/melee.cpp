@@ -64,7 +64,7 @@
 #include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "martialarts.h"
@@ -281,7 +281,7 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
                     char_self.wield( comp );
                 } else {
                     map &here = char_self.active_map();
-                    here.add_item_or_charges( char_self.pos_bub(), comp );
+                    ccb::domains::maps::add_item_or_charges( here, char_self.pos_bub(), comp );
                 }
             }
         }

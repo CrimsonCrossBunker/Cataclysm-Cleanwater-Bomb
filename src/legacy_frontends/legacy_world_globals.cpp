@@ -12,7 +12,7 @@
 #include "global_vars.h"
 #include "item_location.h"
 #include "item_wakeup.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "mapbuffer.h"
 #include "memorial_logger.h"
 #include "mission.h"

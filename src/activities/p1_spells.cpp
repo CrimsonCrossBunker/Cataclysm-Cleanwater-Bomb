@@ -36,7 +36,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "mtype.h"
@@ -225,7 +225,7 @@ bool spellcasting_activity_actor::valid_casting_item( const Character &who ) con
     if( !spell_item_casting.held_by( who ) ) {
         const map &here = target_map( who );
         if( spell_item_casting.carrier() || !spell_item_casting->has_flag( flag_ALLOWS_REMOTE_USE ) ||
-            !here.inbounds( spell_item_casting.pos_abs() ) ||
+            !ccb::domains::maps::inbounds( here, spell_item_casting.pos_abs() ) ||
             rl_dist( who.pos_abs(), spell_item_casting.pos_abs() ) > 1 ) {
             return false;
         }
@@ -416,7 +416,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
 
     map &here = target_map( who );
     const std::optional<tripoint_bub_ms> target = !spell_target ? spell_being_cast.select_target(
-            &who ) : here.get_bub( *spell_target );
+            &who ) : ccb::domains::maps::get_bub( here, *spell_target );
     if( !target ) {
         return;
     }
@@ -487,7 +487,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     if( !lifetime ) {
         return;
     }
-    who.mind().last_magic_target_pos = here.get_abs( *target );
+    who.mind().last_magic_target_pos = ccb::domains::maps::get_abs( here, *target );
     if( spell_being_cast.is_channeling_spell() ) {
         who.add_effect( effect_magic_channeling, calendar::INDEFINITELY_LONG_DURATION );
     }

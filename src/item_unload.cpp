@@ -21,7 +21,7 @@
 #include "sim/prompts/item_prompt_port.h"
 #include "line.h"
 #include "liquid_transfer.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "messages.h"
 #include "pocket_type.h"
 #include "safe_reference.h"
@@ -237,7 +237,7 @@ unload_liquid_choice query_liquid_destination( const Character &who, const item 
             choice.kind = LD_NULL;
         }
     } else if( selected.dest_opt == LD_GROUND || selected.dest_opt == LD_KEG ) {
-        choice.position = here.get_abs( selected.pos );
+        choice.position = ccb::domains::maps::get_abs( here, selected.pos );
     }
     return choice;
 }
@@ -285,8 +285,8 @@ bool resolve_liquid_destination( Character &who, const unload_liquid_choice &cho
         if( choice.tank == source.uid().get_value() ) {
             return false;
         }
-        for( const tripoint_bub_ms &pos : here.points_in_radius( who.pos_bub(), 1 ) ) {
-            const optional_vpart_position at = here.veh_at( pos );
+        for( const tripoint_bub_ms &pos : ccb::domains::maps::points_in_radius( here, who.pos_bub(), 1 ) ) {
+            const optional_vpart_position at = ccb::domains::maps::veh_at( here, pos );
             if( !at || at->vehicle().uid().get_value() != choice.vehicle ) {
                 continue;
             }
@@ -304,7 +304,7 @@ bool resolve_liquid_destination( Character &who, const unload_liquid_choice &cho
             return false;
         }
     } else if( choice.kind == LD_GROUND || choice.kind == LD_KEG ) {
-        destination.pos = here.get_bub( choice.position );
+        destination.pos = ccb::domains::maps::get_bub( here, choice.position );
         if( destination.pos.z() != who.pos_bub().z() ||
             rl_dist( destination.pos, who.pos_bub() ) > 1 ) {
             return false;

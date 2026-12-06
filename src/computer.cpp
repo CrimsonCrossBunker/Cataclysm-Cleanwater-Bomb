@@ -14,7 +14,7 @@
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
 #include "json.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "output.h"
 #include "point.h"
 #include "sim/world/world_runtime.h"
@@ -76,7 +76,7 @@ computer::computer( const std::string &new_name, int new_security, map &here,
       next_attempt( calendar::before_time_starts ),
       access_denied( _( "ERROR!  Access denied!" ) )
 {
-    loc = here.get_abs( new_loc );
+    loc = ccb::domains::maps::get_abs( here, new_loc );
 }
 
 computer::computer( const std::string &new_name, int new_security, tripoint_abs_ms new_loc )
@@ -281,7 +281,7 @@ void computer::deserialize( const JsonValue &jv )
             tripoint_bub_ms temp;
             jo.read( "loc", temp );
             if( jo.world() != nullptr && jo.world()->active_map_context() != nullptr ) {
-                loc = jo.world()->current_map().get_abs( temp );
+                loc = ccb::domains::maps::get_abs( jo.world()->current_map(), temp );
             }
         }
     }

@@ -11,7 +11,7 @@
 #include "calendar.h"
 #include "cata_assert.h"
 #include "coordinates.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "npc.h"
 #include "overmapbuffer.h"
 #include "point.h"
@@ -305,7 +305,7 @@ void talk_function::companion_return( npc &comp )
     for( size_t i = 0; i < comp.companion_mission_inv.size(); i++ ) {
         for( const item &it : comp.companion_mission_inv.const_stack( i ) ) {
             if( !it.count_by_charges() || it.charges > 0 ) {
-                here.add_item_or_charges( player_character.pos_bub(), it );
+                ccb::domains::maps::add_item_or_charges( here, player_character.pos_bub(), it );
             }
         }
     }

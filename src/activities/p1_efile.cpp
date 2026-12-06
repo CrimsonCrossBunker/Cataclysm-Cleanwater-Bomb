@@ -28,7 +28,7 @@
 #include "itype.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -158,7 +158,7 @@ void efile_activity_actor::do_turn( player_activity &act, Character &who )
     map &here = who.world()->current_map();
 
     auto edevice_reduce_charge = [&]( item_location & edevice ) {
-        if( calendar::once_every( who.world() != nullptr ? who.world() : here.world(),
+        if( calendar::once_every( who.world() != nullptr ? who.world() : ccb::sim::map_world( here ),
                                   charge_time( action_type ) ) ) {
             if( !ccb::domains::items::ammo_sufficient( *( edevice ),  &who ) ) {
                 add_msg_if_player_sees(

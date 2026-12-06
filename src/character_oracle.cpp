@@ -13,7 +13,7 @@
 #include "coordinates.h"
 #include "item.h"
 #include "itype.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "mapdata.h"
 #include "npc.h"
 #include "npc_class.h"
@@ -48,7 +48,7 @@ static const vehicle *player_moving_vehicle( const Character &p )
         return nullptr;
     }
     const map &here = wr->current_map();
-    const optional_vpart_position vp = here.veh_at( p.pos_bub() );
+    const optional_vpart_position vp = ccb::domains::maps::veh_at( here, p.pos_bub() );
     if( !vp ) {
         return nullptr;
     }
@@ -256,7 +256,7 @@ status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
         return status_t::failure;
     }
     const map &here = wr->current_map();
-    if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, n->pos_bub() ) &&
+    if( ccb::domains::maps::has_flag( here, ter_furn_flag::TFLAG_INDOORS, n->pos_bub() ) &&
         n->get_warmth_indoor_hold_turns() < 60 ) {
         return status_t::running;
     }

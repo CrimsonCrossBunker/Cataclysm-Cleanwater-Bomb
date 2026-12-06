@@ -17,7 +17,7 @@
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "mp_inventory_activity.h"
 #include "pocket_type.h"
 #include "string_formatter.h"
@@ -376,7 +376,7 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
     vehicle_part &part = target.part( index );
     vehicle_stack items = target.get_items( part );
     if( kind == "NL_BOILER" ) {
-        ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : here.world();
+        ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() : ccb::sim::map_world( here );
         if( wr == nullptr ||
             ccb::domains::game::get_dimension_prefix( *wr ) != dimension_id( "netherum_labyrinth_safehouse" ) ) {
             who.add_msg_if_player( m_bad, _( "You turn the crank and nothing happens." ) );
@@ -402,7 +402,7 @@ bool execute_vehicle_appliance( Character &who, map &here, vehicle &target,
         if( kind == "AUTO_COOKER" ) {
             reset_cooking( i );
         } else {
-            ccb::domains::items::set_age( i,  0_turns, calendar::now( here.world() ) );
+            ccb::domains::items::set_age( i,  0_turns, calendar::now( ccb::sim::map_world( here ) ) );
         }
     }
     if( kind == "AUTOCLAVE" || needs_detergent( kind ) ) {
@@ -433,7 +433,7 @@ void use_vehicle_appliance( Character &who, map &here, vehicle &target, int part
                          target.abs_part_pos( target.part( part ) ),
                          target.part( part ).get_base().uid().get_value() );
     ccb::sim::WorldRuntime *wr = who.world() != nullptr ? who.world() :
-                                 ( target.world() != nullptr ? target.world() : here.world() );
+                                 ( target.world() != nullptr ? target.world() : ccb::sim::map_world( here ) );
     if( request && !( wr != nullptr && cata_mp::client_vehicle_control( *wr, *request ) ) ) {
         execute_vehicle_control( who, here, *request );
     }
@@ -474,7 +474,7 @@ void add_vehicle_appliance_menu( veh_menu &menu, map &here, vehicle &target,
                 {
                     return;
                 }
-                ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : here.world();
+                ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : ccb::sim::map_world( here );
                 if( wr == nullptr ) {
                     return;
                 }

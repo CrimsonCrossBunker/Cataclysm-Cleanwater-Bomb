@@ -10,7 +10,7 @@
 #include "flag.h"
 #include "item_location.h"
 #include "magic.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "messages.h"
 #include "sim/world/world_session_hooks.h"
 #include "player_activity.h"
@@ -31,7 +31,7 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
     std::optional<ccb::protocol::world_coord> abs_coord;
     if( target ) {
         const map &here = active_map();
-        abs_target = here.get_abs( *target );
+        abs_target = ccb::domains::maps::get_abs( here, *target );
         abs_coord = ccb::protocol::world_coord{ abs_target->x(), abs_target->y(), abs_target->z() };
     }
     if( ccb::sim::WorldRuntime *const wr = world();

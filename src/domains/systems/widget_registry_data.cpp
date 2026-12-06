@@ -27,7 +27,7 @@
 #include "init.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "sim/scripting/domain_script_port.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "math_parser_diag_value.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
@@ -344,7 +344,7 @@ widget::reading widget::make_reading( const std::string &name,
                     return false;
                 }
                 const map &here = rt->current_map();
-                const optional_vpart_position vp = here.veh_at( actor->pos_bub( here ) );
+                const optional_vpart_position vp = ccb::domains::maps::veh_at( here, actor->pos_bub( here ) );
                 return vp && actor->is_in_control_of( vp->vehicle() );
             };
         }

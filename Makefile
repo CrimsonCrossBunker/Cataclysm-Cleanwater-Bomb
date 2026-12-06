@@ -1114,10 +1114,10 @@ THIRD_PARTY_C_SOURCES := $(wildcard $(SRC_DIR)/third-party/zstd/common/*.c $(SRC
 HEADERS := $(wildcard $(SRC_DIR)/*.h) $(MODULAR_HEADERS)
 TESTSRC := $(wildcard tests/*.cpp)
 TESTHDR := $(wildcard tests/*.h)
-JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/wcwidth.cpp src/json.cpp
+JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/wcwidth.cpp src/json.cpp src/json_split_object.cpp src/json_split_array.cpp src/json_split_text_in.cpp src/json_split_errors_read.cpp
 JSON_FORMATTER_HEADERS := $(wildcard tools/format/*.h)
 ZZIP_SOURCES := tools/save/zzip_main.cpp
-CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/wcwidth.cpp src/json.cpp
+CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/wcwidth.cpp src/json.cpp src/json_split_object.cpp src/json_split_array.cpp src/json_split_text_in.cpp src/json_split_errors_read.cpp
 CLANG_TIDY_PLUGIN_SOURCES := \
   $(wildcard tools/clang-tidy-plugin/*.cpp tools/clang-tidy-plugin/*/*.cpp)
 CLANG_TIDY_PLUGIN_HEADERS := \
@@ -1368,7 +1368,7 @@ $(ODIR)/lua/%.o: $(SRC_DIR)/lua/%.c
 
 $(ODIR)/%.o: $(SRC_DIR)/%.cpp $(PCH_P)
 	@mkdir -p $(@D)
-	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MMD -MP $<
+	$(COMPILE.cc) $(OUTPUT_OPTION) $(PCHFLAGS) -MD -MP $<
 
 $(ODIR)/legacy_frontends/%.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends
 $(ODIR)/main.o: CXXFLAGS += -I$(SRC_DIR)/legacy_frontends

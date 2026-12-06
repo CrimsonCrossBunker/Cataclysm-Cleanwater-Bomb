@@ -23,7 +23,7 @@
 #include "generic_factory.h"
 #include "init.h"
 #include "item.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "material.h"
 #include "options.h"
 #include "recipe.h"

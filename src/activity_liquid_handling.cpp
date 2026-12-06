@@ -14,7 +14,7 @@
 #include "item_source.h"
 #include "item_unload.h"
 #include "liquid_transfer.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_selector.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
@@ -74,7 +74,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     }
     const character_action_guard lifetime( who );
     map &here = target_map( who );
-    const auto context = here.get_context_reference();
+    const auto context = ccb::domains::maps::get_context_reference( here );
     const auto generation = who.mind().activity.identity_generation();
     const activity_actor *const actor = who.mind().activity.actor.get();
     item_location source = pending.back();
@@ -104,7 +104,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
     const bool handled = liquid.charges < before;
     item_location remainder;
     if( context && liquid.charges > 0 ) {
-        item &placed = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( position ), std::move( liquid ), true );
+        item &placed = ccb::domains::maps::add_item_unprocessed( here,  ccb::domains::maps::get_bub( here, position ), std::move( liquid ), true );
         if( !placed.is_null() ) {
             remainder = item_location( map_cursor( here, position ), &placed );
         }
@@ -137,7 +137,7 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
                   cata_mp::is_client_mode( *wr->multiplayer_session() ) ) &&
                wr != nullptr && wr->primary_avatar() != nullptr && &who == &wr->u() ) {
         const character_action_guard lifetime( who );
-        const auto context = target_map( who ).get_context_reference();
+        const auto context = ccb::domains::maps::get_context_reference( target_map( who ) );
         const auto generation = who.mind().activity.identity_generation();
         const activity_actor *const actor = who.mind().activity.actor.get();
         const item liquid( *pending.back() );

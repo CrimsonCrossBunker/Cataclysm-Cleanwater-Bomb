@@ -19,7 +19,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "level_cache.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_memory.h"
 #include "map_scale_constants.h"
 #include "mission.h"
@@ -214,17 +214,17 @@ void refresh_grab_memory( Character &who, const bool erase )
         cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
         map &m = wr->current_map();
         if( gtype == object_type::VEHICLE ) {
-            if( const optional_vpart_position ovp = m.veh_at( who.pos_bub() + gpoint ) ) {
+            if( const optional_vpart_position ovp = ccb::domains::maps::veh_at( m, who.pos_bub() + gpoint ) ) {
                 for( const tripoint_abs_ms &target : ovp->vehicle().get_points() ) {
                     if( erase_flag ) {
                         memorize_clear_decoration( who, target, /* prefix = */ "vp_" );
                     }
-                    ccb::domains::maps::memory_cache_dec_set_dirty( m, m.get_bub( target ), true );
+                    ccb::domains::maps::memory_cache_dec_set_dirty( m, ccb::domains::maps::get_bub( m, target ), true );
                 }
             }
         } else if( gtype != object_type::NONE ) {
             if( erase_flag ) {
-                memorize_clear_decoration( who, m.get_abs( who.pos_bub() + gpoint ) );
+                memorize_clear_decoration( who, ccb::domains::maps::get_abs( m, who.pos_bub() + gpoint ) );
             }
             ccb::domains::maps::memory_cache_dec_set_dirty( m, who.pos_bub() + gpoint, true );
         }
@@ -250,7 +250,7 @@ void rebuild_aim_cache( const Character &who )
 
     ps->aim_cache_dirty = false;
     const double pi = 2 * acos( 0.0 );
-    const tripoint_bub_ms local_last_target = here.get_bub( who.mind().last_target_pos.value() );
+    const tripoint_bub_ms local_last_target = ccb::domains::maps::get_bub( here, who.mind().last_target_pos.value() );
     const tripoint_bub_ms pos = who.pos_bub( here );
     float base_angle = atan2f( local_last_target.y() - pos.y(),
                                local_last_target.x() - pos.x() );

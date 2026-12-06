@@ -16,7 +16,7 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "line.h"
 #include "mp_gamestate.h"
 #include "mp_client_conn.h"
@@ -87,7 +87,7 @@ bool healing_allowed( Character &healer, Character &patient, const item_location
     if( std::find( parts.begin(), parts.end(), part ) == parts.end() ||
         healer.pos_abs().z() != patient.pos_abs().z() ||
         square_dist( healer.pos_abs().xy(), patient.pos_abs().xy() ) > 1 ||
-        !here.inbounds( patient.pos_abs() ) ||
+        !ccb::domains::maps::inbounds( here, patient.pos_abs() ) ||
         resolve_item_source( healer, here, capture_item_source( healer, source ) ) != source ) {
         return false;
     }
@@ -146,7 +146,7 @@ void select_client_healing( Character &healer, const item_location &source,
         std::vector<safe_reference<Creature>> candidates{ healer.get_safe_reference() };
         std::vector<std::string> labels{ _( "Yourself" ) };
         map &here = target_map( healer );
-        for( const tripoint_bub_ms &pos : here.points_in_radius( healer.pos_bub(), 1 ) ) {
+        for( const tripoint_bub_ms &pos : ccb::domains::maps::points_in_radius( here, healer.pos_bub(), 1 ) ) {
             Character *other = wr->creatures() != nullptr ?
                                wr->creatures()->creature_at<Character>( pos ) : nullptr;
             if( other && other != &healer && !other->is_dead_state() ) {

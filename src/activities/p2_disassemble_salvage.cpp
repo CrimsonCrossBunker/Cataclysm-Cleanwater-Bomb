@@ -16,7 +16,7 @@
 #include "enums.h"
 #include "fault.h"
 #include "json.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_selector.h"
 #include "messages.h"
 #include "player_activity.h"
@@ -102,14 +102,14 @@ void disassemble_activity_actor::queue_recursive( Character &who )
     // Each recursive pass is a fresh native same-tile snapshot. It cannot extend
     // the initial consent to newly arrived favorite, worn or foreign-owned items.
     map &here = target_map( who );
-    for( item &value : here.i_at( who.pos_bub() ) ) {
-        item_location location( map_cursor( here, who.pos_abs() ), &value );
-        if( !ccb::domains::items::is_disassemblable( value ) || value.typeId() == itype_disassembly ||
+    for( item *value : ccb::domains::maps::items_at( here, who.pos_bub() ) ) {
+        item_location location( map_cursor( here, who.pos_abs() ), value );
+        if( !ccb::domains::items::is_disassemblable( *value ) || value->typeId() == itype_disassembly ||
             !accessible_disassembly( who, location ) ||
-            !ccb::domains::character::can_disassemble( who,  value, who.crafting_inventory() ).success() ) {
+            !ccb::domains::character::can_disassemble( who, *value, who.crafting_inventory() ).success() ) {
             continue;
         }
-        disassembly_selection selected = capture_disassembly( who, location, value.count() );
+        disassembly_selection selected = capture_disassembly( who, location, value->count() );
         if( resolve_disassembly( who, selected ) ) {
             pending.push_back( std::move( selected ) );
         }
@@ -169,7 +169,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
     }
     const character_action_guard lifetime( who );
     map &here = target_map( who );
-    const auto context = here.get_context_reference();
+    const auto context = ccb::domains::maps::get_context_reference( here );
     const std::uint64_t generation = who.mind().activity.identity_generation();
     const auto continuing = [&]() {
         return lifetime && context && who.mind().activity.identity_generation() == generation &&
@@ -318,7 +318,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
     }
     if( craft.item_counter >= 10000000 ) {
         const character_action_guard lifetime( who );
-        const auto context = here.get_context_reference();
+        const auto context = ccb::domains::maps::get_context_reference( here );
         const std::uint64_t generation = act.identity_generation();
         const auto tools = preparation ? preparation->tools : std::vector<comp_selection<tool_comp>>();
         item_location completed = target;
@@ -653,7 +653,7 @@ void longsalvage_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
     const character_action_guard lifetime( who );
-    const auto context = here.get_context_reference();
+    const auto context = ccb::domains::maps::get_context_reference( here );
     const std::uint64_t generation = act.identity_generation();
     // Pop before callbacks: a saved/replaced activity must never repeat this cut.
     pending.pop_back();

@@ -16,10 +16,10 @@
 
 #include "debug.h"
 #include "lua_platform_mapgen.h"
-#include "map.h"
 #include "mapgen.h"
 #include "mapgen_functions.h"
 #include "mapgendata.h"
+#include "sim/map/map_world_access.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::rt_services_detail
@@ -118,7 +118,7 @@ void apply_platform_declarative_mapgen(
 
 bool dispatch_platform_mapgen_phase( mapgendata &data, const bool primary )
 {
-    ccb::sim::WorldRuntime *const world = data.m.world();
+    ccb::sim::WorldRuntime *const world = ccb::sim::map_world( data.m );
     if( detail::current_platform_event_dispatch_depth( world ) >= 4 ) {
         DebugLog( D_ERROR, D_MAP_GEN ) <<
         "Lua-first Platform mapgen recursion limit reached";

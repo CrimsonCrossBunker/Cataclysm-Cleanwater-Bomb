@@ -8,12 +8,13 @@
 #include <vector>
 
 #include "cata_utility.h"
+#include "domains/map/map_query_ops.h"
 #include "flexbuffer_json.h"
-#include "map.h"
 #include "map_scale_constants.h"
 #include "mapgendata.h"
 #include "north_america.h"
 #include "path_info.h"
+#include "sim/map/map_world_access.h"
 
 namespace north_america
 {
@@ -121,7 +122,7 @@ int permafrost_coverage_at( point_abs_ms position )
 
 void place_native_soil( mapgendata &dat )
 {
-    if( ( dat.zlevel() != 0 && dat.zlevel() != -1 ) || !active( dat.m.world() ) ) {
+    if( ( dat.zlevel() != 0 && dat.zlevel() != -1 ) || !active( ccb::sim::map_world( dat.m ) ) ) {
         return;
     }
     const point_abs_ms center = project_to<coords::ms>( dat.pos().xy() ) + point( SEEX, SEEY );
@@ -146,8 +147,8 @@ void place_native_soil( mapgendata &dat )
         for( int y = 0; y < 2 * SEEY; ++y ) {
             for( int x = 0; x < 2 * SEEX; ++x ) {
                 const point_bub_ms pos( x, y );
-                if( dat.m.ter( pos ) == rock ) {
-                    dat.m.ter_set( pos, frozen.id() );
+                if( ccb::domains::maps::ter( dat.m, pos ) == rock ) {
+                    ccb::domains::maps::ter_set( dat.m, pos, frozen.id() );
                 }
             }
         }
@@ -166,10 +167,10 @@ void place_native_soil( mapgendata &dat )
     for( int y = 0; y < 2 * SEEY; ++y ) {
         for( int x = 0; x < 2 * SEEX; ++x ) {
             const point_bub_ms pos( x, y );
-            const ter_id terrain = dat.m.ter( pos );
+            const ter_id terrain = ccb::domains::maps::ter( dat.m, pos );
             for( const auto &[base, local] : variants ) {
                 if( terrain == base && local != base ) {
-                    dat.m.ter_set( pos, local );
+                    ccb::domains::maps::ter_set( dat.m, pos, local );
                     break;
                 }
             }

@@ -8,7 +8,7 @@
 #include "item.h"
 #include "item_uid.h"
 #include "json.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
@@ -67,7 +67,7 @@ bool start_owned_unload( Character &who, map &here, const JsonObject &request )
     std::set<int64_t> available;
     {
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
-        visit_unload_liquids( selection, calendar::now( here.world() ), [&]( int64_t identity,
+        visit_unload_liquids( selection, calendar::now( ccb::sim::map_world( here ) ), [&]( int64_t identity,
         const item & ) {
             available.insert( identity );
         } );

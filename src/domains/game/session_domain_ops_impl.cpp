@@ -43,7 +43,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "json.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "npc.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -449,7 +449,7 @@ class SessionDomainOpsImpl final : public sim::session::ISessionDomainOps
             Character &who, map &here, const protocol::world_coord &pos_abs,
             const std::int64_t expected_site_uid, const bool cancel ) const override {
             const tripoint_abs_ms abs_pos = to_abs( pos_abs );
-            const tripoint_bub_ms at = here.get_bub( abs_pos );
+            const tripoint_bub_ms at = ccb::domains::maps::get_bub( here, abs_pos );
             partial_con *site = maps::partial_con_at( here, at );
             if( site == nullptr || site->uid <= 0 || site->uid != expected_site_uid ||
                 !construction_accessible( who, site->id.obj(), abs_pos ) ) {
@@ -457,7 +457,7 @@ class SessionDomainOpsImpl final : public sim::session::ISessionDomainOps
             }
             if( cancel ) {
                 for( const item &component : site->components ) {
-                    here.add_item_or_charges( who.pos_bub(), component );
+                    ccb::domains::maps::add_item_or_charges( here, who.pos_bub(), component );
                 }
                 maps::partial_con_remove( here, at );
             } else {

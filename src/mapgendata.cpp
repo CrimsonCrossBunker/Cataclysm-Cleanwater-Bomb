@@ -14,7 +14,7 @@
 #include "hash_utils.h"
 #include "json.h"
 #include "line.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "omdata.h"
 #include "overmapbuffer.h"
 #include "point.h"
@@ -56,7 +56,7 @@ static const region_settings dummy_regional_settings;
 mapgendata::mapgendata( map &mp, dummy_settings_t )
     : pos_( tripoint_abs_omt::zero )
     , density_( 0 )
-    , when_( calendar::now( mp.world() ) )
+    , when_( calendar::now( ccb::sim::map_world( mp ) ) )
     , mission_( nullptr )
     , region( dummy_regional_settings )
     , m( mp )
@@ -69,7 +69,7 @@ mapgendata::mapgendata( map &mp, dummy_settings_t )
 
 static overmapbuffer &resolve_overmaps( const map &mp )
 {
-    ccb::sim::WorldRuntime *const wr = mp.world();
+    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( mp );
     cata_assert( wr != nullptr && wr->overmaps() != nullptr );
     return *wr->overmaps();
 }
@@ -271,7 +271,7 @@ bool mapgendata::has_flag( jmapgen_flags f ) const
 
 ter_id mapgendata::groundcover() const
 {
-    const ter_id *tid = default_groundcover.pick( ccb::sim::random::bits( m.world() ) );
+    const ter_id *tid = default_groundcover.pick( ccb::sim::random::bits( ccb::sim::map_world( m ) ) );
     return tid != nullptr ? *tid : ter_str_id::NULL_ID().id();
 }
 

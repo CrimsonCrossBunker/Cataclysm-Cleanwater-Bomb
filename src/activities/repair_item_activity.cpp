@@ -13,7 +13,8 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
+#include "domains/map/map_query_ops.h"
 #include "messages.h"
 #include "player_activity.h"
 #include "pocket_type.h"
@@ -58,13 +59,13 @@ struct weldrig_hack {
             return false;
         }
 
-        const optional_vpart_position vp = here.veh_at( here.get_bub( *rig_pos ) );
+        const optional_vpart_position vp = ccb::domains::maps::veh_at( here, ccb::domains::maps::get_bub( here, *rig_pos ) );
         if( !vp ) {
             return false;
         }
 
         itype_id tool_id( rig_tool_id );
-        pseudo = item( tool_id, calendar::now( here.world() ) );
+        pseudo = item( tool_id, calendar::now( ccb::sim::map_world( here ) ) );
         part = vp->part_with_tool( here, tool_id );
         return part.has_value();
     }
@@ -94,7 +95,7 @@ struct weldrig_hack {
             return null_item_reference();
         }
         pseudo.ammo_set( itype_battery, ccb::domains::vehicles::fuel::drain( part->vehicle(),  here, itype_battery,
-                ccb::domains::items::ammo_capacity( pseudo, ammo_battery, false, here.world() ),
+                ccb::domains::items::ammo_capacity( pseudo, ammo_battery, false, ccb::sim::map_world( here ) ),
                 return_true<vehicle_part &>, false ) );
         return pseudo;
     }

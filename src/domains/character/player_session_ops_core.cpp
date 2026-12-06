@@ -28,7 +28,7 @@
 #include "item_reload.h"
 #include "itype.h"
 #include "iuse.h"
-#include "map.h"
+#include "core/map_fwd.h"
 #include "map_memory.h"
 #include "messages.h"
 #include "npc.h"

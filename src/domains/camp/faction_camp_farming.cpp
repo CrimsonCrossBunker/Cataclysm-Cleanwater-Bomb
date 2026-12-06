@@ -23,7 +23,9 @@
 #include "itype.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/world/world_runtime.h"
+#include "domains/map/map_query_ops.h"
 #include "map.h"
+#include "domains/map/tinymap.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgendata.h"
@@ -145,7 +147,7 @@ void farm_harvest_plot(
     farm_map.grow_plant( pos );
     map *farm_map_ptr = farm_map.cast_to_map();
     if( !iexamine::is_plant_harvestable( *farm_map_ptr,
-                                         farm_map_ptr->get_bub( farm_map.get_abs( pos ) ) ) ) {
+                                         ccb::domains::maps::get_bub( *farm_map_ptr, farm_map.get_abs( pos ) ) ) ) {
         return;
     }
     // Can't use item_stack::only_item() since there might be fertilizer
@@ -174,7 +176,7 @@ void farm_harvest_plot(
 
     // Secure the seed type before EOCs or i_clear destroy the item.
     const itype &seed_type = *seed->type;
-    const tripoint_bub_ms bub_pos = farm_map_ptr->get_bub( farm_map.get_abs( pos ) );
+    const tripoint_bub_ms bub_pos = ccb::domains::maps::get_bub( *farm_map_ptr, farm_map.get_abs( pos ) );
 
     // Send global event before per-seed/per-furniture hooks.
     const furn_str_id furn_id = farm_map.furn( pos ).id();
@@ -202,7 +204,7 @@ void farm_harvest_plot(
 
     for( item &i : iexamine::get_harvest_items( seed_type, plant_count, seed_cnt, true,
             calendar::now( actor.world() != nullptr ? actor.world() : farm_map.world() ) ) ) {
-        here.add_item_or_charges( player_character.pos_bub(), i );
+        ccb::domains::maps::add_item_or_charges( here, player_character.pos_bub(), i );
     }
     farm_map.i_clear( pos );
     farm_map.furn_set( pos, furn_str_id::NULL_ID() );

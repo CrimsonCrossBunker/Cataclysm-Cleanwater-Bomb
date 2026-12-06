@@ -9,7 +9,7 @@
 #include "cuboid_rectangle.h"
 #include "enums.h"
 #include "json.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "overmap_ui.h"
 #include "pathfinding.h"
 #include "player_activity.h"
@@ -64,7 +64,7 @@ void travel_activity_actor::do_turn( player_activity &act, Character &who )
             throw std::logic_error( "Activity character has no bound WorldRuntime" );
         }
         map &here = who.world()->current_map();
-        tripoint_bub_ms centre_sub = here.get_bub( waypoint );
+        tripoint_bub_ms centre_sub = ccb::domains::maps::get_bub( here, waypoint );
         const std::vector<tripoint_bub_ms> route_to =
             ccb::domains::maps::route( here,  who, pathfinding_target::radius( centre_sub, waypoint_radius ) );
         if( !route_to.empty() ) {

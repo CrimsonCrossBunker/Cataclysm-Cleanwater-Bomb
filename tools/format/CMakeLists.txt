@@ -5,6 +5,10 @@ add_executable(
         format.cpp
         format_main.cpp
         ${CMAKE_SOURCE_DIR}/src/json.cpp
+        ${CMAKE_SOURCE_DIR}/src/json_split_object.cpp
+        ${CMAKE_SOURCE_DIR}/src/json_split_array.cpp
+        ${CMAKE_SOURCE_DIR}/src/json_split_text_in.cpp
+        ${CMAKE_SOURCE_DIR}/src/json_split_errors_read.cpp
         ${CMAKE_SOURCE_DIR}/src/wcwidth.cpp)
 
 target_link_libraries(json_formatter PRIVATE flatbuffers)

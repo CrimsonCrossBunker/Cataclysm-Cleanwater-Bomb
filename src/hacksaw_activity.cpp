@@ -15,7 +15,7 @@
 #include "item_source.h"
 #include "itype.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "messages.h"
 #include "output.h"
 #include "player_activity.h"
@@ -44,7 +44,7 @@ std::optional<player_activity> proposed_work( Character &who, const item_locatio
                         resolve_item_source( who, here, capture_item_source( who, portable ) ) != portable ) ) ) {
         return std::nullopt;
     }
-    hacksaw_activity_actor actor( here.get_bub( target ), portable );
+    hacksaw_activity_actor actor( ccb::domains::maps::get_bub( here, target ), portable );
     actor.bind_owned_work( who, target, mounted );
     player_activity activity( actor );
     activity.set_execution( activity_execution::authoritative );

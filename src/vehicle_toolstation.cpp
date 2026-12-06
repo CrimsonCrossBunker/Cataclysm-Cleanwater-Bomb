@@ -15,7 +15,7 @@
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
 #include "mp_inventory_activity.h"
 #include "ret_val.h"
 #include "string_formatter.h"
@@ -252,7 +252,7 @@ void add_vehicle_toolstation_menu( veh_menu &menu, map &here, vehicle &target,
                 {
                     return;
                 }
-                ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : here.world();
+                ccb::sim::WorldRuntime *wr = current->world() != nullptr ? current->world() : ccb::sim::map_world( here );
                 if( wr == nullptr ) {
                     return;
                 }

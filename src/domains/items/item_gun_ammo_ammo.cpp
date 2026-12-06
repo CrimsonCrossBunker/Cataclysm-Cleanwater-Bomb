@@ -86,7 +86,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
-#include "map.h"
+#include "sim/map/map_world_access.h"
+#include "domains/map/map_query_ops.h"
 #include "sim/world/world_runtime.h"
 #include "character.h"
 
@@ -169,7 +170,7 @@ int ammo_remaining_impl( const item &item_self, const map *here, const std::set<
         if( ccb::domains::items::link( item_self ).t_veh ) {
             ret += ccb::domains::items::link( item_self ).t_veh->connected_battery_power_level( *here ).first;
         } else {
-            const optional_vpart_position vp = here->veh_at( ccb::domains::items::link( item_self ).t_abs_pos );
+            const optional_vpart_position vp = ccb::domains::maps::veh_at( *here, ccb::domains::items::link( item_self ).t_abs_pos );
             if( vp ) {
                 ret += vp->vehicle().connected_battery_power_level( *here ).first;
             }
@@ -616,7 +617,7 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
         if( ccb::domains::items::link( item_self ).t_veh && ccb::domains::items::link( item_self ).efficiency >= ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
             qty = ccb::domains::vehicles::power_grid::discharge_battery( *(ccb::domains::items::link( item_self ).t_veh),  *here, qty, true );
         } else {
-            const optional_vpart_position vp = here->veh_at( ccb::domains::items::link( item_self ).t_abs_pos );
+            const optional_vpart_position vp = ccb::domains::maps::veh_at( *here, ccb::domains::items::link( item_self ).t_abs_pos );
             if( vp ) {
                 qty = ccb::domains::vehicles::power_grid::discharge_battery( vp->vehicle(),  *here, qty, true );
             }
@@ -650,7 +651,7 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map *here, con
             }
         }
         const ccb::sim::WorldRuntime *const world =
-            here != nullptr ? here->world() : item_self.runtime_state().world;
+            here != nullptr ? ccb::sim::map_world( *here ) : item_self.runtime_state().world;
         if( ccb::domains::items::ammo_capacity( item_self, ammo_battery, false, world ) == 0 &&
             carrier != nullptr ) {
             carrier->invalidate_weight_carried_cache();

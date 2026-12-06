@@ -32,66 +32,61 @@ bool mattack::none( monster * )
     return true;
 }
 
-bool mattack::fungus_fortify( monster *z )
+namespace
 {
-    if( z->friendly ) {
-        // TODO: handle friendly monsters
-        return false;
-    }
-    ccb::sim::WorldRuntime *const wr = z != nullptr ? z->world() : nullptr;
-    cata_assert( wr != nullptr && wr->primary_character() != nullptr &&
-                 wr->active_map_context() != nullptr );
-    Character &player_character = wr->player();
-    Creature *target = &player_character;
-    bool mycus = false;
-    bool peaceful = true;
-    //No nifty support effects.  Yet.  This lets it rebuild hedges.
-    if( player_character.has_trait( trait_THRESH_MARLOSS ) ||
-        player_character.has_trait( trait_THRESH_MYCUS ) ) {
-        mycus = true;
-    }
-    map &here = wr->current_map();
-    if( player_character.has_trait( trait_MARLOSS ) &&
-        player_character.has_trait( trait_MARLOSS_BLUE ) &&
-        !player_character.crossed_threshold() && !mycus ) {
-        // You have the other two.  Is it really necessary for us to fight?
-        ccb::sim::messages::push( player_character.world(),  m_info,
-                                  _( "The %s spreads its tendrils.  It seems as though it's expecting you…" ),
-                                  z->name() );
-        if( rl_dist( z->pos_bub(), player_character.pos_bub() ) < 3 ) {
-            if( ccb::sim::prompts::confirm_gameplay_yn(
-                    "mattack::fungus_fortify",
-                    _( "The tower extends and aims several tendrils from its depths.  Hold still?" ) ) ) {
-                ccb::sim::messages::push( player_character.world(),  m_warning,
-                         _( "The %s works several tendrils into your arms, legs, torso, and even neck…" ),
-                         z->name() );
-                player_character.hurtall( 1, z );
-                ccb::sim::messages::push( player_character.world(),  m_warning,
-                         _( "You see a clear golden liquid pump through the tendrils--and then lose consciousness." ) );
-                player_character.unset_mutation( trait_MARLOSS );
-                player_character.unset_mutation( trait_MARLOSS_BLUE );
-                player_character.set_mutation( trait_THRESH_MARLOSS );
-                here.ter_set( player_character.pos_bub(),
-                              ter_t_marloss ); // We only show you the door.  You walk through it on your own.
-                if( wr->memorial() != nullptr ) {
-                    wr->memorial()->add(
-                        pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
-                        pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
-                }
-                ccb::sim::messages::push( player_character.world(),  m_good,
-                         _( "You wake up in a Marloss bush.  Almost *cradled* in it, actually, as though it grew there for you." ) );
-                ccb::sim::messages::push( player_character.world(),  m_good,
-                         //~ Beginning to hear the Mycus while conscious: this is it speaking
-                         _( "assistance, on an arduous quest.  unity.  together we have reached the door.  now to pass through…" ) );
-                return true;
-            } else {
-                peaceful = false; // You declined the offer.  Fight!
-            }
-        }
-    } else {
-        peaceful = false; // You weren't eligible.  Fight!
-    }
 
+struct fungus_marloss_result {
+    bool completed_gateway = false;
+    bool peaceful = true;
+};
+
+fungus_marloss_result fungus_fortify_marloss_offer( monster *z, ccb::sim::WorldRuntime *wr,
+        Character &player_character, map &here, const bool mycus )
+{
+    if( !player_character.has_trait( trait_MARLOSS ) ||
+        !player_character.has_trait( trait_MARLOSS_BLUE ) ||
+        player_character.crossed_threshold() || mycus ) {
+        return { false, false }; // You weren't eligible.  Fight!
+    }
+    // You have the other two.  Is it really necessary for us to fight?
+    ccb::sim::messages::push( player_character.world(),  m_info,
+                              _( "The %s spreads its tendrils.  It seems as though it's expecting you…" ),
+                              z->name() );
+    if( rl_dist( z->pos_bub(), player_character.pos_bub() ) >= 3 ) {
+        return { false, true };
+    }
+    if( !ccb::sim::prompts::confirm_gameplay_yn(
+            "mattack::fungus_fortify",
+            _( "The tower extends and aims several tendrils from its depths.  Hold still?" ) ) ) {
+        return { false, false }; // You declined the offer.  Fight!
+    }
+    ccb::sim::messages::push( player_character.world(),  m_warning,
+                              _( "The %s works several tendrils into your arms, legs, torso, and even neck…" ),
+                              z->name() );
+    player_character.hurtall( 1, z );
+    ccb::sim::messages::push( player_character.world(),  m_warning,
+                              _( "You see a clear golden liquid pump through the tendrils--and then lose consciousness." ) );
+    player_character.unset_mutation( trait_MARLOSS );
+    player_character.unset_mutation( trait_MARLOSS_BLUE );
+    player_character.set_mutation( trait_THRESH_MARLOSS );
+    here.ter_set( player_character.pos_bub(),
+                  ter_t_marloss ); // We only show you the door.  You walk through it on your own.
+    if( wr->memorial() != nullptr ) {
+        wr->memorial()->add(
+            pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
+            pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
+    }
+    ccb::sim::messages::push( player_character.world(),  m_good,
+                              _( "You wake up in a Marloss bush.  Almost *cradled* in it, actually, as though it grew there for you." ) );
+    ccb::sim::messages::push( player_character.world(),  m_good,
+                              //~ Beginning to hear the Mycus while conscious: this is it speaking
+                              _( "assistance, on an arduous quest.  unity.  together we have reached the door.  now to pass through…" ) );
+    return { true, true };
+}
+
+bool fungus_fortify_hedgerows( monster *z, ccb::sim::WorldRuntime *wr,
+                               Character &player_character, map &here )
+{
     bool fortified = false;
     bool push_player = false; // To avoid map shift weirdness
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 1 ) ) {
@@ -111,41 +106,39 @@ bool mattack::fungus_fortify( monster *z )
                                             coord_to_angle( z->pos_bub(), player_character.pos_bub() ),
                                             ccb::sim::random::range( player_character.world(), 10, 50 ) );
     }
-    if( fortified || mycus || peaceful ) {
-        return true;
-    }
+    return fortified;
+}
 
-    // TODO: De-playerize the whole block
-    const int dist = rl_dist( z->pos_bub(), player_character.pos_bub() );
-    if( dist >= 12 ) {
-        return false;
+void fungus_fortify_spawn_tendril( monster *z, ccb::sim::WorldRuntime *wr,
+                                   Character &player_character, Creature *target, map &here )
+{
+    // Oops, can't reach. ):
+    // How's about we spawn more tendrils? :)
+    // Aimed at the player, too?  Sure!
+    const tripoint_bub_ms hit_pos = target->pos_bub() + point(
+                                        ccb::sim::random::range( player_character.world(),  -1, 1 ),
+                                        ccb::sim::random::range( player_character.world(),  -1, 1 ) );
+    if( hit_pos == target->pos_bub() && !target->uncanny_dodge() ) {
+        const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant( z->world() );
+        //~ %s is bodypart name in accusative.
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "A fungal tendril bursts forth from the earth and pierces your %s!" ),
+                                  body_part_name_accusative( hit ) );
+        player_character.deal_damage( z,  hit, damage_instance( damage_cut,
+                                      ccb::sim::random::range( player_character.world(),  5, 11 ) ) );
+        player_character.check_dead_state( &here );
+        // Probably doesn't have spores available *just* yet.  Let's be nice.
+    } else if( monster *const tendril = ccb::domains::game::place_critter_at(
+                                            *wr, mon_fungal_tendril, hit_pos ) ) {
+        ccb::sim::messages::push( player_character.world(),  m_bad,
+                                  _( "A fungal tendril bursts forth from the earth!" ) );
+        tendril->make_ally( *z );
     }
+}
 
-    if( dist > 3 ) {
-        // Oops, can't reach. ):
-        // How's about we spawn more tendrils? :)
-        // Aimed at the player, too?  Sure!
-        const tripoint_bub_ms hit_pos = target->pos_bub() + point( ccb::sim::random::range(
-                                            player_character.world(),  -1, 1 ), ccb::sim::random::range( player_character.world(),  -1, 1 ) );
-        if( hit_pos == target->pos_bub() && !target->uncanny_dodge() ) {
-            const bodypart_id &hit = ccb::internal::mon_split::body_part_hit_by_plant( z->world() );
-            //~ %s is bodypart name in accusative.
-            ccb::sim::messages::push( player_character.world(),  m_bad,
-                                      _( "A fungal tendril bursts forth from the earth and pierces your %s!" ),
-                                      body_part_name_accusative( hit ) );
-            player_character.deal_damage( z,  hit, damage_instance( damage_cut,
-                                          ccb::sim::random::range( player_character.world(),  5, 11 ) ) );
-            player_character.check_dead_state( &here );
-            // Probably doesn't have spores available *just* yet.  Let's be nice.
-        } else if( monster *const tendril = ccb::domains::game::place_critter_at(
-                                                *wr, mon_fungal_tendril, hit_pos ) ) {
-            ccb::sim::messages::push( player_character.world(),  m_bad,
-                                      _( "A fungal tendril bursts forth from the earth!" ) );
-            tendril->make_ally( *z );
-        }
-        return true;
-    }
-
+void fungus_fortify_spear_attack( monster *z, Character &player_character,
+                                  Creature *target, map &here )
+{
     ccb::sim::messages::push( player_character.world(),  m_warning,
                               _( "The %s takes aim, and spears at you with a massive tendril!" ),
                               z->name() );
@@ -160,7 +153,7 @@ bool mattack::fungus_fortify( monster *z )
         target->add_msg_player_or_npc( _( "You dodge it!" ),
                                        _( "<npcname> dodges it!" ) );
         target->on_dodge( z, z->type->melee_skill );
-        return true;
+        return;
     }
 
     target->block_hit( z, hit, dam_inst );
@@ -184,6 +177,47 @@ bool mattack::fungus_fortify( monster *z )
 
     target->on_hit( &here, z, hit,  z->type->melee_skill );
     player_character.check_dead_state( &here );
+}
+
+} // namespace
+
+bool mattack::fungus_fortify( monster *z )
+{
+    if( z->friendly ) {
+        // TODO: handle friendly monsters
+        return false;
+    }
+    ccb::sim::WorldRuntime *const wr = z != nullptr ? z->world() : nullptr;
+    cata_assert( wr != nullptr && wr->primary_character() != nullptr &&
+                 wr->active_map_context() != nullptr );
+    Character &player_character = wr->player();
+    Creature *target = &player_character;
+    //No nifty support effects.  Yet.  This lets it rebuild hedges.
+    const bool mycus = player_character.has_trait( trait_THRESH_MARLOSS ) ||
+                       player_character.has_trait( trait_THRESH_MYCUS );
+    map &here = wr->current_map();
+    const fungus_marloss_result marloss =
+        fungus_fortify_marloss_offer( z, wr, player_character, here, mycus );
+    if( marloss.completed_gateway ) {
+        return true;
+    }
+
+    const bool fortified = fungus_fortify_hedgerows( z, wr, player_character, here );
+    if( fortified || mycus || marloss.peaceful ) {
+        return true;
+    }
+
+    // TODO: De-playerize the whole block
+    const int dist = rl_dist( z->pos_bub(), player_character.pos_bub() );
+    if( dist >= 12 ) {
+        return false;
+    }
+    if( dist > 3 ) {
+        fungus_fortify_spawn_tendril( z, wr, player_character, target, here );
+        return true;
+    }
+
+    fungus_fortify_spear_attack( z, player_character, target, here );
     return true;
 }
 

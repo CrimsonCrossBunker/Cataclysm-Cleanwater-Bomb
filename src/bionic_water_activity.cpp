@@ -17,7 +17,7 @@
 #include "item_unload.h"
 #include "json.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_selector.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -65,10 +65,10 @@ std::optional<item_source> query_bionic_water_source( Character &who )
     ccb::sim::WorldRuntime *const wr = who.world();
     cata_assert( wr != nullptr && wr->active_map_context() != nullptr );
     map &here = wr->current_map();
-    for( item &entry : here.i_at( who.pos_bub() ) ) {
-        if( entry.is_corpse() && remaining_water( entry ) > 0 ) {
+    for( item *entry : ccb::domains::maps::items_at( here, who.pos_bub() ) ) {
+        if( entry->is_corpse() && remaining_water( *entry ) > 0 ) {
             sources.push_back( capture_item_source( who,
-                                                    item_location( map_cursor( here, who.pos_bub() ), &entry ) ) );
+                                                    item_location( map_cursor( here, who.pos_bub() ), entry ) ) );
         }
     }
     if( sources.empty() ) {

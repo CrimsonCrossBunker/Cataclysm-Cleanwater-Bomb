@@ -50,7 +50,7 @@
 #include "itype.h"
 #include "line.h"
 #include "magic_enchantment.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "math_parser_diag_value.h"
@@ -239,11 +239,11 @@ float ccb::domains::character::rest_quality( const Character &char_self )
                             0.0f ) / 2.0f ) ;
         return std::max( rest, 0.0f );
     }
-    const optional_vpart_position veh_part = here.veh_at( your_pos );
+    const optional_vpart_position veh_part = ccb::domains::maps::veh_at( here, your_pos );
     bool has_vehicle_seat = !!veh_part.part_with_feature( "SEAT", true );
     if( ur_act_level <= LIGHT_EXERCISE ) {
         rest += 0.1f;
-        if( here.has_flag_ter_or_furn( "CAN_SIT", your_pos.xy() ) || has_vehicle_seat ) {
+        if( ccb::domains::maps::has_flag_ter_or_furn( here, "CAN_SIT", your_pos ) || has_vehicle_seat ) {
             // If not performing any real exercise (not even moving around), chairs allow you to rest a little bit.
             rest += 0.2f;
         } else if( ccb::domains::character::floor_bedding_warmth( here, your_pos ) > 0_C_delta ) {

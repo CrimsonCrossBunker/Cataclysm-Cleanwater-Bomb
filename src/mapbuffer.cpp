@@ -28,7 +28,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "json_loader_buffer.h"
-#include "map.h"
+#include "domains/map/map_query_ops.h"
 #include "map_storage_context.h"
 #include "output.h"
 #include "overmap_types.h"
@@ -131,7 +131,7 @@ void mapbuffer::clear_outside_reality_bubble()
     map &here = *rt->primary_map();
     auto it = submaps.begin();
     while( it != submaps.end() ) {
-        if( here.inbounds( it->first ) ) {
+        if( ccb::domains::maps::inbounds( here, it->first ) ) {
             ++it;
         } else {
             it = submaps.erase( it );
@@ -361,7 +361,7 @@ void mapbuffer::save( bool delete_after_save,
         const bool outside_resident_maps = !resident_maps.empty() &&
                                            std::none_of( resident_maps.begin(), resident_maps.end(),
         [&]( const map & resident ) {
-            return resident.inbounds( om_addr );
+            return ccb::domains::maps::inbounds( resident, om_addr );
         } );
         save_quad( dirname, quad_path, om_addr, submaps_to_delete,
                    delete_after_save || outside_resident_maps );
