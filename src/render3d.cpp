@@ -29,6 +29,8 @@
 #include <utility>
 #include <vector>
 
+#include <zstd/zstd.h>
+
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_gpu.h>
 #include <SDL3/SDL_properties.h>
@@ -50,6 +52,7 @@
 #include "enums.h"
 #include "field.h"
 #include "field_type.h"
+#include "filesystem.h"
 #include "font_loader.h"
 #include "game.h"
 #include "game_constants.h"
@@ -138,12 +141,26 @@ constexpr int MAX_DRAW_INSTANCES = NEAR_DRAW_INSTANCES + FAR_LOD_MAX_INSTANCES;
 // Full submaps include entities and items. Distant rendering retains only the
 // terrain ids needed by the structural LOD, with bounded LRU storage.
 constexpr size_t FAR_TERRAIN_CACHE_MAX_SUBMAPS = 32768;
-constexpr size_t FAR_SOURCE_WORK_PER_FRAME = 4;
+// Time one source queue may spend per frame on its cheap entries.
 constexpr double FAR_SOURCE_TIME_BUDGET_MS = 2.0;
-// Real OMT generation for far terrain only starts once the camera has not
-// turned or zoomed for this many frames, so turning the view cannot hitch on
-// it. Loaded, saved and uniform-OMT sources are still taken while it moves.
-constexpr int FAR_SOURCE_STILL_FRAMES = 8;
+// Reading a saved quad and generating a real OMT take far longer than a frame,
+// so they only run while the view centre stands still for this many
+// milliseconds: walking, driving and panning never pay for them. Turning the
+// camera, moving the pointer and acting in place do not stop them.
+// A sidecar restores a column that was generated before without either.
+constexpr Uint64 FAR_SOURCE_PASSIVE_MS = 500;
+// After this long in one place the player is reading or away, so generation no
+// longer has to leave the main thread free between OMTs.
+constexpr Uint64 FAR_SOURCE_FULL_DUTY_MS = 30000;
+// Idle time between two heavy items (a column read or a generation): at least
+// this long, and this many times the previous item's own duration.
+constexpr Uint64 FAR_SOURCE_HEAVY_GAP_MS = 250;
+constexpr double FAR_SOURCE_HEAVY_DUTY = 2.0;
+// Queue entries looked at per frame while the view centre is moving. Loaded
+// submaps and sidecars are taken from them; anything heavier waits.
+constexpr size_t FAR_SOURCE_SCAN_PER_FRAME = 64;
+// Columns the standing scan of the far disc acts on per frame.
+constexpr int FAR_SCAN_COLUMNS_PER_FRAME = 4;
 
 // One height sample per map-square corner, plus a one-square margin for normals
 // and boundary queries. Heights are display-unit offsets from the view center.
@@ -299,6 +316,10 @@ struct distant_terrain_snapshot {
     distant_lru_list::iterator lru_order;
     uint64_t last_used = 0;
     bool open_air = false;
+    // Restored from a sidecar file rather than captured from a live submap. A
+    // live submap always replaces it, whatever the stamps say. An entry with no
+    // terrain at all is a placeholder for a level that has nothing to show.
+    bool from_sidecar = false;
 
     ter_id terrain_at( const point_sm_ms &p ) const {
         return terrain.empty() ? uniform_terrain : terrain[p.y() * SEEX + p.x()];
@@ -311,6 +332,324 @@ struct distant_terrain_snapshot {
         return grade.centimetres == std::numeric_limits<int>::min() ? nullptr : &grade;
     }
 };
+
+using far_snapshot_cache = std::unordered_map<tripoint_abs_sm, distant_terrain_snapshot>;
+
+// ---- Far snapshot sidecar -------------------------------------------------
+// The distant view only needs each submap's terrain ids and grades. A sidecar
+// keeps those for one OMT column next to the column's map data, so a later
+// visit restores the view without reading its quads or generating it again.
+// One file per column: <maps>/<segment>/<x>.<y>.far
+//
+//   "CCBFAR01"  omt x (u32)  omt y (u32)  raw size (u32)  zstd payload
+//
+// payload, for z = -OVERMAP_DEPTH..OVERMAP_HEIGHT and the 2x2 submaps:
+//   u8 kind: 0 placeholder, 1 uniform (i32 terrain id), 2 tiles
+//   tiles: u16 palette size, i32 ids, 144 palette indices, u16 grade count,
+//          then (u8 tile, i32 centimetres, i32 built_at) per graded tile
+constexpr std::array<uint8_t, 8> FAR_SIDECAR_MAGIC = { 'C', 'C', 'B', 'F', 'A', 'R', '0', '1' };
+constexpr size_t FAR_SIDECAR_HEADER = FAR_SIDECAR_MAGIC.size() + 3 * sizeof( uint32_t );
+constexpr int FAR_SIDECAR_LEVELS = OVERMAP_DEPTH + OVERMAP_HEIGHT + 1;
+constexpr size_t FAR_SIDECAR_SUBMAPS = static_cast<size_t>( FAR_SIDECAR_LEVELS ) * 4;
+constexpr size_t FAR_SIDECAR_TILES = SEEX * SEEY;
+// A payload larger than this is a corrupt file, not a column: per submap the
+// worst case is a 144-entry palette, 144 indices and 144 graded tiles.
+constexpr size_t FAR_SIDECAR_MAX_RAW = FAR_SIDECAR_SUBMAPS * ( 8 + FAR_SIDECAR_TILES * 14 );
+
+void far_sidecar_put_u16( std::vector<uint8_t> &out, const uint16_t value )
+{
+    out.push_back( static_cast<uint8_t>( value & 0xff ) );
+    out.push_back( static_cast<uint8_t>( value >> 8 ) );
+}
+
+void far_sidecar_put_u32( std::vector<uint8_t> &out, const uint32_t value )
+{
+    for( int shift = 0; shift < 32; shift += 8 ) {
+        out.push_back( static_cast<uint8_t>( ( value >> shift ) & 0xff ) );
+    }
+}
+
+struct far_sidecar_reader {
+    const uint8_t *at;
+    const uint8_t *end;
+
+    bool u8( uint8_t &value ) {
+        if( end - at < 1 ) {
+            return false;
+        }
+        value = *at++;
+        return true;
+    }
+    bool u16( uint16_t &value ) {
+        if( end - at < 2 ) {
+            return false;
+        }
+        value = static_cast<uint16_t>( at[0] | ( at[1] << 8 ) );
+        at += 2;
+        return true;
+    }
+    bool u32( uint32_t &value ) {
+        if( end - at < 4 ) {
+            return false;
+        }
+        value = static_cast<uint32_t>( at[0] ) | ( static_cast<uint32_t>( at[1] ) << 8 ) |
+                ( static_cast<uint32_t>( at[2] ) << 16 ) | ( static_cast<uint32_t>( at[3] ) << 24 );
+        at += 4;
+        return true;
+    }
+    bool i32( int32_t &value ) {
+        uint32_t raw;
+        if( !u32( raw ) ) {
+            return false;
+        }
+        value = static_cast<int32_t>( raw );
+        return true;
+    }
+};
+
+uint64_t far_sidecar_hash( const std::vector<uint8_t> &payload )
+{
+    uint64_t hash = 1469598103934665603ull;
+    for( const uint8_t byte : payload ) {
+        hash = ( hash ^ byte ) * 1099511628211ull;
+    }
+    return hash;
+}
+
+// The submap at quad slot `slot` (dx = slot % 2, dy = slot / 2) of level `z`.
+tripoint_abs_sm far_sidecar_submap( const tripoint_abs_omt &om_addr, const int z, const int slot )
+{
+    return project_to<coords::sm>( tripoint_abs_omt( om_addr.xy(), z ) ) +
+           point_rel_sm( slot % 2, slot / 2 );
+}
+
+void far_sidecar_encode_submap( std::vector<uint8_t> &out, const distant_terrain_snapshot &snapshot )
+{
+    if( snapshot.terrain.empty() ) {
+        if( snapshot.uniform_terrain ) {
+            out.push_back( 1 );
+            far_sidecar_put_u32( out, static_cast<uint32_t>( snapshot.uniform_terrain.to_i() ) );
+        } else {
+            out.push_back( 0 );
+        }
+        return;
+    }
+    if( snapshot.terrain.size() != FAR_SIDECAR_TILES ) {
+        out.push_back( 0 );
+        return;
+    }
+    out.push_back( 2 );
+    std::vector<ter_id> palette;
+    std::array<uint8_t, FAR_SIDECAR_TILES> index {};
+    for( size_t i = 0; i < FAR_SIDECAR_TILES; ++i ) {
+        const ter_id terrain = snapshot.terrain[i];
+        const auto found = std::find( palette.begin(), palette.end(), terrain );
+        if( found == palette.end() ) {
+            palette.push_back( terrain );
+            index[i] = static_cast<uint8_t>( palette.size() - 1 );
+        } else {
+            index[i] = static_cast<uint8_t>( found - palette.begin() );
+        }
+    }
+    far_sidecar_put_u16( out, static_cast<uint16_t>( palette.size() ) );
+    for( const ter_id terrain : palette ) {
+        far_sidecar_put_u32( out, static_cast<uint32_t>( terrain.to_i() ) );
+    }
+    out.insert( out.end(), index.begin(), index.end() );
+    uint16_t grade_count = 0;
+    for( const graded_surface &grade : snapshot.grades ) {
+        grade_count += grade.centimetres == std::numeric_limits<int>::min() ? 0 : 1;
+    }
+    far_sidecar_put_u16( out, grade_count );
+    for( size_t i = 0; i < snapshot.grades.size() && i < FAR_SIDECAR_TILES; ++i ) {
+        const graded_surface &grade = snapshot.grades[i];
+        if( grade.centimetres == std::numeric_limits<int>::min() ) {
+            continue;
+        }
+        out.push_back( static_cast<uint8_t>( i ) );
+        far_sidecar_put_u32( out, static_cast<uint32_t>( grade.centimetres ) );
+        far_sidecar_put_u32( out, static_cast<uint32_t>( grade.built_at ) );
+    }
+}
+
+// Terrain ids are dense indices into the terrain list; anything else in a
+// sidecar is a corrupt file.
+bool far_sidecar_terrain( const int32_t id, ter_id &out )
+{
+    if( id < 0 || static_cast<size_t>( id ) >= ter_t::count() ) {
+        return false;
+    }
+    out = ter_id( id );
+    return true;
+}
+
+bool far_sidecar_decode_submap( far_sidecar_reader &in, distant_terrain_snapshot &out )
+{
+    uint8_t kind;
+    if( !in.u8( kind ) ) {
+        return false;
+    }
+    out.terrain.clear();
+    out.grades.clear();
+    out.uniform_terrain = ter_id();
+    out.open_air = false;
+    if( kind == 0 ) {
+        return true;
+    }
+    if( kind == 1 ) {
+        int32_t id;
+        if( !in.i32( id ) || !far_sidecar_terrain( id, out.uniform_terrain ) ) {
+            return false;
+        }
+        out.open_air = out.uniform_terrain->has_flag( ter_furn_flag::TFLAG_NO_FLOOR );
+        return true;
+    }
+    if( kind != 2 ) {
+        return false;
+    }
+    uint16_t palette_size;
+    if( !in.u16( palette_size ) || palette_size == 0 || palette_size > FAR_SIDECAR_TILES ) {
+        return false;
+    }
+    std::vector<ter_id> palette( palette_size );
+    for( ter_id &terrain : palette ) {
+        int32_t id;
+        if( !in.i32( id ) || !far_sidecar_terrain( id, terrain ) ) {
+            return false;
+        }
+    }
+    if( static_cast<size_t>( in.end - in.at ) < FAR_SIDECAR_TILES ) {
+        return false;
+    }
+    out.terrain.resize( FAR_SIDECAR_TILES );
+    for( size_t i = 0; i < FAR_SIDECAR_TILES; ++i ) {
+        const uint8_t index = *in.at++;
+        if( index >= palette_size ) {
+            return false;
+        }
+        out.terrain[i] = palette[index];
+    }
+    uint16_t grade_count;
+    if( !in.u16( grade_count ) || grade_count > FAR_SIDECAR_TILES ) {
+        return false;
+    }
+    if( grade_count > 0 ) {
+        out.grades.assign( FAR_SIDECAR_TILES, graded_surface{ std::numeric_limits<int>::min(), 0 } );
+        for( uint16_t i = 0; i < grade_count; ++i ) {
+            uint8_t tile;
+            int32_t centimetres;
+            int32_t built_at;
+            if( !in.u8( tile ) || !in.i32( centimetres ) || !in.i32( built_at ) ) {
+                return false;
+            }
+            if( tile >= FAR_SIDECAR_TILES ) {
+                return false;
+            }
+            out.grades[tile] = graded_surface{ centimetres, built_at };
+        }
+    }
+    return true;
+}
+
+std::filesystem::path far_sidecar_path( const tripoint_abs_omt &om_addr )
+{
+    try {
+        // One file per column, so it lives with the column's ground level data
+        // whichever level asked for it.
+        const cata_path dirname = MAPBUFFER.find_dirname( tripoint_abs_omt( om_addr.xy(), 0 ) );
+        return dirname.get_unrelative_path() / ( std::to_string( om_addr.x() ) + "." +
+                                                std::to_string( om_addr.y() ) + ".far" );
+    } catch( const std::exception & ) {
+        // No bound map storage: the caller treats an empty path as "no sidecar".
+        return {};
+    }
+}
+
+// Reads a column's sidecar payload. False when there is none or it is unusable.
+bool far_sidecar_read( const tripoint_abs_omt &om_addr, std::vector<uint8_t> &payload,
+                       uint64_t &hash )
+{
+    const std::filesystem::path path = far_sidecar_path( om_addr );
+    if( path.empty() ) {
+        return false;
+    }
+    std::ifstream in( path, std::ios::binary );
+    if( !in ) {
+        return false;
+    }
+    const std::string file( ( std::istreambuf_iterator<char>( in ) ),
+                            std::istreambuf_iterator<char>() );
+    const uint8_t *bytes = reinterpret_cast<const uint8_t *>( file.data() );
+    if( file.size() <= FAR_SIDECAR_HEADER ||
+        !std::equal( FAR_SIDECAR_MAGIC.begin(), FAR_SIDECAR_MAGIC.end(), bytes ) ) {
+        return false;
+    }
+    far_sidecar_reader header{ bytes + FAR_SIDECAR_MAGIC.size(), bytes + file.size() };
+    uint32_t x;
+    uint32_t y;
+    uint32_t raw_size;
+    if( !header.u32( x ) || !header.u32( y ) || !header.u32( raw_size ) ) {
+        return false;
+    }
+    if( x != static_cast<uint32_t>( om_addr.x() ) || y != static_cast<uint32_t>( om_addr.y() ) ||
+        raw_size == 0 || raw_size > FAR_SIDECAR_MAX_RAW ) {
+        return false;
+    }
+    payload.resize( raw_size );
+    const size_t decoded = ZSTD_decompress( payload.data(), payload.size(), header.at,
+                                            static_cast<size_t>( header.end - header.at ) );
+    if( ZSTD_isError( decoded ) || decoded != raw_size ) {
+        return false;
+    }
+    hash = far_sidecar_hash( payload );
+    return true;
+}
+
+// Writes a column's sidecar through a temporary file, so a reader never sees a
+// half-written one.
+bool far_sidecar_write( const tripoint_abs_omt &om_addr, const std::vector<uint8_t> &payload )
+{
+    const std::filesystem::path path = far_sidecar_path( om_addr );
+    if( path.empty() ) {
+        return false;
+    }
+    std::vector<uint8_t> compressed( ZSTD_compressBound( payload.size() ) );
+    const size_t size = ZSTD_compress( compressed.data(), compressed.size(), payload.data(),
+                                       payload.size(), 3 );
+    if( ZSTD_isError( size ) ) {
+        return false;
+    }
+    std::vector<uint8_t> file;
+    file.reserve( FAR_SIDECAR_HEADER + size );
+    file.insert( file.end(), FAR_SIDECAR_MAGIC.begin(), FAR_SIDECAR_MAGIC.end() );
+    far_sidecar_put_u32( file, static_cast<uint32_t>( om_addr.x() ) );
+    far_sidecar_put_u32( file, static_cast<uint32_t>( om_addr.y() ) );
+    far_sidecar_put_u32( file, static_cast<uint32_t>( payload.size() ) );
+    file.insert( file.end(), compressed.begin(),
+                 compressed.begin() + static_cast<std::ptrdiff_t>( size ) );
+    std::error_code ec;
+    std::filesystem::create_directories( path.parent_path(), ec );
+    std::filesystem::path temp = path;
+    temp += ".tmp";
+    {
+        std::ofstream out( temp, std::ios::binary | std::ios::trunc );
+        if( !out ) {
+            return false;
+        }
+        out.write( reinterpret_cast<const char *>( file.data() ),
+                   static_cast<std::streamsize>( file.size() ) );
+        if( !out ) {
+            return false;
+        }
+    }
+    std::filesystem::rename( temp, path, ec );
+    if( ec ) {
+        std::filesystem::remove( temp, ec );
+        return false;
+    }
+    return true;
+}
+// ---- end far snapshot sidecar ---------------------------------------------
 // float3 pos + float3 scale + float2 uv0 + float2 uv1 + float4 color + float flags + float pad
 // + float4 emission + float logical (undeformed) Z.
 constexpr int INSTANCE_STRIDE = 84;
@@ -995,12 +1334,6 @@ SDL_Renderer *g_probed_renderer = nullptr;
 float g_yaw = 0.78539816f;   // radians, 0 = +x (east)
 float g_pitch = -0.96f;      // radians, negative = looking down
 float g_cam_dist = 14.0f;    // orbit distance in meters
-// Frames since the orbit camera last turned or zoomed, and the values it had
-// then. Walking moves the view centre and does not reset the count.
-float g_last_yaw = 0.0f;
-float g_last_pitch = 0.0f;
-float g_last_cam_dist = 0.0f;
-int g_camera_still_frames = 0;
 bool g_mouse_captured = false;
 bool g_same_level_only = false;
 // Hash of the creature tiles the last gather drew; part of the shadow map key
@@ -1027,6 +1360,32 @@ struct game_cursor_entry {
     std::optional<point> subtile;
 };
 std::vector<game_cursor_entry> g_game_cursors;
+
+// Pointer-only redraw throttle. Every pointer motion over the 3D view asks for
+// a full redraw; while nothing but the pointer has changed, one frame every
+// 33 ms is enough for the hover highlight, and the frames skipped in between
+// keep the input queue short so a key press is not stuck behind motion events.
+constexpr Uint64 POINTER_REDRAW_INTERVAL_MS = 33;
+struct pointer_redraw_state {
+    point_abs_ms center;
+    int center_z = 0;
+    int width = 0;
+    int height = 0;
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+    float dist = 0.0f;
+    time_point turn;
+    uint64_t map_revision = 0;
+    uint64_t visibility = 0;
+    uint64_t height_serial = 0;
+    uint64_t memory_epoch = 0;
+    bool captured = false;
+    bool same_level_only = false;
+    point mouse;
+    Uint64 tick = 0;
+    bool valid = false;
+};
+pointer_redraw_state g_pointer_redraw;
 
 // Instance emission needs the undeformed level as well as the displaced world Z.
 // Gather sets this around each tile; NaN means the emitted Z is already logical.
@@ -1291,6 +1650,14 @@ struct frame_profile {
     uint64_t far_instances = 0;
     uint64_t far_pending = 0;
     uint64_t far_cache_size = 0;
+    // Rare far-source events, counted per frame and reported as window totals.
+    uint64_t far_omt = 0;
+    uint64_t far_disk = 0;
+    uint64_t far_block_evict = 0;
+    uint64_t far_sidecar = 0;
+    uint64_t far_sidecar_write = 0;
+    uint64_t far_block_gen = 0;
+    uint64_t far_block_skip = 0;
     uint64_t height_rebuilds = 0;
     uint64_t height_upload_bytes = 0;
     uint64_t height_instances = 0;
@@ -1308,6 +1675,13 @@ struct frame_profile {
     double composite_ms = 0.0;
     double grid_ms = 0.0;
     double total_ms = 0.0;
+    // Worst single frame of the window, for hitches an average hides.
+    double far_omt_ms = 0.0;
+    double far_omt_max_ms = 0.0;
+    double far_max_ms = 0.0;
+    double total_max_ms = 0.0;
+    // Milliseconds since the view centre last moved, sampled by the far pass.
+    double far_idle_ms = 0.0;
 
     void add( const frame_profile &other ) {
         main_tiles += other.main_tiles;
@@ -1330,6 +1704,13 @@ struct frame_profile {
         far_instances += other.far_instances;
         far_pending += other.far_pending;
         far_cache_size += other.far_cache_size;
+        far_omt += other.far_omt;
+        far_disk += other.far_disk;
+        far_block_evict += other.far_block_evict;
+        far_sidecar += other.far_sidecar;
+        far_sidecar_write += other.far_sidecar_write;
+        far_block_gen += other.far_block_gen;
+        far_block_skip += other.far_block_skip;
         height_rebuilds += other.height_rebuilds;
         height_upload_bytes += other.height_upload_bytes;
         height_instances += other.height_instances;
@@ -1347,6 +1728,11 @@ struct frame_profile {
         composite_ms += other.composite_ms;
         grid_ms += other.grid_ms;
         total_ms += other.total_ms;
+        far_omt_ms += other.far_omt_ms;
+        far_omt_max_ms = std::max( far_omt_max_ms, other.far_omt_max_ms );
+        far_max_ms = std::max( far_max_ms, other.far_max_ms );
+        total_max_ms = std::max( total_max_ms, other.total_max_ms );
+        far_idle_ms += other.far_idle_ms;
     }
 };
 
@@ -1402,6 +1788,19 @@ void publish_profile( const frame_profile &frame )
         << " far_source=" << avg( total.far_source_ms )
         << "ms far_queue=" << avg( total.far_pending )
         << " far_cache=" << avg( total.far_cache_size )
+        << " far_omt=" << total.far_omt << "/" << sample_count
+        << " far_omt_ms=" << avg( total.far_omt_ms )
+        << " far_omt_max=" << total.far_omt_max_ms
+        << "ms far_disk=" << total.far_disk << "/" << sample_count
+        << " far_block_gen=" << avg( total.far_block_gen )
+        << " far_block_evict=" << total.far_block_evict << "/" << sample_count
+        << " far_block_skip=" << avg( total.far_block_skip )
+        << " far_sidecar=" << total.far_sidecar << "/" << sample_count
+        << " far_sidecar_write=" << total.far_sidecar_write << "/" << sample_count
+        << " far_idle=" << avg( total.far_idle_ms )
+        << "ms far_max=" << total.far_max_ms
+        << "ms total_max=" << total.total_max_ms
+        << "ms"
         << " | height_build=" << avg( total.height_build_ms )
         << "ms height_rebuilds=" << avg( total.height_rebuilds )
         << " height_upload_KiB=" << avg( total.height_upload_bytes ) / 1024.0
@@ -5393,17 +5792,18 @@ struct far_block {
     uint64_t neighbor_signature = 0;
     uint64_t validated_frame = 0;
     uint64_t validated_revision = 0;
+    // Last frame this block was replayed; the eviction order when the cache fills.
+    uint64_t last_used = 0;
 };
 
 struct far_block_key {
     tripoint_abs_sm pos;
     uint64_t stamp = 0;
     uint64_t generation = 0;
-    bool gray_visible = false;
     bool has_memory = false;
     bool operator==( const far_block_key &other ) const {
         return pos == other.pos && stamp == other.stamp && generation == other.generation &&
-               gray_visible == other.gray_visible && has_memory == other.has_memory;
+               has_memory == other.has_memory;
     }
 };
 
@@ -5414,7 +5814,6 @@ struct far_block_key_hash {
         h = h * 1000003u + static_cast<size_t>( key.pos.z() );
         h = h * 1000003u + static_cast<size_t>( key.stamp );
         h = h * 1000003u + static_cast<size_t>( key.generation );
-        h = h * 1000003u + ( key.gray_visible ? 1u : 0u );
         h = h * 1000003u + ( key.has_memory ? 1u : 0u );
         return h;
     }
@@ -5426,9 +5825,11 @@ constexpr size_t FAR_BLOCK_CACHE_MAX = 1024;
 // A block's neighbours are re-read this often, or when the map buffer changed.
 // A neighbour edit only alters the connection shape of edge tiles.
 constexpr uint64_t FAR_BLOCK_REVALIDATE_FRAMES = 16;
-// Blocks generated per frame. A first sight beyond this budget walks the
-// submap's tiles directly, so filling the cache cannot hitch a frame.
-constexpr int FAR_BLOCK_GENERATE_PER_FRAME = 24;
+// Blocks generated per frame, bounded by time. A submap the budget could not
+// reach is left undrawn for this frame instead of being walked tile by tile,
+// so filling the cache cannot hitch a frame.
+constexpr int FAR_BLOCK_GENERATE_PER_FRAME = 256;
+constexpr Uint64 FAR_BLOCK_TIME_BUDGET_MS = 6;
 // Bumped whenever the avatar's map memory changes, which the far memory tiles
 // are drawn from.
 uint64_t g_far_memory_epoch = 0;
@@ -8516,14 +8917,26 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         ++far_frame;
         static const WORLD *far_cache_world = nullptr;
         static std::string far_cache_dimension;
-        static std::unordered_map<tripoint_abs_sm, distant_terrain_snapshot> far_cache;
+        static far_snapshot_cache far_cache;
         static distant_lru_list far_lru;
         static std::list<tripoint_abs_sm> far_pending;
         static std::unordered_set<tripoint_abs_sm> far_pending_set;
+        // Columns the standing scan could not restore cheaply. Drained only while
+        // the view centre stands still.
+        static std::list<tripoint_abs_sm> far_pregen;
+        static std::unordered_set<tripoint_abs_sm> far_pregen_set;
         static std::unordered_set<tripoint_abs_sm> far_missing;
         static uint64_t far_missing_revision = 0;
         static tripoint_abs_sm far_queue_center;
         static bool far_queue_center_valid = false;
+        // Content hash of each column's sidecar as last written or read: an
+        // unchanged column is not written again, and the passive scan skips it.
+        static std::unordered_map<point_abs_omt, uint64_t> far_sidecar_hashes;
+        // Columns already found to have no sidecar, so an active view does not
+        // try the file again on every frame. A write clears the entry.
+        static std::unordered_set<point_abs_omt> far_sidecar_absent;
+        // Columns whose snapshots were re-captured from the live map this frame.
+        std::unordered_set<tripoint_abs_omt> far_dirty_columns;
         if( far_cache_world != current_world || far_cache_dimension != current_dimension ) {
             far_cache_world = current_world;
             far_cache_dimension = current_dimension;
@@ -8531,9 +8944,13 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             far_lru.clear();
             far_pending.clear();
             far_pending_set.clear();
+            far_pregen.clear();
+            far_pregen_set.clear();
             far_missing.clear();
             far_missing_revision = 0;
             far_queue_center_valid = false;
+            far_sidecar_hashes.clear();
+            far_sidecar_absent.clear();
         }
         const uint64_t buffer_revision = MAPBUFFER.content_revision();
         if( far_missing_revision != buffer_revision ) {
@@ -8544,15 +8961,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             entry->second.last_used = far_frame;
             far_lru.splice( far_lru.end(), far_lru, entry->second.lru_order );
         };
-        auto capture_snapshot = [&]( const tripoint_abs_sm & p,
-        const submap & sm ) -> const distant_terrain_snapshot * {
+        // Inserts or replaces a snapshot, keeping an existing entry's LRU position.
+        auto store_snapshot = [&]( const tripoint_abs_sm & p,
+        distant_terrain_snapshot && snapshot ) -> distant_terrain_snapshot * {
             auto existing = far_cache.find( p );
-            const std::pair<uint64_t, uint64_t> stamp = sm.geometry_stamp();
-            if( existing != far_cache.end() && existing->second.geometry_stamp == stamp )
-            {
-                touch_snapshot( existing );
-                return &existing->second;
-            }
             if( existing == far_cache.end() && far_cache.size() >= FAR_TERRAIN_CACHE_MAX_SUBMAPS )
             {
                 const auto oldest = far_lru.begin();
@@ -8572,11 +8984,25 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 far_lru.push_back( p );
                 existing->second.lru_order = std::prev( far_lru.end() );
             }
-            distant_terrain_snapshot &snapshot = existing->second;
+            const distant_lru_list::iterator order = existing->second.lru_order;
+            existing->second = std::move( snapshot );
+            existing->second.lru_order = order;
+            far_missing.erase( p );
+            touch_snapshot( existing );
+            return &existing->second;
+        };
+        auto capture_snapshot = [&]( const tripoint_abs_sm & p,
+        const submap & sm ) -> const distant_terrain_snapshot * {
+            const auto existing = far_cache.find( p );
+            const std::pair<uint64_t, uint64_t> stamp = sm.geometry_stamp();
+            if( existing != far_cache.end() && !existing->second.from_sidecar &&
+                existing->second.geometry_stamp == stamp )
+            {
+                touch_snapshot( existing );
+                return &existing->second;
+            }
+            distant_terrain_snapshot snapshot;
             snapshot.geometry_stamp = stamp;
-            snapshot.terrain.clear();
-            snapshot.grades.clear();
-            snapshot.open_air = false;
             if( sm.is_uniform() )
             {
                 snapshot.uniform_terrain = sm.get_ter( point_sm_ms::zero );
@@ -8601,9 +9027,12 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     snapshot.grades.clear();
                 }
             }
-            far_missing.erase( p );
-            touch_snapshot( existing );
-            return &snapshot;
+            distant_terrain_snapshot *stored = store_snapshot( p, std::move( snapshot ) );
+            if( stored && here.has_loaded_submap( p ) ) {
+                // The live map holds this column: its sidecar follows the map.
+                far_dirty_columns.insert( project_to<coords::omt>( p ) );
+            }
+            return stored;
         };
         auto snapshot_for = [&]( const tripoint_abs_sm & p ) -> const distant_terrain_snapshot * {
             const auto cached = far_cache.find( p );
@@ -8613,7 +9042,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 return &cached->second;
             }
             const submap *resident = MAPBUFFER.get_submap_if_loaded( p );
-            if( resident && ( cached == far_cache.end() ||
+            if( resident && ( cached == far_cache.end() || cached->second.from_sidecar ||
                               cached->second.geometry_stamp != resident->geometry_stamp() ) )
             {
                 return capture_snapshot( p, *resident );
@@ -8630,6 +9059,148 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 far_pending_set.insert( p ).second ) {
                 far_pending.push_back( p );
             }
+        };
+        // A submap belongs to the far band when some tile is beyond the near
+        // circle and its nearest tile is within the far radius. The far loop
+        // applies the same test before it draws or queues a submap.
+        const auto in_far_band = [&]( const tripoint_abs_sm & p ) {
+            const tripoint_abs_ms abs = project_to<coords::ms>( p );
+            const point d( abs.x() - center_abs.x(), abs.y() - center_abs.y() );
+            int max_corner_range2 = 0;
+            for( const int x : {
+                     d.x, d.x + SEEX - 1
+                 } ) {
+                for( const int y : {
+                         d.y, d.y + SEEY - 1
+                     } ) {
+                    max_corner_range2 = std::max( max_corner_range2, x * x + y * y );
+                }
+            }
+            if( max_corner_range2 <= VIEW_RADIUS * VIEW_RADIUS ) {
+                return false;
+            }
+            const point nearest( std::clamp( 0, d.x, d.x + SEEX - 1 ),
+                                 std::clamp( 0, d.y, d.y + SEEY - 1 ) );
+            return nearest.x * nearest.x + nearest.y * nearest.y <=
+                   FAR_SUBMAP_RADIUS * FAR_SUBMAP_RADIUS;
+        };
+        // True when every submap of the column has a snapshot.
+        const auto far_column_complete = [&]( const tripoint_abs_omt & om_addr ) {
+            if( far_cache.size() < FAR_SIDECAR_SUBMAPS ) {
+                return false;
+            }
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                for( int slot = 0; slot < 4; ++slot ) {
+                    if( far_cache.count( far_sidecar_submap( om_addr, z, slot ) ) == 0 ) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        };
+        // Writes the column's sidecar unless the stored one already matches.
+        const auto sync_far_sidecar = [&]( const tripoint_abs_omt & om_addr ) {
+            if( !far_column_complete( om_addr ) ) {
+                return;
+            }
+            std::vector<uint8_t> payload;
+            payload.reserve( 4096 );
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                for( int slot = 0; slot < 4; ++slot ) {
+                    far_sidecar_encode_submap( payload,
+                                               far_cache.at( far_sidecar_submap( om_addr, z, slot ) ) );
+                }
+            }
+            const uint64_t hash = far_sidecar_hash( payload );
+            const auto known = far_sidecar_hashes.find( om_addr.xy() );
+            if( known != far_sidecar_hashes.end() && known->second == hash ) {
+                return;
+            }
+            if( far_sidecar_write( om_addr, payload ) ) {
+                far_sidecar_hashes[om_addr.xy()] = hash;
+                far_sidecar_absent.erase( om_addr.xy() );
+                ++g_profile.far_sidecar_write;
+            }
+        };
+        // Restores a whole column from its sidecar. False when there is none.
+        const auto load_far_sidecar = [&]( const tripoint_abs_omt & om_addr ) {
+            std::vector<uint8_t> payload;
+            uint64_t hash = 0;
+            if( !far_sidecar_read( om_addr, payload, hash ) ) {
+                return false;
+            }
+            far_sidecar_reader reader{ payload.data(), payload.data() + payload.size() };
+            std::array<distant_terrain_snapshot, FAR_SIDECAR_SUBMAPS> decoded;
+            for( distant_terrain_snapshot &snapshot : decoded ) {
+                if( !far_sidecar_decode_submap( reader, snapshot ) ) {
+                    return false;
+                }
+                snapshot.from_sidecar = true;
+                snapshot.geometry_stamp = { 0, hash };
+            }
+            if( reader.at != reader.end ) {
+                return false;
+            }
+            // All or nothing: a rejected file leaves the cache as it was.
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                for( int slot = 0; slot < 4; ++slot ) {
+                    const tripoint_abs_sm pos = far_sidecar_submap( om_addr, z, slot );
+                    const auto cached = far_cache.find( pos );
+                    if( cached != far_cache.end() && !cached->second.from_sidecar ) {
+                        continue;
+                    }
+                    store_snapshot( pos,
+                                    std::move( decoded[static_cast<size_t>( z + OVERMAP_DEPTH ) * 4 + slot] ) );
+                }
+            }
+            far_sidecar_hashes[om_addr.xy()] = hash;
+            ++g_profile.far_sidecar;
+            return true;
+        };
+        // Takes one submap from the map buffer, snapshots it and releases it
+        // again unless it was already loaded. False when it has no saved source.
+        const auto read_far_submap = [&]( const tripoint_abs_sm & pos ) {
+            const bool was_loaded = MAPBUFFER.get_submap_if_loaded( pos ) != nullptr;
+            const submap *sm = MAPBUFFER.lookup_saved_submap( pos );
+            if( !sm ) {
+                return false;
+            }
+            ++g_profile.far_disk;
+            capture_snapshot( pos, *sm );
+            if( !was_loaded ) {
+                MAPBUFFER.evict_unmodified_submap( pos, here );
+            }
+            return true;
+        };
+        // Completes a column that exists on disk: its other quads are read, and a
+        // surface level that was never saved because it is uniform is regenerated.
+        const auto read_far_column = [&]( const tripoint_abs_omt & om_addr ) {
+            for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                for( int slot = 0; slot < 4; ++slot ) {
+                    const tripoint_abs_sm pos = far_sidecar_submap( om_addr, z, slot );
+                    if( far_cache.count( pos ) != 0 ) {
+                        continue;
+                    }
+                    if( read_far_submap( pos ) ) {
+                        continue;
+                    }
+                    const oter_id &om_ter = overmap_buffer.ter_existing( tripoint_abs_omt( om_addr.xy(), z ) );
+                    if( z >= 0 && om_ter->has_uniform_terrain() ) {
+                        MAPBUFFER.generate_uniform_omt( pos, om_ter );
+                        if( const submap *uniform = MAPBUFFER.get_submap_if_loaded( pos ) ) {
+                            capture_snapshot( pos, *uniform );
+                            MAPBUFFER.evict_unmodified_submap( pos, here );
+                            continue;
+                        }
+                    }
+                    // Nothing on disk and nothing to regenerate: remember that.
+                    distant_terrain_snapshot placeholder;
+                    placeholder.from_sidecar = true;
+                    placeholder.geometry_stamp = { 0, 0 };
+                    store_snapshot( pos, std::move( placeholder ) );
+                }
+            }
+            sync_far_sidecar( om_addr );
         };
         const bool memory_visible = you.should_show_map_memory();
         // Replay cache for submap LOD. Blocks do not depend on the view centre,
@@ -8652,6 +9223,26 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             block_generation = generation;
         }
         int generated_blocks = 0;
+        const Uint64 block_budget_begin = SDL_GetTicks();
+        // A full cache drops its least recently used quarter instead of
+        // everything, so the submaps still in view are not regenerated.
+        const auto evict_far_blocks = [&]() {
+            std::vector<far_block_cache::iterator> entries;
+            entries.reserve( block_cache.size() );
+            for( auto it = block_cache.begin(); it != block_cache.end(); ++it ) {
+                entries.push_back( it );
+            }
+            const size_t drop = std::min( entries.size(),
+                                          std::max<size_t>( 1, entries.size() / 4 ) );
+            std::nth_element( entries.begin(), entries.begin() + drop, entries.end(),
+            []( const far_block_cache::iterator & a, const far_block_cache::iterator & b ) {
+                return a->second.last_used < b->second.last_used;
+            } );
+            for( size_t i = 0; i < drop; ++i ) {
+                block_cache.erase( entries[i] );
+            }
+            g_profile.far_block_evict += drop;
+        };
         constexpr size_t instance_floats = INSTANCE_STRIDE / sizeof( float );
         // Bucket and grid growth of one tile variant, turned into block records.
         struct far_capture {
@@ -8697,7 +9288,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             }
         };
         const auto replay_far_block = [&]( const far_block & block, const point &smd,
-                                          const float level_z ) {
+                                          const float level_z, const bool gray_visible ) {
             const float ref_delta = static_cast<float>(
                                         ( block.reference_m - g_terrain_height.reference_m ) * TERRAIN_HEIGHT_VERTICAL_SCALE );
             for( size_t index = 0; index < block.tiles.size(); ++index ) {
@@ -8708,10 +9299,15 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 if( range2 <= VIEW_RADIUS * VIEW_RADIUS || range2 > FAR_SUBMAP_RADIUS * FAR_SUBMAP_RADIUS ) {
                     continue;
                 }
+                // A block stores both variants. The current view decides which
+                // one a tile shows: remembered tiles inside the memory radius,
+                // otherwise live structure where there is a line of sight.
                 const bool use_memory = block.has_memory && t.memory_tile &&
                                         range2 <= FAR_MEMORY_RADIUS * FAR_MEMORY_RADIUS;
+                const bool use_structure = gray_visible && !use_memory;
                 const uint32_t inst_begin = t.first_instance + ( use_memory ? 0 : t.memory_instances );
-                const uint32_t inst_end = inst_begin + ( use_memory ? t.memory_instances : t.structure_instances );
+                const uint32_t inst_end = inst_begin + ( use_memory ? t.memory_instances :
+                                          ( use_structure ? t.structure_instances : 0 ) );
                 for( uint32_t i = inst_begin; i < inst_end; ++i ) {
                     const far_block::instance &in = block.instances[i];
                     const far_block::bucket_ref &b = block.buckets[in.bucket];
@@ -8730,7 +9326,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     }
                 }
                 const uint32_t cell_begin = t.first_cell + ( use_memory ? 0 : t.memory_cells );
-                const uint32_t cell_end = cell_begin + ( use_memory ? t.memory_cells : t.structure_cells );
+                const uint32_t cell_end = cell_begin + ( use_memory ? t.memory_cells :
+                                          ( use_structure ? t.structure_cells : 0 ) );
                 for( uint32_t i = cell_begin; i < cell_end; ++i ) {
                     const far_block::cell &c = block.cells[i];
                     const int x = smd.x + c.lx - TERRAIN_HEIGHT_ORIGIN;
@@ -8913,10 +9510,11 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         return neighbor->terrain_at( local );
                     };
                     // Replay the submap's cached LOD while it is still valid, generate
-                    // it when the per-frame budget allows, otherwise walk the tiles.
+                    // it when the per-frame budget allows, otherwise leave it for the
+                    // next frame.
                     const far_block *block = nullptr;
                     const far_block_key key{ sm_pos, far_snapshot_stamp( snapshot ), generation,
-                                             gray_visible, has_memory_region };
+                                             has_memory_region };
                     if( const auto cached = block_cache.find( key ); cached != block_cache.end() ) {
                         far_block &entry = cached->second;
                         bool valid = true;
@@ -8939,11 +9537,14 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         }
                         if( valid ) {
                             block = &entry;
+                            entry.last_used = far_frame;
                         } else {
                             block_cache.erase( cached );
                         }
                     }
-                    if( !block && generated_blocks < FAR_BLOCK_GENERATE_PER_FRAME ) {
+                    if( !block && generated_blocks < FAR_BLOCK_GENERATE_PER_FRAME &&
+                        ( generated_blocks == 0 ||
+                          SDL_GetTicks() - block_budget_begin < FAR_BLOCK_TIME_BUDGET_MS ) ) {
                         far_block fresh;
                         fresh.tiles.resize( SEEX * SEEY );
                         fresh.reference_m = g_terrain_height.reference_m;
@@ -9001,7 +9602,10 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                                 }
                                 t.memory_instances = static_cast<uint8_t>( fresh.instances.size() - t.first_instance );
                                 t.memory_cells = static_cast<uint8_t>( fresh.cells.size() - t.first_cell );
-                                if( gray_visible && snapshot && !uniform_open_air ) {
+                                // The structure variant is stored whether or not the
+                                // submap is in sight right now, so a line of sight
+                                // gained later replays the same block.
+                                if( snapshot && !uniform_open_air ) {
                                     const ter_id t_id = snapshot->terrain_at( point_sm_ms( lx, ly ) );
                                     if( t_id ) {
                                         std::array<ter_id, 4> neighborhood;
@@ -9040,55 +9644,21 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         g_profile.height_instances = height_before;
                         g_profile.far_tiles = tiles_before;
                         if( block_cache.size() >= FAR_BLOCK_CACHE_MAX ) {
-                            block_cache.clear();
+                            evict_far_blocks();
                         }
+                        fresh.last_used = far_frame;
                         const auto inserted = block_cache.emplace( key, std::move( fresh ) );
                         block = &inserted.first->second;
                         ++generated_blocks;
+                        ++g_profile.far_block_gen;
                     }
                     if( block ) {
-                        replay_far_block( *block, smd, wz );
+                        replay_far_block( *block, smd, wz, gray_visible );
                         continue;
                     }
-                    const bool has_memory = memory_visible && memory_possible && has_memory_region;
-                    for( int ly = 0; ly < SEEY; ++ly ) {
-                        for( int lx = 0; lx < SEEX; ++lx ) {
-                            const point d = smd + point( lx, ly );
-                            const int range2 = d.x * d.x + d.y * d.y;
-                            if( range2 <= VIEW_RADIUS * VIEW_RADIUS ||
-                                range2 > FAR_SUBMAP_RADIUS * FAR_SUBMAP_RADIUS ) {
-                                continue;
-                            }
-                            if( frustum_state == 1 && !tile_in_frusta( frustum, caster_frustum, d, wz ) ) {
-                                continue;
-                            }
-                            ++g_profile.far_tiles;
-                            const tripoint_abs_ms abs_p = sm_abs + point_rel_ms( lx, ly );
-                            const graded_surface *grade = snapshot ? snapshot->grade_at( point_sm_ms( lx, ly ) ) :
-                                                          nullptr;
-                            if( !grade && zlev > 0 && ground_snapshot ) {
-                                grade = ground_snapshot->grade_at( point_sm_ms( lx, ly ) );
-                            }
-                            if( has_memory && range2 <= FAR_MEMORY_RADIUS * FAR_MEMORY_RADIUS ) {
-                                const memorized_tile &mem = you.get_memorized_tile( abs_p );
-                                if( !mem.get_ter_id().empty() || !mem.get_dec_id().empty() ) {
-                                    gather_memory_tile( here.get_bub( abs_p ), d, wz, zlev <= cz, grade );
-                                    continue;
-                                }
-                            }
-                            if( gray_visible && snapshot && !uniform_open_air ) {
-                                const ter_id t = snapshot->terrain_at( point_sm_ms( lx, ly ) );
-                                if( t ) {
-                                    std::array<ter_id, 4> neighborhood;
-                                    for( int direction = 0; direction < 4; ++direction ) {
-                                        neighborhood[direction] = neighbor_terrain( direction, lx, ly );
-                                    }
-                                    gather_structure_tile( t.obj(), here.get_bub( abs_p ), d, wz, grade,
-                                                           neighborhood );
-                                }
-                            }
-                        }
-                    }
+                    // The generation budget is spent. Leave this submap undrawn for
+                    // this frame instead of walking its tiles one by one.
+                    ++g_profile.far_block_skip;
                 }
             }
         }
@@ -9098,13 +9668,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             far_queue_center = center_sm;
             far_queue_center_valid = true;
             for( auto it = far_pending.begin(); it != far_pending.end(); ) {
-                const tripoint_abs_ms abs = project_to<coords::ms>( *it );
-                const point d( abs.x() - center_abs.x(), abs.y() - center_abs.y() );
-                const int range2 = d.x * d.x + d.y * d.y;
                 if( far_cache.count( *it ) != 0 || far_missing.count( *it ) != 0 ||
-                    it->z() < far_z_min || it->z() > far_z_max ||
-                    range2 <= VIEW_RADIUS * VIEW_RADIUS ||
-                    range2 > FAR_SUBMAP_RADIUS * FAR_SUBMAP_RADIUS ) {
+                    it->z() < far_z_min || it->z() > far_z_max || !in_far_band( *it ) ) {
                     far_pending_set.erase( *it );
                     it = far_pending.erase( it );
                 } else {
@@ -9134,63 +9699,115 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 return a.y() < b.y();
             } );
         }
-        size_t source_work = 0;
+        // Reading a saved quad and generating a real OMT block the main thread for
+        // far longer than a frame, so they only run while the view centre stands
+        // still. Turning the camera, moving the pointer and acting in place all
+        // leave the centre where it is and do not stop them.
+        struct far_source_activity {
+            point_abs_ms center;
+            Uint64 last_move_tick = 0;
+            Uint64 last_heavy_tick = 0;
+            double last_heavy_ms = 0.0;
+        };
+        static far_source_activity activity;
+        const Uint64 source_now = SDL_GetTicks();
+        if( activity.center != center_abs.xy() ) {
+            activity.center = center_abs.xy();
+            activity.last_move_tick = source_now;
+        }
+        const Uint64 idle_ms = source_now - activity.last_move_tick;
+        const bool passive = idle_ms >= FAR_SOURCE_PASSIVE_MS;
+        const Uint64 heavy_gap = std::max<Uint64>( FAR_SOURCE_HEAVY_GAP_MS,
+                                   static_cast<Uint64>( activity.last_heavy_ms * FAR_SOURCE_HEAVY_DUTY ) );
+        const bool heavy_allowed = passive &&
+                                   ( idle_ms >= FAR_SOURCE_FULL_DUTY_MS ||
+                                     source_now - activity.last_heavy_tick >= heavy_gap );
+        g_profile.far_idle_ms = static_cast<double>( idle_ms );
+
         const Uint64 source_begin = profile_ticks( true );
-        for( auto next = far_pending.begin();
-             next != far_pending.end() && source_work < FAR_SOURCE_WORK_PER_FRAME &&
-             profile_ms( source_begin, profile_ticks( true ) ) < FAR_SOURCE_TIME_BUDGET_MS; ) {
-            const tripoint_abs_sm sm_pos = *next;
-            next = far_pending.erase( next );
-            far_pending_set.erase( sm_pos );
-            if( far_cache.count( sm_pos ) != 0 || far_missing.count( sm_pos ) != 0 ) {
-                continue;
-            }
-            const tripoint_abs_ms sm_abs = project_to<coords::ms>( sm_pos );
-            const point smd( sm_abs.x() - center_abs.x(), sm_abs.y() - center_abs.y() );
-            const int range2 = smd.x * smd.x + smd.y * smd.y;
-            const float wz = ( sm_pos.z() - cz ) * LEVEL_HEIGHT;
-            if( sm_pos.z() < far_z_min || sm_pos.z() > far_z_max ||
-                range2 <= VIEW_RADIUS * VIEW_RADIUS ||
-                range2 > FAR_SUBMAP_RADIUS * FAR_SUBMAP_RADIUS ||
-                !bounds_in_frusta( frustum, caster_frustum, static_cast<float>( smd.x ),
-                                   static_cast<float>( smd.y ),
-                                   static_cast<float>( smd.x + SEEX ),
-                                   static_cast<float>( smd.y + SEEY ), wz ) ||
-                !gray_los_visible( sm_abs + point_rel_ms( SEEX / 2, SEEY / 2 ) ) ) {
-                continue;
-            }
-
-            const submap *resident = MAPBUFFER.get_submap_if_loaded( sm_pos );
-            if( resident ) {
-                capture_snapshot( sm_pos, *resident );
-                ++source_work;
-                continue;
-            }
-
-            const tripoint_abs_omt om_addr = project_to<coords::omt>( sm_pos );
-            const tripoint_abs_sm quad_base = project_to<coords::sm>( om_addr );
-            std::array<bool, 4> was_loaded{};
-            for( int i = 0; i < 4; ++i ) {
-                const tripoint_abs_sm pos = quad_base + point_rel_sm( i % 2, i / 2 );
-                was_loaded[i] = MAPBUFFER.get_submap_if_loaded( pos ) != nullptr;
-            }
-            const submap *sm = MAPBUFFER.lookup_saved_submap( sm_pos );
-            bool generated = false;
-            if( !sm && sm_pos.z() == 0 ) {
-                const oter_id &om_ter = overmap_buffer.ter_existing( om_addr );
-                if( om_ter->has_uniform_terrain() ) {
-                    MAPBUFFER.generate_uniform_omt( sm_pos, om_ter );
-                    sm = MAPBUFFER.get_submap_if_loaded( sm_pos );
+        // At most one heavy item per frame, across both queues.
+        bool frame_heavy_done = false;
+        // Works through one queue. `require_visible` drops entries the view no
+        // longer needs; `allow_heavy` permits quad reads, and both those and real
+        // generation are additionally limited by the duty gap.
+        const auto drain_far_sources = [&]( std::list<tripoint_abs_sm> &pending,
+                                            std::unordered_set<tripoint_abs_sm> &pending_set,
+                                            const bool require_visible, const bool allow_heavy,
+                                            const size_t scan_limit ) {
+            size_t scanned = 0;
+            const Uint64 drain_begin = profile_ticks( true );
+            for( auto next = pending.begin();
+                 next != pending.end() && scanned < scan_limit && !frame_heavy_done &&
+                 profile_ms( drain_begin, profile_ticks( true ) ) < FAR_SOURCE_TIME_BUDGET_MS; ) {
+                const tripoint_abs_sm sm_pos = *next;
+                next = pending.erase( next );
+                pending_set.erase( sm_pos );
+                ++scanned;
+                if( far_cache.count( sm_pos ) != 0 || far_missing.count( sm_pos ) != 0 ) {
+                    continue;
                 }
-                if( !sm && !here.inbounds( om_addr ) ) {
-                    if( g_camera_still_frames < FAR_SOURCE_STILL_FRAMES ) {
-                        // Generating a real OMT takes far longer than the frame
-                        // budget. Put the request back in its queue position and
-                        // take it once the camera has settled.
-                        far_pending.insert( next, sm_pos );
-                        far_pending_set.insert( sm_pos );
-                        continue;
+                const tripoint_abs_ms sm_abs = project_to<coords::ms>( sm_pos );
+                const point smd( sm_abs.x() - center_abs.x(), sm_abs.y() - center_abs.y() );
+                const float wz = ( sm_pos.z() - cz ) * LEVEL_HEIGHT;
+                if( sm_pos.z() < far_z_min || sm_pos.z() > far_z_max || !in_far_band( sm_pos ) ||
+                    ( require_visible &&
+                      ( !bounds_in_frusta( frustum, caster_frustum, static_cast<float>( smd.x ),
+                                           static_cast<float>( smd.y ),
+                                           static_cast<float>( smd.x + SEEX ),
+                                           static_cast<float>( smd.y + SEEY ), wz ) ||
+                        !gray_los_visible( sm_abs + point_rel_ms( SEEX / 2, SEEY / 2 ) ) ) ) ) {
+                    continue;
+                }
+
+                const submap *resident = MAPBUFFER.get_submap_if_loaded( sm_pos );
+                if( resident ) {
+                    capture_snapshot( sm_pos, *resident );
+                    continue;
+                }
+                const tripoint_abs_omt om_addr = project_to<coords::omt>( sm_pos );
+                if( !allow_heavy && far_sidecar_absent.count( om_addr.xy() ) != 0 ) {
+                    // Known to have no sidecar: leave it until the view stands still.
+                    pending.insert( next, sm_pos );
+                    pending_set.insert( sm_pos );
+                    continue;
+                }
+                if( load_far_sidecar( om_addr ) ) {
+                    if( far_cache.count( sm_pos ) == 0 ) {
+                        far_missing.insert( sm_pos );
                     }
+                    continue;
+                }
+                if( !allow_heavy ) {
+                    // The view centre is moving. Put the request back in its queue
+                    // position; a standing view takes it without paying here.
+                    far_sidecar_absent.insert( om_addr.xy() );
+                    pending.insert( next, sm_pos );
+                    pending_set.insert( sm_pos );
+                    continue;
+                }
+
+                if( !heavy_allowed ) {
+                    // Leave it for a standing view that is not already busy.
+                    pending.insert( next, sm_pos );
+                    pending_set.insert( sm_pos );
+                    continue;
+                }
+                const Uint64 heavy_begin = profile_ticks( true );
+                bool generated = false;
+                bool took_heavy = false;
+                if( read_far_submap( sm_pos ) ) {
+                    // Take the rest of the column now, so its sidecar is complete.
+                    read_far_column( om_addr );
+                    took_heavy = true;
+                } else if( sm_pos.z() != 0 ) {
+                    far_missing.insert( sm_pos );
+                } else if( overmap_buffer.ter_existing( om_addr )->has_uniform_terrain() ) {
+                    read_far_column( om_addr );
+                    took_heavy = true;
+                } else if( here.inbounds( om_addr ) ) {
+                    // Within the loaded map's reach but not loaded: nothing to take.
+                    far_missing.insert( sm_pos );
+                } else {
                     // Generate the real OMT, snapshot every level, then persist and
                     // release the full entity-bearing submaps as one column.
                     smallmap tmp_map;
@@ -9199,48 +9816,148 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         tmp_map.main_cleanup_override( false );
                         tmp_map.generate( om_addr, calendar::turn, true );
                     }
-                    generated = true;
-                    sm = MAPBUFFER.get_submap_if_loaded( sm_pos );
-                }
-            }
-            const bool source_found = sm != nullptr;
-            if( generated ) {
-                for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-                    for( int dx = 0; dx <= 1; ++dx ) {
-                        for( int dy = 0; dy <= 1; ++dy ) {
-                            const tripoint_abs_sm pos = quad_base + tripoint_rel_sm( dx, dy, z );
-                            if( const submap *loaded = MAPBUFFER.get_submap_if_loaded( pos ) ) {
-                                capture_snapshot( pos, *loaded );
+                    const tripoint_abs_sm quad_base = project_to<coords::sm>( om_addr );
+                    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                        for( int dx = 0; dx <= 1; ++dx ) {
+                            for( int dy = 0; dy <= 1; ++dy ) {
+                                const tripoint_abs_sm pos = quad_base + tripoint_rel_sm( dx, dy, z );
+                                if( const submap *loaded = MAPBUFFER.get_submap_if_loaded( pos ) ) {
+                                    capture_snapshot( pos, *loaded );
+                                }
                             }
                         }
                     }
+                    MAPBUFFER.save_and_evict_omt_column( om_addr, here );
+                    sync_far_sidecar( om_addr );
+                    generated = true;
+                    took_heavy = true;
                 }
-                MAPBUFFER.save_and_evict_omt_column( om_addr, here );
-                // One non-uniform OMT is already a substantial unit of mapgen work.
-                source_work = FAR_SOURCE_WORK_PER_FRAME;
-            } else {
-                for( int i = 0; i < 4; ++i ) {
-                    const tripoint_abs_sm pos = quad_base + point_rel_sm( i % 2, i / 2 );
-                    if( const submap *loaded = MAPBUFFER.get_submap_if_loaded( pos ) ) {
-                        capture_snapshot( pos, *loaded );
-                    }
-                    if( !was_loaded[i] ) {
-                        MAPBUFFER.evict_unmodified_submap( pos, here );
+                if( took_heavy ) {
+                    const double heavy_ms = profile_ms( heavy_begin, profile_ticks( true ) );
+                    activity.last_heavy_tick = SDL_GetTicks();
+                    activity.last_heavy_ms = heavy_ms;
+                    // One heavy item per frame: the duty gap is measured from here.
+                    frame_heavy_done = true;
+                }
+                if( generated ) {
+                    const double omt_ms = profile_ms( heavy_begin, profile_ticks( true ) );
+                    ++g_profile.far_omt;
+                    g_profile.far_omt_ms += omt_ms;
+                    g_profile.far_omt_max_ms = std::max( g_profile.far_omt_max_ms, omt_ms );
+                }
+            }
+        };
+        drain_far_sources( far_pending, far_pending_set, /*require_visible=*/true,
+                           /*allow_heavy=*/passive,
+                           passive ? SIZE_MAX : FAR_SOURCE_SCAN_PER_FRAME );
+        if( passive ) {
+            // The far disc, nearest column first. Columns the live map holds are
+            // kept in step with it; the others are restored from their sidecar or,
+            // failing that, queued for the heavy path above.
+            static const std::vector<point_rel_sm> far_disc_order = []() {
+                constexpr int radius = ( FAR_SUBMAP_RADIUS + SEEX - 1 ) / SEEX;
+                std::vector<point_rel_sm> order;
+                for( int y = -radius; y <= radius; ++y ) {
+                    for( int x = -radius; x <= radius; ++x ) {
+                        // A submap whose centre is within the far radius can have
+                        // its nearest corner inside it, whatever the view centre's
+                        // offset inside its own submap.
+                        if( x * x + y * y <= radius * radius ) {
+                            order.emplace_back( x, y );
+                        }
                     }
                 }
-                ++source_work;
+                std::sort( order.begin(), order.end(),
+                []( const point_rel_sm & a, const point_rel_sm & b ) {
+                    return a.x() * a.x() + a.y() * a.y() < b.x() * b.x() + b.y() * b.y();
+                } );
+                return order;
+            }();
+            static uint64_t far_verified_revision = ~0ull;
+            static time_point far_verified_turn;
+            const bool verify_bubble = buffer_revision != far_verified_revision ||
+                                       calendar::turn != far_verified_turn;
+            far_pregen.clear();
+            far_pregen_set.clear();
+            int acted = 0;
+            for( const point_rel_sm &offset : far_disc_order ) {
+                if( acted >= FAR_SCAN_COLUMNS_PER_FRAME ) {
+                    break;
+                }
+                const tripoint_abs_omt om_addr = project_to<coords::omt>( center_sm + offset );
+                if( here.inbounds( om_addr ) ) {
+                    if( !verify_bubble ) {
+                        continue;
+                    }
+                    // Capturing from the live map marks the column dirty; its
+                    // sidecar is brought up to date with the other dirty columns.
+                    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+                        for( int slot = 0; slot < 4; ++slot ) {
+                            const tripoint_abs_sm pos = far_sidecar_submap( om_addr, z, slot );
+                            if( !here.has_loaded_submap( pos ) ) {
+                                continue;
+                            }
+                            if( const submap *live = MAPBUFFER.get_submap_if_loaded( pos ) ) {
+                                capture_snapshot( pos, *live );
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if( far_sidecar_hashes.count( om_addr.xy() ) != 0 ) {
+                    continue;
+                }
+                if( load_far_sidecar( om_addr ) ) {
+                    ++acted;
+                    continue;
+                }
+                if( far_column_complete( om_addr ) ) {
+                    sync_far_sidecar( om_addr );
+                    ++acted;
+                    continue;
+                }
+                // Queue the ground submap farthest from the view, the one the
+                // source loop's range test keeps.
+                tripoint_abs_sm ground = far_sidecar_submap( om_addr, 0, 0 );
+                int ground_range2 = -1;
+                for( int slot = 0; slot < 4; ++slot ) {
+                    const tripoint_abs_sm candidate = far_sidecar_submap( om_addr, 0, slot );
+                    const tripoint_abs_ms candidate_abs = project_to<coords::ms>( candidate );
+                    const point d( candidate_abs.x() - center_abs.x(),
+                                   candidate_abs.y() - center_abs.y() );
+                    const int candidate_range2 = d.x * d.x + d.y * d.y;
+                    if( candidate_range2 > ground_range2 ) {
+                        ground_range2 = candidate_range2;
+                        ground = candidate;
+                    }
+                }
+                if( !in_far_band( ground ) ) {
+                    // Still inside the near circle, or beyond the far radius: the
+                    // live map or the far pass itself takes it when it matters.
+                    continue;
+                }
+                if( far_pregen_set.insert( ground ).second ) {
+                    far_pregen.push_back( ground );
+                }
+                ++acted;
             }
-            if( !source_found ) {
-                far_missing.insert( sm_pos );
-            }
+            far_verified_revision = buffer_revision;
+            far_verified_turn = calendar::turn;
+            drain_far_sources( far_pregen, far_pregen_set, /*require_visible=*/false,
+                               /*allow_heavy=*/true, SIZE_MAX );
+        }
+        // Columns the live map changed this frame follow it on disk.
+        for( const tripoint_abs_omt &om_addr : far_dirty_columns ) {
+            sync_far_sidecar( om_addr );
         }
         far_missing_revision = MAPBUFFER.content_revision();
         g_profile.far_source_ms = profile_ms( source_begin, profile_ticks( true ) );
-        g_profile.far_pending = far_pending.size();
+        g_profile.far_pending = far_pending.size() + far_pregen.size();
         g_profile.far_cache_size = far_cache.size();
         g_profile.far_instances = count - far_count_start;
         if( far_profile ) {
             g_profile.far_ms = profile_ms( far_begin, profile_ticks( true ) );
+            g_profile.far_max_ms = g_profile.far_ms;
         }
     }
 
@@ -9607,6 +10324,49 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         }
     }
 
+    {
+        const tripoint_abs_ms pointer_center = here.get_abs( center );
+        const level_cache &pointer_level = here.get_cache_ref( center.z() );
+        pointer_redraw_state &state = g_pointer_redraw;
+        const bool same_scene = state.valid && state.center == pointer_center.xy() &&
+                                state.center_z == center.z() && state.width == w && state.height == h &&
+                                state.yaw == g_yaw && state.pitch == g_pitch &&
+                                state.dist == g_cam_dist && state.turn == calendar::turn &&
+                                state.map_revision == here.draw_cache_revision() &&
+                                state.visibility == pointer_level.visibility_generation &&
+                                state.height_serial == g_terrain_height.serial &&
+                                state.memory_epoch == g_far_memory_epoch &&
+                                state.captured == g_mouse_captured &&
+                                state.same_level_only == g_same_level_only;
+        const Uint64 pointer_now = SDL_GetTicks();
+        if( same_scene && state.mouse != g_last_mouse && g_ctx.latest_ready >= 0 &&
+            pointer_now - state.tick < POINTER_REDRAW_INTERVAL_MS ) {
+            // Only the pointer moved, and the last real frame is recent: show
+            // that frame again. It is not profiled, so the averages keep
+            // describing real frames.
+            g_game_cursors.clear();
+            poll_frame_slots();
+            composite_latest_frame( renderer, dest );
+            return;
+        }
+        state.valid = true;
+        state.center = pointer_center.xy();
+        state.center_z = center.z();
+        state.width = w;
+        state.height = h;
+        state.yaw = g_yaw;
+        state.pitch = g_pitch;
+        state.dist = g_cam_dist;
+        state.turn = calendar::turn;
+        state.map_revision = here.draw_cache_revision();
+        state.visibility = pointer_level.visibility_generation;
+        state.height_serial = g_terrain_height.serial;
+        state.memory_epoch = g_far_memory_epoch;
+        state.captured = g_mouse_captured;
+        state.same_level_only = g_same_level_only;
+        state.mouse = g_last_mouse;
+    }
+
     if( profile ) {
         g_profile.memory_ms = profile_ms( memory_begin, profile_ticks( true ) );
     }
@@ -9726,6 +10486,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             const Uint64 frame_end = profile_ticks( true );
             g_profile.composite_ms = profile_ms( composite_begin, frame_end );
             g_profile.total_ms = profile_ms( total_begin, frame_end );
+            g_profile.total_max_ms = g_profile.total_ms;
         }
         publish_profile( g_profile );
         return;
@@ -9733,18 +10494,13 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     frame_slot &slot = g_ctx.slots[slot_index];
     slot.texture_owners.clear();
     g_recording_slot = &slot;
+    g_pointer_redraw.tick = SDL_GetTicks();
 
     // Main-thread frame workspace: clear logical contents but retain capacity.
     static std::vector<instance_bucket> buckets;
     static std::vector<decal_instance> decals;
     static std::vector<decal_instance> panels;
     size_t bucket_count = 0;
-    const bool camera_turned = g_yaw != g_last_yaw || g_pitch != g_last_pitch ||
-                               g_cam_dist != g_last_cam_dist;
-    g_camera_still_frames = camera_turned ? 0 : g_camera_still_frames + 1;
-    g_last_yaw = g_yaw;
-    g_last_pitch = g_pitch;
-    g_last_cam_dist = g_cam_dist;
     const Uint64 gather_begin = profile_ticks( profile );
     const int count = gather_instances( tiles, center, buckets, bucket_count, decals, panels,
                                         frustum, caster_frustum );
@@ -10347,6 +11103,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         composite_latest_frame( renderer, dest );
         if( profile ) {
             g_profile.total_ms = profile_ms( total_begin, profile_ticks( true ) );
+            g_profile.total_max_ms = g_profile.total_ms;
         }
         publish_profile( g_profile );
         return;
@@ -11120,6 +11877,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         composite_latest_frame( renderer, dest );
         if( profile ) {
             g_profile.total_ms = profile_ms( total_begin, profile_ticks( true ) );
+            g_profile.total_max_ms = g_profile.total_ms;
         }
         publish_profile( g_profile );
         return;
