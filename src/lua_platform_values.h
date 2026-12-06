@@ -44,6 +44,7 @@ std::optional<color_grading_mask> color_grading_mask_from_lua(
     const sol::object &value, const std::string &description );
 sol::object color_grading_mask_to_lua(
     sol::state_view lua, const std::optional<color_grading_mask> &mask );
+std::string color_grading_mask_fingerprint( const color_grading_mask &mask );
 
 struct script_value_map_limits {
     std::size_t entries = 32;

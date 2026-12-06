@@ -671,6 +671,7 @@ local ModDefinition = {}
 ---@field description? string|LocalizedText Player-facing description; plural text is rejected.
 ---@field symbol? string Map symbol; defaults to `?`.
 ---@field color? string Native color id.
+---@field color_grading_mask? CcbColorGradingMask Omit to inherit from `copy_from`; `{}` sets an identity mask.
 ---@field category? string Native item-category id.
 ---@field looks_like? string Existing item id used for presentation.
 ---@field default_container? string Default package item id; `null` explicitly disables inherited packaging.

@@ -17,7 +17,10 @@ extern "C" {
 #include <point.h>
 #include <cmath>
 #include <cstdint>
+#include <ios>
+#include <locale>
 #include <map>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -147,6 +150,17 @@ sol::object color_grading_mask_to_lua(
     result["intensity"] = mask->intensity;
     result["opacity"] = mask->opacity;
     return sol::make_object( lua, result );
+}
+
+std::string color_grading_mask_fingerprint( const color_grading_mask &mask )
+{
+    std::ostringstream value;
+    value.imbue( std::locale::classic() );
+    if( mask.color ) {
+        value << mask.color->to_hex();
+    }
+    value << ':' << std::hexfloat << mask.intensity << ':' << mask.opacity;
+    return value.str();
 }
 
 namespace
