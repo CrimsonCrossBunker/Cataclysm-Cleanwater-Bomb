@@ -1665,6 +1665,7 @@ function BodyGraphDefinition:part(symbol, options) end
 ---@field description? string|LocalizedText Player-facing description.
 ---@field symbol? string Exactly one display-cell glyph.
 ---@field color? string Native color name.
+---@field color_grading_mask? CcbColorGradingMask Default sprite mask for instances of this monster type.
 ---@field looks_like? string Tileset fallback id.
 ---@field body_type? string Native visual body-type tag.
 ---@field default_faction string Existing or same-transaction MonsterFaction id.
