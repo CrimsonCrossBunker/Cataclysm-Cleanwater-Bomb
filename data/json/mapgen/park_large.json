@@ -90,17 +90,65 @@
           "group": "GROUP_PARK_SCENIC",
           "x": [
             0,
+            23
+          ],
+          "y": [
+            0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            24,
             47
           ],
           "y": [
             0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            0,
+            23
+          ],
+          "y": [
+            24,
             47
           ],
           "repeat": [
-            3,
-            14
+            1,
+            5
           ],
-          "chance": 60
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            24,
+            47
+          ],
+          "y": [
+            24,
+            47
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
         }
       ]
     }
@@ -198,6 +246,38 @@
           "group": "GROUP_PARK_SCENIC",
           "x": [
             0,
+            23
+          ],
+          "y": [
+            0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 50
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            24,
+            47
+          ],
+          "y": [
+            0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 50
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            48,
             71
           ],
           "y": [
@@ -205,10 +285,10 @@
             23
           ],
           "repeat": [
-            2,
-            10
+            1,
+            5
           ],
-          "chance": 55
+          "chance": 50
         }
       ]
     }
@@ -535,17 +615,97 @@
           "group": "GROUP_PARK_SCENIC",
           "x": [
             0,
+            23
+          ],
+          "y": [
+            0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            24,
+            47
+          ],
+          "y": [
+            0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            48,
             71
           ],
           "y": [
             0,
+            23
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            0,
+            23
+          ],
+          "y": [
+            24,
             47
           ],
           "repeat": [
-            4,
-            16
+            1,
+            5
           ],
-          "chance": 65
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            24,
+            47
+          ],
+          "y": [
+            24,
+            47
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
+        },
+        {
+          "group": "GROUP_PARK_SCENIC",
+          "x": [
+            48,
+            71
+          ],
+          "y": [
+            24,
+            47
+          ],
+          "repeat": [
+            1,
+            5
+          ],
+          "chance": 55
         }
       ]
     }
