@@ -2597,90 +2597,92 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
     here.grow_plant( src_loc );
 
     zone_manager &mgr = zone_manager::get_manager();
-    std::vector<zone_data> zones;
+    const std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
+                                         _fac_id( you ), &query );
+    if( zones.empty() ) {
+        return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
+    }
 
-    zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ), _fac_id( you ), &query );
+    if( iexamine::is_plant_overgrown( here, src_loc ) ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_CLEARING );
+    }
+
+    if( iexamine::is_plant_harvestable( here, src_loc ) ) {
+        map_stack items = here.i_at( src_loc );
+        const map_stack::iterator seed_iter =
+        std::find_if( items.begin(), items.end(), []( const item & it ) {
+            return it.is_seed();
+        } );
+        if( seed_iter == items.end() ) {
+            debugmsg( "Missing seed item at %s", src_loc.to_string() );
+            return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
+        } else if( seed_iter->has_flag( json_flag_CUT_HARVEST ) ) {
+            // The plant in this location needs a grass cutting tool.
+            if( you.has_unreserved_quality( quality_id( qual_GRASS_CUT ), 1 ) ) {
+                return activity_reason_info::ok( do_activity_reason::NEEDS_CUT_HARVESTING );
+            } else {
+                return activity_reason_info::fail( do_activity_reason::NEEDS_CUT_HARVESTING );
+            }
+        } else {
+            // We can harvest this plant without any tools.
+            return activity_reason_info::ok( do_activity_reason::NEEDS_HARVESTING );
+        }
+    }
+    // there's a plant that isn't overgrown or harvestable, water it if needed and possible
+    if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
+        iexamine::plant_needs_water( you, src_loc ) ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_WATERING );
+    }
+    // there's a plant that isn't overgrown or harvestable, apply fertilizer if possible
+    if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
+        multi_farm_activity_actor::can_fertilize( you, src_loc ).success() &&
+        !get_first_fertilizer_itype( you, here.get_abs( src_loc ) ).is_null() ) {
+        return activity_reason_info::ok( do_activity_reason::NEEDS_FERTILIZING );
+    }
+    if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) && !here.has_furn( src_loc ) ) {
+        if( you.has_unreserved_quality( qual_DIG, 1 ) ) {
+            // we have a shovel/hoe already, great
+            return activity_reason_info::ok( do_activity_reason::NEEDS_TILLING );
+        } else {
+            // we need a shovel/hoe
+            return activity_reason_info::fail( do_activity_reason::NEEDS_TILLING );
+        }
+    }
+
+    bool missing_seed = false;
+    std::string cold_error;
     for( const zone_data &zone : zones ) {
         const plot_options &options = dynamic_cast<const plot_options &>( zone.get_options() );
         const itype_id seed = options.get_seed();
-        ret_val<void>can_plant = !seed.is_empty() ?
-                                 warm_enough_to_plant( src_loc, seed ) : ret_val<void>::make_success();
-
-        if( iexamine::is_plant_overgrown( here, src_loc ) ) {
-            return activity_reason_info::ok( do_activity_reason::NEEDS_CLEARING );
+        if( seed.is_empty() || !seed.is_valid() || !seed->seed ||
+            !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
+            continue;
         }
-
-        if( iexamine::is_plant_harvestable( here, src_loc ) ) {
-            map_stack items = here.i_at( src_loc );
-            const map_stack::iterator seed_iter =
-            std::find_if( items.begin(), items.end(), []( const item & it ) {
-                return it.is_seed();
-            } );
-            if( seed_iter == items.end() ) {
-                debugmsg( "Missing seed item at %s", src_loc.to_string() );
-                return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
-            } else if( seed_iter->has_flag( json_flag_CUT_HARVEST ) ) {
-                // The plant in this location needs a grass cutting tool.
-                if( you.has_unreserved_quality( quality_id( qual_GRASS_CUT ), 1 ) ) {
-                    return activity_reason_info::ok( do_activity_reason::NEEDS_CUT_HARVESTING );
-                } else {
-                    return activity_reason_info::fail( do_activity_reason::NEEDS_CUT_HARVESTING );
-                }
-            } else {
-                // We can harvest this plant without any tools.
-                return activity_reason_info::ok( do_activity_reason::NEEDS_HARVESTING );
+        const ret_val<void> can_plant = warm_enough_to_plant( src_loc, seed );
+        if( !can_plant.success() ) {
+            if( cold_error.empty() ) {
+                cold_error = can_plant.str();
             }
+            continue;
         }
-        // there's a plant that isn't overgrown or harvestable, water it if needed and possible
-        else if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
-                 iexamine::plant_needs_water( you, src_loc ) ) {
-            return activity_reason_info::ok( do_activity_reason::NEEDS_WATERING );
+        if( here.has_items( src_loc ) ) {
+            return activity_reason_info::fail( do_activity_reason::BLOCKING_TILE );
         }
-        // there's a plant that isn't overgrown or harvestable, apply fertilizer if possible
-        else if( here.has_flag_furn( ter_furn_flag::TFLAG_PLANT, src_loc ) &&
-                 multi_farm_activity_actor::can_fertilize( you, src_loc ).success() &&
-                 !get_first_fertilizer_itype( you, here.get_abs( src_loc ) ).is_null() ) {
-            return activity_reason_info::ok( do_activity_reason::NEEDS_FERTILIZING );
-        } else if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, src_loc ) && !here.has_furn( src_loc ) ) {
-            if( you.has_unreserved_quality( qual_DIG, 1 ) ) {
-                // we have a shovel/hoe already, great
-                return activity_reason_info::ok( do_activity_reason::NEEDS_TILLING );
-            } else {
-                // we need a shovel/hoe
-                return activity_reason_info::fail( do_activity_reason::NEEDS_TILLING );
-            }
-            // do we have the required seed on our person?
-            // If its a farm zone with no specified seed, and we've checked for tilling and harvesting.
-            // then it means no further work can be done here
-        } else if( !seed.is_empty() &&
-                   can_plant.success() &&
-                   here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
-            if( here.has_items( src_loc ) ) {
-                return activity_reason_info::fail( do_activity_reason::BLOCKING_TILE );
-            } else {
-                if( you.cache_has_item_with( "is_seed", &item::is_seed, [&seed]( const item & it ) {
-                return it.typeId() == itype_id( seed ) &&
-                           craft_reservation::usable_by_automation( it );
-                } ) ) {
-                    return activity_reason_info::ok( do_activity_reason::NEEDS_PLANTING );
-                }
-                // didn't find the seed, but maybe there are overlapping farm zones
-                // and another of the zones is for a seed that we have
-                // so loop again, and return false once all zones are done.
-            }
-
-        } else {
-            // Extra, specific messaging returned from warm_enough_to_plant()
-            if( !can_plant.success() ) {
-                you.add_msg_if_player( can_plant.c_str() );
-            }
-            // can't plant, till or harvest
-            return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
+        if( you.cache_has_item_with( "is_seed", &item::is_seed, [&seed]( const item & it ) {
+        return it.typeId() == seed &&
+                   craft_reservation::usable_by_automation( it );
+        } ) ) {
+            return activity_reason_info::ok( do_activity_reason::NEEDS_PLANTING );
         }
-
+        missing_seed = true;
     }
-    // looped through all zones, and only got here if its plantable, but have no seeds.
-    return activity_reason_info::fail( do_activity_reason::NEEDS_PLANTING );
+    if( missing_seed ) {
+        return activity_reason_info::fail( do_activity_reason::NEEDS_PLANTING );
+    }
+    if( !cold_error.empty() ) {
+        you.add_msg_if_player( cold_error );
+    }
+    return activity_reason_info::fail( do_activity_reason::ALREADY_DONE );
 }
 
 activity_reason_info fetch_required_activity_actor::multi_activity_can_do( Character &,
@@ -3034,8 +3036,8 @@ std::optional<requirement_id> multi_mine_activity_actor::multi_activity_requirem
     return requirement_id::NULL_ID();
 }
 
-std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirements( Character &,
-        activity_reason_info &act_info, const tripoint_bub_ms &, const zone_data *zone )
+std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirements( Character &you,
+        activity_reason_info &act_info, const tripoint_bub_ms &src_loc, const zone_data *zone )
 {
 
     const do_activity_reason &reason = act_info.reason;
@@ -3046,12 +3048,37 @@ std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirem
                reason == do_activity_reason::NEEDS_FERTILIZING ) {
         // no requirements, water is consumed directly by the action or fertilizer is used directly
     } else if( reason == do_activity_reason::NEEDS_PLANTING ) {
-        // we can't hardcode individual seed types in JSON, so make a custom requirement
-        requirement_data::alter_item_comp_vector requirement_comp_vector = { {
-                item_comp( itype_id( dynamic_cast<const plot_options &>
-                                     ( zone->get_options() ).get_seed() ), 1 )
+        const zone_query_context query = query_for( you );
+        map &here = get_map();
+        const zone_manager &mgr = zone_manager::get_manager();
+        const std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
+                                             _fac_id( you ), &query );
+        std::vector<item_comp> seed_comps;
+        const auto add_zone_seed = [&]( const zone_data & farm_zone ) {
+            const itype_id seed =
+                dynamic_cast<const plot_options &>( farm_zone.get_options() ).get_seed();
+            if( seed.is_empty() || !seed.is_valid() || !seed->seed ||
+                !warm_enough_to_plant( src_loc, seed ).success() ||
+                !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
+                return;
+            }
+            if( std::none_of( seed_comps.begin(), seed_comps.end(), [&seed]( const item_comp & comp ) {
+                return comp.type == seed;
+            } ) ) {
+                seed_comps.emplace_back( seed, 1 );
             }
         };
+        for( const zone_data &farm_zone : zones ) {
+            add_zone_seed( farm_zone );
+        }
+        if( seed_comps.empty() && zone != nullptr ) {
+            add_zone_seed( *zone );
+        }
+        if( seed_comps.empty() ) {
+            return requirement_id::NULL_ID();
+        }
+        // we can't hardcode individual seed types in JSON, so make a custom requirement
+        requirement_data::alter_item_comp_vector requirement_comp_vector = { std::move( seed_comps ) };
         requirement_data::alter_quali_req_vector quality_comp_vector; //no qualities required
         requirement_data::alter_tool_comp_vector tool_comp_vector; //no tools required
         return multi_activity_actor::synthesize_requirements( requirement_comp_vector, quality_comp_vector,
@@ -3997,6 +4024,11 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
         for( const zone_data &zone : zones ) {
             const itype_id seed =
                 dynamic_cast<const plot_options &>( zone.get_options() ).get_seed();
+            if( seed.is_empty() || !seed.is_valid() || !seed->seed ||
+                !warm_enough_to_plant( src_loc, seed ).success() ||
+                !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
+                continue;
+            }
             std::vector<item_location> seed_inv = you.cache_get_items_with( "is_seed", itype_id( seed ), {},
                                                   &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
@@ -4006,9 +4038,6 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
             if( seed_inv.empty() ) {
                 // we don't have the required seed, even though we should at this point.
                 // move onto the next tile, and if need be that will prompt a fetch seeds activity.
-                continue;
-            }
-            if( !here.has_flag_ter_or_furn( seed->seed->required_terrain_flag, src_loc ) ) {
                 continue;
             }
             iexamine::plant_seed( you, src_loc, itype_id( seed ) );

@@ -636,6 +636,17 @@
     "plant_name": "garlic",
     "fruit": "garlic",
     "byproducts": [ "withered" ],
+    "crop_climate": {
+      "base_c": 4,
+      "optimum_c": 21,
+      "min_c": -6,
+      "max_c": 33,
+      "degree_days": 900,
+      "water_mm": 360,
+      "growing_days": 112,
+      "water_peak": 0.7,
+      "root_zone_water_mm": 50
+    },
     "growth_stages": [
       { "GROWTH_SEED": "17 days" },
       { "GROWTH_SEEDLING": "16 days" },

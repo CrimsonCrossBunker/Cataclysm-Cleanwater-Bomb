@@ -322,6 +322,10 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
     }
     try {
         const JsonObject object = json_loader::from_string( definition.options ).get_object();
+        const auto reject = [&object]() -> shared_ptr_fast<zone_options> {
+            object.allow_omitted_members();
+            return nullptr;
+        };
         auto options = zone_options::create( definition.type );
         std::set<std::string> strings;
         std::set<std::string> booleans;
@@ -330,13 +334,13 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
             strings = { "mark", "seed", "fertilizer" };
             for( const std::string &key : strings ) {
                 const itype_id id( object.get_string( key ) );
-                if( !id.is_null() && !id.is_valid() ) {
-                    return nullptr;
+                if( !id.is_empty() && !id.is_null() && !id.is_valid() ) {
+                    return reject();
                 }
             }
             const itype_id seed( object.get_string( "seed" ) );
-            if( !seed.is_null() && !seed->seed ) {
-                return nullptr;
+            if( !seed.is_empty() && !seed.is_null() && ( !seed.is_valid() || !seed->seed ) ) {
+                return reject();
             }
         } else if( dynamic_cast<blueprint_options *>( options.get() ) ) {
             strings = { "mark", "group", "index" };
@@ -344,13 +348,13 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
             const construction_group_str_id group( object.get_string( "group" ) );
             if( !construction.is_valid() || !group.is_valid() || construction->group != group ||
                 construction->post_terrain != object.get_string( "mark" ) ) {
-                return nullptr;
+                return reject();
             }
         } else if( dynamic_cast<loot_options *>( options.get() ) ) {
             strings = { "mark" };
             if( definition.type == zone_type_LOOT_ITEM_GROUP &&
                 !item_group::group_is_defined( item_group_id( object.get_string( "mark" ) ) ) ) {
-                return nullptr;
+                return reject();
             }
         } else if( dynamic_cast<unload_options *>( options.get() ) ) {
             strings = { "mark" };
@@ -358,7 +362,7 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
             extra = { "sparse_threshold" };
             const int threshold = object.get_int( "sparse_threshold" );
             if( threshold < 0 || threshold > 1000000 ) {
-                return nullptr;
+                return reject();
             }
         } else if( dynamic_cast<study_zone_options *>( options.get() ) ) {
             extra = { "npc_skill_preferences", "character_skill_preferences" };
@@ -370,15 +374,18 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
                 const JsonObject preferences = object.get_object( field );
                 for( const JsonMember &member : preferences ) {
                     if( ++names > 256 || member.name().size() > 256 ) {
-                        return nullptr;
+                        preferences.allow_omitted_members();
+                        return reject();
                     }
                     const JsonArray skills = preferences.get_array( member.name() );
                     if( skills.size() > 256 ) {
-                        return nullptr;
+                        preferences.allow_omitted_members();
+                        return reject();
                     }
                     for( const JsonValue &value : skills ) {
                         if( !skill_id( value.get_string() ).is_valid() ) {
-                            return nullptr;
+                            preferences.allow_omitted_members();
+                            return reject();
                         }
                     }
                 }
@@ -388,7 +395,7 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
         }
         for( const std::string &key : strings ) {
             if( object.get_string( key ).size() > 4096 ) {
-                return nullptr;
+                return reject();
             }
         }
         for( const std::string &key : booleans ) {
@@ -397,7 +404,7 @@ shared_ptr_fast<zone_options> read_edit_options( const zone_edit_definition &def
         for( const JsonMember &member : object ) {
             const std::string key = member.name();
             if( strings.count( key ) == 0 && booleans.count( key ) == 0 && extra.count( key ) == 0 ) {
-                return nullptr;
+                return reject();
             }
         }
         options->deserialize( object );

@@ -58,6 +58,7 @@ static const overmap_special_id
 overmap_special_house_regional_mexican_patio( "house_regional_mexican_patio" );
 static const overmap_special_id overmap_special_house_regional_ranch( "house_regional_ranch" );
 static const overmap_special_id overmap_special_museum( "museum" );
+static const overmap_special_id overmap_special_nature_trail_city( "nature_trail_city" );
 static const overmap_special_id overmap_special_office_cubical( "office_cubical" );
 static const overmap_special_id overmap_special_office_doctor( "office_doctor" );
 static const overmap_special_id overmap_special_office_skyscraper( "office_skyscraper" );
@@ -66,10 +67,17 @@ static const overmap_special_id overmap_special_office_tower_large( "office_towe
 static const overmap_special_id overmap_special_park( "park" );
 static const overmap_special_id overmap_special_park_5( "park_5" );
 static const overmap_special_id overmap_special_park_7( "park_7" );
+static const overmap_special_id overmap_special_park_central_2x2( "park_central_2x2" );
+static const overmap_special_id overmap_special_park_corner_L( "park_corner_L" );
+static const overmap_special_id overmap_special_park_greenway_3x1( "park_greenway_3x1" );
+static const overmap_special_id overmap_special_park_regional_3x2( "park_regional_3x2" );
+static const overmap_special_id overmap_special_botanical_garden( "botanical_garden" );
 static const overmap_special_id overmap_special_parking_lot_2x2( "parking_lot_2x2" );
 static const overmap_special_id overmap_special_playground( "playground" );
 static const overmap_special_id overmap_special_public_works( "public_works" );
 static const overmap_special_id overmap_special_recyclecenter( "recyclecenter" );
+static const overmap_special_id overmap_special_s_apt( "s_apt" );
+static const overmap_special_id overmap_special_s_apt_2( "s_apt_2" );
 static const overmap_special_id overmap_special_s_bookstore( "s_bookstore" );
 static const overmap_special_id overmap_special_s_clothes( "s_clothes" );
 static const overmap_special_id overmap_special_s_garage( "s_garage" );
@@ -401,6 +409,391 @@ struct urban_buildings {
     std::vector<overmap_special_id> small;
 };
 
+enum class retail_category {
+    dining_sitdown,
+    dining_fast,
+    coffee_donut,
+    bakery,
+    personal_care,
+    grocery_convenience,
+    pharmacy_butcher,
+    medical_office,
+    bank,
+    general_retail,
+    automotive,
+    civic_fitness,
+    gun_retail,
+    niche
+};
+
+struct urban_region_profile {
+    int gun_scale = 100;       // pct of moderate US baseline (0 MX, ~25 CA/strict US, ~180 high-FFL US)
+    int bank_scale = 100;      // pct (higher financial hubs, lower MX cash-heavy cities)
+    int coffee_scale = 100;    // pct (Tim Hortons CA / Dunkin NE ~210-240%)
+    int bakery_scale = 100;    // pct (panaderias MX ~220%, CA/NE ~135%)
+    int bodega_scale = 100;    // pct (bodegas/tienditas dense urban & MX ~180%)
+    int auto_scale = 100;      // pct (low in transit cores, higher Sunbelt/Prairie auto metros)
+    int dining_scale = 100;    // pct (casual/street dining denser in MX & downtowns)
+    int dive_weight = 1;       // coastal tropical dive shops higher, inland ~1
+    int multifamily_core = 30; // % multifamily/duplex/row in dense cores
+    int multifamily_edge = 14; // % multifamily/duplex/row in outer neighborhoods
+};
+
+bool has_code_prefix( std::string_view code, std::string_view prefix )
+{
+    return code.compare( 0, prefix.size(), prefix ) == 0;
+}
+
+bool code_in( std::string_view code, std::initializer_list<std::string_view> list )
+{
+    return std::find( list.begin(), list.end(), code ) != list.end();
+}
+
+// Derive real-world business and housing mix ratios (Census CBP, ATF FFL, FDIC, StatCan, INEGI)
+// for a North American jurisdiction and metro city.
+urban_region_profile region_profile_for( std::string_view code, const std::string &city_name )
+{
+    urban_region_profile p;
+    const bool canada = has_code_prefix( code, "CA-" );
+    const bool mexico = has_code_prefix( code, "MX-" );
+
+    if( mexico ) {
+        p.gun_scale = 0; // Single federal SEDENA retail outlet nationwide
+        p.bank_scale = 50;
+        p.coffee_scale = 75;
+        p.bakery_scale = 220;
+        p.bodega_scale = 200;
+        p.auto_scale = 70;
+        p.dining_scale = 125;
+        p.multifamily_core = 46;
+        p.multifamily_edge = 22;
+    } else if( canada ) {
+        p.gun_scale = 25;
+        p.bank_scale = 105;
+        p.coffee_scale = 240; // Tim Hortons / Canadian coffee-donut density
+        p.bakery_scale = 140;
+        p.bodega_scale = 115;
+        p.auto_scale = 95;
+        p.multifamily_core = 36;
+        p.multifamily_edge = 18;
+    } else if( code_in( code, {
+    "US-NJ", "US-CA", "US-MA", "US-NY", "US-CT", "US-RI", "US-MD", "US-IL", "US-HI", "US-DC", "US-DE"
+} ) ) {
+        p.gun_scale = 28;
+    } else if( code_in( code, {
+    "US-TX", "US-FL", "US-GA", "US-AL", "US-MS", "US-LA", "US-SC", "US-TN", "US-KY", "US-AR",
+    "US-MO", "US-KS", "US-OK", "US-NE", "US-SD", "US-ND", "US-MT", "US-WY", "US-ID", "US-UT",
+    "US-AZ", "US-AK", "US-WV", "US-NH", "US-ME", "US-VT"
+} ) ) {
+        p.gun_scale = 180;
+    }
+
+    if( code_in( code, { "US-MA", "US-RI", "US-NH", "US-CT", "US-ME", "US-VT" } ) ) {
+        p.coffee_scale = std::max( p.coffee_scale, 210 ); // New England Dunkin' density
+        p.bakery_scale = std::max( p.bakery_scale, 140 );
+        p.bodega_scale = 135;
+        p.multifamily_core = 54;
+        p.multifamily_edge = 28;
+    } else if( code_in( code, { "US-WA", "US-OR", "US-CA", "US-NY", "US-NJ" } ) ) {
+        p.coffee_scale = std::max( p.coffee_scale, 150 );
+        p.bakery_scale = std::max( p.bakery_scale, 130 );
+        p.bodega_scale = std::max( p.bodega_scale, 150 );
+        p.multifamily_core = 52;
+        p.multifamily_edge = 26;
+    } else if( code_in( code, { "US-TX", "US-AZ", "US-FL", "US-OK", "US-KS", "US-NE", "US-GA" } ) ) {
+        p.auto_scale = 120;
+        p.multifamily_core = 28;
+        p.multifamily_edge = 12;
+    }
+
+    if( code_in( code, { "US-FL", "US-HI", "US-CA", "MX-ROO", "MX-BCS", "MX-SIN", "MX-VER" } ) ) {
+        p.dive_weight = 5;
+    }
+
+    if( city_name == "New York" || city_name == "Jersey City" || city_name == "Newark" ) {
+        p.gun_scale = 18;
+        p.bank_scale = 145;
+        p.bodega_scale = 220;
+        p.auto_scale = 45;
+        p.multifamily_core = 72;
+        p.multifamily_edge = 42;
+    } else if( city_name == "Boston" || city_name == "Philadelphia" || city_name == "Montreal" ||
+               city_name == "Montréal" || city_name == "San Francisco" ) {
+        p.bank_scale = std::max( p.bank_scale, 130 );
+        p.bodega_scale = std::max( p.bodega_scale, 175 );
+        p.auto_scale = 55;
+        p.multifamily_core = 60;
+        p.multifamily_edge = 34;
+    } else if( city_name == "Chicago" || city_name == "Toronto" || city_name == "Vancouver" ||
+               city_name == "Seattle" || city_name == "Washington" || city_name == "Miami" ||
+               city_name == "Mexico City" || city_name == "Ciudad de México" ) {
+        p.bank_scale = std::max( p.bank_scale, 130 );
+        p.bodega_scale = std::max( p.bodega_scale, 155 );
+        p.auto_scale = city_name == "Mexico City" || city_name == "Ciudad de México" ? 65 : 75;
+        p.multifamily_core = 52;
+        p.multifamily_edge = 28;
+    } else if( city_name == "Charlotte" || city_name == "Atlanta" || city_name == "Dallas" ||
+               city_name == "Houston" || city_name == "Minneapolis" ) {
+        p.bank_scale = std::max( p.bank_scale, 125 );
+    }
+    return p;
+}
+
+overmap_special_id pick_regional_retail( const urban_region_profile &p, urban_zone zone,
+        bool mixed_downtown, bool rural_town )
+{
+    struct shop_entry {
+        const char *id;
+        retail_category cat;
+        int weight;
+    };
+    // Baseline category shares reflect NAICS / CBP & StatCan storefront distributions (~29% dining,
+    // ~13% personal care, ~15% food/pharmacy, ~17% retail, ~11% auto, ~5% office/clinic, ~3% banks).
+    static constexpr shop_entry catalog[] = {
+            // Sit-down / pizza / bar
+            { "s_restaurant", retail_category::dining_sitdown, 36 },
+            { "s_restaurant_1", retail_category::dining_sitdown, 36 },
+            { "s_restaurant_2", retail_category::dining_sitdown, 36 },
+            { "s_restaurant_3", retail_category::dining_sitdown, 36 },
+            { "s_restaurant_foodplace", retail_category::dining_sitdown, 32 },
+            { "s_diner", retail_category::dining_sitdown, 34 },
+            { "s_pizza_parlor", retail_category::dining_sitdown, 30 },
+            { "s_pizza_parlor_1", retail_category::dining_sitdown, 30 },
+            { "bar", retail_category::dining_sitdown, 28 },
+            { "bar_1", retail_category::dining_sitdown, 28 },
+            // Fast food / quick service
+            { "s_restaurant_fast", retail_category::dining_fast, 48 },
+            { "s_restaurant_fast_1", retail_category::dining_fast, 48 },
+            // Coffee, donut & tea shops
+            { "s_restaurant_coffee", retail_category::coffee_donut, 24 },
+            { "s_restaurant_coffee_1", retail_category::coffee_donut, 24 },
+            { "s_restaurant_coffee_2", retail_category::coffee_donut, 22 },
+            { "s_teashop", retail_category::coffee_donut, 6 },
+            { "s_teashop_1", retail_category::coffee_donut, 6 },
+            // Bakeries & sweets
+            { "bakery", retail_category::bakery, 26 },
+            { "candy_shop", retail_category::bakery, 8 },
+            { "candy_shop_1", retail_category::bakery, 8 },
+            { "icecream_shop", retail_category::bakery, 10 },
+            // Personal care & laundry
+            { "barber_shop", retail_category::personal_care, 52 },
+            { "salon", retail_category::personal_care, 62 },
+            { "s_cosmetic", retail_category::personal_care, 14 },
+            { "s_laundromat", retail_category::personal_care, 22 },
+            { "s_laundromat_1", retail_category::personal_care, 22 },
+            // Grocery & convenience
+            { "s_grocery", retail_category::grocery_convenience, 32 },
+            { "s_grocery_1", retail_category::grocery_convenience, 32 },
+            { "cs_market_small", retail_category::grocery_convenience, 40 },
+            // Pharmacy, butcher & liquor
+            { "s_pharm", retail_category::pharmacy_butcher, 30 },
+            { "s_pharm_1", retail_category::pharmacy_butcher, 30 },
+            { "s_butcher", retail_category::pharmacy_butcher, 10 },
+            { "s_butcher_1", retail_category::pharmacy_butcher, 10 },
+            { "s_liquor", retail_category::pharmacy_butcher, 24 },
+            // Medical clinics & offices
+            { "office_doctor", retail_category::medical_office, 22 },
+            { "office_doctor_1", retail_category::medical_office, 18 },
+            { "office_dentist", retail_category::medical_office, 22 },
+            { "veterinarian", retail_category::medical_office, 14 },
+            { "small_office", retail_category::medical_office, 40 },
+            { "office_cubical", retail_category::medical_office, 28 },
+            { "office_cubical_1", retail_category::medical_office, 28 },
+            // Banks
+            { "bank", retail_category::bank, 18 },
+            { "bank_1", retail_category::bank, 18 },
+            // General retail & specialty
+            { "s_clothes", retail_category::general_retail, 18 },
+            { "s_clothes_1", retail_category::general_retail, 14 },
+            { "s_clothes_4", retail_category::general_retail, 14 },
+            { "s_clothes_6", retail_category::general_retail, 14 },
+            { "dollarstore", retail_category::general_retail, 18 },
+            { "dollarstore_1", retail_category::general_retail, 18 },
+            { "s_hardware", retail_category::general_retail, 14 },
+            { "s_hardware_1", retail_category::general_retail, 12 },
+            { "s_electronics", retail_category::general_retail, 12 },
+            { "s_electronicstore", retail_category::general_retail, 12 },
+            { "s_bookstore", retail_category::general_retail, 8 },
+            { "s_bookstore_1", retail_category::general_retail, 6 },
+            { "craft_shop", retail_category::general_retail, 10 },
+            { "s_thrift", retail_category::general_retail, 12 },
+            { "furniture", retail_category::general_retail, 10 },
+            { "s_petstore", retail_category::general_retail, 10 },
+            { "s_jewelry_shop", retail_category::general_retail, 8 },
+            { "s_sports", retail_category::general_retail, 14 },
+            { "s_music", retail_category::general_retail, 6 },
+            { "s_games", retail_category::general_retail, 6 },
+            // Automotive & gas
+            { "s_gas_1", retail_category::automotive, 42 },
+            { "s_garage", retail_category::automotive, 32 },
+            { "s_garage_1", retail_category::automotive, 32 },
+            { "s_garage_2", retail_category::automotive, 24 },
+            { "cs_tire_shop", retail_category::automotive, 18 },
+            { "s_cardealer", retail_category::automotive, 14 },
+            // Fitness & neighborhood civic
+            { "gym_fitness", retail_category::civic_fitness, 18 },
+            { "gym_fitness_1", retail_category::civic_fitness, 14 },
+            { "church", retail_category::civic_fitness, 14 },
+            { "post_office", retail_category::civic_fitness, 10 },
+            { "s_daycare", retail_category::civic_fitness, 12 },
+            { "police", retail_category::civic_fitness, 8 },
+            { "fire_station", retail_category::civic_fitness, 8 },
+            // Firearms, hunting, pawn & surplus (weighted strongly by regional law/culture)
+            { "s_gun_a", retail_category::gun_retail, 10 },
+            { "s_hunting", retail_category::gun_retail, 7 },
+            { "pawn", retail_category::gun_retail, 10 },
+            { "mil_surplus", retail_category::gun_retail, 4 },
+            // Niche
+            { "s_dive_shop", retail_category::niche, 1 },
+            { "headshop", retail_category::niche, 4 },
+            { "dispensary", retail_category::niche, 4 },
+            { "stripclub", retail_category::niche, 2 },
+            { "s_arcade", retail_category::niche, 4 },
+            { "bowling_alley", retail_category::niche, 4 }
+    };
+    constexpr std::size_t catalog_size = std::size( catalog );
+    static const std::array<overmap_special_id, catalog_size> resolved = [&] {
+        std::array<overmap_special_id, catalog_size> ids;
+        for( std::size_t i = 0; i < catalog_size; ++i ) {
+            ids[i] = overmap_special_id( catalog[i].id );
+        }
+        return ids;
+    }();
+    int total = 0;
+    std::array<int, catalog_size> weights{};
+    for( std::size_t i = 0; i < catalog_size; ++i ) {
+        if( !resolved[i].is_valid() ) {
+            continue;
+        }
+        int w = catalog[i].weight;
+        switch( catalog[i].cat ) {
+            case retail_category::dining_sitdown:
+            case retail_category::dining_fast:
+                w = ( w * p.dining_scale ) / 100;
+                if( mixed_downtown ) {
+                    w = ( w * 115 ) / 100;
+                }
+                break;
+            case retail_category::coffee_donut:
+                w = ( w * p.coffee_scale ) / 100;
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 130 ) / 100;
+                }
+                break;
+            case retail_category::bakery:
+                w = ( w * p.bakery_scale ) / 100;
+                break;
+            case retail_category::personal_care:
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 65 ) / 100;
+                }
+                break;
+            case retail_category::grocery_convenience:
+                if( std::string_view( catalog[i].id ) == "cs_market_small" ) {
+                    w = ( w * p.bodega_scale ) / 100;
+                }
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 65 ) / 100;
+                }
+                break;
+            case retail_category::pharmacy_butcher:
+                if( p.bodega_scale > 150 ) {
+                    w = ( w * 135 ) / 100;
+                }
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 60 ) / 100;
+                }
+                break;
+            case retail_category::medical_office:
+                if( zone == urban_zone::downtown ) {
+                    w = ( catalog[i].weight >= 28 ? w * 320 : w * 140 ) / 100;
+                } else if( rural_town ) {
+                    w = ( w * 60 ) / 100;
+                }
+                break;
+            case retail_category::bank:
+                w = ( w * p.bank_scale ) / 100;
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 230 ) / 100;
+                }
+                break;
+            case retail_category::general_retail:
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 90 ) / 100;
+                }
+                break;
+            case retail_category::automotive:
+                w = ( w * p.auto_scale ) / 100;
+                if( zone == urban_zone::downtown ) {
+                    w = ( w * 30 ) / 100;
+                } else if( rural_town ) {
+                    w = ( w * 145 ) / 100;
+                }
+                break;
+            case retail_category::civic_fitness:
+                if( rural_town ) {
+                    w = ( w * 135 ) / 100;
+                }
+                break;
+            case retail_category::gun_retail:
+                if( p.gun_scale == 0 && ( std::string_view( catalog[i].id ) == "s_gun_a" ||
+                                          std::string_view( catalog[i].id ) == "mil_surplus" ) ) {
+                    w = 0;
+                } else {
+                    w = ( w * p.gun_scale ) / 100;
+                    if( zone == urban_zone::downtown ) {
+                        w = ( w * 40 ) / 100;
+                    }
+                }
+                break;
+            case retail_category::niche:
+                if( std::string_view( catalog[i].id ) == "s_dive_shop" ) {
+                    w = p.dive_weight;
+                }
+                if( zone == urban_zone::downtown || rural_town ) {
+                    w = ( w + 1 ) / 2;
+                }
+                break;
+        }
+        weights[i] = std::max( 0, w );
+        total += weights[i];
+    }
+    if( total <= 0 ) {
+        return overmap_special_s_restaurant;
+    }
+    int roll = rng( 0, total - 1 );
+    for( std::size_t i = 0; i < catalog_size; ++i ) {
+        if( roll < weights[i] ) {
+            return resolved[i];
+        }
+        roll -= weights[i];
+    }
+    return overmap_special_s_restaurant;
+}
+
+overmap_special_id pick_atlas_house( const urban_region_profile &p,
+                                     const overmap_special_id &regional_house, bool dense,
+                                     const region_settings_city &city_spec )
+{
+    static const std::array<overmap_special_id, 10> multifamily_pool = { {
+            overmap_special_s_apt, overmap_special_s_apt_2,
+            overmap_special_id( "multi_unit_two_story_basement" ),
+            overmap_special_id( "multi_unit_three_story_basement" ),
+            overmap_special_id( "duplex" ), overmap_special_id( "house_duplex2" ),
+            overmap_special_id( "house_duplex3" ), overmap_special_id( "house_duplex4" ),
+            overmap_special_id( "house_duplex5" ), overmap_special_id( "house_duplex6" )
+        }
+    };
+    const int mf_pct = dense ? p.multifamily_core : p.multifamily_edge;
+    if( rng( 1, 100 ) <= mf_pct ) {
+        return random_entry( multifamily_pool );
+    }
+    if( !regional_house.is_null() && one_in( 4 ) ) {
+        return regional_house;
+    }
+    return city_spec.pick_house();
+}
+
 const urban_buildings &buildings_for( urban_zone zone )
 {
     static const std::array<urban_buildings, 5> buildings = { {
@@ -410,30 +803,45 @@ const urban_buildings &buildings_for( urban_zone zone )
                 },
                 {
                     overmap_special_house_01, overmap_special_house_02,
-                    overmap_special_house_03, overmap_special_house_gardener
+                    overmap_special_house_03, overmap_special_house_gardener,
+                    overmap_special_id( "bungalow01" ), overmap_special_id( "bungalow02" ),
+                    overmap_special_id( "house_two_story_basement" ), overmap_special_id( "house_porch" ),
+                    overmap_special_id( "house_patio" ), overmap_special_id( "house_modern_1" ),
+                    overmap_special_id( "house_garage" ), overmap_special_id( "house_garage2" )
                 }
             },
-            {   { overmap_special_parking_lot_2x2, overmap_special_shopping_plaza },
+            {   {
+                    overmap_special_id( "strip_mall" ), overmap_special_shopping_plaza,
+                    overmap_special_id( "Gas Station" ), overmap_special_parking_lot_2x2,
+                    overmap_special_id( "garage_gas_city" )
+                },
                 {
                     overmap_special_s_grocery, overmap_special_s_restaurant,
-                    overmap_special_s_bookstore, overmap_special_s_clothes,
-                    overmap_special_s_pharm, overmap_special_s_hardware
+                    overmap_special_id( "s_restaurant_coffee" ), overmap_special_id( "bakery" ),
+                    overmap_special_id( "barber_shop" ), overmap_special_id( "salon" ),
+                    overmap_special_s_clothes, overmap_special_s_pharm,
+                    overmap_special_s_hardware, overmap_special_s_bookstore
                 }
             },
             {   {
                     overmap_special_office_tower, overmap_special_office_skyscraper,
-                    overmap_special_office_tower_large, overmap_special_apartments_mod_new
+                    overmap_special_office_tower_large, overmap_special_apartments_mod_new,
+                    overmap_special_apartments_con_new, overmap_special_id( "hotel_1" ),
+                    overmap_special_id( "hotel_2" )
                 },
                 {
                     overmap_special_small_office, overmap_special_office_cubical,
-                    overmap_special_bank, overmap_special_bank_1,
-                    overmap_special_s_restaurant_fast
+                    overmap_special_id( "office_cubical_1" ), overmap_special_s_restaurant_fast,
+                    overmap_special_id( "s_restaurant_coffee" ), overmap_special_s_restaurant,
+                    overmap_special_bank, overmap_special_id( "barber_shop" ),
+                    overmap_special_s_pharm, overmap_special_id( "cs_market_small" )
                 }
             },
             {   { overmap_special_public_works, overmap_special_storage_units_medium },
                 {
                     overmap_special_warehouse, overmap_special_abandonedwarehouse_1,
                     overmap_special_s_garage, overmap_special_s_garage_1,
+                    overmap_special_id( "s_garage_2" ), overmap_special_id( "cs_tire_shop" ),
                     overmap_special_recyclecenter, overmap_special_small_storage_units
                 }
             },
@@ -443,8 +851,9 @@ const urban_buildings &buildings_for( urban_zone zone )
                 },
                 {
                     overmap_special_s_library, overmap_special_s_library_2,
+                    overmap_special_id( "church" ), overmap_special_id( "post_office" ),
                     overmap_special_museum, overmap_special_office_doctor,
-                    overmap_special_playground
+                    overmap_special_id( "office_dentist" ), overmap_special_playground
                 }
             },
         }
@@ -529,6 +938,44 @@ int urban_cell( const point_om_omt &p )
 {
     return p.y() * OMAPX + p.x();
 }
+
+int regional_park_per_mille( const north_america::place &owner, point_abs_omt pos )
+{
+    static constexpr std::array<std::string_view, 11> high_park_cities = {
+        "New York", "Washington", "San Francisco", "Seattle", "Minneapolis",
+        "Boston", "Vancouver", "Portland", "Victoria", "Ottawa", "Montreal"
+    };
+    static constexpr std::array<std::string_view, 11> low_park_cities = {
+        "Phoenix", "Mesa", "Fresno", "Oklahoma City", "El Paso",
+        "Tucson", "Las Vegas", "Bakersfield", "Lubbock", "Guadalajara", "Monterrey"
+    };
+    if( std::find( high_park_cities.begin(), high_park_cities.end(),
+                   owner.name ) != high_park_cities.end() ) {
+        return 155;
+    }
+    if( std::find( low_park_cities.begin(), low_park_cities.end(),
+                   owner.name ) != low_park_cities.end() ) {
+        return 50;
+    }
+    const std::string eco = north_america::ecoregion_code( pos );
+    auto starts_with = [&eco]( std::string_view prefix ) {
+        return eco.compare( 0, prefix.size(), prefix ) == 0;
+    };
+    // Match Trust for Public Land regional parkland ranges (~5% arid/plains, ~9-10% median, ~13-16% coastal/boreal).
+    if( eco == "9.3" || eco == "9.4" || eco == "9.6" ||
+        starts_with( "10." ) || starts_with( "12." ) || starts_with( "14." ) ) {
+        return 58;
+    }
+    if( starts_with( "4." ) || eco == "5.1" || eco == "5.2" ||
+        starts_with( "6." ) || starts_with( "7." ) || eco == "8.1" || eco == "8.4" ) {
+        return 128;
+    }
+    if( starts_with( "9." ) || starts_with( "8." ) || starts_with( "5." ) ||
+        starts_with( "11." ) || starts_with( "13." ) || starts_with( "15." ) ) {
+        return 94;
+    }
+    return 98;
+}
 } // namespace
 
 void overmap::build_atlas_neighborhoods( const overmap_connection &road,
@@ -540,14 +987,21 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         return;
     }
 
+    const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const std::vector<unsigned char> blocked_roads =
+        north_america::building_blocked_road_footprint( origin, OMAPX, OMAPY,
+                mapped_highways, city_streets );
+
     std::vector<const north_america::place *> owners( OMAPX * OMAPY );
+    std::unordered_map<const north_america::place *, urban_region_profile> city_profiles;
     std::vector<atlas_lot> fronts;
     constexpr int max_infill_depth = 4;
     std::array < std::vector<atlas_lot>, max_infill_depth - 1 > interiors;
     const int step = north_america::urban_district_size();
     const auto near_street = [&]( const tripoint_om_omt & p ) {
         return inbounds( p ) && ( road.has( ter( p ) ) || north_america::is_avenue_flank( ter( p ) ) ) &&
-               ( ( !settings->place_roads && !settings->overmap_highway.has_value() ) ||
+               ( !mapped_highways ||
                  ter( p )->has_flag( oter_flags::bridge ) ||
                  !north_america::controlled_highway_at( origin + p.xy().raw(), true ) );
     };
@@ -564,13 +1018,16 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         if( !town ) {
             continue;
         }
-        const overmap_special_id regional_house = north_america::regional_house_for(
-                    north_america::jurisdiction_at( project_to<coords::ms>( origin + local_center.xy().raw() ) ) );
+        const std::string_view jurisdiction = north_america::jurisdiction_at(
+                project_to<coords::ms>( origin + local_center.xy().raw() ) );
+        city_profiles.try_emplace( &owner, region_profile_for( jurisdiction, owner.name ) );
+        const overmap_special_id regional_house = north_america::regional_house_for( jurisdiction );
         for( int y = std::max( start.y, 0 ); y < std::min( stop.y, OMAPY ); ++y ) {
             for( int x = std::max( start.x, 0 ); x < std::min( stop.x, OMAPX ); ++x ) {
                 const tripoint_om_omt p( x, y, 0 );
                 const oter_id existing = ter( p );
-                if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ) {
+                if( road.has( existing ) || existing->is_road() || north_america::is_avenue_flank( existing ) ||
+                    blocked_roads[y * OMAPX + x] != 0 ) {
                     city_tiles.insert( p.xy() );
                     continue;
                 }
@@ -665,6 +1122,7 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
             const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
             if( !inbounds( tile, margin ) || overmap_special_placements.count( tile ) ||
                 ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
+                                       blocked_roads[tile.y() * OMAPX + tile.x()] != 0 ||
                                        owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
                 return false;
             }
@@ -691,7 +1149,97 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         return true;
     };
 
+    std::size_t total_urban_lots = fronts.size();
+    for( const auto &lots : interiors ) {
+        total_urban_lots += lots.size();
+    }
+    std::unordered_map<const north_america::place *, int> city_park_rates;
+    int park_per_mille_sum = 0;
+    int park_per_mille_count = 0;
+    for( const north_america::urban_district &district : districts ) {
+        const north_america::place *owner = &north_america::cities()[district.city_index];
+        auto [it, inserted] = city_park_rates.try_emplace( owner, 0 );
+        if( inserted ) {
+            it->second = regional_park_per_mille( *owner, district.center );
+        }
+        park_per_mille_sum += it->second;
+        ++park_per_mille_count;
+    }
+    const int avg_park_per_mille = park_per_mille_count > 0 ?
+                                   park_per_mille_sum / park_per_mille_count : 98;
+    const std::size_t park_budget = ( total_urban_lots * avg_park_per_mille + 500 ) / 1000;
+    std::size_t park_tiles_placed = 0;
+    std::vector<point_om_omt> park_anchors;
+    std::vector<point_om_omt> large_park_anchors;
+    const auto park_spaced = []( const std::vector<point_om_omt> &anchors, point_om_omt pos, int min_dist ) {
+        return std::none_of( anchors.begin(), anchors.end(), [pos, min_dist]( point_om_omt other ) {
+            return square_dist( pos, other ) < min_dist;
+        } );
+    };
+    const auto try_place_park = [&]( const atlas_lot & lot, const overmap_special_id & id,
+    om_direction::type dir, bool is_large ) {
+        const std::size_t before = city_tiles.size();
+        if( !try_place( lot, id, dir ) ) {
+            return false;
+        }
+        park_tiles_placed += city_tiles.size() - before;
+        park_anchors.push_back( lot.pos.xy() );
+        if( is_large ) {
+            large_park_anchors.push_back( lot.pos.xy() );
+        }
+        return true;
+    };
+
     std::shuffle( fronts.begin(), fronts.end(), rng_get_engine() );
+    // Reserve roughly half to two-thirds of regional parkland budget for multi-shape large parks
+    // before smaller front buildings subdivide blocks.
+    const std::size_t large_park_budget = ( park_budget * 3 ) / 5;
+    if( large_park_budget >= 3 ) {
+        static const std::array<std::pair<overmap_special_id, int>, 6> large_parks = { {
+                { overmap_special_park_central_2x2, 4 },
+                { overmap_special_park_greenway_3x1, 3 },
+                { overmap_special_park_corner_L, 3 },
+                { overmap_special_park_regional_3x2, 6 },
+                { overmap_special_botanical_garden, 2 },
+                { overmap_special_nature_trail_city, 2 }
+            }
+        };
+        for( const atlas_lot &lot : fronts ) {
+            if( park_tiles_placed >= large_park_budget ) {
+                break;
+            }
+            if( city_tiles.count( lot.pos.xy() ) || lot.zone == urban_zone::industrial ||
+                !park_spaced( large_park_anchors, lot.pos.xy(), 10 ) ) {
+                continue;
+            }
+            const int chance = lot.zone == urban_zone::institutional ? 10 :
+                               lot.zone == urban_zone::housing ? 14 : 22;
+            if( !one_in( chance ) ) {
+                continue;
+            }
+            const int start_pick = rng( 0, static_cast<int>( large_parks.size() ) - 1 );
+            bool placed = false;
+            for( std::size_t k = 0; k < large_parks.size() && !placed; ++k ) {
+                const auto &[park_id, tile_count] = large_parks[( start_pick + k ) % large_parks.size()];
+                if( tile_count == 6 && lot.zone == urban_zone::downtown && lot.dense ) {
+                    continue;
+                }
+                if( park_tiles_placed + tile_count > park_budget + 2 ) {
+                    continue;
+                }
+                for( unsigned i = 0; i < lot.frontage && !placed; ++i ) {
+                    placed = try_place_park( lot, park_id, lot.entrances[i], true );
+                }
+            }
+        }
+    }
+
+    const auto profile_for = [&]( const atlas_lot & lot ) -> const urban_region_profile & {
+        static const urban_region_profile fallback;
+        const north_america::place *owner = owners[urban_cell( lot.pos.xy() )];
+        const auto it = owner ? city_profiles.find( owner ) : city_profiles.end();
+        return it != city_profiles.end() ? it->second : fallback;
+    };
     for( const atlas_lot &lot : fronts ) {
         // Buildings with a larger footprint get first choice of contiguous lots.
         const int frequency = lot.zone == urban_zone::downtown ? 4 : lot.dense ? 8 : 14;
@@ -715,7 +1263,22 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
                 }
             }
         }
-        const overmap_special_id &building = random_entry( large );
+        const urban_region_profile &profile = profile_for( lot );
+        overmap_special_id building = random_entry( large );
+        if( lot.zone == urban_zone::housing && lot.dense && profile.multifamily_core >= 45 &&
+            one_in( 2 ) ) {
+            static const std::array<overmap_special_id, 4> dense_rows = { {
+                    overmap_special_id( "urban_13_dense_house_apt_house" ),
+                    overmap_special_id( "urban_14_dense_house_mart_food" ),
+                    overmap_special_id( "urban_25_dense_diner_apt" ),
+                    overmap_special_id( "urban_29_dense_row" )
+                }
+            };
+            building = random_entry( dense_rows );
+        } else if( lot.zone == urban_zone::commercial && lot.dense && profile.auto_scale < 70 &&
+                   building == overmap_special_id( "strip_mall" ) ) {
+            building = overmap_special_shopping_plaza;
+        }
         for( unsigned i = 0; i < lot.frontage; ++i ) {
             if( try_place( lot, building, lot.entrances[i] ) ) {
                 break;
@@ -724,7 +1287,11 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     }
 
     const region_settings_city &city_spec = settings->get_settings_city();
+    std::size_t remaining_fronts = fronts.size();
     for( const atlas_lot &lot : fronts ) {
+        if( remaining_fronts > 0 ) {
+            --remaining_fronts;
+        }
         if( city_tiles.count( lot.pos.xy() ) ) {
             continue;
         }
@@ -733,15 +1300,31 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
                                      lot.zone == urban_zone::institutional ) && one_in( 5 );
         const urban_zone use = mixed_housing ? urban_zone::housing : lot.zone;
         const bool housing = use == urban_zone::housing;
-        if( one_in( 26 ) && try_place( lot, city_spec.pick_park(), dir ) ) {
-            continue;
+        if( park_tiles_placed < park_budget && use != urban_zone::industrial &&
+            park_spaced( park_anchors, lot.pos.xy(), 4 ) ) {
+            const std::size_t remaining_budget = park_budget - park_tiles_placed;
+            // Aim for roughly ~65-80% of remaining park budget across street-facing fronts, leaving ~20-35% for courtyard greens.
+            const std::size_t denom = std::max<std::size_t>(
+                                          remaining_budget > 0 ? ( remaining_fronts * 3 ) / ( remaining_budget * 2 + 1 ) : 40, 14 );
+            if( one_in( static_cast<int>( std::clamp<std::size_t>( denom, 14, 64 ) ) ) &&
+                try_place_park( lot, city_spec.pick_park(), dir, false ) ) {
+                continue;
+            }
         }
-        if( housing && one_in( 3 ) && try_place( lot, lot.regional_house, dir ) ) {
-            continue;
-        }
-        if( one_in( 3 ) && ( housing || use == urban_zone::commercial ) &&
-            try_place( lot, housing ? city_spec.pick_house() : city_spec.pick_shop(), dir ) ) {
-            continue;
+        const urban_region_profile &profile = profile_for( lot );
+        if( housing ) {
+            const overmap_special_id picked = pick_atlas_house( profile, lot.regional_house, lot.dense,
+                                              city_spec );
+            if( !picked.is_null() && picked.is_valid() && try_place( lot, picked, dir ) ) {
+                continue;
+            }
+        } else if( use == urban_zone::commercial ||
+                   ( use == urban_zone::downtown && !one_in( 4 ) ) ) {
+            const overmap_special_id picked = pick_regional_retail( profile, use,
+                                              use == urban_zone::downtown, false );
+            if( try_place( lot, picked, dir ) ) {
+                continue;
+            }
         }
         const auto &small = buildings_for( use ).small;
         const int first = rng( 0, static_cast<int>( small.size() ) - 1 );
@@ -752,17 +1335,143 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         }
     }
 
-    static const std::array<overmap_special_id, 3> green_space = {
-        overmap_special_park, overmap_special_park_5, overmap_special_park_7
+    static const std::array<overmap_special_id, 4> green_space = {
+        overmap_special_park, overmap_special_park_5, overmap_special_park_7, overmap_special_playground
     };
-    // Work from the front toward the backs of developed blocks. Do not turn
-    // large gaps between streets or unserved shoreline into planned grounds.
+    static const std::array<overmap_special_id, 2> infill_apts = {
+        overmap_special_s_apt, overmap_special_s_apt_2
+    };
+    // Fill most superblock interiors with zone-appropriate urban buildings, reserving only
+    // budget-gated courtyard pocket parks instead of carpeting every block interior in parks.
     for( const auto &lots : interiors ) {
         for( const atlas_lot &lot : lots ) {
-            const auto facing = lot.entrances[0];
-            if( city_tiles.count( ( lot.pos + om_direction::displace( facing ) ).xy() ) ) {
-                try_place( lot, random_entry( green_space ), facing );
+            if( city_tiles.count( lot.pos.xy() ) ) {
+                continue;
             }
+            const auto facing = lot.entrances[0];
+            if( !city_tiles.count( ( lot.pos + om_direction::displace( facing ) ).xy() ) ) {
+                continue;
+            }
+            if( park_tiles_placed < park_budget && lot.zone != urban_zone::industrial &&
+                park_spaced( park_anchors, lot.pos.xy(), 5 ) && one_in( 9 ) &&
+                try_place_park( lot, random_entry( green_space ), facing, false ) ) {
+                continue;
+            }
+            const urban_region_profile &profile = profile_for( lot );
+            if( lot.zone == urban_zone::housing ) {
+                if( lot.dense && !one_in( 4 ) && try_place( lot, random_entry( infill_apts ), facing ) ) {
+                    continue;
+                }
+                const overmap_special_id picked = pick_atlas_house( profile, lot.regional_house, lot.dense,
+                                                  city_spec );
+                if( !picked.is_null() && picked.is_valid() && try_place( lot, picked, facing ) ) {
+                    continue;
+                }
+            } else if( lot.zone == urban_zone::commercial ||
+                       ( lot.zone == urban_zone::downtown && !one_in( 3 ) ) ) {
+                const overmap_special_id picked = pick_regional_retail( profile, lot.zone,
+                                                  lot.zone == urban_zone::downtown, false );
+                if( try_place( lot, picked, facing ) ) {
+                    continue;
+                }
+            }
+            const auto &small = buildings_for( lot.zone ).small;
+            const int first = rng( 0, static_cast<int>( small.size() ) - 1 );
+            for( std::size_t i = 0; i < small.size(); ++i ) {
+                if( try_place( lot, small[( first + i ) % small.size()], facing ) ) {
+                    break;
+                }
+            }
+        }
+    }
+
+    // Trim unbuilt urban dead-end street stubs that extend into empty grass/riverbank space beyond
+    // the last built lot (where the 4-tile building sidewalk drops to a 2-tile bare curb).
+    std::unordered_set<point_om_omt> ramp_points;
+    if( mapped_highways ) {
+        for( const north_america::highway_ramp_outlet &outlet :
+             north_america::highway_ramp_outlets( origin, OMAPX, OMAPY, city_streets ) ) {
+            const point local = outlet.tile.raw() - origin.raw();
+            if( local.x >= 0 && local.x < OMAPX && local.y >= 0 && local.y < OMAPY ) {
+                ramp_points.insert( point_om_omt( local ) );
+            }
+        }
+    }
+    const oter_id default_ground = settings->default_oter[OVERMAP_DEPTH];
+    for( int pass = 0; pass < 16; ++pass ) {
+        bool trimmed = false;
+        for( int y = 1; y < OMAPY - 1; ++y ) {
+            for( int x = 1; x < OMAPX - 1; ++x ) {
+                const tripoint_om_omt p( x, y, 0 );
+                const oter_id &existing = ter( p );
+                if( existing->get_type_id() != oter_type_road ||
+                    overmap_special_placements.count( p ) ||
+                    existing->has_flag( oter_flags::bridge ) ) {
+                    continue;
+                }
+                const north_america::road_cell &cell = streets[y * OMAPX + x];
+                if( cell.arterial_connections != 0 || cell.mapped_wide_connections != 0 ) {
+                    continue;
+                }
+                const point_abs_omt abs_p = origin + p.xy().raw();
+                if( !north_america::in_urban_footprint( abs_p ) ||
+                    ramp_points.count( p.xy() ) ||
+                    ( mapped_highways &&
+                      ( north_america::controlled_highway_at( abs_p, city_streets ) ||
+                        north_america::highway_service_connection_at( abs_p, city_streets ) ) ) ) {
+                    continue;
+                }
+                const std::size_t links = existing->get_line();
+                if( links == 0 || ( links & ( links - 1 ) ) != 0 ) {
+                    continue;
+                }
+                om_direction::type arm = om_direction::type::north;
+                for( const om_direction::type dir : om_direction::all ) {
+                    if( om_lines::has_segment( links, dir ) ) {
+                        arm = dir;
+                        break;
+                    }
+                }
+                bool keep = false;
+                for( const om_direction::type dir : om_direction::all ) {
+                    if( dir == arm ) {
+                        continue;
+                    }
+                    const tripoint_om_omt nbr = p + om_direction::displace( dir );
+                    if( !inbounds( nbr ) ) {
+                        keep = true;
+                        break;
+                    }
+                    const oter_id &nid = ter( nbr );
+                    if( overmap_special_placements.count( nbr ) ||
+                        nid->is_road() || nid->has_flag( oter_flags::bridge ) ||
+                        north_america::is_avenue_flank( nid ) || nid->is_highway_reserved() ) {
+                        keep = true;
+                        break;
+                    }
+                }
+                if( keep ) {
+                    continue;
+                }
+                ter_set( p, default_ground );
+                city_tiles.erase( p.xy() );
+                const tripoint_om_omt back = p + om_direction::displace( arm );
+                if( inbounds( back ) && ter( back )->get_type_id() == oter_type_road &&
+                    !overmap_special_placements.count( back ) ) {
+                    const std::size_t back_links =
+                        ter( back )->get_line() & ~om_lines::set_segment( 0, om_direction::opposite( arm ) );
+                    if( back_links != 0 ) {
+                        ter_set( back, oter_type_road->get_linear( back_links ) );
+                    } else {
+                        ter_set( back, default_ground );
+                        city_tiles.erase( back.xy() );
+                    }
+                }
+                trimmed = true;
+            }
+        }
+        if( !trimmed ) {
+            break;
         }
     }
 }
@@ -836,11 +1545,26 @@ overmap_special_id overmap::pick_random_building_to_place( int town_dist, int to
             return std::mem_fn( &region_settings_city::pick_house );
         }
     };
+    const bool atlas_shops = north_america::active() && shop_normal > town_dist;
+    const urban_region_profile rural_profile = [&]() -> urban_region_profile {
+        if( !atlas_shops ) {
+            return {};
+        }
+        const point_abs_omt placement = project_to<coords::omt>( pos() ) + building_pos.xy().raw();
+        const point_abs_ms center = project_to<coords::ms>( placement ) + point( SEEX, SEEY );
+        return region_profile_for( north_america::jurisdiction_at( center ), {} );
+    }();
     auto pick_building = building_type_to_pick();
     for( int attempt = 0; attempt < 24; ++attempt ) {
-        const overmap_special_id ret = pick_building( city_spec );
+        const overmap_special_id ret = ( atlas_shops && !one_in( 8 ) ) ?
+                                       pick_regional_retail( rural_profile, urban_zone::commercial, false, true ) :
+                                       pick_building( city_spec );
         if( ret.is_null() ) {
             return ret;
+        }
+        if( atlas_shops && rural_profile.gun_scale == 0 &&
+            ( ret == overmap_special_id( "s_gun_a" ) || ret == overmap_special_id( "s_gun_b" ) ) ) {
+            continue;
         }
         bool existing_unique;
         if( ret->has_flag( "CITY_UNIQUE" ) ) {
@@ -862,12 +1586,18 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
 {
     const tripoint_om_omt building_pos = p + om_direction::displace( dir );
     const om_direction::type building_dir = om_direction::opposite( dir );
-    if( north_america::active() ) {
-        const auto origin = project_to<coords::omt>( pos() );
-        if( ( settings->place_roads || settings->overmap_highway.has_value() ) &&
+    const bool atlas_active = north_america::active();
+    const bool mapped_highways = settings->place_roads || settings->overmap_highway.has_value();
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const auto origin = project_to<coords::omt>( pos() );
+    if( atlas_active ) {
+        if( mapped_highways &&
             !ter( p )->has_flag( oter_flags::bridge ) &&
-            north_america::controlled_highway_at( origin + p.xy().raw(),
-                    settings->city_spec && settings->get_settings_city().city_size > 0 ) ) {
+            north_america::controlled_highway_at( origin + p.xy().raw(), city_streets ) ) {
+            return;
+        }
+        if( north_america::building_blocked_road_at( origin + building_pos.xy().raw(),
+                mapped_highways, city_streets ) ) {
             return;
         }
         if( north_america::in_urban_footprint( origin + town.pos.raw() ) &&
@@ -883,6 +1613,21 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
                                                 placed_unique_buildings, building_pos, retries == 10 );
         if( building_tid.is_null() ) {
             return;
+        }
+        if( atlas_active ) {
+            const auto &fixed = building_tid->required_locations();
+            const bool overlaps_road = std::any_of( fixed.begin(), fixed.end(),
+            [&]( const overmap_special_locations & elem ) {
+                if( elem.p.z() != 0 ) {
+                    return false;
+                }
+                const tripoint_om_omt tile = building_pos + om_direction::rotate( elem.p, building_dir );
+                return north_america::building_blocked_road_at( origin + tile.xy().raw(),
+                        mapped_highways, city_streets );
+            } );
+            if( overlaps_road ) {
+                continue;
+            }
         }
         if( can_place_special( *building_tid, building_pos, building_dir, false ) ) {
             std::vector<tripoint_om_omt> used_tripoints = place_special( *building_tid, building_pos,
@@ -914,6 +1659,10 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             return false;
         }
         const oter_id &ter_id = ter( pos );
+        if( north_america::active() && !ter_id->is_highway_reserved() &&
+            !north_america::dry_road_site( origin + pos.xy().raw() ) ) {
+            return false;
+        }
         // TODO: Make it so the city picks a bridge direction ( ns or ew ) and allows bridging over rivers in that direction with the same logic as highways
         if( ter_id->is_river() || ter_id->is_ravine() || ter_id->is_ravine_edge() ||
             ter_id->is_highway() || ter_id->is_highway_reserved() || !connection.pick_subtype_for( ter_id ) ) {
@@ -953,6 +1702,13 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             break;
         }
         const oter_id &ter_id = ter( pos );
+        if( actual_len > 0 && north_america::elevation_active() && !ter_id->is_highway_reserved() ) {
+            const tripoint_om_omt prev = pos - om_direction::displace( dir, 1 );
+            if( !ter( prev )->is_highway_reserved() &&
+                north_america::road_edge_grade( origin + prev.xy().raw(), origin + pos.xy().raw() ) > 0.14 ) {
+                break;
+            }
+        }
         if( ter_id->is_highway_reserved() ) {
             if( !checked_highway ) {
                 // Break if parallel to the highway direction

@@ -1102,6 +1102,7 @@
     "//COMMENT2": "This is largely a copy of SUS_dresser_mens with the counts removed and inline distributions to make sure we only get one of each main clothing.",
     "subtype": "collection",
     "container-item": "outfit_storage",
+    "on_overflow": "spill",
     "entries": [
       {
         "distribution": [ { "group": "accesories_personal_unisex", "prob": 50 }, { "group": "accesories_personal_mens", "prob": 50 } ]
@@ -1169,6 +1170,7 @@
     "//COMMENT2": "This is largely a copy of SUS_dresser_womens with the counts removed and inline distributions to make sure we only get one of each main clothing.",
     "subtype": "collection",
     "container-item": "outfit_storage",
+    "on_overflow": "spill",
     "entries": [
       {
         "distribution": [ { "group": "accesories_personal_unisex", "prob": 30 }, { "group": "accesories_personal_womens", "prob": 5 } ]

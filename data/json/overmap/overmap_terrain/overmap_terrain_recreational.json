@@ -1160,5 +1160,39 @@
     "name": "hedge maze",
     "sym": "g",
     "color": "light_green"
+  },
+  {
+    "type": "overmap_terrain",
+    "id": [
+      "park_central_0_0",
+      "park_central_1_0",
+      "park_central_0_1",
+      "park_central_1_1",
+      "park_greenway_0_0",
+      "park_greenway_1_0",
+      "park_greenway_2_0",
+      "park_corner_L_0_0",
+      "park_corner_L_1_0",
+      "park_corner_L_0_1",
+      "park_regional_0_0",
+      "park_regional_1_0",
+      "park_regional_2_0",
+      "park_regional_0_1",
+      "park_regional_1_1",
+      "park_regional_2_1"
+    ],
+    "copy-from": "generic_park"
+  },
+  {
+    "type": "overmap_terrain",
+    "id": [
+      "park_central_1_0_roof",
+      "park_corner_L_1_0_roof",
+      "park_regional_1_0_roof"
+    ],
+    "copy-from": "generic_city_building_roof",
+    "name": "park pavilion roof",
+    "sym": "O",
+    "color": "green"
   }
 ]
