@@ -30,6 +30,7 @@
 #include "catacharset.h"
 #include "chopping_activity.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "coords_fwd.h"
 #include "damage.h"
 #include "debug.h"
@@ -5008,6 +5009,7 @@ void itype::load( const JsonObject &jo, std::string_view src )
     optional( jo, was_loaded, "ememory_size", ememory_size );
 
     optional( jo, was_loaded, "color", color, nc_color_reader{}, c_white );
+    load_color_grading_mask( jo, color_grading );
 
     optional( jo, was_loaded, "repairs_like", repairs_like );
 

@@ -928,6 +928,10 @@ stacking_info item::stacks_with( const item &rhs, bool check_components, bool co
         return {};
     }
 
+    if( color_grading_override != rhs.color_grading_override ) {
+        return {};
+    }
+
     // Type mismatch cannot stack without a CATEGORY check.
     if( type != rhs.type && !check_cat ) {
         return {};
@@ -3254,6 +3258,16 @@ bool item::has_itype_variant( bool check_option ) const
 const itype_variant_data &item::itype_variant() const
 {
     return *_itype_variant;
+}
+
+std::optional<color_grading_mask> item::get_color_grading_mask() const
+{
+    return color_grading_override ? color_grading_override : type->color_grading;
+}
+
+void item::set_color_grading_mask( const std::optional<color_grading_mask> &mask )
+{
+    color_grading_override = mask;
 }
 
 void item::set_itype_variant( const std::string &variant )
