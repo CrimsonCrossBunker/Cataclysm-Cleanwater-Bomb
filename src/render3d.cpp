@@ -836,6 +836,10 @@ struct frame_slot {
     SDL_GPUTexture *ao_tex = nullptr;
     SDL_GPUTexture *cloud_tex = nullptr; // baked low/high cloud coverage over the cloud plane
     SDL_GPUTexture *shadow_tex = nullptr;
+    // Shadow map reuse: the key covers the light setup and the caster layout
+    // this slot last rendered, so an unchanged scene skips the shadow pass.
+    uint64_t shadow_key = 0;
+    bool shadow_valid = false;
     SDL_GPUTexture *light_tex = nullptr;
     SDL_Texture *color_tex_sdl = nullptr;
     SDL_GPUTransferBuffer *light_tb = nullptr;
@@ -984,6 +988,9 @@ float g_pitch = -0.96f;      // radians, negative = looking down
 float g_cam_dist = 14.0f;    // orbit distance in meters
 bool g_mouse_captured = false;
 bool g_same_level_only = false;
+// Hash of the creature tiles the last gather drew; part of the shadow map key
+// so moving creatures still refresh their shadows.
+uint64_t g_creature_caster_hash = 0;
 bool g_cursor_dither_enabled = true;
 
 // cached frame state for screen_to_tile + the hover preselection box
@@ -1988,6 +1995,7 @@ void context::teardown()
                 SDL_ReleaseGPUTexture( device, slot.shadow_tex );
                 slot.shadow_tex = nullptr;
             }
+            slot.shadow_valid = false;
             if( slot.light_tex ) {
                 SDL_ReleaseGPUTexture( device, slot.light_tex );
                 slot.light_tex = nullptr;
@@ -2263,6 +2271,7 @@ bool ensure_targets( SDL_Renderer *renderer, const int w, const int h )
             SDL_ReleaseGPUTexture( g_ctx.device, slot.shadow_tex );
             slot.shadow_tex = nullptr;
         }
+        slot.shadow_valid = false;
         if( slot.light_tex ) {
             SDL_ReleaseGPUTexture( g_ctx.device, slot.light_tex );
             slot.light_tex = nullptr;
@@ -8244,6 +8253,13 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         return a.x() < b.x();
     } );
     g_profile.creature_positions += creature_positions.size();
+    uint64_t creature_hash = TERRAIN_GRID_HASH_BASIS;
+    for( const tripoint_bub_ms &p : creature_positions ) {
+        creature_hash = ( creature_hash ^ static_cast<uint64_t>( p.x() ) ) * TERRAIN_GRID_HASH_PRIME;
+        creature_hash = ( creature_hash ^ static_cast<uint64_t>( p.y() ) ) * TERRAIN_GRID_HASH_PRIME;
+        creature_hash = ( creature_hash ^ static_cast<uint64_t>( p.z() ) ) * TERRAIN_GRID_HASH_PRIME;
+    }
+    g_creature_caster_hash = creature_hash;
     for( const tripoint_bub_ms &p : creature_positions ) {
         g_shadow_only_gather = g_same_level_only && p.z() > cz;
         if( count >= MAX_DRAW_INSTANCES ) {
@@ -9854,9 +9870,12 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     const bool shadows_ready = caster_frustum && slot.shadow_tex && g_ctx.shadow_pipeline &&
                                g_ctx.shadow_sampler;
     frag_ub.shadow_params[0] = shadows_ready ? 1.0f : 0.0f;
-    const bool ao_ready = visual_effect_enabled( "RENDER3D_GTAO" ) && slot.depth_tex &&
-                          slot.ao_raw_tex && slot.ao_tex &&
-                          g_ctx.prepass_pipeline && g_ctx.gtao_pipeline &&
+    // The depth prepass runs whenever its pipeline exists: it costs one cheap
+    // depth-only pass and saves the world pass from shading overdraw. GTAO
+    // still needs its own targets and pipelines.
+    const bool prepass_ready = slot.depth_tex && g_ctx.prepass_pipeline;
+    const bool ao_ready = visual_effect_enabled( "RENDER3D_GTAO" ) && prepass_ready &&
+                          slot.ao_raw_tex && slot.ao_tex && g_ctx.gtao_pipeline &&
                           g_ctx.ao_blur_pipeline && g_ctx.linear_sampler;
     frag_ub.ao_params[0] = ao_ready ? 1.0f : 0.0f;
     const bool mrt_ready = slot.emissive_tex && g_ctx.pipeline_mrt &&
@@ -10000,7 +10019,57 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_EndGPURenderPass( cloud_pass );
     }
 
+    // The shadow map only depends on the light setup and the casters. Key both
+    // so a slot can keep the map it rendered last time: while the camera turns
+    // inside the sun's shadow extent the caster layout does not change.
+    uint64_t shadow_key = 0;
     if( shadows_ready ) {
+        shadow_key = TERRAIN_GRID_HASH_BASIS;
+        const auto mix = [&shadow_key]( const uint64_t value ) {
+            shadow_key = ( shadow_key ^ value ) * TERRAIN_GRID_HASH_PRIME;
+        };
+        const auto mix_float = [&mix]( const float value ) {
+            uint32_t bits = 0;
+            std::memcpy( &bits, &value, sizeof( bits ) );
+            mix( bits );
+        };
+        const point_abs_ms center_abs = here.get_abs( center ).xy();
+        mix( static_cast<uint64_t>( center_abs.x() ) );
+        mix( static_cast<uint64_t>( center_abs.y() ) );
+        mix( g_terrain_height.serial );
+        mix( static_cast<uint64_t>( to_turn<int>( calendar::turn ) ) );
+        mix( here.draw_cache_revision() );
+        mix( g_creature_caster_hash );
+        mix( g_same_level_only ? 1 : 0 );
+        for( const float value : light_vp.c ) {
+            mix_float( value );
+        }
+        mix_float( shadow_uniforms.water_vertex[3] );
+        const bool grid_casters = terrain_grid_ready && !grid_segments.empty() &&
+                                  g_ctx.terrain_grid_shadow_pipeline;
+        mix( grid_casters ? 1 : 0 );
+        if( grid_casters ) {
+            for( const terrain_grid_segment &seg : grid_segments ) {
+                mix( seg.first_index );
+                mix( seg.num_indices );
+                mix( reinterpret_cast<uintptr_t>( seg.atlas ) );
+            }
+        }
+        for( const draw_segment &seg : segments ) {
+            if( seg.mode == MODE_FLATQUAD_DECAL ) {
+                continue;
+            }
+            mix( static_cast<uint64_t>( seg.mode ) );
+            mix( static_cast<uint64_t>( seg.first_instance ) );
+            mix( static_cast<uint64_t>( seg.num_instances ) );
+            mix( reinterpret_cast<uintptr_t>( seg.atlas ) );
+        }
+    } else {
+        slot.shadow_valid = false;
+    }
+    const bool shadow_cached = shadows_ready && slot.shadow_valid && slot.shadow_key == shadow_key;
+
+    if( shadows_ready && !shadow_cached ) {
         SDL_GPUDepthStencilTargetInfo shadow_depth{};
         shadow_depth.texture = slot.shadow_tex;
         shadow_depth.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -10058,9 +10127,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             SDL_DrawGPUPrimitives( shadow_pass, verts_per_instance, seg.num_instances, 0, seg.first_instance );
         }
         SDL_EndGPURenderPass( shadow_pass );
+        slot.shadow_key = shadow_key;
+        slot.shadow_valid = true;
     }
 
-    if( ao_ready ) {
+    if( prepass_ready ) {
         SDL_GPUDepthStencilTargetInfo prepass_depth{};
         prepass_depth.texture = slot.depth_tex;
         prepass_depth.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -10134,34 +10205,36 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_EndGPURenderPass( prepass );
         frag_ub.effect_params[3] = 0.0f;
 
-        SDL_GPUColorTargetInfo ao_raw_target{};
-        ao_raw_target.texture = slot.ao_raw_tex;
-        ao_raw_target.load_op = SDL_GPU_LOADOP_CLEAR;
-        ao_raw_target.store_op = SDL_GPU_STOREOP_STORE;
-        ao_raw_target.clear_color = { 1.0f, camera_far, 0.0f, 1.0f };
-        SDL_GPURenderPass *gtao_pass = SDL_BeginGPURenderPass( cmd, &ao_raw_target, 1, nullptr );
-        SDL_BindGPUGraphicsPipeline( gtao_pass, g_ctx.gtao_pipeline );
-        SDL_GPUTextureSamplerBinding depth_sampler{};
-        depth_sampler.texture = slot.depth_tex;
-        depth_sampler.sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( gtao_pass, 0, &depth_sampler, 1 );
-        SDL_PushGPUFragmentUniformData( cmd, 0, &gtao_ub, sizeof( gtao_ub ) );
-        SDL_DrawGPUPrimitives( gtao_pass, 3, 1, 0, 0 );
-        SDL_EndGPURenderPass( gtao_pass );
+        if( ao_ready ) {
+            SDL_GPUColorTargetInfo ao_raw_target{};
+            ao_raw_target.texture = slot.ao_raw_tex;
+            ao_raw_target.load_op = SDL_GPU_LOADOP_CLEAR;
+            ao_raw_target.store_op = SDL_GPU_STOREOP_STORE;
+            ao_raw_target.clear_color = { 1.0f, camera_far, 0.0f, 1.0f };
+            SDL_GPURenderPass *gtao_pass = SDL_BeginGPURenderPass( cmd, &ao_raw_target, 1, nullptr );
+            SDL_BindGPUGraphicsPipeline( gtao_pass, g_ctx.gtao_pipeline );
+            SDL_GPUTextureSamplerBinding depth_sampler{};
+            depth_sampler.texture = slot.depth_tex;
+            depth_sampler.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( gtao_pass, 0, &depth_sampler, 1 );
+            SDL_PushGPUFragmentUniformData( cmd, 0, &gtao_ub, sizeof( gtao_ub ) );
+            SDL_DrawGPUPrimitives( gtao_pass, 3, 1, 0, 0 );
+            SDL_EndGPURenderPass( gtao_pass );
 
-        SDL_GPUColorTargetInfo ao_target{};
-        ao_target.texture = slot.ao_tex;
-        ao_target.load_op = SDL_GPU_LOADOP_CLEAR;
-        ao_target.store_op = SDL_GPU_STOREOP_STORE;
-        ao_target.clear_color = { 1.0f, 0.0f, 0.0f, 1.0f };
-        SDL_GPURenderPass *ao_blur_pass = SDL_BeginGPURenderPass( cmd, &ao_target, 1, nullptr );
-        SDL_BindGPUGraphicsPipeline( ao_blur_pass, g_ctx.ao_blur_pipeline );
-        SDL_GPUTextureSamplerBinding ao_raw_sampler{};
-        ao_raw_sampler.texture = slot.ao_raw_tex;
-        ao_raw_sampler.sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( ao_blur_pass, 0, &ao_raw_sampler, 1 );
-        SDL_DrawGPUPrimitives( ao_blur_pass, 3, 1, 0, 0 );
-        SDL_EndGPURenderPass( ao_blur_pass );
+            SDL_GPUColorTargetInfo ao_target{};
+            ao_target.texture = slot.ao_tex;
+            ao_target.load_op = SDL_GPU_LOADOP_CLEAR;
+            ao_target.store_op = SDL_GPU_STOREOP_STORE;
+            ao_target.clear_color = { 1.0f, 0.0f, 0.0f, 1.0f };
+            SDL_GPURenderPass *ao_blur_pass = SDL_BeginGPURenderPass( cmd, &ao_target, 1, nullptr );
+            SDL_BindGPUGraphicsPipeline( ao_blur_pass, g_ctx.ao_blur_pipeline );
+            SDL_GPUTextureSamplerBinding ao_raw_sampler{};
+            ao_raw_sampler.texture = slot.ao_raw_tex;
+            ao_raw_sampler.sampler = g_ctx.sampler;
+            SDL_BindGPUFragmentSamplers( ao_blur_pass, 0, &ao_raw_sampler, 1 );
+            SDL_DrawGPUPrimitives( ao_blur_pass, 3, 1, 0, 0 );
+            SDL_EndGPURenderPass( ao_blur_pass );
+        }
     }
 
     // pass 1: the world clears color, loads the AO prepass depth when present,
@@ -10179,7 +10252,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     const SDL_GPUColorTargetInfo world_targets[2] = { color_target, emissive_target };
     SDL_GPUDepthStencilTargetInfo depth_target{};
     depth_target.texture = slot.depth_tex;
-    depth_target.load_op = ao_ready ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
+    depth_target.load_op = prepass_ready ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
     depth_target.store_op = sky_ready || water_ready || precipitation_ready || bounce_ready ?
                             SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
     depth_target.clear_depth = 1.0f;
