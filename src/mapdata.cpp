@@ -22,6 +22,7 @@
 #include "calendar.h"
 #include "character.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "debug.h"
 #include "effect_on_condition.h"
 #include "enum_conversions.h"
@@ -1321,6 +1322,11 @@ void map_data_common_t::load( const JsonObject &jo, const std::string &src )
         looks_like = jo.get_string( "copy-from" );
     }
     optional( jo, was_loaded, "looks_like", looks_like );
+    load_color_grading_mask( jo, color_grading );
+    if( color_grading && color_grading->opacity != 1.0f ) {
+        jo.get_object( "color_grading_mask" ).throw_error_at( "opacity",
+                "terrain and furniture color grading does not support transparency" );
+    }
     optional( jo, was_loaded, "comfort", comfort, 0 );
 
     if( jo.has_member( "connect_groups" ) ) {

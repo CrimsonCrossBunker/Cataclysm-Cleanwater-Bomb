@@ -3435,8 +3435,8 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int subtile, int rota, lit_level ll,
                                       bool apply_night_vision_goggles, int &height_3d, int intensity )
 {
-    return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
-            ll, -1, apply_night_vision_goggles, height_3d, intensity, "", point() );
+    return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
+            ll, apply_night_vision_goggles, height_3d, intensity, "", point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3444,8 +3444,8 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int subtile, int rota, lit_level ll,
                                       bool apply_night_vision_goggles, int &height_3d )
 {
-    return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
-            ll, -1, apply_night_vision_goggles, height_3d, 0, "", point() );
+    return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
+            ll, apply_night_vision_goggles, height_3d, 0, "", point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3454,8 +3454,8 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       bool apply_night_vision_goggles, int &height_3d,
                                       int intensity_level, const std::string &variant )
 {
-    return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
-            ll, -1, apply_night_vision_goggles, height_3d, intensity_level,
+    return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
+            ll, apply_night_vision_goggles, height_3d, intensity_level,
             variant, point() );
 }
 
@@ -3466,6 +3466,17 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int intensity_level, const std::string &variant,
                                       const point &offset )
 {
+    restore_on_out_of_scope<std::optional<color_grading_mask>> restore_mask( pending_color_grading_ );
+    restore_on_out_of_scope<bool> restore_frozen( pending_frozen_fallback_ );
+    if( category == TILE_CATEGORY::TERRAIN ) {
+        const ter_str_id type( id );
+        pending_color_grading_ = type.is_valid() ? type->color_grading : std::nullopt;
+        pending_frozen_fallback_ = false;
+    } else if( category == TILE_CATEGORY::FURNITURE ) {
+        const furn_str_id type( id );
+        pending_color_grading_ = type.is_valid() ? type->color_grading : std::nullopt;
+        pending_frozen_fallback_ = false;
+    }
     return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
             ll, -1, apply_night_vision_goggles, height_3d, intensity_level,
             variant, offset );
