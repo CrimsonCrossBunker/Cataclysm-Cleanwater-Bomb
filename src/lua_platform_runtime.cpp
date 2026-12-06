@@ -3302,6 +3302,18 @@ void hash_part( std::uint64_t &state, const std::optional<color_grading_mask> &m
     }
 }
 
+std::optional<color_grading_mask> read_map_color_grading_mask(
+    const sol::table &options, const char *context )
+{
+    std::optional<color_grading_mask> mask = color_grading_mask_from_lua(
+                options["color_grading_mask"], std::string( context ) + " color_grading_mask" );
+    if( mask && mask->opacity != 1.0f ) {
+        throw std::invalid_argument(
+            std::string( context ) + " color_grading_mask does not support transparency" );
+    }
+    return mask;
+}
+
 bool platform_filesystem_path_is_within(
     const std::filesystem::path &path,
     const std::filesystem::path &directory )
@@ -4444,11 +4456,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->name = options.get_or( "name", std::string() );
         definition->description = options.get_or( "description", std::string() );
         definition->color = options.get_or( "color", std::string() );
-        definition->color_grading = color_grading_mask_from_lua(
-                                        options["color_grading_mask"], "Furniture color_grading_mask" );
-        if( definition->color_grading && definition->color_grading->opacity != 1.0f ) {
-            throw std::invalid_argument( "Furniture color_grading_mask does not support transparency" );
-        }
+        definition->color_grading = read_map_color_grading_mask( options, "Furniture" );
         definition->symbol = options.get_or( "symbol", std::string() );
         definition->movecost = options.get_or<std::int64_t>( "move_cost_mod", 0 );
         definition->required_str = options.get_or<std::int64_t>( "required_str", 0 );
@@ -4481,11 +4489,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->name = options.get_or( "name", std::string() );
         definition->description = options.get_or( "description", std::string() );
         definition->color = options.get_or( "color", std::string() );
-        definition->color_grading = color_grading_mask_from_lua(
-                                        options["color_grading_mask"], "Terrain color_grading_mask" );
-        if( definition->color_grading && definition->color_grading->opacity != 1.0f ) {
-            throw std::invalid_argument( "Terrain color_grading_mask does not support transparency" );
-        }
+        definition->color_grading = read_map_color_grading_mask( options, "Terrain" );
         definition->symbol = options.get_or( "symbol", std::string() );
         definition->movecost = options.get_or<std::int64_t>( "move_cost", 0 );
         definition->light_emitted = options.get_or<std::int64_t>( "light_emitted", 0 );
