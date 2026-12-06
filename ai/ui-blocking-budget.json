@@ -1738,10 +1738,6 @@
       "max_legacy_calls": 0,
       "min_headless_guards": 0
     },
-    "src/domains/savegame/uistate_serialization.cpp": {
-      "max_legacy_calls": 0,
-      "min_headless_guards": 0
-    },
     "src/domains/savegame/world_save_metadata.cpp": {
       "max_legacy_calls": 0,
       "min_headless_guards": 0

@@ -102,7 +102,8 @@ class json_item_substitution
     public:
         std::vector<item> get_bonus_items( const std::vector<trait_id> &traits,
                                            const ccb::sim::WorldRuntime *world = nullptr ) const;
-        std::vector<item> get_substitution( const item &it, const std::vector<trait_id> &traits ) const;
+        std::vector<item> get_substitution( const item &it, const std::vector<trait_id> &traits,
+                                            const ccb::sim::WorldRuntime *world = nullptr ) const;
 } item_substitutions;
 } // namespace
 
@@ -612,9 +613,9 @@ std::string profession::description( bool male ) const
     }
 }
 
-static time_point advanced_spawn_time()
+static time_point advanced_spawn_time( const ccb::sim::WorldRuntime *const world )
 {
-    return calendar::start_of_game;
+    return calendar::start_of_game_for( world );
 }
 
 signed int profession::point_cost() const
@@ -639,9 +640,9 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
                                    const ccb::sim::WorldRuntime *const world ) const
 {
     std::list<item> result;
-    auto add_legacy_items = [&result]( const itypedecvec & vec ) {
+    auto add_legacy_items = [&result, world]( const itypedecvec & vec ) {
         for( const itypedec &elem : vec ) {
-            item it( elem.type_id, advanced_spawn_time(), item::default_charges_tag {} );
+            item it( elem.type_id, advanced_spawn_time( world ), item::default_charges_tag {} );
             if( !elem.snip_id.is_null() ) {
                 ccb::domains::items::set_snippet( it,  elem.snip_id );
             }
@@ -654,9 +655,9 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
     add_legacy_items( male ? legacy_starting_items_male : legacy_starting_items_female );
 
     std::vector<item> group_both = item_group::items_from( _starting_items,
-                                   advanced_spawn_time(), spawn_flags::none, world );
+                                   advanced_spawn_time( world ), spawn_flags::none, world );
     std::vector<item> group_gender = item_group::items_from( male ? _starting_items_male :
-                                     _starting_items_female, advanced_spawn_time(), spawn_flags::none, world );
+                                     _starting_items_female, advanced_spawn_time( world ), spawn_flags::none, world );
     result.insert( result.begin(), std::make_move_iterator( group_both.begin() ),
                    std::make_move_iterator( group_both.end() ) );
     result.insert( result.begin(), std::make_move_iterator( group_gender.begin() ),
@@ -671,7 +672,7 @@ std::list<item> profession::items( bool male, const std::vector<trait_id> &trait
         }
     }
     for( auto iter = result.begin(); iter != result.end(); ) {
-        const std::vector<item> sub = item_substitutions.get_substitution( *iter, traits );
+        const std::vector<item> sub = item_substitutions.get_substitution( *iter, traits, world );
         if( !sub.empty() ) {
             result.insert( result.begin(), sub.begin(), sub.end() );
             iter = result.erase( iter );
@@ -1217,13 +1218,13 @@ bool json_item_substitution::trait_requirements::meets_condition( const std::vec
 }
 
 std::vector<item> json_item_substitution::get_substitution( const item &it,
-        const std::vector<trait_id> &traits ) const
+        const std::vector<trait_id> &traits, const ccb::sim::WorldRuntime *const world ) const
 {
     auto iter = substitutions.find( it.typeId() );
     std::vector<item> ret;
     if( iter == substitutions.end() ) {
         for( const item *con : it.all_items_top() ) {
-            const auto sub = get_substitution( *con, traits );
+            const auto sub = get_substitution( *con, traits, world );
             ret.insert( ret.end(), sub.begin(), sub.end() );
         }
         return ret;
@@ -1239,7 +1240,7 @@ std::vector<item> json_item_substitution::get_substitution( const item &it,
 
     const int old_amt = it.count();
     for( const substitution::info &inf : sub->infos ) {
-        item result( inf.new_item, advanced_spawn_time() );
+        item result( inf.new_item, advanced_spawn_time( world ) );
         int new_amount = std::max( 1, static_cast<int>( std::round( inf.ratio * old_amt ) ) );
 
         if( !result.count_by_charges() ) {
@@ -1264,7 +1265,7 @@ std::vector<item> json_item_substitution::get_bonus_items( const std::vector<tra
     for( const auto &pair : bonuses ) {
         if( pair.second.meets_condition( traits ) ) {
             const std::vector<item> &items = item_group::items_from(
-                                                 pair.first, advanced_spawn_time(), spawn_flags::none, world );
+                                                 pair.first, advanced_spawn_time( world ), spawn_flags::none, world );
             // ret = ret + items
             ret.reserve( ret.size() + items.size() );
             ret.insert( ret.end(), items.begin(), items.end() );

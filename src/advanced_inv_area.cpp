@@ -24,7 +24,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_type.h"
 #include "vehicle.h"
@@ -231,16 +230,17 @@ static tripoint_rel_ms aim_vector( aim_location id )
 
 void advanced_inv_area::set_container_position( Character &player_character )
 {
+    ccb::sim::WorldRuntime *const rt = player_character.world();
+    const int container_loc = rt != nullptr ? rt->activity_ui().adv_inv_container_location : -1;
     // update the offset of the container based on location
-    if( uistate.adv_inv_container_location == AIM_DRAGGED ) {
+    if( container_loc == AIM_DRAGGED ) {
         off = player_character.body_state().grab_point;
     } else {
-        off = aim_vector( static_cast<aim_location>( uistate.adv_inv_container_location ) );
+        off = aim_vector( static_cast<aim_location>( container_loc ) );
     }
     // update the absolute position
     pos = player_character.pos_bub() + off;
     // update vehicle information
-    ccb::sim::WorldRuntime *const rt = player_character.world();
     if( rt == nullptr || rt->active_map_context() == nullptr ) {
         veh = nullptr;
         vstor = -1;

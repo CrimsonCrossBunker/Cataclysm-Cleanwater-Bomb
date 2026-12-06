@@ -54,7 +54,6 @@
 #include "talker.h"
 #include "text_snippets.h"
 #include "translations.h"
-#include "uistate.h"
 #include "weighted_list.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -2244,7 +2243,7 @@ bool Character::mutate_towards( const trait_id &mut, const mutation_category_id 
     if( !mdata.dummy ) {
         set_mutation( mut, chosen_var );
     }
-    if( do_interrupt && uistate.distraction_mutation && world() != nullptr &&
+    if( do_interrupt && world() != nullptr && world()->distractions().distraction_mutation &&
         this == &world()->player() ) {
         ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::mutation,
                 _( "You mutate!" ) );
@@ -2535,7 +2534,8 @@ void ccb::domains::character::remove_mutation( Character &char_self,  const trai
                                              lost_name );
         }
     }
-    if( !silent && uistate.distraction_mutation && char_self.world() != nullptr &&
+    if( !silent && char_self.world() != nullptr &&
+        char_self.world()->distractions().distraction_mutation &&
         &char_self == &char_self.world()->player() ) {
         ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
                 distraction_type::mutation, _( "You mutate!" ) );

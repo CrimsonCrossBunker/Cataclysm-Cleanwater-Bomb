@@ -566,7 +566,7 @@ std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_
     }
 
     p->add_msg_if_player( m_info, _( "Your HUD lights-up: \"Your shift ends in %s\"." ),
-                          to_string( shift ) );
+                          to_string( ( p != nullptr ? p->world() : nullptr ), shift ) );
     return 0;
 }
 

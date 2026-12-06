@@ -18,7 +18,7 @@
 #include "map_selector.h"
 #include "player_helpers.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 
 static const itype_id itype_jeans( "jeans" );
 

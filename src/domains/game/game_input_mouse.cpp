@@ -89,7 +89,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "veh_appliance.h"
 #include "veh_type.h"
 #include "vehicle_control.h"

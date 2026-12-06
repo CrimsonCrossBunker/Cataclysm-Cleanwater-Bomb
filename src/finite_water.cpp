@@ -656,7 +656,7 @@ bool set_water_charges( map &here, const tripoint_abs_ms &p, int charges,
         }
     }
     if( charges > 0 ) {
-        item water( ter.liquid_source_item_id, calendar::start_of_cataclysm );
+        item water( ter.liquid_source_item_id, calendar::start_of_cataclysm_for( here.world() ) );
         water.charges = charges;
         items.insert( std::move( water ) );
         return true;

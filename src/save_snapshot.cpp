@@ -403,7 +403,7 @@ std::string snapshot_info::display_label() const
 {
     std::string label = name;
     if( turn > 0 ) {
-        label += string_format( " — %s", to_string( time_point::from_turn( turn ) ) );
+        label += string_format( " — %s", to_string( nullptr, time_point::from_turn( turn ) ) );
     }
     if( !character_name.empty() ) {
         label += string_format( " (%s)", character_name );

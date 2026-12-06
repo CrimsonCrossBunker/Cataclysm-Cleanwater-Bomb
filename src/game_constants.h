@@ -27,6 +27,8 @@ constexpr int EXPLOSION_MULTIPLIER = 7;
 
 constexpr int fov_3d_z_range = 10;
 
+constexpr int DEFAULT_TILESET_ZOOM = 16;
+
 
 // only can wear a maximum of two of any type of clothing.
 constexpr int MAX_WORN_PER_TYPE = 2;

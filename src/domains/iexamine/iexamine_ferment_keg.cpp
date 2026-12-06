@@ -117,7 +117,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -164,7 +163,7 @@ void handle_closed_fermentation_input( Character &who, map &here, const tripoint
                                        const std::function<bool()> &still_there )
 {
     auto command = fermentation_vessel::capture( who, here, pos, operation::finish, &*input );
-    const time_duration remaining = fermentation_vessel::duration( vessel, *input ) -
+    const time_duration remaining = fermentation_vessel::duration( vessel, *input, here.world() ) -
                                     ccb::domains::items::age( *( input ), calendar::now( here.world() ) );
     who.add_msg_if_player( compost ? _( "There's a tank of %s set to ferment there." ) :
                            _( "There's a vat of %s set to ferment there." ), input->tname() );

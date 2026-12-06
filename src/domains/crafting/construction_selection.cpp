@@ -67,7 +67,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_type.h"
@@ -114,9 +113,10 @@ bool can_construct( const map &here, const construction &con, const tripoint_bub
 {
     // Both lock kinds: a craft's own tile and any tile supplying it a provider.
     const tripoint_abs_ms abs_p = here.get_abs( p );
-    if( get_craft_reservations().craft_site_reserved( abs_p ) ||
-        get_craft_reservations().provider_tile_reserved( abs_p ) ) {
-        return false;
+    if( const craft_reservation_index *const idx = try_get_craft_reservations( here.world() ) ) {
+        if( idx->craft_site_reserved( abs_p ) || idx->provider_tile_reserved( abs_p ) ) {
+            return false;
+        }
     }
     const furn_id &f = here.furn( p );
     const ter_id &t = here.ter( p );

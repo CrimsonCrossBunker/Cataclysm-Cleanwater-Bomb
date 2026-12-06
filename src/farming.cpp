@@ -124,7 +124,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
               here.ter( tap.pos_bub( here ) ) == ter_str_id( "t_tree_maple_tapped" ) ) ||
             !who.crafting_inventory().has_quality( quality_id( "DRILL" ) ) ||
             !who.crafting_inventory().has_quality( quality_id( "HAMMER" ) ) ||
-            !craft_reservation::usable_by_automation( *tap ) ||
+            !craft_reservation::usable_by_automation( who.world(), *tap ) ||
             ( container && ( !maple_container_accepts_sap( container ) || tap == container ||
                              tap->has_item( *container ) || container->has_item( *tap ) ) ) ) {
             return false;
@@ -145,7 +145,7 @@ bool work_maple_tree( Character &who, map &here, const farming_command &command 
           container == tap || container->has_item( *tap ) ) ) {
         return false;
     }
-    if( container && !craft_reservation::usable_by_automation( *container ) ) {
+    if( container && !craft_reservation::usable_by_automation( who.world(), *container ) ) {
         return false;
     }
     const character_action_guard lifetime( who );
@@ -624,9 +624,12 @@ bool execute_farming_command( Character &who, const farming_command &command )
                 !warm_enough_to_plant( *wr->weather(), tile, command.material ).success() ) {
                 return false;
             }
+            const auto usable_seed = [&who]( const item & it ) {
+                return craft_reservation::usable_by_automation( who.world(), it );
+            };
             const bool available = command.material->count_by_charges() ?
-                                   who.has_charges( command.material, 1, craft_reservation::usable_by_automation ) :
-                                   who.has_amount( command.material, 1, false, craft_reservation::usable_by_automation );
+                                   who.has_charges( command.material, 1, usable_seed ) :
+                                   who.has_amount( command.material, 1, false, usable_seed );
             if( !available ) {
                 return false;
             }

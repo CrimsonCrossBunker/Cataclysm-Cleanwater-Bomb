@@ -63,7 +63,7 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
     // Check that the NPC has a usable firestarter tool.
     bool found_tool = false;
     visit_items( [this, &found_tool]( item * it, item * ) -> VisitResponse {
-        if( craft_reservation::usable_by_automation( *it ) &&
+        if( craft_reservation::usable_by_automation( world(), *it ) &&
         is_usable_npc_firestarter( *this, *it ) )
     {
         found_tool = true;
@@ -85,12 +85,12 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
     // doesn't drop its own weapon into the fire.
     const item *wielded_ptr = get_wielded_item().get_item();
     bool has_firewood = false;
-    visit_items( [&has_firewood, wielded_ptr]( item * it, item * ) -> VisitResponse {
+    visit_items( [this, &has_firewood, wielded_ptr]( item * it, item * ) -> VisitResponse {
         if( it == wielded_ptr )
         {
             return VisitResponse::NEXT;
         }
-        if( craft_reservation::contains_reserved( *it ) )
+        if( craft_reservation::contains_reserved( world(), *it ) )
         {
             return VisitResponse::SKIP;
         }
@@ -162,7 +162,7 @@ static npc::need_result execute_warmth_fire_spot( npc &who, map &here,
     item *fire_tool = nullptr;
     const iuse_actor *actor = nullptr;
     who.visit_items( [&who, &fire_tool, &actor]( item * it, item * ) -> VisitResponse {
-        if( !craft_reservation::usable_by_automation( *it ) ||
+        if( !craft_reservation::usable_by_automation( who.world(), *it ) ||
             !is_usable_npc_firestarter( who, *it ) ) {
             return VisitResponse::NEXT;
         }
@@ -177,11 +177,11 @@ static npc::need_result execute_warmth_fire_spot( npc &who, map &here,
     if( !ccb::domains::maps::is_flammable( here, target_bub ) ) {
         item *fuel = nullptr;
         const item *wielded_ptr = who.get_wielded_item().get_item();
-        who.visit_items( [&fuel, wielded_ptr]( item * it, item * ) -> VisitResponse {
+        who.visit_items( [&who, &fuel, wielded_ptr]( item * it, item * ) -> VisitResponse {
             if( it == wielded_ptr ) {
                 return VisitResponse::NEXT;
             }
-            if( craft_reservation::contains_reserved( *it ) ) {
+            if( craft_reservation::contains_reserved( who.world(), *it ) ) {
                 return VisitResponse::SKIP;
             }
             if( it->has_flag( flag_FIREWOOD ) ) {

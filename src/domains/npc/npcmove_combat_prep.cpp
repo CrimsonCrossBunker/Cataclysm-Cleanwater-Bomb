@@ -94,7 +94,7 @@ item_location npc::find_reloadable()
     // TODO: Make it understand smaller and bigger magazines
     item_location reloadable;
     visit_items( [this, &reloadable]( item * node, item * ) {
-        if( !craft_reservation::usable_by_automation( *node ) ||
+        if( !craft_reservation::usable_by_automation( world(), *node ) ||
             !wants_to_reload( *this, *node ) ) {
             return VisitResponse::NEXT;
         }
@@ -161,7 +161,7 @@ item::reload_option npc::select_ammo( const item_location &base, bool, bool empt
     // is touched here.
     ammo_list.erase( std::remove_if( ammo_list.begin(), ammo_list.end(),
     [this]( const item::reload_option & opt ) {
-        return !opt || !craft_reservation::usable_by_automation( *opt.ammo ) ||
+        return !opt || !craft_reservation::usable_by_automation( world(), *opt.ammo ) ||
                ( is_player_ally() && !opt.ammo->is_owned_by( *this, true ) ) ||
                ( opt.ammo->is_magazine() &&
                  opt.ammo->ammo_remaining() <= opt.target->ammo_remaining() );

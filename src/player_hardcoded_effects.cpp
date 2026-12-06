@@ -51,7 +51,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "vitamin.h"
 #include "weather.h"
@@ -734,7 +733,8 @@ static void eff_fun_teleglow( Character &u, effect &it )
                 for( const MonsterGroupResult &mgr : spawn_details ) {
                     ccb::domains::game::place_critter_at( *u.world(), mgr.id, dest );
                 }
-                if( uistate.distraction_hostile_spotted && player_character.sees( here, dest ) ) {
+                if( u.world() != nullptr && u.world()->distractions().distraction_hostile_spotted &&
+                    player_character.sees( here, dest ) ) {
                     ccb::domains::game::cancel_activity_or_ignore_query( *u.world(),
                             distraction_type::hostile_spotted_far,
                             _( "A monster appears nearby!" ) );
@@ -1125,7 +1125,7 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
     }
     if( u.has_trait( trait_CHLOROMORPH ) ) {
         if( u.world() != nullptr && u.world()->weather() != nullptr &&
-            incident_sun_irradiance( u.world()->weather()->weather_id,
+            incident_sun_irradiance( u.world(), u.world()->weather()->weather_id,
                                      calendar::now( u.world() ) ) > irradiance::low ) {
             if( u.has_active_mutation( trait_CHLOROMORPH ) && u.get_sleepiness() <= 25 ) {
                 u.set_sleepiness( 25 );
@@ -1387,7 +1387,8 @@ void eff_fun_attention( Character &char_self, effect &it )
                 nullptr, false, nullptr, false, char_self.world() ) ) {
             ccb::domains::game::place_critter_at( *char_self.world(), mgr.id, dest );
         }
-        if( uistate.distraction_hostile_spotted &&
+        if( char_self.world() != nullptr &&
+            char_self.world()->distractions().distraction_hostile_spotted &&
             char_self.world()->player().sees( here, dest ) ) {
             ccb::domains::game::cancel_activity_or_ignore_query( *char_self.world(),
                     distraction_type::hostile_spotted_far,

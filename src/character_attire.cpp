@@ -1869,7 +1869,7 @@ std::list<item> outfit::use_amount( const itype_id &it, int quantity,
                                     Character &wearer )
 {
     for( auto a = worn.begin(); a != worn.end() && quantity > 0; ) {
-        if( !craft_reservation::contains_reserved( *a ) &&
+        if( !craft_reservation::contains_reserved( wearer.world(), *a ) &&
             a->use_amount( it, quantity, used, filter ) ) {
             ccb::domains::items::on_takeoff( *(a),  wearer );
             a = worn.erase( a );

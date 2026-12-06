@@ -103,7 +103,9 @@ void terrain_examine_selection::deserialize( const JsonObject &data )
 bool can_use_pit_plank( Character &who, map &here, const item_location &plank )
 {
     if( !plank || plank->typeId() != itype_2x4 || plank->count() <= 0 ||
-        !is_crafting_component( *plank ) || !craft_reservation::usable_by_automation( *plank ) ||
+        !is_crafting_component( *plank ) ||
+        !craft_reservation::usable_by_automation( who.world() != nullptr ? who.world() : here.world(),
+                *plank ) ||
         !plank->is_owned_by( who, true ) || !who.can_drop( *plank ).success() ||
         !can_remove_from_item_pockets( who, plank ) ) {
         return false;

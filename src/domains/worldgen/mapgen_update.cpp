@@ -129,9 +129,10 @@ void update_mapgen_function_json::finalize_parameters()
     finalize_parameters_common();
 }
 
-void update_mapgen_function_json::check() const
+void update_mapgen_function_json::check(
+    ccb::internal::mapgen_split::mapgen_check_cache *active_cache ) const
 {
-    check_common();
+    check_common( active_cache );
 }
 
 bool update_mapgen_function_json::setup_update( const JsonObject &jo )
@@ -181,7 +182,8 @@ ret_val<void> update_mapgen_function_json::update_map_internal(
     update_smap.rotate( 4 - rotation );
     update_smap.mirror( mirror_horizontal, mirror_vertical );
 
-    mapgendata md_base( omt_pos, *update_smap.cast_to_map(), 0.0f, calendar::start_of_cataclysm, miss );
+    mapgendata md_base( omt_pos, *update_smap.cast_to_map(), 0.0f,
+                        calendar::start_of_cataclysm_for( rt ), miss );
     mapgendata md( md_base, args );
 
     ret_val<void> const u = update_map( md, offset, verify );
@@ -520,8 +522,8 @@ bool apply_construction_marker_in(
     update_tmap.mirror( mirror_horizontal, mirror_vertical );
 
     {
-        mapgendata md_base( omt_pos, *update_tmap.cast_to_map(), 0.0f, calendar::start_of_cataclysm,
-                            nullptr );
+        mapgendata md_base( omt_pos, *update_tmap.cast_to_map(), 0.0f,
+                            calendar::start_of_cataclysm_for( rt ), nullptr );
         mapgendata md( md_base, args );
 
         rotation_guard rot( md );

@@ -54,9 +54,11 @@ bool reachable_station( const Character &who, map &here, const tool_activity_tar
         return false;
     }
     const tripoint_bub_ms tile = here.get_bub( target.position );
+    const craft_reservation_index *const idx =
+        try_get_craft_reservations( here.world() != nullptr ? here.world() : who.world() );
     return here.has_loaded_submap( tile ) && !here.veh_at( tile ) && target.matches( here ) &&
            here.furn( tile )->has_examine( iexamine::reload_furniture ) &&
-           !get_craft_reservations().provider_tile_reserved( target.position );
+           ( idx == nullptr || !idx->provider_tile_reserved( target.position ) );
 }
 } // namespace
 

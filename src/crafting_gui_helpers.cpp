@@ -43,7 +43,7 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
@@ -514,7 +514,7 @@ std::vector<std::string> recipe_info(
         const int expected_turns = ccb::domains::character::expected_time_to_craft( guy, recp, batch_size )
                                    / to_moves<int>( 1_turns );
         oss << string_format( _( "Time to complete: <color_cyan>%s</color>\n" ),
-                              to_string( time_duration::from_turns( expected_turns ) ) );
+                              to_string( guy.world(), time_duration::from_turns( expected_turns ) ) );
     }
 
     const std::string batch_savings = recp.batch_savings_string();
@@ -1052,13 +1052,15 @@ static void recursively_expand_recipes( std::vector<const recipe *> &current,
     }
 
     const bool want_unread = highlight_unread_recipes && unread_recipes_first;
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( crafter.world() );
     const crafting_cost_context sort_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ), {} };
     std::unordered_map<const recipe *, std::string> sort_name_cache;
     std::stable_sort( tmp.begin(), tmp.end(), [
-                          &crafter, &availability_cache, want_unread, &sort_ctx, &sort_name_cache
+                          &crafter, &availability_cache, want_unread, ui, &sort_ctx, &sort_name_cache
     ]( const recipe * const a, const recipe * const b ) {
-        const bool a_read = !want_unread || uistate.read_recipes.count( a->ident() );
-        const bool b_read = !want_unread || uistate.read_recipes.count( b->ident() );
+        const bool a_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( a->ident() ) );
+        const bool b_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( b->ident() ) );
         return recipe_sort_compare( a, b,
                                     availability_cache.at( a ), availability_cache.at( b ),
                                     crafter, sort_ctx, a_read, b_read, want_unread, sort_name_cache );
@@ -1075,9 +1077,14 @@ static void expand_recipes( std::vector<const recipe *> &current,
                             const recipe_subset &available_recipes, const std::set<recipe_id> &hidden_recipes,
                             bool camp_crafting, temp_crafting_inventory *inventory_override )
 {
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( crafter.world() );
+    if( ui == nullptr ) {
+        return;
+    }
     for( size_t i = 0; i < current.size(); ++i ) {
         if( current[i]->is_nested()
-            && uistate.expanded_recipes.find( current[i]->ident() ) != uistate.expanded_recipes.end()
+            && ui->expanded_recipes.find( current[i]->ident() ) != ui->expanded_recipes.end()
           ) {
             recursively_expand_recipes( current, indent, availability_cache, i, crafter,
                                         unread_recipes_first, highlight_unread_recipes, available_recipes,
@@ -1119,12 +1126,14 @@ recipe_list_data build_recipe_list(
     const recipe_subset &available_recipes )
 {
     recipe_list_data result;
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( crafter.world() );
 
     if( skip_hidden_filter ) {
         result.entries = std::move( picking );
     } else {
         for( const recipe *r : picking ) {
-            if( uistate.hidden_recipes.find( r->ident() ) != uistate.hidden_recipes.end() ) {
+            if( ui != nullptr && ui->hidden_recipes.find( r->ident() ) != ui->hidden_recipes.end() ) {
                 continue;
             }
             // Hide nested groups with no available child recipes
@@ -1155,10 +1164,10 @@ recipe_list_data build_recipe_list(
         const crafting_cost_context sort_ctx{ ccb::domains::character::book_bonuses_nearby( crafter ), {} };
         std::unordered_map<const recipe *, std::string> sort_name_cache;
         std::stable_sort( result.entries.begin(), result.entries.end(), [
-                              &crafter, &availability_cache, want_unread, &sort_ctx, &sort_name_cache
+                              &crafter, &availability_cache, want_unread, ui, &sort_ctx, &sort_name_cache
         ]( const recipe * const a, const recipe * const b ) {
-            const bool a_read = !want_unread || uistate.read_recipes.count( a->ident() );
-            const bool b_read = !want_unread || uistate.read_recipes.count( b->ident() );
+            const bool a_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( a->ident() ) );
+            const bool b_read = !want_unread || ( ui != nullptr && ui->read_recipes.count( b->ident() ) );
             return recipe_sort_compare( a, b,
                                         availability_cache.at( a ), availability_cache.at( b ),
                                         crafter, sort_ctx, a_read, b_read, want_unread, sort_name_cache );
@@ -1167,8 +1176,10 @@ recipe_list_data build_recipe_list(
 
     // Set up indents and expand nested categories (must happen after sort)
     result.indent.assign( result.entries.size(), 0 );
+    const std::set<recipe_id> empty_hidden;
     expand_recipes( result.entries, result.indent, availability_cache, crafter,
-                    unread_first, highlight_unread, available_recipes, uistate.hidden_recipes,
+                    unread_first, highlight_unread, available_recipes,
+                    ui != nullptr ? ui->hidden_recipes : empty_hidden,
                     camp_crafting, inventory_override );
 
     // Build the parallel availability vector

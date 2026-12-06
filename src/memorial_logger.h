@@ -26,7 +26,7 @@ class memorial_log_entry
         memorial_log_entry( time_point, const oter_type_str_id &, std::string_view oter_name,
                             std::string_view msg );
 
-        std::string to_string() const;
+        std::string to_string( const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         void deserialize( const JsonObject &jo );
         void serialize( JsonOut & ) const;

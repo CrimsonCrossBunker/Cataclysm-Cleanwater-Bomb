@@ -183,14 +183,16 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
     // find out if there is a vehicle part here we can remove.
     std::vector<vehicle_part *> parts =
         veh->get_parts_at( &here, src_loc, "", part_status_flag::any );
+    const craft_reservation_index *const res_idx =
+        try_get_craft_reservations( here.world() != nullptr ? here.world() : you.world() );
     for( vehicle_part *part_elem : parts ) {
         const int vpindex = veh->index_of_part( part_elem, true );
         // if part is not on this vehicle, or if its attached to another part that needs to be removed first.
         if( vpindex < 0 || !ccb::domains::vehicles::topology::can_unmount( *(veh),  *part_elem ).success() ) {
             continue;
         }
-        if( get_craft_reservations().vehicle_part_reserved(
-                part_elem->get_base().uid().get_value() ) ) {
+        if( res_idx != nullptr &&
+            res_idx->vehicle_part_reserved( part_elem->get_base().uid().get_value() ) ) {
             continue;
         }
         const vpart_info &vpinfo = part_elem->info();
@@ -310,7 +312,7 @@ activity_reason_info multi_mine_activity_actor::multi_activity_can_do( Character
     }
     const bool is_wall_mining = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, src_loc );
     std::vector<item *> mining_inv = you.items_with( [&you, is_wall_mining]( const item & itm ) {
-        return craft_reservation::usable_by_automation( itm ) &&
+        return craft_reservation::usable_by_automation( you.world(), itm ) &&
                ( ( itm.has_flag( flag_DIG_TOOL ) && !itm.type->can_use( "JACKHAMMER" ) ) ||
                  ( itm.type->can_use( "JACKHAMMER" ) && ccb::domains::items::ammo_sufficient( itm,  &you ) &&
                    ( !is_wall_mining || itm.has_flag( flag_MULTI_DRILL ) ) ) );
@@ -338,8 +340,8 @@ activity_reason_info multi_mop_activity_actor::multi_activity_can_do( Character 
     // flag cache is fast negative only; a hit still pays for a filtered pass since the
     // cache can't express which mop a craft has claimed
     if( you.cache_has_item_with( json_flag_MOP ) &&
-    !you.items_with( []( const item & itm ) {
-    return craft_reservation::usable_by_automation( itm ) && itm.has_flag( json_flag_MOP );
+    !you.items_with( [&you]( const item & itm ) {
+    return craft_reservation::usable_by_automation( you.world(), itm ) && itm.has_flag( json_flag_MOP );
     } ).empty() ) {
         return activity_reason_info::ok( do_activity_reason::NEEDS_MOP );
     } else {
@@ -360,7 +362,7 @@ activity_reason_info multi_fish_activity_actor::multi_activity_can_do( Character
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
     }
     std::vector<item *> rod_inv = you.items_with( [&you]( const item & itm ) {
-        return craft_reservation::usable_by_automation( itm ) &&
+        return craft_reservation::usable_by_automation( you.world(), itm ) &&
                provider_quality_level( itm, qual_FISHING_ROD, &you, false ) >= 1;
     } );
     if( rod_inv.empty() ) {

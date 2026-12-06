@@ -310,7 +310,8 @@ class effect
         /** Returns the name displayed in the player status window. */
         std::string disp_name() const;
         /** Returns the description displayed in the player status window. */
-        std::string disp_desc( bool reduced = false, const time_point &now = calendar::turn_zero ) const;
+        std::string disp_desc( bool reduced = false, const time_point &now = calendar::turn_zero,
+                               const ccb::sim::WorldRuntime *world = nullptr ) const;
         /** Returns the short description as set in json. */
         std::string disp_short_desc( bool reduced = false ) const;
         /** Returns the mod source info. */

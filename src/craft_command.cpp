@@ -51,7 +51,7 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include "units.h"
 #include "visitable.h"
 #include "vpart_position.h"
@@ -439,16 +439,17 @@ void craft_command::record_selection()
         return;
     }
 
-    const auto iter = std::find( uistate.recent_recipes.begin(), uistate.recent_recipes.end(),
+    auto &recent_recipes = ccb::domains::character::world_ui_session( *wr ).recent_recipes;
+    const auto iter = std::find( recent_recipes.begin(), recent_recipes.end(),
                                  rec->ident() );
-    if( iter != uistate.recent_recipes.end() ) {
-        uistate.recent_recipes.erase( iter );
+    if( iter != recent_recipes.end() ) {
+        recent_recipes.erase( iter );
     }
 
-    uistate.recent_recipes.push_back( rec->ident() );
+    recent_recipes.push_back( rec->ident() );
 
-    if( uistate.recent_recipes.size() > 20 ) {
-        uistate.recent_recipes.erase( uistate.recent_recipes.begin() );
+    if( recent_recipes.size() > 20 ) {
+        recent_recipes.erase( recent_recipes.begin() );
     }
 }
 

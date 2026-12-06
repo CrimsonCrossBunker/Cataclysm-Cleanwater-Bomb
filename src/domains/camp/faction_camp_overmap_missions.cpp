@@ -143,7 +143,7 @@ void basecamp::start_cut_logs( const mission_id &miss_id, float exertion_level )
         if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::start_cut_logs",
                 string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                        chop_time, travel_time, path.dist, trips, need_food ) ) ) ) {
+                        chop_time, travel_time, path.dist, trips, need_food, world() ) ) ) ) {
             return;
         }
 
@@ -191,7 +191,7 @@ void basecamp::start_clearcut( const mission_id &miss_id, float exertion_level )
         if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::start_clearcut",
                 string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                        chop_time, travel_time, path.dist, 2, need_food ) ) ) ) {
+                        chop_time, travel_time, path.dist, 2, need_food, world() ) ) ) ) {
             return;
         }
 
@@ -245,7 +245,7 @@ void basecamp::start_setup_hide_site( const mission_id &miss_id, float exertion_
         if( !ccb::sim::prompts::confirm_gameplay_yn(
                 "basecamp::start_setup_hide_site",
                 string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time,
-                        build_time, travel_time, path.dist, trips, need_food ) ) ) ) {
+                        build_time, travel_time, path.dist, trips, need_food, world() ) ) ) ) {
             return;
         }
         npc_ptr comp = start_mission( miss_id,
@@ -335,7 +335,7 @@ void basecamp::start_relay_hide_site( const mission_id &miss_id, float exertion_
             if( !ccb::sim::prompts::confirm_gameplay_yn(
                     "basecamp::start_relay_hide_site",
                     string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, build_time,
-                            travel_time, path.dist, trips, need_food ) ) ) ) {
+                            travel_time, path.dist, trips, need_food, world() ) ) ) ) {
                 return;
             }
 
@@ -518,7 +518,7 @@ void basecamp::start_fortifications( const mission_id &miss_id, float exertion_l
     if( !ccb::sim::prompts::confirm_gameplay_yn(
             "basecamp::start_fortifications",
             string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, build_time,
-                    travel_time, dist, trips, need_food ) ) ) ) {
+                    travel_time, dist, trips, need_food, world() ) ) ) ) {
         return;
     } else if( !making.deduped_requirements().can_make_with_inventory( nullptr, _inv,
             making.get_component_filter(), ( fortify_om.size() * 2 ) - 2 ) ) {
@@ -575,7 +575,7 @@ void basecamp::start_combat_mission( const mission_id &miss_id, float exertion_l
     if( !ccb::sim::prompts::confirm_gameplay_yn(
             "basecamp::start_combat_mission",
             string_format( _( "Trip Estimate:\n%s" ), camp_trip_description( total_time, 0_hours,
-                    travel_time, scout_path.dist, trips, need_food ) ) ) ) {
+                    travel_time, scout_path.dist, trips, need_food, world() ) ) ) ) {
         return;
     }
     npc_ptr comp = start_mission( miss_id, travel_time, true, _( "departs on patrol…" ),

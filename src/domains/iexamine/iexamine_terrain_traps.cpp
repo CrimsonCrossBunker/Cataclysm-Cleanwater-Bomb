@@ -119,7 +119,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -413,7 +412,8 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
     for( item *it : picklocks ) {
         int required_moves = lockpick_activity_actor::lockpicking_moves( item_location{you, it}, you );
         time_duration required_time = time_duration::from_turns( required_moves / you.get_speed() );
-        const std::string time_string = colorize( to_string( required_time, true ), c_light_gray );
+        const std::string time_string = colorize( to_string( you.world(), required_time, true ),
+                                        c_light_gray );
         std::string query = string_format( _( "Pick the lock of %1$s using your %2$s?" ),
                                            target_name, it->tname() );
         query += "\n";

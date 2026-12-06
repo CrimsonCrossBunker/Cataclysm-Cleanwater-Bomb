@@ -35,7 +35,8 @@ std::optional<bodypart_id> effect_body_part( const std::optional<script_game_id>
         const std::string &api_name );
 sol::table snapshot_effect( sol::state_view lua, const effect &entry,
                             const time_point &now = calendar::turn_zero,
-                            const mod_manager *mman = nullptr );
+                            const mod_manager *mman = nullptr,
+                            const ccb::sim::WorldRuntime *world = nullptr );
 const effect *find_effect( const Creature &creature, const efftype_id &id,
                            const std::optional<bodypart_id> &body_part );
 effect *find_effect( Creature &creature, const efftype_id &id,

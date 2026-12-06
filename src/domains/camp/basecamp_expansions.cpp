@@ -219,7 +219,7 @@ std::string basecamp::om_upgrade_description( const std::string &bldg, const map
                           comp );
     if( !trunc ) {
         comp += string_format( _( "Risk: None\nTime: %s\n" ),
-                               to_string( base_camps::to_workdays( base_time ) ) );
+                               to_string( world(), base_camps::to_workdays( base_time ) ) );
     }
     return comp;
 }

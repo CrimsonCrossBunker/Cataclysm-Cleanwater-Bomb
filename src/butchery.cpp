@@ -1621,7 +1621,7 @@ std::optional<butcher_type> butcher_submenu( Character &player_character,
     }
     const auto cut_time = [&]( butcher_type bt ) {
         const int bt_i = static_cast<int>( bt );
-        const std::string duration = to_string_clipped( cut_times[bt_i] );
+        const std::string duration = to_string_clipped( player_character.world(), cut_times[bt_i] );
         if( index != -1 ) {
             return duration;
         }

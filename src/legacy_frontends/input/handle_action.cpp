@@ -54,7 +54,7 @@
 #include "profiling.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "weather.h"
 #include "weather_type.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
@@ -448,6 +448,7 @@ bool game::handle_action()
     action_id act = ACTION_NULL;
     ccb::internal::combat_split::user_turn current_turn( &runtime() );
     avatar &player_character = sim_world().u;
+    flush_pending_world_ui_requests_to_uistate( runtime() );
     if( runtime().activity_choices().has_pending_choice() ) {
         if( std::optional<ccb::protocol::ChoiceSpec> spec =
                 runtime().activity_choices().take_pending_choice() ) {
@@ -493,6 +494,7 @@ bool game::handle_action()
         std::optional<std::function<void()>> open_menu_tmp = std::nullopt;
         std::swap( uistate.open_menu, open_menu_tmp );
         open_menu_tmp.value()();
+        flush_pending_world_ui_requests_to_uistate( runtime() );
         if( uistate.reopen_consume_menu ) {
             uistate.reopen_consume_menu = false;
             item_location consume_loc = game_menus::inv::consume(

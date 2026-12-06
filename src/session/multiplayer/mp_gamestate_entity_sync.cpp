@@ -373,7 +373,7 @@ std::string build_viewport( const ccb::sim::WorldRuntime &rt,
             } else if( p == avatar_pos ) {
                 tiles += '@';
             } else {
-                int sym = m.ter( p ).obj().symbol( now );
+                int sym = m.ter( p ).obj().symbol( now, m.world() );
                 char ch = ( sym >= 32 && sym < 127 ) ? static_cast<char>( sym ) : '?';
                 if( ch == '\\' || ch == '"' ) {
                     tiles += '\\';

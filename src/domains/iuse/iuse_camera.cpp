@@ -318,11 +318,11 @@ static void append_photo_background_and_meta(
 
     if( here.get_abs_sub().z() >= 0 && need_store_weather ) {
         photo_text += "\n\n";
-        if( is_dawn( calendar::now( here.world() ) ) ) {
+        if( is_dawn( here.world(), calendar::now( here.world() ) ) ) {
             photo_text += _( "It is <color_yellow>sunrise</color>. " );
-        } else if( is_dusk( calendar::now( here.world() ) ) ) {
+        } else if( is_dusk( here.world(), calendar::now( here.world() ) ) ) {
             photo_text += _( "It is <color_light_red>sunset</color>. " );
-        } else if( is_night( calendar::now( here.world() ) ) ) {
+        } else if( is_night( here.world(), calendar::now( here.world() ) ) ) {
             photo_text += _( "It is <color_dark_gray>night</color>. " );
         } else {
             photo_text += _( "It is day. " );
@@ -354,7 +354,7 @@ static item::extended_photo_def photo_def_for_camera_point( map &here,
     std::unordered_map<std::string, std::string> description_figures_appearance;
     std::vector<std::pair<std::string, std::string>> description_figures_status;
 
-    const std::string timestamp = to_string( time_point( calendar::now( here.world() ) ) );
+    const std::string timestamp = to_string( here.world(), time_point( calendar::now( here.world() ) ) );
     item::extended_photo_def photo;
     bool need_store_weather = false;
     int outside_tiles_num = 0;

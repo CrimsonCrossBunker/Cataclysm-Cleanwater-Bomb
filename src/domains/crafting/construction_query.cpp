@@ -64,7 +64,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_type.h"
@@ -167,7 +166,7 @@ float construction::time_scale( const ccb::sim::WorldRuntime *const world ) cons
     //incorporate construction time scaling
     if( options_manager::get_option<int>( ( world != nullptr ? world->options() : nullptr ),
                                           "CONSTRUCTION_SCALING" ) == 0 ) {
-        return calendar::season_ratio();
+        return calendar::season_ratio( world );
     } else {
         return options_manager::get_option<int>( ( world != nullptr ? world->options() : nullptr ),
                 "CONSTRUCTION_SCALING" ) / 100.0;
@@ -199,7 +198,7 @@ int construction::adjusted_time( const Character &builder ) const
 std::string construction::get_time_string( const Character &builder ) const
 {
     const time_duration turns = time_duration::from_moves( adjusted_time( builder ) );
-    return _( "Time to complete: " ) + colorize( to_string( turns ), color_data );
+    return _( "Time to complete: " ) + colorize( to_string( builder.world(), turns ), color_data );
 }
 
 std::vector < std::string > construction::get_folded_time_string( int width,

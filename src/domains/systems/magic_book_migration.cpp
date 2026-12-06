@@ -624,23 +624,24 @@ minmax_row_strings build_minmax_row_strings( const dialogue &d, const dbl_or_var
         return res;
     }
     res.draw_inc = inc != 0;
+    const ccb::sim::WorldRuntime *const wr = d.actor( false ) != nullptr ? d.actor( false )->world() : nullptr;
     switch( type ) {
         case minmax_row_type::DURATION:
             if( min < 100 ) {
                 res.min_str = color_string_from_number( min, string_format( _( "%.2f seconds" ), min / 100.f ) );
             } else {
-                res.min_str = color_string_from_number( min, to_string( time_duration::from_moves( min ), true ) );
+                res.min_str = color_string_from_number( min, to_string( wr, time_duration::from_moves( min ), true ) );
             }
             if( inc < 100 ) {
                 res.inc_str = color_string_from_number( inc, string_format( _( "%.2f seconds" ), inc / 100.f ),
                                                         true );
             } else {
-                res.inc_str = color_string_from_number( inc, to_string( time_duration::from_moves( inc ), true ) );
+                res.inc_str = color_string_from_number( inc, to_string( wr, time_duration::from_moves( inc ), true ) );
             }
             if( max < 100 ) {
                 res.max_str = color_string_from_number( max, string_format( _( "%.2f seconds" ), max / 100.f ) );
             } else {
-                res.max_str = color_string_from_number( max, to_string( time_duration::from_moves( max ), true ) );
+                res.max_str = color_string_from_number( max, to_string( wr, time_duration::from_moves( max ), true ) );
             }
             break;
         case minmax_row_type::ENERGY:

@@ -163,7 +163,7 @@ bool are_requirements_nearby(
     for( item *elem : you.inv_dump() ) {
         // temp_crafting_inventory holds references, so visit_items would still reach a
         // reserved provider inside an added container
-        if( craft_reservation::contains_reserved( *elem ) ) {
+        if( craft_reservation::contains_reserved( you.world(), *elem ) ) {
             continue;
         }
         if( elem->has_quality( qual_WELD ) ) {
@@ -203,7 +203,7 @@ bool are_requirements_nearby(
                     }
                 }
             }
-            if( craft_reservation::contains_reserved( elem2 ) ) {
+            if( craft_reservation::contains_reserved( here.world(), elem2 ) ) {
                 continue;
             }
             temp_inv.add_item_ref( elem2 );
@@ -212,7 +212,7 @@ bool are_requirements_nearby(
         if( !in_loot_zones ) {
             if( const std::optional<vpart_reference> ovp = here.veh_at( elem ).cargo() ) {
                 for( item &it : ovp->items() ) {
-                    if( craft_reservation::contains_reserved( it ) ) {
+                    if( craft_reservation::contains_reserved( here.world(), it ) ) {
                         continue;
                     }
                     temp_inv.add_item_ref( it );

@@ -16,6 +16,7 @@
 #include "sim/world/message_sink.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
+#include "sim/world/turn_scheduler.h"
 #include "sim/world/world_mutation_log.h"
 
 namespace ccb::sim
@@ -77,6 +78,83 @@ class SeededRandomSource final : public RandomSource
         std::mt19937_64 engine_;
 };
 
+/** Per-WorldRuntime calendar and seasonal state previously held in process globals. */
+struct CalendarState {
+    struct LegacyExternalHooks {
+        using turn_read_hook = std::int64_t ( * )( void * );
+        using turn_write_hook = void ( * )( void *, std::int64_t );
+        using season_read_hook = int ( * )( void * );
+        using season_write_hook = void ( * )( void *, int );
+
+        turn_read_hook read_start_of_cataclysm = nullptr;
+        turn_write_hook write_start_of_cataclysm = nullptr;
+        turn_read_hook read_start_of_game = nullptr;
+        turn_write_hook write_start_of_game = nullptr;
+        season_read_hook read_initial_season = nullptr;
+        season_write_hook write_initial_season = nullptr;
+        void *ctx = nullptr;
+    };
+
+    std::int64_t start_of_cataclysm_turns = 0;
+    std::int64_t start_of_game_turns = 0;
+    int initial_season = 0;
+    bool eternal_season = false;
+    bool eternal_night = false;
+    bool eternal_day = false;
+    int cur_season_length = 1;
+    double location_latitude_deg = 42.36;
+    double location_longitude_deg = -71.06;
+    mutable std::shared_ptr<void> seasonal_cycle_slot;
+    LegacyExternalHooks legacy_hooks;
+};
+
+/** Per-WorldRuntime distraction interrupt flags decoupled from global uistate. */
+struct DistractionSettings {
+    bool distraction_noise = true;
+    bool distraction_pain = true;
+    bool distraction_attack = true;
+    bool distraction_hostile_close = true;
+    bool distraction_dangerous_field = true;
+    bool distraction_hunger = true;
+    bool distraction_thirst = true;
+    bool distraction_temperature = true;
+    bool distraction_mutation = true;
+    bool distraction_weather_change = true;
+    bool distraction_hostile_spotted = true;
+    bool distraction_conversation = true;
+    bool distraction_asthma = true;
+    bool distraction_oxygen = true;
+    bool distraction_withdrawal = true;
+    bool distraction_non_hostile_melee = true;
+    bool distraction_craft_step_complete = true;
+    bool distraction_toxin_food = true;
+};
+
+/** Per-WorldRuntime overmap display toggles decoupled from global uistate. */
+struct OvermapUiSettings {
+    bool overmap_debug_mongroup = false;
+    bool overmap_debug_weather = false;
+    bool overmap_show_land_use_codes = false;
+    bool overmap_show_map_notes = true;
+    bool overmap_show_forest_trails = true;
+};
+
+/** Per-WorldRuntime activity/iexamine UI cursor indices decoupled from global uistate. */
+struct ActivityUiSettings {
+    int ags_pay_gas_selected_pump = 0;
+    int iexamine_atm_selected = 0;
+    int adv_inv_container_location = 11;
+    bool aim_transfer_reset_pending = false;
+};
+
+/** Per-WorldRuntime transient scalar caches/counters previously held as file statics. */
+struct RuntimeTransientState {
+    int current_winddir = 1000;
+    std::int64_t mon_info_previous_turn = -1;
+    bool chargen_outfit_gender = true;
+    int platform_event_dispatch_depth = 0;
+};
+
 /** Explicit service table bound to one WorldRuntime instance. */
 struct WorldRuntimeServices {
     const ContentDatabase *content = nullptr;
@@ -117,6 +195,9 @@ struct WorldRuntimeServices {
     IWorldSimOps *sim_ops = nullptr;
     session::ISessionDomainOps *session_domain_ops = nullptr;
     session::IMpSessionHooks *mp_hooks = nullptr;
+    bool ( *load_session_ui_state )( WorldRuntime & ) = nullptr;
+    bool ( *save_session_ui_state )( const WorldRuntime & ) = nullptr;
+    void ( *apply_loaded_session_ui_zoom )( const WorldRuntime & ) = nullptr;
 };
 
 /**
@@ -423,6 +504,54 @@ class WorldRuntime
             return sim_world_.get();
         }
 
+        TurnScheduler &turn_scheduler() noexcept {
+            return turn_scheduler_;
+        }
+        const TurnScheduler &turn_scheduler() const noexcept {
+            return turn_scheduler_;
+        }
+
+        CalendarState &calendar_state() const noexcept {
+            return calendar_state_;
+        }
+        DistractionSettings &distractions() const noexcept {
+            return distractions_;
+        }
+        OvermapUiSettings &overmap_ui() const noexcept {
+            return overmap_ui_;
+        }
+        ActivityUiSettings &activity_ui() const noexcept {
+            return activity_ui_;
+        }
+        RuntimeTransientState &transient_state() const noexcept {
+            return transient_state_;
+        }
+
+        std::shared_ptr<void> &craft_reservations_slot() const noexcept {
+            return craft_reservations_slot_;
+        }
+        std::shared_ptr<void> &sounds_slot() const noexcept {
+            return sounds_slot_;
+        }
+        std::shared_ptr<void> &explosions_slot() const noexcept {
+            return explosions_slot_;
+        }
+        std::shared_ptr<void> &recipe_search_cache_slot() const noexcept {
+            return recipe_search_cache_slot_;
+        }
+        std::shared_ptr<void> &can_craft_cache_slot() const noexcept {
+            return can_craft_cache_slot_;
+        }
+        std::shared_ptr<void> &lightmap_cache_slot() const noexcept {
+            return lightmap_cache_slot_;
+        }
+        std::shared_ptr<void> &goes_bad_cache_slot() const noexcept {
+            return goes_bad_cache_slot_;
+        }
+        std::shared_ptr<void> &ui_session_slot() const noexcept {
+            return ui_session_slot_;
+        }
+
     private:
         // Declared first so SimWorld outlives services_, regions_, and logs during teardown.
         std::shared_ptr<SimWorld> sim_world_;
@@ -435,6 +564,7 @@ class WorldRuntime
         MessageSink message_sink_;
         mutable WorldMessages messages_;
         TurnClock clock_;
+        TurnScheduler turn_scheduler_;
         SeededRandomSource default_rng_;
         RandomSource *rng_ = &default_rng_;
         mutable SimRandomEngine sim_rng_engine_;
@@ -442,6 +572,19 @@ class WorldRuntime
         mutable std::atomic<std::int64_t> next_monster_uid_{ 1 };
         mutable std::atomic<std::int64_t> next_vehicle_uid_{ 1 };
         mutable std::atomic<std::int64_t> next_construction_uid_{ 1 };
+        mutable CalendarState calendar_state_;
+        mutable DistractionSettings distractions_;
+        mutable OvermapUiSettings overmap_ui_;
+        mutable ActivityUiSettings activity_ui_;
+        mutable RuntimeTransientState transient_state_;
+        mutable std::shared_ptr<void> craft_reservations_slot_;
+        mutable std::shared_ptr<void> sounds_slot_;
+        mutable std::shared_ptr<void> explosions_slot_;
+        mutable std::shared_ptr<void> recipe_search_cache_slot_;
+        mutable std::shared_ptr<void> can_craft_cache_slot_;
+        mutable std::shared_ptr<void> lightmap_cache_slot_;
+        mutable std::shared_ptr<void> goes_bad_cache_slot_;
+        mutable std::shared_ptr<void> ui_session_slot_;
         ChoiceSession *choice_session_ = nullptr;
         std::uint64_t owner_thread_token_ = 0;
         int user_action_counter_ = 0;

@@ -90,7 +90,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -394,7 +393,7 @@ void fire_step_complete_distraction( ccb::sim::WorldRuntime *rt, const std::stri
         ccb::sim::messages::push( u.world(),  m_info, no_watch_msg );
         return;
     }
-    if( !uistate.distraction_craft_step_complete ) {
+    if( !rt->distractions().distraction_craft_step_complete ) {
         ccb::sim::messages::push( u.world(),  m_info, interrupt_msg );
         return;
     }

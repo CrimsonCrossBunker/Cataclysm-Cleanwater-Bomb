@@ -52,7 +52,7 @@
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "visitable.h"
@@ -1908,7 +1908,7 @@ std::string recipe::required_all_skills_string( const std::map<skill_id, int> &s
 std::string batch_savings::savings_string() const
 {
     if( const linear *lin = std::get_if<linear>( &data ) ) {
-        std::string time_saved = to_string( time_duration::from_moves<int>( lin->offset ) );
+        std::string time_saved = to_string( nullptr, time_duration::from_moves<int>( lin->offset ) );
         if( lin->max_batch.has_value() ) {
             return string_format( _( "%s per unit to %d units" ), time_saved, lin->max_batch.value() );
         } else {
@@ -1929,7 +1929,8 @@ std::string recipe::batch_savings_string() const
     return batch_info.savings_string();
 }
 
-std::string recipe::result_name( const bool decorated ) const
+std::string recipe::result_name( const bool decorated,
+                                 const ccb::sim::WorldRuntime *const wr ) const
 {
     std::string name;
     if( !name_.empty() ) {
@@ -1949,8 +1950,10 @@ std::string recipe::result_name( const bool decorated ) const
         }
         name = temp_item.tname( 1, segs );
     }
-    if( decorated &&
-        uistate.favorite_recipes.find( this->ident() ) != uistate.favorite_recipes.end() ) {
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( wr );
+    if( decorated && ui != nullptr &&
+        ui->favorite_recipes.find( this->ident() ) != ui->favorite_recipes.end() ) {
         name = "* " + name;
     }
     return name;

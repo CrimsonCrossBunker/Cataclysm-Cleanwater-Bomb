@@ -245,6 +245,7 @@ struct CharacterBody {
     std::bitset<NUM_VISION_MODES> vision_mode_cache;
     int sight_max = 0;
     bool nv_cached = false;
+    bool nv_goggles_cached_val = false;
     std::map<mtype_id, int> moncams;
     CharacterMoncamCache moncam_cache;
 };
@@ -290,6 +291,7 @@ struct CharacterMetabolism {
     int old_weary_level = 0;
     std::vector<addiction> addictions;
     std::vector<delayed_effect> queued_effects;
+    std::map<int, time_point> last_addiction_dream;
 };
 
 struct CharacterInventoryAndWorn {

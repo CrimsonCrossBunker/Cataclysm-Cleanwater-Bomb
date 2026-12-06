@@ -212,9 +212,11 @@ void load_station( const JsonObject &jo, const std::string & )
     stations.insert_or_assign( id, std::move( entry ) );
 }
 
-void reset()
+void reset( ccb::sim::WorldRuntime *const world )
 {
     stations.clear();
-    set_calendar_location( std::nullopt );
+    if( world != nullptr ) {
+        set_calendar_location( world, std::nullopt );
+    }
 }
 } // namespace regional_climate

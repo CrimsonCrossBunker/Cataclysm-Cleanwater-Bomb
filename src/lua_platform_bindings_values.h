@@ -123,8 +123,10 @@ class script_time_duration
 class script_time_point
 {
     public:
-        static script_time_point from_turn( std::int64_t turn );
-        static script_time_point from_native( const ::time_point &value );
+        static script_time_point from_turn( std::int64_t turn,
+                                            const ccb::sim::WorldRuntime *world = nullptr );
+        static script_time_point from_native( const ::time_point &value,
+                                              const ccb::sim::WorldRuntime *world = nullptr );
 
         std::int64_t turn() const noexcept;
         script_time_point add( const script_time_duration &duration ) const;
@@ -152,8 +154,10 @@ class script_time_point
         }
 
     private:
-        explicit script_time_point( std::int64_t turn );
+        explicit script_time_point( std::int64_t turn,
+                                    const ccb::sim::WorldRuntime *world = nullptr );
         std::int64_t turn_ = 0;
+        const ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
 // Installs immutable Platform value factories under services.types. The

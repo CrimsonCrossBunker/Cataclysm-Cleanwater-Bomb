@@ -117,7 +117,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -237,8 +236,8 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
         farming_action::plant );
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", &item::is_seed );
     seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
-    []( const item_location & value ) {
-        return !value || !craft_reservation::usable_by_automation( *value );
+    [&you]( const item_location & value ) {
+        return !value || !craft_reservation::usable_by_automation( you.world(), *value );
     } ), seed_inv.end() );
     if( seed_inv.empty() ) {
         ccb::sim::messages::push( you.world(),  m_info, _( "You have no seeds to plant." ) );

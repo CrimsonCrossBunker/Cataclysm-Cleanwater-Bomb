@@ -45,7 +45,7 @@
 #include "sounds.h"
 #include "string_formatter.h"
 #include "translations.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "weather.h"
 
 static const activity_id ACT_AUTODRIVE( "ACT_AUTODRIVE" );
@@ -166,6 +166,7 @@ bool game::do_turn()
         }
         cata_mp::client_finish_ready_firearm_activity( runtime() );
         cata_mp::client_update_inventory_activity_view( runtime() );
+        flush_pending_world_ui_requests_to_uistate( runtime() );
         const bool advance_view = cata_mp::client_begin_simulation_turn( multiplayer_session() );
         map &here = runtime().current_map();
         if( advance_view ) {
@@ -287,6 +288,7 @@ bool game::do_avatar_action_loop()
                 const activity_id iter_pre_act = sim_world().u.mind().activity ?
                                                  sim_world().u.mind().activity.id() : activity_id::NULL_ID();
                 ccb::domains::game::process_avatar_activity( sim_world().u, runtime() );
+                flush_pending_world_ui_requests_to_uistate( runtime() );
                 cata_mp::world_session &session = multiplayer_session();
                 const std::string &mid_iter_act = cata_mp::get_client_turn_activity( session );
                 const bool mid_iter_orphan =
@@ -319,7 +321,7 @@ bool game::do_avatar_action_loop()
                     runtime(), sim_world().u.mind().activity ? sim_world().u.mind().activity.id() :
                     activity_id::NULL_ID(), /*force_idle=*/true );
             }
-            sounds::reset_markers();
+            sounds::reset_markers( runtime() );
         } else {
             static auto start = std::chrono::time_point_cast<std::chrono::milliseconds>(
                                     std::chrono::steady_clock::now() );
@@ -383,6 +385,7 @@ void game::present_turn()
 void game::render_mid_step( Character &u, map &m, tripoint_bub_ms &last_memorized_pos )
 {
     CATA_PROFILE_SCOPE_NAMED( "game.mid_step" );
+    flush_pending_world_ui_requests_to_uistate( runtime() );
     ccb::domains::maps::build_map_cache( m, u.posz() );
     m.update_visibility_cache( u.posz() );
 

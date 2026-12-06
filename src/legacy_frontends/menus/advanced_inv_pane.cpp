@@ -22,7 +22,7 @@
 #include "map_selector.h"
 #include "options.h"
 #include "pocket_type.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "vehicle_selector.h"
 #include "vehicle.h"

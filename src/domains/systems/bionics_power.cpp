@@ -248,7 +248,7 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
     if( energy_gain == 0_J && solar_powered && world != nullptr && world->weather() != nullptr &&
         !ccb::domains::game::is_sheltered( *world, &here, ch.pos_bub() ) ) {
         const weather_type_id &wtype = current_weather( *world->weather(), ch.pos_abs() );
-        float intensity = incident_sun_irradiance( wtype, calendar::now( world ) ); // W/m2
+        float intensity = incident_sun_irradiance( world, wtype, calendar::now( world ) ); // W/m2
         if( !connected_solar.empty() ) {
             intensity *= connected_solar.front()->type->solar_efficiency;
         }

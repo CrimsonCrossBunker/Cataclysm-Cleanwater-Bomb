@@ -7,10 +7,11 @@
 #include <deque>
 #include <functional>
 #include <iterator>
-#include <memory>
 #include <limits>
-#include <random>
+#include <memory>
+#include <optional>
 #include <ostream>
+#include <random>
 #include <string>
 #include <type_traits>
 #include <unordered_set>
@@ -130,6 +131,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
         time_point curmes = calendar::turn_zero; // The last-seen message.
         bool active = true;
         const ccb::sim::WorldRuntime *world = nullptr;
+        std::optional<std::mt19937> display_rng;
 
         void push( std::string text, const int type, const int flags,
                    const std::string *const exclude_player_id ) override {
@@ -305,12 +307,16 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             // Slowly rises. 0 at 0, 1 at 22.5, 2 at 45 mins. Asymptote at 3.
             const float max_per_msg = 3 - 3 / ( 1 + 0.001 * in_minutes * in_minutes );
             //possible values for smiles_for_this_msg are 0,1,2,3.
-            static thread_local std::mt19937 display_rng( rng_visual( 0, std::numeric_limits<int>::max() ) );
+            if( !display_rng ) {
+                display_rng.emplace( static_cast<std::mt19937::result_type>(
+                                         rng_visual( 0, std::numeric_limits<int>::max() ) ) );
+            }
+            std::mt19937 &rng = *display_rng;
             const auto one_in_visual = [&]( int chance ) {
-                return std::uniform_int_distribution<int>( 1, std::max( 1, chance ) )( display_rng ) == 1;
+                return std::uniform_int_distribution<int>( 1, std::max( 1, chance ) )( rng ) == 1;
             };
             const double normal = max_per_msg > 0 ?
-                                  std::normal_distribution<double>( max_per_msg / 2, max_per_msg / 4 )( display_rng ) : 0;
+                                  std::normal_distribution<double>( max_per_msg / 2, max_per_msg / 4 )( rng ) : 0;
             int smiles_for_this_msg = static_cast<int>( round( std::clamp( normal, 0.0,
                 static_cast<double>( max_per_msg ) ) ) );
 
@@ -365,7 +371,7 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
             // then pick one at random
             for( int i = 0; i < smiles_for_this_msg; i++ ) {
                 const size_t index = std::uniform_int_distribution<size_t>( 0,
-                    smiley_locations.size() - 1 )( display_rng );
+                    smiley_locations.size() - 1 )( rng );
                 const size_t smiley_location = smiley_locations[index];
                 smiley_locations.erase( smiley_locations.begin() + index );
                 std::string smiley_string = " :)";
@@ -400,13 +406,13 @@ class messages_impl final : public ccb::sim::IWorldMessageBackend
                     };
                     if( type == m_good || type == m_critical || type == m_headshot ) {
                         msg += " " + good_exclamations[std::uniform_int_distribution<size_t>( 0,
-                            good_exclamations.size() - 1 )( display_rng )];
+                            good_exclamations.size() - 1 )( rng )];
                     } else if( type == m_bad || type == m_grazing ) {
                         msg += " " + bad_exclamations[std::uniform_int_distribution<size_t>( 0,
-                            bad_exclamations.size() - 1 )( display_rng )];
+                            bad_exclamations.size() - 1 )( rng )];
                     } else {
                         msg += " " + exclamations[std::uniform_int_distribution<size_t>( 0,
-                            exclamations.size() - 1 )( display_rng )];
+                            exclamations.size() - 1 )( rng )];
                     }
                 }
             }
@@ -655,7 +661,7 @@ void display( const WorldRuntime *const world )
         ccb::sim::prompts::GameplayMessageView entry;
         entry.text_with_count = msg.get_with_count();
         entry.elapsed_clipped = to_string_clipped(
-                                    now - msg.timestamp_in_turns, clipped_align::right );
+                                    impl->world, now - msg.timestamp_in_turns, clipped_align::right );
         entry.type = static_cast<int>( msg.type );
         entries.push_back( std::move( entry ) );
     }

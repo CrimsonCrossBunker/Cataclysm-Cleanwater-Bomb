@@ -431,11 +431,11 @@ std::optional<int> learn_spell_actor::use( Character *p, item &, map *,
         const std::array<time_duration, 5> ui_times =
         { 30_minutes, 1_hours, 2_hours, 4_hours, 8_hours };
         const std::vector<std::string> ui_entries = {
-            to_string( ui_times[0] ),
-            to_string( ui_times[1] ),
-            to_string( ui_times[2] ),
-            to_string( ui_times[3] ),
-            to_string( ui_times[4] ),
+            to_string( p->world(), ui_times[0] ),
+            to_string( p->world(), ui_times[1] ),
+            to_string( p->world(), ui_times[2] ),
+            to_string( p->world(), ui_times[3] ),
+            to_string( p->world(), ui_times[4] ),
             _( "Until you gain a spell level" )
         };
         const int ui_index = ccb::sim::prompts::choose_item_label(

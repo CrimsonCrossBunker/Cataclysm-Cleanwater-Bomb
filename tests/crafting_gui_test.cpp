@@ -34,8 +34,9 @@
 #include "requirements.h"
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "weather_type.h"
+#include "domains/character/world_ui_session.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vision_ops.h"
 
@@ -1095,24 +1096,31 @@ TEST_CASE( "result_info_varsize_poor_fit_warning", "[crafting][gui][result_info]
 
 // --- Recipe list pipeline tests ---
 
-static void clear_recipe_ui_state()
+static void clear_recipe_ui_state( Character *const guy = nullptr )
 {
     uistate.hidden_recipes.clear();
     uistate.expanded_recipes.clear();
     uistate.read_recipes.clear();
+    if( guy != nullptr && guy->world() != nullptr ) {
+        auto &ui = ccb::domains::character::world_ui_session( *guy->world() );
+        ui.hidden_recipes.clear();
+        ui.expanded_recipes.clear();
+        ui.read_recipes.clear();
+    }
 }
 
 TEST_CASE( "build_recipe_list_hides_hidden", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
 
     const recipe *cudgel = &recipe_cudgel_test_no_tools.obj();
     const recipe *tallow = &recipe_test_tallow.obj();
     std::vector<const recipe *> picking = { cudgel, tallow };
     recipe_subset available = make_subset( picking );
 
-    uistate.hidden_recipes.insert( recipe_cudgel_test_no_tools );
+    ccb::domains::character::world_ui_session( *guy.world() ).hidden_recipes.insert(
+        recipe_cudgel_test_no_tools );
 
     std::map<const recipe *, availability> cache;
     recipe_list_data result = build_recipe_list( picking, false, false,
@@ -1126,14 +1134,15 @@ TEST_CASE( "build_recipe_list_hides_hidden", "[crafting][gui][recipe_list]" )
 
 TEST_CASE( "build_recipe_list_skip_hidden_filter", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
 
     const recipe *cudgel = &recipe_cudgel_test_no_tools.obj();
     std::vector<const recipe *> picking = { cudgel };
     recipe_subset available = make_subset( picking );
 
-    uistate.hidden_recipes.insert( recipe_cudgel_test_no_tools );
+    ccb::domains::character::world_ui_session( *guy.world() ).hidden_recipes.insert(
+        recipe_cudgel_test_no_tools );
 
     std::map<const recipe *, availability> cache;
     recipe_list_data result = build_recipe_list( picking, true, false,
@@ -1146,8 +1155,8 @@ TEST_CASE( "build_recipe_list_skip_hidden_filter", "[crafting][gui][recipe_list]
 
 TEST_CASE( "build_recipe_list_sort_craftable_first", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
     guy.i_add( item( itype_2x4 ) );
@@ -1178,8 +1187,8 @@ TEST_CASE( "build_recipe_list_sort_craftable_first", "[crafting][gui][recipe_lis
 
 TEST_CASE( "build_recipe_list_expands_nested", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
 
@@ -1189,7 +1198,8 @@ TEST_CASE( "build_recipe_list_expands_nested", "[crafting][gui][recipe_list]" )
     // available_recipes must contain the child recipe for expansion to include it
     recipe_subset available = make_subset( { nested, cudgel } );
 
-    uistate.expanded_recipes.insert( recipe_test_nested_weapons );
+    ccb::domains::character::world_ui_session( *guy.world() ).expanded_recipes.insert(
+        recipe_test_nested_weapons );
 
     std::map<const recipe *, availability> cache;
     recipe_list_data result = build_recipe_list( picking, false, false,
@@ -1221,13 +1231,14 @@ TEST_CASE( "recipe_subset_rejects_missing_saved_recipes", "[crafting][recipe_lis
 
 TEST_CASE( "nested_recipe_expansion_excludes_null_children", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     recipe nested = recipe_test_nested_weapons.obj();
     nested.nested_category_data = { recipe_cudgel_test_no_tools, recipe_id::NULL_ID() };
     const recipe *cudgel = &recipe_cudgel_test_no_tools.obj();
     recipe_subset available = make_subset( { &nested, cudgel, &recipe_id::NULL_ID().obj() } );
-    uistate.expanded_recipes.insert( nested.ident() );
+    ccb::domains::character::world_ui_session( *guy.world() ).expanded_recipes.insert(
+        nested.ident() );
     std::map<const recipe *, availability> cache;
     const recipe_list_data result = build_recipe_list( { &nested }, false, false,
         guy, false, nullptr, false, false, cache, available );
@@ -1239,8 +1250,8 @@ TEST_CASE( "nested_recipe_expansion_excludes_null_children", "[crafting][gui][re
 
 TEST_CASE( "list_nested_generates_tree", "[crafting][gui][recipe_list]" )
 {
-    clear_recipe_ui_state();
     Character &guy = setup_character();
+    clear_recipe_ui_state( &guy );
     guy.set_skill_level( skill_fabrication, 2 );
     guy.set_skill_level( skill_melee, 1 );
 

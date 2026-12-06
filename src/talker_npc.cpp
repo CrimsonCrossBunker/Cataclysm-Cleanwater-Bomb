@@ -666,7 +666,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
         return { _( "You are not carrying that item." ) };
     }
     if( !can_remove_from_item_pockets( *donor, loc ) ||
-        craft_reservation::contains_reserved_or_live_craft( *loc ) ) {
+        craft_reservation::contains_reserved_or_live_craft( donor->world(), *loc ) ) {
         return { _( "You cannot give away that item." ) };
     }
     if( ( donor->is_wielding( *loc ) && loc->has_flag( json_flag_NO_UNWIELD ) ) ||
@@ -1098,7 +1098,7 @@ std::string talker_npc_const::evaluation_by( const_talker const &alpha ) const
             if( ability >= 100 ) {
                 time_duration sleep_at = 5_minutes * ( sleepiness_levels::TIRED -
                                                        get_sleepiness() ) / rates.sleepiness;
-                how_tired += _( ".  Will need sleep in " ) + to_string_approx( sleep_at );
+                how_tired += _( ".  Will need sleep in " ) + to_string_approx( me_npc->world(), sleep_at );
             }
         }
         info += "\n" + how_tired;
@@ -1107,7 +1107,7 @@ std::string talker_npc_const::evaluation_by( const_talker const &alpha ) const
         if( get_thirst() < 100 ) {
             time_duration thirst_at = 5_minutes * ( 100 - get_thirst() ) / rates.thirst;
             if( thirst_at > 1_hours ) {
-                info += _( "\nWill need water in " ) + to_string_approx( thirst_at );
+                info += _( "\nWill need water in " ) + to_string_approx( me_npc->world(), thirst_at );
             }
         } else {
             info += _( "\nThirsty" );
@@ -1115,7 +1115,7 @@ std::string talker_npc_const::evaluation_by( const_talker const &alpha ) const
         if( get_hunger() < 100 ) {
             time_duration hunger_at = 5_minutes * ( 100 - get_hunger() ) / rates.hunger;
             if( hunger_at > 1_hours ) {
-                info += _( "\nWill need food in " ) + to_string_approx( hunger_at );
+                info += _( "\nWill need food in " ) + to_string_approx( me_npc->world(), hunger_at );
             }
         } else {
             info += _( "\nHungry" );

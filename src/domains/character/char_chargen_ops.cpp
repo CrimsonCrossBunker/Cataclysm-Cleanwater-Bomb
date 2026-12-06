@@ -53,12 +53,6 @@ static const trait_id trait_XXXL( "XXXL" );
 namespace ccb::domains::character
 {
 
-bool &chargen_outfit_gender()
-{
-    static bool outfit = true;
-    return outfit;
-}
-
 bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world )
 {
     WORLD *cur = world != nullptr ? world->current_world() : nullptr;
@@ -419,8 +413,10 @@ void Character::randomize( const bool random_scenario, bool play_now )
 
     const bool gender_selection = ccb::sim::random::chance( world(),  2 );
     identity_.male = gender_selection;
-    bool &outfit = ccb::domains::character::chargen_outfit_gender();
-    outfit = ccb::sim::random::chance( world(),  10 ) ? !gender_selection : gender_selection;
+    if( world() != nullptr ) {
+        world()->transient_state().chargen_outfit_gender =
+            ccb::sim::random::chance( world(), 10 ) ? !gender_selection : gender_selection;
+    }
 
     if( !MAP_SHARING::isSharing() ) {
         play_now ? ccb::domains::character::pick_name( *this ) :
@@ -520,8 +516,11 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
         return;
     }
 
+    const bool outfit_gender = char_self.world() != nullptr
+                               ? char_self.world()->transient_state().chargen_outfit_gender
+                               : !char_self.identity().male ? false : true;
     std::list<item> prof_items = char_self.identity().prof->items(
-                                     ccb::domains::character::chargen_outfit_gender(),
+                                     outfit_gender,
                                      char_self.get_mutations(),
                                      char_self.world() );
     std::list<item> try_adding_again;

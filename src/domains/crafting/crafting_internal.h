@@ -235,6 +235,7 @@ void aggregate_tool_debits( const std::vector<pending_tool_debit> &debits,
                             std::map<itype_id, int> &need_map,
                             std::map<itype_id, int> &need_both );
 
+void release_step_resources( const ccb::sim::WorldRuntime *world, item &craft );
 void release_step_resources( item &craft );
 std::optional<tripoint_abs_ms> craft_site_tile( const item_location &loc );
 uint8_t pause_reason_for( acquire_outcome outcome );
@@ -251,6 +252,7 @@ int step_buckets_for_fraction( double f );
 std::vector<provider_candidate> enumerate_admitted_providers( map &m,
         const step_source_context &src );
 std::vector<provider_candidate> filter_available_for_binding(
+    const ccb::sim::WorldRuntime *world,
     std::vector<provider_candidate> admitted, const item &craft );
 bool charged_pool_feasible_without(
     map &here, const item &craft, const step_source_context &src,

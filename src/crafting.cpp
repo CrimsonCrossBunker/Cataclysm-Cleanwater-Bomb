@@ -100,7 +100,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -619,7 +618,7 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
         const std::string menu_text = string_format(
                                           _( "Step: %s (%s)\nWhat do you want to do?" ),
                                           step.name.translated(),
-                                          to_string_approx( step_dur ) );
+                                          to_string_approx( crafter.world(), step_dur ) );
         std::vector<ccb::protocol::ChoiceOption> menu_opts = {
             { "wait", _( "Wait for it to finish" ), true },
             { "do_something", _( "Do something else" ), true }
@@ -657,12 +656,13 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
             const std::vector<ccb::protocol::ChoiceOption> alarm_opts = {
                 {
                     "finish",
-                    string_format( _( "When the step finishes (%s)" ), to_string( step_dur ) ),
+                    string_format( _( "When the step finishes (%s)" ), to_string( crafter.world(), step_dur ) ),
                     finish_enabled
                 },
                 {
                     "five_before",
-                    string_format( _( "5 minutes before (%s in)" ), to_string( step_dur - 5_minutes ) ),
+                    string_format( _( "5 minutes before (%s in)" ),
+                                   to_string( crafter.world(), step_dur - 5_minutes ) ),
                     five_before_enabled
                 }
             };

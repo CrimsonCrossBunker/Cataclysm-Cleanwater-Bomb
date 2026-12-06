@@ -672,7 +672,8 @@ item ccb::domains::vehicles::topology::get_folded_item( const vehicle &veh_self,
     folded.set_damage( avg_part_damage );
     std::string desc = string_format( _( "A folded %s." ), veh_self.name )
                        .append( "\n\n" )
-                       .append( string_format( _( "It will take %s to unfold." ), to_string( ccb::domains::vehicles::topology::unfolding_time( veh_self ) ) ) );
+                       .append( string_format( _( "It will take %s to unfold." ),
+                                               to_string( here.world(), ccb::domains::vehicles::topology::unfolding_time( veh_self ) ) ) );
     folded.set_var( "description", desc );
 
     return folded;

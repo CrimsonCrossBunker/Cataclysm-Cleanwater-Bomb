@@ -92,7 +92,6 @@
 #include "timed_event.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "vehicle.h"
 #include "vpart_position.h"
@@ -804,35 +803,11 @@ void overmap_npc_move( ccb::sim::WorldRuntime &wr, const Character &u )
 namespace ccb::domains::game
 {
 
-bool step_headless_turn( ccb::sim::WorldRuntime &wr, const bool process_avatar_activities )
+namespace
 {
-    CATA_PROFILE_SCOPE();
-    if( is_game_over( wr ) ) {
-        return true;
-    }
 
-    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    const prefix_activity_suppression_guard suppress_guard( sw, true );
-    simulate_turn_prefix( wr );
-    if( is_game_over( wr ) ) {
-        return true;
-    }
-
-    if( process_avatar_activities && sw.u.mind().activity ) {
-        process_avatar_activity( sw.u, wr, /*poll_interrupt=*/false );
-        if( is_game_over( wr ) ) {
-            return true;
-        }
-    }
-
-    simulate_turn_suffix( wr );
-    save_pending_dimension_checkpoint( wr );
-    return is_game_over( wr );
-}
-
-void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
+void simulate_turn_prefix_clock( ccb::sim::WorldRuntime &wr )
 {
-    CATA_PROFILE_SCOPE();
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
     weather_manager &weather = *wr.weather();
     const cata_mp::world_session &session = *wr.multiplayer_session();
@@ -848,6 +823,76 @@ void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
             calendar::advance( wr, 1_turns );
         }
     }
+}
+
+void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr );
+void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr );
+
+} // namespace
+
+bool step_headless_turn( ccb::sim::WorldRuntime &wr, const bool process_avatar_activities )
+{
+    CATA_PROFILE_SCOPE();
+    if( is_game_over( wr ) ) {
+        return true;
+    }
+
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    const prefix_activity_suppression_guard suppress_guard( sw, true );
+
+    ccb::sim::TurnPhaseHooks hooks;
+    hooks.on_advance_clock = []( ccb::sim::WorldRuntime &runtime ) {
+        simulate_turn_prefix_clock( runtime );
+    };
+    hooks.on_pre_turn_systems = []( ccb::sim::WorldRuntime &runtime ) {
+        if( is_game_over( runtime ) ) {
+            return;
+        }
+        simulate_turn_prefix_systems( runtime );
+    };
+    hooks.on_actor_turns = [process_avatar_activities]( ccb::sim::WorldRuntime &runtime ) {
+        if( is_game_over( runtime ) ) {
+            return;
+        }
+        ccb::sim::SimWorld &sim = ccb::internal::game_split::sim_world_ref( runtime );
+        if( process_avatar_activities && sim.u.mind().activity ) {
+            process_avatar_activity( sim.u, runtime, /*poll_interrupt=*/false );
+        }
+    };
+    hooks.on_world_systems = []( ccb::sim::WorldRuntime &runtime ) {
+        if( is_game_over( runtime ) ) {
+            return;
+        }
+        simulate_turn_suffix_body( runtime );
+    };
+    hooks.on_post_turn_commit = []( ccb::sim::WorldRuntime &runtime ) {
+        if( is_game_over( runtime ) ) {
+            return;
+        }
+        save_pending_dimension_checkpoint( runtime );
+    };
+    wr.turn_scheduler().execute_turn( wr, hooks );
+    return is_game_over( wr );
+}
+
+void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
+{
+    wr.turn_scheduler().begin_turn();
+    simulate_turn_prefix_clock( wr );
+    wr.turn_scheduler().mark_phase( ccb::sim::TurnPhase::advance_clock );
+    simulate_turn_prefix_systems( wr );
+    wr.turn_scheduler().mark_phase( ccb::sim::TurnPhase::pre_turn_systems );
+}
+
+namespace
+{
+
+void simulate_turn_prefix_systems( ccb::sim::WorldRuntime &wr )
+{
+    CATA_PROFILE_SCOPE();
+    ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
+    weather_manager &weather = *wr.weather();
+    const cata_mp::world_session &session = *wr.multiplayer_session();
     if constexpr( cata::lua_platform::is_enabled() ) {
         cata::lua_platform::on_turn();
     }
@@ -868,8 +913,7 @@ void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
     timed_events.process();
     wr.item_wakeups()->process( calendar::now( wr ) );
     if( calendar::once_every( wr, 1_hours ) ) {
-        get_craft_reservations().bind_world( &wr );
-        get_craft_reservations().sweep_expired_records();
+        get_craft_reservations( &wr ).sweep_expired_records();
     }
     wr.missions()->process_all();
     map &m = wr.current_map();
@@ -973,7 +1017,7 @@ void simulate_turn_prefix( ccb::sim::WorldRuntime &wr )
     }
 }
 
-void simulate_turn_suffix( ccb::sim::WorldRuntime &wr )
+void simulate_turn_suffix_body( ccb::sim::WorldRuntime &wr )
 {
     CATA_PROFILE_SCOPE();
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
@@ -1102,6 +1146,17 @@ void simulate_turn_suffix( ccb::sim::WorldRuntime &wr )
 
     finish_character_turn( sw.u );
     update_avatar_power_display( sw.u );
+}
+
+} // namespace
+
+void simulate_turn_suffix( ccb::sim::WorldRuntime &wr )
+{
+    wr.turn_scheduler().mark_phase( ccb::sim::TurnPhase::actor_turns );
+    simulate_turn_suffix_body( wr );
+    wr.turn_scheduler().mark_phase( ccb::sim::TurnPhase::world_systems );
+    wr.turn_scheduler().mark_phase( ccb::sim::TurnPhase::post_turn_commit );
+    wr.turn_scheduler().finish_turn( wr );
 }
 
 } // namespace ccb::domains::game

@@ -604,7 +604,7 @@ int ccb::domains::maps::determine_wall_corner( const map &map_self,  const tripo
 
         case 0 | 0 | 0 | 0: // NOLINT(misc-redundant-expression)
             return map_self.ter( p ).obj().symbol( calendar::now(
-                    map_self.world() ) ); // technically just a column
+                    map_self.world() ), map_self.world() ); // technically just a column
 
         default:
             // cata_assert( false );

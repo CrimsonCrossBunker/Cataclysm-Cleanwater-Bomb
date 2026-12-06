@@ -337,19 +337,23 @@ std::string script_time_duration::to_string() const
     return "TimeDuration(" + std::to_string( turns_ ) + " turns)";
 }
 
-script_time_point::script_time_point( const std::int64_t turn )
-    : turn_( checked_turn_count( static_cast<long double>( turn ), "point" ) )
+script_time_point::script_time_point( const std::int64_t turn,
+                                      const ccb::sim::WorldRuntime *const world )
+    : turn_( checked_turn_count( static_cast<long double>( turn ), "point" ) ),
+      world_( world )
 {
 }
 
-script_time_point script_time_point::from_turn( const std::int64_t turn )
+script_time_point script_time_point::from_turn( const std::int64_t turn,
+        const ccb::sim::WorldRuntime *const world )
 {
-    return script_time_point( turn );
+    return script_time_point( turn, world );
 }
 
-script_time_point script_time_point::from_native( const ::time_point &value )
+script_time_point script_time_point::from_native( const ::time_point &value,
+        const ccb::sim::WorldRuntime *const world )
 {
-    return script_time_point( to_turn<std::int64_t>( value ) );
+    return script_time_point( to_turn<std::int64_t>( value ), world );
 }
 
 std::int64_t script_time_point::turn() const noexcept
@@ -360,13 +364,15 @@ std::int64_t script_time_point::turn() const noexcept
 script_time_point script_time_point::add( const script_time_duration &duration ) const
 {
     return script_time_point( checked_turn_count(
-                                  static_cast<long double>( turn_ ) + duration.turns(), "point addition" ) );
+                                  static_cast<long double>( turn_ ) + duration.turns(), "point addition" ),
+                              world_ );
 }
 
 script_time_point script_time_point::subtract( const script_time_duration &duration ) const
 {
     return script_time_point( checked_turn_count(
-                                  static_cast<long double>( turn_ ) - duration.turns(), "point subtraction" ) );
+                                  static_cast<long double>( turn_ ) - duration.turns(), "point subtraction" ),
+                              world_ );
 }
 
 script_time_duration script_time_point::difference( const script_time_point &rhs ) const
@@ -404,47 +410,47 @@ int script_time_point::hour_of_day() const
 
 bool script_time_point::is_day() const
 {
-    return ::is_day( to_native() );
+    return ::is_day( world_, to_native() );
 }
 
 bool script_time_point::is_night() const
 {
-    return ::is_night( to_native() );
+    return ::is_night( world_, to_native() );
 }
 
 bool script_time_point::is_dawn() const
 {
-    return ::is_dawn( to_native() );
+    return ::is_dawn( world_, to_native() );
 }
 
 bool script_time_point::is_dusk() const
 {
-    return ::is_dusk( to_native() );
+    return ::is_dusk( world_, to_native() );
 }
 
 script_time_point script_time_point::sunrise() const
 {
-    return from_native( ::sunrise( to_native() ) );
+    return from_native( ::sunrise( world_, to_native() ), world_ );
 }
 
 script_time_point script_time_point::sunset() const
 {
-    return from_native( ::sunset( to_native() ) );
+    return from_native( ::sunset( world_, to_native() ), world_ );
 }
 
 std::string script_time_point::moon_phase() const
 {
-    return moon_phase_id( get_moon_phase( to_native() ) );
+    return moon_phase_id( get_moon_phase( world_, to_native() ) );
 }
 
 std::string script_time_point::season() const
 {
-    return season_id( season_of_year( to_native() ) );
+    return season_id( season_of_year( world_, to_native() ) );
 }
 
 std::string script_time_point::display() const
 {
-    return ::to_string( to_native() );
+    return ::to_string( world_, to_native() );
 }
 
 std::string script_time_point::to_string() const

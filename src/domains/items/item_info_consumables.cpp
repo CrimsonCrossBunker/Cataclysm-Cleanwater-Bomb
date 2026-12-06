@@ -49,7 +49,7 @@ static std::string get_freshness_description( const item &food_item, Character &
         if( ccb::domains::character::can_estimate_rot( player_character ) ) {
             return string_format( _( "* This food looks as <good>fresh</good> as it can be.  "
                                      "It still has <info>%s</info> until it spoils." ),
-                                  to_string_approx( time_left ) );
+                                  to_string_approx( player_character.world(), time_left ) );
         } else {
             return _( "* This food looks as <good>fresh</good> as it can be." );
         }
@@ -58,7 +58,7 @@ static std::string get_freshness_description( const item &food_item, Character &
         if( ccb::domains::character::can_estimate_rot( player_character ) ) {
             return string_format( _( "* This food looks <bad>old</bad>.  "
                                      "It's just <info>%s</info> from becoming inedible." ),
-                                  to_string_approx( time_left ) );
+                                  to_string_approx( player_character.world(), time_left ) );
         } else {
             return _( "* This food looks <bad>old</bad>.  "
                       "It's on the brink of becoming inedible." );
@@ -76,22 +76,22 @@ static std::string get_freshness_description( const item &food_item, Character &
         //~ here, %s is an approximate time span, e.g., "over 2 weeks" or "about 1 season"
         return string_format( _( "* This food looks <good>quite fresh</good>.  "
                                  "It has <info>%s</info> until it spoils." ),
-                              to_string_approx( time_left ) );
+                              to_string_approx( player_character.world(), time_left ) );
     } else if( rot_progress < 0.5 ) {
         //~ here, %s is an approximate time span, e.g., "over 2 weeks" or "about 1 season"
         return string_format( _( "* This food looks like it is reaching its <neutral>midlife</neutral>.  "
                                  "There's <info>%s</info> before it spoils." ),
-                              to_string_approx( time_left ) );
+                              to_string_approx( player_character.world(), time_left ) );
     } else if( rot_progress < 0.7 ) {
         //~ here, %s is an approximate time span, e.g., "over 2 weeks" or "about 1 season"
         return string_format( _( "* This food looks like it has <neutral>passed its midlife</neutral>.  "
                                  "Edible, but will go bad in <info>%s</info>." ),
-                              to_string_approx( time_left ) );
+                              to_string_approx( player_character.world(), time_left ) );
     } else {
         //~ here, %s is an approximate time span, e.g., "over 2 weeks" or "about 1 season"
         return string_format( _( "* This food looks like it <bad>will be old soon</bad>.  "
                                  "It has <info>%s</info>, so if you plan to use it, it's now or never." ),
-                              to_string_approx( time_left ) );
+                              to_string_approx( player_character.world(), time_left ) );
     }
 }
 
@@ -134,7 +134,7 @@ void ccb::domains::items::med_info( const item &item_self,  const item *med_item
 
     if( parts->test( iteminfo_parts::MED_CONSUME_TIME ) ) {
         info.emplace_back( "MED", _( "Consume time: " ),
-                           to_string( ccb::domains::character::get_consume_time( player_character,  *med_item ) ) );
+                           to_string( world, ccb::domains::character::get_consume_time( player_character,  *med_item ) ) );
     }
 
     bool addictive = false;
@@ -328,7 +328,7 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
 
     if( parts->test( iteminfo_parts::FOOD_CONSUME_TIME ) ) {
         info.emplace_back( "FOOD", _( "Consume time: " ),
-                           to_string( ccb::domains::character::get_consume_time( player_character,  *food_item ) ) );
+                           to_string( world, ccb::domains::character::get_consume_time( player_character,  *food_item ) ) );
     }
 
     const auto max_nutr_vitamins = sorted_lex( max_nutr.vitamins() );
@@ -365,7 +365,7 @@ void ccb::domains::items::rot_info( const item & /*item_self*/,  const item *con
     Character &player_character = world->player();
 
     if( ccb::domains::items::goes_bad( *(food_item) ) && parts->test( iteminfo_parts::FOOD_ROT ) ) {
-        const std::string rot_time = to_string_clipped( ccb::domains::items::get_shelf_life( *(food_item) ) );
+        const std::string rot_time = to_string_clipped( world, ccb::domains::items::get_shelf_life( *(food_item) ) );
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "* This item is <neutral>perishable</neutral>, "
                                              "and at room temperature has an estimated nominal "

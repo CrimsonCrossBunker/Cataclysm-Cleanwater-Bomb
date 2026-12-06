@@ -116,7 +116,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -289,9 +288,12 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
                                ccb::domains::items::get_plant_name( *(seed) ) );
         return;
     }
+    const auto usable_water = [&you]( const item & it ) {
+        return craft_reservation::usable_by_automation( you.world(), it );
+    };
     const itype_id water_type = you.has_charges( itype_water_clean, 1,
-        craft_reservation::usable_by_automation ) ? itype_water_clean : itype_water;
-    if( you.use_charges( water_type, 1, craft_reservation::usable_by_automation ).empty() ) {
+        usable_water ) ? itype_water_clean : itype_water;
+    if( you.use_charges( water_type, 1, usable_water ).empty() ) {
         if( lifetime ) {
             you.add_msg_if_player( m_info, _( "You have no water to pour." ) );
         }
@@ -349,8 +351,11 @@ bool iexamine::can_water_plant( Character &you, const tripoint_bub_ms &examp )
         return false;
     }
 
-    return you.has_charges( itype_water_clean, 1, craft_reservation::usable_by_automation ) ||
-           you.has_charges( itype_water, 1, craft_reservation::usable_by_automation );
+    const auto usable_water = [&you]( const item & it ) {
+        return craft_reservation::usable_by_automation( you.world(), it );
+    };
+    return you.has_charges( itype_water_clean, 1, usable_water ) ||
+           you.has_charges( itype_water, 1, usable_water );
 }
 
 int iexamine::rain_water_for_weather( const weather_type_id &weather )
@@ -482,7 +487,7 @@ std::string iexamine::plant_age_description( const item &seed, float growth_mult
         effective_age = ccb::domains::items::age( seed, now );
     }
     return string_format( _( "Effective age: <color_cyan>%s</color>" ),
-                          to_string( effective_age ) );
+                          to_string( seed.runtime_state().world, effective_age ) );
 }
 
 int iexamine::get_plant_stage_idx_from_effective_time( const islot_seed &seed_data,

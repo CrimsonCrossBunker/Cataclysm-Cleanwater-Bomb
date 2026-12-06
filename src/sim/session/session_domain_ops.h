@@ -193,6 +193,7 @@ class ISessionDomainOps
         virtual bool has_guest_map_memory( const Character &who ) const = 0;
         virtual bool save_map_memory( Character &who ) const = 0;
         virtual void use_local_map_memory( Character &who ) const = 0;
+        virtual void request_client_consume_menu_reprompt( const WorldRuntime &rt ) const = 0;
 };
 
 } // namespace ccb::sim::session

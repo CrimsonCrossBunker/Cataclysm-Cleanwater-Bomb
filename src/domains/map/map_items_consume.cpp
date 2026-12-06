@@ -79,14 +79,15 @@ bool ccb::domains::maps::only_liquid_in_liquidcont( map &map_self,  const tripoi
 
 
 template <typename Stack>
-static std::list<item> use_amount_stack( Stack stack, const itype_id &type, int &quantity,
+static std::list<item> use_amount_stack( const ccb::sim::WorldRuntime *const world,
+        Stack stack, const itype_id &type, int &quantity,
         const std::function<bool( const item & )> &filter )
 {
     std::list<item> ret;
     for( auto a = stack.begin(); a != stack.end() && quantity > 0; ) {
         // item::use_amount flattens contents before the filter sees anything, so a
         // reserved provider has to be pruned here, where the root is still one thing.
-        if( craft_reservation::contains_reserved( *a ) ) {
+        if( craft_reservation::contains_reserved( world, *a ) ) {
             ++a;
             continue;
         }
@@ -113,10 +114,10 @@ std::list<item> map::use_amount_square( const tripoint_bub_ms &p, const itype_id
     }
 
     if( const std::optional<vpart_reference> ovp = veh_at( p ).cargo() ) {
-        std::list<item> tmp = use_amount_stack( ovp->items(), type, quantity, filter );
+        std::list<item> tmp = use_amount_stack( world(), ovp->items(), type, quantity, filter );
         ret.splice( ret.end(), tmp );
     }
-    std::list<item> tmp = use_amount_stack( i_at( p ), type, quantity, filter );
+    std::list<item> tmp = use_amount_stack( world(), i_at( p ), type, quantity, filter );
     ret.splice( ret.end(), tmp );
     return ret;
 }
@@ -241,8 +242,10 @@ static void use_charges_from_furn( const furn_t &f, const itype_id &type, int &q
                 }
                 // pseudo tools are per-call and have no uid, so an item filter can
                 // never reject them.  guard on the tile they come from instead.
-                if( get_craft_reservations().provider_tile_reserved( m->get_abs( p ) ) ) {
-                    return;
+                if( const craft_reservation_index *const idx = try_get_craft_reservations( m->world() ) ) {
+                    if( idx->provider_tile_reserved( m->get_abs( p ) ) ) {
+                        return;
+                    }
                 }
                 item furn_item( itt, calendar::turn_zero );
                 if( m != nullptr ) {

@@ -473,7 +473,8 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
         if( !filter( *e ) ) {
             // A reserved item hides its whole subtree, matching how the inventory guards
             // prune roots.  Other filters keep descending.
-            return craft_reservation::contains_reserved( *e )
+            return craft_reservation::contains_reserved(
+                       carrier != nullptr ? carrier->world() : runtime_state().world, *e )
                    ? VisitResponse::SKIP
                    : VisitResponse::NEXT;
         }

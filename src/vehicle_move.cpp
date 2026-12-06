@@ -500,6 +500,7 @@ void ccb::domains::vehicles::power_grid::smart_controller_handle_turn( vehicle &
     ctx.is_stationary = veh_self.avg_velocity == 0 && ctx.velocity_demand == 0 && ctx.accel_demand == 0;
 
     ctx.gas_engine_shutdown_forbidden = veh_self.smart_controller_state &&
+                                        veh_self.smart_controller_state->gas_engine_last_turned_on != calendar::before_time_starts &&
                                         ( calendar::now( veh_self.world() ) - veh_self.smart_controller_state->gas_engine_last_turned_on ) <
                                         15_seconds;
 

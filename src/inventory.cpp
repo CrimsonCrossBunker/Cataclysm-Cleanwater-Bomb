@@ -742,7 +742,7 @@ std::list<item> inventory::use_amount( const itype_id &it, int quantity,
         for( std::list<item>::iterator stack_iter = iter->begin();
              stack_iter != iter->end() && quantity > 0;
              /* noop */ ) {
-            if( !craft_reservation::contains_reserved( *stack_iter ) &&
+            if( !craft_reservation::contains_reserved( world_.get(), *stack_iter ) &&
                 stack_iter->use_amount( it, quantity, ret, filter ) ) {
                 stack_iter = iter->erase( stack_iter );
             } else {

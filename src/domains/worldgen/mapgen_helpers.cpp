@@ -42,27 +42,6 @@ void set_mapgen_defer( const JsonObject &jsi, const std::string &member,
     mapgen_defer::message = message;
 }
 
-namespace
-{
-thread_local mapgen_check_cache *active_mapgen_check_cache = nullptr;
-} // namespace
-
-mapgen_check_cache *get_active_mapgen_check_cache()
-{
-    return active_mapgen_check_cache;
-}
-
-scoped_mapgen_check_cache::scoped_mapgen_check_cache()
-    : previous( active_mapgen_check_cache )
-{
-    active_mapgen_check_cache = &cache;
-}
-
-scoped_mapgen_check_cache::~scoped_mapgen_check_cache()
-{
-    active_mapgen_check_cache = previous;
-}
-
 bool common_check_bounds( const jmapgen_int &x, const jmapgen_int &y, const jmapgen_int &z,
                           const point_rel_ms &mapgensize, const JsonObject &jso )
 {

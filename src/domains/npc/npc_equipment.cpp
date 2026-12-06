@@ -295,7 +295,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
         std::vector<item *> garments;
         inventory_.worn.inv_dump( garments );
         for( const item *garment : garments ) {
-            if( !craft_reservation::contains_reserved_or_live_craft( *garment ) ) {
+            if( !craft_reservation::contains_reserved_or_live_craft( world(), *garment ) ) {
                 replaceable.insert( garment->uid().get_value() );
             }
         }
@@ -345,7 +345,7 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
             if( armor_covering && !( is_limb_broken( bp ) && armor_covering->has_flag( flag_SPLINT ) ) ) {
                 if( offered && ( !giver || !*giver || !*offered ||
                                  replaceable.count( armor_covering->uid().get_value() ) == 0 ||
-                                 craft_reservation::contains_reserved_or_live_craft( *armor_covering ) ) ) {
+                                 craft_reservation::contains_reserved_or_live_craft( world(), *armor_covering ) ) ) {
                     break;
                 }
                 //create an item_location for player::takeoff to handle.
@@ -526,7 +526,7 @@ bool npc::wield_offered_item( item_location &source, Character &donor )
     if( has_wield_conflicts( *source ) ) {
         item_location old = get_wielded_item();
         if( !old || !can_unwield( *old ).success() ||
-            craft_reservation::contains_reserved_or_live_craft( *old ) ) {
+            craft_reservation::contains_reserved_or_live_craft( world(), *old ) ) {
             return false;
         }
         if( ccb::domains::character::is_using_bionic_weapon( *this ) ) {

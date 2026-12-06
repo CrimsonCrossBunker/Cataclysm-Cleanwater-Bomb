@@ -209,6 +209,7 @@ class runtime : public std::enable_shared_from_this<runtime>
         bool task_migration_active = false;
         std::mt19937_64 random_engine;
         int callback_depth = 0;
+        int mapgen_dispatch_depth = 0;
         bool avatar_death_callback = false;
         bool native_enchantment_random = false;
         bool world_is_ready = false;
@@ -229,12 +230,16 @@ struct widget_custom_handler_result {
 class platform_event_dispatch_scope
 {
     public:
-        platform_event_dispatch_scope();
+        explicit platform_event_dispatch_scope( ccb::sim::WorldRuntime *world ) noexcept;
 
         platform_event_dispatch_scope( const platform_event_dispatch_scope & ) = delete;
         platform_event_dispatch_scope &operator=( const platform_event_dispatch_scope & ) = delete;
 
         ~platform_event_dispatch_scope();
+
+    private:
+        ccb::sim::WorldRuntime *world_ = nullptr;
+        bool tracked_runtimes_ = false;
 };
 
 const std::vector<std::shared_ptr<runtime>> &active_runtime_values();
@@ -245,7 +250,7 @@ extern std::vector<std::shared_ptr<runtime>> active_runtimes;
 extern std::size_t active_world_generation;
 std::shared_ptr<runtime> find_active_runtime( std::string_view id );
 std::size_t &runtime_world_generation_storage();
-int current_platform_event_dispatch_depth() noexcept;
+int current_platform_event_dispatch_depth( const ccb::sim::WorldRuntime *world ) noexcept;
 
 std::uint64_t runtime_hash( std::string_view value );
 std::size_t checked_dense_array( const sol::table &values,

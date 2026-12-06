@@ -52,22 +52,20 @@ static const itype_id itype_brick_oven_pseudo( "brick_oven_pseudo" );
 static const itype_id itype_butchery_tree_pseudo( "butchery_tree_pseudo" );
 static const itype_id itype_fire( "fire" );
 
-thread_local scoped_crafting_inventory_cache *scoped_crafting_inventory_cache::active = nullptr;
-
 scoped_crafting_inventory_cache::scoped_crafting_inventory_cache(
-    const temp_crafting_inventory &source ) : source( source ), previous( active )
+    const temp_crafting_inventory &source ) : source( source ), previous( source.active_cache_ )
 {
-    active = this;
+    source.active_cache_ = this;
 }
 
 scoped_crafting_inventory_cache::~scoped_crafting_inventory_cache()
 {
-    active = previous;
+    source.active_cache_ = previous;
 }
 
 void temp_crafting_inventory::invalidate_query_cache() const
 {
-    for( auto *scope = scoped_crafting_inventory_cache::active; scope; scope = scope->previous ) {
+    for( auto *scope = active_cache_; scope; scope = scope->previous ) {
         if( &scope->source == this ) {
             scope->amounts.reset();
             scope->charges.reset();
@@ -78,7 +76,7 @@ void temp_crafting_inventory::invalidate_query_cache() const
 const std::vector<item *> *temp_crafting_inventory::cached_items( const itype_id &id,
         bool charges ) const
 {
-    for( auto *scope = scoped_crafting_inventory_cache::active; scope; scope = scope->previous ) {
+    for( auto *scope = active_cache_; scope; scope = scope->previous ) {
         if( &scope->source != this ) {
             continue;
         }
@@ -117,6 +115,7 @@ void temp_crafting_inventory::visit_type( const itype_id &id,
 }
 
 temp_crafting_inventory::temp_crafting_inventory( const temp_crafting_inventory &v )
+    : read_only_visitable( v )
 {
     items = v.items;
     for( item *it : v.item_copies ) {
@@ -320,7 +319,7 @@ bool tile_has_sufficient_sunlight( const map &m, const tripoint_bub_ms &p )
     cata_assert( wr != nullptr && wr->weather() != nullptr );
     const weather_type_id wtype = current_weather(
                                       *wr->weather(), m.get_abs( p ), calendar::now( wr ) );
-    return incident_sun_irradiance( wtype, calendar::now( wr ) ) > irradiance::high;
+    return incident_sun_irradiance( wr, wtype, calendar::now( wr ) ) > irradiance::high;
 }
 
 void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms> pts,
@@ -334,7 +333,7 @@ void temp_crafting_inventory::form_from_map( map &m, std::vector<tripoint_bub_ms
         // only this tile's pseudo tools, not its items, fire or cargo. not the union
         // with craft sites, or a craft would hide the bench it stands on
         const bool pseudo_tools_reserved =
-            get_craft_reservations().provider_tile_reserved( m.get_abs( p ) );
+            get_craft_reservations( m.world() ).provider_tile_reserved( m.get_abs( p ) );
         const ter_id &t = m.ter( p );
         // a temporary hack while trees are terrain
         if( !pseudo_tools_reserved && t->has_flag( ter_furn_flag::TFLAG_TREE ) ) {

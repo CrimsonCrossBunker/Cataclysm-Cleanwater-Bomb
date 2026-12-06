@@ -78,7 +78,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "vehicle.h"
@@ -173,8 +172,8 @@ void ccb::domains::character::react_to_felt_pain( Character &char_self,  int int
         return;
     }
     ccb::sim::WorldRuntime *const wr = char_self.world();
-    if( uistate.distraction_pain && wr != nullptr && wr->primary_avatar() != nullptr &&
-        &char_self == &wr->u() && intensity >= 2 ) {
+    if( wr != nullptr && wr->distractions().distraction_pain &&
+        wr->primary_avatar() != nullptr && &char_self == &wr->u() && intensity >= 2 ) {
         ccb::domains::game::cancel_activity_or_ignore_query(
             *wr, distraction_type::pain, _( "Ouch, something hurts!" ) );
     }

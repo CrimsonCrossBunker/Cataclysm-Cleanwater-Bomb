@@ -142,7 +142,7 @@ bool sort_skip_item( Character &you, const item *it,
 
     // don't move a provider a live unattended step has claimed, and don't copy a live
     // craft, which would strand its schedule under a dead uid
-    if( craft_reservation::contains_reserved_or_live_craft( *it ) ) {
+    if( craft_reservation::contains_reserved_or_live_craft( you.world(), *it ) ) {
         return true;
     }
 

@@ -367,7 +367,7 @@ void monster::generate_inventory( bool disableDrops )
 
     const north_america::scoped_regional_loot loot( world(), pos_abs().xy() );
     std::vector<item> new_items = item_group::items_from( type->death_drops,
-                                  calendar::start_of_cataclysm,
+                                  calendar::start_of_cataclysm_for( world() ),
                                   spawn_flags::use_spawn_rate, world() );
 
     for( item &it : new_items ) {

@@ -313,7 +313,8 @@ void monster::try_upgrade( bool pin_time )
         } else {
             // offset by starting season
             // TODO: revisit this and make it simpler
-            upgrade_time += to_days<int>( calendar::start_of_cataclysm - calendar::turn_zero );
+            upgrade_time += to_days<int>(
+                                calendar::start_of_cataclysm_for( world() ) - calendar::turn_zero );
         }
     }
 
@@ -441,11 +442,12 @@ void monster::try_reproduce()
 
         if( season_spawn ) {
             season_match = false;
+            const season_type baby_season = season_of_year( here.world(), *baby_timer );
             for( const std::string &elem : type->baby_flags ) {
-                if( ( season_of_year( *baby_timer ) == SUMMER && elem == "SUMMER" ) ||
-                    ( season_of_year( *baby_timer ) == WINTER && elem == "WINTER" ) ||
-                    ( season_of_year( *baby_timer ) == SPRING && elem == "SPRING" ) ||
-                    ( season_of_year( *baby_timer ) == AUTUMN && elem == "AUTUMN" ) ) {
+                if( ( baby_season == SUMMER && elem == "SUMMER" ) ||
+                    ( baby_season == WINTER && elem == "WINTER" ) ||
+                    ( baby_season == SPRING && elem == "SPRING" ) ||
+                    ( baby_season == AUTUMN && elem == "AUTUMN" ) ) {
                     season_match = true;
                 }
             }

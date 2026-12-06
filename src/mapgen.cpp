@@ -215,7 +215,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
     const north_america::scoped_regional_loot loot( wr, project_to<coords::ms>( p.xy() ) +
             point( SEEX, SEEY ) );
     dbg( D_INFO ) << "map::generate( world[" << wr << "], p[" << p << "], "
-                     "when[" << to_string( when ) << "] )";
+                     "when[" << to_string( wr, when ) << "] )";
     restore_on_out_of_scope generation_mode( cache_state_.mapgen_in_progress );
     cache_state_.mapgen_in_progress = true;
 

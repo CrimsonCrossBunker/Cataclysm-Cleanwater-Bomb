@@ -115,7 +115,7 @@ std::string moves_to_string( const int moves )
     if( moves < to_moves<int>( 2_seconds ) ) {
         return string_format( n_gettext( "%d move", "%d moves", moves ), moves );
     } else {
-        return to_string( time_duration::from_moves( moves ) );
+        return to_string( nullptr, time_duration::from_moves( moves ) );
     }
 }
 } // namespace ccb::internal::magic_split

@@ -116,7 +116,7 @@ bool load( Character &who, map &here, const tripoint_bub_ms &tile,
     const auto filter = [&]( const item & entry ) {
         return is_crafting_component( entry ) && !ccb::domains::items::rotten( entry ) &&
                entry.made_of( phase_id::SOLID ) && entry.is_owned_by( who, true ) &&
-               !craft_reservation::contains_reserved( entry );
+               !craft_reservation::contains_reserved( who.world(), entry );
     };
     {
         const restore_on_out_of_scope restore_rng( ccb::sim::random::engine( who.world() ) );
@@ -420,11 +420,14 @@ bool execute( Character &who, map &here, const command &choice,
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms target = choice.target.position;
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    const craft_reservation_index *const res_idx = try_get_craft_reservations( wr );
     if( who.mind().activity || who.is_dead_state() || who.get_moves() <= 0 || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != target.z() || !here.inbounds( target ) || square_dist( origin, target ) > 1 ||
-        get_craft_reservations().provider_tile_reserved( target ) ||
-        get_craft_reservations().craft_site_reserved( target ) ||
+        ( res_idx != nullptr &&
+          ( res_idx->provider_tile_reserved( target ) ||
+            res_idx->craft_site_reserved( target ) ) ) ||
         ( choice.action == operation::load ) != choice.input.has_value() ) {
         return false;
     }
@@ -442,7 +445,8 @@ bool execute( Character &who, map &here, const command &choice,
     }
     for( const item &entry : here.i_at( tile ) ) {
         if( entry.typeId() != clock_type &&
-            ( !entry.is_owned_by( who, true ) || craft_reservation::contains_reserved( entry ) ) ) {
+            ( !entry.is_owned_by( who, true ) ||
+              craft_reservation::contains_reserved( wr, entry ) ) ) {
             return false;
         }
     }

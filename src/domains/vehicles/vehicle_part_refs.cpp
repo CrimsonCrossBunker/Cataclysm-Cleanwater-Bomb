@@ -206,11 +206,12 @@ std::optional<vpart_reference> vpart_position::part_with_tool( map &here,
 std::optional<vpart_reference> vpart_position::part_with_unreserved_tool( map &here,
         const itype_id &tool_type ) const
 {
-    for( const int idx : vehicle().parts_at_relative( mount_pos3(), false ) ) {
-        const vpart_reference vp( vehicle(), idx );
+    const craft_reservation_index *const idx = try_get_craft_reservations( here.world() );
+    for( const int idx_part : vehicle().parts_at_relative( mount_pos3(), false ) ) {
+        const vpart_reference vp( vehicle(), idx_part );
         if( vp.part().is_broken() ||
-            get_craft_reservations().vehicle_part_reserved(
-                vp.part().get_base().uid().get_value() ) ) {
+            ( idx != nullptr && idx->vehicle_part_reserved(
+                  vp.part().get_base().uid().get_value() ) ) ) {
             continue;
         }
         const std::map<item, int> tools = ccb::domains::vehicles::interaction::prepare_tools( vehicle(),  here, vp.part() );

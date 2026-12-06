@@ -140,7 +140,8 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     catchup_skills();
     set_body();
     ccb::domains::character::recalc_hp( *this );
-    const int days_since_cata = to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm );
+    const int days_since_cata = to_days<int>(
+        calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) );
     const double time_influence =
         days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
     const double weight_percent = std::clamp<double>( chi_squared_roll( world(),
@@ -159,7 +160,8 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 
 void npc::catchup_skills()
 {
-    const int cataclysm_days = to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm );
+    const int cataclysm_days = to_days<int>(
+        calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) );
     const options_manager *const opts = world() != nullptr && world()->options() != nullptr ?
                                         world()->options() :
                                         DynamicDataLoader::get_instance().options();
@@ -458,7 +460,7 @@ void npc::starting_inv_passtime()
     }
 
     const time_point now = calendar::now( world() );
-    int days_since_cata = std::min( to_days<int>( now - calendar::start_of_cataclysm ),
+    int days_since_cata = std::min( to_days<int>( now - calendar::start_of_cataclysm_for( world() ) ),
                                     max_time );
     //give storage item if too little volume
     if( inventory_.worn.volume_capacity() < 10000_ml ) {

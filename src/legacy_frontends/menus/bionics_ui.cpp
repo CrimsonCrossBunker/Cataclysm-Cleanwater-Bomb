@@ -43,7 +43,7 @@
 #include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "vehicle.h"
 #include "domains/character/char_bionics_ops.h"

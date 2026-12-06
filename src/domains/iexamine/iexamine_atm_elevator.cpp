@@ -117,7 +117,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -206,7 +205,9 @@ class atm_menu
             int new_selected = menu_selected;
             const int ret = ccb::sim::prompts::choose_iexamine_menu(
                                 "iexamine::atm", menu_cfg, options, &new_selected );
-            uistate.iexamine_atm_selected = new_selected;
+            if( you.world() != nullptr ) {
+                you.world()->activity_ui().iexamine_atm_selected = new_selected;
+            }
             return ret < 0 ? cancel : static_cast<atm_options>( ret );
         }
 
@@ -219,7 +220,8 @@ class atm_menu
                 entries.clear();
             }
 
-            menu_selected = uistate.iexamine_atm_selected;
+            menu_selected = you.world() != nullptr ?
+                            you.world()->activity_ui().iexamine_atm_selected : 0;
             menu_text = string_format( _( "Welcome to the C.C.B.o.t.T. ATM.  What would you like to do?\n"
                                           "Your current balance is: %s" ),
                                        format_money( you.identity().cash ) );

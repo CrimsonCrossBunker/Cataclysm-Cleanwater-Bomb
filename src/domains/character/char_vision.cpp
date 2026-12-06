@@ -529,14 +529,16 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
 
 bool ccb::domains::character::has_nv_goggles( Character &char_self )
 {
-    static bool nv = false;
-
-    if( !char_self.body_state().nv_cached ) {
-        char_self.body_state().nv_cached = true;
-        nv = char_self.worn_with_flag( flag_GNV_EFFECT ) || char_self.has_flag( json_flag_NIGHT_VISION ) ||
-             char_self.worn_with_flag( json_flag_NVG_GREEN ) || ccb::domains::character::has_worn_module_with_flag( char_self,  json_flag_NVG_GREEN );
+    auto &body = char_self.body_state();
+    if( !body.nv_cached ) {
+        body.nv_cached = true;
+        body.nv_goggles_cached_val =
+            char_self.worn_with_flag( flag_GNV_EFFECT ) ||
+            char_self.has_flag( json_flag_NIGHT_VISION ) ||
+            char_self.worn_with_flag( json_flag_NVG_GREEN ) ||
+            ccb::domains::character::has_worn_module_with_flag( char_self, json_flag_NVG_GREEN );
     }
-    return nv;
+    return body.nv_goggles_cached_val;
 }
 
 

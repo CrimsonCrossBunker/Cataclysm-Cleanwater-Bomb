@@ -246,7 +246,9 @@ std::optional<item> map::prepare_spawn_item( const tripoint_bub_ms &p, const ity
     }
     // migrate and spawn the item
     itype_id mig_type_id = item_controller->migrate_id( type_id );
-    item new_item( mig_type_id, birthday );
+    const time_point resolved_birthday = ( birthday == calendar::before_time_starts ) ?
+                                         calendar::start_of_cataclysm_for( world() ) : birthday;
+    item new_item( mig_type_id, resolved_birthday );
     ccb::domains::items::set_itype_variant( new_item,  variant, world() );
     new_item.set_owner( faction_id( faction ) );
     if( ccb::sim::random::chance( world(),  3 ) && new_item.has_flag( flag_VARSIZE ) ) {

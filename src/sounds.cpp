@@ -46,7 +46,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_type.h" // IWYU pragma: keep
 #include "vehicle.h"
@@ -270,13 +269,31 @@ std::string enum_to_string<sounds::sound_t>( sounds::sound_t data )
 // *INDENT-ON*
 } // namespace io
 
-// Static globals tracking sounds events of various kinds.
-// The sound events since the last monster turn.
-static std::vector<std::pair<tripoint_abs_ms, monster_sound_event>> recent_sounds;
-// The sound events since the last interactive player turn. (doesn't count sleep etc)
-static std::vector<std::pair<tripoint_abs_ms, sound_event>> sounds_since_last_turn;
-// The sound events currently displayed to the player.
-static std::unordered_map<tripoint_bub_ms, sound_event> sound_markers;
+namespace
+{
+struct SoundWorldState {
+    // The sound events since the last monster turn.
+    std::vector<std::pair<tripoint_abs_ms, monster_sound_event>> recent_sounds;
+    // The sound events since the last interactive player turn. (doesn't count sleep etc)
+    std::vector<std::pair<tripoint_abs_ms, sound_event>> sounds_since_last_turn;
+    // The sound events currently displayed to the player.
+    std::unordered_map<tripoint_bub_ms, sound_event> sound_markers;
+};
+
+SoundWorldState &ensure_sound_state( const ccb::sim::WorldRuntime &world )
+{
+    std::shared_ptr<void> &slot = world.sounds_slot();
+    if( !slot ) {
+        slot = std::make_shared<SoundWorldState>();
+    }
+    return *static_cast<SoundWorldState *>( slot.get() );
+}
+
+SoundWorldState *find_sound_state( const ccb::sim::WorldRuntime &world ) noexcept
+{
+    return static_cast<SoundWorldState *>( world.sounds_slot().get() );
+}
+} // namespace
 
 // This is an attempt to handle attenuation of sound for underground areas.
 // The main issue it addresses is that you can hear activity
@@ -365,16 +382,17 @@ void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bu
         return;
     }
     const ccb::sim::WorldRuntime &rt = *world;
-    const season_type seas = season_of_year( calendar::now( rt ) );
+    const season_type seas = season_of_year( rt, calendar::now( rt ) );
     const std::string seas_str = season_str( seas );
     const tripoint_abs_ms absolute = rt.current_map().get_abs( p );
+    SoundWorldState &state = ensure_sound_state( rt );
     // Silent sounds are inaudible to monsters and would divide by zero in cluster_sounds.
     if( vol > 0 ) {
-        recent_sounds.emplace_back( absolute, monster_sound_event{ vol, is_provocative( category ) } );
+        state.recent_sounds.emplace_back( absolute, monster_sound_event{ vol, is_provocative( category ) } );
     }
-    sounds_since_last_turn.emplace_back( absolute,
-                                         sound_event{ vol, category, description, ambient,
-                                                 false, id, variant, seas_str } );
+    state.sounds_since_last_turn.emplace_back( absolute,
+            sound_event{ vol, category, description, ambient,
+                         false, id, variant, seas_str } );
 }
 
 void sounds::sound( const ccb::sim::WorldRuntime *const world, const tripoint_bub_ms &p,
@@ -391,10 +409,11 @@ void sounds::add_footstep( const ccb::sim::WorldRuntime *const world, const trip
         return;
     }
     const ccb::sim::WorldRuntime &rt = *world;
-    const season_type seas = season_of_year( calendar::now( rt ) );
+    const season_type seas = season_of_year( rt, calendar::now( rt ) );
     const std::string seas_str = season_str( seas );
-    sounds_since_last_turn.emplace_back( rt.current_map().get_abs( p ), sound_event { volume,
-                                         sound_t::movement, footstep, false, true, "", "", seas_str} );
+    SoundWorldState &state = ensure_sound_state( rt );
+    state.sounds_since_last_turn.emplace_back( rt.current_map().get_abs( p ), sound_event { volume,
+            sound_t::movement, footstep, false, true, "", "", seas_str} );
 }
 
 template <typename C>
@@ -567,7 +586,11 @@ static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &sourc
 
 void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
 {
-    if( recent_sounds.empty() || rt.active_map_context() == nullptr ) {
+    if( rt.active_map_context() == nullptr ) {
+        return;
+    }
+    SoundWorldState *const state = find_sound_state( rt );
+    if( state == nullptr || state->recent_sounds.empty() ) {
         return;
     }
     map &primary = rt.current_map();
@@ -583,9 +606,9 @@ void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
         const map &terrain = entry.get();
         std::vector<std::pair<tripoint_bub_ms, monster_sound_event>> local;
         if( !regions ) {
-            local.reserve( recent_sounds.size() );
+            local.reserve( state->recent_sounds.size() );
         }
-        for( const auto &[position, sound] : recent_sounds ) {
+        for( const auto &[position, sound] : state->recent_sounds ) {
             if( !regions || ( session != nullptr &&
                               &session->map_for( primary, project_to<coords::sm>( position ) ) == &terrain ) ) {
                 local.emplace_back( terrain.get_bub( position ), sound );
@@ -601,7 +624,7 @@ void sounds::process_sounds( const ccb::sim::WorldRuntime &rt )
                            regions ? &*regions : nullptr );
         }
     }
-    recent_sounds.clear();
+    state->recent_sounds.clear();
 }
 
 // skip some sounds to avoid message spam
@@ -703,7 +726,7 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
                                        you->world() : here.world();
     // don't print our own noise or things without descriptions
     if( !sound.ambient && ( pos != you->pos_bub() ) && !here.pl_sees( pos, distance_to_sound ) ) {
-        if( uistate.distraction_noise &&
+        if( ( wr != nullptr ? wr->distractions().distraction_noise : true ) &&
             !you->mind().activity.is_distraction_ignored( distraction_type::noise ) &&
             !get_safemode().is_sound_safe( sound.description, distance_to_sound,
                                            you->body_state().controlling_vehicle ) ) {
@@ -768,14 +791,15 @@ void report_heard_sound_to_player( Character *you, const map &here, const tripoi
     if( wr != nullptr && !sfx_id.empty() ) {
         const Character &player_character = wr->player();
         const bool indoors = !is_creature_outside( player_character );
-        const bool night = is_night( calendar::now( wr ) );
+        const bool night = is_night( wr, calendar::now( wr ) );
         sfx::play_variant_sound( sfx_id, sfx_variant, sfx_season, indoors, night,
                                  sfx::get_heard_volume( wr, pos ) );
     }
 }
 
-void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms &pos,
-                         const sound_event &sound, int heard_volume, int distance_to_sound )
+void place_sound_marker( SoundWorldState &state, Character *you, const map &here,
+                         const tripoint_bub_ms &pos, const sound_event &sound,
+                         int heard_volume, int distance_to_sound )
 {
     // Place footstep markers.
     if( pos == you->pos_bub() || ( you->sees( here, pos ) &&
@@ -822,8 +846,8 @@ void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms 
 
     // Then place the sound marker in a random one.
     if( !unseen_points.empty() ) {
-        sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),  unseen_points ),
-                               sound );
+        state.sound_markers.emplace( random_entry( ( you != nullptr ? you->world() : nullptr ),  unseen_points ),
+                                     sound );
     }
 }
 
@@ -835,12 +859,16 @@ void sounds::process_sound_markers( Character *you )
     if( wr == nullptr || wr->active_map_context() == nullptr ) {
         return;
     }
+    SoundWorldState *const state = find_sound_state( *wr );
+    if( state == nullptr ) {
+        return;
+    }
     const bool client_view = you == wr->primary_character() && wr->multiplayer_session() != nullptr &&
                              cata_mp::is_client_mode( *wr->multiplayer_session() );
     if( client_view && you->in_sleep_state() ) {
         // The host resolves sleep and alarm sounds. Local audio must not wake
         // the replica or expire its alarm before the next authoritative state.
-        sounds_since_last_turn.clear();
+        state->sounds_since_last_turn.clear();
         return;
     }
     const map &here = wr->current_map();
@@ -849,12 +877,12 @@ void sounds::process_sound_markers( Character *you )
     const float volume_multiplier = you->hearing_ability();
     const int weather_vol = wr->weather() != nullptr ? wr->weather()->weather_id->sound_attn : 0;
     // NOLINTNEXTLINE(modernize-loop-convert)
-    for( std::size_t i = 0; i < sounds_since_last_turn.size(); i++ ) {
+    for( std::size_t i = 0; i < state->sounds_since_last_turn.size(); i++ ) {
         // copy values instead of making references here to fix use-after-free error
         // sounds_since_last_turn may be inserted with new elements inside the loop
         // so the references may become invalid after the vector enlarged its internal buffer
-        const tripoint_bub_ms pos = here.get_bub( sounds_since_last_turn[i].first );
-        const sound_event sound = sounds_since_last_turn[i].second;
+        const tripoint_bub_ms pos = here.get_bub( state->sounds_since_last_turn[i].first );
+        const sound_event sound = state->sounds_since_last_turn[i].second;
         const int distance_to_sound = sound_distance( you->pos_bub(), pos );
         const int raw_volume = sound.volume;
 
@@ -920,37 +948,67 @@ void sounds::process_sound_markers( Character *you )
 
         report_heard_sound_to_player( you, here, pos, sound, description, distance_to_sound,
                                       client_view, slept_through );
-        place_sound_marker( you, here, pos, sound, heard_volume, distance_to_sound );
+        place_sound_marker( *state, you, here, pos, sound, heard_volume, distance_to_sound );
     }
     if( you == wr->primary_character() ) {
-        sounds_since_last_turn.clear();
+        state->sounds_since_last_turn.clear();
     }
 }
 
-void sounds::reset_sounds()
+void sounds::reset_sounds( const ccb::sim::WorldRuntime *const world )
 {
-    recent_sounds.clear();
-    sounds_since_last_turn.clear();
-    sound_markers.clear();
+    if( world != nullptr ) {
+        if( SoundWorldState *const state = find_sound_state( *world ) ) {
+            state->recent_sounds.clear();
+            state->sounds_since_last_turn.clear();
+            state->sound_markers.clear();
+        }
+    }
 #if defined(SDL_SOUND)
     sfx::clear_queued_sounds();
 #endif
 }
 
-void sounds::reset_markers()
+void sounds::reset_sounds( const ccb::sim::WorldRuntime &world )
 {
-    sound_markers.clear();
+    reset_sounds( &world );
 }
 
-std::vector<tripoint_bub_ms> sounds::get_footstep_markers()
+void sounds::reset_markers( const ccb::sim::WorldRuntime *const world )
 {
-    // Optimization, make this static and clear it in reset_markers?
+    if( world == nullptr ) {
+        return;
+    }
+    if( SoundWorldState *const state = find_sound_state( *world ) ) {
+        state->sound_markers.clear();
+    }
+}
+
+void sounds::reset_markers( const ccb::sim::WorldRuntime &world )
+{
+    reset_markers( &world );
+}
+
+std::vector<tripoint_bub_ms> sounds::get_footstep_markers( const ccb::sim::WorldRuntime *const world )
+{
+    if( world == nullptr ) {
+        return {};
+    }
+    const SoundWorldState *const state = find_sound_state( *world );
+    if( state == nullptr ) {
+        return {};
+    }
     std::vector<tripoint_bub_ms> footsteps;
-    footsteps.reserve( sound_markers.size() );
-    for( const auto &mark : sound_markers ) {
+    footsteps.reserve( state->sound_markers.size() );
+    for( const auto &mark : state->sound_markers ) {
         footsteps.push_back( mark.first );
     }
     return footsteps;
+}
+
+std::vector<tripoint_bub_ms> sounds::get_footstep_markers( const ccb::sim::WorldRuntime &world )
+{
+    return get_footstep_markers( &world );
 }
 
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds(
@@ -959,12 +1017,16 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::ge
     if( rt.active_map_context() == nullptr ) {
         return {};
     }
+    const SoundWorldState *const state = find_sound_state( rt );
+    if( state == nullptr || state->recent_sounds.empty() ) {
+        return {};
+    }
     const map &here = rt.current_map();
     std::vector<std::pair<tripoint_bub_ms, monster_sound_event>> local;
-    local.reserve( recent_sounds.size() );
+    local.reserve( state->recent_sounds.size() );
     std::vector<tripoint_bub_ms> sound_locations;
-    sound_locations.reserve( recent_sounds.size() );
-    for( const auto &sound : recent_sounds ) {
+    sound_locations.reserve( state->recent_sounds.size() );
+    for( const auto &sound : state->recent_sounds ) {
         const tripoint_bub_ms pos = here.get_bub( sound.first );
         sound_locations.push_back( pos );
         local.emplace_back( pos, sound.second );
@@ -979,16 +1041,30 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::ge
     return { sound_locations, cluster_centroids };
 }
 
-std::string sounds::sound_at( const tripoint_bub_ms &location )
+std::string sounds::sound_at( const ccb::sim::WorldRuntime *const world,
+                              const tripoint_bub_ms &location )
 {
-    auto this_sound = sound_markers.find( location );
-    if( this_sound == sound_markers.end() ) {
+    if( world == nullptr ) {
+        return std::string();
+    }
+    const SoundWorldState *const state = find_sound_state( *world );
+    if( state == nullptr ) {
+        return std::string();
+    }
+    auto this_sound = state->sound_markers.find( location );
+    if( this_sound == state->sound_markers.end() ) {
         return std::string();
     }
     if( !this_sound->second.description.empty() ) {
         return this_sound->second.description;
     }
     return _( "a sound" );
+}
+
+std::string sounds::sound_at( const ccb::sim::WorldRuntime &world,
+                              const tripoint_bub_ms &location )
+{
+    return sound_at( &world, location );
 }
 
 #if defined(SDL_SOUND)
@@ -1141,10 +1217,10 @@ void sfx::do_vehicle_engine_sfx( const ccb::sim::WorldRuntime *const world )
     }
 
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     const std::pair<std::string, std::string> id_and_variant =
         find_active_engine_sound_variant( *veh, "engine_working_internal", seas_str, indoors, night );
 
@@ -1255,10 +1331,10 @@ void sfx::do_vehicle_exterior_engine_sfx( const ccb::sim::WorldRuntime *const wo
     vol = 128 * noise_factor / veh->vehicle_noise; // 128 = MIX_MAX_VOLUME equivalent
     std::pair<std::string, std::string> id_and_variant;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
 
     for( const int p : veh->engines ) {
         const vehicle_part &vp = veh->part( p );
@@ -1444,12 +1520,12 @@ void sfx::do_ambient( const ccb::sim::WorldRuntime *const world )
     const bool is_sheltered = !here.is_outside( player_pos ) || player_pos.z() < 0 ||
                               ( vp && vp->is_inside() );
     const time_point now = calendar::now( rt );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     const weather_type_id &cur_weather = ( *rt.weather() ).weather_id;
     const bool weather_changed =
         cur_weather != previous_weather ||
         !previous_is_night.has_value() || previous_is_night.value() != night;
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
     // Step in at night time / we are not indoors
@@ -1550,10 +1626,10 @@ void sfx::generate_gun_sound( const ccb::sim::WorldRuntime *const world,
     const ccb::sim::WorldRuntime &rt = *world;
     const Character &player_character = rt.player();
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     // this does not mean p == avatar (it could be a vehicle turret)
     if( player_character.pos_bub() == source ) {
         selected_sound = "";
@@ -1626,9 +1702,9 @@ void sfx::generate_melee_sound( const ccb::sim::WorldRuntime *const world, const
 
     // Capture all world context at the authoritative action, before scheduling.
     const time_point now = calendar::now( rt );
-    const std::string season = season_str( season_of_year( now ) );
+    const std::string season = season_str( season_of_year( rt, now ) );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     const std::string weapon_variant = weapon.typeId().str();
     melee_sound_sequence sequence;
     sequence.weapon_volume = weapon_volume;
@@ -1661,11 +1737,11 @@ void sfx::do_projectile_hit( const Creature &target )
     const int heard_volume = sfx::get_heard_volume( &rt, target.pos_bub() );
     const units::angle angle = get_heard_angle( &rt, target.pos_bub() );
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     if( const monster *mon_ptr = target.as_monster() ) {
         const monster &mon = *mon_ptr;
         static const std::set<material_id> fleshy = {
@@ -1705,11 +1781,11 @@ void sfx::do_player_death_hurt( const Character &target, bool death )
 
     const ccb::sim::WorldRuntime &rt = *target.world();
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     int heard_volume = get_heard_volume( &rt, target.pos_bub() );
     const bool male = target.identity().male;
     if( !male && !death ) {
@@ -1731,11 +1807,11 @@ void sfx::do_danger_music( const ccb::sim::WorldRuntime *const world )
 
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     if( player_character.in_sleep_state() && !audio_muted ) {
         fade_audio_channel( channel::any, 100 );
         audio_muted = true;
@@ -1797,11 +1873,11 @@ void sfx::do_low_stamina_sfx( const ccb::sim::WorldRuntime *const world )
 
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     /*15: Stamina 75%
     16: Stamina 50%
     17: Stamina 25%*/
@@ -1862,10 +1938,10 @@ void sfx::do_hearing_loss( int turns, const ccb::sim::WorldRuntime *const world 
 
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     set_sfx_volume_multiplier( &rt, 0.1f );
     fade_audio_group( group::weather, 50 );
     fade_audio_group( group::time_of_day, 50 );
@@ -2035,10 +2111,10 @@ void sfx::do_footstep( const Character &ch )
         auto veh_displayed_part = here.veh_at( ch.pos_bub() ).part_displayed();
 
         const time_point now = calendar::now( rt );
-        const season_type seas = season_of_year( now );
+        const season_type seas = season_of_year( rt, now );
         const std::string seas_str = season_str( seas );
         const bool indoors = !is_creature_outside( ch );
-        const bool night = is_night( now );
+        const bool night = is_night( rt, now );
         if( !veh_displayed_part && ( terrain->has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ||
                                      terrain->has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ) ) {
             play_plmove_sound_variant( "walk_water", seas_str, indoors, night );
@@ -2080,10 +2156,10 @@ void sfx::do_obstacle( const ccb::sim::WorldRuntime *const world, std::string_vi
         const ccb::sim::WorldRuntime &rt = *world;
         const Character &player_character = rt.player();
         const time_point now = calendar::now( rt );
-        const season_type seas = season_of_year( now );
+        const season_type seas = season_of_year( rt, now );
         const std::string seas_str = season_str( seas );
         const bool indoors = !is_creature_outside( player_character );
-        const bool night = is_night( now );
+        const bool night = is_night( rt, now );
         int heard_volume = sfx::get_heard_volume( &rt, player_character.pos_bub() );
         if( sfx::has_variant_sound( "plmove", obst, seas_str, indoors, night ) ) {
             play_variant_sound( "plmove", obst, seas_str, indoors, night,
@@ -2118,8 +2194,8 @@ void sfx::play_activity_sound( const ccb::sim::WorldRuntime *const world, std::s
     Character &player_character = rt.player();
     const bool indoors = !is_creature_outside( player_character );
     const time_point now = calendar::now( rt );
-    const bool night = is_night( now );
-    const std::string seas_str = season.empty() ? season_str( season_of_year( now ) ) :
+    const bool night = is_night( rt, now );
+    const std::string seas_str = season.empty() ? season_str( season_of_year( rt, now ) ) :
                                  std::string( season );
     if( act != player_character.mind().activity.id() ) {
         act = player_character.mind().activity.id();
@@ -2145,10 +2221,10 @@ void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::st
     }
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     play_variant_sound( id, variant, seas_str, indoors, night, volume );
 }
 
@@ -2161,10 +2237,10 @@ void sfx::play_variant_sound( const ccb::sim::WorldRuntime *const world, std::st
     }
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     play_variant_sound( id, variant, seas_str, indoors, night,
                         volume, angle, pitch_min, pitch_max );
 }
@@ -2178,10 +2254,10 @@ void sfx::play_ambient_variant_sound( const ccb::sim::WorldRuntime *const world,
     }
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     play_ambient_variant_sound( id, variant, seas_str, indoors, night,
                                 volume, channel, fade_in_duration, pitch, loops );
 }
@@ -2194,10 +2270,10 @@ bool sfx::has_variant_sound( const ccb::sim::WorldRuntime *const world, std::str
     }
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     return has_variant_sound( id, variant, seas_str, indoors, night );
 }
 
@@ -2209,10 +2285,10 @@ bool sfx::has_exact_variant_sound( const ccb::sim::WorldRuntime *const world, st
     }
     const ccb::sim::WorldRuntime &rt = *world;
     const time_point now = calendar::now( rt );
-    const season_type seas = season_of_year( now );
+    const season_type seas = season_of_year( rt, now );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( rt.player() );
-    const bool night = is_night( now );
+    const bool night = is_night( rt, now );
     return has_exact_variant_sound( id, variant, seas_str, indoors, night );
 }
 

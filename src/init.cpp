@@ -1138,7 +1138,7 @@ void DynamicDataLoader::unload_data()
     wound_fix::reset();
     weakpoints::reset();
     weather_generator::reset();
-    regional_climate::reset();
+    regional_climate::reset( runtime() );
     weather_types::reset();
     widget::reset();
     zone_type::reset();

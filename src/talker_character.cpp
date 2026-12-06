@@ -1184,7 +1184,7 @@ void talker_character::set_age( int amount )
 {
     int years_since_cataclysm = to_turns<int>( calendar::now( me_chr->world() ) -
                                 calendar::turn_zero ) /
-                                to_turns<int>( calendar::year_length() );
+                                to_turns<int>( calendar::year_length( me_chr->world() ) );
     ccb::domains::character::set_base_age( *( me_chr ),  amount + years_since_cataclysm );
 }
 

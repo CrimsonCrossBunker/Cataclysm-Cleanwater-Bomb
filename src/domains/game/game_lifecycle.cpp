@@ -188,10 +188,10 @@ bool setup( ccb::sim::WorldRuntime &wr )
 
     // invalidate calendar caches in case we were previously playing
     // a different world
-    calendar::set_eternal_season( options_manager::get_option<bool>( wr.options(),
+    calendar::set_eternal_season( wr, options_manager::get_option<bool>( wr.options(),
             "ETERNAL_SEASON" ) );
     // must be called before load_world_modfiles() #81904
-    calendar::set_season_length( options_manager::get_option<int>( wr.options(),
+    calendar::set_season_length( wr, options_manager::get_option<int>( wr.options(),
             "SEASON_LENGTH" ) );
 
     if( !wf->get_mod_manager().check_mods_list( cur ) ) {
@@ -233,23 +233,23 @@ void reset_game_state( ccb::sim::WorldRuntime &wr )
     sw.uquit = QUIT_NO;   // We haven't quit the game
     sw.bVMonsterLookFire = true;
 
-    calendar::set_eternal_night( options_manager::get_option<std::string>( wr.options(),
+    calendar::set_eternal_night( wr, options_manager::get_option<std::string>( wr.options(),
             "ETERNAL_TIME_OF_DAY" ) == "night" );
-    calendar::set_eternal_day( options_manager::get_option<std::string>( wr.options(),
+    calendar::set_eternal_day( wr, options_manager::get_option<std::string>( wr.options(),
             "ETERNAL_TIME_OF_DAY" ) == "day" );
 
-    calendar::set_location( options_manager::get_option<float>( wr.options(),  "LATITUDE" ),
-                            options_manager::get_option<float>( wr.options(),  "LONGITUDE" ) );
+    calendar::set_location( wr, options_manager::get_option<float>( wr.options(), "LATITUDE" ),
+                            options_manager::get_option<float>( wr.options(), "LONGITUDE" ) );
 
     sw.weather.weather_id = WEATHER_CLEAR;
     sw.weather.climate_origin.reset();
     sw.weather.climate_precipitation_mm_per_hour.reset();
     // Weather shift in 30
-    sw.weather.nextweather = calendar::start_of_game + 30_minutes;
+    sw.weather.nextweather = calendar::start_of_game_for( wr ) + 30_minutes;
 
     sw.turnssincelastmon = 0_turns; //Auto safe mode init
 
-    sounds::reset_sounds();
+    sounds::reset_sounds( wr );
     clear_zombies( wr );
     sw.critter_tracker->clear_npcs();
     sw.faction_manager_ptr->clear();
@@ -508,12 +508,14 @@ void unique_npc_despawn( ccb::sim::WorldRuntime &wr, const std::string &id )
 void start_calendar( ccb::sim::WorldRuntime &wr )
 {
     ccb::sim::SimWorld &sw = ccb::internal::game_split::sim_world_ref( wr );
-    calendar::start_of_cataclysm = sw.scen->start_of_cataclysm();
-    calendar::start_of_game = sw.scen->start_of_game();
-    calendar::set_now( wr, calendar::start_of_game );
-    calendar::initial_season = static_cast<season_type>( ( to_days<int>( calendar::start_of_game -
-        calendar::turn_zero ) / options_manager::get_option<int>( wr.options(),
-            "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );
+    const time_point cataclysm_start = sw.scen->start_of_cataclysm();
+    const time_point game_start = sw.scen->start_of_game();
+    calendar::set_start_of_cataclysm( wr, cataclysm_start );
+    calendar::set_start_of_game( wr, game_start );
+    calendar::set_now( wr, game_start );
+    calendar::set_initial_season( wr, static_cast<season_type>( ( to_days<int>( game_start -
+                                  calendar::turn_zero ) / options_manager::get_option<int>( wr.options(),
+                                          "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS ) );
 }
 
 overmap &get_cur_om( const ccb::sim::WorldRuntime &wr )

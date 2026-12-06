@@ -64,9 +64,9 @@ int get_quality_nonrecursive( const item &item_self, const quality_id &id, bool 
 float get_quality_speed( const item &item_self, const quality_id &id, int level, const Character *crafter = nullptr );
 void compress_charges_or_liquid( item &item_self, int &compcount );
 bool craft_has_charges( const item &item_self );
-time_duration brewing_time( const item &item_self );
+time_duration brewing_time( const item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 const std::map<std::pair<itype_id, std::string>, int> &brewing_results( const item &item_self );
-time_duration composting_time( const item &item_self );
+time_duration composting_time( const item &item_self, const ccb::sim::WorldRuntime *world = nullptr );
 const std::map<std::pair<itype_id, std::string>, int> &composting_results( const item &item_self );
 std::vector<const material_type *> made_of_types( const item &item_self );
 bool made_of_any( const item &item_self, const std::set<material_id> &mat_idents );

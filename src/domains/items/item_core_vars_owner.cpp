@@ -170,16 +170,9 @@ void ccb::domains::items::remove_var( item &item_self,  const std::string &key )
     item_self.tags_state().has_item_vars_ = !item_self.tags_state().item_vars.empty();
 }
 
-// item_vars is keyed by std::string, but the public accessors take a
-// std::string_view. Reuse a thread_local buffer for the lookup key so we avoid
-// a heap allocation on every get_value/maybe_get_value/has_var call. The
-// returned reference is only valid until the next call on the same thread,
-// which is fine: each caller consumes it immediately for a single map lookup.
-static const std::string &sv_to_var_key( std::string_view name )
+static std::string sv_to_var_key( std::string_view name )
 {
-    thread_local std::string key_buf;
-    key_buf.assign( name.data(), name.size() );
-    return key_buf;
+    return std::string( name );
 }
 
 diag_value const &item::get_value( std::string_view name ) const

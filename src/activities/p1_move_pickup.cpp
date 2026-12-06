@@ -31,7 +31,6 @@
 #include "player_activity.h"
 #include "player_control.h"
 #include "point.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_utils.h"
 #include "vpart_range.h"
@@ -273,8 +272,9 @@ void pickup_activity_actor::do_turn( player_activity &, Character &who )
         if( !keep_going && is_primary_player ) {
             // The user canceled the activity, so we're done
             // AIM might have more pickup activities pending, also cancel them.
-            // TODO: Move this to advanced inventory instead of hacking it in here
-            cancel_aim_processing();
+            if( who.world() != nullptr ) {
+                who.world()->activity_ui().aim_transfer_reset_pending = true;
+            }
         }
     }
 }

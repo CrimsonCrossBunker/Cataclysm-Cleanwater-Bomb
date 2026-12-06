@@ -306,13 +306,14 @@ std::size_t achievement::requirement_count() const
     return requirements_.size();
 }
 
-static time_point epoch_to_time_point( achievement::time_bound::epoch e )
+static time_point epoch_to_time_point( achievement::time_bound::epoch e,
+                                        const ccb::sim::WorldRuntime *const world )
 {
     switch( e ) {
         case achievement::time_bound::epoch::cataclysm:
-            return calendar::start_of_cataclysm;
+            return calendar::start_of_cataclysm_for( world );
         case achievement::time_bound::epoch::game_start:
-            return calendar::start_of_game;
+            return calendar::start_of_game_for( world );
         case achievement::time_bound::epoch::last:
             break;
     }
@@ -336,30 +337,32 @@ void achievement::time_bound::check( const achievement_id &id ) const
     }
 }
 
-time_point achievement::time_bound::target() const
+time_point achievement::time_bound::target( const ccb::sim::WorldRuntime *const world ) const
 {
-    return epoch_to_time_point( epoch_ ) + period_;
+    return epoch_to_time_point( epoch_, world ) + period_;
 }
 
-achievement_completion achievement::time_bound::completed( const time_point &now ) const
+achievement_completion achievement::time_bound::completed( const time_point &now,
+        const ccb::sim::WorldRuntime *const world ) const
 {
+    const time_point tgt = target( world );
     switch( comparison_ ) {
         case achievement_comparison::equal:
-            if( now == target() ) {
+            if( now == tgt ) {
                 return achievement_completion::completed;
-            } else if( now > target() ) {
+            } else if( now > tgt ) {
                 return achievement_completion::failed;
             } else {
                 return achievement_completion::pending;
             }
         case achievement_comparison::less_equal:
-            if( now <= target() ) {
+            if( now <= tgt ) {
                 return achievement_completion::completed;
             } else {
                 return achievement_completion::failed;
             }
         case achievement_comparison::greater_equal:
-            if( now >= target() ) {
+            if( now >= tgt ) {
                 return achievement_completion::completed;
             } else {
                 return achievement_completion::pending;
@@ -389,9 +392,10 @@ bool achievement::time_bound::becomes_false() const
     cata_fatal( "Invalid achievement_comparison" );
 }
 
-std::string achievement::time_bound::ui_text( bool is_conduct, const time_point &now ) const
+std::string achievement::time_bound::ui_text( bool is_conduct, const time_point &now,
+        const ccb::sim::WorldRuntime *const world ) const
 {
-    achievement_completion comp = completed( now );
+    achievement_completion comp = completed( now, world );
 
     nc_color c = color_from_completion( is_conduct, comp, false );
 
@@ -411,20 +415,20 @@ std::string achievement::time_bound::ui_text( bool is_conduct, const time_point 
         switch( comp ) {
             case achievement_completion::pending:
                 return string_format( _( "At least %s from %s (%s remaining)" ),
-                                      to_string( period_ ), translate_epoch( epoch_ ),
-                                      to_string( target() - now ) );
+                                      to_string( world, period_ ), translate_epoch( epoch_ ),
+                                      to_string( world, target( world ) - now ) );
             case achievement_completion::completed:
                 switch( comparison_ ) {
                     case achievement_comparison::equal:
                         return string_format( _( "Exactly %s from %s" ),
-                                              to_string( period_ ), translate_epoch( epoch_ ) );
+                                              to_string( world, period_ ), translate_epoch( epoch_ ) );
                     case achievement_comparison::less_equal:
                         return string_format( _( "Within %s of %s (%s remaining)" ),
-                                              to_string( period_ ), translate_epoch( epoch_ ),
-                                              to_string( target() - now ) );
+                                              to_string( world, period_ ), translate_epoch( epoch_ ),
+                                              to_string( world, target( world ) - now ) );
                     case achievement_comparison::greater_equal:
                         return string_format( _( "At least %s from %s (passed)" ),
-                                              to_string( period_ ), translate_epoch( epoch_ ) );
+                                              to_string( world, period_ ), translate_epoch( epoch_ ) );
                     case achievement_comparison::anything:
                         return std::string();
                     case achievement_comparison::last:
@@ -433,7 +437,7 @@ std::string achievement::time_bound::ui_text( bool is_conduct, const time_point 
                 cata_fatal( "Invalid achievement_comparison" );
             case achievement_completion::failed:
                 return string_format( _( "Within %s of %s (passed)" ),
-                                      to_string( period_ ), translate_epoch( epoch_ ) );
+                                      to_string( world, period_ ), translate_epoch( epoch_ ) );
             case achievement_completion::last:
                 break;
         }
@@ -639,7 +643,8 @@ std::string enum_to_string<achievement_completion>( achievement_completion data 
 
 } // namespace io
 
-std::string achievement_state::ui_text( const achievement *ach, const time_point &now ) const
+std::string achievement_state::ui_text( const achievement *ach, const time_point &now,
+        const ccb::sim::WorldRuntime *const world ) const
 {
     // First: the achievement name and description
     nc_color c = color_from_completion( ach->is_conduct(), completion, false );
@@ -651,16 +656,16 @@ std::string achievement_state::ui_text( const achievement *ach, const time_point
 
     if( completion == achievement_completion::completed ) {
         std::string message = string_format(
-                                  _( "Completed %s" ), to_string( last_state_change ) );
+                                  _( "Completed %s" ), to_string( world, last_state_change ) );
         result += "  " + colorize( message, c ) + "\n";
     } else if( completion == achievement_completion::failed ) {
         std::string message = string_format(
-                                  _( "Failed %s" ), to_string( last_state_change ) );
+                                  _( "Failed %s" ), to_string( world, last_state_change ) );
         result += "  " + colorize( message, c ) + "\n";
     } else {
         // Next: the time constraint
         if( ach->time_constraint() ) {
-            result += "  " + ach->time_constraint()->ui_text( ach->is_conduct(), now ) + "\n";
+            result += "  " + ach->time_constraint()->ui_text( ach->is_conduct(), now, world ) + "\n";
         }
     }
 
@@ -721,7 +726,7 @@ void achievement_tracker::set_requirement( requirement_watcher *watcher, bool is
 
     achievement_completion time_comp =
         achievement_->time_constraint() ?
-        achievement_->time_constraint()->completed( calendar::now( tracker_->world() ) ) :
+        achievement_->time_constraint()->completed( calendar::now( tracker_->world() ), tracker_->world() ) :
         achievement_completion::completed;
 
     if( sorted_watchers_[false].empty() && time_comp == achievement_completion::completed &&
@@ -743,7 +748,8 @@ void achievement_tracker::set_requirement( requirement_watcher *watcher, bool is
 bool achievement_tracker::time_is_expired() const
 {
     return achievement_->time_constraint() &&
-           achievement_->time_constraint()->completed( calendar::now( tracker_->world() ) ) ==
+           achievement_->time_constraint()->completed( calendar::now( tracker_->world() ),
+                   tracker_->world() ) ==
            achievement_completion::failed;
 }
 
@@ -763,9 +769,9 @@ std::string achievement_tracker::ui_text() const
     if( time_is_expired() ) {
         return achievement_state{
             achievement_completion::failed,
-            achievement_->time_constraint()->target(),
+            achievement_->time_constraint()->target( tracker_->world() ),
             current_values()
-        } .ui_text( achievement_, calendar::now( tracker_->world() ) );
+        } .ui_text( achievement_, calendar::now( tracker_->world() ), tracker_->world() );
     }
 
     // First: the achievement name and description
@@ -798,8 +804,8 @@ std::string achievement_tracker::ui_text() const
     // Next: the time constraint
     if( achievement_->time_constraint() ) {
         const time_point now = calendar::now( tracker_->world() );
-        result += "  " + achievement_->time_constraint()->ui_text( achievement_->is_conduct(), now ) +
-                  "\n";
+        result += "  " + achievement_->time_constraint()->ui_text( achievement_->is_conduct(), now,
+                  tracker_->world() ) + "\n";
     }
 
     // Next: the requirements
@@ -958,7 +964,7 @@ std::string achievements_tracker::ui_text_for( const achievement *ach ) const
 {
     auto state_it = achievements_status_.find( ach->id );
     if( state_it != achievements_status_.end() ) {
-        return state_it->second.ui_text( ach, calendar::now( world() ) );
+        return state_it->second.ui_text( ach, calendar::now( world() ), world() );
     }
     auto tracker_it = trackers_.find( ach->id );
     if( tracker_it == trackers_.end() ) {

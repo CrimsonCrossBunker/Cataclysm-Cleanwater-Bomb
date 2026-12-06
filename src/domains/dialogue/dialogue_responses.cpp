@@ -67,9 +67,10 @@ std::string make_native_dynamic_line( dialogue &d, const std::string &topic )
                                  "medication or sedation wears off.\nYou estimate it will wear "
                                  "off in %2$s." ),
                               d.actor( true )->disp_name(),
-                              to_string_approx( ccb::domains::character::estimate_effect_dur( *( speaker ), skill_firstaid,
-                                      effect_narcosis, 90_minutes, 60_minutes, 6,
-                                      *d.actor( true )->get_npc() ) ) );
+                              to_string_approx( speaker->world(),
+                                      ccb::domains::character::estimate_effect_dur( *( speaker ), skill_firstaid,
+                                              effect_narcosis, 90_minutes, 60_minutes, 6,
+                                              *d.actor( true )->get_npc() ) ) );
     }
 
     static const std::unordered_set<std::string> mission_topics = {{

@@ -701,15 +701,19 @@ struct map_data_common_t {
             return ( connect_groups & test_connect_group ).any();
         }
 
-        int symbol( const time_point &now ) const;
-        nc_color color( const time_point &now ) const;
+        int symbol( const time_point &now,
+                    const ccb::sim::WorldRuntime *world = nullptr ) const;
+        nc_color color( const time_point &now,
+                        const ccb::sim::WorldRuntime *world = nullptr ) const;
 
-        const harvest_id &get_harvest( const time_point &now ) const;
+        const harvest_id &get_harvest( const time_point &now,
+                                       const ccb::sim::WorldRuntime *world = nullptr ) const;
         /**
          * Returns a set of names of the items that would be dropped.
          * Used for NPC whitelist checking.
          */
-        const std::set<std::string> &get_harvest_names( const time_point &now ) const;
+        const std::set<std::string> &get_harvest_names( const time_point &now,
+                const ccb::sim::WorldRuntime *world = nullptr ) const;
 
         virtual std::vector<std::string> extended_description( const time_point &now,
                 const Character *who ) const;

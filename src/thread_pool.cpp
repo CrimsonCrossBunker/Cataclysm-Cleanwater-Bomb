@@ -1,14 +1,46 @@
 #include "thread_pool.h"
 
 #include <functional>
+#include <mutex>
 #include <thread>
+#include <unordered_map>
 
+namespace
+{
+struct worker_thread_registry {
+    std::mutex mutex;
+    std::unordered_map<std::thread::id, bool> worker_threads;
+};
 
-static thread_local bool tl_is_worker_thread = false;
+worker_thread_registry &pool_worker_registry()
+{
+    static worker_thread_registry registry;
+    return registry;
+}
+
+struct worker_thread_guard {
+    std::thread::id tid;
+    explicit worker_thread_guard( std::thread::id id ) : tid( id ) {
+        worker_thread_registry &reg = pool_worker_registry();
+        std::lock_guard<std::mutex> lock( reg.mutex );
+        reg.worker_threads[tid] = true;
+    }
+    ~worker_thread_guard() {
+        worker_thread_registry &reg = pool_worker_registry();
+        std::lock_guard<std::mutex> lock( reg.mutex );
+        reg.worker_threads.erase( tid );
+    }
+    worker_thread_guard( const worker_thread_guard & ) = delete;
+    worker_thread_guard &operator=( const worker_thread_guard & ) = delete;
+};
+} // namespace
 
 bool is_pool_worker_thread()
 {
-    return tl_is_worker_thread;
+    worker_thread_registry &reg = pool_worker_registry();
+    std::lock_guard<std::mutex> lock( reg.mutex );
+    const auto it = reg.worker_threads.find( std::this_thread::get_id() );
+    return it != reg.worker_threads.end() && it->second;
 }
 
 cata_thread_pool::cata_thread_pool( unsigned int num_workers, std::size_t queue_limit,
@@ -51,7 +83,7 @@ cata_thread_pool::~cata_thread_pool()
 
 void cata_thread_pool::worker_loop()
 {
-    tl_is_worker_thread = true;
+    const worker_thread_guard worker_guard( std::this_thread::get_id() );
     if( worker_init_ ) {
         worker_init_();
     }

@@ -402,17 +402,17 @@ class map
         void i_rem( const tripoint_bub_ms &p, item *it );
         std::optional<item> prepare_spawn_item( const tripoint_bub_ms &p, const itype_id &type_id,
                                                 int charges = 0,
-                                                const time_point &birthday = calendar::start_of_cataclysm,
+                                                const time_point &birthday = calendar::before_time_starts,
                                                 int damlevel = 0, const std::set<flag_id> &flags = {},
                                                 const std::string &variant = "", const std::string &faction = "" ) const;
         void spawn_item( const tripoint_bub_ms &p, const itype_id &type_id,
                          unsigned quantity = 1, int charges = 0,
-                         const time_point &birthday = calendar::start_of_cataclysm, int damlevel = 0,
+                         const time_point &birthday = calendar::before_time_starts, int damlevel = 0,
                          const std::set<flag_id> &flags = {}, const std::string &variant = "",
                          const std::string &faction = "" );
         void spawn_item( const point_bub_ms &p, const itype_id &type_id,
                          unsigned quantity = 1, int charges = 0,
-                         const time_point &birthday = calendar::start_of_cataclysm, int damlevel = 0,
+                         const time_point &birthday = calendar::before_time_starts, int damlevel = 0,
                          const std::set<flag_id> &flags = {}, const std::string &variant = "",
                          const std::string &faction = "" ) {
             spawn_item( tripoint_bub_ms( p, abs_sub.z() ), type_id, quantity, charges, birthday, damlevel,

@@ -1,12 +1,27 @@
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 
+#include <ostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "advanced_inv_area.h"
+#include "avatar_action.h"
+#include "cata_utility.h"
+#include "character.h"
+#include "domains/character/world_ui_session.h"
 #include "generic_factory.h"
 #include "json.h"
+#include "legacy_frontends/game.h"
+#include "legacy_frontends/legacy_world_globals.h"
+#include "mp_client_conn.h"
+#include "path_info.h"
+#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
+
+uistatedata uistate;
 
 void inventory_selector_save_state::serialize( JsonOut &json ) const
 {
@@ -465,4 +480,219 @@ void cancel_aim_processing()
     uistate.transfer_save.re_enter_move_all = aim_entry::START;
     uistate.transfer_save.aim_all_location = AIM_AROUND_BEGIN;
     uistate.transfer_save.exit_code = aim_exit::none;
+}
+
+void sync_distractions_to_world_runtime( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::DistractionSettings &dst = wr.distractions();
+    dst.distraction_noise = uistate.distraction_noise;
+    dst.distraction_pain = uistate.distraction_pain;
+    dst.distraction_attack = uistate.distraction_attack;
+    dst.distraction_hostile_close = uistate.distraction_hostile_close;
+    dst.distraction_dangerous_field = uistate.distraction_dangerous_field;
+    dst.distraction_hunger = uistate.distraction_hunger;
+    dst.distraction_thirst = uistate.distraction_thirst;
+    dst.distraction_temperature = uistate.distraction_temperature;
+    dst.distraction_mutation = uistate.distraction_mutation;
+    dst.distraction_weather_change = uistate.distraction_weather_change;
+    dst.distraction_hostile_spotted = uistate.distraction_hostile_spotted;
+    dst.distraction_conversation = uistate.distraction_conversation;
+    dst.distraction_asthma = uistate.distraction_asthma;
+    dst.distraction_oxygen = uistate.distraction_oxygen;
+    dst.distraction_withdrawal = uistate.distraction_withdrawal;
+    dst.distraction_non_hostile_melee = uistate.distraction_non_hostile_melee;
+    dst.distraction_craft_step_complete = uistate.distraction_craft_step_complete;
+    dst.distraction_toxin_food = uistate.distraction_toxin_food;
+}
+
+void sync_distractions_from_world_runtime( const ccb::sim::WorldRuntime &wr )
+{
+    const ccb::sim::DistractionSettings &src = wr.distractions();
+    uistate.distraction_noise = src.distraction_noise;
+    uistate.distraction_pain = src.distraction_pain;
+    uistate.distraction_attack = src.distraction_attack;
+    uistate.distraction_hostile_close = src.distraction_hostile_close;
+    uistate.distraction_dangerous_field = src.distraction_dangerous_field;
+    uistate.distraction_hunger = src.distraction_hunger;
+    uistate.distraction_thirst = src.distraction_thirst;
+    uistate.distraction_temperature = src.distraction_temperature;
+    uistate.distraction_mutation = src.distraction_mutation;
+    uistate.distraction_weather_change = src.distraction_weather_change;
+    uistate.distraction_hostile_spotted = src.distraction_hostile_spotted;
+    uistate.distraction_conversation = src.distraction_conversation;
+    uistate.distraction_asthma = src.distraction_asthma;
+    uistate.distraction_oxygen = src.distraction_oxygen;
+    uistate.distraction_withdrawal = src.distraction_withdrawal;
+    uistate.distraction_non_hostile_melee = src.distraction_non_hostile_melee;
+    uistate.distraction_craft_step_complete = src.distraction_craft_step_complete;
+    uistate.distraction_toxin_food = src.distraction_toxin_food;
+}
+
+void sync_overmap_ui_to_world_runtime( ccb::sim::WorldRuntime &wr )
+{
+    ccb::sim::OvermapUiSettings &dst = wr.overmap_ui();
+    dst.overmap_debug_mongroup = uistate.overmap_debug_mongroup;
+    dst.overmap_debug_weather = uistate.overmap_debug_weather;
+    dst.overmap_show_land_use_codes = uistate.overmap_show_land_use_codes;
+    dst.overmap_show_map_notes = uistate.overmap_show_map_notes;
+    dst.overmap_show_forest_trails = uistate.overmap_show_forest_trails;
+}
+
+void sync_overmap_ui_from_world_runtime( const ccb::sim::WorldRuntime &wr )
+{
+    const ccb::sim::OvermapUiSettings &src = wr.overmap_ui();
+    uistate.overmap_debug_mongroup = src.overmap_debug_mongroup;
+    uistate.overmap_debug_weather = src.overmap_debug_weather;
+    uistate.overmap_show_land_use_codes = src.overmap_show_land_use_codes;
+    uistate.overmap_show_map_notes = src.overmap_show_map_notes;
+    uistate.overmap_show_forest_trails = src.overmap_show_forest_trails;
+}
+
+void sync_crafting_ui_to_world_runtime( ccb::sim::WorldRuntime &wr )
+{
+    ccb::domains::character::WorldUiSessionState &ui =
+        ccb::domains::character::world_ui_session( wr );
+    ui.read_recipes.clear();
+    ui.read_recipes.insert( uistate.read_recipes.begin(), uistate.read_recipes.end() );
+    ui.expanded_recipes = uistate.expanded_recipes;
+    ui.favorite_recipes = uistate.favorite_recipes;
+    ui.hidden_recipes = uistate.hidden_recipes;
+    ui.recent_recipes = uistate.recent_recipes;
+}
+
+void sync_crafting_ui_from_world_runtime( const ccb::sim::WorldRuntime &wr )
+{
+    const ccb::domains::character::WorldUiSessionState &ui =
+        ccb::domains::character::world_ui_session( wr );
+    uistate.read_recipes.clear();
+    uistate.read_recipes.insert( ui.read_recipes.begin(), ui.read_recipes.end() );
+    uistate.expanded_recipes = ui.expanded_recipes;
+    uistate.favorite_recipes = ui.favorite_recipes;
+    uistate.hidden_recipes = ui.hidden_recipes;
+    uistate.recent_recipes = ui.recent_recipes;
+}
+
+void sync_consume_ui_to_world_runtime( ccb::sim::WorldRuntime &wr )
+{
+    ccb::domains::character::WorldUiSessionState &ui =
+        ccb::domains::character::world_ui_session( wr );
+    ui.consume_selected_items = uistate.consume_uistate.consume_menu_selected_items;
+    ui.consume_comestype = uistate.consume_uistate.consume_menu_comestype;
+}
+
+void sync_consume_ui_from_world_runtime( const ccb::sim::WorldRuntime &wr )
+{
+    const ccb::domains::character::WorldUiSessionState &ui =
+        ccb::domains::character::world_ui_session( wr );
+    uistate.consume_uistate.consume_menu_selected_items = ui.consume_selected_items;
+    uistate.consume_uistate.consume_menu_comestype = ui.consume_comestype;
+}
+
+void sync_uistate_to_world_runtime( ccb::sim::WorldRuntime &wr )
+{
+    sync_distractions_to_world_runtime( wr );
+    sync_overmap_ui_to_world_runtime( wr );
+    ccb::sim::ActivityUiSettings &act_ui = wr.activity_ui();
+    act_ui.ags_pay_gas_selected_pump = uistate.ags_pay_gas_selected_pump;
+    act_ui.iexamine_atm_selected = uistate.iexamine_atm_selected;
+    act_ui.adv_inv_container_location = uistate.adv_inv_container_location;
+    sync_crafting_ui_to_world_runtime( wr );
+    sync_consume_ui_to_world_runtime( wr );
+}
+
+void sync_world_runtime_to_uistate( const ccb::sim::WorldRuntime &wr )
+{
+    sync_distractions_from_world_runtime( wr );
+    sync_overmap_ui_from_world_runtime( wr );
+    const ccb::sim::ActivityUiSettings &act_ui = wr.activity_ui();
+    uistate.ags_pay_gas_selected_pump = act_ui.ags_pay_gas_selected_pump;
+    uistate.iexamine_atm_selected = act_ui.iexamine_atm_selected;
+    uistate.adv_inv_container_location = act_ui.adv_inv_container_location;
+    sync_crafting_ui_from_world_runtime( wr );
+    sync_consume_ui_from_world_runtime( wr );
+}
+
+void flush_pending_world_ui_requests_to_uistate( ccb::sim::WorldRuntime &wr )
+{
+    if( wr.activity_ui().aim_transfer_reset_pending ) {
+        cancel_aim_processing();
+        wr.activity_ui().aim_transfer_reset_pending = false;
+    }
+    ccb::domains::character::WorldUiSessionState &ui =
+        ccb::domains::character::world_ui_session( wr );
+    const bool client_mode = wr.multiplayer_session() != nullptr &&
+                             cata_mp::is_client_mode( *wr.multiplayer_session() );
+    if( ui.reopen_consume_menu ) {
+        if( client_mode ) {
+            uistate.consume_uistate.consume_menu_selected_items.clear();
+            if( !uistate.open_menu ) {
+                uistate.open_menu = []() {
+                    uistate.reopen_consume_menu = true;
+                };
+            }
+        } else {
+            uistate.consume_uistate.consume_menu_selected_items = ui.consume_selected_items;
+            uistate.reopen_consume_menu = true;
+        }
+        ui.reopen_consume_menu = false;
+    }
+    if( ui.open_consume_menu_requested ) {
+        ui.open_consume_menu_requested = false;
+        if( !uistate.open_menu ) {
+            uistate.open_menu = []() {
+                item_location consume_loc;
+                ccb::sim::prompts::inv_consume_into(
+                    uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
+                if( g != nullptr && g->runtime().primary_avatar() != nullptr ) {
+                    avatar_action::eat_or_use( *g->runtime().primary_avatar(), consume_loc );
+                }
+            };
+        }
+    }
+    if( ui.reopen_gunmod_loc ) {
+        uistate.reopen_gunmod_loc = std::move( ui.reopen_gunmod_loc );
+        uistate.reopen_gunmod_wait = ui.reopen_gunmod_wait;
+        ui.reopen_gunmod_loc = item_location::nowhere;
+        ui.reopen_gunmod_wait = false;
+    }
+}
+
+bool legacy_load_session_ui_state( ccb::sim::WorldRuntime &wr )
+{
+    const bool loaded = read_from_file_optional_json(
+                            PATH_INFO::world_base_save_path( &wr ) / "uistate.json",
+    [&wr]( const JsonValue & jsin ) {
+        jsin.bind_world( &wr );
+        uistate.deserialize( jsin.get_object() );
+    } );
+    sync_uistate_to_world_runtime( wr );
+    wr.activity_ui().aim_transfer_reset_pending = false;
+    ccb::domains::character::WorldUiSessionState &ui =
+        ccb::domains::character::world_ui_session( wr );
+    ui.clear_consume_menu();
+    ui.reopen_gunmod_wait = false;
+    ui.reopen_gunmod_loc = item_location::nowhere;
+    uistate.reopen_consume_menu = false;
+    uistate.reopen_gunmod_wait = false;
+    uistate.reopen_gunmod_loc = item_location::nowhere;
+    uistate.open_menu.reset();
+    return loaded;
+}
+
+bool legacy_save_session_ui_state( const ccb::sim::WorldRuntime &wr )
+{
+    sync_world_runtime_to_uistate( wr );
+    return write_to_file( PATH_INFO::world_base_save_path( &wr ) / "uistate.json",
+    [&]( std::ostream & fout ) {
+        JsonOut jsout( fout );
+        uistate.serialize( jsout );
+    }, _( "uistate data" ) );
+}
+
+void legacy_apply_loaded_session_ui_zoom( const ccb::sim::WorldRuntime & )
+{
+    ccb::sim::session::set_zoom( uistate.tileset_zoom );
+    ccb::sim::session::set_overmap_zoom( uistate.overmap_tileset_zoom );
+    ccb::sim::session::sync_tileset_zoom( uistate.tileset_zoom, uistate.overmap_tileset_zoom );
+    ccb::sim::session::mark_main_ui_resize();
 }

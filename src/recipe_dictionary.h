@@ -25,6 +25,10 @@ namespace cata::lua_platform
 class content_transaction;
 class items_content_transaction;
 } // namespace cata::lua_platform
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class recipe_dictionary
 {
@@ -139,7 +143,8 @@ class recipe_subset
 
         /** Check if there is any recipes in given category (optionally restricted to subcategory), index which is for nested categories */
         bool empty_category( const crafting_category_id &cat,
-                             const std::string &subcat = std::string() ) const;
+                             const std::string &subcat = std::string(),
+                             const ccb::sim::WorldRuntime *wr = nullptr ) const;
 
         /** Get all recipes in given category (optionally restricted to subcategory) */
         std::vector<const recipe *> in_category(
@@ -171,16 +176,16 @@ class recipe_subset
         };
 
         /** Find marked favorite recipes */
-        std::vector<const recipe *> favorite() const;
+        std::vector<const recipe *> favorite( const ccb::sim::WorldRuntime *wr = nullptr ) const;
 
         /** Find recently used recipes */
-        std::vector<const recipe *> recent() const;
+        std::vector<const recipe *> recent( const ccb::sim::WorldRuntime *wr = nullptr ) const;
 
         /** Find hidden recipes */
-        std::vector<const recipe *> hidden() const;
+        std::vector<const recipe *> hidden( const ccb::sim::WorldRuntime *wr = nullptr ) const;
 
         /** Find expanded recipes */
-        std::vector<const recipe *> expanded() const;
+        std::vector<const recipe *> expanded( const ccb::sim::WorldRuntime *wr = nullptr ) const;
 
         /** Find recipes matching query (left anchored partial matches are supported). Character is not necessarily needed in all searches */
         std::vector<const recipe *> search(

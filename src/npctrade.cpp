@@ -84,7 +84,7 @@ bool valid_selection( const trade_select_t &sales,
         for( const auto &[loc, count] : *side ) {
             const item *entry = loc.get_item();
             if( !loc || !entry || count <= 0 || count > entry->count() ||
-                craft_reservation::contains_reserved_or_live_craft( *entry ) ||
+                craft_reservation::contains_reserved_or_live_craft( loc.world(), *entry ) ||
                 ( count < entry->count() && !ccb::domains::items::container_type_pockets_empty( *(entry) ) ) ||
                 !selected.insert( entry ).second ) {
                 return false;
@@ -621,7 +621,7 @@ bool npc_trading::is_item_shown_in_trade( const Character &owner, const Characte
     if( !loc->has_var( VAR_TRADE_IGNORE ) &&
         loc->is_owned_by( owner ) && loc->made_of( phase_id::SOLID ) &&
         !ccb::domains::items::is_frozen_liquid( *loc ) &&
-        !craft_reservation::contains_reserved_or_live_craft( *loc ) &&
+        !craft_reservation::contains_reserved_or_live_craft( owner.world(), *loc ) &&
         ( !owner.is_wielding( *loc ) || !loc->has_flag( json_flag_NO_UNWIELD ) ) ) {
         const npc *buyer = npc_trading::merchant( counterparty );
         if( buyer && !npc_trading::merchant( owner ) ) {

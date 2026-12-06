@@ -253,7 +253,7 @@ ret_val<void> Character::active_technique_availability( const matec_id &techniqu
     const time_duration remaining = progression_.martial_arts_data->technique_cooldown_remaining(
                                         technique, calendar::now( world() ) );
     if( remaining > 0_turns ) {
-        return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( remaining ) );
+        return ret_val<void>::make_failure( _( "Cooldown: %s" ), to_string( world(), remaining ) );
     }
     if( technique == tec_mounted_charge && ( !is_mounted() || !body_state_.mounted_creature ) ) {
         return ret_val<void>::make_failure( _( "Requires an animal mount." ) );
@@ -286,7 +286,8 @@ std::string ccb::domains::character::active_technique_cooldowns_text( const Char
         if( !text.empty() ) {
             text += "; ";
         }
-        text += string_format( _( "%1$s: %2$s" ), technique->name.translated(), to_string( remaining ) );
+        text += string_format( _( "%1$s: %2$s" ), technique->name.translated(),
+                               to_string( char_self.world(), remaining ) );
         ++shown;
     }
     if( hidden > 0 ) {

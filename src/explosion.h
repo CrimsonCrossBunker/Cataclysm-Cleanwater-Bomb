@@ -83,7 +83,6 @@ struct queued_explosion {
 
     queued_explosion( const Creature *source, const tripoint_abs_ms &pos, const explosion_data &data );
 };
-inline std::vector<queued_explosion> _explosions;
 
 /** Queue an explosion at p of intensity (power) with (shrapnel) chunks of shrapnel.
     Explosion intensity formula is roughly power*factor^distance.
@@ -97,6 +96,8 @@ void explosion(
 // Explosion processing is loading a map on which to execute the explosion. Processing that
 // would potentially set off additional explosions should not be performed. They should wait
 // until triggered normally.
+bool explosion_processing_active( const ccb::sim::WorldRuntime *rt );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 bool explosion_processing_active();
 void explosion( const Creature *source, map *here, const tripoint_bub_ms &p,
                 const explosion_data &ex );

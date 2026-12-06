@@ -92,7 +92,6 @@
 #include "sim/prompts/crafting_prompt_port.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "vehicle_control.h"
@@ -193,6 +192,7 @@ static void add_corpses( std::vector<butcher_menu_entry> &entries,
 
 // Salvagables stack so we need to pass in a stack vector rather than an item index vector
 static void add_salvagables( std::vector<butcher_menu_entry> &entries,
+                             const ccb::sim::WorldRuntime *const world,
                              const std::vector<std::pair<map_stack::iterator, int>> &stacks,
                              size_t &menu_index, const iuse_actor &salvage_iuse )
 {
@@ -207,7 +207,7 @@ static void add_salvagables( std::vector<butcher_menu_entry> &entries,
                                                     it.tname(), stack.second );
             entries.push_back( {
                 static_cast<int>( menu_index++ ), -1, hotkey, msg,
-                to_string_clipped( time_duration::from_turns( salvage_iuse.time_to_cut_up( it ) / 100 ) )
+                to_string_clipped( world, time_duration::from_turns( salvage_iuse.time_to_cut_up( it ) / 100 ) )
             } );
             hotkey = false;
         }
@@ -236,7 +236,7 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
             }
             entries.push_back( {
                 static_cast<int>( menu_index++ ), -1, hotkey, msg,
-                to_string_clipped( uncraft_recipe.time_to_craft( u,
+                to_string_clipped( u.world(), uncraft_recipe.time_to_craft( u,
                 {}, recipe_time_flag::ignore_proficiencies ) )
             } );
             hotkey = false;
@@ -331,7 +331,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
     add_corpses( entries, cand.corpses, i );
     add_disassemblables( entries, u, disassembly_stacks, i );
     if( cand.salvage_iuse && !cand.salvageables.empty() ) {
-        add_salvagables( entries, salvage_stacks, i, *cand.salvage_iuse );
+        add_salvagables( entries, u.world(), salvage_stacks, i, *cand.salvage_iuse );
     }
     if( cand.corpses.size() > 1 ) {
         entries.push_back( { MULTIBUTCHER, 'b', false, _( "Butcher everything" ), std::string() } );
@@ -358,11 +358,11 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
         }
         entries.push_back( {
             MULTIDISASSEMBLE_ONE, 'D', false, _( "Disassemble everything once" ),
-            to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) )
+            to_string_clipped( u.world(), time_duration::from_moves( time_to_disassemble_once ) )
         } );
         entries.push_back( {
             MULTIDISASSEMBLE_ALL, 'd', false, _( "Disassemble everything recursively" ),
-            to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) )
+            to_string_clipped( u.world(), time_duration::from_moves( time_to_disassemble_recursive ) )
         } );
     }
     if( cand.salvage_iuse && cand.salvageables.size() > 1 ) {
@@ -372,7 +372,7 @@ std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
         }
         entries.push_back( {
             MULTISALVAGE, 'z', false, _( "Cut up everything" ),
-            to_string_clipped( time_duration::from_moves( time_to_salvage ) )
+            to_string_clipped( u.world(), time_duration::from_moves( time_to_salvage ) )
         } );
     }
 

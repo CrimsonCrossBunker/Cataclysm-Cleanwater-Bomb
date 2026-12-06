@@ -88,9 +88,11 @@ bool merge_equivalent( const item &lhs, const item &rhs );
 // planning keeps offering what execution refuses.
 
 // For callers whose action carries a whole subtree.
+bool contains_reserved( const ccb::sim::WorldRuntime *world, const item &it );
 bool contains_reserved( const item &it );
 
 // Per-item, for callers whose action touches only the item it names.
+bool usable_by_automation( const ccb::sim::WorldRuntime *world, const item &it );
 bool usable_by_automation( const item &it );
 
 // True when `it` or anything under it is a craft with a live passive step.  Automation
@@ -99,6 +101,7 @@ bool usable_by_automation( const item &it );
 bool contains_live_craft( const item &it );
 
 // both of the above in one walk, for the automation scans that ask both of every item
+bool contains_reserved_or_live_craft( const ccb::sim::WorldRuntime *world, const item &it );
 bool contains_reserved_or_live_craft( const item &it );
 
 // True when reaching `p` would require breaking something a live craft has claimed.
@@ -108,8 +111,14 @@ bool bashing_would_break_reservation( map &here, const Creature &who,
 
 // One expansion is one evaluation of the charged pool prune.  Test-visible so the
 // budget can be asserted without measuring wall time.
+uint64_t search_expansions_total( const ccb::sim::WorldRuntime *world );
+void note_search_expansion( const ccb::sim::WorldRuntime *world );
+void reset_search_expansions( ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 uint64_t search_expansions_total();
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void note_search_expansion();
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void reset_search_expansions();
 
 // Sized so the worst tick stays inside a few tens of milliseconds; the search runs on
@@ -135,9 +144,12 @@ class scoped_own_claims
 {
     public:
         explicit scoped_own_claims( const item &craft );
+        scoped_own_claims( const ccb::sim::WorldRuntime *world, const item &craft );
         ~scoped_own_claims();
         scoped_own_claims( const scoped_own_claims & ) = delete;
         scoped_own_claims &operator=( const scoped_own_claims & ) = delete;
+    private:
+        const ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
 } // namespace craft_reservation
@@ -205,6 +217,16 @@ class craft_reservation_index
         // Bumps only on observable membership change, never on a refresh or a sweep.
         uint64_t generation() const;
 
+        uint64_t expansions_total() const noexcept {
+            return expansions_total_;
+        }
+        void note_expansion() noexcept {
+            ++expansions_total_;
+        }
+        void reset_expansions() noexcept {
+            expansions_total_ = 0;
+        }
+
         // Claims that read as reserved for the duration of one operation, on top of the
         // records.  The enforcement predicates honour them; the owner-aware forms do
         // not, since an overlay is the owner's own claim rather than another's.
@@ -228,9 +250,15 @@ class craft_reservation_index
         std::set<int64_t> overlay_parts_;
         std::set<tripoint_abs_ms> overlay_tiles_;
         uint64_t generation_ = 0;
+        uint64_t expansions_total_ = 0;
         const ccb::sim::WorldRuntime *world_ = nullptr;
 };
 
+const craft_reservation_index *try_get_craft_reservations(
+    const ccb::sim::WorldRuntime *world ) noexcept;
+craft_reservation_index &get_craft_reservations( const ccb::sim::WorldRuntime &world );
+craft_reservation_index &get_craft_reservations( const ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 craft_reservation_index &get_craft_reservations();
 
 #endif // CATA_SRC_CRAFT_RESERVATION_H

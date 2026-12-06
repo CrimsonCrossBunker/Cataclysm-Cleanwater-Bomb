@@ -113,7 +113,7 @@ void scan_fetch_spot_matches(
                                                  point_elem ) != already_there_spots.end();
         std::map<itype_id, int> temp_map;
         for( const item &stack_elem : here.i_at( point_elem ) ) {
-            if( craft_reservation::contains_reserved( stack_elem ) ) {
+            if( craft_reservation::contains_reserved( here.world(), stack_elem ) ) {
                 continue;
             }
             for( std::vector<item_comp> &elem : req_comps ) {
@@ -342,7 +342,7 @@ bool fetch_required_activity_actor::fetch_activity(
         for( item &veh_elem : ovp->items() ) {
             // These loops match by itype_id alone, so a reserved instance would be
             // fetched in place of the free one planning cleared.
-            if( craft_reservation::contains_reserved( veh_elem ) ) {
+            if( craft_reservation::contains_reserved( here.world(), veh_elem ) ) {
                 continue;
             }
             for( auto elem : mental_item_map ) {
@@ -361,7 +361,7 @@ bool fetch_required_activity_actor::fetch_activity(
     }
     for( auto item_iter = items_there.begin(); item_iter != items_there.end(); item_iter++ ) {
         item &it = *item_iter;
-        if( craft_reservation::contains_reserved( it ) ) {
+        if( craft_reservation::contains_reserved( here.world(), it ) ) {
             continue;
         }
         for( auto elem : mental_item_map ) {

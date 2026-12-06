@@ -285,7 +285,9 @@ std::unique_ptr<ccb::sim::WorldRuntime> bootstrap_world_runtime( BootstrapWorldC
             DynamicDataLoader::get_instance().bind_options( opts );
         }
         DynamicDataLoader::get_instance().bind_runtime( rt );
-        get_craft_reservations().bind_world( rt );
+        if( rt != nullptr ) {
+            get_craft_reservations( *rt ).bind_world( rt );
+        }
         ccb::sim::messages::bind_world( rt );
     }
     sw.missions_ptr->bind_world( rt );

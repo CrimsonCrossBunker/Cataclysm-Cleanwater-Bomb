@@ -146,7 +146,7 @@ bool tutorial_game::init( ccb::sim::WorldRuntime *const rt )
     // TODO: clean up old tutorial
 
     // Start at noon at the end of the spring and set a fixed temperature of 20 degrees to prevent freezing
-    calendar::set_now( *rt, calendar::start_of_cataclysm + 8_weeks + 12_hours );
+    calendar::set_now( *rt, calendar::start_of_cataclysm_for( rt ) + 8_weeks + 12_hours );
     rt->weather()->forced_temperature = units::from_celsius( 20 );
 
     tutorials_seen.clear();

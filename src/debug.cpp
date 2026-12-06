@@ -24,7 +24,9 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -502,12 +504,26 @@ struct repetition_folder {
 static repetition_folder rep_folder;
 static void output_repetitions( std::ostream &out );
 
-static thread_local std::vector<std::string> debug_error_sources;
+namespace
+{
+struct debug_error_source_registry {
+    std::mutex mutex;
+    std::unordered_map<std::thread::id, std::vector<std::string>> by_thread;
+};
+
+debug_error_source_registry &error_source_registry()
+{
+    static debug_error_source_registry registry;
+    return registry;
+}
+} // namespace
 
 scoped_debug_error_source::scoped_debug_error_source( std::string source )
 {
     if( !source.empty() ) {
-        debug_error_sources.push_back( std::move( source ) );
+        debug_error_source_registry &reg = error_source_registry();
+        std::lock_guard<std::mutex> lock( reg.mutex );
+        reg.by_thread[std::this_thread::get_id()].push_back( std::move( source ) );
         active_ = true;
     }
 }
@@ -515,16 +531,29 @@ scoped_debug_error_source::scoped_debug_error_source( std::string source )
 scoped_debug_error_source::~scoped_debug_error_source()
 {
     if( active_ ) {
-        debug_error_sources.pop_back();
+        debug_error_source_registry &reg = error_source_registry();
+        std::lock_guard<std::mutex> lock( reg.mutex );
+        const auto it = reg.by_thread.find( std::this_thread::get_id() );
+        if( it != reg.by_thread.end() ) {
+            if( !it->second.empty() ) {
+                it->second.pop_back();
+            }
+            if( it->second.empty() ) {
+                reg.by_thread.erase( it );
+            }
+        }
     }
 }
 
 std::string add_debug_error_source( const std::string &text )
 {
-    if( debug_error_sources.empty() ) {
+    debug_error_source_registry &reg = error_source_registry();
+    std::lock_guard<std::mutex> lock( reg.mutex );
+    const auto it = reg.by_thread.find( std::this_thread::get_id() );
+    if( it == reg.by_thread.end() || it->second.empty() ) {
         return text;
     }
-    return text + "\n\n" + debug_error_sources.back();
+    return text + "\n\n" + it->second.back();
 }
 
 static std::atomic<std::uint64_t> total_debugmsg_count{ 0 };

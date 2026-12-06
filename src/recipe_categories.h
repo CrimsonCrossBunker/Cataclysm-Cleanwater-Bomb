@@ -13,8 +13,14 @@ class JsonObject;
 class recipe;
 class recipe_subset;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 std::pair<std::vector<const recipe *>, bool> recipes_from_cat( const recipe_subset
-        &available_recipes, const crafting_category_id &cat, const std::string &subcat );
+        &available_recipes, const crafting_category_id &cat, const std::string &subcat,
+        const ccb::sim::WorldRuntime *wr = nullptr );
 
 void load_recipe_category( const JsonObject &jsobj, const std::string &src );
 void reset_recipe_categories();

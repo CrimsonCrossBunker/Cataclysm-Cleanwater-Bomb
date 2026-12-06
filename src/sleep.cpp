@@ -92,16 +92,17 @@ bool can_wait_here( const Character &who, map &here )
              !( veh->is_in_water( true ) && !veh->can_float( here ) ) );
 }
 
-time_duration wait_time_until( std::string_view target, time_point now )
+time_duration wait_time_until( std::string_view target, time_point now,
+                               const ccb::sim::WorldRuntime *const world )
 {
     const time_point midnight = now - time_past_midnight( now );
     time_point when = midnight;
     if( target == "daylight" ) {
-        when = daylight_time( now );
+        when = daylight_time( world, now );
     } else if( target == "noon" ) {
         when += 12_hours;
     } else if( target == "night" ) {
-        when = night_time( now );
+        when = night_time( world, now );
     } else if( target != "midnight" ) {
         return 0_turns;
     }
@@ -133,7 +134,7 @@ bool start_wait( Character &who, map &here, const wait_selection &choice,
         const time_duration duration = choice.target == "duration" &&
                                        valid_fixed_wait( choice.duration, choice.alarm, watch ) ?
                                        choice.duration : time_of_day_available ?
-                                       wait_time_until( choice.target, calendar::now( who.world() ) ) : 0_turns;
+                                       wait_time_until( choice.target, calendar::now( who.world() ), who.world() ) : 0_turns;
         if( !cancel_alarm && duration <= 0_turns ) {
             return false;
         }

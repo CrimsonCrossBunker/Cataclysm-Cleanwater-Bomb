@@ -46,7 +46,6 @@ class scoped_provider_quality_cache
         friend class read_only_visitable;
         const read_only_visitable &source;
         scoped_provider_quality_cache *previous;
-        static thread_local scoped_provider_quality_cache *active;
         std::map<const Character *, std::map<std::tuple<quality_id, int, int, quality_count>, bool>>
         results;
 };
@@ -58,6 +57,15 @@ class scoped_provider_quality_cache
 class read_only_visitable
 {
     public:
+        read_only_visitable() noexcept = default;
+        read_only_visitable( const read_only_visitable & ) noexcept {}
+        read_only_visitable( read_only_visitable && ) noexcept {}
+        read_only_visitable &operator=( const read_only_visitable & ) noexcept {
+            return *this;
+        }
+        read_only_visitable &operator=( read_only_visitable && ) noexcept {
+            return *this;
+        }
         /**
          * Traverses this object and any child items contained using a visitor pattern
          * @note Implement for each class that will implement the visitable interface.
@@ -151,6 +159,9 @@ class read_only_visitable
         virtual bool has_charges( const itype_id &it, int quantity,
                                   const std::function<bool( const item & )> &filter = return_true<item> ) const;
 
+    private:
+        friend class scoped_provider_quality_cache;
+        mutable scoped_provider_quality_cache *active_quality_cache_ = nullptr;
 };
 
 /**

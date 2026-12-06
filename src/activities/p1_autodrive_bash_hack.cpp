@@ -49,7 +49,6 @@
 #include "sounds.h"
 #include "trap.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "vehicle_control.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
@@ -128,7 +127,9 @@ void autodrive_activity_actor::do_turn( player_activity &act, Character &who )
                     // equivalent to player pressing the "pause" button
                     who.set_moves( 0 );
                 }
-                sounds::reset_markers();
+                if( who.world() != nullptr ) {
+                    sounds::reset_markers( *who.world() );
+                }
                 break;
             case autodrive_result::abort:
                 who.cancel_activity();
@@ -461,7 +462,9 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
                 }
                 const tripoint_bub_ms pTank = *pTank_;
                 const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber(
-                            here, examp, uistate.ags_pay_gas_selected_pump );
+                            here, examp,
+                            who.world() != nullptr ?
+                            who.world()->activity_ui().ags_pay_gas_selected_pump : 0 );
                 if( pGasPump && iexamine::toPumpFuel( here, pTank, *pGasPump, tankUnits ) ) {
                     who.add_msg_if_player( _( "You hack the terminal and route all available fuel to your pump!" ) );
                     sounds::sound( who.world(), examp, 6, sounds::sound_t::activity,

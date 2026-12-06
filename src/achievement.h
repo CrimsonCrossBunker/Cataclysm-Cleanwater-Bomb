@@ -118,10 +118,12 @@ class achievement
                 void deserialize( const JsonObject &jo );
                 void check( const achievement_id & ) const;
 
-                time_point target() const;
-                achievement_completion completed( const time_point &now ) const;
+                time_point target( const ccb::sim::WorldRuntime *world = nullptr ) const;
+                achievement_completion completed( const time_point &now,
+                                                  const ccb::sim::WorldRuntime *world = nullptr ) const;
                 bool becomes_false() const;
-                std::string ui_text( bool is_conduct, const time_point &now ) const;
+                std::string ui_text( bool is_conduct, const time_point &now,
+                                     const ccb::sim::WorldRuntime *world = nullptr ) const;
             private:
                 achievement_comparison comparison_ = achievement_comparison::anything;
                 epoch epoch_ = epoch::cataclysm;
@@ -169,7 +171,8 @@ struct achievement_state {
     // The values for each requirement at the time of completion or failure
     std::vector<cata_variant> final_values;
 
-    std::string ui_text( const achievement *, const time_point &now ) const;
+    std::string ui_text( const achievement *, const time_point &now,
+                         const ccb::sim::WorldRuntime *world = nullptr ) const;
 
     void serialize( JsonOut & ) const;
     void deserialize( const JsonObject &jo );

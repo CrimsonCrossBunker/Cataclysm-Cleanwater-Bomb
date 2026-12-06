@@ -95,7 +95,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -370,14 +369,15 @@ item_location place_craft_or_disassembly(
 } // namespace ccb::internal::crafting_split
 
 std::pair<std::vector<const recipe *>, bool> recipes_from_cat( const recipe_subset
-        &available_recipes, const crafting_category_id &cat, const std::string &subcat )
+        &available_recipes, const crafting_category_id &cat, const std::string &subcat,
+        const ccb::sim::WorldRuntime *const wr )
 {
     if( subcat == "CSC_*_FAVORITE" ) {
-        return std::make_pair( available_recipes.favorite(), false );
+        return std::make_pair( available_recipes.favorite( wr ), false );
     } else if( subcat == "CSC_*_RECENT" ) {
-        return std::make_pair( available_recipes.recent(), false );
+        return std::make_pair( available_recipes.recent( wr ), false );
     } else if( subcat == "CSC_*_HIDDEN" ) {
-        return std::make_pair( available_recipes.hidden(), true );
+        return std::make_pair( available_recipes.hidden( wr ), true );
     } else {
         return std::make_pair( available_recipes.in_category( cat, subcat != "CSC_ALL" ? subcat : "" ),
                                false );

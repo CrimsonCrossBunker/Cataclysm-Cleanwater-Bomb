@@ -316,7 +316,7 @@ std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
                 dishes.push_back( rec );
                 const bool can_make = rec->deduped_requirements().can_make_with_inventory(
                                           p, crafting_inv, rec->get_component_filter() );
-                meal_opts.push_back( { counter++, can_make, rec->result_name( /*decorated=*/true ) } );
+                meal_opts.push_back( { counter++, can_make, rec->result_name( /*decorated=*/true, world ) } );
             }
         }
     }

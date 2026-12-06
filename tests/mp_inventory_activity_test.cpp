@@ -124,8 +124,10 @@
 #include "rng.h"
 #include "sleep.h"
 #include "sounds.h"
+#include "sim/world/world_runtime.h"
+#include "domains/character/world_ui_session.h"
 #include "units.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "vehicle.h"
 #include "vehicle_appliance.h"
 #include "vehicle_power_connection.h"
@@ -1502,7 +1504,10 @@ TEST_CASE( "consumption_results_restore_needs_without_client_ingestion_or_stale_
     consumption_fixture fixture;
     restore_on_out_of_scope restore_menu( uistate.open_menu );
     restore_on_out_of_scope restore_consume_ui( uistate.consume_uistate );
+    restore_on_out_of_scope restore_world_ui(
+        ccb::domains::character::world_ui_session( g->runtime() ) );
     uistate.open_menu.reset();
+    ccb::domains::character::world_ui_session( g->runtime() ).clear_consume_menu();
     npc &remote = fixture.remote();
     remote.set_wielded_item( item( itype_id( "chocolate" ), calendar::turn, 2 ) );
     const std::string started = fixture.run( remote, consume_request( fixture, remote,
@@ -1545,7 +1550,10 @@ TEST_CASE( "client_consumption_continuation_respects_cancel_and_other_ui",
     reload_fixture fixture;
     restore_on_out_of_scope restore_menu( uistate.open_menu );
     restore_on_out_of_scope restore_consume_ui( uistate.consume_uistate );
+    restore_on_out_of_scope restore_world_ui(
+        ccb::domains::character::world_ui_session( g->runtime() ) );
     uistate.open_menu.reset();
+    ccb::domains::character::world_ui_session( g->runtime() ).clear_consume_menu();
     cata_mp::set_client_mode( true );
     avatar &local = get_avatar();
     auto &view = g->multiplayer_session().client_inventory_activity;
@@ -7732,10 +7740,10 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
     // Ordinary soil must forecast temperature without advancing wind or gameplay RNG.
     here.ter_set( who.pos_bub(), ter_str_id( "t_dirt" ) );
     const auto rng = rng_get_engine();
-    const int wind = weather_generator::current_winddir;
+    const int wind = g->runtime().transient_state().current_winddir;
     vehicle_electronics_options( who, here, target );
     CHECK( rng_get_engine() == rng );
-    CHECK( weather_generator::current_winddir == wind );
+    CHECK( g->runtime().transient_state().current_winddir == wind );
 }
 
 namespace

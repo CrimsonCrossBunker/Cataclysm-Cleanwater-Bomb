@@ -257,7 +257,7 @@ void npc::mug_player( Character &mark )
     std::vector<const item *> pseudo_items = ccb::domains::character::get_pseudo_items( mark );
     const auto inv_valuables = mark.items_with( [this, pseudo_items]( const item & itm ) {
         return std::find( pseudo_items.begin(), pseudo_items.end(), &itm ) == pseudo_items.end() &&
-               !craft_reservation::contains_reserved( itm ) &&
+               !craft_reservation::contains_reserved( world(), itm ) &&
                !itm.has_flag( flag_INTEGRATED ) && !itm.has_flag( flag_NO_TAKEOFF ) && value( itm ) > 0;
     } );
     for( item *it : inv_valuables ) {

@@ -80,18 +80,6 @@ struct mapgen_check_cache {
     sibling_coords_cache;
 };
 
-mapgen_check_cache *get_active_mapgen_check_cache();
-
-struct scoped_mapgen_check_cache {
-    mapgen_check_cache cache;
-    mapgen_check_cache *previous;
-
-    scoped_mapgen_check_cache();
-    ~scoped_mapgen_check_cache();
-    scoped_mapgen_check_cache( const scoped_mapgen_check_cache & ) = delete;
-    scoped_mapgen_check_cache &operator=( const scoped_mapgen_check_cache & ) = delete;
-};
-
 struct phase_comparator {
     mapgen_phase get_phase( mapgen_phase p ) const {
         return p;

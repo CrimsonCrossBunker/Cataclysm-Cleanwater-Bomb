@@ -124,7 +124,7 @@ class tinymap
         map_stack i_at( const tripoint_omt_ms &p );
         void spawn_item( const tripoint_omt_ms &p, const itype_id &type_id,
                          unsigned quantity = 1, int charges = 0,
-                         const time_point &birthday = calendar::start_of_cataclysm, int damlevel = 0,
+                         const time_point &birthday = calendar::before_time_starts, int damlevel = 0,
                          const std::set<flag_id> &flags = {}, const std::string &variant = "",
                          const std::string &faction = "" );
         std::vector<item *> spawn_items( const tripoint_omt_ms &p,
@@ -134,7 +134,7 @@ class tinymap
                                    bool overflow = true );
         std::vector<item *> put_items_from_loc(
             const item_group_id &group_id, const tripoint_omt_ms &p,
-            const time_point &turn = calendar::start_of_cataclysm );
+            const time_point &turn = calendar::before_time_starts );
         item &add_item_or_charges( const tripoint_omt_ms &pos, item obj, bool overflow = true );
         std::vector<item *> place_items(
             const item_group_id &group_id, int chance, const tripoint_omt_ms &p1, const tripoint_omt_ms &p2,

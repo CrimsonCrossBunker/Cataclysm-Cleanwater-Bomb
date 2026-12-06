@@ -201,7 +201,7 @@ item *npc::evaluate_best_weapon() const
 
     //Now check through the NPC's inventory for melee weapons, guns, or holstered items
     visit_items( [this, &weap, &best_value, &best]( item * node, item * ) {
-        if( craft_reservation::contains_reserved( *node ) ) {
+        if( craft_reservation::contains_reserved( world(), *node ) ) {
             return VisitResponse::SKIP;
         }
         if( node == &weap ) {
@@ -346,8 +346,8 @@ bool npc::alt_attack()
     };
 
     check_alt_item( &*get_wielded_item() );
-    const auto inv_all = items_with( []( const item & itm ) {
-        return !craft_reservation::contains_reserved( itm );
+    const auto inv_all = items_with( [this]( const item & itm ) {
+        return !craft_reservation::contains_reserved( world(), itm );
     } );
     for( item *it : inv_all ) {
         // TODO: Cached values - an itype slot maybe?
@@ -506,9 +506,9 @@ void npc::heal_self()
         std::string iusage = "INHALER";
 
         const auto filter_use = [this]( const std::string & filter ) -> std::vector<item *> {
-            std::vector<item *> inv_filtered = items_with( [&filter]( const item & itm )
+            std::vector<item *> inv_filtered = items_with( [this, &filter]( const item & itm )
             {
-                return craft_reservation::usable_by_automation( itm ) &&
+                return craft_reservation::usable_by_automation( world(), itm ) &&
                 ( itm.type->get_use( filter ) != nullptr ) && ccb::domains::items::ammo_sufficient( itm,  nullptr );
             } );
             return inv_filtered;

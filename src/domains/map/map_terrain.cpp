@@ -204,7 +204,7 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
         const tripoint_bub_ms &pos )
 {
     const harvest_id &furn_harvest = map_self.furn( pos )->get_harvest( calendar::now(
-                                         map_self.world() ) );
+                                         map_self.world() ), map_self.world() );
     if( !furn_harvest.is_null() ) {
         return furn_harvest;
     }
@@ -218,7 +218,7 @@ const harvest_id &ccb::domains::maps::get_harvest( const map &map_self,
         }
         return harvest_id::NULL_ID();
     }
-    return ground.get_harvest( calendar::now( map_self.world() ) );
+    return ground.get_harvest( calendar::now( map_self.world() ), map_self.world() );
 }
 
 
@@ -226,14 +226,15 @@ const std::set<std::string> &ccb::domains::maps::get_harvest_names( const map &m
 {
     const furn_id &furn_here = map_self.furn( pos );
     if( furn_here->can_examine( map_self, pos ) ) {
-        return furn_here->get_harvest_names( calendar::now( map_self.world() ) );
+        return furn_here->get_harvest_names( calendar::now( map_self.world() ), map_self.world() );
     }
     if( map_self.ter( pos )->fruit_climate ) {
         static const std::set<std::string> unripe;
         const harvest_id &fruit = ccb::domains::maps::get_harvest( map_self,  pos );
         return fruit.is_null() ? unripe : fruit->names();
     }
-    return map_self.ter( pos )->get_harvest_names( calendar::now( map_self.world() ) );
+    return map_self.ter( pos )->get_harvest_names( calendar::now( map_self.world() ),
+            map_self.world() );
 }
 
 
@@ -385,7 +386,7 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
             }
         }
         if( !has_liquid ) {
-            item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm );
+            item water( new_t.liquid_source_item_id, calendar::start_of_cataclysm_for( world() ) );
             water.charges = ccb::sim::random::range( world(), new_t.liquid_source_count.first,
                             new_t.liquid_source_count.second );
             // A terrain's own configured finite liquid must actually exist on the tile.

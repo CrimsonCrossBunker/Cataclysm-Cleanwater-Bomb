@@ -64,7 +64,6 @@
 #include "translation_cache.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_type.h"

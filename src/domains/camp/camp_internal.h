@@ -33,6 +33,11 @@ class recipe;
 class requirement_data;
 class translation;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace ccb::internal::camp_split
 {
 
@@ -192,7 +197,8 @@ int om_carry_weight_to_trips( const units::mass &mass, const units::volume &volu
 std::string camp_trip_description( const time_duration &total_time,
                                    const time_duration &working_time,
                                    const time_duration &travel_time,
-                                   int dist_m, int trips, int need_food );
+                                   int dist_m, int trips, int need_food,
+                                   const ccb::sim::WorldRuntime *world = nullptr );
 
 } // namespace ccb::internal::camp_split
 

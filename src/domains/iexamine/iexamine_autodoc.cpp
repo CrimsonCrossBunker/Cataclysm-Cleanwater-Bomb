@@ -117,7 +117,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -176,7 +175,8 @@ void populate_autodoc_patient_context( map &here, Character &you, const tripoint
 {
     ctx.patient_busy = patient.mind().activity.id() == ACT_OPERATION;
     if( ctx.patient_busy ) {
-        ctx.busy_remaining = to_string( time_duration::from_moves( patient.mind().activity.moves_left ) );
+        ctx.busy_remaining = to_string( here.world(),
+                                        time_duration::from_moves( patient.mind().activity.moves_left ) );
         return;
     }
     ctx.unsafe_usage = &Operator == &null_player || ( &Operator == &you && &patient == &you );

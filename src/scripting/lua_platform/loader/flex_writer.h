@@ -49,84 +49,62 @@ namespace cata::lua_platform::loader_detail
 class native_flex_writer
 {
     public:
-        native_flex_writer() {
-            scratch &tls = shared_scratch();
-            if( !tls.in_use ) {
-                tls.in_use = true;
-                tls.builder.Clear();
-                tls.starts.clear();
-                using_tls_ = true;
-                fbb_ = &tls.builder;
-                starts_ = &tls.starts;
-                key_scratch_ = &tls.key_scratch;
-            } else {
-                owned_builder_ = std::make_unique<flexbuffers::Builder>(
-                                     512, flexbuffers::BUILDER_FLAG_SHARE_KEYS );
-                fbb_ = owned_builder_.get();
-                starts_ = &owned_starts_;
-                key_scratch_ = &owned_key_scratch_;
-            }
-        }
-
-        ~native_flex_writer() {
-            if( using_tls_ ) {
-                shared_scratch().in_use = false;
-            }
-        }
+        native_flex_writer() = default;
+        ~native_flex_writer() = default;
 
         native_flex_writer( const native_flex_writer & ) = delete;
         native_flex_writer &operator=( const native_flex_writer & ) = delete;
 
         void start_object() {
-            starts_->push_back( fbb_->StartMap() );
+            starts_.push_back( fbb_.StartMap() );
         }
 
         void end_object() {
-            fbb_->EndMap( starts_->back() );
-            starts_->pop_back();
+            fbb_.EndMap( starts_.back() );
+            starts_.pop_back();
         }
 
         void start_array() {
-            starts_->push_back( fbb_->StartVector() );
+            starts_.push_back( fbb_.StartVector() );
         }
 
         void end_array() {
-            fbb_->EndVector( starts_->back(), false, false );
-            starts_->pop_back();
+            fbb_.EndVector( starts_.back(), false, false );
+            starts_.pop_back();
         }
 
         void member( const char *key ) {
-            fbb_->Key( key );
+            fbb_.Key( key );
         }
 
         void member( const std::string &key ) {
-            fbb_->Key( key.c_str(), key.size() );
+            fbb_.Key( key.c_str(), key.size() );
         }
 
         void member( std::string_view key ) {
-            key_scratch_->assign( key.data(), key.size() );
-            fbb_->Key( key_scratch_->c_str(), key_scratch_->size() );
+            key_scratch_.assign( key.data(), key.size() );
+            fbb_.Key( key_scratch_.c_str(), key_scratch_.size() );
         }
 
         void write_null() {
-            fbb_->Null();
+            fbb_.Null();
         }
 
         void write( bool v ) {
-            fbb_->Bool( v );
+            fbb_.Bool( v );
         }
 
         template < typename T, std::enable_if_t < std::is_integral_v<T> && !std::is_same_v<T, bool>,
                 int > = 0 >
         void write( T v ) {
             if constexpr( std::is_signed_v<T> ) {
-                fbb_->Int( static_cast<std::int64_t>( v ) );
+                fbb_.Int( static_cast<std::int64_t>( v ) );
             } else {
                 const std::uint64_t uv = static_cast<std::uint64_t>( v );
                 if( uv <= static_cast<std::uint64_t>( std::numeric_limits<std::int64_t>::max() ) ) {
-                    fbb_->Int( static_cast<std::int64_t>( uv ) );
+                    fbb_.Int( static_cast<std::int64_t>( uv ) );
                 } else {
-                    fbb_->UInt( uv );
+                    fbb_.UInt( uv );
                 }
             }
         }
@@ -136,22 +114,22 @@ class native_flex_writer
             const double dv = static_cast<double>( v );
             if( std::isfinite( dv ) && std::trunc( dv ) == dv &&
                 dv >= -9007199254740992.0 && dv <= 9007199254740992.0 ) {
-                fbb_->Int( static_cast<std::int64_t>( dv ) );
+                fbb_.Int( static_cast<std::int64_t>( dv ) );
             } else {
-                fbb_->Double( dv );
+                fbb_.Double( dv );
             }
         }
 
         void write( const char *s ) {
-            fbb_->String( s );
+            fbb_.String( s );
         }
 
         void write( const std::string &s ) {
-            fbb_->String( s.c_str(), s.size() );
+            fbb_.String( s.c_str(), s.size() );
         }
 
         void write( std::string_view s ) {
-            fbb_->String( s.data(), s.size() );
+            fbb_.String( s.data(), s.size() );
         }
 
         template<typename T>
@@ -197,12 +175,8 @@ class native_flex_writer
         }
 
         std::vector<std::uint8_t> finish_bytes() {
-            fbb_->Finish();
-            if( owned_builder_ ) {
-                return std::move( *owned_builder_ ).GetBuffer();
-            }
-            const std::vector<std::uint8_t> &buf = fbb_->GetBuffer();
-            return std::vector<std::uint8_t>( buf.begin(), buf.end() );
+            fbb_.Finish();
+            return std::move( fbb_ ).GetBuffer();
         }
 
         JsonValue finish() {
@@ -210,25 +184,9 @@ class native_flex_writer
         }
 
     private:
-        struct scratch {
-            flexbuffers::Builder builder{ 512, flexbuffers::BUILDER_FLAG_SHARE_KEYS };
-            std::vector<std::size_t> starts;
-            std::string key_scratch;
-            bool in_use = false;
-        };
-
-        static scratch &shared_scratch() {
-            thread_local scratch tls;
-            return tls;
-        }
-
-        bool using_tls_ = false;
-        std::unique_ptr<flexbuffers::Builder> owned_builder_;
-        std::vector<std::size_t> owned_starts_;
-        std::string owned_key_scratch_;
-        flexbuffers::Builder *fbb_ = nullptr;
-        std::vector<std::size_t> *starts_ = nullptr;
-        std::string *key_scratch_ = nullptr;
+        flexbuffers::Builder fbb_{ 512, flexbuffers::BUILDER_FLAG_SHARE_KEYS };
+        std::vector<std::size_t> starts_;
+        std::string key_scratch_;
 };
 
 struct lua_stack_guard {

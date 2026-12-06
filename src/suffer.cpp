@@ -72,7 +72,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "weather.h"
 #include "domains/character/char_bionics_ops.h"
@@ -484,7 +483,8 @@ void suffer::while_grabbed( Character &you )
     // a few warnings before starting to take damage
     if( you.metabolism().oxygen <= 5 ) {
         you.add_msg_if_player( m_bad, _( "You're suffocating!" ) );
-        if( uistate.distraction_oxygen && you.world() != nullptr && &you == &you.world()->u() ) {
+        if( you.world() != nullptr && &you == &you.world()->u() &&
+            you.world()->distractions().distraction_oxygen ) {
             ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::oxygen,
                     _( "You're suffocating!" ) );
         }
@@ -516,7 +516,8 @@ void suffer::from_addictions( Character &you )
         }
         if( cur_addiction.sated <= 0_turns &&
             cur_addiction.intensity >= MIN_ADDICTION_LEVEL ) {
-            if( uistate.distraction_withdrawal && you.world() != nullptr && &you == &you.world()->u() ) {
+            if( you.world() != nullptr && &you == &you.world()->u() &&
+                you.world()->distractions().distraction_withdrawal ) {
                 ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::withdrawal,
                         _( "You start having withdrawals!" ) );
             }
@@ -749,7 +750,8 @@ void suffer::from_asthma( Character &you, const int current_stim )
                     you.wake_up();
                 }
             } else {
-                if( uistate.distraction_asthma && you.world() != nullptr && &you == &you.world()->u() ) {
+                if( you.world() != nullptr && &you == &you.world()->u() &&
+                    you.world()->distractions().distraction_asthma ) {
                     ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::asthma,
                             _( "You can't focus while choking!" ) );
                 }
@@ -788,7 +790,8 @@ void suffer::from_asthma( Character &you, const int current_stim )
         }
     } else {
         you.add_effect( effect_asthma, ccb::sim::random::range( you.world(),  5_minutes, 20_minutes ) );
-        if( uistate.distraction_asthma && you.world() != nullptr && &you == &you.world()->u() ) {
+        if( you.world() != nullptr && &you == &you.world()->u() &&
+            you.world()->distractions().distraction_asthma ) {
             ccb::domains::game::cancel_activity_or_ignore_query( *you.world(), distraction_type::asthma,
                     _( "You can't focus while choking!" ) );
         }
@@ -813,6 +816,7 @@ void suffer::in_sunlight( Character &you )
         const double sleeve_factor = ccb::domains::character::armwear_factor( you );
         const bool has_hat = ccb::domains::character::wearing_something_on( you,  bodypart_id( "head" ) );
         const float weather_factor = std::min( incident_sun_irradiance(
+                you.world(),
                 you.world()->weather()->weather_id,
                 calendar::now( you.world() ) ) / irradiance::moderate, 1.f );
         const int player_local_temp = units::to_fahrenheit(
@@ -843,7 +847,7 @@ void suffer::in_sunlight( Character &you )
 
     if( ( you.has_trait( trait_TROGLO ) || you.has_trait( trait_TROGLO2 ) ) &&
         you.world()->weather() != nullptr &&
-        incident_sun_irradiance( you.world()->weather()->weather_id,
+        incident_sun_irradiance( you.world(), you.world()->weather()->weather_id,
                                  calendar::now( you.world() ) ) > irradiance::moderate ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo",
                 "Sunlight", -1 );
@@ -857,7 +861,7 @@ void suffer::in_sunlight( Character &you )
     }
     if( you.has_trait( trait_TROGLO2 ) &&
         you.world()->weather() != nullptr &&
-        incident_sun_irradiance( you.world()->weather()->weather_id,
+        incident_sun_irradiance( you.world(), you.world()->weather()->weather_id,
                                  calendar::now( you.world() ) ) > irradiance::low ) {
         ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo2",
                 "Sunlight", -1 );

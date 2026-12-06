@@ -3181,7 +3181,8 @@ TEST_CASE( "final_info", "[iteminfo][final]" )
         std::vector<iteminfo_parts> brew_duration = { iteminfo_parts::DESCRIPTION_BREWABLE_DURATION };
         std::vector<iteminfo_parts> brew_products = { iteminfo_parts::DESCRIPTION_BREWABLE_PRODUCTS };
 
-        item wine_must( itype_test_brew_wine );
+        item wine_must( itype_test_brew_wine, calendar::turn_zero, item::default_charges_tag{},
+                        &g->runtime() );
         REQUIRE( ccb::domains::items::brewing_time( wine_must ) == 12_hours );
 
         // TODO: DESCRIPTION_ACTIVATABLE_TRANSFORMATION (sourdough?)

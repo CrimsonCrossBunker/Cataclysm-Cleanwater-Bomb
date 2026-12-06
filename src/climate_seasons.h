@@ -26,6 +26,9 @@ struct seasonal_cycle {
 };
 
 seasonal_cycle seasonal_calendar( const normals &climate );
+void set_calendar_location( ccb::sim::WorldRuntime &world, std::optional<coordinates> location );
+void set_calendar_location( ccb::sim::WorldRuntime *world, std::optional<coordinates> location );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void set_calendar_location( std::optional<coordinates> location );
 } // namespace regional_climate
 

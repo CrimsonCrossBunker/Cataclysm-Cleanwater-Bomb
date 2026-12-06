@@ -79,10 +79,13 @@ class game_handle_runtime_owner final
         void retire() const noexcept;
         void set_world_runtime( ccb::sim::WorldRuntime *world ) const noexcept;
         ccb::sim::WorldRuntime *world_runtime() const noexcept;
+        void set_active_npc_service_dialogue( const void *scope ) const noexcept;
+        const void *active_npc_service_dialogue() const noexcept;
 
     private:
         mutable std::atomic<bool> active_ { true };
         mutable std::atomic<ccb::sim::WorldRuntime *> world_runtime_ { nullptr };
+        mutable std::atomic<const void *> active_npc_service_dialogue_ { nullptr };
 };
 
 using game_handle_runtime_owner_ptr =
@@ -113,6 +116,7 @@ class game_handle_runtime
 
     private:
         friend class game_handle;
+        friend class scoped_npc_service_dialogue;
 
         std::weak_ptr<const game_handle_runtime_owner> owner_;
         std::size_t generation_ = 0;

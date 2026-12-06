@@ -16,6 +16,7 @@
 
 #include "debug.h"
 #include "lua_platform_mapgen.h"
+#include "map.h"
 #include "mapgen.h"
 #include "mapgen_functions.h"
 #include "mapgendata.h"
@@ -117,12 +118,13 @@ void apply_platform_declarative_mapgen(
 
 bool dispatch_platform_mapgen_phase( mapgendata &data, const bool primary )
 {
-    if( detail::current_platform_event_dispatch_depth() >= 4 ) {
+    ccb::sim::WorldRuntime *const world = data.m.world();
+    if( detail::current_platform_event_dispatch_depth( world ) >= 4 ) {
         DebugLog( D_ERROR, D_MAP_GEN ) <<
         "Lua-first Platform mapgen recursion limit reached";
         return false;
     }
-    platform_event_dispatch_scope dispatch_scope;
+    platform_event_dispatch_scope dispatch_scope( world );
     bool matched = false;
     const std::vector<std::shared_ptr<runtime>> runtimes = active_runtimes;
     for( const std::shared_ptr<runtime> &owner : runtimes ) {

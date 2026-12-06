@@ -90,7 +90,6 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "vehicle_control.h"
@@ -421,7 +420,7 @@ void apply_mon_info_safemode_alerts( ccb::sim::WorldRuntime &wr,
                                      time_point previous_turn )
 {
     ccb::sim::SimWorld &world = ccb::internal::game_split::sim_world_ref( wr );
-    if( uistate.distraction_hostile_spotted && newseen > world.mostseen ) {
+    if( wr.distractions().distraction_hostile_spotted && newseen > world.mostseen ) {
         if( newseen - world.mostseen == 1 ) {
             if( !mon_visible.new_seen_mon.empty() ) {
                 monster &critter = *mon_visible.new_seen_mon.back();
@@ -507,7 +506,10 @@ void mon_info_update( ccb::sim::WorldRuntime &wr )
     const tripoint_bub_ms view = pos + sw.u.mind().view_offset;
     mon_visible.new_seen_mon.clear();
 
-    static time_point previous_turn = calendar::turn_zero;
+    const std::int64_t prev_turns = wr.transient_state().mon_info_previous_turn;
+    const time_point previous_turn = prev_turns < 0
+                                     ? calendar::turn_zero
+                                     : calendar::turn_zero + time_duration::from_turns( prev_turns );
     const time_duration sm_ignored_turns =
         time_duration::from_turns( options_manager::get_option<int>( wr.options(),
             "SAFEMODEIGNORETURNS" ) );
@@ -526,7 +528,7 @@ void mon_info_update( ccb::sim::WorldRuntime &wr )
             static_cast<int>( sw.safe_mode ) );
     }
 
-    previous_turn = calendar::now( wr );
+    wr.transient_state().mon_info_previous_turn = to_turns<std::int64_t>( calendar::now( wr ) - calendar::turn_zero );
     sw.mostseen = newseen;
 }
 

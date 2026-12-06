@@ -102,7 +102,7 @@ float natural_light_level( const ccb::sim::WorldRuntime &wr, const int zlev )
     float ret = LIGHT_AMBIENT_MINIMAL;
 
     // Sunlight/moonlight related stuff
-    ret = sun_moon_light_at( calendar::now( wr ) );
+    ret = sun_moon_light_at( wr, calendar::now( wr ) );
     ret *= wr.weather()->weather_id->light_multiplier;
     ret += wr.weather()->weather_id->light_modifier;
 
@@ -174,7 +174,7 @@ bool is_empty( ccb::sim::WorldRuntime &wr, map *here, const tripoint_abs_ms &p )
 bool is_in_sunlight( ccb::sim::WorldRuntime &wr, const tripoint_bub_ms &p )
 {
     return !is_sheltered( wr, p ) &&
-           incident_sun_irradiance( wr.weather()->weather_id,
+           incident_sun_irradiance( wr, wr.weather()->weather_id,
                                     calendar::now( wr ) ) > irradiance::minimal;
 }
 
@@ -184,7 +184,7 @@ bool is_in_sunlight( ccb::sim::WorldRuntime &wr, map *here, const tripoint_bub_m
                                  here->world() != nullptr ? here->world() : &wr;
     const time_point now = calendar::now( rt );
     return !is_sheltered( wr, here, p ) &&
-           incident_sun_irradiance( current_weather( *rt->weather(), here->get_abs( p ), now ),
+           incident_sun_irradiance( rt, current_weather( *rt->weather(), here->get_abs( p ), now ),
                                     now ) > irradiance::minimal;
 }
 

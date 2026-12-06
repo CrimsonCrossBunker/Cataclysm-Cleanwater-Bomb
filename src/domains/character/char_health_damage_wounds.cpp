@@ -76,7 +76,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "viewer.h"
@@ -581,9 +580,8 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
         if( in_sleep_state() && !has_bionic( bio_sleep_shutdown ) ) {
             wake_up();
         }
-        if( uistate.distraction_attack &&
-            world() != nullptr && world()->primary_character() == this &&
-            !has_effect( effect_narcosis ) ) {
+        if( world() != nullptr && world()->distractions().distraction_attack &&
+            world()->primary_character() == this && !has_effect( effect_narcosis ) ) {
             if( source != nullptr ) {
                 if( sees( here, *source ) ) {
                     ccb::domains::game::cancel_activity_or_ignore_query( *world(), distraction_type::attacked,

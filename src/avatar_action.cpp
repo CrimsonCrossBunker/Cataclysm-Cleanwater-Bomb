@@ -90,7 +90,7 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include "veh_type.h"
 #include "vehicle_turret_control.h"
 #include "vehicle_uid.h"
@@ -150,7 +150,7 @@ static const trait_id trait_SHELL3( "SHELL3" );
 
 bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const monster &critter )
 {
-    if( !uistate.distraction_non_hostile_melee ||
+    if( you.world() == nullptr || !you.world()->distractions().distraction_non_hostile_melee ||
         critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
         return true;
     }
@@ -871,9 +871,10 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
             manage = ans->selected_id == "manage";
         }
         if( manage ) {
-            if( avatar_action::check_stealing( you, *loc.get_item() ) ) {
-                uistate.reopen_gunmod_loc = loc;
-                uistate.reopen_gunmod_wait = false;
+            if( avatar_action::check_stealing( you, *loc.get_item() ) && you.world() != nullptr ) {
+                auto &ui = ccb::domains::character::world_ui_session( *you.world() );
+                ui.reopen_gunmod_loc = loc;
+                ui.reopen_gunmod_wait = false;
             }
             return;
         }

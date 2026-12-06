@@ -363,9 +363,11 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
                                activity_var_may->str() ) );
     }
 
-    if( get_craft_reservations().is_reserved_uid( item_self.uid().get_value() ) ) {
+    const craft_reservation_index *const idx = try_get_craft_reservations(
+                world != nullptr ? world : item_self.runtime_state().world );
+    if( idx != nullptr && idx->is_reserved_uid( item_self.uid().get_value() ) ) {
         const craft_reservation_index::record *rec =
-            get_craft_reservations().record_for_item_uid( item_self.uid().get_value() );
+            idx->record_for_item_uid( item_self.uid().get_value() );
         const character_id claimant = rec != nullptr ? rec->crafter : character_id();
         const character_id player_id = ( world != nullptr && world->primary_avatar() != nullptr )
                                        ? world->player().getID() : character_id();
@@ -386,7 +388,7 @@ void ccb::domains::items::properties_info( const item &item_self,  std::vector<i
             info.emplace_back( "DESCRIPTION",
                                _( "* Its <bad>UPS charge is not protected</bad> and may be drained by anything." ) );
         }
-    } else if( craft_reservation::contains_reserved( item_self ) ) {
+    } else if( craft_reservation::contains_reserved( world, item_self ) ) {
         info.emplace_back( "DESCRIPTION",
                            _( "* This holds an item <info>reserved</info> by a craft, so it cannot be used for crafting." ) );
     }

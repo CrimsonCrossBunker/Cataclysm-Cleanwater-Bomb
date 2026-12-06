@@ -637,9 +637,12 @@ int ccb::domains::items::get_base_env_resist_w_filter( const item &item_self )
     return t->avg_env_resist_w_filter();
 }
 
-time_duration ccb::domains::items::brewing_time( const item &item_self )
+time_duration ccb::domains::items::brewing_time( const item &item_self,
+        const ccb::sim::WorldRuntime *const world )
 {
-    return item_self.is_brewable() ? item_self.type->brewable->time * calendar::season_from_default_ratio() : 0_turns;
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : item_self.runtime_state().world;
+    return item_self.is_brewable() ?
+           item_self.type->brewable->time * calendar::season_from_default_ratio( wr ) : 0_turns;
 }
 
 const std::map<std::pair<itype_id, std::string>, int> &ccb::domains::items::brewing_results( const item &item_self )
@@ -648,9 +651,12 @@ const std::map<std::pair<itype_id, std::string>, int> &ccb::domains::items::brew
     return item_self.is_brewable() ? item_self.type->brewable->results : nulresult;
 }
 
-time_duration ccb::domains::items::composting_time( const item &item_self )
+time_duration ccb::domains::items::composting_time( const item &item_self,
+        const ccb::sim::WorldRuntime *const world )
 {
-    return item_self.is_compostable() ? item_self.type->compostable->time * calendar::season_from_default_ratio() : 0_turns;
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : item_self.runtime_state().world;
+    return item_self.is_compostable() ?
+           item_self.type->compostable->time * calendar::season_from_default_ratio( wr ) : 0_turns;
 }
 
 const std::map<std::pair<itype_id, std::string>, int> &ccb::domains::items::composting_results( const item &item_self )

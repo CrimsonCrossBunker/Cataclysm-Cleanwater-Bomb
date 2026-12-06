@@ -151,7 +151,7 @@ cata_thread_pool &get_thread_pool();
  * Returns true when the calling thread is a pool worker thread.
  *
  * Use this to guard main-thread-only APIs (Lua, SDL) that must not be called
- * from worker threads.  Set via a thread_local flag in worker_loop().
+ * from worker threads.  Tracked per worker thread in worker_loop().
  */
 bool is_pool_worker_thread();
 

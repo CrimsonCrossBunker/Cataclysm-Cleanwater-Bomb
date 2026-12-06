@@ -179,7 +179,9 @@ class Item_spawn_data
          * Check item / spawn settings for consistency. Includes
          * checking for valid item types and valid settings.
          */
-        virtual void check_consistency( bool actually_spawn ) const;
+        virtual void check_consistency(
+            bool actually_spawn,
+            std::unordered_set<std::string> *consistency_cache = nullptr ) const;
         /**
          * For item blacklisted, remove the given item from this and
          * all linked groups.
@@ -330,7 +332,9 @@ class Item_modifier
 
         void modify( item &new_item, const std::string &context,
                      const ccb::sim::WorldRuntime *world = nullptr ) const;
-        void check_consistency( const std::string &context ) const;
+        void check_consistency(
+            const std::string &context,
+            std::unordered_set<std::string> *consistency_cache = nullptr ) const;
         bool remove_item( const itype_id &itemid );
         void replace_items( const std::unordered_map<itype_id, itype_id> &replacements ) const;
 
@@ -384,7 +388,9 @@ class Single_item_creator : public Item_spawn_data
                             const ccb::sim::WorldRuntime *world = nullptr ) const override;
         item create_single_without_container( const time_point &birthday, RecursionList &rec,
                                               const ccb::sim::WorldRuntime *world = nullptr ) const;
-        void check_consistency( bool actually_spawn ) const override;
+        void check_consistency(
+            bool actually_spawn,
+            std::unordered_set<std::string> *consistency_cache = nullptr ) const override;
         bool remove_item( const itype_id &itemid ) override;
         void replace_items( const std::unordered_map<itype_id, itype_id> &replacements ) override;
 
@@ -448,7 +454,9 @@ class Item_group : public Item_spawn_data
                             const ccb::sim::WorldRuntime *world = nullptr ) const override;
         item create_single( const time_point &birthday, RecursionList &rec,
                             const ccb::sim::WorldRuntime *world = nullptr ) const override;
-        void check_consistency( bool actually_spawn ) const override;
+        void check_consistency(
+            bool actually_spawn,
+            std::unordered_set<std::string> *consistency_cache = nullptr ) const override;
         bool remove_item( const itype_id &itemid ) override;
         void replace_items( const std::unordered_map<itype_id, itype_id> &replacements ) override;
         bool has_item( const itype_id &itemid ) const override;
@@ -487,17 +495,6 @@ class Item_group : public Item_spawn_data
          * picks; cleared when @ref items mutates.
          */
         mutable std::vector<int> cached_cum_prob;
-};
-
-struct scoped_item_group_consistency_cache {
-    scoped_item_group_consistency_cache();
-    ~scoped_item_group_consistency_cache();
-    scoped_item_group_consistency_cache( const scoped_item_group_consistency_cache & ) = delete;
-    scoped_item_group_consistency_cache &operator=( const scoped_item_group_consistency_cache & ) =
-        delete;
-
-    std::unordered_set<std::string> checked_plain_ids;
-    std::unordered_set<std::string> *previous = nullptr;
 };
 
 #endif // CATA_SRC_ITEM_GROUP_H

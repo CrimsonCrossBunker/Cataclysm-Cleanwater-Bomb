@@ -218,16 +218,18 @@ std::optional<std::string> resolve_simple_dialogue_tag(
             : ( u.world() != nullptr && u.world()->options() != nullptr
                 ? u.world()->options()
                 : DynamicDataLoader::get_instance().options() );
+        const ccb::sim::WorldRuntime *const tag_world =
+            ( me_npc != nullptr && me_npc->world() != nullptr ) ? me_npc->world() : u.world();
         if( options_manager::get_option<bool>( opts, "SHOW_MONTHS" ) &&
-            calendar::year_length() == 364_days ) {
-            const std::pair<month, int> month_day = month_and_day( trader->restock_time() );
+            calendar::year_length( tag_world ) == 364_days ) {
+            const std::pair<month, int> month_day = month_and_day( tag_world, trader->restock_time() );
             return string_format( pgettext( "month, day and time", "%1$s %2$d, %3$s" ),
                                   to_string( month_day.first ), month_day.second,
                                   to_string_time_of_day( trader->restock_time() ) );
         }
         return string_format( pgettext( "season, day, and time", "%1$s %2$d, %3$s" ),
-                              calendar::name_season( season_of_year( trader->restock_time() ) ),
-                              day_of_season<int>( trader->restock_time() ) + 1,
+                              calendar::name_season( season_of_year( tag_world, trader->restock_time() ) ),
+                              day_of_season<int>( tag_world, trader->restock_time() ) + 1,
                               to_string_time_of_day( trader->restock_time() ) );
     }
     if( tag.find( "<city>" ) == 0 ) {
@@ -250,7 +252,7 @@ std::optional<std::string> resolve_simple_dialogue_tag(
         const ccb::sim::WorldRuntime *const rt =
             ( speaker != nullptr && speaker->world() != nullptr ) ? speaker->world()
             : ( u.world() != nullptr ? u.world() : me.world() );
-        return to_string( calendar::now( rt ) - calendar::start_of_game, true );
+        return to_string( rt, calendar::now( rt ) - calendar::start_of_game_for( rt ), true );
     }
     if( tag.find( "<total_kills>" ) == 0 ) {
         const Character *speaker = u.get_const_character();

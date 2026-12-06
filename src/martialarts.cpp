@@ -2356,7 +2356,8 @@ std::string ma_technique::get_description( const Character *const u ) const
     if( can_activate() ) {
         dump += _( "* Can be selected as an active technique" ) + std::string( "\n" );
         if( cooldown > 0_turns || !lua_platform_cooldown_handler.empty() ) {
-            dump += string_format( _( "* Base active cooldown: %s" ), to_string( cooldown ) ) + "\n";
+            dump += string_format( _( "* Base active cooldown: %s" ),
+                                   to_string( u != nullptr ? u->world() : nullptr, cooldown ) ) + "\n";
         }
         if( !lua_platform_cooldown_handler.empty() ) {
             dump += _( "* Cooldown is adjusted when the technique is used" ) + std::string( "\n" );
@@ -2366,7 +2367,7 @@ std::string ma_technique::get_description( const Character *const u ) const
         dump += string_format( _( "* Stamina: at least %d (increases with target weight)\n" ),
                                grapple_stamina );
         dump += string_format( _( "* Cooldown: %s (shared by grappling actions of the same kind)\n" ),
-                               to_string( grapple_cooldown ) );
+                               to_string( u != nullptr ? u->world() : nullptr, grapple_cooldown ) );
         dump += _( "* Requires two free, working arms.  Size and weight limit control and throw strength.\n" );
     }
 

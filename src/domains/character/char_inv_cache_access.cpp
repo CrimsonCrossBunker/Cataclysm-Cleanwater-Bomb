@@ -611,7 +611,7 @@ item &ccb::domains::character::best_unreserved_item_with_quality( Character &cha
 {
     int max_lvl_found = INT_MIN;
     std::vector<item *> items = char_self.items_with( [qid, &max_lvl_found, &char_self]( const item & it ) {
-        if( !craft_reservation::usable_by_automation( it ) ) {
+        if( !craft_reservation::usable_by_automation( char_self.world(), it ) ) {
             return false;
         }
         // same metric has_unreserved_quality plans with, so the two can't disagree

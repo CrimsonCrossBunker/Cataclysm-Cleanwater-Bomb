@@ -418,9 +418,9 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
             if( here.has_items( src_loc ) ) {
                 return activity_reason_info::fail( do_activity_reason::BLOCKING_TILE );
             } else {
-                if( you.cache_has_item_with( "is_seed", &item::is_seed, [&seed]( const item & it ) {
+                if( you.cache_has_item_with( "is_seed", &item::is_seed, [&seed, &you]( const item & it ) {
                 return it.typeId() == itype_id( seed ) &&
-                           craft_reservation::usable_by_automation( it );
+                           craft_reservation::usable_by_automation( you.world(), it );
                 } ) ) {
                     return activity_reason_info::ok( do_activity_reason::NEEDS_PLANTING );
                 }

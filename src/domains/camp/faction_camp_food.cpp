@@ -80,7 +80,7 @@ std::string basecamp::craft_description( const recipe_id &itm )
     const crafting_cost_context camp_ctx = crafting_cost_context::for_recipe( who, making );
     comp = string_format( _( "Skill used: %s\nDifficulty: %d\n%s\nTime: %s\nCalories per craft: %s\n" ),
                           making.skill_used.obj().name(), making.difficulty, comp,
-                          to_string( base_camps::to_workdays( making.batch_duration(
+                          to_string( world(), base_camps::to_workdays( making.batch_duration(
                                   who, camp_ctx ) ) ),
                           time_to_food( base_camps::to_workdays( making.batch_duration(
                                   who, camp_ctx ) ),

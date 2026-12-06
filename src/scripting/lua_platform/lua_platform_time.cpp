@@ -88,6 +88,7 @@ void require_snapshot_point(
 
 sol::table snapshot_season(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *const world,
     const season_type season,
     const time_point &point )
 {
@@ -100,29 +101,30 @@ sol::table snapshot_season(
     result["name"] =
         calendar::name_season( season );
     result["day"] =
-        day_of_season<int>( point ) + 1;
+        day_of_season<int>( world, point ) + 1;
     return result;
 }
 
 sol::table snapshot_point(
     sol::state_view lua,
+    const ccb::sim::WorldRuntime *const world,
     const time_point &point )
 {
     require_snapshot_point(
         point, "services.time.snapshot" );
     const season_type season =
-        season_of_year( point );
+        season_of_year( world, point );
     const std::int64_t point_turn =
         turn_number( point );
     const std::int64_t season_turns =
         duration_turns(
-            calendar::season_length() );
+            calendar::season_length( world ) );
     const std::int64_t year_turns =
         duration_turns(
-            calendar::year_length() );
+            calendar::year_length( world ) );
     const std::int64_t year_offset =
         duration_turns(
-            calendar::turn_zero_offset() );
+            calendar::turn_zero_offset( world ) );
     const std::int64_t day_turns =
         duration_turns( 1_days );
     const std::int64_t day_of_year =
@@ -133,11 +135,11 @@ sol::table snapshot_point(
         lua.create_table();
     result["point"] =
         script_time_point::from_native(
-            point );
+            point, world );
     result["turn"] =
         point_turn;
     result["display"] =
-        ::to_string( point );
+        ::to_string( world, point );
     result["time_of_day"] =
         to_string_time_of_day( point );
     result["year"] =
@@ -154,43 +156,43 @@ sol::table snapshot_point(
         hour_of_day<int>( point );
     result["season"] =
         snapshot_season(
-            lua, season, point );
+            lua, world, season, point );
     result["moon_phase"] =
         moon_phase_id(
-            get_moon_phase( point ) );
+            get_moon_phase( world, point ) );
     result["is_day"] =
-        is_day( point );
+        is_day( world, point );
     result["is_night"] =
-        is_night( point );
+        is_night( world, point );
     result["is_dawn"] =
-        is_dawn( point );
+        is_dawn( world, point );
     result["is_dusk"] =
-        is_dusk( point );
+        is_dusk( world, point );
     result["is_twilight"] =
-        is_twilight( point );
+        is_twilight( world, point );
     result["sunrise"] =
         script_time_point::from_native(
-            sunrise( point ) );
+            sunrise( world, point ), world );
     result["sunset"] =
         script_time_point::from_native(
-            sunset( point ) );
+            sunset( world, point ), world );
     result["daylight"] =
         script_time_point::from_native(
-            daylight_time( point ) );
+            daylight_time( world, point ), world );
     result["nightfall"] =
         script_time_point::from_native(
-            night_time( point ) );
+            night_time( world, point ), world );
     result["noon"] =
         script_time_point::from_native(
-            ::noon( point ) );
+            ::noon( point ), world );
     result["turns_since_cataclysm"] =
         point_turn -
         turn_number(
-            calendar::start_of_cataclysm );
+            calendar::start_of_cataclysm_for( world ) );
     result["turns_since_game_start"] =
         point_turn -
         turn_number(
-            calendar::start_of_game );
+            calendar::start_of_game_for( world ) );
     result["season_turns"] =
         season_turns;
     return result;
@@ -205,44 +207,46 @@ sol::table calendar_snapshot(
         state.create_table();
     result["now"] =
         snapshot_point(
-            state, calendar::now( world ) );
+            state, world, calendar::now( world ) );
     result["turn_zero"] =
         script_time_point::from_native(
-            calendar::turn_zero );
+            calendar::turn_zero, world );
     result["start_of_cataclysm"] =
         script_time_point::from_native(
-            calendar::start_of_cataclysm );
+            calendar::start_of_cataclysm_for( world ), world );
     result["start_of_game"] =
         script_time_point::from_native(
-            calendar::start_of_game );
+            calendar::start_of_game_for( world ), world );
     result["season_length"] =
         script_time_duration::from_native(
-            calendar::season_length() );
+            calendar::season_length( world ) );
     result["year_length"] =
         script_time_duration::from_native(
-            calendar::year_length() );
+            calendar::year_length( world ) );
     result["turn_zero_offset"] =
         script_time_duration::from_native(
-            calendar::turn_zero_offset() );
+            calendar::turn_zero_offset( world ) );
     sol::table initial_season =
         state.create_table();
+    const season_type init_season =
+        calendar::initial_season_for( world );
     initial_season["id"] =
         season_id(
-            calendar::initial_season );
+            init_season );
     initial_season["index"] =
         static_cast<int>(
-            calendar::initial_season );
+            init_season );
     initial_season["name"] =
         calendar::name_season(
-            calendar::initial_season );
+            init_season );
     result["initial_season"] =
         std::move( initial_season );
     result["eternal_season"] =
-        calendar::eternal_season();
+        calendar::eternal_season( world );
     result["eternal_day"] =
-        calendar::eternal_day();
+        calendar::eternal_day( world );
     result["eternal_night"] =
-        calendar::eternal_night();
+        calendar::eternal_night( world );
     return result;
 }
 
@@ -313,10 +317,10 @@ sol::table set_now(
         state.create_table();
     value["previous"] =
         snapshot_point(
-            state, previous );
+            state, &world, previous );
     value["current"] =
         snapshot_point(
-            state, calendar::now( &world ) );
+            state, &world, calendar::now( &world ) );
     value["delta"] =
         script_time_duration::from(
             turn_number( target ) -
@@ -410,7 +414,7 @@ void install_time_api(
     time.set_function( "now", [require_read, world_runtime]() {
         require_read();
         ccb::sim::WorldRuntime *const world = world_runtime ? world_runtime() : nullptr;
-        return script_time_point::from_native( calendar::now( world ) );
+        return script_time_point::from_native( calendar::now( world ), world );
     } );
     time.set_function(
         "snapshot",
@@ -422,6 +426,7 @@ void install_time_api(
         ccb::sim::WorldRuntime *const world = world_runtime ? world_runtime() : nullptr;
         return snapshot_point(
                    state,
+                   world,
                    point ?
                    point->to_native() :
                    calendar::now( world ) );

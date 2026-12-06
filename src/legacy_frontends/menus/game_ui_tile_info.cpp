@@ -115,7 +115,7 @@
 #include "type_id.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "vehicle_control.h"

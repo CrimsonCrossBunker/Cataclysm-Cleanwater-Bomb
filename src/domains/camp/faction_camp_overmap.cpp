@@ -476,7 +476,7 @@ pf::simple_path<tripoint_abs_omt> om_companion_path( const tripoint_abs_omt &sta
 std::string camp_trip_description( const time_duration &total_time,
                                    const time_duration &working_time,
                                    const time_duration &travel_time, int dist_m, int trips,
-                                   int need_food )
+                                   int need_food, const ccb::sim::WorldRuntime *const world )
 {
     std::string entry = "\n";
     //A square is roughly 1 m
@@ -489,10 +489,10 @@ std::string camp_trip_description( const time_duration &total_time,
         entry += string_format( _( ">One Way: %15d trips\n" ), trips );
         entry += string_format( _( ">Covered: %15d (m)\n" ), dist_m * trips );
     }
-    entry += string_format( _( ">Travel:  %s\n" ), right_justify( to_string( travel_time ), 23 ) );
-    entry += string_format( _( ">Working: %s\n" ), right_justify( to_string( working_time ), 23 ) );
+    entry += string_format( _( ">Travel:  %s\n" ), right_justify( to_string( world, travel_time ), 23 ) );
+    entry += string_format( _( ">Working: %s\n" ), right_justify( to_string( world, working_time ), 23 ) );
     entry += "----                   ----\n";
-    entry += string_format( _( "Total:    %s\n" ), right_justify( to_string( total_time ), 23 ) );
+    entry += string_format( _( "Total:    %s\n" ), right_justify( to_string( world, total_time ), 23 ) );
     entry += string_format( _( "Food:     %15d (kcal)\n\n" ), need_food );
     return entry;
 }

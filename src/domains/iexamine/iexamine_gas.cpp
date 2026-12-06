@@ -116,7 +116,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -397,15 +396,18 @@ void pay_gas_choose_pump( const Character &you, map &here, const tripoint_bub_ms
     }
     ccb::sim::prompts::PromptMenuConfig pump_cfg;
     pump_cfg.text = pump_title;
-    pump_cfg.initial_selected = uistate.ags_pay_gas_selected_pump;
+    pump_cfg.initial_selected = you.world() != nullptr ?
+                                you.world()->activity_ui().ags_pay_gas_selected_pump : 0;
     pump_cfg.points = std::move( pumps );
     const int choice = ccb::sim::prompts::choose_iexamine_menu(
                            "iexamine::pay_gas_pump", pump_cfg, pump_options );
     if( choice < 0 ) {
         return;
     }
-    uistate.ags_pay_gas_selected_pump = choice;
-    turnOnSelectedPump( here, examp, uistate.ags_pay_gas_selected_pump, fuelType );
+    if( you.world() != nullptr ) {
+        you.world()->activity_ui().ags_pay_gas_selected_pump = choice;
+    }
+    turnOnSelectedPump( here, examp, choice, fuelType );
 }
 
 void pay_gas_buy_fuel( Character &you, map &here, const tripoint_bub_ms &examp,
@@ -433,7 +435,7 @@ void pay_gas_buy_fuel( Character &you, map &here, const tripoint_bub_ms &examp,
     liters = clamp( *got_liters, 0, maximum_liters );
 
     const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( here, examp,
-            uistate.ags_pay_gas_selected_pump );
+            you.world() != nullptr ? you.world()->activity_ui().ags_pay_gas_selected_pump : 0 );
     if( !pGasPump || !iexamine::toPumpFuel( here, pTank, *pGasPump, liters * 1000 ) ) {
         return;
     }
@@ -458,7 +460,7 @@ void pay_gas_refund_fuel( Character &you, const map &here, const tripoint_bub_ms
         return;
     }
     const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( here, examp,
-            uistate.ags_pay_gas_selected_pump );
+            you.world() != nullptr ? you.world()->activity_ui().ags_pay_gas_selected_pump : 0 );
     const int amount_fuel = pGasPump ? fromPumpFuel( target_map( you ), pTank, *pGasPump ) : -1;
     if( amount_fuel < 0 ) {
         ccb::sim::prompts::notify_iexamine_popup(
@@ -535,8 +537,12 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    if( uistate.ags_pay_gas_selected_pump + 1 > pumpCount ) {
-        uistate.ags_pay_gas_selected_pump = 0;
+    int selected_pump = 0;
+    if( you.world() != nullptr ) {
+        if( you.world()->activity_ui().ags_pay_gas_selected_pump + 1 > pumpCount ) {
+            you.world()->activity_ui().ags_pay_gas_selected_pump = 0;
+        }
+        selected_pump = you.world()->activity_ui().ags_pay_gas_selected_pump;
     }
 
     const int discount = findBestGasDiscount( you );
@@ -554,7 +560,7 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
                           true, 'r' );
     options.emplace_back( 0, "info_pump",
                           str_to_illiterate_str( you, string_format( _( "Current %s pump: " ), fuelTypeStr ) +
-                                  std::to_string( uistate.ags_pay_gas_selected_pump + 1 ) ), false, -1 );
+                                  std::to_string( selected_pump + 1 ) ), false, -1 );
     options.emplace_back( choose_pump, "choose_pump",
                           str_to_illiterate_str( you, string_format( _( "Choose a %s pump." ), fuelTypeStr ) ),
                           true, 'p' );

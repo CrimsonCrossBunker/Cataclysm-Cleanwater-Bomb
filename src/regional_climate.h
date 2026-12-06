@@ -8,6 +8,11 @@
 
 class JsonObject;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace regional_climate
 {
 struct coordinates {
@@ -45,7 +50,7 @@ double precipitation_rate( const monthly_normal &normal, double days_in_game_mon
                            double hour, int day, unsigned seed, double spatial_phase = 0 );
 
 void load_station( const JsonObject &jo, const std::string &src );
-void reset();
+void reset( ccb::sim::WorldRuntime *world = nullptr );
 } // namespace regional_climate
 
 #endif // CATA_SRC_REGIONAL_CLIMATE_H

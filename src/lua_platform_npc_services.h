@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 
+#include "lua_platform_handle.h"
 #include "lua_platform_sol.h"
 
 struct dialogue;
@@ -13,7 +14,6 @@ struct dialogue;
 namespace cata::lua_platform
 {
 
-class game_handle_runtime;
 namespace dialogue
 {
 class dialogue_session;
@@ -32,8 +32,8 @@ class scoped_npc_service_dialogue
         static ::dialogue *current( const game_handle_runtime &runtime, std::size_t world );
 
     private:
-        static thread_local const scoped_npc_service_dialogue *current_;
-        const scoped_npc_service_dialogue *previous_;
+        game_handle_runtime_owner_ptr owner_;
+        const scoped_npc_service_dialogue *previous_ = nullptr;
         ::dialogue *conversation_;
         std::shared_ptr<dialogue::dialogue_session> session_;
 };

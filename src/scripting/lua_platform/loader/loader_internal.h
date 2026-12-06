@@ -53,7 +53,8 @@ struct loader_session_state {
 };
 
 loader_session_state &session_state();
-std::string &active_ordered_mod_id();
+std::string active_ordered_mod_id();
+void set_active_ordered_mod_id( std::string id );
 
 struct file_execution_result {
     int return_count = 0;
@@ -139,9 +140,11 @@ class static_fb_capture_scope
         void commit_if_cacheable( const std::string &source_id, const std::string &path_key,
                                   std::uint64_t src_size, std::int64_t src_mtime_ms );
 
-    private:
         struct state;
-        static state *&active_capture();
+
+    private:
+        static state *active_capture();
+        static state *swap_active_capture( state *next );
         friend void taint_static_fb_capture();
         friend void emit_static_fb_record( static_fb_loader kind,
                                            std::vector<std::uint8_t> bytes,

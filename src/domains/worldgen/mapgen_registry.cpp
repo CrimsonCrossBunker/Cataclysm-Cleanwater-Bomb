@@ -95,9 +95,10 @@ class mapgen_basic_container
                 mapgen_function_ptr.first->finalize_parameters();
             }
         }
-        void check_consistency() const {
+        void check_consistency(
+            ccb::internal::mapgen_split::mapgen_check_cache *active_cache = nullptr ) const {
             for( const auto &mapgen_function_ptr : weights_ ) {
-                mapgen_function_ptr.first->check();
+                mapgen_function_ptr.first->check_with_cache( active_cache );
             }
         }
         void check_consistency_with( const oter_t &ter ) const {
@@ -156,10 +157,12 @@ class mapgen_factory
                 omw.second.finalize_parameters();
             }
         }
-        void check_consistency( const ccb::sim::WorldRuntime *const rt ) const {
+        void check_consistency(
+            const ccb::sim::WorldRuntime *const rt,
+            ccb::internal::mapgen_split::mapgen_check_cache *active_cache = nullptr ) const {
             const std::set<std::string> usages = get_usages( rt );
             for( const std::pair<const std::string, mapgen_basic_container> &omw : mapgens_ ) {
-                omw.second.check_consistency();
+                omw.second.check_consistency( active_cache );
                 if( usages.count( omw.first ) == 0 ) {
                     debugmsg( "Mapgen %s is not used by anything!", omw.first );
                 }
@@ -337,16 +340,16 @@ void calculate_mapgen_weights()
 
 void check_mapgen_definitions( const ccb::sim::WorldRuntime *const rt )
 {
-    const ccb::internal::mapgen_split::scoped_mapgen_check_cache check_cache_guard;
-    oter_mapgen.check_consistency( rt );
+    ccb::internal::mapgen_split::mapgen_check_cache check_cache;
+    oter_mapgen.check_consistency( rt, &check_cache );
     for( const auto &oter_definition : nested_mapgens ) {
         for( const auto &mapgen_function_ptr : oter_definition.second.funcs() ) {
-            mapgen_function_ptr.first->check();
+            mapgen_function_ptr.first->check( &check_cache );
         }
     }
     for( const auto &oter_definition : update_mapgens ) {
         for( const auto &mapgen_function_ptr : oter_definition.second.funcs() ) {
-            mapgen_function_ptr->check();
+            mapgen_function_ptr->check( &check_cache );
         }
     }
 }

@@ -58,7 +58,6 @@ constexpr double seasonal_noise_magnitude = 0.5;
 } //namespace
 
 weather_generator::weather_generator() = default;
-int weather_generator::current_winddir = 1000;
 
 namespace
 {
@@ -134,18 +133,18 @@ static weather_gen_common get_common_data( const weather_generator &generator,
     // Limit the random seed during noise calculation, a large value flattens the noise generator to zero
     // Windows has a rand limit of 32768, other operating systems can have higher limits
     result.modSEED = seed % SIMPLEX_NOISE_RANDOM_SEED_LIMIT;
-    const double year_fraction( time_past_new_year( t.t ) /
-                                calendar::year_length() ); // [0,1)
+    const double year_fraction( time_past_new_year( world, t.t ) /
+                                calendar::year_length( world ) ); // [0,1)
     // We add an offset to line up `cyf` so that 1 is at
     // midwinter and -1 at midsummer. (Cataclsym DDA years
     // start season_length - turn_zero_offset days into winter.
     // Gregorian years start when winter starts.)
     // LATER: Do gregorian years start on winter? They start ~10 days into winter...
-    const double days_year_start_to_midwinter = to_days<double>( ( calendar::season_length() / 2 ) -
-            ( calendar::season_length() - calendar::turn_zero_offset() ) );
-    const double offset = days_year_start_to_midwinter / to_days<double>( calendar::year_length() );
+    const double days_year_start_to_midwinter = to_days<double>( ( calendar::season_length( world ) / 2 ) -
+            ( calendar::season_length( world ) - calendar::turn_zero_offset( world ) ) );
+    const double offset = days_year_start_to_midwinter / to_days<double>( calendar::year_length( world ) );
     result.cyf = std::cos( tau * ( year_fraction - offset ) ); // [-1, 1]
-    result.season = fixed_season_of_year( t.t );
+    result.season = fixed_season_of_year( world, t.t );
     result.annual_mean_c = generator.base_temperature;
     const auto climate = known_climate ? *known_climate : generator.climate_at( world, location );
     if( climate ) {
@@ -162,7 +161,7 @@ static weather_gen_common get_common_data( const weather_generator &generator,
         result.normal_daily_range_c = normal.daily_range_c;
         result.climate_month = climate->months[normal.month];
         result.days_in_climate_month = ( normal.month % 3 == 0 ? 31.0 : 30.0 ) *
-                                       to_days<double>( calendar::year_length() ) /
+                                       to_days<double>( calendar::year_length( world ) ) /
                                        regional_climate::model_year_days;
     }
 
@@ -245,7 +244,7 @@ units::temperature weather_generator::get_weather_temperature(
 {
     return weather_temperature_from_common_data( *this, get_common_data( *this, location, real_t,
             seed, false, known_climate, world ),
-            season_effective_time( real_t ) );
+            season_effective_time( world, real_t ) );
 }
 units::temperature weather_generator::get_ground_temperature( const tripoint_abs_ms &location,
         const time_point &real_t, unsigned seed, const ccb::sim::WorldRuntime *world ) const
@@ -257,7 +256,7 @@ units::temperature weather_generator::get_ground_temperature( const tripoint_abs
     }
     const double depth = -location.z();
     const double surface = units::to_celsius( weather_temperature_from_common_data( *this, climate,
-                           season_effective_time( real_t ) ) );
+                           season_effective_time( world, real_t ) ) );
     // Daily variations decay faster than the seasonal cycle.
     const double seasonal = ( climate.normal_mean_c - climate.annual_mean_c ) * std::exp( -depth );
     const double daily = ( surface - climate.normal_mean_c ) * std::exp( -3.0 * depth );
@@ -270,7 +269,7 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
         const std::optional<regional_climate::normals> *known_climate,
         const ccb::sim::WorldRuntime *world ) const
 {
-    season_effective_time t( real_t );
+    season_effective_time t( world, real_t );
     const weather_gen_common common = get_common_data( *this, location, real_t, seed, false,
                                       known_climate, world );
 
@@ -313,14 +312,18 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
         15 * ( -seasonality + 2 );
 
     // Wind power
+    int winddir = world != nullptr ? world->transient_state().current_winddir : 1000;
     if( randomize_wind ) {
         const double variation = base_wind_season_variation == 0 ? 0 :
                                  cyf * base_wind_season_variation * rng_float( world,  0, 2 );
         W = std::max( 0, static_cast<int>( base_wind * ccb::sim::random::range( world,  1,
                                            2 ) / std::pow( ( P + W ) / 1014.78, ccb::sim::random::range( world,  9,
                                                    base_wind_distrib_peaks ) ) + variation ) );
-        if( current_winddir == 1000 || ccb::sim::random::chance( world,  W * 2160 ) ) {
-            current_winddir = convert_winddir( get_wind_direction( season, world ) );
+        if( winddir == 1000 || ccb::sim::random::chance( world,  W * 2160 ) ) {
+            winddir = convert_winddir( get_wind_direction( season, world ) );
+            if( world != nullptr ) {
+                world->transient_state().current_winddir = winddir;
+            }
         }
     } else {
         // Background queries must not consume the gameplay RNG or steer the wind.
@@ -340,7 +343,7 @@ w_point weather_generator::sample_weather( const tripoint_abs_ms &location,
         }
     }
     std::string wind_desc = get_wind_desc( W );
-    return w_point{ T, H, P, W, wind_desc, randomize_wind ? current_winddir : 0, t, location,
+    return w_point{ T, H, P, W, wind_desc, randomize_wind ? winddir : 0, t, location,
                     precipitation };
 }
 
@@ -453,7 +456,8 @@ int weather_generator::convert_winddir( const int inputdir ) const
     return static_cast<int>( finputdir );
 }
 
-units::temperature weather_generator::get_water_temperature( const time_point &now ) const
+units::temperature weather_generator::get_water_temperature( const ccb::sim::WorldRuntime *const world,
+        const time_point &now ) const
 {
     /**
     WATER TEMPERATURE
@@ -461,9 +465,9 @@ units::temperature weather_generator::get_water_temperature( const time_point &n
     source : http://www.grandriver.ca/index/document.cfm?Sec=2&Sub1=7&sub2=1
     **/
 
-    season_effective_time t( now );
-    int season_length = to_days<int>( calendar::season_length() );
-    int day = to_days<int>( time_past_new_year( t.t ) );
+    season_effective_time t( world, now );
+    int season_length = to_days<int>( calendar::season_length( world ) );
+    int day = to_days<int>( time_past_new_year( world, t.t ) );
     int hour = hour_of_day<int>( t.t );
 
     float water_temperature = 0;
@@ -496,22 +500,23 @@ void weather_generator::test_weather( unsigned seed, const time_point &now,
                  << std::endl;
 
         const time_point begin = now;
-        const time_point end = begin + 2 * calendar::year_length();
+        const time_point end = begin + 2 * calendar::year_length( world );
         for( time_point i = begin; i < end; i += 20_minutes ) {
             w_point w = sample_weather( tripoint_abs_ms::zero, i, seed, true, nullptr, world );
             weather_type_id conditions = get_weather_conditions( world, w );
 
             int year = to_turns<int>( i - calendar::turn_zero ) / to_turns<int>
-                       ( calendar::year_length() ) + 1;
+                       ( calendar::year_length( world ) ) + 1;
             const int hour = hour_of_day<int>( i );
             const int minute = minute_of_hour<int>( i );
             int day;
-            if( calendar::eternal_season() ) {
-                day = to_days<int>( time_past_new_year( i ) );
+            if( calendar::eternal_season( world ) ) {
+                day = to_days<int>( time_past_new_year( world, i ) );
             } else {
-                day = day_of_season<int>( i );
+                day = day_of_season<int>( world, i );
             }
-            testfile << "|;" << year << ";" << season_of_year( i ) << ";" << day << ";" << hour << ";" << minute
+            testfile << "|;" << year << ";" << season_of_year( world, i ) << ";" << day << ";" << hour << ";" <<
+                     minute
                      << ";" << units::to_fahrenheit( w.temperature ) << ";" << w.humidity << ";" << w.pressure << ";" <<
                      conditions->name << ";"
                      <<

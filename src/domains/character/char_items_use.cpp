@@ -1,5 +1,5 @@
 #include <activity_tracker.h>
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include <body_part_set.h>
 #include <bodypart.h>
 #include <character_id.h>
@@ -633,8 +633,9 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
     const bool is_u = world() != nullptr && world()->primary_character() == this;
     if( is_u && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !ccb::domains::items::has_relic_activation( used ) ) {
-        uistate.reopen_gunmod_loc = loc;
-        uistate.reopen_gunmod_wait = false;
+        auto &ui = ccb::domains::character::world_ui_session( *world() );
+        ui.reopen_gunmod_loc = loc;
+        ui.reopen_gunmod_wait = false;
         set_moves( pre_obtain_moves );
         return;
     }

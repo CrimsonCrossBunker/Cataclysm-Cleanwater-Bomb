@@ -346,7 +346,8 @@ std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const
             }
             if( wr != nullptr && wr->weather() != nullptr ) {
                 const weather_type_id wtype = current_weather( *wr->weather(), veh_self.pos_abs() );
-                if( incident_sun_irradiance( wtype, calendar::now( veh_self.world() ) ) <= irradiance::high ) {
+                if( incident_sun_irradiance( wr, wtype,
+                                             calendar::now( veh_self.world() ) ) <= irradiance::high ) {
                     continue;
                 }
             }
@@ -412,7 +413,8 @@ void vehicle::place_spawn_items( map &here )
                     }
                 }
                 for( const item_group_id &e : spawn.item_groups ) {
-                    item_group::ItemList group_items = item_group::items_from( e, calendar::start_of_cataclysm,
+                    item_group::ItemList group_items = item_group::items_from( e,
+                                                       calendar::start_of_cataclysm_for( here.world() ),
                                                        spawn_flags::use_spawn_rate, here.world() );
                     created.insert( created.end(), group_items.begin(), group_items.end() );
                 }
@@ -508,9 +510,10 @@ std::list < item > vehicle::use_charges( map &here, const vpart_position &vp, co
     // A reserved part is skipped rather than ending the search, so a colocated
     // unreserved one still supplies the tool.
     std::optional < vpart_reference > tool_vp;
+    const craft_reservation_index *const idx = try_get_craft_reservations( here.world() );
     for( const vpart_tool_source &src_tool : vp.get_tools_with_sources( here ) ) {
         if( src_tool.tool.typeId() == veh_tool_type &&
-            !get_craft_reservations().vehicle_part_reserved( src_tool.part_base_uid ) ) {
+            ( idx == nullptr || !idx->vehicle_part_reserved( src_tool.part_base_uid ) ) ) {
             tool_vp.emplace( vp.vehicle(), src_tool.part_index );
             break;
         }

@@ -343,7 +343,7 @@ void ccb::domains::vehicles::interaction::display_effects( vehicle &veh_self )
     for( auto &elem : veh_self.effects ) {
         if( elem.first->is_show_in_info() ) {
             effect_message += elem.second.disp_name() + ": " +
-                              elem.second.disp_desc( false, calendar::now( veh_self.world() ) );
+                              elem.second.disp_desc( false, calendar::now( veh_self.world() ), veh_self.world() );
             effect_message += '\n';
         }
     }
@@ -1714,7 +1714,7 @@ void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
         for( item &it : vp_cargo->items() ) {
             // crafting query walks the whole tree under each entry, so a container
             // holding a reserved provider is hidden with it
-            if( craft_reservation::contains_reserved( it ) ) {
+            if( craft_reservation::contains_reserved( here.world(), it ) ) {
                 continue;
             }
             if( ccb::domains::items::empty_container( it ) && ccb::domains::items::is_watertight_container( it ) ) {
@@ -1742,8 +1742,9 @@ void vpart_position::form_inventory( map &here, temp_crafting_inventory &inv,
         }
     }
 
+    const craft_reservation_index *const idx = try_get_craft_reservations( here.world() );
     for( const vpart_tool_source &src_tool : get_tools_with_sources( here ) ) {
-        if( get_craft_reservations().vehicle_part_reserved( src_tool.part_base_uid ) ) {
+        if( idx != nullptr && idx->vehicle_part_reserved( src_tool.part_base_uid ) ) {
             continue;
         }
         inv.add_pseudo_item( src_tool.tool );
@@ -2213,7 +2214,8 @@ void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu
             ///\EFFECT_MECHANICS speeds up vehicle hotwiring
             const float skill = std::max( 1.0f, player_character.get_skill_level( skill_mechanics ) );
             const time_duration required_time = 6000_seconds / skill;
-            const std::string time_string = colorize( to_string( required_time, true ), c_light_gray );
+            const std::string time_string = colorize( to_string( player_character.world(), required_time, true ),
+                                            c_light_gray );
             std::string description = _( "Attempt to hotwire the car using a screwdriver." );
             description += "\n";
             description += _( "Time to complete: " );

@@ -336,11 +336,12 @@ void write_placement_computer( native_flex_writer &json, const sol::table &optio
         if( handler->empty() || handler->find( '\0' ) != std::string::npos ) {
             throw std::invalid_argument( "mapgen computer access_handler requires a registered handler name" );
         }
-        if( active_ordered_mod_id().empty() ) {
+        const std::string active_mod_id = active_ordered_mod_id();
+        if( active_mod_id.empty() ) {
             throw std::runtime_error( "mapgen computer access_handler requires an active ordered mod context" );
         }
         json.member( "//ccb_lua_computer_access_handler", *handler );
-        json.member( "//ccb_lua_computer_mod", active_ordered_mod_id() );
+        json.member( "//ccb_lua_computer_mod", active_mod_id );
     }
     write_mapgen_string_array( json, options, "chat_topics", "chat_topics" );
     if( const auto menu = options.get<sol::optional<sol::table>>( "menu" ) ) {

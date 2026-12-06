@@ -41,7 +41,7 @@
 #include "translations.h"
 #include "type_id.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "units.h"
 #include "units_utility.h"

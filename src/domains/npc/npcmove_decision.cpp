@@ -146,7 +146,7 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
         const use_function *use = medicine.is_null() ? nullptr : medicine.get_use( "heal" );
         const iuse_actor *healing = use ? use->get_actor_ptr() : nullptr;
         if( healing && healing->is_healing_actor() && !medicine.is_filthy() &&
-            craft_reservation::usable_by_automation( medicine ) &&
+            craft_reservation::usable_by_automation( who.world(), medicine ) &&
             ccb::domains::items::ammo_sufficient( medicine,  &who ) &&
             ( !urgent.bleed || healing->healing_stopbleed_level( who ) > 0 ) &&
             has_combat_action_window( who, cache, target, healing->healing_action_cost( who ) ) ) {
@@ -164,7 +164,8 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
     if( !weapon || !weapon->is_gun() || weapon->ammo_remaining() != 0 ||
         ccb::domains::items::ammo_sufficient( *(weapon),  &who ) ||
         ( who.rules.has_flag( ally_rule::use_silent ) && !ccb::domains::items::is_silent( *(weapon) ) ) ||
-        !craft_reservation::usable_by_automation( *weapon ) || !ccb::domains::character::can_reload( who,  *weapon ) ) {
+        !craft_reservation::usable_by_automation( who.world(), *weapon ) ||
+        !ccb::domains::character::can_reload( who,  *weapon ) ) {
         return npc_undecided;
     }
 
@@ -207,7 +208,7 @@ static npc_action choose_separated_follower_needs_action(
         const item &medical = who.get_healing_item( treatment );
         if( !medical.is_null() && !medical.is_filthy() &&
             medical.is_owned_by( who, true ) &&
-            craft_reservation::usable_by_automation( medical ) &&
+            craft_reservation::usable_by_automation( who.world(), medical ) &&
             ccb::domains::items::ammo_sufficient( medical, &who ) ) {
             choices.emplace_back( who.autonomous_care_priority( who ) / 1000.0f, "heal" );
         }
@@ -384,7 +385,8 @@ npc_action npc::autonomous_combat_action()
     const auto treatment_window = [this]( int approach_moves, int approach_tiles = 0 ) {
         item &medical = get_healing_item( ai_cache.can_heal );
         if( medical.is_null() || medical.is_filthy() ||
-            !craft_reservation::usable_by_automation( medical ) || !ccb::domains::items::ammo_sufficient( medical,  this ) ) {
+            !craft_reservation::usable_by_automation( world(), medical ) ||
+            !ccb::domains::items::ammo_sufficient( medical,  this ) ) {
             return false;
         }
         const use_function *use = medical.get_use( "heal" );
@@ -513,7 +515,7 @@ void npc::evaluate_best_attack( const Creature *target )
     // identical items rate the same, so only the first of each is scored
     std::unordered_map<itype_id, std::vector<const item *>> scored;
     visit_items( [&compare, this, best_weapon, own_speed_rating, &scored]( item * it, item * ) {
-        if( craft_reservation::contains_reserved( *it ) ) {
+        if( craft_reservation::contains_reserved( world(), *it ) ) {
             return VisitResponse::SKIP;
         }
         // wielding changes the ratings, and best weapon mustn't be swapped for a copy

@@ -162,9 +162,11 @@ static bool construction_activity( Character &you, const map &construction_map,
     }
     const construction &built_chosen = act_info.con_idx->obj();
     const tripoint_abs_ms site = construction_map.get_abs( src_loc );
-    if( get_craft_reservations().craft_site_reserved( site ) ||
-        get_craft_reservations().provider_tile_reserved( site ) ) {
-        return false;
+    if( const craft_reservation_index *const idx = try_get_craft_reservations(
+                construction_map.world() != nullptr ? construction_map.world() : you.world() ) ) {
+        if( idx->craft_site_reserved( site ) || idx->provider_tile_reserved( site ) ) {
+            return false;
+        }
     }
     if( you.world() != nullptr && &you == you.world()->primary_character() &&
         you.world()->mp_hooks() != nullptr &&
@@ -217,7 +219,8 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
     item_location tool( you, &best );
     map &here = you.world()->current_map();
     for( item &value : here.i_at( src_loc ) ) {
-        if( value.typeId() != itype_log || !craft_reservation::usable_by_automation( value ) ) {
+        if( value.typeId() != itype_log ||
+            !craft_reservation::usable_by_automation( you.world(), value ) ) {
             continue;
         }
         const lumber_selection selected{ capture_item_source( you,
@@ -244,7 +247,7 @@ static bool mine_activity( Character &you, const tripoint_bub_ms &src_loc )
     // If we don't then our iteration will preferentially select the (powered) jackhammer and always fail in subsequent calls to dig_tool(). Very troublesome!
     const bool is_wall_mining = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, src_loc );
     std::vector<item *> mining_inv = you.items_with( [&you, is_wall_mining]( const item & itm ) {
-        return craft_reservation::usable_by_automation( itm ) &&
+        return craft_reservation::usable_by_automation( you.world(), itm ) &&
                ( ( itm.has_flag( flag_DIG_TOOL ) && !itm.type->can_use( "JACKHAMMER" ) ) ||
                  ( itm.type->can_use( "JACKHAMMER" ) && ccb::domains::items::ammo_sufficient( itm,  &you ) &&
                    ( !is_wall_mining || itm.has_flag( flag_MULTI_DRILL ) ) ) );
@@ -363,8 +366,8 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
             std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", itype_id( seed ), {},
                 &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
-            []( const item_location & loc ) {
-                return !loc || !craft_reservation::usable_by_automation( *loc );
+            [&you]( const item_location & loc ) {
+                return !loc || !craft_reservation::usable_by_automation( you.world(), *loc );
             } ), seed_inv.end() );
             if( seed_inv.empty() ) {
                 // we don't have the required seed, even though we should at this point.

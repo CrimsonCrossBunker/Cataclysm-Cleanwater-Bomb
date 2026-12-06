@@ -179,17 +179,15 @@ bool read_only_visitable::has_quality( const quality_id &qual, int level, int qt
     return has_quality_internal( *this, qual, level, qty ) == qty;
 }
 
-thread_local scoped_provider_quality_cache *scoped_provider_quality_cache::active = nullptr;
-
 scoped_provider_quality_cache::scoped_provider_quality_cache( const read_only_visitable &source )
-    : source( source ), previous( active )
+    : source( source ), previous( source.active_quality_cache_ )
 {
-    active = this;
+    source.active_quality_cache_ = this;
 }
 
 scoped_provider_quality_cache::~scoped_provider_quality_cache()
 {
-    active = previous;
+    source.active_quality_cache_ = previous;
 }
 
 bool read_only_visitable::has_provider_quality( const quality_id &qual, int level, int qty,
@@ -204,17 +202,14 @@ bool read_only_visitable::has_provider_quality( const quality_id &qual, int leve
         };
         return has_quality_internal( *this, qual, level, qty, measure, tally ) == qty;
     };
-    for( auto *scope = scoped_provider_quality_cache::active; scope != nullptr;
-         scope = scope->previous ) {
-        if( &scope->source == this ) {
-            auto &results = scope->results[who];
-            const auto key = std::make_tuple( qual, level, qty, mode );
-            const auto found = results.find( key );
-            if( found != results.end() ) {
-                return found->second;
-            }
-            return results.emplace( key, check() ).first->second;
+    if( scoped_provider_quality_cache *const scope = active_quality_cache_ ) {
+        auto &results = scope->results[who];
+        const auto key = std::make_tuple( qual, level, qty, mode );
+        const auto found = results.find( key );
+        if( found != results.end() ) {
+            return found->second;
         }
+        return results.emplace( key, check() ).first->second;
     }
     return check();
 }
@@ -336,7 +331,7 @@ bool ccb::domains::character::has_unreserved_quality( const Character &char_self
     // Nonrecursive, so a container is not credited for a tool inside it that the
     // selector would then decline to return.
     const auto measure = [&qual, &char_self]( const item & it ) {
-        return craft_reservation::usable_by_automation( it )
+        return craft_reservation::usable_by_automation( char_self.world(), it )
                ? provider_quality_level( it, qual, (&char_self), false )
                : INT_MIN;
     };

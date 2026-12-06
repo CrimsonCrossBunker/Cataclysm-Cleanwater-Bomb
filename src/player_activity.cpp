@@ -48,7 +48,6 @@
 #include "talker.h"
 #include "translation.h"
 #include "translations.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "weather.h"
@@ -719,21 +718,22 @@ std::map<distraction_type, std::string> player_activity::get_distractions(
         return res;
     }
     ccb::sim::WorldRuntime *const wr = who.world();
-    if( wr != nullptr && uistate.distraction_hostile_close &&
+    if( wr != nullptr && wr->distractions().distraction_hostile_close &&
         !is_distraction_ignored( distraction_type::hostile_spotted_near ) ) {
         if( Creature *hostile_critter = ccb::domains::game::is_hostile_very_close( *wr, true ) ) {
             res.emplace( distraction_type::hostile_spotted_near,
                          string_format( _( "The %s is dangerously close!" ), hostile_critter->get_name() ) );
         }
     }
-    if( wr != nullptr && uistate.distraction_dangerous_field &&
+    if( wr != nullptr && wr->distractions().distraction_dangerous_field &&
         !is_distraction_ignored( distraction_type::dangerous_field ) ) {
         if( field_entry *field = ccb::domains::game::is_in_dangerous_field( *wr ) ) {
             res.emplace( distraction_type::dangerous_field,
                          string_format( _( "You stand in %s!" ), field->name() ) );
         }
     }
-    if( uistate.distraction_hunger && !is_distraction_ignored( distraction_type::hunger ) ) {
+    if( ( wr == nullptr || wr->distractions().distraction_hunger ) &&
+        !is_distraction_ignored( distraction_type::hunger ) ) {
         // Starvation value of 5300 equates to about 5kCal.
         if( calendar::once_every( wr, 2_hours ) &&
             who.get_hunger() >= 300 &&
@@ -741,12 +741,14 @@ std::map<distraction_type, std::string> player_activity::get_distractions(
             res.emplace( distraction_type::hunger, _( "You are at risk of starving!" ) );
         }
     }
-    if( uistate.distraction_thirst && !is_distraction_ignored( distraction_type::thirst ) ) {
+    if( ( wr == nullptr || wr->distractions().distraction_thirst ) &&
+        !is_distraction_ignored( distraction_type::thirst ) ) {
         if( who.get_thirst() > 520 ) {
             res.emplace( distraction_type::thirst, _( "You are dangerously dehydrated!" ) );
         }
     }
-    if( uistate.distraction_temperature && !is_distraction_ignored( distraction_type::temperature ) ) {
+    if( ( wr == nullptr || wr->distractions().distraction_temperature ) &&
+        !is_distraction_ignored( distraction_type::temperature ) ) {
         for( const bodypart_id &bp : who.get_all_body_parts() ) {
             const units::temperature bp_temp = who.get_part_temp_cur( bp );
             if( bp_temp > BODYTEMP_VERY_HOT ) {

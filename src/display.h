@@ -106,8 +106,14 @@ namespace display
 {
 // Functions returning plain strings
 // Current date, in terms of day within season, ex. "Summer, day 17"
+std::string date_string( const ccb::sim::WorldRuntime &world, const time_point &now );
+std::string date_string( const ccb::sim::WorldRuntime *world, const time_point &now );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string date_string( const time_point &now );
 // Approximate time of day on the given turn, ex. "Early morning", "Around dusk"
+std::string time_approx( const ccb::sim::WorldRuntime &world, const time_point &turn );
+std::string time_approx( const ccb::sim::WorldRuntime *world, const time_point &turn );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string time_approx( const time_point &turn );
 // Current approximate time of day, ex. "Early morning", "Around dusk"
 // Exact time if character has a watch, approx time if aboveground, "???" if unknown/underground

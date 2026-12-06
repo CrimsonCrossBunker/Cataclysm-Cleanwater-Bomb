@@ -100,7 +100,7 @@
 #include "sdlsound.h"
 #include "sling.h"
 #include "string_formatter.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "view_snapshot.h"
 #include "wcwidth.h"

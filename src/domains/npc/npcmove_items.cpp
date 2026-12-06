@@ -54,7 +54,7 @@ struct npc_find_item_scan {
 static bool consider_npc_pickup_item( npc_find_item_scan &scan, const item &it,
                                       const tripoint_bub_ms &p )
 {
-    if( craft_reservation::contains_reserved( it ) ||
+    if( craft_reservation::contains_reserved( scan.who.world(), it ) ||
         craft_reservation::contains_live_craft( it ) ) {
         scan.declined_dynamically = true;
         return false;
@@ -378,7 +378,7 @@ static std::list<item> npc_pickup_from_stack( npc &who, T &items )
             int quantity = who.has_item_whitelist() && who.item_whitelisted( it ) ?
                            ( it.count_by_charges() ? it.charges : 1 ) : who.autonomous_pickup_quantity( it );
             if( quantity <= 0 || ccb::domains::items::is_dangerous( it ) || who.autonomous_target_reserved( it ) ||
-                !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( it ) ||
+                !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( who.world(), it ) ||
                 craft_reservation::contains_live_craft( it ) ||
                 ( !it.made_of_from_type( phase_id::SOLID ) && !ccb::domains::items::is_frozen_liquid( it ) ) ) {
                 ++iter;
@@ -411,7 +411,7 @@ static std::list<item> npc_pickup_from_stack( npc &who, T &items )
         }
         // This erases all wanted items on the tile, otherwise one free item would
         // sweep up the reserved ones next to it
-        const bool off_limits = craft_reservation::contains_reserved( it ) ||
+        const bool off_limits = craft_reservation::contains_reserved( who.world(), it ) ||
                                 craft_reservation::contains_live_craft( it );
         if( !off_limits && who.can_take_that( it ) && who.wants_take_that( it ) ) {
             picked_up.push_back( it );

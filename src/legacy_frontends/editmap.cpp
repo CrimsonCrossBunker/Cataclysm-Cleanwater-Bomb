@@ -63,7 +63,7 @@
 #include "trap.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "vpart_position.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"

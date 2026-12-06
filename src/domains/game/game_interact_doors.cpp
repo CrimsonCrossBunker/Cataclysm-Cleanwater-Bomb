@@ -447,16 +447,16 @@ std::string get_fire_fuel_string( const ccb::sim::WorldRuntime &wr,
                     return ss;
                 } else {
                     fire_age = 30_minutes - fire_age;
-                    if( to_string_approx( fire_age - fire_age * mod / 5 ) == to_string_approx(
-                            fire_age + fire_age * mod / 5 ) ) {
+                    if( to_string_approx( wr, fire_age - fire_age * mod / 5 ) == to_string_approx(
+                            wr, fire_age + fire_age * mod / 5 ) ) {
                         ss += string_format(
                                   _( "Without extra fuel it might burn yet for maybe %s, but might also go out sooner." ),
-                                  to_string_approx( fire_age - fire_age * mod / 5 ) );
+                                  to_string_approx( wr, fire_age - fire_age * mod / 5 ) );
                     } else {
                         ss += string_format(
                                   _( "Without extra fuel it might burn yet for between %s to %s, but might also go out sooner." ),
-                                  to_string_approx( fire_age - fire_age * mod / 5 ),
-                                  to_string_approx( fire_age + fire_age * mod / 5 ) );
+                                  to_string_approx( wr, fire_age - fire_age * mod / 5 ),
+                                  to_string_approx( wr, fire_age + fire_age * mod / 5 ) );
                     }
                     return ss;
                 }
@@ -474,14 +474,14 @@ std::string get_fire_fuel_string( const ccb::sim::WorldRuntime &wr,
                         return ss;
                     }
                 } else {
-                    if( to_string_approx( fire_age - fire_age * mod / 5 ) == to_string_approx(
-                            fire_age + fire_age * mod / 5 ) ) {
+                    if( to_string_approx( wr, fire_age - fire_age * mod / 5 ) == to_string_approx(
+                            wr, fire_age + fire_age * mod / 5 ) ) {
                         ss += string_format( _( "Without extra fuel it will burn for %s." ),
-                                             to_string_approx( fire_age - fire_age * mod / 5 ) );
+                                             to_string_approx( wr, fire_age - fire_age * mod / 5 ) );
                     } else {
                         ss += string_format( _( "Without extra fuel it will burn for between %s to %s." ),
-                                             to_string_approx( fire_age - fire_age * mod / 5 ),
-                                             to_string_approx( fire_age + fire_age * mod / 5 ) );
+                                             to_string_approx( wr, fire_age - fire_age * mod / 5 ),
+                                             to_string_approx( wr, fire_age + fire_age * mod / 5 ) );
                     }
                     return ss;
                 }

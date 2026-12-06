@@ -75,11 +75,11 @@ using detail::callback_scope;
 using detail::report_callback_error;
 using detail::require_live_runtime;
 using detail::runtime_callback_is_active;
+using rt_services_detail::current_platform_mapgen_callback_write_depth;
 using rt_services_detail::expand_use_context_text;
 using rt_services_detail::get_computer_value;
 using rt_services_detail::make_use_context_item_handle;
 using rt_services_detail::parse_platform_message_type;
-using rt_services_detail::platform_mapgen_callback_write_depth;
 using rt_services_detail::remove_computer_value;
 using rt_services_detail::set_computer_value;
 
@@ -453,7 +453,7 @@ rt_services_detail::service_install_context make_service_install_context(
             throw std::runtime_error(
                 "Platform domain mutations are only available inside a runtime callback" );
         }
-        if( platform_mapgen_callback_write_depth > 0 ) {
+        if( current_platform_mapgen_callback_write_depth() > 0 ) {
             throw std::runtime_error(
                 "Mapgen callbacks may mutate only through ScriptMapgenContext" );
         }

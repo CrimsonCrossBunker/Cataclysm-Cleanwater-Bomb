@@ -38,6 +38,10 @@ namespace cata::lua_platform
 class content_transaction;
 class items_content_transaction;
 } // namespace cata::lua_platform
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 enum scaling_stat : int;
 
 enum class recipe_filter_flags : int {
@@ -320,7 +324,8 @@ class recipe
 
         /// @returns The name (@ref item::nname) of the resulting item (@ref result).
         /// @param decorated whether the result includes decoration (favorite mark, etc).
-        std::string result_name( bool decorated = false ) const;
+        std::string result_name( bool decorated = false,
+                                 const ccb::sim::WorldRuntime *wr = nullptr ) const;
         std::vector<effect_on_condition_id> result_eocs;
         std::string lua_platform_mod;
         std::string lua_platform_result_handler;

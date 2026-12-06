@@ -131,7 +131,7 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
             std::to_string( index ),
             string_format( _( "%1$s: %2$s — %3$s; %4$s" ), source,
                            candidate.location->tname(), price,
-                           to_string_approx( install_time ) ),
+                           to_string_approx( world, install_time ) ),
             true
         } );
     }
@@ -440,7 +440,7 @@ void talk_function::goto_location( npc &p )
                 "npctalk_funcs::goto_location_confirm",
                 string_format(
                     _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
-                    to_string_approx( ETA ), tiles_to_travel ) ) );
+                    to_string_approx( wr, ETA ), tiles_to_travel ) ) );
     if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();

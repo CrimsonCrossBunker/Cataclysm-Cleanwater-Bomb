@@ -93,7 +93,8 @@ bool accessible_source( npc &who, item_location loc )
 {
     if( !loc || !loc.held_by( who ) || loc->is_favorite || ccb::domains::items::is_dangerous( *(loc) ) || loc->active ||
         ccb::domains::items::has_link_data( *(loc) ) || !loc->is_owned_by( who, true ) ||
-        craft_reservation::contains_reserved( *loc ) || craft_reservation::contains_live_craft( *loc ) ) {
+        craft_reservation::contains_reserved( who.world(), *loc ) ||
+        craft_reservation::contains_live_craft( *loc ) ) {
         return false;
     }
     for( int depth = 0; loc.has_parent(); ++depth ) {
@@ -104,7 +105,8 @@ bool accessible_source( npc &who, item_location loc )
         }
         loc = loc.parent_item();
         if( !loc || !loc->is_owned_by( who, true ) || ccb::domains::items::has_link_data( *(loc) ) ||
-            craft_reservation::contains_reserved( *loc ) || craft_reservation::contains_live_craft( *loc ) ) {
+            craft_reservation::contains_reserved( who.world(), *loc ) ||
+            craft_reservation::contains_live_craft( *loc ) ) {
             return false;
         }
     }
@@ -158,7 +160,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
     if( !accessible_source( who, candidate ) || who.is_worn( *candidate ) ||
         !candidate->is_owned_by( who, true ) || candidate->is_filthy() || ccb::domains::items::is_dangerous( *(candidate) ) ||
         ( candidate->count_by_charges() && candidate->charges != 1 ) ||
-        craft_reservation::contains_reserved( *candidate ) ||
+        craft_reservation::contains_reserved( who.world(), *candidate ) ||
         craft_reservation::contains_live_craft( *candidate ) ||
         !who.can_wear( *candidate, true ).success() ) {
         return false;
@@ -176,7 +178,7 @@ bool prepare_outfit( npc &who, const item_location &candidate, const item_locati
         !who.is_worn( *previous ) || previous->is_favorite ||
         ccb::domains::items::any_pockets_sealed( *(previous) ) || ccb::domains::items::has_link_data( *(previous) ) || previous->active ||
         previous->has_flag( flag_id( "SPLINT" ) ) || !who.can_takeoff( *previous ).success() ||
-        craft_reservation::contains_reserved( *previous ) ||
+        craft_reservation::contains_reserved( who.world(), *previous ) ||
         craft_reservation::contains_live_craft( *previous ) ) {
         return false;
     }
@@ -198,7 +200,7 @@ int spare_quantity( npc &who, const item &it, bool sharing = false )
 {
     who.refresh_autonomous_inventory();
     if( it.is_favorite || ccb::domains::items::is_dangerous( it ) || it.is_filthy() || it.active ||
-        !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( it ) ||
+        !it.is_owned_by( who, true ) || craft_reservation::contains_reserved( who.world(), it ) ||
         craft_reservation::contains_live_craft( it ) ) {
         return 0;
     }
@@ -537,7 +539,7 @@ bool npc::autonomous_continue_plan()
             plan.source != plan.target &&
             plan.source.has_parent() && !plan.source.parent_pocket()->settings.was_edited() &&
             !plan.source.eventually_contains( plan.target ) &&
-            !craft_reservation::contains_reserved( *plan.source ) &&
+            !craft_reservation::contains_reserved( world(), *plan.source ) &&
             !craft_reservation::contains_live_craft( *plan.source ) ) {
             item_location target = plan.target;
             auto pocket = ccb::domains::items::best_pocket( *target, *plan.source, target, &*plan.source,
@@ -637,7 +639,7 @@ bool npc::autonomous_carried_weapon_step()
     }
     const item_location held = get_wielded_item();
     if( held && ( held->is_favorite || !can_unwield( *held ).success() ||
-                  craft_reservation::contains_reserved( *held ) ||
+                  craft_reservation::contains_reserved( world(), *held ) ||
                   craft_reservation::contains_live_craft( *held ) ) ) {
         return false;
     }
@@ -810,7 +812,8 @@ bool npc::autonomous_organize_step()
             return VisitResponse::ABORT;
         }
         if( ( !node->is_ammo() && !node->get_use( "heal" ) ) || node->is_favorite || node->active ||
-            ccb::domains::items::is_dangerous( *(node) ) || craft_reservation::contains_reserved( *node ) ||
+            ccb::domains::items::is_dangerous( *(node) ) ||
+            craft_reservation::contains_reserved( world(), *node ) ||
             craft_reservation::contains_live_craft( *node ) || !node->is_owned_by( *this, true ) ) {
             return VisitResponse::NEXT;
         }

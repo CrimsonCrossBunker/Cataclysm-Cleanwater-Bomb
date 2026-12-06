@@ -12,21 +12,47 @@
 namespace cata::lua_platform::detail
 {
 
-static int platform_event_dispatch_depth = 0;
-
-int current_platform_event_dispatch_depth() noexcept
+int current_platform_event_dispatch_depth( const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    return platform_event_dispatch_depth;
+    if( world != nullptr ) {
+        return world->transient_state().platform_event_dispatch_depth;
+    }
+    int max_depth = 0;
+    for( const std::shared_ptr<runtime> &owner : active_runtime_values() ) {
+        if( owner ) {
+            max_depth = std::max( max_depth, owner->mapgen_dispatch_depth );
+        }
+    }
+    return max_depth;
 }
 
-platform_event_dispatch_scope::platform_event_dispatch_scope()
+platform_event_dispatch_scope::platform_event_dispatch_scope(
+    ccb::sim::WorldRuntime *const world ) noexcept
+    : world_( world )
 {
-    ++platform_event_dispatch_depth;
+    if( world_ != nullptr ) {
+        ++world_->transient_state().platform_event_dispatch_depth;
+    } else {
+        tracked_runtimes_ = true;
+        for( const std::shared_ptr<runtime> &owner : active_runtime_values() ) {
+            if( owner ) {
+                ++owner->mapgen_dispatch_depth;
+            }
+        }
+    }
 }
 
 platform_event_dispatch_scope::~platform_event_dispatch_scope()
 {
-    --platform_event_dispatch_depth;
+    if( world_ != nullptr ) {
+        --world_->transient_state().platform_event_dispatch_depth;
+    } else if( tracked_runtimes_ ) {
+        for( const std::shared_ptr<runtime> &owner : active_runtime_values() ) {
+            if( owner && owner->mapgen_dispatch_depth > 0 ) {
+                --owner->mapgen_dispatch_depth;
+            }
+        }
+    }
 }
 
 void require_live_runtime( const std::weak_ptr<runtime> &weak,

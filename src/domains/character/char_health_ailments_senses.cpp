@@ -75,7 +75,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "viewer.h"
@@ -164,7 +163,8 @@ void ccb::domains::character::get_sick( Character &char_self,  bool is_flu )
     if( ccb::sim::random::chance( char_self.world(),  disease_rarity ) ) {
         // Normal people get sick about 2-4 times/year. If they are disease resistant, it's 1 time per year.
         const int base_diseases_per_year = char_self.has_trait( trait_DISRESISTANT ) ? 1 : 3;
-        const time_duration immunity_duration = calendar::season_length() * 4 / base_diseases_per_year;
+        const time_duration immunity_duration =
+            calendar::season_length( char_self.world() ) * 4 / base_diseases_per_year;
 
         bool already_has_flu = char_self.has_effect( effect_flu ) ||
                                ccb::domains::character::count_queued_effects( char_self, "pre_flu" ) ||

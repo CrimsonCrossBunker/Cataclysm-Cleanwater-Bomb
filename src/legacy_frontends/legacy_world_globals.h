@@ -114,6 +114,7 @@ bool once_every( const time_duration &event_frequency );
 } // namespace calendar
 
 void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept;
+void bind_legacy_world_calendar( ccb::sim::WorldRuntime &rt ) noexcept;
 
 // Legacy free-function message log facades retained strictly for legacy_frontends,
 // main.cpp, and legacy Catch2 tests.

@@ -75,42 +75,6 @@ static const item_category_id item_category_drugs( "drugs" );
 static const item_category_id item_category_food( "food" );
 static const item_category_id item_category_veh_parts( "veh_parts" );
 
-namespace item_internal
-{
-static bool goes_bad_temp_cache = false;
-static const item *goes_bad_temp_cache_for = nullptr;
-static bool goes_bad_cache_fetch()
-{
-    return goes_bad_temp_cache;
-}
-static void goes_bad_cache_set( const item *i )
-{
-    goes_bad_temp_cache = ccb::domains::items::goes_bad( *(i) );
-    goes_bad_temp_cache_for = i;
-}
-static void goes_bad_cache_unset()
-{
-    goes_bad_temp_cache = false;
-    goes_bad_temp_cache_for = nullptr;
-}
-static bool goes_bad_cache_is_for( const item *i )
-{
-    return goes_bad_temp_cache_for == i;
-}
-
-namespace
-{
-struct scoped_goes_bad_cache {
-    explicit scoped_goes_bad_cache( item *i ) {
-        goes_bad_cache_set( i );
-    }
-    ~scoped_goes_bad_cache() {
-        goes_bad_cache_unset();
-    }
-};
-} // namespace
-} // namespace item_internal
-
 static const item *get_most_rotten_component( const item &craft )
 {
     const item *most_rotten = nullptr;
@@ -607,9 +571,6 @@ void ccb::domains::items::remove_single_fault_of_type( item &item_self,  const s
 
 bool ccb::domains::items::goes_bad( const item &item_self )
 {
-    if( item_internal::goes_bad_cache_is_for( (&item_self) ) ) {
-        return item_internal::goes_bad_cache_fetch();
-    }
     if( item_self.has_flag( flag_PROCESSING ) ) {
         return false;
     }
@@ -666,7 +627,7 @@ void ccb::domains::items::randomize_rot( item &item_self, const time_point &now,
         const ccb::sim::WorldRuntime *world )
 {
     if( item_self.is_comestible() && item_self.get_comestible()->spoils > 0_turns ) {
-        const time_duration age_from_zero = now - calendar::start_of_cataclysm;
+        const time_duration age_from_zero = now - calendar::start_of_cataclysm_for( world );
         const time_duration cap = ccb::domains::items::get_shelf_life( item_self ) * 2;
         time_duration base_rot = std::min( age_from_zero, cap );
         const double x_input = rng_float( world,  0.0, 1.0 );
@@ -1581,7 +1542,6 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     }
 
     time_point time = item_self.runtime_state().last_temp_check;
-    item_internal::scoped_goes_bad_cache _cache( (&item_self) );
     const bool process_rot = ccb::domains::items::goes_bad( item_self ) && spoil_modifier != 0;
     const bool decays_in_air = !watertight_container && item_self.has_flag( flag_DECAYS_IN_AIR ) &&
                                item_self.type->transform_into;

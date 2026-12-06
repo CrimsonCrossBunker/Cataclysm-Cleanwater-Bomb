@@ -103,8 +103,8 @@ bool npc::consume_food( consume_filter filter )
     std::vector<item_location> inv_food = ccb::domains::character::cache_get_items_with( *this,  "is_food", &item::is_food );
     // Eating consumes the item it names, so per-item predicate is the right one
     inv_food.erase( std::remove_if( inv_food.begin(), inv_food.end(),
-    []( const item_location & loc ) {
-        return !loc || !craft_reservation::usable_by_automation( *loc );
+    [this]( const item_location & loc ) {
+        return !loc || !craft_reservation::usable_by_automation( world(), *loc );
     } ), inv_food.end() );
 
     if( inv_food.empty() ) {

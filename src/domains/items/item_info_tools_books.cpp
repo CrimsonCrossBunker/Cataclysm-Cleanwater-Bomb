@@ -38,9 +38,9 @@ void append_book_included_recipes_info( const islot_book &book, Character &playe
             // real name to avoid confusing the player.
             known_recipe_list.emplace_back( string_format( "<bold>%s</bold>", elem.recipe->result_name() ) );
         } else if( !can_learn ) {
-            unlearnable_recipe_list.emplace_back( string_format( "<color_brown>%s</color>", elem.name() ) );
+            unlearnable_recipe_list.emplace_back( string_format( "<color_brown>%s</color>", elem.name( player_character.world() ) ) );
         } else {
-            learnable_recipe_list.emplace_back( string_format( "<dark>%s</dark>", elem.name() ) );
+            learnable_recipe_list.emplace_back( string_format( "<dark>%s</dark>", elem.name( player_character.world() ) ) );
         }
     }
 
@@ -262,7 +262,7 @@ void append_tool_ebook_recipes_info( const item &item_self, Character &player_ch
 
             // In case the recipe is known, but has a different name in the book, use the
             // real name to avoid confusing the player.
-            const std::string name = elem.recipe->result_name( /*decorated=*/true );
+            const std::string name = elem.recipe->result_name( /*decorated=*/true, player_character.world() );
 
             if( knows_it ) {
                 std::string recipe_formated = "<bold>" + name + "</bold>";
@@ -271,16 +271,16 @@ void append_tool_ebook_recipes_info( const item &item_self, Character &player_ch
                     known_recipe_list.emplace_back( "<bold>" + name + "</bold>" );
                 }
             } else if( !can_learn ) {
-                std::string recipe_formated = "<color_brown>" + elem.name() + "</color>";
+                std::string recipe_formated = "<color_brown>" + elem.name( player_character.world() ) + "</color>";
                 if( unlearnable_recipe_list.end() == std::find( unlearnable_recipe_list.begin(),
                         unlearnable_recipe_list.end(), recipe_formated ) ) {
                     unlearnable_recipe_list.emplace_back( recipe_formated );
                 }
             } else {
-                std::string recipe_formated = "<dark>" + elem.name() + "</dark>";
+                std::string recipe_formated = "<dark>" + elem.name( player_character.world() ) + "</dark>";
                 if( learnable_recipe_list.end() == std::find( learnable_recipe_list.begin(),
                         learnable_recipe_list.end(), recipe_formated ) ) {
-                    learnable_recipe_list.emplace_back( "<dark>" + elem.name() + "</dark>" );
+                    learnable_recipe_list.emplace_back( "<dark>" + elem.name( player_character.world() ) + "</dark>" );
                 }
             }
         }

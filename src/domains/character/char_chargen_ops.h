@@ -56,7 +56,6 @@ bool character_creation_trait_limit_allows( int selected_points, int added_point
 
 namespace ccb::domains::character
 {
-bool &chargen_outfit_gender();
 bool chargen_cities_enabled( const ccb::sim::WorldRuntime *world );
 bool chargen_cities_enabled(); // STEP3-LEGACY-WRAPPER (LF-ONLY)
 } // namespace ccb::domains::character

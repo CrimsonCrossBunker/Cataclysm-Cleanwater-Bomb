@@ -9,6 +9,7 @@
 #include <memory>
 #include <mutex>
 #include <system_error>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 
@@ -87,10 +88,41 @@ struct static_fb_capture_scope::state {
     std::uint32_t record_count = 0;
 };
 
-static_fb_capture_scope::state *&static_fb_capture_scope::active_capture()
+namespace
 {
-    static thread_local state *current = nullptr;
-    return current;
+struct capture_scope_registry {
+    std::mutex mutex;
+    std::unordered_map<std::thread::id, static_fb_capture_scope::state *> by_thread;
+};
+
+capture_scope_registry &active_capture_registry()
+{
+    static capture_scope_registry registry;
+    return registry;
+}
+} // namespace
+
+static_fb_capture_scope::state *static_fb_capture_scope::active_capture()
+{
+    capture_scope_registry &registry = active_capture_registry();
+    std::lock_guard<std::mutex> lock( registry.mutex );
+    const auto it = registry.by_thread.find( std::this_thread::get_id() );
+    return it != registry.by_thread.end() ? it->second : nullptr;
+}
+
+static_fb_capture_scope::state *static_fb_capture_scope::swap_active_capture( state *next )
+{
+    capture_scope_registry &registry = active_capture_registry();
+    const std::thread::id tid = std::this_thread::get_id();
+    std::lock_guard<std::mutex> lock( registry.mutex );
+    const auto it = registry.by_thread.find( tid );
+    state *const prev = it != registry.by_thread.end() ? it->second : nullptr;
+    if( next != nullptr ) {
+        registry.by_thread[tid] = next;
+    } else if( it != registry.by_thread.end() ) {
+        registry.by_thread.erase( it );
+    }
+    return prev;
 }
 
 static std::string make_static_fb_key( std::string_view source_id, std::string_view path_key )
@@ -105,14 +137,13 @@ static std::string make_static_fb_key( std::string_view source_id, std::string_v
 
 static_fb_capture_scope::static_fb_capture_scope() :
     state_( std::make_unique<state>() ),
-    previous_( active_capture() )
+    previous_( swap_active_capture( state_.get() ) )
 {
-    active_capture() = state_.get();
 }
 
 static_fb_capture_scope::~static_fb_capture_scope()
 {
-    active_capture() = previous_;
+    swap_active_capture( previous_ );
 }
 
 void static_fb_capture_scope::commit_if_cacheable(

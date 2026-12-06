@@ -34,7 +34,7 @@
 #include "pocket_type.h"
 #include "point.h"
 #include "translations.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "legacy_frontends/legacy_world_globals.h"
 

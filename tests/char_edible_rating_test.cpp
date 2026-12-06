@@ -13,8 +13,8 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -64,14 +64,16 @@ TEST_CASE( "toxic_food_warning_can_be_disabled", "[will_eat][edible_rating]" )
 {
     clear_avatar();
     avatar &you = get_avatar();
+    REQUIRE( you.world() != nullptr );
     item food{ itype_mutant_tallow };
-    const bool old_warning = uistate.distraction_toxin_food;
+    auto &distractions = you.world()->distractions();
+    const bool old_warning = distractions.distraction_toxin_food;
     on_out_of_scope restore( [&]() {
-        uistate.distraction_toxin_food = old_warning;
+        distractions.distraction_toxin_food = old_warning;
     } );
-    uistate.distraction_toxin_food = true;
+    distractions.distraction_toxin_food = true;
     CHECK_FALSE( ccb::domains::character::will_eat( you,  food, false ).success() );
-    uistate.distraction_toxin_food = false;
+    distractions.distraction_toxin_food = false;
     CHECK( ccb::domains::character::will_eat( you,  food, false ).success() );
 }
 

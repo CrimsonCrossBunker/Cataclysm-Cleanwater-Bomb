@@ -99,7 +99,7 @@ void io_item_vars_and_state_fields( item &it, Archive &archive, item_load_contex
     archive.io( "snip_id", it.snip_id, snippet_id::NULL_ID() );
     // NB! field is named `irridation` in legacy files
     archive.io( "irridation", it.irradiation, 0 );
-    archive.io( "bday", rt.bday, calendar::start_of_cataclysm );
+    archive.io( "bday", rt.bday, calendar::start_of_cataclysm_for( rt.world ) );
     archive.io( "mission_id", it.mission_id, -1 );
     archive.io( "player_id", it.player_id, -1 );
     archive.io( "item_vars", tags.item_vars, io::empty_default_tag() );
@@ -157,7 +157,7 @@ void io_item_vars_and_state_fields( item &it, Archive &archive, item_load_contex
         }
     }
     archive.io( "rot", rt.rot, 0_turns );
-    archive.io( "last_temp_check", rt.last_temp_check, calendar::start_of_cataclysm );
+    archive.io( "last_temp_check", rt.last_temp_check, calendar::start_of_cataclysm_for( rt.world ) );
     archive.io( "current_phase", cur_phase, static_cast<int>( it.type->phase ) );
     archive.io( "techniques", tags.techniques, io::empty_default_tag() );
     archive.io( "faults", it.faults, io::empty_default_tag() );

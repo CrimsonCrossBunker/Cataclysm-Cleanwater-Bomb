@@ -64,7 +64,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "weather_gen.h"
@@ -148,13 +147,13 @@ static void apply_glare( const weather_type_id &w, Character &player_character )
     time_duration dur = 0_turns;
     const efftype_id *effect = nullptr;
     const time_point now = calendar::now( player_character.world() );
-    season_type season = season_of_year( now );
+    season_type season = season_of_year( player_character.world(), now );
     if( season == WINTER &&
-        incident_sun_irradiance( w, now ) > irradiance::moderate ) {
+        incident_sun_irradiance( player_character.world(), w, now ) > irradiance::moderate ) {
         // Winter snow glare happens at lower irradiance
         effect = &effect_snow_glare;
         dur = player_character.has_effect( *effect ) ? 10_turns : 20_turns;
-    } else if( incident_sun_irradiance( w, now ) > irradiance::high ) {
+    } else if( incident_sun_irradiance( player_character.world(), w, now ) > irradiance::high ) {
         effect = &effect_glare;
         dur = player_character.has_effect( *effect ) ? 10_turns : 20_turns;
     }
@@ -176,23 +175,46 @@ static void apply_glare( const weather_type_id &w, Character &player_character )
 
 ////// food vs weather
 
-float incident_sunlight( const weather_type_id &wtype, const time_point &t )
+float incident_sunlight( const ccb::sim::WorldRuntime *const world,
+                         const weather_type_id &wtype, const time_point &t )
 {
-    return std::max<float>( 0.0f, sun_light_at( t ) * wtype->light_multiplier + wtype->light_modifier );
+    return std::max<float>( 0.0f,
+                            sun_light_at( world, t ) * wtype->light_multiplier + wtype->light_modifier );
 }
 
-float incident_moonlight( const weather_type_id &wtype, const time_point &t )
+float incident_sunlight( const ccb::sim::WorldRuntime &world,
+                         const weather_type_id &wtype, const time_point &t )
 {
-    return std::max<float>( 0.0f, moon_light_at( t ) * wtype->light_multiplier +
+    return incident_sunlight( &world, wtype, t );
+}
+
+float incident_moonlight( const ccb::sim::WorldRuntime *const world,
+                          const weather_type_id &wtype, const time_point &t )
+{
+    return std::max<float>( 0.0f, moon_light_at( world, t ) * wtype->light_multiplier +
                             wtype->light_modifier );
 }
 
-float incident_sun_irradiance( const weather_type_id &wtype, const time_point &t )
+float incident_moonlight( const ccb::sim::WorldRuntime &world,
+                          const weather_type_id &wtype, const time_point &t )
 {
-    return std::max<float>( 0.0f, sun_irradiance( t ) * wtype->sun_multiplier );
+    return incident_moonlight( &world, wtype, t );
 }
 
-static void proc_weather_sum( const weather_type_id &wtype, weather_sum &data,
+float incident_sun_irradiance( const ccb::sim::WorldRuntime *const world,
+                               const weather_type_id &wtype, const time_point &t )
+{
+    return std::max<float>( 0.0f, sun_irradiance( world, t ) * wtype->sun_multiplier );
+}
+
+float incident_sun_irradiance( const ccb::sim::WorldRuntime &world,
+                               const weather_type_id &wtype, const time_point &t )
+{
+    return incident_sun_irradiance( &world, wtype, t );
+}
+
+static void proc_weather_sum( const ccb::sim::WorldRuntime *const world,
+                              const weather_type_id &wtype, weather_sum &data,
                               const time_point &t, const time_duration &tick_size,
                               std::optional<double> climate_rate )
 {
@@ -217,9 +239,9 @@ static void proc_weather_sum( const weather_type_id &wtype, weather_sum &data,
     data.rain_amount += amount;
 
     // TODO: Change this sunlight "sampling" here into a proper interpolation
-    const float tick_sunlight = incident_sunlight( wtype, t );
+    const float tick_sunlight = incident_sunlight( world, wtype, t );
     data.sunlight += tick_sunlight * to_turns<int>( tick_size );
-    const float tick_irradiance = incident_sun_irradiance( wtype, t );
+    const float tick_irradiance = incident_sun_irradiance( world, wtype, t );
     data.radiant_exposure += tick_irradiance * to_seconds<int>( tick_size );
 }
 
@@ -315,7 +337,7 @@ weather_sum sum_conditions( const weather_manager &weather, const time_point &st
             wtype = generator.get_weather_conditions( wr, sample );
             climate_rate = regional_precipitation_rate( wtype, sample );
         }
-        proc_weather_sum( wtype, data, t, tick_size, climate_rate );
+        proc_weather_sum( wr, wtype, data, t, tick_size, climate_rate );
         data.wind_amount += local_windpower_on_map( here, weather.windspeed, omter, location,
                             weather.winddirection, false ) * to_turns<int>( tick_size );
     }
@@ -721,7 +743,7 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
         std::string day;
         bool started_at_night;
         const time_point c = last_hour + 12_hours * d;
-        if( d == 0 && is_night( c ) ) {
+        if( d == 0 && is_night( wr, c ) ) {
             day = _( "Tonight" );
             started_at_night = true;
         } else {
@@ -729,9 +751,10 @@ std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_
             started_at_night = false;
         }
         if( d > 0 && static_cast<int>( started_at_night ) != d % 2 ) {
-            day = string_format( pgettext( "Mon Night", "%s Night" ), to_string( day_of_week( c ) ) );
+            day = string_format( pgettext( "Mon Night", "%s Night" ),
+                                 to_string( day_of_week( wr, c ) ) );
         } else {
-            day = to_string( day_of_week( c ) );
+            day = to_string( day_of_week( wr, c ) );
         }
         weather_report += string_format(
                               _( "%s… %s. Highs of %s. Lows of %s. " ),
@@ -1108,7 +1131,7 @@ ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoi
         add_msg_debug( debugmode::DF_MAP,
                        "Checking plant time %s, highest temperature %s…",
                        //NOLINTNEXTLINE(cata-translations-in-debug-messages)
-                       to_string( pair.first ), print_temperature( pair.second, 2 ) );
+                       to_string( wr, pair.first ), print_temperature( pair.second, 2 ) );
         if( pair.second < it->seed->get_growth_temp() ) {
             add_msg_debug( debugmode::DF_MAP, "Planting failure!  %s needs temperature of %s but found only %s",
                            it->nname( 1 ), print_temperature( it->seed->get_growth_temp(), 2 ),
@@ -1142,7 +1165,7 @@ void weather_manager::on_game_start()
     clear_plant_climate_cache();
     last_weather_turn.reset();
     indoor_reference_time.reset();
-    regional_climate::set_calendar_location( std::nullopt );
+    regional_climate::set_calendar_location( world(), std::nullopt );
     const options_manager *const opts = world() != nullptr ? world()->options() :
                                         DynamicDataLoader::get_instance().options();
     if( options_manager::get_option<std::string>( opts, "ETERNAL_WEATHER" ) != "normal" ) {
@@ -1161,12 +1184,12 @@ void weather_manager::update_solar_location()
     if( north_america::active( wr ) ) {
         if( wr != nullptr && wr->primary_character() != nullptr ) {
             const auto solar_location = north_america::location( wr->player().pos_abs().xy() );
-            calendar::set_location( solar_location.latitude, solar_location.longitude );
+            calendar::set_location( wr, solar_location.latitude, solar_location.longitude );
         }
     } else if( wr != nullptr && wr->sim_world() != nullptr && wr->sim_world()->north_america_world ) {
         const options_manager *const opts = wr->options() != nullptr ? wr->options() :
                                             DynamicDataLoader::get_instance().options();
-        calendar::set_location( options_manager::get_option<float>( opts, "LATITUDE" ),
+        calendar::set_location( wr, options_manager::get_option<float>( opts, "LATITUDE" ),
                                 options_manager::get_option<float>( opts, "LONGITUDE" ) );
     }
 }
@@ -1194,7 +1217,7 @@ void weather_manager::update_weather()
     if( weather_id == WEATHER_NULL || calendar::now( wr ) >= nextweather ) {
         w_point &w = *weather_precise;
         const weather_generator &weather_gen = get_cur_weather_gen();
-        regional_climate::set_calendar_location( weather_gen.climate_location(
+        regional_climate::set_calendar_location( wr, weather_gen.climate_location(
                     wr, player_character.pos_abs() ) );
         w = weather_gen.sample_weather( player_character.pos_abs(), calendar::now( wr ),
                                         ccb::domains::game::get_seed( *wr ), true, nullptr, wr );
@@ -1233,7 +1256,7 @@ void weather_manager::update_weather()
             nextweather = std::min( nextweather, calendar::now( wr ) + until_hour );
         }
         map &here = wr->current_map();
-        if( uistate.distraction_weather_change &&
+        if( wr->distractions().distraction_weather_change &&
             weather_changed && weather_id->dangerous &&
             here.get_abs_sub().z() >= 0 && here.is_outside( player_character.pos_bub() )
             && !player_character.has_activity( ACT_WAIT_WEATHER ) ) {

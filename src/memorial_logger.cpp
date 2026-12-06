@@ -83,12 +83,12 @@ memorial_log_entry::memorial_log_entry( time_point time, const oter_type_str_id 
     time_( time ), oter_id_( oter_id ), oter_name_( oter_name ), message_( msg )
 {}
 
-std::string memorial_log_entry::to_string() const
+std::string memorial_log_entry::to_string( const ccb::sim::WorldRuntime *const world ) const
 {
     if( preformatted_ ) {
         return *preformatted_;
     } else {
-        return "| " + ::to_string( time_ ) + " | " + oter_name_ + " | " + message_;
+        return "| " + ::to_string( world, time_ ) + " | " + oter_name_ + " | " + message_;
     }
 }
 
@@ -210,7 +210,7 @@ std::string memorial_logger::dump() const
     std::string output;
 
     for( const memorial_log_entry &elem : log ) {
-        output += elem.to_string();
+        output += elem.to_string( world() );
         output += eol;
     }
 

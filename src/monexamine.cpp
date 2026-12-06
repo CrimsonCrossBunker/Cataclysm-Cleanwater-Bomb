@@ -1264,7 +1264,7 @@ bool monexamine::pay_bot( monster &z )
     int amount = 0;
     const std::string menu_text = string_format(
                                       _( "Welcome to the %s Friendship Interface.  What would you like to do?\n"
-                                         "Your current friendship will last: %s" ), z.get_name(), to_string( friend_time ) );
+                                         "Your current friendship will last: %s" ), z.get_name(), to_string( rt, friend_time ) );
     std::vector<menu_entry_spec> entries;
     if( charge_count > 0 ) {
         entries.push_back( { 1, true, 'b', _( "Get more friendship.  10 cents/min" ) } );
@@ -1288,7 +1288,7 @@ bool monexamine::pay_bot( monster &z )
                 z.friendly = -1;
                 const std::string msg = string_format(
                     _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
-                    z.get_name(), to_string( z.get_effect_dur( effect_pet ) ) );
+                    z.get_name(), to_string( rt, z.get_effect_dur( effect_pet ) ) );
                 if( ccb::sim::prompts::notify_gameplay_popup( "monexamine::pay_bot", msg ) ) {
                     ccb::sim::messages::push( player_character.world(),  m_info, "%s", msg );
                 }

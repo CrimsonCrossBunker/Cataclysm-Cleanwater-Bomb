@@ -526,11 +526,15 @@ void complete_vehicle_remove( player_activity &act, Character &you, map &here, v
     const bool wall_wire_removal = appliance_removal && vpi.id == vpart_ap_wall_wiring;
     const bool broken = vp->is_broken();
     const bool smash_remove = vpi.has_flag( "SMASH_REMOVE" );
-    if( get_craft_reservations().vehicle_part_reserved( vp->get_base().uid().get_value() ) ) {
-        //~  1$s is the vehicle part name
-        ccb::sim::messages::push( you.world(),  m_info, _( "The %1$s is in use by an unattended craft." ),
-                                  vpi.name() );
-        return;
+    const ccb::sim::WorldRuntime *const res_world = you.world() != nullptr ? you.world()
+            : here.world();
+    if( const craft_reservation_index *const res_idx = try_get_craft_reservations( res_world ) ) {
+        if( res_idx->vehicle_part_reserved( vp->get_base().uid().get_value() ) ) {
+            //~  1$s is the vehicle part name
+            ccb::sim::messages::push( you.world(),  m_info, _( "The %1$s is in use by an unattended craft." ),
+                                      vpi.name() );
+            return;
+        }
     }
     const temp_crafting_inventory &inv = you.crafting_inventory();
     const requirement_data &reqs = vpi.removal_requirements();

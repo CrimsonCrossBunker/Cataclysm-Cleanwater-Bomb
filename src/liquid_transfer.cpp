@@ -49,8 +49,11 @@ bool reachable_furniture( const Character &who, map &here, const tool_activity_t
         return false;
     }
     const tripoint_bub_ms tile = here.get_bub( station.position );
+    const craft_reservation_index *const idx =
+        try_get_craft_reservations( here.world() != nullptr ? here.world() : who.world() );
     return here.has_loaded_submap( tile ) && here.has_furn( tile ) && !here.veh_at( tile ) &&
-           station.matches( here ) && !get_craft_reservations().provider_tile_reserved( station.position );
+           station.matches( here ) &&
+           ( idx == nullptr || !idx->provider_tile_reserved( station.position ) );
 }
 
 bool available_furniture_liquid( Character &who, const item_location &batch, const itype_id &type )

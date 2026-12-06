@@ -156,7 +156,7 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const auto &thresholds = slot.get_cumulative_stage_thresholds();
     const int harvest = slot.get_harvest_stage_idx();
     const time_duration maturity = thresholds[std::max( 0, harvest - 1 )];
-    const double per_model_day = model_days / to_days<double>( calendar::year_length() );
+    const double per_model_day = model_days / to_days<double>( calendar::year_length( here.world() ) );
     const double average_need = climate.water_mm / climate.growing_days * per_model_day *
                                 std::max( 0.01f, water_use ) *
                                 iexamine::get_plant_water_consumption_multiplier( furniture );
@@ -242,10 +242,11 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     return effective;
 }
 
-int fruit_model_day( time_point when )
+int fruit_model_day( const ccb::sim::WorldRuntime *const world, time_point when )
 {
-    const time_duration year = calendar::year_length();
-    return static_cast<int>( ( ( time_past_new_year( when ) + year ) % year ) / year * model_days );
+    const time_duration year = calendar::year_length( world );
+    return static_cast<int>( ( ( time_past_new_year( world, when ) + year ) % year ) / year *
+                             model_days );
 }
 
 bool has_local_fruit_climate( const ccb::sim::WorldRuntime *world, const tripoint_abs_ms &pos )
@@ -319,6 +320,6 @@ bool local_fruit_is_ripe( const ccb::sim::WorldRuntime *world, const fruit_clima
     if( !ripe ) {
         return false;
     }
-    const int elapsed = ( fruit_model_day( when ) - *ripe + model_days ) % model_days;
+    const int elapsed = ( fruit_model_day( world, when ) - *ripe + model_days ) % model_days;
     return elapsed < fruit.bearing_days;
 }

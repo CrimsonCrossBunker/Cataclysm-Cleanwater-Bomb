@@ -49,7 +49,7 @@
 #include "thread_pool.h"
 #include "translation.h"
 #include "translations.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "visitable.h"
@@ -148,53 +148,73 @@ bool search_reqs( const std::vector<std::vector<item_comp> > &gp,
     } );
 }
 
-std::vector<const recipe *> recipe_subset::favorite() const
+std::vector<const recipe *> recipe_subset::favorite( const ccb::sim::WorldRuntime *const wr ) const
 {
     std::vector<const recipe *> res;
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( wr );
+    if( ui == nullptr ) {
+        return res;
+    }
 
     std::copy_if( recipes.begin(), recipes.end(), std::back_inserter( res ), [&]( const recipe * r ) {
         if( !*r || r->obsolete ) {
             return false;
         }
-        return uistate.favorite_recipes.find( r->ident() ) != uistate.favorite_recipes.end();
+        return ui->favorite_recipes.find( r->ident() ) != ui->favorite_recipes.end();
     } );
 
     return res;
 }
 
-std::vector<const recipe *> recipe_subset::hidden() const
+std::vector<const recipe *> recipe_subset::hidden( const ccb::sim::WorldRuntime *const wr ) const
 {
     std::vector<const recipe *> res;
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( wr );
+    if( ui == nullptr ) {
+        return res;
+    }
 
     std::copy_if( recipes.begin(), recipes.end(), std::back_inserter( res ), [&]( const recipe * r ) {
         if( !*r || r->obsolete ) {
             return false;
         }
-        return uistate.hidden_recipes.find( r->ident() ) != uistate.hidden_recipes.end();
+        return ui->hidden_recipes.find( r->ident() ) != ui->hidden_recipes.end();
     } );
 
     return res;
 }
 
-std::vector<const recipe *> recipe_subset::expanded() const
+std::vector<const recipe *> recipe_subset::expanded( const ccb::sim::WorldRuntime *const wr ) const
 {
     std::vector<const recipe *> res;
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( wr );
+    if( ui == nullptr ) {
+        return res;
+    }
 
     std::copy_if( recipes.begin(), recipes.end(), std::back_inserter( res ), [&]( const recipe * r ) {
         if( !*r || r->obsolete ) {
             return false;
         }
-        return uistate.expanded_recipes.find( r->ident() ) != uistate.expanded_recipes.end();
+        return ui->expanded_recipes.find( r->ident() ) != ui->expanded_recipes.end();
     } );
 
     return res;
 }
 
-std::vector<const recipe *> recipe_subset::recent() const
+std::vector<const recipe *> recipe_subset::recent( const ccb::sim::WorldRuntime *const wr ) const
 {
     std::vector<const recipe *> res;
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( wr );
+    if( ui == nullptr ) {
+        return res;
+    }
 
-    for( auto rec_id = uistate.recent_recipes.rbegin(); rec_id != uistate.recent_recipes.rend();
+    for( auto rec_id = ui->recent_recipes.rbegin(); rec_id != ui->recent_recipes.rend();
          ++rec_id ) {
         std::copy_if( recipes.begin(), recipes.end(), std::back_inserter( res ),
         [&rec_id]( const recipe * r ) {
@@ -206,33 +226,50 @@ std::vector<const recipe *> recipe_subset::recent() const
 }
 
 // Cache for the search function
-static std::map<const itype_id, std::string> item_info_cache;
-static time_point cache_valid_turn = calendar::before_time_starts;
+struct recipe_info_cache {
+    std::map<itype_id, std::string> items;
+    time_point valid_turn = calendar::before_time_starts;
+};
 
-static std::string cached_item_info( const itype_id &item_type, const time_point &now )
+static std::string cached_item_info( const itype_id &item_type, const time_point &now,
+                                     const ccb::sim::WorldRuntime *const wr )
 {
-    if( cache_valid_turn != now ) {
-        cache_valid_turn = now;
-        item_info_cache.clear();
+    if( wr == nullptr ) {
+        const item result( item_type );
+        return ccb::domains::items::info( result, true, nullptr );
     }
-    if( item_info_cache.count( item_type ) > 0 ) {
-        return item_info_cache.at( item_type );
+    std::shared_ptr<void> &slot = wr->recipe_search_cache_slot();
+    std::shared_ptr<recipe_info_cache> cache = std::static_pointer_cast<recipe_info_cache>( slot );
+    if( !cache ) {
+        cache = std::make_shared<recipe_info_cache>();
+        slot = cache;
+    }
+    if( cache->valid_turn != now ) {
+        cache->valid_turn = now;
+        cache->items.clear();
+    }
+    const auto iter = cache->items.find( item_type );
+    if( iter != cache->items.end() ) {
+        return iter->second;
     }
     const item result( item_type );
-    item_info_cache[item_type] = ccb::domains::items::info( result, true, nullptr );
-    return item_info_cache.at( item_type );
+    return cache->items.emplace( item_type,
+                                 ccb::domains::items::info( result, true, nullptr ) ).first->second;
 }
 
-// keep data for one search cycle
-static itype filtered_fake_itype;
-static item filtered_fake_item;
-static std::unordered_set<bodypart_id> filtered_bodyparts;
-static std::unordered_set<sub_bodypart_id> filtered_sub_bodyparts;
-static std::unordered_set<layer_level> filtered_layers;
+// Keep search filter state stack-local to a single search cycle
+struct recipe_search_scratch {
+    itype filtered_fake_itype;
+    item filtered_fake_item;
+    std::unordered_set<bodypart_id> filtered_bodyparts;
+    std::unordered_set<sub_bodypart_id> filtered_sub_bodyparts;
+    std::unordered_set<layer_level> filtered_layers;
+};
 
 template<typename Unit, size_t N>
 static Unit can_contain_filter( std::string_view hint, std::string_view txt, Unit max,
-                                const std::array<std::pair<std::string_view, Unit>, N> &units )
+                                const std::array<std::pair<std::string_view, Unit>, N> &units,
+                                recipe_search_scratch &scratch )
 {
     // TODO: LAMBDA_NORETURN_CLANG21x1 can be replaced with [[noreturn]] once we switch to C++23 on all compilers
     auto const error = [hint, txt]( char const *, size_t /* offset */ ) LAMBDA_NORETURN_CLANG21x1 {
@@ -247,7 +284,7 @@ static Unit can_contain_filter( std::string_view hint, std::string_view txt, Uni
             "recipe_dictionary::item_search", err.what() );
     }
     // copy the debug item template (itype)
-    filtered_fake_itype = itype( *item_controller->find_template( itype_debug_item_search ) );
+    scratch.filtered_fake_itype = itype( *item_controller->find_template( itype_debug_item_search ) );
     return uni;
 }
 
@@ -349,7 +386,8 @@ bool recipe_matches_difficulty_search( const recipe *r, std::string_view txt )
 }
 
 bool recipe_matches_search( const recipe *r, std::string_view txt,
-                            const recipe_subset::search_type key, const Character *crafter )
+                            const recipe_subset::search_type key, const Character *crafter,
+                            const recipe_search_scratch &scratch )
 {
     if( !*r || r->obsolete ) {
         return false;
@@ -389,15 +427,15 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
         case recipe_subset::search_type::length:
         case recipe_subset::search_type::volume:
         case recipe_subset::search_type::mass:
-            return ccb::domains::items::can_contain( item( r->result() ), filtered_fake_item ).success();
+            return ccb::domains::items::can_contain( item( r->result() ), scratch.filtered_fake_item ).success();
 
         case recipe_subset::search_type::covers: {
             const item result_item( r->result() );
-            return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
+            return std::any_of( scratch.filtered_bodyparts.begin(), scratch.filtered_bodyparts.end(),
             [&result_item]( const bodypart_id & bp ) {
                 return ccb::domains::items::covers( result_item, bp );
             } )
-            || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
+            || std::any_of( scratch.filtered_sub_bodyparts.begin(), scratch.filtered_sub_bodyparts.end(),
             [&result_item]( const sub_bodypart_id & sbp ) {
                 return ccb::domains::items::covers( result_item, sbp );
             } );
@@ -405,18 +443,21 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
 
         case recipe_subset::search_type::layer: {
             const std::vector<layer_level> layers = ccb::domains::items::get_layer( item( r->result() ) );
-            return std::any_of( layers.begin(), layers.end(), []( layer_level l ) {
-                return filtered_layers.count( l );
+            return std::any_of( layers.begin(), layers.end(), [&scratch]( layer_level l ) {
+                return scratch.filtered_layers.count( l );
             } );
         }
 
-        case recipe_subset::search_type::description_result:
+        case recipe_subset::search_type::description_result: {
             if( r->is_practice() ) {
                 return lcmatch( r->description.translated(), txt );
             }
             // Info is always rendered for avatar anyway, no need to cache per Character then.
+            const ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
             return lcmatch( remove_color_tags( cached_item_info( r->result(),
-                                               crafter != nullptr ? calendar::now( crafter->world() ) : calendar::turn_zero ) ), txt );
+                                               wr != nullptr ? calendar::now( wr ) : calendar::turn_zero,
+                                               wr ) ), txt );
+        }
 
         case recipe_subset::search_type::proficiency:
             return lcmatch( r->recipe_proficiencies_string(), txt );
@@ -435,61 +476,62 @@ bool recipe_matches_search( const recipe *r, std::string_view txt,
     }
 }
 
-void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::search_type key )
+void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::search_type key,
+                                  recipe_search_scratch &scratch )
 {
     switch( key ) {
         case recipe_subset::search_type::length: {
             units::length len = can_contain_filter(
                                     "Failed to convert '%s' to length.\nValid examples:\n122 cm\n1101mm\n2   meter",
-                                    txt, units::length::max(), units::length_units );
+                                    txt, units::length::max(), units::length_units, scratch );
 
-            filtered_fake_itype.longest_side = len;
-            filtered_fake_item = item( &filtered_fake_itype );
+            scratch.filtered_fake_itype.longest_side = len;
+            scratch.filtered_fake_item = item( &scratch.filtered_fake_itype );
             // make the item hard, otherwise longest_side is ignored
-            filtered_fake_item.set_flag( flag_HARD );
+            scratch.filtered_fake_item.set_flag( flag_HARD );
             break;
         }
         case recipe_subset::search_type::volume: {
             units::volume vol = can_contain_filter(
                                     "Failed to convert '%s' to volume.\nValid examples:\n750 ml\n4L",
-                                    txt, units::volume::max(), units::volume_units );
+                                    txt, units::volume::max(), units::volume_units, scratch );
 
-            filtered_fake_itype.volume = vol;
-            filtered_fake_item = item( &filtered_fake_itype );
+            scratch.filtered_fake_itype.volume = vol;
+            scratch.filtered_fake_item = item( &scratch.filtered_fake_itype );
             break;
         }
         case recipe_subset::search_type::mass: {
             units::mass mas = can_contain_filter(
                                   "Failed to convert '%s' to mass.\nValid examples:\n12 mg\n400g\n25  kg",
-                                  txt, units::mass::max(), units::mass_units );
+                                  txt, units::mass::max(), units::mass_units, scratch );
 
-            filtered_fake_itype.weight = mas;
-            filtered_fake_item = item( &filtered_fake_itype );
+            scratch.filtered_fake_itype.weight = mas;
+            scratch.filtered_fake_item = item( &scratch.filtered_fake_itype );
             break;
         }
         case recipe_subset::search_type::covers: {
-            filtered_bodyparts.clear();
-            filtered_sub_bodyparts.clear();
+            scratch.filtered_bodyparts.clear();
+            scratch.filtered_sub_bodyparts.clear();
             for( const body_part &bp : all_body_parts ) {
                 const bodypart_str_id &bp_str_id = convert_bp( bp );
                 if( lcmatch( body_part_name( bp_str_id, 1 ), txt )
                     || lcmatch( body_part_name( bp_str_id, 2 ), txt ) ) {
-                    filtered_bodyparts.insert( bp_str_id->id );
+                    scratch.filtered_bodyparts.insert( bp_str_id->id );
                 }
                 for( const sub_bodypart_str_id &sbp : bp_str_id->sub_parts ) {
                     if( lcmatch( sbp->name.translated(), txt )
                         || lcmatch( sbp->name_multiple.translated(), txt ) ) {
-                        filtered_sub_bodyparts.insert( sbp->id );
+                        scratch.filtered_sub_bodyparts.insert( sbp->id );
                     }
                 }
             }
             break;
         }
         case recipe_subset::search_type::layer: {
-            filtered_layers.clear();
+            scratch.filtered_layers.clear();
             for( layer_level layer = layer_level( 0 ); layer != layer_level::NUM_LAYER_LEVELS; ++layer ) {
                 if( lcmatch( ccb::domains::items::layer_to_string( layer ), txt ) ) {
-                    filtered_layers.insert( layer );
+                    scratch.filtered_layers.insert( layer );
                 }
             }
             break;
@@ -506,7 +548,8 @@ std::vector<const recipe *> recipe_subset::search(
     const Character *crafter,
     const std::function<void( size_t, size_t )> &progress_callback ) const
 {
-    prepare_recipe_search_filters( txt, key );
+    recipe_search_scratch scratch;
+    prepare_recipe_search_filters( txt, key, scratch );
 
     // search
     std::vector<const recipe *> res;
@@ -522,7 +565,7 @@ std::vector<const recipe *> recipe_subset::search(
         if( progress_callback ) {
             progress_callback( i, recipes.size() );
         }
-        if( recipe_matches_search( r, txt, key, crafter ) ) {
+        if( recipe_matches_search( r, txt, key, crafter, scratch ) ) {
             res.push_back( r );
         }
         ++i;
@@ -582,14 +625,17 @@ std::vector<const recipe *> recipe_subset::recipes_that_produce( const itype_id 
 }
 
 bool recipe_subset::empty_category( const crafting_category_id &cat,
-                                    const std::string &subcat ) const
+                                    const std::string &subcat,
+                                    const ccb::sim::WorldRuntime *const wr ) const
 {
+    const ccb::domains::character::WorldUiSessionState *const ui =
+        ccb::domains::character::world_ui_session_opt( wr );
     if( subcat == "CSC_*_FAVORITE" ) {
-        return uistate.favorite_recipes.empty();
+        return ui == nullptr || ui->favorite_recipes.empty();
     } else if( subcat == "CSC_*_RECENT" ) {
-        return uistate.recent_recipes.empty();
+        return ui == nullptr || ui->recent_recipes.empty();
     } else if( subcat == "CSC_*_HIDDEN" ) {
-        return uistate.hidden_recipes.empty();
+        return ui == nullptr || ui->hidden_recipes.empty();
     } else if( cat->is_wildcard ) {
         //any other category in CC_* is populated
         return false;

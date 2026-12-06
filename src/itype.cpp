@@ -49,12 +49,12 @@ void gun_modifier_data::deserialize( const JsonObject &jo )
     optional( jo, false, "flags", flags_ );
 }
 
-std::string islot_book::recipe_with_description_t::name() const
+std::string islot_book::recipe_with_description_t::name( const ccb::sim::WorldRuntime *const wr ) const
 {
     if( optional_name ) {
         return optional_name->translated();
     } else {
-        return recipe->result_name( /*decorated=*/true );
+        return recipe->result_name( /*decorated=*/true, wr );
     }
 }
 

@@ -133,7 +133,7 @@
 #include "legacy_frontends/menus/ui_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -146,6 +146,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/character/world_ui_session.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -236,6 +237,9 @@ static item_location inv_internal( Character &u, const inventory_selector_preset
     inv_s.set_hint( hint );
     inv_s.set_display_stats( false );
 
+    if( using_consume_menu && u.world() != nullptr ) {
+        sync_consume_ui_from_world_runtime( *u.world() );
+    }
     const consume_menu_uistate &cm_uistate = uistate.consume_uistate;
 
     u.inventory_state().inv->restack( u );
@@ -301,6 +305,9 @@ static item_location inv_internal( Character &u, const inventory_selector_preset
                  inv_s.get_filter(), collated, cm_uistate.consume_menu_comestype
         };
         uistate.consume_uistate = new_state;
+        if( u.world() != nullptr ) {
+            sync_consume_ui_to_world_runtime( *u.world() );
+        }
     }
 
     return location;
@@ -1165,6 +1172,9 @@ item_location game_menus::inv::consume( const std::string &comestible_type_filte
     } );
 
     uistate.consume_uistate.consume_menu_comestype = comestible_type_filter;
+    if( you.world() != nullptr ) {
+        sync_consume_ui_to_world_runtime( *you.world() );
+    }
     const std::string comestible_type = uistate.consume_uistate.consume_menu_comestype;
     if( comestible_type == "FOOD" ) {
         preset.set_predicate( []( const item & it ) {
@@ -1191,6 +1201,10 @@ item_location game_menus::inv::consume( const std::string &comestible_type_filte
         loc, false, true );
     if( returned_location == item_location::nowhere ) {
         uistate.consume_uistate.clear();
+        if( you.world() != nullptr ) {
+            sync_consume_ui_to_world_runtime( *you.world() );
+            ccb::domains::character::world_ui_session( *you.world() ).clear_consume_menu();
+        }
     }
     return returned_location;
 }

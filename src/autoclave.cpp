@@ -171,7 +171,7 @@ std::optional<command> inspect( Character &who, map &here, const tripoint_bub_ms
         const time_duration remaining = time_remaining( *batch, calendar::now( here.world() ) );
         if( remaining > 0_turns ) {
             who.add_msg_if_player( _( "The autoclave is running." ) );
-            who.add_msg_if_player( _( "The cycle will be complete in %s." ), to_string( remaining ) );
+            who.add_msg_if_player( _( "The cycle will be complete in %s." ), to_string( here.world(), remaining ) );
             return std::nullopt;
         }
     }
@@ -229,11 +229,14 @@ bool execute( Character &who, map &here, const command &choice,
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms position = choice.target.position;
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    const craft_reservation_index *const res_idx = try_get_craft_reservations( wr );
     if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != position.z() || !here.inbounds( position ) || square_dist( origin, position ) > 1 ||
-        get_craft_reservations().provider_tile_reserved( position ) ||
-        get_craft_reservations().craft_site_reserved( position ) ) {
+        ( res_idx != nullptr &&
+          ( res_idx->provider_tile_reserved( position ) ||
+            res_idx->craft_site_reserved( position ) ) ) ) {
         return false;
     }
     const tripoint_bub_ms tile = here.get_bub( position );
@@ -245,7 +248,8 @@ bool execute( Character &who, map &here, const command &choice,
     const auto batch = read_batch( who, here, tile, choice.action );
     if( !batch || snapshot( *batch ) != choice.batch ||
     std::any_of( batch->begin(), batch->end(), [&]( const item * entry ) {
-    return !entry->is_owned_by( who, true ) || craft_reservation::contains_reserved( *entry );
+    return !entry->is_owned_by( who, true ) ||
+           craft_reservation::contains_reserved( wr, *entry );
     } ) ) {
         return false;
     }

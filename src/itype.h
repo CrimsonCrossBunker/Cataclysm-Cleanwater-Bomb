@@ -58,6 +58,10 @@ namespace cata::lua_platform
 class content_transaction;
 class items_content_transaction;
 } // namespace cata::lua_platform
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class gun_modifier_data
 {
@@ -737,7 +741,7 @@ struct islot_book {
         bool is_hidden() const {
             return hidden;
         }
-        std::string name() const;
+        std::string name( const ccb::sim::WorldRuntime *wr = nullptr ) const;
     };
     using recipe_list_t = std::set<recipe_with_description_t>;
     recipe_list_t recipes; // NOLINT(cata-serialize)

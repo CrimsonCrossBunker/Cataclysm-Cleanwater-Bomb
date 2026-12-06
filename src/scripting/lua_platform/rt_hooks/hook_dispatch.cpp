@@ -185,12 +185,12 @@ void dispatch_platform_event( ccb::sim::WorldRuntime *world,
     if( !has_subscriber ) {
         return;
     }
-    if( current_platform_event_dispatch_depth() >= 16 ) {
+    if( current_platform_event_dispatch_depth( world ) >= 16 ) {
         DebugLog( D_WARNING, D_MAIN ) << "Lua-first global event recursion limit reached for '"
                                       << event_name << "'";
         return;
     }
-    platform_event_dispatch_scope event_scope;
+    platform_event_dispatch_scope event_scope( world );
     const std::map<std::string, Character *> characters =
         platform_event_characters( world, event );
     struct pending_callback {

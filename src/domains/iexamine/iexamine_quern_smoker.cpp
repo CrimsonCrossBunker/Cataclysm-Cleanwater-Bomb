@@ -117,7 +117,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "try_parse_integer.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
@@ -161,7 +160,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
     const tripoint_abs_ms origin = who.pos_abs();
     const auto filter = [&]( const item & entry ) {
         return mill::accepts( entry ) && entry.is_owned_by( who, true ) &&
-               !craft_reservation::contains_reserved( entry );
+               !craft_reservation::contains_reserved( who.world(), entry );
     };
     temp_crafting_inventory combined = who.crafting_inventory();
     combined.remove_items_with( [&]( const item & entry ) {
@@ -287,7 +286,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
         entries.push_back( {
             1, !empty, 'r', "start", _( "Remove brake and start milling" ),
             string_format( _( "Remove brake and start milling, milling will take about %s." ),
-            to_string( mill::duration ) )
+            to_string( who.world(), mill::duration ) )
         } );
         entries.push_back( {
             2, remaining > 0_ml, 'p', "load",
@@ -321,7 +320,7 @@ void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
                                             _( "There's a mill here." ), c_green ) + "\n";
             if( active && time_left > 0_turns ) {
                 details += string_format( _( "It should take about %s to finish milling." ),
-                                          to_string_clipped( time_left ) ) + "\n";
+                                          to_string_clipped( who.world(), time_left ) ) + "\n";
             }
             details += colorize( _( "You inspect its contents and find: " ), c_green ) + "\n\n";
             const map_stack contents = here.i_at( tile );

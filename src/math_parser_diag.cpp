@@ -1555,7 +1555,7 @@ double time_eval( const_dialogue const & d, char /* scope */,
     if( val_str == "now" ) {
         ret = to_turns<double>( now - calendar::turn_zero );
     } else if( val_str == "cataclysm" ) {
-        ret = to_turns<double>( calendar::start_of_cataclysm - calendar::turn_zero );
+        ret = to_turns<double>( calendar::start_of_cataclysm_for( d.world() ) - calendar::turn_zero );
     } else {
         ret = to_turns<double>( _read_from_string<time_duration>( val_str, time_duration::units ) );
     }
@@ -1592,7 +1592,7 @@ double time_since_eval( const_dialogue const & d, char /* scope */,
     if( val.is_str() ) {
         std::string const &val_str = val.str( d );
         if( val_str == "cataclysm" ) {
-            ret = to_turns<double>( now - calendar::start_of_cataclysm );
+            ret = to_turns<double>( now - calendar::start_of_cataclysm_for( d.world() ) );
         } else if( val_str == "midnight" ) {
             ret = to_turns<double>( time_past_midnight( now ) );
         } else if( val_str == "noon" ) {
@@ -1620,13 +1620,13 @@ double time_until_eval( const_dialogue const & d, char /* scope */,
     if( val.is_str() ) {
         std::string const &val_str = val.str( d );
         if( val_str == "night_time" ) {
-            ret = to_turns<double>( night_time( now ) - now );
+            ret = to_turns<double>( night_time( d.world(), now ) - now );
         } else if( val_str == "daylight_time" ) {
-            ret = to_turns<double>( daylight_time( now ) - now );
+            ret = to_turns<double>( daylight_time( d.world(), now ) - now );
         } else if( val_str == "sunset" ) {
-            ret = to_turns<double>( sunset( now ) - now );
+            ret = to_turns<double>( sunset( d.world(), now ) - now );
         } else if( val_str == "sunrise" ) {
-            ret = to_turns<double>( sunrise( now ) - now );
+            ret = to_turns<double>( sunrise( d.world(), now ) - now );
         } else if( val_str == "noon" ) {
             ret = to_turns<double>( now - noon( now ) );
         } else {

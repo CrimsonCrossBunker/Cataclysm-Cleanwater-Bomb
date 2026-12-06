@@ -82,6 +82,16 @@ ccb::sim::WorldRuntime *game_handle_runtime_owner::world_runtime() const noexcep
     return world_runtime_.load( std::memory_order_acquire );
 }
 
+void game_handle_runtime_owner::set_active_npc_service_dialogue( const void *scope ) const noexcept
+{
+    active_npc_service_dialogue_.store( scope, std::memory_order_release );
+}
+
+const void *game_handle_runtime_owner::active_npc_service_dialogue() const noexcept
+{
+    return active_npc_service_dialogue_.load( std::memory_order_acquire );
+}
+
 game_handle_runtime::game_handle_runtime(
     const game_handle_runtime_owner_ptr &owner,
     const std::size_t generation ) : owner_( owner ), generation_( generation )

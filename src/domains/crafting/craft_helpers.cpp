@@ -91,7 +91,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -258,7 +257,7 @@ std::optional<tripoint_bub_ms> craft_placement_target(
     map &here = ch.world()->current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( ch.pos_bub(), 1 ) ) {
         if( here.dangerous_field_at( adj ) ||
-            get_craft_reservations().craft_site_reserved( here.get_abs( adj ) ) ) {
+            get_craft_reservations( *ch.world() ).craft_site_reserved( here.get_abs( adj ) ) ) {
             continue;
         }
         if( const cata::value_ptr<furn_workbench_info> &wb = here.furn( adj ).obj().workbench ) {
@@ -441,14 +440,15 @@ void aggregate_tool_debits( const std::vector < pending_tool_debit > &debits,
     }
 }
 
-void release_step_resources( item &craft )
+void release_step_resources( const ccb::sim::WorldRuntime *const world, item &craft )
 {
     if( !craft.is_craft() ) {
         return;
     }
     const int64_t token = ccb::domains::items::peek_reservation_owner_token( craft );
-    if( token != 0 ) {
-        get_craft_reservations().erase( token );
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : craft.runtime_state().world;
+    if( token != 0 && wr != nullptr ) {
+        get_craft_reservations( *wr ).erase( token );
     }
     ccb::domains::items::set_reservations( craft,  {} );
     ccb::domains::items::set_reserved_tile( craft,  std::nullopt );
@@ -456,6 +456,11 @@ void release_step_resources( item &craft )
     ccb::domains::items::set_reservation_search_attempts( craft,  0 );
     ccb::domains::items::set_reservation_pool_fingerprint( craft,  0 );
     ccb::domains::items::set_reservation_pause_reason( craft,  0 );
+}
+
+void release_step_resources( item &craft )
+{
+    release_step_resources( craft.runtime_state().world, craft );
 }
 
 // where_recursive, so a craft inside a carried container is not read as grounded.
@@ -533,7 +538,11 @@ void craft_refresh_reservation_lease( item &craft, time_point now,
     // Derived, not owned: a craft in vehicle cargo changes tile with no copy and no hook.
     ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
     ccb::domains::items::set_reservation_expiry( craft,  now + 1_hours );
-    get_craft_reservations().rebuild_for_craft( loc );
+    const ccb::sim::WorldRuntime *const wr = loc.world() != nullptr ? loc.world()
+            : craft.runtime_state().world;
+    if( wr != nullptr ) {
+        get_craft_reservations( *wr ).rebuild_for_craft( loc );
+    }
 }
 
 std::string compose_unattend_message( const item &craft, const recipe_step &step )

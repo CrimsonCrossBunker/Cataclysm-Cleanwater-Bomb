@@ -134,6 +134,7 @@ float mongroup::avg_speed() const
 }
 
 static bool is_spawn_valid(
+    const ccb::sim::WorldRuntime *const world,
     const MonsterGroupEntry &entry, const time_point &now, const time_point &sunset,
     const time_point &sunrise,
     const season_type season, const bool can_spawn_events )
@@ -145,10 +146,11 @@ static bool is_spawn_valid(
     }
 
     //Insure that the time is not before the spawn first appears or after it stops appearing
-    if( now < calendar::start_of_cataclysm + entry.starts ) {
+    const time_point cataclysm_start = calendar::start_of_cataclysm_for( world );
+    if( now < cataclysm_start + entry.starts ) {
         return false;
     }
-    if( !entry.lasts_forever() && now >= calendar::start_of_cataclysm + entry.ends ) {
+    if( !entry.lasts_forever() && now >= cataclysm_start + entry.ends ) {
         return false;
     }
 
@@ -221,9 +223,9 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
     bool monster_found = false;
     // Loop invariant values
     const time_point now = calendar::now( world );
-    const time_point sunset = ::sunset( now );
-    const time_point sunrise = ::sunrise( now );
-    const season_type season = season_of_year( now );
+    const time_point sunset = ::sunset( world, now );
+    const time_point sunrise = ::sunrise( world, now );
+    const season_type season = season_of_year( world, now );
     std::string opt = options_manager::get_option<std::string>( world != nullptr
                       ? world->options() :
                       nullptr, "EVENT_SPAWNS" );
@@ -231,7 +233,7 @@ std::vector<MonsterGroupResult> MonsterGroupManager::GetResultFromGroup(
 
     // Step through spawn definitions from the monster group until one is found or
     for( const MonsterGroupEntry &entry : group.monsters ) {
-        if( !is_spawn_valid( entry, now, sunset, sunrise, season, can_spawn_events ) ) {
+        if( !is_spawn_valid( world, entry, now, sunset, sunrise, season, can_spawn_events ) ) {
             continue;
         }
 

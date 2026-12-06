@@ -424,9 +424,12 @@ void install_core_snapshots(
                    lua, handle, current_runtime_generation(),
                    current_world_generation(), movement_modes_snapshot );
     } );
-    services.set_function( "time_snapshot", [require_read, current_time]( sol::this_state lua ) {
+    services.set_function( "time_snapshot", [
+                               require_read, current_time, current_runtime_generation
+    ]( sol::this_state lua ) {
         require_read();
-        return time_snapshot( lua, current_time ? current_time() : ::time_point{} );
+        return time_snapshot( lua, current_runtime_generation().world_runtime(),
+                              current_time ? current_time() : ::time_point{} );
     } );
     services.set_function( "weather_snapshot", [
                                current_runtime_generation, require_read

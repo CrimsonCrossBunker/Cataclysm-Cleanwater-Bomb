@@ -79,7 +79,7 @@
 #include "legacy_frontends/menus/ui_iteminfo.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_display_ops.h"

@@ -969,14 +969,16 @@ void map_data_common_t::load_symbol_color( const JsonObject &jo, const std::stri
     }
 }
 
-int map_data_common_t::symbol( const time_point &now ) const
+int map_data_common_t::symbol( const time_point &now,
+                                 const ccb::sim::WorldRuntime *const world ) const
 {
-    return symbol_[season_of_year( now )];
+    return symbol_[season_of_year( world, now )];
 }
 
-nc_color map_data_common_t::color( const time_point &now ) const
+nc_color map_data_common_t::color( const time_point &now,
+                                   const ccb::sim::WorldRuntime *const world ) const
 {
-    return color_[season_of_year( now )];
+    return color_[season_of_year( world, now )];
 }
 
 static bool has_any_harvest( const std::array<harvest_id, NUM_SEASONS> &harvest_by_season )
@@ -985,15 +987,17 @@ static bool has_any_harvest( const std::array<harvest_id, NUM_SEASONS> &harvest_
     return harvest_by_season != null_harvest_by_season;
 }
 
-const harvest_id &map_data_common_t::get_harvest( const time_point &now ) const
+const harvest_id &map_data_common_t::get_harvest( const time_point &now,
+        const ccb::sim::WorldRuntime *const world ) const
 {
-    return harvest_by_season[season_of_year( now )];
+    return harvest_by_season[season_of_year( world, now )];
 }
 
-const std::set<std::string> &map_data_common_t::get_harvest_names( const time_point &now ) const
+const std::set<std::string> &map_data_common_t::get_harvest_names( const time_point &now,
+        const ccb::sim::WorldRuntime *const world ) const
 {
     static const std::set<std::string> null_names = {};
-    const harvest_id &hid = get_harvest( now );
+    const harvest_id &hid = get_harvest( now, world );
     return hid.is_null() ? null_names : hid->names();
 }
 
@@ -1118,8 +1122,8 @@ void append_harvest_description( const HarvestArray &harvest_by_season, const ti
 
         // List the seasons first
         std::string seasons = enumerate_as_string( range.first, range.second,
-        [now]( const std::pair<harvest_id, season_type> &pr ) {
-            if( pr.second == season_of_year( now ) ) {
+        [now, who]( const std::pair<harvest_id, season_type> &pr ) {
+            if( pr.second == season_of_year( who != nullptr ? who->world() : nullptr, now ) ) {
                 return "<good>" + calendar::name_season( pr.second ) + "</good>";
             }
 

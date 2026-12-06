@@ -260,6 +260,7 @@ void bind_legacy_world_clock( ccb::sim::WorldRuntime &rt ) noexcept
 {
     rt.clock().bind_external( legacy_clock_read, legacy_clock_write, nullptr );
     rt.rng_engine() = ccb::sim::random::engine( nullptr );
+    bind_legacy_world_calendar( rt );
 }
 
 namespace

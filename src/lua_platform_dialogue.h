@@ -25,6 +25,7 @@ extern "C" {
 
 namespace cata::lua_platform
 {
+class scoped_npc_service_dialogue;
 class script_game_id;
 } // namespace cata::lua_platform
 
@@ -69,6 +70,7 @@ class dialogue_session
             const game_handle_runtime &runtime_identity ) noexcept;
         friend void retire_sessions_for_world( std::size_t world_generation ) noexcept;
         friend class context;
+        friend class cata::lua_platform::scoped_npc_service_dialogue;
 
         dialogue_session( std::uint64_t generation, std::string topic,
                           game_handle_runtime runtime_identity,

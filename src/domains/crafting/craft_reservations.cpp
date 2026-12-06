@@ -90,7 +90,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -254,9 +253,10 @@ static bool abstract_capacity_holds( const item &craft, const step_source_contex
 }
 
 static bool validate_established_bindings(
-    const item &craft, const step_source_context &src,
+    const ccb::sim::WorldRuntime *const rt, const item &craft, const step_source_context &src,
     const std::vector<provider_candidate> &admitted )
 {
+    const craft_reservation_index *const idx = try_get_craft_reservations( rt );
     for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( !b.established() ) {
             continue;
@@ -277,8 +277,8 @@ static bool validate_established_bindings(
                       ? provider_quality_level( *found->it, b.qual, src.present_char, true ) >= b.level
                       : found->it->typeId() == b.tool_type );
                 if( !still_qualifies ||
-                    get_craft_reservations().item_claimed_by_other(
-                        b.provider_uid, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
+                    ( idx != nullptr && idx->item_claimed_by_other(
+                          b.provider_uid, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) ) {
                     return false;
                 }
                 break;
@@ -291,8 +291,8 @@ static bool validate_established_bindings(
                            c.ter == b.ter && c.pseudo_type == b.pseudo_type;
                 } );
                 if( found == admitted.end() || !b.tile ||
-                    get_craft_reservations().provider_tile_claimed_by_other(
-                        *b.tile, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
+                    ( idx != nullptr && idx->provider_tile_claimed_by_other(
+                          *b.tile, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) ) {
                     return false;
                 }
                 if( b.req == craft_reservation::requirement_kind::quality &&
@@ -309,8 +309,8 @@ static bool validate_established_bindings(
                            c.pseudo_type == b.pseudo_type;
                 } );
                 if( found == admitted.end() ||
-                    get_craft_reservations().part_claimed_by_other(
-                        b.provider_uid, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
+                    ( idx != nullptr && idx->part_claimed_by_other(
+                          b.provider_uid, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) ) {
                     return false;
                 }
                 if( b.req == craft_reservation::requirement_kind::quality &&
@@ -389,6 +389,9 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
     if( !rec.has_steps() || idx < 0 || idx >= static_cast<int>( rec.steps().size() ) ) {
         return acquire_outcome::ok;
     }
+    if( rt == nullptr ) {
+        rt = loc.world();
+    }
     const std::vector<craft_reservation::binding> requests =
         step_binding_requests( craft, rec, idx );
     if( requests.empty() ) {
@@ -399,14 +402,13 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
             if( no_lease ) {
                 ccb::domains::items::set_reservation_expiry( craft, now + 1_hours );
             }
-            get_craft_reservations().rebuild_for_craft( loc );
+            if( rt != nullptr ) {
+                get_craft_reservations( *rt ).rebuild_for_craft( loc );
+            }
         }
         return acquire_outcome::ok;
     }
 
-    if( rt == nullptr ) {
-        rt = loc.world();
-    }
     if( rt == nullptr || rt->active_map_context() == nullptr ) {
         return acquire_outcome::provider_lost;
     }
@@ -416,7 +418,7 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
 
     ccb::sim::items::InventoryTransaction tx;
     tx.add_precheck( "established_bindings", [&]() {
-        return validate_established_bindings( craft, src, admitted );
+        return validate_established_bindings( rt, craft, src, admitted );
     } );
     tx.add_precheck( "abstract_capacity", [&]() {
         return abstract_capacity_holds( craft, src, admitted );
@@ -430,13 +432,13 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
     if( compute_binding_coverage( craft, requests, covered, needed ) ) {
         ccb::domains::items::set_reserved_tile( craft, craft_site_tile( loc ) );
         if( ccb::domains::items::peek_reservation_owner_token( craft ) != 0 ) {
-            get_craft_reservations().rebuild_for_craft( loc );
+            get_craft_reservations( *rt ).rebuild_for_craft( loc );
         }
         return acquire_outcome::ok;
     }
 
     const std::vector<provider_candidate> available =
-        filter_available_for_binding( admitted, craft );
+        filter_available_for_binding( rt, admitted, craft );
     const std::vector<provider_candidate> bindable =
         collapse_merge_classes( available, ccb::domains::items::get_reservations( craft ), requests, src.present_char );
     const std::vector<candidate_class> classes =
@@ -513,7 +515,7 @@ acquire_outcome reserve_step_resources( ccb::sim::WorldRuntime *rt, item &craft,
         ccb::domains::items::set_reserved_tile( craft, craft_site_tile( loc ) );
         ccb::domains::items::set_reservation_expiry( craft, now + 1_hours );
         ccb::domains::items::reservation_owner_token( craft );
-        get_craft_reservations().rebuild_for_craft( loc );
+        get_craft_reservations( *rt ).rebuild_for_craft( loc );
         return true;
     }, nullptr );
     tx.commit();
@@ -618,7 +620,7 @@ void craft_relocated( const item_location &landed )
         }
         rt.item_wakeups()->rebuild_for_item( craft_loc );
         if( ccb::domains::items::peek_reservation_owner_token( *( craft ) ) != 0 ) {
-            get_craft_reservations().rebuild_for_craft( craft_loc );
+            get_craft_reservations( rt ).rebuild_for_craft( craft_loc );
         }
     }
 }

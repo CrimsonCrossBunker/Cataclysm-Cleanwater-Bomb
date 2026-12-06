@@ -442,7 +442,7 @@ std::string ethereal( item const &it, unsigned int /* quantity */,
     if( it.ethereal ) {
         const time_duration turns = time_duration::from_turns(
                                         std::lround( it.get_var( "ethereal", 0.0 ) ) );
-        return string_format( _( " (%s)" ), to_string( turns, true ) );
+        return string_format( _( " (%s)" ), to_string( tname_world_or_legacy( it ), turns, true ) );
     }
     return {};
 }
@@ -678,8 +678,11 @@ std::string activity_occupany( item const &it, unsigned int /* quantity */,
         return _( " (in use)" );
     }
     // Direct mark only, so a container is not labelled for what it holds.
-    if( get_craft_reservations().is_reserved_uid( it.uid().get_value() ) ) {
-        return _( " (in use)" );
+    if( const craft_reservation_index *const idx =
+            try_get_craft_reservations( tname_world_or_legacy( it ) ) ) {
+        if( idx->is_reserved_uid( it.uid().get_value() ) ) {
+            return _( " (in use)" );
+        }
     }
     return {};
 }

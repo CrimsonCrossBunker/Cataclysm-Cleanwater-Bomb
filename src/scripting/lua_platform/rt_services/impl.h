@@ -79,13 +79,15 @@ void set_computer_value( computer &terminal, const std::string &key,
                          const sol::object &value );
 bool remove_computer_value( computer &terminal, const std::string &key );
 
-extern thread_local std::size_t platform_mapgen_callback_write_depth;
+void enter_platform_mapgen_callback_write();
+void leave_platform_mapgen_callback_write() noexcept;
+std::size_t current_platform_mapgen_callback_write_depth();
 
 class platform_mapgen_callback_write_scope
 {
     public:
         platform_mapgen_callback_write_scope() {
-            ++platform_mapgen_callback_write_depth;
+            enter_platform_mapgen_callback_write();
         }
 
         platform_mapgen_callback_write_scope(
@@ -94,7 +96,7 @@ class platform_mapgen_callback_write_scope
             const platform_mapgen_callback_write_scope & ) = delete;
 
         ~platform_mapgen_callback_write_scope() {
-            --platform_mapgen_callback_write_depth;
+            leave_platform_mapgen_callback_write();
         }
 };
 

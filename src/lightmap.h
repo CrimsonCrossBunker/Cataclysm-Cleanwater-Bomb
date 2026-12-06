@@ -90,6 +90,9 @@ static_assert( std::is_trivially_default_constructible_v<light_color_rgb> );
 
 // Returns the warm dawn/dusk tint color, or empty when not applicable
 // (alternate dimension, outside twilight). Cached per turn.
+light_color_rgb dawn_dusk_color_for_lightmap( const ccb::sim::WorldRuntime *world,
+        dimension_id dimension, const time_point &now );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/light_color_test.cpp
 light_color_rgb dawn_dusk_color_for_lightmap( dimension_id dimension, const time_point &now );
 
 enum class lit_level : uint8_t {

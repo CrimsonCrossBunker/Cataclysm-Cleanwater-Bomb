@@ -98,14 +98,14 @@ std::optional<bodypart_id> effect_body_part(
 
 sol::table snapshot_effect(
     sol::state_view lua, const effect &entry, const time_point &now,
-    const mod_manager *const mman )
+    const mod_manager *const mman, const ccb::sim::WorldRuntime *const world )
 {
     const effect snapshot = entry;
     sol::table result = lua.create_table();
     result["id"] = script_game_id(
                        "effect", snapshot.get_id().str() );
     result["name"] = snapshot.disp_name();
-    result["description"] = snapshot.disp_desc( false, now );
+    result["description"] = snapshot.disp_desc( false, now, world );
     result["short_description"] = snapshot.disp_short_desc();
     result["mod_source"] = snapshot.disp_mod_source_info( mman );
     result["uses_body_part_description"] =
@@ -220,7 +220,7 @@ sol::table list_effects(
         &creature->world()->worlds()->get_mod_manager() : nullptr;
     for( std::size_t index = 0; index < returned; ++index ) {
         items[index + 1] =
-            snapshot_effect( state, snapshots[index], now, mman );
+            snapshot_effect( state, snapshots[index], now, mman, creature->world() );
     }
     sol::table value = state.create_table();
     value["items"] = std::move( items );
@@ -307,7 +307,8 @@ sol::table get_effect(
         &creature->world()->worlds()->get_mod_manager() : nullptr;
     return make_game_value_result(
                state, sol::make_object(
-                   state, snapshot_effect( state, *entry, calendar::now( creature->world() ), mman ) ) );
+                   state, snapshot_effect( state, *entry, calendar::now( creature->world() ), mman,
+                                           creature->world() ) ) );
 }
 
 

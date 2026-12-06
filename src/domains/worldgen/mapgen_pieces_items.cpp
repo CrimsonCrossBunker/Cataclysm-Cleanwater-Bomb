@@ -190,7 +190,7 @@ class jmapgen_liquid_item : public jmapgen_piece
                     return;
                 }
                 itype_id migrated = item_controller->migrate_id( chosen_id );
-                item newliquid( migrated, calendar::start_of_cataclysm );
+                item newliquid( migrated, calendar::start_of_cataclysm_for( dat.m.world() ) );
 
                 if( amount.val > -1 ) {
                     if( amount.valmax > -1 ) {
@@ -242,7 +242,8 @@ class jmapgen_corpse : public jmapgen_piece
             }
             const mtype_id &corpse_type = random_entry_ref( dat.m.world(),  monster_group );
             item corpse = item::make_corpse( corpse_type,
-                                             std::max( calendar::now( dat.m.world() ) - age, calendar::start_of_cataclysm ) );
+                                             std::max( calendar::now( dat.m.world() ) - age,
+                                                     calendar::start_of_cataclysm_for( dat.m.world() ) ) );
             dat.m.add_item_or_charges( tripoint_bub_ms( x.get( dat.m.world() ), y.get( dat.m.world() ),
                                        dat.zlevel() + z.get( dat.m.world() ) ),
                                        corpse );
@@ -286,7 +287,7 @@ class jmapgen_item_group : public jmapgen_piece
                                point_bub_ms( x.valmax,
                                              y.valmax ),
                                dat.zlevel() + z.get( dat.m.world() ), true,
-                               calendar::start_of_cataclysm, 0, 0, faction );
+                               calendar::start_of_cataclysm_for( dat.m.world() ), 0, 0, faction );
         }
 };
 
@@ -337,7 +338,7 @@ class jmapgen_spawn_item : public jmapgen_piece
                                            dat.zlevel() + z.get( dat.m.world() ) );
                 const bool localize = can_localize && is_civic_flagpole( dat.m, pos );
                 dat.m.spawn_item( pos, localize ? itype_national_flag : chosen_id, amount.get( dat.m.world() ), 0,
-                                  calendar::start_of_cataclysm, 0, flags,
+                                  calendar::start_of_cataclysm_for( dat.m.world() ), 0, flags,
                                   localize ? civic_variant : variant, faction );
             }
         }
@@ -481,7 +482,8 @@ class jmapgen_sealed_item : public jmapgen_piece_with_has_vehicle_collision
             if( item_group_spawner ) {
                 if( chosen_furn->has_flag( ter_furn_flag::TFLAG_PLANT ) ) {
                     item seed = item_group::item_from( item_group_spawner->group_id,
-                                                       calendar::start_of_cataclysm, dat.m.world() );
+                                                       calendar::start_of_cataclysm_for( dat.m.world() ),
+                                                       dat.m.world() );
                     if( !seed.is_seed() ) {
                         return;
                     }
@@ -539,7 +541,7 @@ class jmapgen_loot : public jmapgen_piece
                 const Item_spawn_data *const isd = &result_group;
                 std::vector<item> spawn;
                 spawn.reserve( 20 );
-                isd->create( spawn, calendar::start_of_cataclysm,
+                isd->create( spawn, calendar::start_of_cataclysm_for( dat.m.world() ),
                              spawn_flags::use_spawn_rate, dat.m.world() );
                 const tripoint_bub_ms pos( ccb::sim::random::range( dat.m.world(),  x.val, x.valmax ),
                                            ccb::sim::random::range( dat.m.world(),  y.val, y.valmax ),

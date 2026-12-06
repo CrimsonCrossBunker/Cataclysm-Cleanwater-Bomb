@@ -83,7 +83,13 @@ void add_footstep( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &p
                    int distance, monster *source, const std::string &footstep );
 
 /* Make sure the sounds are all reset when we start a new game. */
+void reset_sounds( const ccb::sim::WorldRuntime &world );
+void reset_sounds( const ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void reset_sounds();
+void reset_markers( const ccb::sim::WorldRuntime &world );
+void reset_markers( const ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 void reset_markers();
 
 // Methods for processing sound events, these
@@ -95,6 +101,9 @@ void process_sounds();
 void process_sound_markers( Character *you );
 
 // Return list of points that have sound events the player can hear.
+std::vector<tripoint_bub_ms> get_footstep_markers( const ccb::sim::WorldRuntime &world );
+std::vector<tripoint_bub_ms> get_footstep_markers( const ccb::sim::WorldRuntime *world );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::vector<tripoint_bub_ms> get_footstep_markers();
 // Return list of all sounds and the list of sound cluster centroids.
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> get_monster_sounds(
@@ -102,6 +111,9 @@ std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> get_monste
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> get_monster_sounds();
 // retrieve the sound event(s?) at a location.
+std::string sound_at( const ccb::sim::WorldRuntime &world, const tripoint_bub_ms &location );
+std::string sound_at( const ccb::sim::WorldRuntime *world, const tripoint_bub_ms &location );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 std::string sound_at( const tripoint_bub_ms &location );
 /** Tells us if sound has been enabled in options */
 extern bool sound_enabled;

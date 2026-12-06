@@ -25,6 +25,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
+#include "domains/character/world_ui_session.h"
 #include "domains/game/legacy_command_bridge.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/item_armor_ops.h"
@@ -558,6 +559,12 @@ class SessionDomainOpsImpl final : public sim::session::ISessionDomainOps
 
         void use_local_map_memory( Character &who ) const override {
             ccb::domains::character::use_local_map_memory( who );
+        }
+
+        void request_client_consume_menu_reprompt( const sim::WorldRuntime &rt ) const override {
+            auto &ui = ccb::domains::character::world_ui_session( rt );
+            ui.consume_selected_items.clear();
+            ui.reopen_consume_menu = true;
         }
 };
 

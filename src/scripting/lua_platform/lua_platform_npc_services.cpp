@@ -54,28 +54,41 @@ namespace cata::lua_platform
 {
 using namespace npc_services_detail;
 
-thread_local const scoped_npc_service_dialogue *scoped_npc_service_dialogue::current_ = nullptr;
-
 scoped_npc_service_dialogue::scoped_npc_service_dialogue( ::dialogue &conversation,
         std::shared_ptr<dialogue::dialogue_session> session )
-    : previous_( current_ ), conversation_( &conversation ), session_( std::move( session ) )
+    : conversation_( &conversation ), session_( std::move( session ) )
 {
-    current_ = this;
+    if( session_ ) {
+        owner_ = session_->runtime_identity_.owner_.lock();
+        if( owner_ ) {
+            previous_ = static_cast<const scoped_npc_service_dialogue *>(
+                            owner_->active_npc_service_dialogue() );
+            owner_->set_active_npc_service_dialogue( this );
+        }
+    }
 }
 
 scoped_npc_service_dialogue::~scoped_npc_service_dialogue()
 {
-    current_ = previous_;
+    if( owner_ ) {
+        owner_->set_active_npc_service_dialogue( previous_ );
+    }
 }
 
 ::dialogue *scoped_npc_service_dialogue::current( const game_handle_runtime &runtime,
         std::size_t world )
 {
-    if( !current_ || !current_->session_ ||
-        current_->session_->validation_error( current_->conversation_, runtime, world ) ) {
+    const game_handle_runtime_owner_ptr owner = runtime.owner_.lock();
+    if( !owner || !owner->is_active() ) {
         return nullptr;
     }
-    return current_->conversation_;
+    const auto *const active =
+        static_cast<const scoped_npc_service_dialogue *>( owner->active_npc_service_dialogue() );
+    if( !active || !active->session_ ||
+        active->session_->validation_error( active->conversation_, runtime, world ) ) {
+        return nullptr;
+    }
+    return active->conversation_;
 }
 
 

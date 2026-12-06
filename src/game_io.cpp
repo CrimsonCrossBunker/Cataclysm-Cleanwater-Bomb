@@ -89,7 +89,6 @@
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
 #include "vehicle.h"
@@ -109,9 +108,6 @@
 static const dimension_id dimension_world_default( "default" );
 
 static const mod_id MOD_INFORMATION_ccb( "ccb" );
-
-// Global uistate storage anchored in game_io until WP6.4c retires remaining SIM globals
-uistatedata uistate;
 
 namespace
 {
@@ -527,12 +523,9 @@ void finalize_loaded_world_entities( ccb::sim::WorldRuntime &wr, map &here )
     get_auto_notes_settings().load( true, &wr ); // Load character auto notes settings
     get_safemode().load_character( &wr ); // Load character safemode rules
     wr.zones()->load_zones(); // Load character world zones
-    read_from_file_optional_json(
-        world_base_save_path( &wr ) / "uistate.json",
-    [&wr]( const JsonValue & jsin ) {
-        jsin.bind_world( &wr );
-        uistate.deserialize( jsin.get_object() );
-    } );
+    if( wr.services().load_session_ui_state != nullptr ) {
+        wr.services().load_session_ui_state( wr );
+    }
     bind_local_player_control( wr );
     reload_npcs( wr );
     cata_mp::mp_cleanup_stale_npcs_after_load( wr );
@@ -569,15 +562,15 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
     // populate calendar caches now, after active world is set, but before we do
     // anything else, to ensure they pick up the correct value from the save's
     // worldoptions
-    calendar::set_eternal_season( options_manager::get_option<bool>( wr.options(),
+    calendar::set_eternal_season( wr, options_manager::get_option<bool>( wr.options(),
             "ETERNAL_SEASON" ) );
-    calendar::set_season_length( options_manager::get_option<int>( wr.options(),
+    calendar::set_season_length( wr, options_manager::get_option<int>( wr.options(),
             "SEASON_LENGTH" ) );
 
-    calendar::set_eternal_night(
+    calendar::set_eternal_night( wr,
         options_manager::get_option<std::string>( wr.options(),
                 "ETERNAL_TIME_OF_DAY" ) == "night" );
-    calendar::set_eternal_day(
+    calendar::set_eternal_day( wr,
         options_manager::get_option<std::string>( wr.options(),
                 "ETERNAL_TIME_OF_DAY" ) == "day" );
 
@@ -607,11 +600,9 @@ void finalize_loaded_world_caches( ccb::sim::WorldRuntime &wr, map &here, event_
     // recalculate light level for correctly resuming crafting and disassembly
     ccb::domains::maps::build_map_cache( here, here.get_abs_sub().z() );
 
-    ccb::sim::session::set_zoom( uistate.tileset_zoom );
-    ccb::sim::session::set_overmap_zoom( uistate.overmap_tileset_zoom );
-    // Ensure tileset display is synced with loaded zoom level
-    ccb::sim::session::sync_tileset_zoom(
-        uistate.tileset_zoom, uistate.overmap_tileset_zoom );
+    if( wr.services().apply_loaded_session_ui_zoom != nullptr ) {
+        wr.services().apply_loaded_session_ui_zoom( wr );
+    }
 }
 
 } // namespace
@@ -1131,11 +1122,8 @@ bool save( ccb::sim::WorldRuntime &wr )
             !get_auto_notes_settings().save( true, &wr ) ||
             !get_safemode().save_character( &wr ) ||
             !wr.zones()->save_zones() ||
-            !write_to_file( world_base_save_path( &wr ) / "uistate.json", [&](
-        std::ostream & fout ) {
-        JsonOut jsout( fout );
-            uistate.serialize( jsout );
-        }, _( "uistate data" ) ) ) {
+            ( wr.services().save_session_ui_state != nullptr &&
+              !wr.services().save_session_ui_state( wr ) ) ) {
             debugmsg( "game not saved" );
             if constexpr( cata::lua_platform::is_enabled() ) {
                 cata::lua_platform::after_save( false, "main game save failed" );

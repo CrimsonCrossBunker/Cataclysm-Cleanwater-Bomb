@@ -390,7 +390,7 @@ bool available_log( Character &who, const item_location &log )
     map &here = target_map( who );
     return log && log->typeId() == itype_id( "log" ) && log->count() > 0 &&
            !activity_helpers::activity_item_reserved_for_other( *log, who ) &&
-           craft_reservation::usable_by_automation( *log ) &&
+           craft_reservation::usable_by_automation( who.world(), *log ) &&
            resolve_item_source( who, here, capture_item_source( who, log ) ) == log &&
            ( log.held_by( who ) || here.clear_path( who.pos_bub(), log.pos_bub( here ), 1, 1, 100 ) );
 }

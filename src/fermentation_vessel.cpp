@@ -187,7 +187,8 @@ bool collect_gas( Character &who, item &batch )
     const time_point now = calendar::now( who.world() );
     const int days = gas_days_available( batch, now );
     if( days <= 0 ||
-        ccb::domains::items::age( batch, now ) >= ccb::domains::items::composting_time( batch ) ) {
+        ccb::domains::items::age( batch, now ) >=
+        ccb::domains::items::composting_time( batch, who.world() ) ) {
         return false;
     }
     const int amount = batch.count() * days * 80 / 30;
@@ -212,7 +213,7 @@ bool finish_batch( Character &who, map &here, const tripoint_bub_ms &pos, const 
                    item &batch )
 {
     const time_point now = calendar::now( here.world() );
-    const time_duration needed = duration( here.furn( pos ), batch );
+    const time_duration needed = duration( here.furn( pos ), batch, here.world() );
     if( ccb::domains::items::age( batch, now ) < needed ) {
         return false;
     }
@@ -307,10 +308,12 @@ bool accepts( const furn_id &vessel, const item &input )
     return type && ( type->compost ? input.is_compostable() : input.is_brewable() );
 }
 
-time_duration duration( const furn_id &vessel, const item &input )
+time_duration duration( const furn_id &vessel, const item &input,
+                        const ccb::sim::WorldRuntime *const world )
 {
     const vessel_type *type = find_type( vessel );
-    return type && type->compost ? ccb::domains::items::composting_time( input ) : ccb::domains::items::brewing_time( input );
+    return type && type->compost ? ccb::domains::items::composting_time( input, world ) :
+           ccb::domains::items::brewing_time( input, world );
 }
 
 int gas_days_available( const item &input, const time_point &now )

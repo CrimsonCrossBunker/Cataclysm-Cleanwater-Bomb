@@ -622,7 +622,7 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
     }
     time = *timer_ans->int_value;
     p->add_msg_if_player( _( "You set the timer to %s." ),
-                          to_string( time_duration::from_turns( time ) ) );
+                          to_string( world, time_duration::from_turns( time ) ) );
     world->events()->send<event_type::activates_mininuke>( p->getID() );
     it->convert( itype_mininuke_act, p );
     it->countdown_point = calendar::now( world ) + time_duration::from_seconds( time );

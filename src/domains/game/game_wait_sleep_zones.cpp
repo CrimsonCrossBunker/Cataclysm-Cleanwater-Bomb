@@ -97,7 +97,6 @@
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "trap.h"
-#include "uistate.h"
 #include "veh_appliance.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"

@@ -69,7 +69,7 @@
 #include "legacy_frontends/menus/ui_iteminfo.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "visitable.h"
 #include "vitamin.h"
 #include "domains/character/char_combat_ops.h"
@@ -133,7 +133,8 @@ static std::string peek_related_recipe( const recipe *current, const recipe_subs
                                         Character &crafter );
 static int related_menu_fill( uilist &rmenu,
                               const std::vector<std::pair<itype_id, std::string>> &related_recipes,
-                              const recipe_subset &available );
+                              const recipe_subset &available,
+                              const ccb::sim::WorldRuntime *wr = nullptr );
 static void compare_recipe_with_item( const item &recipe_item, Character &crafter );
 static void prioritize_components( const recipe &recipe, Character &crafter );
 static void deprioritize_components( const recipe &recipe );
@@ -270,7 +271,14 @@ class recipe_result_info_cache
 };
 } // namespace
 
-static void nested_toggle( recipe_id rec, bool &recalc, bool &keepline )
+static void sync_crafter_ui_to_world( const Character *crafter )
+{
+    if( crafter != nullptr && crafter->world() != nullptr ) {
+        sync_crafting_ui_to_world_runtime( *crafter->world() );
+    }
+}
+
+static void nested_toggle( recipe_id rec, bool &recalc, bool &keepline, const Character *crafter )
 {
     auto loc = uistate.expanded_recipes.find( rec );
     if( loc != uistate.expanded_recipes.end() ) {
@@ -278,6 +286,7 @@ static void nested_toggle( recipe_id rec, bool &recalc, bool &keepline )
     } else {
         uistate.expanded_recipes.insert( rec );
     }
+    sync_crafter_ui_to_world( crafter );
     recalc = true;
     keepline = true;
 }
@@ -539,6 +548,9 @@ crafting_ui_impl::crafting_ui_impl( Character *crafter, const recipe_id &goto_re
       highlight_unread( get_option<bool>( "HIGHLIGHT_UNREAD_RECIPES" ) ),
       recalc_unread( highlight_unread )
 {
+    if( crafter != nullptr && crafter->world() != nullptr ) {
+        sync_crafting_ui_from_world_runtime( *crafter->world() );
+    }
     reset_quality_cache();
     crafting_group = ccb::domains::character::get_crafting_group( *(crafter) );
     crafter_i = std::find( crafting_group.begin(), crafting_group.end(),
@@ -786,7 +798,8 @@ void crafting_ui_impl::draw_subcategory_tabs()
         for( size_t i = 0; i < subcats.size(); ++i ) {
             std::string label = _( get_subcat_unprefixed( tab.cur(), subcats[i] ) );
             bool is_empty = available_recipes->empty_category(
-                                current_cat, subcats[i] != "CSC_ALL" ? subcats[i] : "" );
+                                current_cat, subcats[i] != "CSC_ALL" ? subcats[i] : "",
+                                crafter->world() );
 
             if( is_subcat_unread[tab.cur()][subcats[i]] ) {
                 label += " +";
@@ -872,7 +885,7 @@ void crafting_ui_impl::draw_recipe_list()
                     ImGui::Indent( indent_px );
                 }
 
-                std::string name = current[i]->result_name( true );
+                std::string name = current[i]->result_name( true, crafter->world() );
                 if( batch ) {
                     name = string_format( _( "%2dx %s" ), i + 1, name );
                 }
@@ -950,7 +963,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
 
         // Line 1: recipe name with inline batch controls [-] name [xN] [+]
         {
-            const std::string recipe_name = recp.result_name( true );
+            const std::string recipe_name = recp.result_name( true, crafter->world() );
             cataimgui::PushGuiFont1_5x();
             float region_w = ImGui::GetContentRegionAvail().x;
             float space = ImGui::CalcTextSize( " " ).x;
@@ -1483,7 +1496,7 @@ void crafting_ui_impl::draw_recipe_info_panel()
                 const availability &child_avail = cached_availability( *availability_cache, *crafter,
                     child, camp_crafting, inventory_override );
                 nc_color col = child_avail.color();
-                std::string child_name = child.result_name( true );
+                std::string child_name = child.result_name( true, crafter->world() );
                 ImGui::TextColored( cataimgui::imvec4_from_color( c_white ), "  \u2022 " );
                 ImGui::SameLine( 0, 0 );
                 if( nav_clickable( child_name.c_str(), col ) ) {
@@ -2337,7 +2350,8 @@ void crafting_ui_impl::recalculate_recipes()
         } else {
             const std::pair<std::vector<const recipe *>, bool> result = recipes_from_cat(
                     *available_recipes,
-                    crafting_category_id( tab.cur() ), subtab.cur() );
+                    crafting_category_id( tab.cur() ), subtab.cur(),
+                    crafter->world() );
             picking = result.first;
             skip_hidden = result.second;
             show_hidden = result.second;
@@ -2392,7 +2406,8 @@ void crafting_ui_impl::recalculate_unread()
             for( const std::string &sc : crafting_category_id( cat )->subcategories ) {
                 is_subcat_unread[cat][sc] = false;
                 const auto result = recipes_from_cat( *available_recipes,
-                                                      crafting_category_id( cat ), sc );
+                                                      crafting_category_id( cat ), sc,
+                                                      crafter->world() );
                 const std::vector<const recipe *> &recipes = result.first;
                 const bool include_hidden = result.second;
                 for( const recipe *const rcp : recipes ) {
@@ -2566,6 +2581,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
             uistate.read_recipes.insert( current[last_line]->ident() );
             last_line = -1;
         }
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = true;
     }
 
@@ -2590,7 +2606,8 @@ void crafting_ui_impl::process_action( const std::string &action_in,
                 subtab.prev();
             } while( subtab.cur() != start &&
                      available_recipes->empty_category( crafting_category_id( tab.cur() ),
-                             subtab.cur() != "CSC_ALL" ? subtab.cur() : "" ) );
+                             subtab.cur() != "CSC_ALL" ? subtab.cur() : "",
+                             crafter->world() ) );
             recalc = true;
             force_select_subtab = true;
         }
@@ -2601,7 +2618,8 @@ void crafting_ui_impl::process_action( const std::string &action_in,
                 subtab.next();
             } while( subtab.cur() != start &&
                      available_recipes->empty_category( crafting_category_id( tab.cur() ),
-                             subtab.cur() != "CSC_ALL" ? subtab.cur() : "" ) );
+                             subtab.cur() != "CSC_ALL" ? subtab.cur() : "",
+                             crafter->world() ) );
             recalc = true;
             force_select_subtab = true;
         }
@@ -2643,7 +2661,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
         if( current.empty() ) {
             popup( _( "Nothing selected!" ) );
         } else if( current[line]->is_nested() ) {
-            nested_toggle( current[line]->ident(), recalc, keepline );
+            nested_toggle( current[line]->ident(), recalc, keepline, crafter );
         } else {
             const int bs = get_batch_size();
             craft_confirm_result confirm = can_start_craft(
@@ -2663,11 +2681,13 @@ void crafting_ui_impl::process_action( const std::string &action_in,
                     chosen = current[line];
                     done = true;
                     uistate.read_recipes.insert( chosen->ident() );
+                    sync_crafter_ui_to_world( crafter );
                     break;
             }
         }
     } else if( action == "HELP_RECIPE" && selection_ok( current, line, false ) ) {
         uistate.read_recipes.insert( current[line]->ident() );
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = highlight_unread;
 
         int info_width = std::min( static_cast<int>( ImGui::GetMainViewport()->Size.x /
@@ -2704,6 +2724,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
                 manual_batch = 2;
             }
             uistate.read_recipes.insert( chosen->ident() );
+            sync_crafter_ui_to_world( crafter );
             recalc_unread = highlight_unread;
         } else {
             manual_batch = 1;
@@ -2717,6 +2738,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
         if( new_crafter_i >= 0 && new_crafter_i != crafter_i ) {
             crafter_i = new_crafter_i;
             crafter = crafting_group[crafter_i];
+            sync_crafter_ui_to_world( crafter );
             reset_quality_cache();
             available_recipes = &ccb::domains::character::get_group_available_recipes( *(crafter),  inventory_override );
             availability_cache = &guy_availability_cache[crafter->getID()];
@@ -2747,6 +2769,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
             uistate.favorite_recipes.insert( current[line]->ident() );
             uistate.read_recipes.insert( current[line]->ident() );
         }
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = highlight_unread;
     } else if( action == "HIDE_SHOW_RECIPE" && selection_ok( current, line, true ) ) {
         if( show_hidden ) {
@@ -2755,6 +2778,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
             uistate.hidden_recipes.insert( current[line]->ident() );
             uistate.read_recipes.insert( current[line]->ident() );
         }
+        sync_crafter_ui_to_world( crafter );
         recalc = true;
         recalc_unread = highlight_unread;
         keepline = true;
@@ -2776,6 +2800,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
             }
             uistate.read_recipes.insert( rcp );
         }
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = highlight_unread;
         just_toggled_unread = true;
     } else if( action == "MARK_ALL_RECIPES_READ" ) {
@@ -2825,6 +2850,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
                     uistate.read_recipes.insert( rcp->ident() );
                 }
             }
+            sync_crafter_ui_to_world( crafter );
         }
         recalc_unread = highlight_unread;
     } else if( action == "TOGGLE_UNREAD_RECIPES_FIRST" ) {
@@ -2833,6 +2859,7 @@ void crafting_ui_impl::process_action( const std::string &action_in,
         keepline = true;
     } else if( action == "RELATED_RECIPES" && selection_ok( current, line, false ) ) {
         uistate.read_recipes.insert( current[line]->ident() );
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = highlight_unread;
 
         std::string recipe_name = peek_related_recipe( current[line], *available_recipes, *crafter );
@@ -2848,10 +2875,12 @@ void crafting_ui_impl::process_action( const std::string &action_in,
         hide_ui = false;
     } else if( action == "PRIORITIZE_MISSING_COMPONENTS" && selection_ok( current, line, false ) ) {
         uistate.read_recipes.insert( current[line]->ident() );
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = highlight_unread;
         prioritize_components( *current[line], *crafter );
     } else if( action == "DEPRIORITIZE_COMPONENTS" && selection_ok( current, line, false ) ) {
         uistate.read_recipes.insert( current[line]->ident() );
+        sync_crafter_ui_to_world( crafter );
         recalc_unread = highlight_unread;
         deprioritize_components( *current[line] );
     } else if( action == "BATCH_SIZE_UP" ) {
@@ -3048,7 +3077,7 @@ std::string peek_related_recipe( const recipe *current, const recipe_subset &ava
         crafter.get_learned_recipes().of_component( tid );
     for( const recipe * const &b : known_recipes ) {
         if( available.contains( b ) ) {
-            related_results.emplace_back( b->result(), b->result_name( /*decorated=*/true ) );
+            related_results.emplace_back( b->result(), b->result_name( /*decorated=*/true, crafter.world() ) );
         }
     }
     std::stable_sort( related_results.begin(), related_results.end(), compare_second );
@@ -3062,12 +3091,12 @@ std::string peek_related_recipe( const recipe *current, const recipe_subset &ava
     if( !related_components.empty() ) {
         rel_menu.addentry( ++np_last, false, -1, _( "COMPONENTS" ) );
     }
-    np_last = related_menu_fill( rel_menu, related_components, available );
+    np_last = related_menu_fill( rel_menu, related_components, available, crafter.world() );
     if( !related_results.empty() ) {
         rel_menu.addentry( ++np_last, false, -1, _( "RESULTS" ) );
     }
 
-    related_menu_fill( rel_menu, related_results, available );
+    related_menu_fill( rel_menu, related_results, available, crafter.world() );
 
     rel_menu.settext( _( "Related recipes:" ) );
     rel_menu.query();
@@ -3089,7 +3118,8 @@ std::string peek_related_recipe( const recipe *current, const recipe_subset &ava
 
 int related_menu_fill( uilist &rmenu,
                        const std::vector<std::pair<itype_id, std::string>> &related_recipes,
-                       const recipe_subset &available )
+                       const recipe_subset &available,
+                       const ccb::sim::WorldRuntime *wr )
 {
     const std::vector<uilist_entry> &entries = rmenu.entries;
     int np_last = entries.empty() ? -1 : entries.back().retval;
@@ -3118,7 +3148,7 @@ int related_menu_fill( uilist &rmenu,
 
         // 1st pass: check if we need to add group
         for( size_t recipe_n = 0; recipe_n < current_part.size(); recipe_n++ ) {
-            if( current_part[recipe_n]->result_name( /*decorated=*/true ) != recipe_name ) {
+            if( current_part[recipe_n]->result_name( /*decorated=*/true, wr ) != recipe_name ) {
                 // add group
                 rmenu.addentry( ++np_last, false, -1, recipe_name );
                 different_recipes = true;
@@ -3134,7 +3164,7 @@ int related_menu_fill( uilist &rmenu,
         std::string prev_item_name;
         // 2nd pass: add different recipes
         for( size_t recipe_n = 0; recipe_n < current_part.size(); recipe_n++ ) {
-            std::string cur_item_name = current_part[recipe_n]->result_name( /*decorated=*/true );
+            std::string cur_item_name = current_part[recipe_n]->result_name( /*decorated=*/true, wr );
             if( cur_item_name != prev_item_name ) {
                 std::string sym = recipe_n == current_part.size() - 1 ? "└ " : "├ ";
                 rmenu.addentry( ++np_last, true, -1, sym + cur_item_name );

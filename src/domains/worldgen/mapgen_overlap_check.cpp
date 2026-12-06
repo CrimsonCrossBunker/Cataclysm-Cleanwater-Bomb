@@ -460,7 +460,8 @@ void jmapgen_objects::check_nested_overlaps(
     const mapgen_parameters &parameters,
     const std::set<point_rel_ms> &extra_furn_positions,
     const terrain_coord_map &parent_explicit_terrain,
-    const mapgen_value<ter_id> *fill_ter ) const
+    const mapgen_value<ter_id> *fill_ter,
+    ccb::internal::mapgen_split::mapgen_check_cache *active_cache ) const
 {
     std::set<point_rel_ms> furn_positions = extra_furn_positions;
     for( const jmapgen_obj &obj : objects ) {
@@ -478,9 +479,6 @@ void jmapgen_objects::check_nested_overlaps(
             }
         }
     }
-
-    ccb::internal::mapgen_split::mapgen_check_cache *active_cache =
-        ccb::internal::mapgen_split::get_active_mapgen_check_cache();
 
     if( !furn_positions.empty() &&
         check_parent_furn_vs_nested_terrain( objects, context, parameters, furn_positions,

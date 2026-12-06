@@ -935,7 +935,8 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
     if( ccb::sim::random::chance( m.world(),  3 ) ) {
         m.furn_set( layout.equipment, furn_f_crate_c );
         m.place_items( Item_spawn_data_mine_equipment, 100, tripoint_bub_ms( layout.equipment, abs_sub.z() ),
-                       tripoint_bub_ms( layout.equipment, abs_sub.z() ), true, calendar::start_of_cataclysm, 100 );
+                       tripoint_bub_ms( layout.equipment, abs_sub.z() ), true,
+                       calendar::start_of_cataclysm_for( m.world() ), 100 );
     }
 
     return true;
@@ -964,7 +965,8 @@ static bool mx_casings( map &m, const tripoint_abs_sm &abs_sub )
             if( ccb::sim::random::chance( m.world(),  2 ) ) {
                 const tripoint_bub_ms bloody_rag_loc = random_entry( m.world(),  m.points_in_radius( location,
                                                        radius ) );
-                m.spawn_item( bloody_rag_loc, itype_sheet_cotton, 1, 0, calendar::start_of_cataclysm, 0, { json_flag_FILTHY } );
+                m.spawn_item( bloody_rag_loc, itype_sheet_cotton, 1, 0,
+                              calendar::start_of_cataclysm_for( m.world() ), 0, { json_flag_FILTHY } );
             }
             if( trail && ccb::sim::random::chance( m.world(),  2 ) ) {
                 ccb::domains::maps::add_splatter_trail( m,  fd_blood, location,
@@ -1091,7 +1093,7 @@ static bool mx_corpses( map &m, const tripoint_abs_sm &abs_sub )
         const tripoint_bub_ms corpse_location = rng_map_point<tripoint_bub_ms>( m.world(), 1, abs_sub.z() );
         const std::vector<item> gibs =
             item_group::items_from( Item_spawn_data_remains_human_generic,
-                                    calendar::start_of_cataclysm, spawn_flags::none, m.world() );
+                                    calendar::start_of_cataclysm_for( m.world() ), spawn_flags::none, m.world() );
         m.spawn_items( corpse_location, gibs );
         m.add_field( corpse_location, fd_gibs_flesh, ccb::sim::random::range( m.world(),  1, 3 ) );
         //50% chance to spawn gibs and dogs in every tile around what's left of human corpse in 1-tile radius
@@ -1238,7 +1240,7 @@ void apply_function( const map_extra_id &id, map &m, const tripoint_abs_sm &abs_
         }
         case map_extra_method::update_mapgen: {
             mapgendata dat( project_to<coords::omt>( abs_sub ), m, 0.0f,
-                            calendar::start_of_cataclysm, nullptr );
+                            calendar::start_of_cataclysm_for( m.world() ), nullptr );
             applied_successfully =
                 run_mapgen_update_func( update_mapgen_id( extra.generator_id ), dat ).success();
             break;
@@ -1278,7 +1280,7 @@ void apply_function( const map_extra_id &id, tinymap &m, const tripoint_abs_omt 
         }
         case map_extra_method::update_mapgen: {
             mapgendata dat( abs_omt, *m.cast_to_map(), 0.0f,
-                            calendar::start_of_cataclysm, nullptr );
+                            calendar::start_of_cataclysm_for( m.cast_to_map()->world() ), nullptr );
             applied_successfully =
                 run_mapgen_update_func( update_mapgen_id( extra.generator_id ), dat ).success();
             break;

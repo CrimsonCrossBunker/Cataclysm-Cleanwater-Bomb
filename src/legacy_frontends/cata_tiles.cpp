@@ -20,7 +20,7 @@
 #include "tile_preparation.h"
 #include "view_snapshot.h"
 #include "legacy_frontends/sdl/tileset_loader.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 
 #include <algorithm>
 #include <array>

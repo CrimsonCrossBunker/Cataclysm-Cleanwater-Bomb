@@ -180,7 +180,7 @@ std::optional<int> iuse::view_recipes( Character *p, item *it, const tripoint_bu
     std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( saved.size() );
     for( const recipe_id &rid : saved ) {
-        options.push_back( { rid.str(), rid->result_name( /* decorated = */ true ), true } );
+        options.push_back( { rid.str(), rid->result_name( /* decorated = */ true, p != nullptr ? p->world() : nullptr ), true } );
     }
     ccb::sim::ChoiceSession::query_active( p != nullptr ? p->world() : nullptr,
                                            ccb::protocol::ChoiceSpec::select_one(

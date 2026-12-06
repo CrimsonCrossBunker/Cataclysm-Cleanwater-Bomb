@@ -692,7 +692,8 @@ void butchery_activity_actor::do_turn( player_activity &act, Character &you )
         this_bd->progress += 1_seconds;
         act.moves_left = std::max( 1, to_moves<int>( this_bd->time_to_butcher - this_bd->progress ) );
         this_bd->corpse->set_var( butcher_progress_time_var(),
-                                  to_turns<double>( calendar::now( you.world() ) - calendar::start_of_cataclysm ) );
+                                  to_turns<double>( calendar::now( you.world() ) -
+                                          calendar::start_of_cataclysm_for( you.world() ) ) );
     }
 }
 

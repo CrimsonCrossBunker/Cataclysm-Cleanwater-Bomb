@@ -23,6 +23,7 @@
 class Character;
 class map;
 class map_cursor;
+class scoped_crafting_inventory_cache;
 class vehicle_cursor;
 
 /**
@@ -118,6 +119,7 @@ class temp_crafting_inventory : public read_only_visitable
         std::map<itype_id, int> max_empty_liq_cont;
 
         std::map<itype_id, item *> pseudo_items;
+        mutable scoped_crafting_inventory_cache *active_cache_ = nullptr;
 };
 
 /** Candidate index for one paused, read-only crafting menu.  Borrowed items and
@@ -134,7 +136,6 @@ class scoped_crafting_inventory_cache
     private:
         friend class temp_crafting_inventory;
         using item_index = std::map<itype_id, std::vector<item *>>;
-        static thread_local scoped_crafting_inventory_cache *active;
         const temp_crafting_inventory &source;
         scoped_crafting_inventory_cache *previous;
         std::optional<item_index> amounts;

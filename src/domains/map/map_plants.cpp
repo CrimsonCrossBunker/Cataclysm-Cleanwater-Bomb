@@ -338,7 +338,7 @@ void ccb::domains::maps::grow_plant( map &map_self, const tripoint_bub_ms &p, Ch
                    "Checking growth on a %s, aged %s. Current stage: %s. Target stage: %s. Advancing %d stages.",
                    // Human readable time please. '7863287 s' from to_string_writable() is not a reasonable output.
                    //NOLINTNEXTLINE(cata-translations-in-debug-messages)
-                   seed->tname(), to_string( ccb::domains::items::age( *( seed ),
+                   seed->tname(), to_string( map_self.world(), ccb::domains::items::age( *( seed ),
                            calendar::now( map_self.world() ) ) ), current_stage.c_str(), target_stage.c_str(),
                    stages_to_advance );
 
@@ -363,10 +363,10 @@ void ccb::domains::maps::restock_fruits( map &map_self,  const tripoint_bub_ms &
         if( ripe &&
             local_fruit_is_ripe( map_self.world(), *ter.fruit_climate, map_self.get_abs( p ),
                                  calendar::now( map_self.world() ) ) ) {
-            const time_duration year = calendar::year_length();
+            const time_duration year = calendar::year_length( map_self.world() );
             const double days = regional_climate::model_year_days;
             const time_duration opening = year * ( *ripe / days );
-            const time_duration since_opening = ( time_past_new_year( calendar::now(
+            const time_duration since_opening = ( time_past_new_year( map_self.world(), calendar::now(
                     map_self.world() ) ) - opening +
                                                   2 * year ) % year;
             if( time_since_last_actualize > since_opening ) {
@@ -377,8 +377,9 @@ void ccb::domains::maps::restock_fruits( map &map_self,  const tripoint_bub_ms &
     }
     // Make it harvestable again if the last actualization was during a different season or year.
     const time_point last_touched = calendar::now( map_self.world() ) - time_since_last_actualize;
-    if( season_of_year( calendar::now( map_self.world() ) ) != season_of_year( last_touched ) ||
-        time_since_last_actualize >= calendar::season_length() ) {
+    if( season_of_year( map_self.world(), calendar::now( map_self.world() ) ) !=
+        season_of_year( map_self.world(), last_touched ) ||
+        time_since_last_actualize >= calendar::season_length( map_self.world() ) ) {
         map_self.ter_set( p, ter.transforms_into );
     }
 }
@@ -398,29 +399,30 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
     static const int maple_sap_per_season = 56;
 
     // How many turns to produce 1 charge (250 ml) of sap?
-    const time_duration producing_length = 0.75 * calendar::season_length();
+    const time_duration producing_length = 0.75 * calendar::season_length( map_self.world() );
 
     const time_duration turns_to_produce = producing_length / ( maple_sap_per_season * 4 );
 
     // How long of this time_since_last_actualize have we been in the producing period (late winter, early spring)?
     time_duration time_producing = 0_turns;
 
-    if( time_since_last_actualize >= calendar::year_length() ) {
+    if( time_since_last_actualize >= calendar::year_length( map_self.world() ) ) {
         time_producing = producing_length;
     } else {
         // We are only producing sap on the intersection with the sap producing season.
-        const time_duration early_spring_end = 0.5f * calendar::season_length();
-        const time_duration late_winter_start = 3.75f * calendar::season_length();
+        const time_duration early_spring_end = 0.5f * calendar::season_length( map_self.world() );
+        const time_duration late_winter_start = 3.75f * calendar::season_length( map_self.world() );
 
         const time_point last_actualize = calendar::now( map_self.world() ) - time_since_last_actualize;
-        const time_duration last_actualize_tof = time_past_new_year( last_actualize );
+        const time_duration last_actualize_tof = time_past_new_year( map_self.world(), last_actualize );
         bool last_producing = last_actualize_tof >= late_winter_start ||
                               last_actualize_tof < early_spring_end;
-        const time_duration current_tof = time_past_new_year( calendar::now( map_self.world() ) );
+        const time_duration current_tof = time_past_new_year( map_self.world(),
+                                          calendar::now( map_self.world() ) );
         bool current_producing = current_tof >= late_winter_start ||
                                  current_tof < early_spring_end;
 
-        const time_duration non_producing_length = 3.25 * calendar::season_length();
+        const time_duration non_producing_length = 3.25 * calendar::season_length( map_self.world() );
 
         if( last_producing && current_producing ) {
             if( time_since_last_actualize < non_producing_length ) {
@@ -437,14 +439,14 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
             if( last_actualize_tof < early_spring_end ) {
                 time_producing = early_spring_end - last_actualize_tof;
             } else {
-                time_producing = calendar::year_length() - last_actualize_tof + early_spring_end;
+                time_producing = calendar::year_length( map_self.world() ) - last_actualize_tof + early_spring_end;
             }
         } else if( !last_producing && current_producing ) {
             // We hit the start of late winter
             if( current_tof >= late_winter_start ) {
                 time_producing = current_tof - late_winter_start;
             } else {
-                time_producing = 0.25f * calendar::season_length() + current_tof;
+                time_producing = 0.25f * calendar::season_length( map_self.world() ) + current_tof;
             }
         }
     }

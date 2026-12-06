@@ -43,7 +43,7 @@
 #include "rng.h"
 #include "safe_reference.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include "veh_utils.h"
 #include "vehicle_control.h"
 #include "vehicle_water.h"
@@ -136,7 +136,7 @@ void consume_activity_actor::start( player_activity &act, Character &who )
             reprompt_consume_menu = false;
         }
         if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
-            uistate.consume_uistate.clear();
+            ccb::domains::character::world_ui_session( *who.world() ).clear_consume_menu();
         }
     }
     act.moves_total = was_canceled ? 0 : to_moves<int>( ccb::domains::character::get_consume_time( who,  *target ) );
@@ -189,11 +189,12 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     if( ( who.world() == nullptr || &who != who.world()->primary_avatar() ) || owned ) {
         return;
     }
+    auto &ui = ccb::domains::character::world_ui_session( *who.world() );
     if( act.id() == ACT_FIRSTAID && location ) {
-        uistate.consume_uistate.consume_menu_selected_items = { location };
+        ui.consume_selected_items = { location };
     }
     if( !avatar_action::eat_here( who ) && reprompt ) {
-        uistate.reopen_consume_menu = true;
+        ui.reopen_consume_menu = true;
     }
 }
 
@@ -203,7 +204,7 @@ void consume_activity_actor::canceled( player_activity &, Character &who )
         who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
     }
     if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
-        uistate.consume_uistate.clear();
+        ccb::domains::character::world_ui_session( *who.world() ).clear_consume_menu();
     }
 }
 

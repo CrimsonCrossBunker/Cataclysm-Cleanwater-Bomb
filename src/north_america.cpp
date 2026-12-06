@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <utility>
 
@@ -297,7 +299,60 @@ const std::unordered_map<std::string, regional_loot_table> &regional_loot_tables
     return tables;
 }
 
-thread_local const regional_loot_table *current_loot_table = nullptr;
+namespace
+{
+struct regional_loot_registry {
+    std::mutex mutex;
+    std::unordered_map<std::thread::id, const regional_loot_table *> by_thread;
+};
+
+regional_loot_registry &loot_registry()
+{
+    static regional_loot_registry registry;
+    return registry;
+}
+
+const regional_loot_table *current_regional_loot_table()
+{
+    regional_loot_registry &reg = loot_registry();
+    std::lock_guard<std::mutex> lock( reg.mutex );
+    const auto it = reg.by_thread.find( std::this_thread::get_id() );
+    return it != reg.by_thread.end() ? it->second : nullptr;
+}
+
+const regional_loot_table *swap_regional_loot_table( const regional_loot_table *next )
+{
+    regional_loot_registry &reg = loot_registry();
+    const std::thread::id tid = std::this_thread::get_id();
+    std::lock_guard<std::mutex> lock( reg.mutex );
+    const auto it = reg.by_thread.find( tid );
+    const regional_loot_table *const prev = it != reg.by_thread.end() ? it->second : nullptr;
+    if( next != nullptr ) {
+        reg.by_thread[tid] = next;
+    } else if( it != reg.by_thread.end() ) {
+        reg.by_thread.erase( it );
+    }
+    return prev;
+}
+
+const item_group_id &lookup_regional_item_group( const item_group_id &base,
+        const regional_loot_table *table )
+{
+    if( table != nullptr ) {
+        const auto found = table->groups.find( base );
+        if( found != table->groups.end() ) {
+            return found->second;
+        }
+    }
+    return base;
+}
+
+const std::string &lookup_civic_flag_variant( const regional_loot_table *table )
+{
+    static const std::string original;
+    return table != nullptr ? table->civic_flag : original;
+}
+} // namespace
 
 class water_grid
 {
@@ -443,38 +498,32 @@ std::string chart_discovery_key( std::string_view jurisdiction )
 
 scoped_regional_loot::scoped_regional_loot( const ccb::sim::WorldRuntime *const world,
         point_abs_ms position ) :
-    previous( current_loot_table )
+    previous( nullptr )
 {
-    current_loot_table = nullptr;
+    const regional_loot_table *next = nullptr;
     if( active( world ) ) {
         const auto &tables = regional_loot_tables();
         const auto found = tables.find( std::string( jurisdiction_at( position ) ) );
         if( found != tables.end() ) {
-            current_loot_table = &found->second;
+            next = &found->second;
         }
     }
+    previous = swap_regional_loot_table( next );
 }
 
 scoped_regional_loot::~scoped_regional_loot()
 {
-    current_loot_table = previous;
+    swap_regional_loot_table( previous );
 }
 
 const item_group_id &regional_item_group( const item_group_id &base )
 {
-    if( current_loot_table ) {
-        const auto found = current_loot_table->groups.find( base );
-        if( found != current_loot_table->groups.end() ) {
-            return found->second;
-        }
-    }
-    return base;
+    return lookup_regional_item_group( base, current_regional_loot_table() );
 }
 
 const std::string &civic_flag_variant()
 {
-    static const std::string original;
-    return current_loot_table ? current_loot_table->civic_flag : original;
+    return lookup_civic_flag_variant( current_regional_loot_table() );
 }
 
 mtype_id regional_monster( const ccb::sim::WorldRuntime *const world, const mtype_id &type,

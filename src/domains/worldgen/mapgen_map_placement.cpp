@@ -117,7 +117,7 @@ void map::place_spawns( const mongroup_id &group, const int chance,
 
 void map::place_gas_pump( const tripoint_bub_ms &p, int charges, const itype_id &fuel_type )
 {
-    item fuel( fuel_type, calendar::start_of_cataclysm );
+    item fuel( fuel_type, calendar::start_of_cataclysm_for( world() ) );
     fuel.charges = charges;
     add_item( p, fuel );
     ter_set( p, ter_id( ccb::domains::items::fuel_pump_terrain( fuel ) ) );
@@ -132,7 +132,7 @@ void map::place_gas_pump( const tripoint_bub_ms &p, int charges )
 
 void map::place_toilet( const tripoint_bub_ms &p, int charges )
 {
-    item water( itype_water, calendar::start_of_cataclysm );
+    item water( itype_water, calendar::start_of_cataclysm_for( world() ) );
     water.charges = charges;
     add_item( p, water );
     furn_set( p, furn_f_toilet );
@@ -164,7 +164,7 @@ void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bo
     }
     if( lootable &&
         !ccb::sim::random::chance( world(),
-                                   std::max( to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm ),
+                                   std::max( to_days<int>( calendar::now( world() ) - calendar::start_of_cataclysm_for( world() ) ),
                                            0 ) + 4 ) ) {
         ccb::domains::maps::bash( *this,  p, 9999 );
         for( const tripoint_bub_ms &loc : points_in_radius( p, 1 ) ) {
@@ -173,7 +173,7 @@ void map::place_vending( const tripoint_bub_ms &p, const item_group_id &type, bo
             }
         }
     } else {
-        place_items( type, 100, p, p, false, calendar::start_of_cataclysm );
+        place_items( type, 100, p, p, false, calendar::start_of_cataclysm_for( world() ) );
     }
 }
 
@@ -328,8 +328,10 @@ std::vector<item *> ccb::domains::maps::put_items_from_loc( map &map_self,
         const tripoint_bub_ms &p,
         const time_point &turn )
 {
+    const time_point resolved_turn = ( turn == calendar::before_time_starts ) ?
+                                     calendar::start_of_cataclysm_for( map_self.world() ) : turn;
     const std::vector<item> items =
-        item_group::items_from( group_id, turn, spawn_flags::use_spawn_rate, map_self.world() );
+        item_group::items_from( group_id, resolved_turn, spawn_flags::use_spawn_rate, map_self.world() );
     return map_self.spawn_items( p, items );
 }
 

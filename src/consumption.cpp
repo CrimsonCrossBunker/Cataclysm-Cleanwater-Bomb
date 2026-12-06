@@ -75,7 +75,6 @@
 #include "value_ptr.h"
 #include "visitable.h"
 #include "vitamin.h"
-#include "uistate.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -1123,7 +1122,8 @@ ret_val<edible_rating> ccb::domains::character::will_eat( const Character &char_
                 ( !( wr != nullptr && wr->controls() != nullptr ?
                      wr->controls()->controlled( char_self ) : char_self.has_native_player_control() ) ||
                   ( wr != nullptr && wr->primary_character() != nullptr &&
-                    &char_self == &wr->player() && uistate.distraction_toxin_food ) ) ) {
+                    &char_self == &wr->player() &&
+                    wr->distractions().distraction_toxin_food ) ) ) {
                 // NOTE: Purely visual information. Nausea is not actually a symptom of consuming mutant toxin.
                 add_consequence( _( "This is disgusting!" ), NAUSEA );
             }

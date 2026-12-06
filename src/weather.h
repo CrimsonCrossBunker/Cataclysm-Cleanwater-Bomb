@@ -192,13 +192,28 @@ weather_type_id current_weather( const weather_manager &weather,
  * Amount of sunlight incident at the ground, taking weather and time of day
  * into account.
  */
+float incident_sunlight( const ccb::sim::WorldRuntime &world, const weather_type_id &wtype,
+                         const time_point &t );
+float incident_sunlight( const ccb::sim::WorldRuntime *world, const weather_type_id &wtype,
+                         const time_point &t );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 float incident_sunlight( const weather_type_id &wtype,
                          const time_point &t );
 // Apply weather and time of day to the moonlight.
+float incident_moonlight( const ccb::sim::WorldRuntime &world, const weather_type_id &wtype,
+                          const time_point &t );
+float incident_moonlight( const ccb::sim::WorldRuntime *world, const weather_type_id &wtype,
+                          const time_point &t );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 float incident_moonlight( const weather_type_id &wtype,
                           const time_point &t );
 
 /* Amount of irradiance (W/m2) at ground after weather modifications */
+float incident_sun_irradiance( const ccb::sim::WorldRuntime &world, const weather_type_id &wtype,
+                               const time_point &t );
+float incident_sun_irradiance( const ccb::sim::WorldRuntime *world, const weather_type_id &wtype,
+                               const time_point &t );
+// STEP3-LEGACY-WRAPPER (LF-ONLY)
 float incident_sun_irradiance( const weather_type_id &wtype,
                                const time_point &t );
 

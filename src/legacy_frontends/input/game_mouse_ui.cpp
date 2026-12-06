@@ -21,7 +21,7 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "translation.h"
 #include "translations.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #if !defined(TUI)
     #include "legacy_frontends/curses/cursesport.h"
     #include "legacy_frontends/sdl/sdltiles.h"

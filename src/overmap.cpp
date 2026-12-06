@@ -7,7 +7,6 @@
 #include "localized_comparator.h"
 #include "overmap_ui.h"
 #include "sim/world/world_runtime.h"
-#include "uistate.h"
 #include "weather_gen.h"
 #include "weather_type.h"
 
@@ -710,7 +709,7 @@ oter_vision::blended_omt oter_vision::get_blended_omt_info( overmapbuffer &omb,
 }
 
 std::pair<std::string, nc_color> oter_display_lru::get_symbol_and_color( const oter_id &cur_ter,
-        om_vision_level vision )
+        om_vision_level vision, const bool show_land_use_codes )
 {
     std::pair<std::string, nc_color> ret = {"?", c_red};
     oter_t const *info = nullptr;
@@ -726,8 +725,8 @@ std::pair<std::string, nc_color> oter_display_lru::get_symbol_and_color( const o
         cache_next = ( cache_next + 1 ) % cache_size;
     }
     if( info ) {
-        ret.second = info->get_color( vision, uistate.overmap_show_land_use_codes );
-        ret.first = info->get_symbol( vision, uistate.overmap_show_land_use_codes );
+        ret.second = info->get_color( vision, show_land_use_codes );
+        ret.first = info->get_symbol( vision, show_land_use_codes );
     }
     return ret;
 }
@@ -752,7 +751,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
         cur_ter = omb.ter( omp );
     }
 
-    const bool debug_horde = uistate.overmap_debug_mongroup ||
+    const bool debug_horde = rt.overmap_ui().overmap_debug_mongroup ||
                              player_character.has_trait( trait_DEBUG_CLAIRVOYANCE_disp );
     const bool can_see_horde = overmap_ui::get_and_assign_los( args.los, player_character, omp,
         opts.sight_points ) || debug_horde ;
@@ -763,7 +762,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
     if( blink && opts.show_pc && !opts.hilite_pc && omp == player_character.pos_abs_omt() ) {
         ret.second = player_character.symbol_color();
         ret.first = "@";
-    } else if( opts.show_weather && ( uistate.overmap_debug_weather ||
+    } else if( opts.show_weather && ( rt.overmap_ui().overmap_debug_weather ||
                                       overmap_ui::get_and_assign_los( args.los_sky, player_character, omp, opts.sight_points * 2 ) ) ) {
         const weather_type_id type = overmap_ui::get_weather_at_point( &rt, omp );
         ret.second = type->map_color;
@@ -792,7 +791,7 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
         ret.first = "*";
         ret.second = c_red;
         opts.drawn_mission = true;
-    } else if( blink && uistate.overmap_show_map_notes && omb.has_note( omp ) ) {
+    } else if( blink && rt.overmap_ui().overmap_show_map_notes && omb.has_note( omp ) ) {
         std::tie( ret.first, ret.second,
                   std::ignore ) = overmap_ui::get_note_display_info( omb.note( omp ) );
     } else if( args.vision == om_vision_level::unseen ) {
@@ -824,20 +823,21 @@ std::pair<std::string, nc_color> oter_symbol_and_color( ccb::sim::WorldRuntime &
         oter_vision::blended_omt here = oter_vision::get_blended_omt_info( omb, omp, args.vision );
         ret.first = here.sym;
         ret.second = here.color;
-    } else if( !uistate.overmap_show_forest_trails && cur_ter &&
+    } else if( !rt.overmap_ui().overmap_show_forest_trails && cur_ter &&
                ( cur_ter->get_type_id() == oter_type_forest_trail_disp ) ) {
         ret = lru ? lru->get_symbol_and_color( oter_forest_disp.id(),
-        args.vision ) : std::pair<std::string, nc_color> {
-            oter_forest_disp->get_symbol( args.vision, uistate.overmap_show_land_use_codes ),
-            oter_forest_disp->get_color( args.vision, uistate.overmap_show_land_use_codes )
+        args.vision, rt.overmap_ui().overmap_show_land_use_codes ) : std::pair<std::string, nc_color> {
+            oter_forest_disp->get_symbol( args.vision, rt.overmap_ui().overmap_show_land_use_codes ),
+            oter_forest_disp->get_color( args.vision, rt.overmap_ui().overmap_show_land_use_codes )
         };
         if( opts.show_explored && omb.is_explored( omp ) ) {
             ret.second = c_dark_gray;
         }
     } else {
-        ret = lru ? lru->get_symbol_and_color( cur_ter, args.vision ) : std::pair<std::string, nc_color> {
-            cur_ter->get_symbol( args.vision, uistate.overmap_show_land_use_codes ),
-            cur_ter->get_color( args.vision, uistate.overmap_show_land_use_codes )
+        ret = lru ? lru->get_symbol_and_color( cur_ter, args.vision,
+                                               rt.overmap_ui().overmap_show_land_use_codes ) : std::pair<std::string, nc_color> {
+            cur_ter->get_symbol( args.vision, rt.overmap_ui().overmap_show_land_use_codes ),
+            cur_ter->get_color( args.vision, rt.overmap_ui().overmap_show_land_use_codes )
         };
         if( opts.show_explored && omb.is_explored( omp ) ) {
             ret.second = c_dark_gray;

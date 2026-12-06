@@ -555,7 +555,7 @@ static bool can_recharge_solar( const item &it, Character *carrier, const tripoi
         return false;
     }
     const map &here = wr->current_map();
-    return here.is_outside( pos ) && is_day( now ) &&
+    return here.is_outside( pos ) && is_day( wr, now ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
 }
@@ -570,7 +570,7 @@ static bool can_recharge_lunar( const item &it, Character *carrier, const tripoi
         return false;
     }
     const map &here = wr->current_map();
-    return here.is_outside( pos ) && is_night( now ) &&
+    return here.is_outside( pos ) && is_night( wr, now ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
 }
@@ -619,23 +619,26 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
             return;
         }
         case relic_recharge_type::LUNAR : {
+            const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
             if( can_recharge_lunar( parent, carrier, pos, now ) &&
-                get_moon_phase( now ) >= MOON_NEW &&
-                get_moon_phase( now ) <= MOON_WANING_CRESCENT ) {
+                get_moon_phase( wr, now ) >= MOON_NEW &&
+                get_moon_phase( wr, now ) <= MOON_WANING_CRESCENT ) {
                 charge.accumulate_charge( parent );
             }
             return;
         }
         case relic_recharge_type::FULL_MOON : {
+            const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
             if( can_recharge_lunar( parent, carrier, pos, now ) &&
-                get_moon_phase( now ) == MOON_FULL ) {
+                get_moon_phase( wr, now ) == MOON_FULL ) {
                 charge.accumulate_charge( parent );
             }
             return;
         }
         case relic_recharge_type::NEW_MOON : {
+            const ccb::sim::WorldRuntime *const wr = carrier != nullptr ? carrier->world() : nullptr;
             if( can_recharge_lunar( parent, carrier, pos, now ) &&
-                get_moon_phase( now ) == MOON_NEW ) {
+                get_moon_phase( wr, now ) == MOON_NEW ) {
                 charge.accumulate_charge( parent );
             }
             return;

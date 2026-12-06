@@ -61,7 +61,6 @@ class weather_generator
         int winter_humidity_manual_mod = 0;
         //How much the wind follows seasonal variation ( lower means more change )
         int base_wind_season_variation = 0;
-        static int current_winddir;
         // TODO: Use std::vector<weather_type_id> and finalise in region settings instead?
         std::vector<std::string> weather_black_list;
         std::vector<std::string> weather_white_list;
@@ -86,6 +85,9 @@ class weather_generator
         int get_wind_direction( season_type,
                                 const ccb::sim::WorldRuntime *world = nullptr ) const;
         int convert_winddir( int ) const;
+        units::temperature get_water_temperature( const ccb::sim::WorldRuntime *world,
+                const time_point &now = calendar::turn_zero ) const;
+        // STEP3-LEGACY-WRAPPER (LF-ONLY)
         units::temperature get_water_temperature( const time_point &now = calendar::turn_zero ) const;
         void test_weather( unsigned seed, const time_point &now = calendar::turn_zero,
                            ccb::sim::WorldRuntime *world = nullptr ) const;

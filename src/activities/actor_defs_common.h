@@ -48,7 +48,6 @@
 #include "spell_casting_choice.h"
 #include "type_id.h"
 #include "tool_activity_target.h"
-#include "uistate.h"
 #include "units.h"
 #include "units_fwd.h"
 #include "domains/vehicles/vehicle_work_types.h"

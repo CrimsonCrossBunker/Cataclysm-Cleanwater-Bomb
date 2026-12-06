@@ -88,7 +88,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -308,30 +307,34 @@ std::vector<provider_candidate> enumerate_admitted_providers(
 }
 
 std::vector < provider_candidate > filter_available_for_binding(
+    const ccb::sim::WorldRuntime *const world,
     std::vector < provider_candidate > admitted, const item &craft )
 {
-    const craft_reservation_index &idx = get_craft_reservations();
+    const craft_reservation_index *const idx = try_get_craft_reservations( world );
+    if( idx == nullptr ) {
+        return admitted;
+    }
     const int64_t owner = ccb::domains::items::peek_reservation_owner_token( craft );
     // Every crafting inventory hides a whole top-level item for one claimed descendant,
     // so a root holding another craft's provider is unavailable in full.
     std::set < int64_t > claimed_roots;
     for( const provider_candidate &c : admitted ) {
         if( c.kind == craft_reservation::provider_kind::item &&
-            idx.item_claimed_by_other( c.provider_uid, owner ) ) {
+            idx->item_claimed_by_other( c.provider_uid, owner ) ) {
             claimed_roots.insert( c.root_uid );
         }
     }
     admitted.erase( std::remove_if( admitted.begin(), admitted.end(),
-    [&idx, &claimed_roots, owner]( const provider_candidate & c ) {
+    [idx, &claimed_roots, owner]( const provider_candidate & c ) {
         switch( c.kind ) {
             case craft_reservation::provider_kind::item:
                 return claimed_roots.count( c.root_uid ) > 0 ||
-                       idx.item_claimed_by_other( c.provider_uid, owner );
+                       idx->item_claimed_by_other( c.provider_uid, owner );
             case craft_reservation::provider_kind::vehicle_part:
-                return idx.part_claimed_by_other( c.provider_uid, owner );
+                return idx->part_claimed_by_other( c.provider_uid, owner );
             case craft_reservation::provider_kind::furniture:
             case craft_reservation::provider_kind::terrain:
-                return c.tile && idx.provider_tile_claimed_by_other( *c.tile, owner );
+                return c.tile && idx->provider_tile_claimed_by_other( *c.tile, owner );
             default:
                 return false;
         }
@@ -348,7 +351,7 @@ bool charged_pool_feasible_without(
     const std::vector < provider_candidate > &debitable,
     const std::vector < craft_reservation::binding > &selected )
 {
-    craft_reservation::note_search_expansion();
+    craft_reservation::note_search_expansion( here.world() );
     const std::vector < std::vector < step_tool_alloc>> &allocs = ccb::domains::items::get_step_tool_allocs( craft );
     const int idx = ccb::domains::items::get_current_step( craft );
     if( idx < 0 || idx >= static_cast < int >( allocs.size() ) ) {

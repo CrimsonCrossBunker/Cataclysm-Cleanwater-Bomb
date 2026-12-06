@@ -231,13 +231,13 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         environment["position_z"] = speaker.posz();
     }
     if( requested.daylight ) {
-        environment["daylight"] = !is_night( now );
+        environment["daylight"] = !is_night( world, now );
     }
     if( requested.season ) {
         static constexpr std::array<const char *, 4> seasons = {
             "spring", "summer", "autumn", "winter"
         };
-        environment["season"] = seasons[season_of_year( now )];
+        environment["season"] = seasons[season_of_year( world, now )];
     }
     if( requested.weather ) {
         environment["weather"] = ( world != nullptr && world->weather() != nullptr )
@@ -248,7 +248,7 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
                                    ? world->sim_ops()->dimension_prefix_str() : std::string();
     }
     if( requested.moon_phase ) {
-        environment["moon_phase"] = static_cast<int>( get_moon_phase( now ) );
+        environment["moon_phase"] = static_cast<int>( get_moon_phase( world, now ) );
     }
     if( requested.turns_since_midnight ) {
         environment["turns_since_midnight"] = to_turns<int>( time_past_midnight( now ) );

@@ -174,7 +174,8 @@ sol::table forget_recipe_category_result(
         recipes_from_cat(
             known,
             crafting_category_id( requested_category.value() ),
-            subcategory ).first;
+            subcategory,
+            character->world() ).first;
     for( const recipe *definition : matches ) {
         character->forget_recipe( definition );
     }

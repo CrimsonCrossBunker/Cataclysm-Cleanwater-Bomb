@@ -82,7 +82,8 @@ sol::table snapshot_weather_point(
     sol::state_view lua,
     const w_point &point,
     const weather_type_id &condition,
-    const time_point &at );
+    const time_point &at,
+    const ccb::sim::WorldRuntime *world = nullptr );
 sol::table snapshot_current_weather(
     sol::this_state lua,
     ccb::sim::WorldRuntime *world );

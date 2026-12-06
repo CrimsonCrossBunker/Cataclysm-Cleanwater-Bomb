@@ -13,7 +13,7 @@
 #include "try_parse_integer.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "legacy_frontends/output_ui.h"
 
 #if defined(__ANDROID__)

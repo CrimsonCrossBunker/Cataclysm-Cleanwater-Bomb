@@ -115,9 +115,9 @@ void serialize_json( ccb::sim::WorldRuntime &wr, std::ostream &fout )
     json.member( "savegame_loading_version", savegame_version );
     json.member( "turn", calendar::now( wr ) );
     json.member( "debug_mode", debug_mode );
-    json.member( "calendar_start", calendar::start_of_cataclysm );
-    json.member( "game_start", calendar::start_of_game );
-    json.member( "initial_season", static_cast<int>( calendar::initial_season ) );
+    json.member( "calendar_start", calendar::start_of_cataclysm_for( wr ) );
+    json.member( "game_start", calendar::start_of_game_for( wr ) );
+    json.member( "initial_season", static_cast<int>( calendar::initial_season_for( wr ) ) );
     json.member( "dimension_prefix", get_dimension_prefix( wr ) );
     json.member( "auto_travel_mode", sw.auto_travel_mode );
     json.member( "run_mode", static_cast<int>( sw.safe_mode ) );
@@ -240,8 +240,8 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
     data.read( "turn", tmpturn );
     data.read( "debug_mode", debug_mode );
     data.read( "calendar_start", tmpcalstart );
-    calendar::initial_season = static_cast<season_type>( data.get_int( "initial_season",
-        static_cast<int>( SPRING ) ) );
+    calendar::set_initial_season( wr, static_cast<season_type>( data.get_int( "initial_season",
+                                  static_cast<int>( SPRING ) ) ) );
 
     dimension_id loaded_dimension_prefix;
     if( data.read( "dimension_prefix", loaded_dimension_prefix ) ) {
@@ -267,11 +267,14 @@ void unserialize_impl( ccb::sim::WorldRuntime &wr, const JsonObject &data )
     data.read( "view_offset_z", sw.u.mind().view_offset.z() );
 
     calendar::set_now( wr, time_point( tmpturn ) );
-    calendar::start_of_cataclysm = time_point( tmpcalstart );
+    const time_point cataclysm_start( tmpcalstart );
+    calendar::set_start_of_cataclysm( wr, cataclysm_start );
 
-    if( !data.read( "game_start", calendar::start_of_game ) ) {
-        calendar::start_of_game = calendar::start_of_cataclysm;
+    time_point game_start_tp;
+    if( !data.read( "game_start", game_start_tp ) ) {
+        game_start_tp = cataclysm_start;
     }
+    calendar::set_start_of_game( wr, game_start_tp );
 
     load_map( wr, project_combine( com, lev ), /*pump_events=*/true );
 

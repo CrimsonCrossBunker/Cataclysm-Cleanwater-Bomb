@@ -8,29 +8,43 @@
 
 using namespace ccb::internal::item_sub_split;
 
-// Cache for can_craft in final_info.
-static std::unordered_map<const recipe *, bool> can_craft_recipe_cache;
-static time_point cache_valid_turn;
-// Craftability changes within a turn, which the turn stamp alone cannot see.
-static uint64_t cache_valid_reservation_generation = 0;
+namespace
+{
+struct CanCraftRecipeCache {
+    std::unordered_map<const recipe *, bool> entries;
+    time_point valid_turn = calendar::turn_zero;
+    uint64_t valid_reservation_generation = 0;
+};
+} // namespace
 
 static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &crafting_inv,
                               const time_point &now, const Character *crafter )
 {
-    const uint64_t reservation_generation = get_craft_reservations().generation();
-    if( cache_valid_turn != now ||
-        cache_valid_reservation_generation != reservation_generation ) {
-        cache_valid_turn = now;
-        cache_valid_reservation_generation = reservation_generation;
-        can_craft_recipe_cache.clear();
+    ccb::sim::WorldRuntime *const wr = crafter != nullptr ? crafter->world() : nullptr;
+    if( wr == nullptr ) {
+        return r->deduped_requirements().can_make_with_inventory(
+                   crafter, crafting_inv,
+                   r->get_component_filter(), 1, craft_flags::stop_on_failure );
     }
-    if( can_craft_recipe_cache.count( r ) > 0 ) {
-        return can_craft_recipe_cache.at( r );
+    std::shared_ptr<void> &slot = wr->can_craft_cache_slot();
+    if( !slot ) {
+        slot = std::make_shared<CanCraftRecipeCache>();
     }
-    can_craft_recipe_cache[r] = r->deduped_requirements().can_make_with_inventory(
-                                    crafter, crafting_inv,
-                                    r->get_component_filter(), 1, craft_flags::stop_on_failure );
-    return can_craft_recipe_cache.at( r );
+    CanCraftRecipeCache &cache = *static_cast<CanCraftRecipeCache *>( slot.get() );
+    const uint64_t reservation_generation = get_craft_reservations( wr ).generation();
+    if( cache.valid_turn != now ||
+        cache.valid_reservation_generation != reservation_generation ) {
+        cache.valid_turn = now;
+        cache.valid_reservation_generation = reservation_generation;
+        cache.entries.clear();
+    }
+    if( cache.entries.count( r ) > 0 ) {
+        return cache.entries.at( r );
+    }
+    cache.entries[r] = r->deduped_requirements().can_make_with_inventory(
+                           crafter, crafting_inv,
+                           r->get_component_filter(), 1, craft_flags::stop_on_failure );
+    return cache.entries.at( r );
 }
 
 namespace
@@ -213,7 +227,9 @@ void append_transform_and_notes_info( const item &item_self, std::vector<iteminf
                 info.emplace_back( "DESCRIPTION",
                                    _( "It's done and <info>can be activated</info>." ) );
             } else {
-                const std::string time = to_string_clipped( time_duration::from_turns( *time_to_do ) );
+                const std::string time = to_string_clipped(
+                                             item_self.runtime_state().world,
+                                             time_duration::from_turns( *time_to_do ) );
                 info.emplace_back( "DESCRIPTION",
                                    string_format( _( "It will be done in %s." ),
                                                   time.c_str() ) );
@@ -270,7 +286,8 @@ void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo
                                                         calendar::now( player_character.world() ),
                                                         &player_character );
                 // Endarken recipes that can't be crafted with the survivor's inventory
-                const std::string name = r->result_name( /* decorated = */ true );
+                const std::string name = r->result_name( /* decorated = */ true,
+                                         player_character.world() );
                 crafts.emplace_back( can_make ? name : string_format( "<dark>%s</dark>", name ) );
             }
             const std::string recipes = enumerate_lcsorted_with_limit( crafts, 15 );

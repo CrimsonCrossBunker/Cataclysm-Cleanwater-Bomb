@@ -284,7 +284,7 @@ std::string npc::get_restock_interval() const
 {
     time_duration const restock_remaining =
         restock + myclass->get_shop_restock_interval() - calendar::now( world() );
-    std::string restock_rem = to_string( restock_remaining );
+    std::string restock_rem = to_string( world(), restock_remaining );
     return restock_rem;
 }
 

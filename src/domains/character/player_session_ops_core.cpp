@@ -1,4 +1,5 @@
 #include "domains/character/player_session_state.h"
+#include "domains/character/world_ui_session.h"
 
 #include <memory>
 #include <set>
@@ -47,6 +48,28 @@
 
 static const faction_id faction_your_followers( "your_followers" );
 static const mfaction_str_id monfaction_player( "player" );
+
+namespace ccb::domains::character
+{
+
+WorldUiSessionState &world_ui_session( const ccb::sim::WorldRuntime &wr )
+{
+    std::shared_ptr<void> &slot = wr.ui_session_slot();
+    if( !slot ) {
+        slot = std::make_shared<WorldUiSessionState>();
+    }
+    return *static_cast<WorldUiSessionState *>( slot.get() );
+}
+
+WorldUiSessionState *world_ui_session_opt( const ccb::sim::WorldRuntime *wr )
+{
+    if( wr == nullptr ) {
+        return nullptr;
+    }
+    return &world_ui_session( *wr );
+}
+
+} // namespace ccb::domains::character
 
 namespace
 {

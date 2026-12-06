@@ -288,7 +288,7 @@ void talk_function::quote_vehicle_full_repair( npc &p )
     p.set_value( vehicle_full_repair_cost, cost );
     p.set_value( vehicle_full_repair_cost_text, format_money( cost ) );
     p.set_value( vehicle_full_repair_time, to_turns<int>( repair_time ) );
-    p.set_value( vehicle_full_repair_time_text, to_string_approx( repair_time ) );
+    p.set_value( vehicle_full_repair_time_text, to_string_approx( p.world(), repair_time ) );
     p.set_value( vehicle_full_repair_status, "quoted" );
 }
 
@@ -491,7 +491,7 @@ void execute_vehicle_part_repair_service( map &here, npc &p, Character &player_c
             "npctalk_funcs::repair_vehicle_part",
             string_format( _( "Repair the %1$s's %2$s to pristine condition for %3$s?  "
                               "Estimated time: %4$s." ), veh.name, part.name(), format_money( cost ),
-                           to_string_approx( repair_time ) ) ) );
+                           to_string_approx( here.world(), repair_time ) ) ) );
     if( !repair_ans || repair_ans->cancelled || !repair_ans->confirmed ) {
         return;
     }
@@ -574,7 +574,7 @@ void execute_vehicle_part_remove_service( map &here, npc &p, Character &player_c
             string_format( _( "Remove the %1$s from the %2$s for %3$s?  All recovered items will be "
                               "placed on the front counter.  Estimated time: %4$s." ),
                            part.name(), veh.name, format_money( cost ),
-                           to_string_approx( removal_time ) ) ) );
+                           to_string_approx( here.world(), removal_time ) ) ) );
     if( !remove_ans || remove_ans->cancelled || !remove_ans->confirmed ) {
         return;
     }
@@ -674,10 +674,10 @@ static bool confirm_vehicle_part_install_warnings(
         string_format( _( "Install %1$d copies of %2$s in the selected area of the %3$s "
                           "for %4$s?  Estimated total time: %5$s." ),
                        entries.size(), part.name(), veh.name, format_money( total_cost ),
-                       to_string_approx( total_time ) ) :
+                       to_string_approx( player_character.world(), total_time ) ) :
         string_format( _( "Install %1$s into the %2$s for %3$s?  Estimated time: %4$s." ),
                        candidates.front().location->tname(), veh.name, format_money( total_cost ),
-                       to_string_approx( total_time ) );
+                       to_string_approx( player_character.world(), total_time ) );
     const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active(
                 player_character.world(),
                 ccb::protocol::ChoiceSpec::confirm( "npctalk_funcs::install_vehicle_part", confirmation ) );

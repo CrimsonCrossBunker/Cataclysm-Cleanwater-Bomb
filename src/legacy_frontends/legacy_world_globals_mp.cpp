@@ -12,6 +12,7 @@
 #include "session/multiplayer/mp_internal.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
+#include "legacy_frontends/uistate.h"
 #include "get_version.h"
 #include "item_location.h"
 #include "json.h"
@@ -691,6 +692,7 @@ void client_update_inventory_activity_view()
 {
     if( g != nullptr ) {
         client_update_inventory_activity_view( g->runtime() );
+        flush_pending_world_ui_requests_to_uistate( g->runtime() );
     }
 }
 void apply_player_feedback( const JsonObject &state )

@@ -362,7 +362,7 @@ float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) cons
         return 0.0f;
     }
 
-    if( incident_sun_irradiance( world->weather()->weather_id,
+    if( incident_sun_irradiance( world, world->weather()->weather_id,
                                  calendar::now( world ) ) > irradiance::moderate ) {
         return std::pow( ccb::domains::game::natural_light_level( *world, pos.z() ) / 80.0f, 8 );
     }

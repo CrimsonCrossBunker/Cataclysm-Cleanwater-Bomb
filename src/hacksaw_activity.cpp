@@ -78,7 +78,7 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
     const float weariness = ccb::domains::character::exertion_adjusted_move_multiplier( who,  preview.exertion_level() );
     const time_duration duration = time_duration::from_turns( remaining * weariness / who.get_speed() );
     query += "\n" + std::string( _( "Time to complete: " ) ) +
-             colorize( to_string( duration, true ), c_light_gray );
+             colorize( to_string( who.world(), duration, true ), c_light_gray );
     if( ccb::domains::items::uses_firing_requirements( tool ) ) {
         const int per_turn = std::max( 1, static_cast<int>( who.get_speed() * weariness ) );
         const int first = std::min( remaining, std::max( 1,

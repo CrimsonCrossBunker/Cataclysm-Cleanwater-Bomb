@@ -20,6 +20,11 @@ class map;
 class player_activity;
 class time_duration;
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 namespace fermentation_vessel
 {
 enum class operation : int { deposit, start, finish, drain, gather_gas, recover };
@@ -39,7 +44,8 @@ struct command {
 
 units::volume capacity( const furn_id &vessel );
 bool accepts( const furn_id &vessel, const item &input );
-time_duration duration( const furn_id &vessel, const item &input );
+time_duration duration( const furn_id &vessel, const item &input,
+                        const ccb::sim::WorldRuntime *world = nullptr );
 int gas_days_available( const item &input, const time_point &now );
 command capture( const Character &who, map &here, const tripoint_bub_ms &pos, operation action,
                  const item *batch = nullptr );

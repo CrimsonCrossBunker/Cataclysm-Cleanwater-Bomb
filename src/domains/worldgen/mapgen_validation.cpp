@@ -77,6 +77,17 @@ void mapgen_function_json::check() const
     }
 }
 
+void mapgen_function_json::check_with_cache(
+    ccb::internal::mapgen_split::mapgen_check_cache *active_cache ) const
+{
+    check_common( active_cache );
+
+    if( predecessor_mapgen != oter_str_id::NULL_ID() && expects_predecessor() ) {
+        debugmsg( "%s uses both predecessor_mapgen and expects_predecessor; these features are "
+                  "incompatible", context_ );
+    }
+}
+
 void mapgen_function_json::check_consistent_with( const oter_t &ter ) const
 {
     bool requires_predecessor = ter.has_flag( oter_flags::requires_predecessor );
@@ -86,12 +97,14 @@ void mapgen_function_json::check_consistent_with( const oter_t &ter ) const
     }
 }
 
-void mapgen_function_json_nested::check() const
+void mapgen_function_json_nested::check(
+    ccb::internal::mapgen_split::mapgen_check_cache *active_cache ) const
 {
-    check_common();
+    check_common( active_cache );
 }
 
-void mapgen_function_json_base::check_common() const
+void mapgen_function_json_base::check_common(
+    ccb::internal::mapgen_split::mapgen_check_cache *active_cache ) const
 {
     if( static_cast<int>( flags_.test( jmapgen_flags::allow_terrain_under_other_data ) ) +
         static_cast<int>( flags_.test( jmapgen_flags::dismantle_all_before_placing_terrain ) ) +
@@ -152,7 +165,7 @@ void mapgen_function_json_base::check_common() const
         }
 
         objects.check_nested_overlaps( context_, parameters, setmap_furn,
-                                       parent_terrain, get_fill_ter() );
+                                       parent_terrain, get_fill_ter(), active_cache );
     }
 }
 

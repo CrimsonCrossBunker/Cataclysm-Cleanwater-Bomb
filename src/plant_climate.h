@@ -48,7 +48,7 @@ bool has_local_fruit_climate( const ccb::sim::WorldRuntime *world, const tripoin
 // First ripe day of the current model year. No value if the climate cannot ripen the fruit.
 std::optional<int> local_fruit_ripe_day( const ccb::sim::WorldRuntime *world,
         const fruit_climate_profile &fruit, const tripoint_abs_ms &pos );
-int fruit_model_day( time_point when );
+int fruit_model_day( const ccb::sim::WorldRuntime *world, time_point when );
 bool local_fruit_is_ripe( const ccb::sim::WorldRuntime *world, const fruit_climate_profile &fruit,
                           const tripoint_abs_ms &pos, time_point when );
 void clear_plant_climate_cache();

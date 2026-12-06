@@ -394,8 +394,11 @@ std::optional<std::string> vehicle_part_removal_denial( const vehicle &target,
         const vehicle_part &part )
 {
     const vpart_info &info = part.info();
-    if( get_craft_reservations().vehicle_part_reserved( part.get_base().uid().get_value() ) ) {
-        return _( "A craft in progress is using this part.\n" );
+    if( const craft_reservation_index *const idx = try_get_craft_reservations(
+                target.world() != nullptr ? target.world() : part.get_base().runtime_state().world ) ) {
+        if( idx->vehicle_part_reserved( part.get_base().uid().get_value() ) ) {
+            return _( "A craft in progress is using this part.\n" );
+        }
     }
     if( target.has_part( "NO_MODIFY_VEHICLE" ) && !info.has_flag( "SIMPLE_PART" ) &&
         !info.has_flag( "SMASH_REMOVE" ) ) {

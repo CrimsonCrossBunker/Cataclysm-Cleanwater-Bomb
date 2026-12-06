@@ -330,7 +330,7 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
         }
     }
 
-    mon->add_effect( effect_sheared, calendar::season_length() );
+    mon->add_effect( effect_sheared, calendar::season_length( who.world() ) );
     if( shearing_tie ) {
         mon->remove_effect( effect_tied );
     }

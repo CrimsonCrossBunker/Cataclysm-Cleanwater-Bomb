@@ -38,6 +38,11 @@ struct oter_t;
 template <typename E> struct enum_traits;
 template <typename Id> class mapgen_value;
 
+namespace ccb::internal::mapgen_split
+{
+struct mapgen_check_cache;
+} // namespace ccb::internal::mapgen_split
+
 using building_gen_pointer = void ( * )( mapgendata & );
 
 //////////////////////////////////////////////////////////////////////////
@@ -56,6 +61,9 @@ class mapgen_function
         virtual void setup() { } // throws
         virtual void finalize_parameters() { }
         virtual void check() const { }
+        virtual void check_with_cache( ccb::internal::mapgen_split::mapgen_check_cache * ) const {
+            check();
+        }
         virtual void check_consistent_with( const oter_t & ) const { }
         virtual bool expects_predecessor() const {
             return false;
@@ -452,7 +460,8 @@ struct jmapgen_objects {
             const mapgen_parameters &parameters,
             const std::set<point_rel_ms> &extra_furn_positions,
             const terrain_coord_map &parent_explicit_terrain,
-            const mapgen_value<ter_id> *fill_ter ) const;
+            const mapgen_value<ter_id> *fill_ter,
+            ccb::internal::mapgen_split::mapgen_check_cache *active_cache = nullptr ) const;
 
         void apply( const mapgendata &dat, mapgen_phase, const std::string &context ) const;
         void apply( const mapgendata &dat, mapgen_phase, const tripoint_rel_ms &offset,
@@ -530,7 +539,8 @@ class mapgen_function_json_base
         virtual void setup_setmap_internal() { }
         void finalize_parameters_common();
 
-        void check_common() const;
+        void check_common(
+            ccb::internal::mapgen_split::mapgen_check_cache *active_cache = nullptr ) const;
 
         mapgen_arguments get_args( const mapgendata &md, mapgen_parameter_scope ) const;
 
@@ -554,6 +564,8 @@ class mapgen_function_json : public mapgen_function_json_base, public virtual ma
         void setup() override;
         void finalize_parameters() override;
         void check() const override;
+        void check_with_cache(
+            ccb::internal::mapgen_split::mapgen_check_cache *active_cache ) const override;
         void check_consistent_with( const oter_t & ) const override;
         bool expects_predecessor() const override;
         void generate( mapgendata & ) override;
@@ -591,7 +603,7 @@ class update_mapgen_function_json : public mapgen_function_json_base
         void setup();
         bool setup_update( const JsonObject &jo );
         void finalize_parameters();
-        void check() const;
+        void check( ccb::internal::mapgen_split::mapgen_check_cache *active_cache = nullptr ) const;
         // Returns an empty string on success and the name of a colliding "vehicle" on failure.
         ret_val<void> update_map(
             ccb::sim::WorldRuntime *rt,
@@ -678,7 +690,7 @@ class mapgen_function_json_nested : public mapgen_function_json_base
     public:
         void setup();
         void finalize_parameters();
-        void check() const;
+        void check( ccb::internal::mapgen_split::mapgen_check_cache *active_cache = nullptr ) const;
         mapgen_function_json_nested( JsonObject &&jsobj, const std::string &context );
         mapgen_function_json_nested( const std::string &context, int size,
                                      jmapgen_objects placements, std::vector<jmapgen_setmap> setmap,

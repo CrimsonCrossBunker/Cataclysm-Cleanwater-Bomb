@@ -901,7 +901,7 @@ void pp_generator::execute( map &md, const tripoint_abs_omt &p,
     }
 
     const int days_since_cataclysm = to_days<int>( calendar::now( md.world() ) -
-                                     calendar::start_of_cataclysm );
+                                     calendar::start_of_cataclysm_for( md.world() ) );
 
     std::map<sub_generator_type, uint8_t> type_counts;
     for( const pp_sub_generator &sg : sub_generators_ ) {

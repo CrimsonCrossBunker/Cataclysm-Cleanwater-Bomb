@@ -35,7 +35,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"

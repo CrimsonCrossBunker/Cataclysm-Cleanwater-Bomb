@@ -295,7 +295,7 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
         item * parent ) {
             // Only roots: this callback sees every descendant, and item::use_charges
             // descends again, so a reserved root must prune its subtree here.
-            if( parent == nullptr && craft_reservation::contains_reserved( *e ) ) {
+            if( parent == nullptr && craft_reservation::contains_reserved( world(), *e ) ) {
                 return VisitResponse::SKIP;
             }
             if( e->use_charges( what, qty, res, pos_bub(), filter, this, in_tools ) ) {

@@ -45,12 +45,12 @@
 
 diary_page::diary_page() = default;
 
-std::string diary_page::entry_name() const
+std::string diary_page::entry_name( const ccb::sim::WorldRuntime *const world ) const
 {
-    return get_diary_time_str( turn, time_acc );
+    return get_diary_time_str( world, turn, time_acc );
 }
 
-std::string diary_page_summary::entry_name() const
+std::string diary_page_summary::entry_name( const ccb::sim::WorldRuntime *const ) const
 {
     return _( "Summary" );
 }
@@ -61,8 +61,9 @@ std::vector<std::string> diary::get_pages_list() const
 {
     std::vector<std::string> result;
     result.reserve( pages.size() );
+    const ccb::sim::WorldRuntime *const wr = resolve_world();
     for( const std::unique_ptr<diary_page> &n : pages ) {
-        result.push_back( n->entry_name() );
+        result.push_back( n->entry_name( wr ) );
     }
     return result;
 }
@@ -134,19 +135,20 @@ void diary::open_summary_page()
     Character &you = wr->u();
     const time_point now = calendar::now( you.world() );
     add_to_change_list( _( "It is currently:" ) );
-    add_to_change_list( get_diary_time_str( now, time_acc() ) );
+    add_to_change_list( get_diary_time_str( wr, now, time_acc() ) );
     add_to_change_list( "" );
     add_to_change_list( _( "You have survived:" ) );
-    add_to_change_list( get_diary_time_since_str( now - calendar::start_of_cataclysm,
+    add_to_change_list( get_diary_time_since_str( now - calendar::start_of_cataclysm_for( wr ),
                         time_acc(), false ) );
     add_to_change_list( _( "You have been playing for:" ) );
-    add_to_change_list( get_diary_time_since_str( now - calendar::start_of_game,
+    add_to_change_list( get_diary_time_since_str( now - calendar::start_of_game_for( wr ),
                         time_acc(), false ) );
     add_to_change_list( "" );
-    const std::string season_name = calendar::name_season( season_of_year( now ) );
+    const std::string season_name = calendar::name_season( season_of_year( wr, now ) );
     add_to_change_list( string_format( _( "It is currently %s." ), season_name ) );
     add_to_change_list( string_format( _( "%s will last for %d more days." ), season_name,
-                                       to_days<int>( calendar::season_length() ) - day_of_season<int>( now ) ) );
+                                       to_days<int>( calendar::season_length( wr ) ) -
+                                       day_of_season<int>( wr, now ) ) );
     add_to_change_list( "" );
     auto snippets = ccb::domains::character::get_snippets( you );
     if( snippets.empty() ) {
@@ -503,10 +505,11 @@ std::string diary::get_head_text( bool is_summary )
 {
 
     if( !pages.empty() ) {
+        const ccb::sim::WorldRuntime *const wr = resolve_world();
         const diary_page *prevpageptr = get_page_ptr( -1, false );
         const diary_page *currpageptr = get_page_ptr();
         const time_point prev_turn = ( prevpageptr != nullptr ) ? prevpageptr->turn :
-                                     calendar::start_of_game;
+                                     calendar::start_of_game_for( wr );
         const time_duration turn_diff = currpageptr->turn - prev_turn;
         std::string time_diff_text;
         if( prevpageptr ) {
@@ -522,7 +525,7 @@ std::string diary::get_head_text( bool is_summary )
             //~ %3$s is the time point when the current entry was created
             return string_format( _( "Entry: %1$d/%2$d, %3$s" ),
                                   opened_page, pages.size() - 1,
-                                  get_diary_time_str( currpageptr->turn, currpageptr->time_acc ) );
+                                  get_diary_time_str( wr, currpageptr->turn, currpageptr->time_acc ) );
         } else {
             //~ Head text of second and later diary entries
             //~ %1$d is the current entry number, %2$d is the number of entries in total
@@ -530,7 +533,7 @@ std::string diary::get_head_text( bool is_summary )
             //~ %4$s is time relative to the previous entry
             return string_format( _( "Entry: %1$d/%2$d, %3$s, %4$s" ),
                                   opened_page, pages.size() - 1,
-                                  get_diary_time_str( currpageptr->turn, currpageptr->time_acc ),
+                                  get_diary_time_str( wr, currpageptr->turn, currpageptr->time_acc ),
                                   time_diff_text );
         }
     }
@@ -553,7 +556,7 @@ void diary::death_entry( ccb::sim::WorldRuntime *const world )
 void diary::add_summary_page()
 {
     std::unique_ptr<diary_page> summary( new diary_page_summary() );
-    summary->turn = calendar::start_of_cataclysm;
+    summary->turn = calendar::start_of_cataclysm_for( resolve_world() );
     summary->time_acc = time_accuracy::FULL;
     diary::pages.push_back( std::move( summary ) );
 }

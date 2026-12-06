@@ -170,19 +170,20 @@ sol::table movement_modes_snapshot( sol::this_state lua, const Character &player
     return result;
 }
 
-sol::table time_snapshot( sol::this_state lua, const ::time_point &now )
+sol::table time_snapshot( sol::this_state lua, const ccb::sim::WorldRuntime *const world,
+                          const ::time_point &now )
 {
-    const season_type season = season_of_year( now );
+    const season_type season = season_of_year( world, now );
     sol::state_view state( lua );
     sol::table result = state.create_table();
     result["turn"] = to_turn<std::int64_t>( now );
-    result["year"] = calendar::years_since_cataclysm( now ) + 1;
+    result["year"] = calendar::years_since_cataclysm( world, now ) + 1;
     result["season_id"] = season_id( season );
     result["season_name"] = calendar::name_season( season );
-    result["day"] = day_of_season<int>( now ) + 1;
+    result["day"] = day_of_season<int>( world, now ) + 1;
     result["hour"] = hour_of_day<int>( now );
     result["minute"] = minute_of_hour<int>( now );
-    result["display"] = to_string( now );
+    result["display"] = to_string( world, now );
     return result;
 }
 

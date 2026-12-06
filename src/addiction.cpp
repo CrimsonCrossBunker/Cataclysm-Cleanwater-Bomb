@@ -87,10 +87,32 @@ const std::vector<add_type> &add_type::get_all()
     return add_type_factory.get_all();
 }
 
+namespace
+{
+constexpr int add_dream_alcohol_key = 1001;
+constexpr int add_dream_diazepam_key = 1002;
+constexpr int add_dream_cocaine_key = 1003;
+constexpr int add_dream_crack_key = 1004;
+constexpr int add_dream_nicotine_key = 1005;
+constexpr int add_dream_cannabis_key = 1006;
+constexpr int add_dream_opiate_key = 1007;
+constexpr int add_dream_amphetamine_key = 1008;
+
+time_point &dream_timestamp( Character &u, const int key )
+{
+    auto &dreams = u.metabolism().last_addiction_dream;
+    auto it = dreams.find( key );
+    if( it == dreams.end() ) {
+        it = dreams.emplace( key, calendar::turn_zero ).first;
+    }
+    return it->second;
+}
+} // namespace
+
 static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
 {
-    static time_point last_alc_dream = calendar::turn_zero;
-    static time_point last_dia_dream = calendar::turn_zero;
+    time_point &last_alc_dream = dream_timestamp( u, add_dream_alcohol_key );
+    time_point &last_dia_dream = dream_timestamp( u, add_dream_diazepam_key );
     const bool recent_dream = ( is_alcohol &&
                                 ( calendar::now( u.world() ) - last_alc_dream < 2_hours ) ) ||
                               ( !is_alcohol && ( calendar::now( u.world() ) - last_dia_dream < 2_hours ) );
@@ -149,8 +171,8 @@ static bool alcohol_diazepam_add( Character &u, int in, bool is_alcohol )
 
 static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
 {
-    static time_point last_coke_dream = calendar::turn_zero;
-    static time_point last_crack_dream = calendar::turn_zero;
+    time_point &last_coke_dream = dream_timestamp( u, add_dream_cocaine_key );
+    time_point &last_crack_dream = dream_timestamp( u, add_dream_crack_key );
     const bool recent_dream = ( is_crack &&
                                 ( calendar::now( u.world() ) - last_crack_dream < 2_hours ) ) ||
                               ( !is_crack && ( calendar::now( u.world() ) - last_coke_dream < 2_hours ) );
@@ -161,8 +183,8 @@ static bool crack_coke_add( Character &u, int in, int stim, bool is_crack )
     const morale_type morale_type = !is_crack ? morale_craving_cocaine :
                                     morale_craving_crack;
     bool ret = false;
-    auto run_addict_eff = [&ret, &morale_type]( Character & u, int in, bool is_crack,
-    const std::string & snippet ) {
+    auto run_addict_eff = [&ret, &morale_type, &last_crack_dream, &last_coke_dream]( Character & u,
+    int in, bool is_crack, const std::string & snippet ) {
         u.add_msg_if_player( m_warning,
                              SNIPPET.random_from_category( snippet, u.world() ).value_or( translation() ).translated() );
         u.add_morale( morale_type, -20, -15 * in );
@@ -204,7 +226,7 @@ static bool nicotine_effect( Character &u, addiction &add )
             return false;
         }
     }
-    static time_point last_dream = calendar::turn_zero;
+    time_point &last_dream = dream_timestamp( u, add_dream_nicotine_key );
     const int in = std::min( 20, add.intensity );
     const int current_stim = u.get_stim();
     if( ccb::sim::random::chance( u.world(),  2000 - 20 * in ) && ( !u.in_sleep_state() ||
@@ -243,7 +265,7 @@ static bool cannabis_effect( Character &u, addiction &add )
             return false;
         }
     }
-    static time_point last_dream = calendar::turn_zero;
+    time_point &last_dream = dream_timestamp( u, add_dream_cannabis_key );
     const int in = std::min( 20, add.intensity );
 
     bool ret = false;
@@ -317,7 +339,7 @@ static bool opiate_effect( Character &u, addiction &add )
             return false;
         }
     }
-    static time_point last_dream = calendar::turn_zero;
+    time_point &last_dream = dream_timestamp( u, add_dream_opiate_key );
     const int in = std::min( 20, add.intensity );
     if( calendar::once_every( u.world(), time_duration::from_turns( 100 - in * 4 ) ) &&
         u.get_painkiller() > 20 - in ) {
@@ -375,7 +397,7 @@ static bool amphetamine_effect( Character &u, addiction &add )
             return false;
         }
     }
-    static time_point last_dream = calendar::turn_zero;
+    time_point &last_dream = dream_timestamp( u, add_dream_amphetamine_key );
     const int in = std::min( 20, add.intensity );
     const int current_stim = u.get_stim();
     bool ret = false;

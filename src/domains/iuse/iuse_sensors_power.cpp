@@ -441,7 +441,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
 
     /* Possibly used twice. Worth spending the time to precalculate. */
     const units::temperature player_local_temp = weather.get_temperature( p->pos_bub() );
-    const float sun_irrad = sun_irradiance( calendar::now( world ) );
+    const float sun_irrad = sun_irradiance( world, calendar::now( world ) );
 
     if( !ccb::domains::items::activation_success( *( it ), world ) ) {
         p->add_msg_if_player( m_bad, _( "The %s doesn't seem to work.  Try again." ),
@@ -459,7 +459,7 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
             here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p->pos_bub() ) ) {
             temperature_str = print_temperature(
                                   weather.get_cur_weather_gen().get_water_temperature(
-                                      calendar::now( world ) ) );
+                                      world, calendar::now( world ) ) );
         } else {
             temperature_str = print_temperature( player_local_temp );
         }
@@ -536,8 +536,8 @@ std::optional<int> iuse::sextant( Character *p, item *it, const tripoint_bub_ms 
     }
     map &here = target_map( p );
     ccb::sim::WorldRuntime *const world = here.world();
-    const std::pair<units::angle, units::angle> sun_position = sun_azimuth_altitude( calendar::now(
-                world ) );
+    const std::pair<units::angle, units::angle> sun_position = sun_azimuth_altitude( world,
+            calendar::now( world ) );
     const float altitude = to_degrees( sun_position.second );
 
     if( !ccb::domains::items::activation_success( *( it ), world ) ) {
@@ -581,13 +581,13 @@ std::optional<int> iuse::dbg_lux_meter( Character *p, item *, const tripoint_bub
     if( world == nullptr || world->weather() == nullptr ) {
         throw std::logic_error( "iuse::dbg_lux_meter requires active weather" );
     }
-    const float incident_light = incident_sunlight( current_weather( *world->weather(),
+    const float incident_light = incident_sunlight( world, current_weather( *world->weather(),
                                  here.get_abs( pos ) ),
                                  calendar::now( world ) );
     const float nat_light = ccb::domains::game::natural_light_level( *world, pos.z() );
-    const float sunlight = sun_light_at( calendar::now( world ) );
-    const float sun_irrad = sun_irradiance( calendar::now( world ) );
-    const float incident_irrad = incident_sun_irradiance( current_weather( *world->weather(),
+    const float sunlight = sun_light_at( world, calendar::now( world ) );
+    const float sun_irrad = sun_irradiance( world, calendar::now( world ) );
+    const float incident_irrad = incident_sun_irradiance( world, current_weather( *world->weather(),
                                  here.get_abs( pos ) ),
                                  calendar::now( world ) );
     p->add_msg_if_player( m_neutral,

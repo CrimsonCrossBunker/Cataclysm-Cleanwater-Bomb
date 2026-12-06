@@ -26,6 +26,7 @@
 #include "trap.h"
 #include "wound.h"
 #include "domains/character/char_crafting_ops.h"
+#include "domains/character/world_ui_session.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_session_hooks.h"
@@ -298,15 +299,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
 
     if( !owned && patient == &who &&
         who.world() != nullptr && &who == who.world()->primary_avatar() ) {
-        ccb::sim::WorldRuntime *const world = who.world();
-        uistate.open_menu = [world]() {
-            item_location consume_loc;
-            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr,
-                                                 consume_loc );
-            if( world != nullptr && world->primary_avatar() != nullptr ) {
-                avatar_action::eat_or_use( *world->primary_avatar(), consume_loc );
-            }
-        };
+        ccb::domains::character::world_ui_session( *who.world() ).open_consume_menu_requested = true;
     }
 }
 
@@ -316,7 +309,7 @@ void firstaid_activity_actor::canceled( player_activity &, Character &who )
         who.world()->mp_hooks()->client_cancel_inventory_activity( *who.world() );
     }
     if( who.world() != nullptr && &who == who.world()->primary_avatar() ) {
-        uistate.consume_uistate.clear();
+        ccb::domains::character::world_ui_session( *who.world() ).clear_consume_menu();
     }
 }
 

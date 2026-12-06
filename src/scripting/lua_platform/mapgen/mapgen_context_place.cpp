@@ -107,7 +107,8 @@ void script_mapgen_context::place_item(
     consume( static_cast<std::size_t>( quantity ) );
     state.data->m.spawn_item(
         position, type, static_cast<unsigned>( quantity ), charges,
-        calendar::start_of_cataclysm, 0, {}, "", faction_id );
+        calendar::start_of_cataclysm_for( state.data != nullptr ? state.data->m.world() : nullptr ),
+        0, {}, "", faction_id );
 }
 
 void script_mapgen_context::place_item_group(
@@ -128,7 +129,9 @@ void script_mapgen_context::place_item_group(
     consume( static_cast<std::size_t>( x2 - x1 + 1 ) *
              static_cast<std::size_t>( y2 - y1 + 1 ) );
     state.data->m.place_items( group, chance, start, end, true,
-                               calendar::start_of_cataclysm, 0, 0, faction_id );
+                               calendar::start_of_cataclysm_for(
+                                   state.data != nullptr ? state.data->m.world() : nullptr ),
+                               0, 0, faction_id );
 }
 
 void script_mapgen_context::place_liquid(
@@ -310,11 +313,12 @@ void script_mapgen_context::place_corpse(
     context_state &state = require_write_state();
     const tripoint_bub_ms position = bounded_position( state, point( x, y ) );
     consume( 1 );
+    const ccb::sim::WorldRuntime *const wr = state.data != nullptr ? state.data->m.world() : nullptr;
     const std::int64_t corpse_turn =
-        to_turn<std::int64_t>( calendar::now( state.data != nullptr ? state.data->m.world() : nullptr ) ) -
+        to_turn<std::int64_t>( calendar::now( wr ) ) -
         static_cast<std::int64_t>( age_days ) * to_turns<std::int64_t>( 1_days );
     const std::int64_t earliest_turn =
-        to_turn<std::int64_t>( calendar::start_of_cataclysm );
+        to_turn<std::int64_t>( calendar::start_of_cataclysm_for( wr ) );
     const time_point corpse_time = time_point::from_turn(
                                        static_cast<int>( std::max( corpse_turn,
                                            earliest_turn ) ) );
@@ -507,15 +511,16 @@ void script_mapgen_context::place_sealed_item(
     const std::size_t cost = item_type ? static_cast<std::size_t>( quantity ) : 1;
     consume( cost + ( group ? 1 : 0 ) );
     state.data->m.furn_set( position, furn_str_id::NULL_ID().id() );
+    const ccb::sim::WorldRuntime *const wr = state.data != nullptr ? state.data->m.world() : nullptr;
     if( item_type ) {
         state.data->m.spawn_item(
             position, *item_type, static_cast<unsigned>( quantity ), charges,
-            calendar::start_of_cataclysm, 0, {}, "", faction_id );
+            calendar::start_of_cataclysm_for( wr ), 0, {}, "", faction_id );
     }
     if( group ) {
         state.data->m.place_items(
             *group, item_group_chance, position, position, true,
-            calendar::start_of_cataclysm, 0, 0, faction_id );
+            calendar::start_of_cataclysm_for( wr ), 0, 0, faction_id );
     }
     state.data->m.furn_set( position, furniture.id() );
 }

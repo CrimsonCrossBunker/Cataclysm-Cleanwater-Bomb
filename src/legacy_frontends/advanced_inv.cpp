@@ -75,7 +75,7 @@
 #include "legacy_frontends/menus/ui_iteminfo.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "domains/character/char_combat_ops.h"
@@ -114,6 +114,9 @@ void create_advanced_inv()
     } else {
         advinv.reset();
         cancel_aim_processing();
+        if( g != nullptr ) {
+            g->runtime().activity_ui().aim_transfer_reset_pending = false;
+        }
     }
 }
 
@@ -1854,6 +1857,9 @@ void advanced_inventory::action_examine( advanced_inv_listitem *sitem,
         ret = g->inventory_item_menu( loc, info_startx, info_width,
                                       src == advanced_inventory::side::left ? game::LEFT_OF_INFO : game::RIGHT_OF_INFO );
         always_recalc = false;
+        if( g != nullptr ) {
+            flush_pending_world_ui_requests_to_uistate( g->runtime() );
+        }
         // Eating either defers a container choice or starts an activity that
         // reopens the consume menu when done.  In both cases AIM must close
         // instead of leaving an orphaned re-entry callback behind.
@@ -2547,6 +2553,9 @@ void advanced_inventory::temp_hide()
     shortcut_context.reset();
     do_return_entry();
     cancel_aim_processing();
+    if( g != nullptr ) {
+        g->runtime().activity_ui().aim_transfer_reset_pending = false;
+    }
 }
 
 void advanced_inventory::hide_for_activity()

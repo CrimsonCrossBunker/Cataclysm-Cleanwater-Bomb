@@ -242,13 +242,14 @@ sol::table snapshot_weather_point(
     sol::state_view lua,
     const w_point &point,
     const weather_type_id &condition,
-    const time_point &at )
+    const time_point &at,
+    const ccb::sim::WorldRuntime *const world )
 {
     sol::table result =
         lua.create_table();
     result["at"] =
         script_time_point::from_native(
-            at );
+            at, world );
     result["weather"] =
         script_game_id(
             "weather_type",
@@ -280,13 +281,13 @@ sol::table snapshot_weather_point(
                 condition->precip );
         result["sunlight"] =
             incident_sunlight(
-                condition, at );
+                world, condition, at );
         result["sun_irradiance"] =
             incident_sun_irradiance(
-                condition, at );
+                world, condition, at );
         result["moonlight"] =
             incident_moonlight(
-                condition, at );
+                world, condition, at );
     } else {
         result["precipitation_mm_per_hour"] =
             0.0;
@@ -298,9 +299,9 @@ sol::table snapshot_weather_point(
             0.0;
     }
     result["is_day"] =
-        is_day( at );
+        is_day( world, at );
     result["is_night"] =
-        is_night( at );
+        is_night( world, at );
     return result;
 }
 
@@ -382,7 +383,8 @@ sol::table snapshot_current_weather(
             state,
             *weather.weather_precise,
             weather.weather_id,
-            calendar::now( weather.world() ) );
+            calendar::now( weather.world() ),
+            weather.world() );
     return result;
 }
 
@@ -513,7 +515,7 @@ sol::table forecast_weather(
         items[index + 1] =
             snapshot_weather_point(
                 state, point,
-                condition, at );
+                condition, at, &rt );
     }
     sol::table result =
         state.create_table();

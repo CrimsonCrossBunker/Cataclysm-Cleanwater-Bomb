@@ -6,8 +6,10 @@
 #include <algorithm>
 #include <functional>
 #include <iterator>
+#include <memory>
 #include <utility>
 
+#include "cata_assert.h"
 #include "creature.h"
 #include "flexbuffer_json.h"
 #include "item.h"
@@ -15,6 +17,7 @@
 #include "item_uid.h"
 #include "json.h"
 #include "map.h"
+#include "sim/world/world_runtime.h"
 #include "visitable.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -79,17 +82,39 @@ bool merge_equivalent( const item &lhs, const item &rhs )
            static_cast<bool>( lhs.stacks_with( rhs ) );
 }
 
-bool contains_reserved( const item &it )
+namespace
 {
-    const craft_reservation_index &idx = get_craft_reservations();
+
+const ccb::sim::WorldRuntime *resolve_item_world( const item &it ) noexcept
+{
+    if( it.runtime_state().world != nullptr ) {
+        return it.runtime_state().world;
+    }
+    const ccb::sim::WorldRuntime *found = nullptr;
+    it.visit_items( [&found]( const item *const node, const item * ) {
+        if( node->runtime_state().world != nullptr ) {
+            found = node->runtime_state().world;
+            return VisitResponse::ABORT;
+        }
+        return VisitResponse::NEXT;
+    } );
+    return found;
+}
+
+} // namespace
+
+bool contains_reserved( const ccb::sim::WorldRuntime *const world, const item &it )
+{
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : resolve_item_world( it );
+    const craft_reservation_index *const idx = try_get_craft_reservations( wr );
     // The common state is an empty index, and this runs per item in every inventory
     // formation, charge walk and automation scan; the walk must cost nothing then.
-    if( !idx.any_item_claims() ) {
+    if( idx == nullptr || !idx->any_item_claims() ) {
         return false;
     }
     bool found = false;
-    it.visit_items( [&idx, &found]( const item * node, const item * ) {
-        if( idx.is_reserved_uid( node->uid().get_value() ) ) {
+    it.visit_items( [idx, &found]( const item * node, const item * ) {
+        if( idx->is_reserved_uid( node->uid().get_value() ) ) {
             found = true;
             return VisitResponse::ABORT;
         }
@@ -98,9 +123,21 @@ bool contains_reserved( const item &it )
     return found;
 }
 
+bool contains_reserved( const item &it )
+{
+    return contains_reserved( resolve_item_world( it ), it );
+}
+
+bool usable_by_automation( const ccb::sim::WorldRuntime *const world, const item &it )
+{
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : resolve_item_world( it );
+    const craft_reservation_index *const idx = try_get_craft_reservations( wr );
+    return idx == nullptr || !idx->is_reserved_uid( it.uid().get_value() );
+}
+
 bool usable_by_automation( const item &it )
 {
-    return !get_craft_reservations().is_reserved_uid( it.uid().get_value() );
+    return usable_by_automation( resolve_item_world( it ), it );
 }
 
 bool contains_live_craft( const item &it )
@@ -117,13 +154,14 @@ bool contains_live_craft( const item &it )
     return found;
 }
 
-bool contains_reserved_or_live_craft( const item &it )
+bool contains_reserved_or_live_craft( const ccb::sim::WorldRuntime *const world, const item &it )
 {
-    const craft_reservation_index &idx = get_craft_reservations();
-    const bool any_claims = idx.any_item_claims();
+    const ccb::sim::WorldRuntime *const wr = world != nullptr ? world : resolve_item_world( it );
+    const craft_reservation_index *const idx = try_get_craft_reservations( wr );
+    const bool any_claims = idx != nullptr && idx->any_item_claims();
     bool found = false;
-    it.visit_items( [&idx, any_claims, &found]( const item * node, const item * ) {
-        if( ( any_claims && idx.is_reserved_uid( node->uid().get_value() ) ) ||
+    it.visit_items( [idx, any_claims, &found]( const item * node, const item * ) {
+        if( ( any_claims && idx->is_reserved_uid( node->uid().get_value() ) ) ||
             ( node->is_craft() &&
               ccb::domains::items::get_passive_started_at( *(node) ) != calendar::before_time_starts ) ) {
             found = true;
@@ -134,8 +172,22 @@ bool contains_reserved_or_live_craft( const item &it )
     return found;
 }
 
-scoped_own_claims::scoped_own_claims( const item &craft )
+bool contains_reserved_or_live_craft( const item &it )
 {
+    return contains_reserved_or_live_craft( resolve_item_world( it ), it );
+}
+
+scoped_own_claims::scoped_own_claims( const item &craft )
+    : scoped_own_claims( resolve_item_world( craft ), craft )
+{
+}
+
+scoped_own_claims::scoped_own_claims( const ccb::sim::WorldRuntime *const world, const item &craft )
+    : world_( world != nullptr ? world : resolve_item_world( craft ) )
+{
+    if( world_ == nullptr ) {
+        return;
+    }
     std::set<int64_t> items;
     std::set<int64_t> parts;
     std::set<tripoint_abs_ms> tiles;
@@ -157,13 +209,15 @@ scoped_own_claims::scoped_own_claims( const item &craft )
                 break;
         }
     }
-    get_craft_reservations().set_overlay( std::move( items ), std::move( parts ),
-                                          std::move( tiles ) );
+    get_craft_reservations( *world_ ).set_overlay( std::move( items ), std::move( parts ),
+            std::move( tiles ) );
 }
 
 scoped_own_claims::~scoped_own_claims()
 {
-    get_craft_reservations().clear_overlay();
+    if( world_ != nullptr ) {
+        get_craft_reservations( *world_ ).clear_overlay();
+    }
 }
 
 bool bashing_would_break_reservation( map &here, const Creature &who,
@@ -172,8 +226,9 @@ bool bashing_would_break_reservation( map &here, const Creature &who,
     // this sits in the pathfinder's inner loop, so the cheap exits run before the item
     // walk: nothing claimed anywhere, the state most of the game runs in, then a tile
     // that needs no bashing
-    const craft_reservation_index &idx = get_craft_reservations();
-    if( !idx.any_claims() ) {
+    const ccb::sim::WorldRuntime *const wr = here.world() != nullptr ? here.world() : who.world();
+    const craft_reservation_index *const idx = try_get_craft_reservations( wr );
+    if( idx == nullptr || !idx->any_claims() ) {
         return false;
     }
     if( here.passable_through( p ) || !ccb::domains::maps::is_bashable( here,  p ) ) {
@@ -187,36 +242,36 @@ bool bashing_would_break_reservation( map &here, const Creature &who,
 
     const tripoint_abs_ms abs = here.get_abs( p );
     // Bashing craft's own site breaks the craft, not just providers on it
-    if( idx.craft_site_reserved( abs ) || idx.provider_tile_reserved( abs ) ) {
+    if( idx->craft_site_reserved( abs ) || idx->provider_tile_reserved( abs ) ) {
         return true;
     }
 
     for( const item &stack_item : here.i_at( p ) ) {
-        if( contains_reserved( stack_item ) ) {
+        if( contains_reserved( wr, stack_item ) ) {
             return true;
         }
     }
     return false;
 }
 
-namespace
+uint64_t search_expansions_total( const ccb::sim::WorldRuntime *const world )
 {
-uint64_t expansions_total = 0;
-} // namespace
-
-uint64_t search_expansions_total()
-{
-    return expansions_total;
+    const craft_reservation_index *const idx = try_get_craft_reservations( world );
+    return idx != nullptr ? idx->expansions_total() : 0;
 }
 
-void note_search_expansion()
+void note_search_expansion( const ccb::sim::WorldRuntime *const world )
 {
-    ++expansions_total;
+    if( world != nullptr ) {
+        get_craft_reservations( *world ).note_expansion();
+    }
 }
 
-void reset_search_expansions()
+void reset_search_expansions( ccb::sim::WorldRuntime *const world )
 {
-    expansions_total = 0;
+    if( world != nullptr ) {
+        get_craft_reservations( *world ).reset_expansions();
+    }
 }
 
 } // namespace craft_reservation
@@ -575,8 +630,30 @@ uint64_t craft_reservation_index::generation() const
     return generation_;
 }
 
-craft_reservation_index &get_craft_reservations()
+const craft_reservation_index *try_get_craft_reservations(
+    const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    static craft_reservation_index index;
-    return index;
+    if( world == nullptr ) {
+        return nullptr;
+    }
+    return static_cast<const craft_reservation_index *>( world->craft_reservations_slot().get() );
+}
+
+craft_reservation_index &get_craft_reservations( const ccb::sim::WorldRuntime &world )
+{
+    std::shared_ptr<void> &slot = world.craft_reservations_slot();
+    std::shared_ptr<craft_reservation_index> idx =
+        std::static_pointer_cast<craft_reservation_index>( slot );
+    if( !idx ) {
+        idx = std::make_shared<craft_reservation_index>();
+        idx->bind_world( &world );
+        slot = idx;
+    }
+    return *idx;
+}
+
+craft_reservation_index &get_craft_reservations( const ccb::sim::WorldRuntime *const world )
+{
+    cata_assert( world != nullptr );
+    return get_craft_reservations( *world );
 }

@@ -556,7 +556,7 @@ void write_static_monster_revive_forms( native_flex_writer &json, const sol::tab
 {
     json.member( "revive_forms" );
     json.start_array();
-    const std::string &revive_owner = source.empty() ? active_ordered_mod_id() : source;
+    const std::string revive_owner = source.empty() ? active_ordered_mod_id() : source;
     for( std::size_t i = 1, count = revive_forms.size(); i <= count; ++i ) {
         const sol::table form = revive_forms.raw_get<sol::table>( i );
         json.start_object();

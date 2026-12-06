@@ -778,17 +778,20 @@ static void append_effect_frequency_summary( const effect &eff, const bool reduc
     }
 }
 
-std::string effect::disp_desc( bool reduced, const time_point &now ) const
+std::string effect::disp_desc( bool reduced, const time_point &now,
+                               const ccb::sim::WorldRuntime *const world ) const
 {
     std::string ret;
     const time_duration effect_dur_elapsed = now - start_time;
     const std::string timestr = to_turns<int>( effect_dur_elapsed ) == 0 ?
                                 _( "just now" ) :
                                 string_format( _( "%s ago" ),
-                                        debug_mode ? to_string( effect_dur_elapsed ) : to_string_clipped( effect_dur_elapsed ) );
+                                        debug_mode ? to_string( world, effect_dur_elapsed ) :
+                                        to_string_clipped( world, effect_dur_elapsed ) );
     ret += string_format( _( "Effect started: <color_white>%s</color>" ), timestr );
     if( debug_mode ) {
-        ret += string_format( _( "Effect ends in: <color_white>%s</color>" ), to_string( duration ) );
+        ret += string_format( _( "Effect ends in: <color_white>%s</color>" ),
+                              to_string( world, duration ) );
     }
     if( !ret.empty() && ret.back() != '\n' ) {
         ret += "\n";

@@ -135,10 +135,10 @@ void Character::identify( const item &item )
         add_msg_if_player( m_info, _( "It would be easier to master if you'd have skill expertise in %s." ),
                            style_to_learn->primary_skill->name() );
         add_msg_if_player( m_info, _( "A training session with this book takes %s." ),
-                           to_string_clipped( reading->time ) );
+                           to_string_clipped( world(), reading->time ) );
     } else {
         add_msg_if_player( m_info, _( "A chapter of this book takes %s to read." ),
-                           to_string_clipped( reading->time ) );
+                           to_string_clipped( world(), reading->time ) );
     }
 
     std::vector<std::string> crafting_recipes;
@@ -149,9 +149,9 @@ void Character::identify( const item &item )
             continue;
         }
         if( elem.recipe->is_practice() ) {
-            practice_recipes.emplace_back( elem.recipe->result_name() );
+            practice_recipes.emplace_back( elem.recipe->result_name( false, world() ) );
         } else {
-            crafting_recipes.emplace_back( elem.name() );
+            crafting_recipes.emplace_back( elem.name( world() ) );
         }
     }
     if( !crafting_recipes.empty() ) {

@@ -18,6 +18,8 @@ void clear_items( map &here, int zlevel );
 void clear_items( int zlevel );
 void clear_zones( ccb::sim::WorldRuntime &rt );
 void clear_zones();
+void clear_reservations( ccb::sim::WorldRuntime &rt );
+// STEP3-LEGACY-WRAPPER (LF-ONLY): tests/player_helpers.cpp
 void clear_reservations();
 void clear_map( int zmin = -2, int zmax = 0 );
 void clear_map_without_vision( int zmin = -2, int zmax = 0 );

@@ -82,14 +82,14 @@ struct diary_page {
     /*maximal power level the character has*/
     units::energy max_power_level;
 
-    virtual std::string entry_name() const;
+    virtual std::string entry_name( const ccb::sim::WorldRuntime *world = nullptr ) const;
     virtual bool is_summary() const {
         return false;
     }
 };
 
 struct diary_page_summary : public diary_page {
-    std::string entry_name() const override;
+    std::string entry_name( const ccb::sim::WorldRuntime *world = nullptr ) const override;
     bool is_summary() const override {
         return true;
     }

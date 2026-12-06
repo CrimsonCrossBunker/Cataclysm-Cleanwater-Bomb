@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -27,15 +28,32 @@ static constexpr float moonlight_per_quarter = 1.5f;
 
 // Divided by 100 to prevent overflowing when converted to moves
 const int calendar::INDEFINITELY_LONG( std::numeric_limits<int>::max() / 100 );
-static bool is_eternal_season = false;
-static bool is_eternal_night = false;
-static bool is_eternal_day = false;
-static int cur_season_length = 1;
-static lat_long location = { 42.36_degrees, -71.06_degrees };
 
-time_point calendar::start_of_cataclysm = calendar::turn_zero;
-time_point calendar::start_of_game = calendar::turn_zero;
-season_type calendar::initial_season = SPRING;
+namespace
+{
+struct SeasonalCycleCache {
+    std::optional<regional_climate::coordinates> season_location;
+    std::optional<regional_climate::seasonal_cycle> local_season_cycle;
+};
+
+const SeasonalCycleCache *find_seasonal_cycle_cache( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    if( world == nullptr || !world->calendar_state().seasonal_cycle_slot ) {
+        return nullptr;
+    }
+    return static_cast<const SeasonalCycleCache *>(
+               world->calendar_state().seasonal_cycle_slot.get() );
+}
+
+SeasonalCycleCache &get_or_create_seasonal_cycle_cache( ccb::sim::WorldRuntime &world )
+{
+    std::shared_ptr<void> &slot = world.calendar_state().seasonal_cycle_slot;
+    if( !slot ) {
+        slot = std::make_shared<SeasonalCycleCache>();
+    }
+    return *static_cast<SeasonalCycleCache *>( slot.get() );
+}
+} // namespace
 
 // The solar altitudes at which light changes in various ways
 static constexpr units::angle astronomical_dawn = -18_degrees;
@@ -94,9 +112,10 @@ std::string enum_to_string<time_accuracy>( time_accuracy acc )
 // *INDENT-ON*
 } // namespace io
 
-moon_phase get_moon_phase( const time_point &p )
+moon_phase get_moon_phase( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    const time_duration moon_phase_duration = calendar::season_from_default_ratio() * lunar_month();
+    const time_duration moon_phase_duration =
+        calendar::season_from_default_ratio( world ) * lunar_month();
     // Switch moon phase at noon so it stays the same all night
     const int num_middays = to_days<int>( p - calendar::turn_zero + 1_days / 2 );
     const time_duration nearest_midnight = num_middays * 1_days;
@@ -107,23 +126,35 @@ moon_phase get_moon_phase( const time_point &p )
     return static_cast<moon_phase>( current_phase );
 }
 
+moon_phase get_moon_phase( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return get_moon_phase( &world, p );
+}
+
 static constexpr time_duration angle_to_time( const units::angle &a )
 {
     return a / 15.0_degrees * 1_hours;
 }
 
-season_effective_time::season_effective_time( const time_point &t_ )
+season_effective_time::season_effective_time( const ccb::sim::WorldRuntime *const world,
+        const time_point &t_ )
     : t( t_ )
 {
-    if( calendar::eternal_season() ) {
-        const time_point start_midnight =
-            calendar::start_of_game - time_past_midnight( calendar::start_of_game );
+    if( calendar::eternal_season( world ) ) {
+        const time_point start_game = calendar::start_of_game_for( world );
+        const time_point start_midnight = start_game - time_past_midnight( start_game );
         t = start_midnight + time_past_midnight( t_ );
     }
 }
 
+season_effective_time::season_effective_time( const ccb::sim::WorldRuntime &world,
+        const time_point &t_ )
+    : season_effective_time( &world, t_ )
+{
+}
+
 static std::pair<units::angle, units::angle> sun_ra_declination(
-    season_effective_time t, time_duration timezone )
+    const ccb::sim::WorldRuntime *const world, season_effective_time t, time_duration timezone )
 {
     // This derivation is mostly from
     // https://en.wikipedia.org/wiki/Position_of_the_Sun
@@ -140,7 +171,8 @@ static std::pair<units::angle, units::angle> sun_ra_declination(
     const double days_since_epoch = to_days<double>( t.t - calendar::turn_zero - timezone );
 
     // The angle per day the Earth moves around the Sun
-    const units::angle angle_per_day = 360_degrees / to_days<int>( calendar::year_length() );
+    const units::angle angle_per_day =
+        360_degrees / to_days<int>( calendar::year_length( world ) );
 
     // It turns out that we want mean longitude to be zero at the vernal
     // equinox, which simplifies the calculations.
@@ -167,12 +199,14 @@ static std::pair<units::angle, units::angle> sun_ra_declination(
     return { right_ascension, declination };
 }
 
-static units::angle sidereal_time_at( season_effective_time t, units::angle longitude,
+static units::angle sidereal_time_at( const ccb::sim::WorldRuntime *const world,
+                                      season_effective_time t, units::angle longitude,
                                       time_duration timezone )
 {
     // Repeat some calculations from sun_ra_declination
     const double days_since_epoch = to_days<double>( t.t - calendar::turn_zero - timezone );
-    const units::angle angle_per_day = 360_degrees / to_days<int>( calendar::year_length() );
+    const units::angle angle_per_day =
+        360_degrees / to_days<int>( calendar::year_length( world ) );
 
     // Sidereal Time
     //
@@ -186,14 +220,15 @@ static units::angle sidereal_time_at( season_effective_time t, units::angle long
 }
 
 std::pair<units::angle, units::angle> sun_azimuth_altitude(
-    time_point ti )
+    const ccb::sim::WorldRuntime *const world, time_point ti )
 {
-    const season_effective_time t = season_effective_time( ti );
+    const season_effective_time t( world, ti );
+    const lat_long loc = calendar::get_location( world );
     units::angle right_ascension;
     units::angle declination;
-    time_duration timezone = angle_to_time( location.longitude );
-    std::tie( right_ascension, declination ) = sun_ra_declination( t, timezone );
-    const units::angle sidereal_time = sidereal_time_at( t, location.longitude, timezone );
+    time_duration timezone = angle_to_time( loc.longitude );
+    std::tie( right_ascension, declination ) = sun_ra_declination( world, t, timezone );
+    const units::angle sidereal_time = sidereal_time_at( world, t, loc.longitude, timezone );
 
     const units::angle hour_angle = sidereal_time - right_ascension;
 
@@ -206,46 +241,44 @@ std::pair<units::angle, units::angle> sun_azimuth_altitude(
         sin( declination ) );
 
     const rl_vec3d horizontal(
-        -intermediate.x * sin( location.latitude ) +
-        intermediate.z * cos( location.latitude ),
+        -intermediate.x * sin( loc.latitude ) +
+        intermediate.z * cos( loc.latitude ),
         intermediate.y,
-        intermediate.x * cos( location.latitude ) +
-        intermediate.z * sin( location.latitude )
+        intermediate.x * cos( loc.latitude ) +
+        intermediate.z * sin( loc.latitude )
     );
 
     // Azimuth is from the South, turning positive to the west
     const units::angle azimuth = normalize( -atan2( horizontal.xy() ) + 180_degrees );
     units::angle altitude = units::asin( horizontal.z );
 
-    if( calendar::eternal_day() ) {
+    if( calendar::eternal_day( world ) ) {
         altitude = 90_degrees;
     }
-    if( calendar::eternal_night() ) {
+    if( calendar::eternal_night( world ) ) {
         altitude = astronomical_dawn - 10_degrees;
     }
-
-    /*printf(
-        "\n"
-        "right_ascension = %f, declination = %f\n"
-        "sidereal_time = %f, hour_angle = %f\n"
-        "aziumth = %f, altitude = %f\n",
-        to_degrees( right_ascension ), to_degrees( declination ),
-        to_degrees( sidereal_time ), to_degrees( hour_angle ),
-        to_degrees( azimuth ), to_degrees( altitude ) );*/
 
     return std::make_pair( azimuth, altitude );
 }
 
-static units::angle sun_altitude( time_point t )
+std::pair<units::angle, units::angle> sun_azimuth_altitude(
+    const ccb::sim::WorldRuntime &world, time_point ti )
 {
-    return sun_azimuth_altitude( t ).second;
+    return sun_azimuth_altitude( &world, ti );
 }
 
-std::optional<rl_vec2d> sunlight_angle( const time_point &t )
+static units::angle sun_altitude( const ccb::sim::WorldRuntime *const world, time_point t )
+{
+    return sun_azimuth_altitude( world, t ).second;
+}
+
+std::optional<rl_vec2d> sunlight_angle( const ccb::sim::WorldRuntime *const world,
+                                        const time_point &t )
 {
     units::angle azimuth;
     units::angle altitude;
-    std::tie( azimuth, altitude ) = sun_azimuth_altitude( t );
+    std::tie( azimuth, altitude ) = sun_azimuth_altitude( world, t );
     if( altitude <= sunrise_angle ) {
         // Sun below horizon
         return std::nullopt;
@@ -254,6 +287,12 @@ std::optional<rl_vec2d> sunlight_angle( const time_point &t )
     rl_vec3d direction( horizontal_direction * cos( altitude ), sin( altitude ) );
     direction /= -direction.z;
     return direction.xy();
+}
+
+std::optional<rl_vec2d> sunlight_angle( const ccb::sim::WorldRuntime &world,
+                                        const time_point &t )
+{
+    return sunlight_angle( &world, t );
 }
 
 static time_point solar_noon_near( const time_point &t )
@@ -267,16 +306,16 @@ static time_point solar_noon_near( const time_point &t )
 }
 
 static units::angle offset_to_sun_altitude(
-    const units::angle &altitude, const units::angle &longitude,
-    const season_effective_time &approx_time, const bool evening )
+    const ccb::sim::WorldRuntime *const world, const units::angle &altitude,
+    const lat_long &loc, const season_effective_time &approx_time, const bool evening )
 {
     units::angle ra;
     units::angle declination;
-    time_duration timezone = angle_to_time( longitude );
-    std::tie( ra, declination ) = sun_ra_declination( approx_time, timezone );
+    time_duration timezone = angle_to_time( loc.longitude );
+    std::tie( ra, declination ) = sun_ra_declination( world, approx_time, timezone );
     double cos_hour_angle =
-        ( sin( altitude ) - sin( location.latitude ) * sin( declination ) ) /
-        cos( location.latitude ) / cos( declination );
+        ( sin( altitude ) - sin( loc.latitude ) * sin( declination ) ) /
+        cos( loc.latitude ) / cos( declination );
     if( std::abs( cos_hour_angle ) > 1 ) {
         // It doesn't actually reach that angle, so we pretend that it does at
         // its maximum possible angle
@@ -288,16 +327,18 @@ static units::angle offset_to_sun_altitude(
     }
     const units::angle target_sidereal_time = hour_angle + ra;
     const units::angle sidereal_time_at_approx_time =
-        sidereal_time_at( approx_time, location.longitude, timezone );
+        sidereal_time_at( world, approx_time, loc.longitude, timezone );
     return normalize( target_sidereal_time - sidereal_time_at_approx_time );
 }
 
-static time_point sun_at_altitude( const units::angle &altitude, const units::angle &longitude,
+static time_point sun_at_altitude( const ccb::sim::WorldRuntime *const world,
+                                   const units::angle &altitude, const lat_long &loc,
                                    const time_point &t, const bool evening )
 {
     const time_point solar_noon = solar_noon_near( t );
     units::angle initial_offset =
-        offset_to_sun_altitude( altitude, longitude, season_effective_time( solar_noon ), evening );
+        offset_to_sun_altitude( world, altitude, loc,
+                                season_effective_time( world, solar_noon ), evening );
     if( !evening ) {
         initial_offset -= 360_degrees;
     }
@@ -306,7 +347,8 @@ static time_point sun_at_altitude( const units::angle &altitude, const units::an
     // Now we should have the correct time to within a few minutes; iterate to
     // get a more precise estimate
     units::angle correction_offset =
-        offset_to_sun_altitude( altitude, longitude, season_effective_time( initial_approximation ),
+        offset_to_sun_altitude( world, altitude, loc,
+                                season_effective_time( world, initial_approximation ),
                                 evening );
     if( correction_offset > 180_degrees ) {
         correction_offset -= 360_degrees;
@@ -315,24 +357,44 @@ static time_point sun_at_altitude( const units::angle &altitude, const units::an
     return initial_approximation + correction_offset_time;
 }
 
-time_point sunrise( const time_point &p )
+time_point sunrise( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    return sun_at_altitude( sunrise_angle, location.longitude, p, false );
+    return sun_at_altitude( world, sunrise_angle, calendar::get_location( world ), p, false );
 }
 
-time_point sunset( const time_point &p )
+time_point sunrise( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return sun_at_altitude( sunrise_angle, location.longitude, p, true );
+    return sunrise( &world, p );
 }
 
-time_point night_time( const time_point &p )
+time_point sunset( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    return sun_at_altitude( civil_dawn, location.longitude, p, true );
+    return sun_at_altitude( world, sunrise_angle, calendar::get_location( world ), p, true );
 }
 
-time_point daylight_time( const time_point &p )
+time_point sunset( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return sun_at_altitude( civil_dawn, location.longitude, p, false );
+    return sunset( &world, p );
+}
+
+time_point night_time( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    return sun_at_altitude( world, civil_dawn, calendar::get_location( world ), p, true );
+}
+
+time_point night_time( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return night_time( &world, p );
+}
+
+time_point daylight_time( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    return sun_at_altitude( world, civil_dawn, calendar::get_location( world ), p, false );
+}
+
+time_point daylight_time( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return daylight_time( &world, p );
 }
 
 time_point noon( const time_point &p )
@@ -342,37 +404,62 @@ time_point noon( const time_point &p )
     return ( till_noon > 0_seconds ) ? p - till_noon : p + till_noon;
 }
 
-bool is_night( const time_point &p )
+bool is_night( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    return sun_altitude( p ) <= civil_dawn;
+    return sun_altitude( world, p ) <= civil_dawn;
 }
 
-bool is_day( const time_point &p )
+bool is_night( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return sun_altitude( p ) >= sunrise_angle;
+    return is_night( &world, p );
 }
 
-bool is_twilight( const time_point &p )
+bool is_day( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    units::angle altitude = sun_altitude( p );
+    return sun_altitude( world, p ) >= sunrise_angle;
+}
+
+bool is_day( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return is_day( &world, p );
+}
+
+bool is_twilight( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    units::angle altitude = sun_altitude( world, p );
     return altitude >= civil_dawn && altitude <= sunrise_angle;
 }
 
-bool is_dusk( const time_point &p )
+bool is_twilight( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    const time_duration now = time_past_midnight( p );
-    return now > 12_hours && is_twilight( p );
+    return is_twilight( &world, p );
 }
 
-bool is_dawn( const time_point &p )
+bool is_dusk( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
     const time_duration now = time_past_midnight( p );
-    return now < 12_hours && is_twilight( p );
+    return now > 12_hours && is_twilight( world, p );
 }
 
-float moon_light_at( const time_point &p )
+bool is_dusk( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    int current_phase = static_cast<int>( get_moon_phase( p ) );
+    return is_dusk( &world, p );
+}
+
+bool is_dawn( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    const time_duration now = time_past_midnight( p );
+    return now < 12_hours && is_twilight( world, p );
+}
+
+bool is_dawn( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return is_dawn( &world, p );
+}
+
+float moon_light_at( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    int current_phase = static_cast<int>( get_moon_phase( world, p ) );
     if( current_phase > static_cast<int>( MOON_PHASE_MAX ) / 2 ) {
         current_phase = static_cast<int>( MOON_PHASE_MAX ) - current_phase;
     }
@@ -380,9 +467,14 @@ float moon_light_at( const time_point &p )
     return 1. + moonlight_per_quarter * current_phase;
 }
 
-float sun_light_at( const time_point &p )
+float moon_light_at( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    const units::angle solar_alt = sun_altitude( p );
+    return moon_light_at( &world, p );
+}
+
+float sun_light_at( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    const units::angle solar_alt = sun_altitude( world, p );
 
     if( solar_alt < astronomical_dawn ) {
         return 0;
@@ -403,9 +495,14 @@ float sun_light_at( const time_point &p )
     }
 }
 
-float sun_irradiance( const time_point &p )
+float sun_light_at( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    const units::angle solar_alt = sun_altitude( p );
+    return sun_light_at( &world, p );
+}
+
+float sun_irradiance( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    const units::angle solar_alt = sun_altitude( world, p );
 
     if( solar_alt < 0_degrees ) {
         return 0;
@@ -413,15 +510,30 @@ float sun_irradiance( const time_point &p )
     return max_sun_irradiance() * sin( solar_alt );
 }
 
-float sun_moon_light_at( const time_point &p )
+float sun_irradiance( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return sun_light_at( p ) + moon_light_at( p );
+    return sun_irradiance( &world, p );
 }
 
-float sun_moon_light_at_noon_near( const time_point &p )
+float sun_moon_light_at( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    return sun_light_at( world, p ) + moon_light_at( world, p );
+}
+
+float sun_moon_light_at( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return sun_moon_light_at( &world, p );
+}
+
+float sun_moon_light_at_noon_near( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
     const time_point solar_noon = solar_noon_near( p );
-    return sun_moon_light_at( solar_noon );
+    return sun_moon_light_at( world, solar_noon );
+}
+
+float sun_moon_light_at_noon_near( const ccb::sim::WorldRuntime &world, const time_point &p )
+{
+    return sun_moon_light_at_noon_near( &world, p );
 }
 
 static std::string to_string_clipped( const int num, const clipped_unit type,
@@ -500,7 +612,8 @@ static std::string to_string_clipped( const int num, const clipped_unit type,
     }
 }
 
-std::pair<int, clipped_unit> clipped_time( const time_duration &d )
+std::pair<int, clipped_unit> clipped_time( const ccb::sim::WorldRuntime *const world,
+        const time_duration &d )
 {
     if( d >= calendar::INDEFINITELY_LONG_DURATION ) {
         return { 0, clipped_unit::forever };
@@ -518,39 +631,54 @@ std::pair<int, clipped_unit> clipped_time( const time_duration &d )
     } else if( d < 7_days ) {
         const int day = to_days<int>( d );
         return { day, clipped_unit::day };
-    } else if( d < calendar::season_length() || calendar::eternal_season() ) {
+    } else if( d < calendar::season_length( world ) || calendar::eternal_season( world ) ) {
         // eternal seasons means one season is indistinguishable from the next,
         // therefore no way to count them
         const int week = to_weeks<int>( d );
         return { week, clipped_unit::week };
-    } else if( d < calendar::year_length() && !calendar::eternal_season() ) {
+    } else if( d < calendar::year_length( world ) && !calendar::eternal_season( world ) ) {
         // TODO: consider a to_season function, but season length is variable, so
         // this might be misleading
-        const int season = to_turns<int>( d ) / to_turns<int>( calendar::season_length() );
+        const int season = to_turns<int>( d ) / to_turns<int>( calendar::season_length( world ) );
         return { season, clipped_unit::season };
     } else {
         // TODO: consider a to_year function, but year length is variable, so
         // this might be misleading
-        const int year = to_turns<int>( d ) / to_turns<int>( calendar::year_length() );
+        const int year = to_turns<int>( d ) / to_turns<int>( calendar::year_length( world ) );
         return { year, clipped_unit::year };
     }
 }
 
-std::string to_string_clipped( const time_duration &d,
+std::pair<int, clipped_unit> clipped_time( const ccb::sim::WorldRuntime &world,
+        const time_duration &d )
+{
+    return clipped_time( &world, d );
+}
+
+std::string to_string_clipped( const ccb::sim::WorldRuntime *const world,
+                               const time_duration &d,
                                const clipped_align align )
 {
-    const std::pair<int, clipped_unit> time = clipped_time( d );
+    const std::pair<int, clipped_unit> time = clipped_time( world, d );
     return to_string_clipped( time.first, time.second, align );
 }
 
-std::string to_string( const time_duration &d, const bool compact )
+std::string to_string_clipped( const ccb::sim::WorldRuntime &world,
+                               const time_duration &d,
+                               const clipped_align align )
+{
+    return to_string_clipped( &world, d, align );
+}
+
+std::string to_string( const ccb::sim::WorldRuntime *const world,
+                       const time_duration &d, const bool compact )
 {
     if( d >= calendar::INDEFINITELY_LONG_DURATION ) {
         return _( "forever" );
     }
 
     if( d <= 1_minutes ) {
-        return to_string_clipped( d );
+        return to_string_clipped( world, d );
     }
 
     time_duration divider = 0_turns;
@@ -560,36 +688,43 @@ std::string to_string( const time_duration &d, const bool compact )
         divider = 1_hours;
     } else if( d < 1_weeks ) {
         divider = 1_days;
-    } else if( d < calendar::season_length() || calendar::eternal_season() ) {
+    } else if( d < calendar::season_length( world ) || calendar::eternal_season( world ) ) {
         divider = 1_weeks;
-    } else if( d < calendar::year_length() ) {
-        divider = calendar::season_length();
+    } else if( d < calendar::year_length( world ) ) {
+        divider = calendar::season_length( world );
     } else {
-        divider = calendar::year_length();
+        divider = calendar::year_length( world );
     }
 
     if( d % divider != 0_turns ) {
         if( compact ) {
             //~ %1$s - greater units of time (e.g. 3 hours), %2$s - lesser units of time (e.g. 11 minutes).
             return string_format( pgettext( "time duration", "%1$s %2$s" ),
-                                  to_string_clipped( d, clipped_align::compact ),
-                                  to_string_clipped( d % divider, clipped_align::compact ) );
+                                  to_string_clipped( world, d, clipped_align::compact ),
+                                  to_string_clipped( world, d % divider, clipped_align::compact ) );
         } else {
             //~ %1$s - greater units of time (e.g. 3 hours), %2$s - lesser units of time (e.g. 11 minutes).
             return string_format( _( "%1$s and %2$s" ),
-                                  to_string_clipped( d ),
-                                  to_string_clipped( d % divider ) );
+                                  to_string_clipped( world, d ),
+                                  to_string_clipped( world, d % divider ) );
         }
     }
-    return to_string_clipped( d );
+    return to_string_clipped( world, d );
 }
 
-std::string to_string_approx( const time_duration &dur, const bool verbose )
+std::string to_string( const ccb::sim::WorldRuntime &world,
+                       const time_duration &d, const bool compact )
+{
+    return to_string( &world, d, compact );
+}
+
+std::string to_string_approx( const ccb::sim::WorldRuntime *const world,
+                              const time_duration &dur, const bool verbose )
 {
     time_duration d = dur;
-    const auto make_result = [verbose]( const time_duration & d, const char *verbose_str,
+    const auto make_result = [world, verbose]( const time_duration & d, const char *verbose_str,
     const char *short_str ) {
-        return string_format( verbose ? verbose_str : short_str, to_string_clipped( d ) );
+        return string_format( verbose ? verbose_str : short_str, to_string_clipped( world, d ) );
     };
 
     time_duration divider = 0_turns;
@@ -621,6 +756,12 @@ std::string to_string_approx( const time_duration &dur, const bool verbose )
     }
     //~ %s - time (e.g. 2 hours).
     return make_result( d, _( "about %s" ), "%s" );
+}
+
+std::string to_string_approx( const ccb::sim::WorldRuntime &world,
+                              const time_duration &dur, const bool verbose )
+{
+    return to_string_approx( &world, dur, verbose );
 }
 
 std::string to_string_writable( const time_duration &dur )
@@ -664,7 +805,7 @@ std::string to_string_time_of_day( const time_point &p )
     }
 }
 
-weekdays day_of_week( const time_point &p )
+weekdays day_of_week( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
     /* Design rationale:
      * <kevingranade> here's a question
@@ -687,72 +828,287 @@ weekdays day_of_week( const time_point &p )
      * <wito> kevingranade: add four for thursday. ;)
      * <kevingranade> sounds like consensus to me
      * <kevingranade> Thursday it is */
-    int day_since_game_start = to_days<int>( p - calendar::start_of_game );
+    int day_since_game_start = to_days<int>( p - calendar::start_of_game_for( world ) );
     // % 7 gives (negative) days before, add 7 to get positive
     if( day_since_game_start < 0 ) {
         day_since_game_start = ( day_since_game_start % 7 ) + 7;
     }
-    static const weekdays start_day = weekdays::THURSDAY;
+    static constexpr weekdays start_day = weekdays::THURSDAY;
     const int result = day_since_game_start + static_cast<int>( start_day );
     return static_cast<weekdays>( result % 7 );
 }
 
-bool calendar::eternal_season()
+weekdays day_of_week( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    return is_eternal_season;
+    return day_of_week( &world, p );
 }
 
-bool calendar::eternal_night()
+bool calendar::eternal_season( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    return is_eternal_night;
+    return world.calendar_state().eternal_season;
 }
 
-bool calendar::eternal_day()
+bool calendar::eternal_season( const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    return is_eternal_day;
+    return world != nullptr ? eternal_season( *world ) : false;
 }
 
-time_duration calendar::year_length()
+bool calendar::eternal_night( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    return season_length() * 4;
+    return world.calendar_state().eternal_night;
 }
 
-time_duration calendar::season_length()
+bool calendar::eternal_night( const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    return time_duration::from_days( std::max( cur_season_length, 1 ) );
+    return world != nullptr ? eternal_night( *world ) : false;
 }
-void calendar::set_eternal_season( bool is_eternal )
+
+bool calendar::eternal_day( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    is_eternal_season = is_eternal;
+    return world.calendar_state().eternal_day;
 }
-void calendar::set_eternal_night( bool is_eternal )
+
+bool calendar::eternal_day( const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    is_eternal_night = is_eternal;
+    return world != nullptr ? eternal_day( *world ) : false;
 }
-void calendar::set_eternal_day( bool is_eternal )
+
+time_duration calendar::year_length( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    is_eternal_day = is_eternal;
+    return season_length( world ) * 4;
 }
-void calendar::set_season_length( const int dur )
+
+time_duration calendar::year_length( const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    cur_season_length = dur;
+    return season_length( world ) * 4;
 }
-void calendar::set_location( float latitude, float longitude )
+
+time_duration calendar::season_length( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    location = { units::from_degrees( latitude ), units::from_degrees( longitude ) };
+    return time_duration::from_days( std::max( world.calendar_state().cur_season_length, 1 ) );
+}
+
+time_duration calendar::season_length( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    return world != nullptr ? season_length( *world ) : 1_days;
+}
+
+void calendar::set_eternal_season( ccb::sim::WorldRuntime &world, bool is_eternal ) noexcept
+{
+    world.calendar_state().eternal_season = is_eternal;
+}
+
+void calendar::set_eternal_season( ccb::sim::WorldRuntime *const world, bool is_eternal ) noexcept
+{
+    if( world != nullptr ) {
+        set_eternal_season( *world, is_eternal );
+    }
+}
+
+void calendar::set_eternal_night( ccb::sim::WorldRuntime &world, bool is_eternal ) noexcept
+{
+    world.calendar_state().eternal_night = is_eternal;
+}
+
+void calendar::set_eternal_night( ccb::sim::WorldRuntime *const world, bool is_eternal ) noexcept
+{
+    if( world != nullptr ) {
+        set_eternal_night( *world, is_eternal );
+    }
+}
+
+void calendar::set_eternal_day( ccb::sim::WorldRuntime &world, bool is_eternal ) noexcept
+{
+    world.calendar_state().eternal_day = is_eternal;
+}
+
+void calendar::set_eternal_day( ccb::sim::WorldRuntime *const world, bool is_eternal ) noexcept
+{
+    if( world != nullptr ) {
+        set_eternal_day( *world, is_eternal );
+    }
+}
+
+void calendar::set_season_length( ccb::sim::WorldRuntime &world, const int dur ) noexcept
+{
+    world.calendar_state().cur_season_length = dur;
+}
+
+void calendar::set_season_length( ccb::sim::WorldRuntime *const world, const int dur ) noexcept
+{
+    if( world != nullptr ) {
+        set_season_length( *world, dur );
+    }
+}
+
+lat_long calendar::get_location( const ccb::sim::WorldRuntime &world ) noexcept
+{
+    const ccb::sim::CalendarState &cs = world.calendar_state();
+    return { units::from_degrees( cs.location_latitude_deg ),
+             units::from_degrees( cs.location_longitude_deg ) };
+}
+
+lat_long calendar::get_location( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    return world != nullptr ? get_location( *world ) : lat_long{ 42.36_degrees, -71.06_degrees };
+}
+
+void calendar::set_location( ccb::sim::WorldRuntime &world, float latitude, float longitude ) noexcept
+{
+    ccb::sim::CalendarState &cs = world.calendar_state();
+    cs.location_latitude_deg = latitude;
+    cs.location_longitude_deg = longitude;
+}
+
+void calendar::set_location( ccb::sim::WorldRuntime *const world, float latitude,
+                             float longitude ) noexcept
+{
+    if( world != nullptr ) {
+        set_location( *world, latitude, longitude );
+    }
+}
+
+void calendar::reset( ccb::sim::WorldRuntime &world ) noexcept
+{
+    ccb::sim::CalendarState &cs = world.calendar_state();
+    const ccb::sim::CalendarState::LegacyExternalHooks saved_hooks = cs.legacy_hooks;
+    cs = ccb::sim::CalendarState{};
+    cs.legacy_hooks = saved_hooks;
+    if( cs.legacy_hooks.write_start_of_cataclysm != nullptr ) {
+        cs.legacy_hooks.write_start_of_cataclysm( cs.legacy_hooks.ctx,
+                cs.start_of_cataclysm_turns );
+    }
+    if( cs.legacy_hooks.write_start_of_game != nullptr ) {
+        cs.legacy_hooks.write_start_of_game( cs.legacy_hooks.ctx, cs.start_of_game_turns );
+    }
+    if( cs.legacy_hooks.write_initial_season != nullptr ) {
+        cs.legacy_hooks.write_initial_season( cs.legacy_hooks.ctx, cs.initial_season );
+    }
+}
+
+void calendar::reset( ccb::sim::WorldRuntime *const world ) noexcept
+{
+    if( world != nullptr ) {
+        reset( *world );
+    }
+}
+
+time_point calendar::start_of_cataclysm_for( const ccb::sim::WorldRuntime &world ) noexcept
+{
+    const ccb::sim::CalendarState &cs = world.calendar_state();
+    if( cs.legacy_hooks.read_start_of_cataclysm != nullptr ) {
+        return time_point::from_turn( static_cast<int>(
+                                          cs.legacy_hooks.read_start_of_cataclysm( cs.legacy_hooks.ctx ) ) );
+    }
+    return time_point::from_turn( static_cast<int>( cs.start_of_cataclysm_turns ) );
+}
+
+time_point calendar::start_of_cataclysm_for( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    return world != nullptr ? start_of_cataclysm_for( *world ) : calendar::turn_zero;
+}
+
+void calendar::set_start_of_cataclysm( ccb::sim::WorldRuntime &world, const time_point &tp ) noexcept
+{
+    ccb::sim::CalendarState &cs = world.calendar_state();
+    cs.start_of_cataclysm_turns = to_turn<int>( tp );
+    if( cs.legacy_hooks.write_start_of_cataclysm != nullptr ) {
+        cs.legacy_hooks.write_start_of_cataclysm( cs.legacy_hooks.ctx,
+                cs.start_of_cataclysm_turns );
+    }
+}
+
+void calendar::set_start_of_cataclysm( ccb::sim::WorldRuntime *const world,
+                                       const time_point &tp ) noexcept
+{
+    if( world != nullptr ) {
+        set_start_of_cataclysm( *world, tp );
+    }
+}
+
+time_point calendar::start_of_game_for( const ccb::sim::WorldRuntime &world ) noexcept
+{
+    const ccb::sim::CalendarState &cs = world.calendar_state();
+    if( cs.legacy_hooks.read_start_of_game != nullptr ) {
+        return time_point::from_turn( static_cast<int>(
+                                          cs.legacy_hooks.read_start_of_game( cs.legacy_hooks.ctx ) ) );
+    }
+    return time_point::from_turn( static_cast<int>( cs.start_of_game_turns ) );
+}
+
+time_point calendar::start_of_game_for( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    return world != nullptr ? start_of_game_for( *world ) : calendar::turn_zero;
+}
+
+void calendar::set_start_of_game( ccb::sim::WorldRuntime &world, const time_point &tp ) noexcept
+{
+    ccb::sim::CalendarState &cs = world.calendar_state();
+    cs.start_of_game_turns = to_turn<int>( tp );
+    if( cs.legacy_hooks.write_start_of_game != nullptr ) {
+        cs.legacy_hooks.write_start_of_game( cs.legacy_hooks.ctx, cs.start_of_game_turns );
+    }
+}
+
+void calendar::set_start_of_game( ccb::sim::WorldRuntime *const world, const time_point &tp ) noexcept
+{
+    if( world != nullptr ) {
+        set_start_of_game( *world, tp );
+    }
+}
+
+season_type calendar::initial_season_for( const ccb::sim::WorldRuntime &world ) noexcept
+{
+    const ccb::sim::CalendarState &cs = world.calendar_state();
+    if( cs.legacy_hooks.read_initial_season != nullptr ) {
+        return static_cast<season_type>(
+                   cs.legacy_hooks.read_initial_season( cs.legacy_hooks.ctx ) );
+    }
+    return static_cast<season_type>( cs.initial_season );
+}
+
+season_type calendar::initial_season_for( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    return world != nullptr ? initial_season_for( *world ) : SPRING;
+}
+
+void calendar::set_initial_season( ccb::sim::WorldRuntime &world, season_type s ) noexcept
+{
+    ccb::sim::CalendarState &cs = world.calendar_state();
+    cs.initial_season = static_cast<int>( s );
+    if( cs.legacy_hooks.write_initial_season != nullptr ) {
+        cs.legacy_hooks.write_initial_season( cs.legacy_hooks.ctx, cs.initial_season );
+    }
+}
+
+void calendar::set_initial_season( ccb::sim::WorldRuntime *const world, season_type s ) noexcept
+{
+    if( world != nullptr ) {
+        set_initial_season( *world, s );
+    }
 }
 
 static constexpr int real_world_season_length = 91;
 static constexpr int default_season_length = real_world_season_length;
 
-float calendar::season_ratio()
+float calendar::season_ratio( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    return to_days<float>( season_length() ) / real_world_season_length;
+    return to_days<float>( season_length( world ) ) / real_world_season_length;
 }
 
-float calendar::season_from_default_ratio()
+float calendar::season_ratio( const ccb::sim::WorldRuntime *const world ) noexcept
 {
-    return to_days<float>( season_length() ) / default_season_length;
+    return to_days<float>( season_length( world ) ) / real_world_season_length;
+}
+
+float calendar::season_from_default_ratio( const ccb::sim::WorldRuntime &world ) noexcept
+{
+    return to_days<float>( season_length( world ) ) / default_season_length;
+}
+
+float calendar::season_from_default_ratio( const ccb::sim::WorldRuntime *const world ) noexcept
+{
+    return to_days<float>( season_length( world ) ) / default_season_length;
 }
 
 time_point calendar::now( const ccb::sim::TurnClock &clock ) noexcept
@@ -864,24 +1220,24 @@ constexpr const std::array<std::pair<std::string_view, time_duration>, 15> time_
 
 namespace
 {
-std::optional<regional_climate::coordinates> season_location;
-std::optional<regional_climate::seasonal_cycle> local_season_cycle;
-
-int regional_model_day( const time_point &p )
+int regional_model_day( const ccb::sim::WorldRuntime *const world, const time_point &p )
 {
-    const double fraction = time_past_new_year( p ) / calendar::year_length();
+    const double fraction = time_past_new_year( world, p ) / calendar::year_length( world );
     return std::clamp( static_cast<int>( fraction * regional_climate::model_year_days ),
                        0, regional_climate::model_year_days - 1 );
 }
 
-std::pair<int, int> season_day_and_length( const time_point &p, bool ignore_eternal = false )
+std::pair<int, int> season_day_and_length( const ccb::sim::WorldRuntime *const world,
+        const time_point &p, bool ignore_eternal = false )
 {
-    const int quarter_length = to_days<int>( calendar::season_length() );
-    if( !local_season_cycle || ( !ignore_eternal && calendar::eternal_season() ) ) {
-        return { day_of_season<int>( p ) + 1, quarter_length };
+    const int quarter_length = to_days<int>( calendar::season_length( world ) );
+    const SeasonalCycleCache *const cache = find_seasonal_cycle_cache( world );
+    if( cache == nullptr || !cache->local_season_cycle ||
+        ( !ignore_eternal && calendar::eternal_season( world ) ) ) {
+        return { day_of_season<int>( world, p ) + 1, quarter_length };
     }
-    const auto &seasons = local_season_cycle->air;
-    const int day = regional_model_day( p );
+    const auto &seasons = cache->local_season_cycle->air;
+    const int day = regional_model_day( world, p );
     constexpr int year_days = regional_climate::model_year_days;
     int elapsed = 0;
     while( elapsed < year_days - 1 && seasons[( day - elapsed - 1 + year_days ) % year_days] ==
@@ -890,7 +1246,7 @@ std::pair<int, int> season_day_and_length( const time_point &p, bool ignore_eter
     }
     int length = elapsed + 1;
     if( length == year_days ) {
-        return { to_days<int>( time_past_new_year( p ) ) + 1, quarter_length * 4 };
+        return { to_days<int>( time_past_new_year( world, p ) ) + 1, quarter_length * 4 };
     }
     while( length < year_days && seasons[( day + length - elapsed ) % year_days] == seasons[day] ) {
         ++length;
@@ -901,99 +1257,147 @@ std::pair<int, int> season_day_and_length( const time_point &p, bool ignore_eter
 }
 } // namespace
 
-void regional_climate::set_calendar_location( std::optional<coordinates> location )
+void regional_climate::set_calendar_location( ccb::sim::WorldRuntime &world,
+        std::optional<coordinates> location )
 {
     if( !location ) {
-        local_season_cycle.reset();
-        season_location.reset();
+        world.calendar_state().seasonal_cycle_slot.reset();
         return;
     }
     // Daily normals are smooth across several kilometres. Quantize the lookup
     // so crossing one map square does not rebuild the annual cycle.
     location->latitude = std::round( location->latitude * 16 ) / 16;
     location->longitude = std::round( location->longitude * 16 ) / 16;
-    if( season_location && season_location->latitude == location->latitude &&
-        season_location->longitude == location->longitude ) {
+    SeasonalCycleCache &cache = get_or_create_seasonal_cycle_cache( world );
+    if( cache.season_location && cache.season_location->latitude == location->latitude &&
+        cache.season_location->longitude == location->longitude ) {
         return;
     }
-    season_location = location;
+    cache.season_location = location;
     const auto climate = at( *location );
-    local_season_cycle = climate ? std::optional<seasonal_cycle>( seasonal_calendar( *climate ) ) :
-                         std::nullopt;
+    cache.local_season_cycle = climate ? std::optional<seasonal_cycle>( seasonal_calendar( *climate ) ) :
+                               std::nullopt;
 }
 
-season_type fixed_season_of_year( const time_point &p, bool ignore_eternal_season )
+void regional_climate::set_calendar_location( ccb::sim::WorldRuntime *const world,
+        std::optional<coordinates> location )
 {
-    if( calendar::eternal_season() && !ignore_eternal_season ) {
+    if( world != nullptr ) {
+        set_calendar_location( *world, std::move( location ) );
+    }
+}
+
+season_type fixed_season_of_year( const ccb::sim::WorldRuntime *const world, const time_point &p,
+                                  bool ignore_eternal_season )
+{
+    if( calendar::eternal_season( world ) && !ignore_eternal_season ) {
         // Keep the opening season even if the season length changes during play.
-        return calendar::initial_season;
+        return calendar::initial_season_for( world );
     }
     return static_cast<season_type>(
-               to_turn<int>( p ) / to_turns<int>( calendar::season_length() ) % 4 );
+               to_turn<int>( p ) / to_turns<int>( calendar::season_length( world ) ) % 4 );
 }
 
-season_type season_of_year( const time_point &p, bool ignore_eternal_season )
+season_type fixed_season_of_year( const ccb::sim::WorldRuntime &world, const time_point &p,
+                                  bool ignore_eternal_season )
 {
-    if( local_season_cycle && ( ignore_eternal_season || !calendar::eternal_season() ) ) {
-        return local_season_cycle->air[regional_model_day( p )];
+    return fixed_season_of_year( &world, p, ignore_eternal_season );
+}
+
+season_type season_of_year( const ccb::sim::WorldRuntime *const world, const time_point &p,
+                            bool ignore_eternal_season )
+{
+    const SeasonalCycleCache *const cache = find_seasonal_cycle_cache( world );
+    if( cache != nullptr && cache->local_season_cycle &&
+        ( ignore_eternal_season || !calendar::eternal_season( world ) ) ) {
+        return cache->local_season_cycle->air[regional_model_day( world, p )];
     }
-    return fixed_season_of_year( p, ignore_eternal_season );
+    return fixed_season_of_year( world, p, ignore_eternal_season );
 }
 
-season_type foliage_season_of_year( const time_point &p )
+season_type season_of_year( const ccb::sim::WorldRuntime &world, const time_point &p,
+                            bool ignore_eternal_season )
 {
-    if( local_season_cycle && !calendar::eternal_season() ) {
-        return local_season_cycle->foliage[regional_model_day( p )];
+    return season_of_year( &world, p, ignore_eternal_season );
+}
+
+season_type foliage_season_of_year( const ccb::sim::WorldRuntime *const world, const time_point &p )
+{
+    const SeasonalCycleCache *const cache = find_seasonal_cycle_cache( world );
+    if( cache != nullptr && cache->local_season_cycle && !calendar::eternal_season( world ) ) {
+        return cache->local_season_cycle->foliage[regional_model_day( world, p )];
     }
-    return fixed_season_of_year( p );
+    return fixed_season_of_year( world, p );
 }
 
-std::string to_string( const time_point &p, bool ignore_eternal_season )
+season_type foliage_season_of_year( const ccb::sim::WorldRuntime &world, const time_point &p )
 {
-    const int year = calendar::years_since_cataclysm( p ) + 1;
+    return foliage_season_of_year( &world, p );
+}
+
+std::string to_string( const ccb::sim::WorldRuntime *const world, const time_point &p,
+                       bool ignore_eternal_season )
+{
+    const int year = calendar::years_since_cataclysm( world, p ) + 1;
     const std::string time = to_string_time_of_day( p );
     if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
-                                           "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
-        const std::pair<month, int> month_day = month_and_day( p );
+                                           "SHOW_MONTHS" ) && calendar::year_length( world ) == 364_days ) {
+        const std::pair<month, int> month_day = month_and_day( world, p );
 
         //~ 1 is the year, 2 is the month, 3 is the day, 4 is the time of the day in its usual format
         return string_format( _( "Year %1$d, %2$s %3$d %4$s" ), year, to_string( month_day.first ),
                               month_day.second, time );
-    } else if( calendar::eternal_season() && !ignore_eternal_season ) {
-        const int day = to_days<int>( time_past_new_year( p ) );
+    } else if( calendar::eternal_season( world ) && !ignore_eternal_season ) {
+        const int day = to_days<int>( time_past_new_year( world, p ) );
         //~ 1 is the year, 2 is the day (of the *year*), 3 is the time of the day in its usual format
         return string_format( _( "Year %1$d, day %2$d %3$s" ), year, day, time );
     }
-    const int day = season_day_and_length( p, ignore_eternal_season ).first;
+    const int day = season_day_and_length( world, p, ignore_eternal_season ).first;
     //~ 1 is the year, 2 is the season name, 3 is the day (of the season), 4 is the time of the day in its usual format
     return string_format( _( "Year %1$d, %2$s, day %3$d %4$s" ), year,
-                          calendar::name_season( season_of_year( p, ignore_eternal_season ) ), day, time );
+                          calendar::name_season( season_of_year( world, p, ignore_eternal_season ) ), day, time );
 
 }
 
-time_duration calendar::turn_zero_offset()
+std::string to_string( const ccb::sim::WorldRuntime &world, const time_point &p,
+                       bool ignore_eternal_season )
+{
+    return to_string( &world, p, ignore_eternal_season );
+}
+
+time_duration calendar::turn_zero_offset( const ccb::sim::WorldRuntime *const world ) noexcept
 {
     // turn zero is the first day of spring, so the winter part of the year is otherwise not counted
     // Jan 31 days, Feb 30 days, seasons start on the 21th (so Mar 21)
     time_duration winter_at_start = 31_days + 30_days + 20_days;
-    if( calendar::year_length() == 364_days ) {
+    if( calendar::year_length( world ) == 364_days ) {
         return winter_at_start;
     }
     // just do something proportional for non-standard settings
-    const time_duration season_length = calendar::season_length();
+    const time_duration season_len = calendar::season_length( world );
     double fraction = to_days<double>( winter_at_start ) / 91.0;
-    return fraction * season_length;
+    return fraction * season_len;
 }
 
-int calendar::years_since_cataclysm( time_point turn )
+time_duration calendar::turn_zero_offset( const ccb::sim::WorldRuntime &world ) noexcept
 {
-    return to_turn<int>( ( turn + turn_zero_offset() ) / calendar::year_length() );
+    return turn_zero_offset( &world );
 }
 
-std::pair<month, int> month_and_day( time_point turn )
+int calendar::years_since_cataclysm( const ccb::sim::WorldRuntime *const world, time_point turn )
 {
-    if( calendar::year_length() != 364_days ) {
-        return std::make_pair( month::UNKNOWN, to_days<int>( time_past_new_year( turn ) ) );
+    return to_turn<int>( ( turn + turn_zero_offset( world ) ) / calendar::year_length( world ) );
+}
+
+int calendar::years_since_cataclysm( const ccb::sim::WorldRuntime &world, time_point turn )
+{
+    return years_since_cataclysm( &world, turn );
+}
+
+std::pair<month, int> month_and_day( const ccb::sim::WorldRuntime *const world, time_point turn )
+{
+    if( calendar::year_length( world ) != 364_days ) {
+        return std::make_pair( month::UNKNOWN, to_days<int>( time_past_new_year( world, turn ) ) );
     }
     // months are:
     // Dec Jan Feb  Mar Apr May  Jun Jul Aug  Sep Oct Nov
@@ -1003,12 +1407,12 @@ std::pair<month, int> month_and_day( time_point turn )
     // Spring: Mar 21-Jun 20
     // Summer: Jun 21-Sep 20
     // Autumn: Sep 21-Dec 20
-    static std::array<month, 12> months = {
+    static constexpr std::array<month, 12> months = {
         month::JANUARY, month::FEBRUARY, month::MARCH, month::APRIL, month::MAY, month::JUNE,
         month::JULY, month::AUGUST, month::SEPTEMBER, month::OCTOBER, month::NOVEMBER, month::DECEMBER
     };
 
-    int day = to_days<int>( time_past_new_year( turn ) );
+    int day = to_days<int>( time_past_new_year( world, turn ) );
     // calculate which group (jan/feb/mar, apr/may/jun, etc) of month it is
     int month = ( day / 91 ) * 3;
     // then within the group, determine the actual month and day
@@ -1023,6 +1427,11 @@ std::pair<month, int> month_and_day( time_point turn )
         day = day - 61 + 1;
     }
     return std::make_pair( months[month], day );
+}
+
+std::pair<month, int> month_and_day( const ccb::sim::WorldRuntime &world, time_point turn )
+{
+    return month_and_day( &world, turn );
 }
 
 std::string to_string( month m )
@@ -1094,13 +1503,14 @@ std::string get_diary_time_since_str( const time_duration &turn_diff, time_accur
     return string_format( _( "%1$s%2$s%3$s" ), days_text, hours_text, minutes_text );
 }
 
-std::string get_diary_time_str( const time_point &turn, time_accuracy acc )
+std::string get_diary_time_str( const ccb::sim::WorldRuntime *const world, const time_point &turn,
+                                time_accuracy acc )
 {
-    const int year = calendar::years_since_cataclysm( turn );
-    const std::pair<month, int> month_day = month_and_day( turn );
+    const int year = calendar::years_since_cataclysm( world, turn );
+    const std::pair<month, int> month_day = month_and_day( world, turn );
     switch( acc ) {
         case time_accuracy::FULL:
-            return to_string( turn );
+            return to_string( world, turn );
         case time_accuracy::PARTIAL:
             if( options_manager::get_option<bool>( DynamicDataLoader::get_instance().options(),
                                                    "SHOW_MONTHS" ) ) {
@@ -1112,7 +1522,7 @@ std::string get_diary_time_str( const time_point &turn, time_accuracy acc )
                 //~ $4 = approximate time of day
                 return string_format( _( "Year %1$d, %2$s day %3$d, %4$s" ), year,
                                       to_string( month_day.first ), month_day.second,
-                                      display::time_approx( turn ) );
+                                      display::time_approx( world, turn ) );
             } else {
                 //~ Time of year:
                 //~ $1 = year since Cataclysm
@@ -1120,8 +1530,9 @@ std::string get_diary_time_str( const time_point &turn, time_accuracy acc )
                 //~ $3 = day of season
                 //~ $4 = approximate time of day
                 return string_format( _( "Year %1$d, %2$s day %3$d, %4$s" ), year,
-                                      calendar::name_season( season_of_year( turn ) ),
-                                      season_day_and_length( turn ).first, display::time_approx( turn ) );
+                                      calendar::name_season( season_of_year( world, turn ) ),
+                                      season_day_and_length( world, turn ).first,
+                                      display::time_approx( world, turn ) );
             }
         default:
             DebugLog( DebugLevel::D_WARNING, DebugClass::D_GAME )
@@ -1130,7 +1541,7 @@ std::string get_diary_time_str( const time_point &turn, time_accuracy acc )
         case time_accuracy::NUM_TIME_ACCURACY:
         case time_accuracy::NONE: {
             // normalized to 100 day seasons
-            const auto [day, length] = season_day_and_length( turn );
+            const auto [day, length] = season_day_and_length( world, turn );
             const int day_norm = ( day - 1 ) * 100 / length;
             std::string seas_point;
             if( day_norm < 33 ) {
@@ -1145,12 +1556,18 @@ std::string get_diary_time_str( const time_point &turn, time_accuracy acc )
             }
             //~ Estimated day-of-season string: $1 = Early/Mid/Late, $2 = Spring/Summer/Fall/Winter
             std::string season = string_format( _( "%1$s %2$s" ), seas_point,
-                                                calendar::name_season( season_of_year( turn ) ) );
+                                                calendar::name_season( season_of_year( world, turn ) ) );
             //~ Time of year: $1 = year since Cataclysm, $2 = season
             return string_format( _( "Year %1$d, %2$s" ), year, season );
         }
     }
     return std::string();
+}
+
+std::string get_diary_time_str( const ccb::sim::WorldRuntime &world, const time_point &turn,
+                                time_accuracy acc )
+{
+    return get_diary_time_str( &world, turn, acc );
 }
 
 time_point::time_point()

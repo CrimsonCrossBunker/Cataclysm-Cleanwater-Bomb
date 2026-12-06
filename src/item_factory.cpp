@@ -175,9 +175,9 @@ void Item_factory::check_definitions() const
             }
         }
     }
-    scoped_item_group_consistency_cache item_group_cache_guard;
+    std::unordered_set<std::string> consistency_cache;
     for( const auto &elem : m_template_groups ) {
-        elem.second->check_consistency( true );
+        elem.second->check_consistency( true, &consistency_cache );
         ccb::sim::session::pump_input_events();
     }
 }

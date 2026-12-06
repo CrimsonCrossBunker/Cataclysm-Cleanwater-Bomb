@@ -183,11 +183,11 @@ void memorize_ascii_symbol_at( map &here, Character &you, const tripoint_bub_ms 
     const time_point now = calendar::now( here.world() );
     int sym = curr_ter.has_flag( ter_furn_flag::TFLAG_AUTO_WALL_SYMBOL )
               ? ccb::domains::maps::determine_wall_corner( here, p )
-              : curr_ter.symbol( now );
+              : curr_ter.symbol( now, here.world() );
     int memory_sym = sym;
 
     if( curr_furn->id ) {
-        sym = curr_furn->symbol( now );
+        sym = curr_furn->symbol( now, here.world() );
         if( !vehicle_ladder_furn &&
             !( you.get_grab_type() == object_type::FURNITURE &&
                p == you.pos_bub() + you.body_state().grab_point ) ) {

@@ -1,8 +1,12 @@
 #include "rng.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
 
 #include "calendar.h"
 #include "cata_assert.h"
@@ -17,13 +21,13 @@ namespace ccb::sim::random
 unsigned int bits( const WorldRuntime *const world )
 {
     // Whole uint range.
-    static std::uniform_int_distribution<unsigned int> rng_uint_dist;
+    std::uniform_int_distribution<unsigned int> rng_uint_dist;
     return rng_uint_dist( engine( world ) );
 }
 
 int range( const WorldRuntime *const world, int lo, int hi )
 {
-    static std::uniform_int_distribution<int> rng_int_dist;
+    std::uniform_int_distribution<int> rng_int_dist;
     if( lo > hi ) {
         std::swap( lo, hi );
     }
@@ -42,19 +46,39 @@ bool ratio( const WorldRuntime *const world, const double x, const double y )
 
 } // namespace ccb::sim::random
 
+namespace
+{
+struct visual_rng_registry {
+    std::mutex mutex;
+    std::unordered_map<std::thread::id, std::mt19937> by_thread;
+};
+
+visual_rng_registry &visual_rng_map()
+{
+    static visual_rng_registry registry;
+    return registry;
+}
+} // namespace
+
 int rng_visual( int lo, int hi )
 {
-    static thread_local std::mt19937 engine( static_cast<unsigned int>(
-                std::chrono::steady_clock::now().time_since_epoch().count() ) );
     if( lo > hi ) {
         std::swap( lo, hi );
     }
-    return std::uniform_int_distribution<int>( lo, hi )( engine );
+    visual_rng_registry &reg = visual_rng_map();
+    std::lock_guard<std::mutex> lock( reg.mutex );
+    const std::thread::id tid = std::this_thread::get_id();
+    auto it = reg.by_thread.find( tid );
+    if( it == reg.by_thread.end() ) {
+        it = reg.by_thread.emplace( tid, std::mt19937( static_cast<unsigned int>(
+                                        std::chrono::steady_clock::now().time_since_epoch().count() ) ) ).first;
+    }
+    return std::uniform_int_distribution<int>( lo, hi )( it->second );
 }
 
 double rng_float( const ccb::sim::WorldRuntime *const world, double lo, double hi )
 {
-    static std::uniform_real_distribution<double> rng_real_dist;
+    std::uniform_real_distribution<double> rng_real_dist;
     if( lo > hi ) {
         std::swap( lo, hi );
     }
@@ -106,29 +130,20 @@ float normal_roll_chance( float center, float stddev, float difficulty )
 
 double normal_roll( const ccb::sim::WorldRuntime *const world, double mean, double stddev )
 {
-    static std::normal_distribution<double> rng_normal_dist;
-    // Clear cached state -- some implementations (Box-Muller) generate pairs
-    // and cache the spare, which survives engine re-seeding.
-    rng_normal_dist.reset();
-    return rng_normal_dist( ccb::sim::random::engine( world ),
-                            std::normal_distribution<>::param_type( mean, stddev ) );
+    std::normal_distribution<double> rng_normal_dist( mean, stddev );
+    return rng_normal_dist( ccb::sim::random::engine( world ) );
 }
 
 double exponential_roll( const ccb::sim::WorldRuntime *const world, double lambda )
 {
-    static std::exponential_distribution<double> rng_exponential_dist;
-    rng_exponential_dist.reset();
-    return rng_exponential_dist( ccb::sim::random::engine( world ),
-                                 std::exponential_distribution<>::param_type( lambda ) );
+    std::exponential_distribution<double> rng_exponential_dist( lambda );
+    return rng_exponential_dist( ccb::sim::random::engine( world ) );
 }
 
 double chi_squared_roll( const ccb::sim::WorldRuntime *const world, double trial_num )
 {
-    static std::chi_squared_distribution<double> rng_chi_squared_dist;
-    // chi_squared internally uses gamma_distribution which may cache state.
-    rng_chi_squared_dist.reset();
-    return rng_chi_squared_dist( ccb::sim::random::engine( world ),
-                                 std::chi_squared_distribution<>::param_type( trial_num ) );
+    std::chi_squared_distribution<double> rng_chi_squared_dist( trial_num );
+    return rng_chi_squared_dist( ccb::sim::random::engine( world ) );
 }
 
 double rng_exponential( const ccb::sim::WorldRuntime *const world, double min, double mean )
@@ -222,22 +237,43 @@ cata_default_random_engine::result_type rng_get_first_seed()
     return static_cast<cata_default_random_engine::result_type>( seed );
 }
 
-// Per-worker-thread engine.  Inactive (flag=false) on the main thread.
-// NOLINTNEXTLINE(cata-determinism)
-static thread_local bool tl_is_worker = false;
-// NOLINTNEXTLINE(cata-determinism)
-static thread_local cata_default_random_engine tl_worker_engine;
+namespace
+{
+struct worker_rng_registry {
+    std::mutex mutex;
+    std::atomic<std::size_t> count{ 0 };
+    std::unordered_map<std::thread::id, cata_default_random_engine> by_thread;
+};
+
+worker_rng_registry &worker_rng_map()
+{
+    static worker_rng_registry registry;
+    return registry;
+}
+} // namespace
 
 void rng_set_worker_seed( unsigned int seed )
 {
-    tl_is_worker = true;
-    tl_worker_engine.seed( seed );
+    worker_rng_registry &reg = worker_rng_map();
+    std::lock_guard<std::mutex> lock( reg.mutex );
+    const std::thread::id tid = std::this_thread::get_id();
+    const auto [it, inserted] = reg.by_thread.emplace( tid, cata_default_random_engine( seed ) );
+    if( !inserted ) {
+        it->second.seed( seed );
+    } else {
+        reg.count.fetch_add( 1, std::memory_order_release );
+    }
 }
 
 cata_default_random_engine &ccb::sim::random::engine( const WorldRuntime *const world )
 {
-    if( tl_is_worker ) {
-        return tl_worker_engine;
+    worker_rng_registry &reg = worker_rng_map();
+    if( reg.count.load( std::memory_order_acquire ) > 0 ) {
+        std::lock_guard<std::mutex> lock( reg.mutex );
+        const auto it = reg.by_thread.find( std::this_thread::get_id() );
+        if( it != reg.by_thread.end() ) {
+            return it->second;
+        }
     }
     if( world != nullptr ) {
         return world->rng_engine();

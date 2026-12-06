@@ -89,7 +89,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -363,7 +362,7 @@ bool ccb::domains::character::craft_consume_tools( Character &char_self,  item &
 bool ccb::domains::character::consume_step_tool_targets( Character &char_self,  item &craft, const std::vector < int > &targets,
         const tripoint_bub_ms &origin, int radius, bool pin_to_map, bool report_shortfall )
 {
-    const craft_reservation::scoped_own_claims own_claims( craft );
+    const craft_reservation::scoped_own_claims own_claims( char_self.world(), craft );
     std::vector < std::vector < step_tool_alloc>> allocs = ccb::domains::items::get_step_tool_allocs( craft );
 
     // A selected non-charged tool drains nothing but must still be present, or

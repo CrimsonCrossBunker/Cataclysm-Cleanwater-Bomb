@@ -465,7 +465,7 @@ void monster::drop_items_on_death( map *here, item *corpse ) const
     const ccb::sim::WorldRuntime *const drop_world = ( here != nullptr ? here->world() : world() );
     const north_america::scoped_regional_loot loot( drop_world, pos_abs().xy() );
     std::vector<item> new_items = item_group::items_from( type->death_drops,
-                                  calendar::start_of_cataclysm,
+                                  calendar::start_of_cataclysm_for( drop_world ),
                                   spawn_flags::use_spawn_rate, drop_world );
 
     for( item &e : new_items ) {

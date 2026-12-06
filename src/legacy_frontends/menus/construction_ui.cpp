@@ -78,7 +78,7 @@
 #include "translations.h"
 #include "trap.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "veh_appliance.h"
 #include "veh_type.h"

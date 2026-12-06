@@ -94,7 +94,7 @@
 #include "type_id.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "units.h"
 #include "units_utility.h"
 #include "vehicle.h"
@@ -1254,6 +1254,9 @@ static void draw_ascii( const catacurses::window &w, overmap_draw_data_t &data )
 static void draw( overmap_draw_data_t &data )
 {
     cata_assert( static_cast<bool>( data.ui ) );
+    if( g != nullptr ) {
+        sync_overmap_ui_to_world_runtime( g->runtime() );
+    }
 #if defined( TILES )
     if( use_tiles && use_tiles_overmap ) {
         redraw_info = tiles_redraw_info { data.cursor_pos, uistate.overmap_show_overlays };
@@ -2413,8 +2416,14 @@ static tripoint_abs_omt display()
             }
         } else if( action == "TOGGLE_LAND_USE_CODES" && debug_mode ) {
             uistate.overmap_show_land_use_codes = !uistate.overmap_show_land_use_codes;
+            if( g != nullptr ) {
+                sync_overmap_ui_to_world_runtime( g->runtime() );
+            }
         } else if( action == "TOGGLE_MAP_NOTES" ) {
             uistate.overmap_show_map_notes = !uistate.overmap_show_map_notes;
+            if( g != nullptr ) {
+                sync_overmap_ui_to_world_runtime( g->runtime() );
+            }
         } else if( action == "TOGGLE_HORDES" ) {
             uistate.overmap_show_hordes = !uistate.overmap_show_hordes;
         } else if( action == "TOGGLE_CITY_LABELS" ) {
@@ -2431,6 +2440,9 @@ static tripoint_abs_omt display()
             uistate.overmap_fast_scroll = !uistate.overmap_fast_scroll;
         } else if( action == "TOGGLE_FOREST_TRAILS" ) {
             uistate.overmap_show_forest_trails = !uistate.overmap_show_forest_trails;
+            if( g != nullptr ) {
+                sync_overmap_ui_to_world_runtime( g->runtime() );
+            }
         } else if( action == "TOGGLE_FAST_TRAVEL" ) {
             uistate.overmap_only_auto_travel = !uistate.overmap_only_auto_travel;
         } else if( action == "SEARCH" ) {
@@ -2529,8 +2541,10 @@ void ui::omap::display_hordes()
     g->overmap_data.origin_pos = get_player_character().pos_abs_omt();
     sync_sim_overmap_nav();
     uistate.overmap_debug_mongroup = true;
+    sync_overmap_ui_to_world_runtime( g->runtime() );
     overmap_ui::display();
     uistate.overmap_debug_mongroup = false;
+    sync_overmap_ui_to_world_runtime( g->runtime() );
 }
 
 void ui::omap::display_weather()
@@ -2541,8 +2555,10 @@ void ui::omap::display_weather()
     g->overmap_data.origin_pos = pos;
     sync_sim_overmap_nav();
     uistate.overmap_debug_weather = true;
+    sync_overmap_ui_to_world_runtime( g->runtime() );
     overmap_ui::display();
     uistate.overmap_debug_weather = false;
+    sync_overmap_ui_to_world_runtime( g->runtime() );
 }
 
 void ui::omap::display_visible_weather()

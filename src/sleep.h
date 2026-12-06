@@ -49,7 +49,8 @@ struct wait_selection {
 bool is_wait_activity( std::string_view id );
 bool is_rest_activity( std::string_view id );
 bool can_wait_here( const Character &who, map &here );
-time_duration wait_time_until( std::string_view target, time_point now );
+time_duration wait_time_until( std::string_view target, time_point now,
+                               const ccb::sim::WorldRuntime *world = nullptr );
 bool start_wait( Character &who, map &here, const wait_selection &choice,
                  activity_execution execution );
 

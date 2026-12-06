@@ -509,9 +509,9 @@ struct ordered_data_session::impl {
         const fs::path resolved_entry = resolve_entry( source_id, entry );
         current_source_id = source_id;
         const std::string previous_mod_id = loader_detail::active_ordered_mod_id();
-        loader_detail::active_ordered_mod_id() = source_id;
+        loader_detail::set_active_ordered_mod_id( source_id );
         on_out_of_scope restore_mod_id( [&]() {
-            loader_detail::active_ordered_mod_id() = previous_mod_id;
+            loader_detail::set_active_ordered_mod_id( previous_mod_id );
         } );
 
         const fs::path disk_path = native_file_path( resolved_entry );

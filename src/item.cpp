@@ -134,7 +134,7 @@ const int item::INFINITE_CHARGES = INT_MAX;
 
 item::item()
 {
-    runtime_state_.bday = calendar::start_of_cataclysm;
+    runtime_state_.bday = calendar::turn_zero;
     type = nullitem();
     charges = 0;
     contents = item_contents( type->pockets );

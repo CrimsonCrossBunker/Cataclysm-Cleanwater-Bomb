@@ -131,11 +131,11 @@ static const trait_id trait_PER_SLIME_OK( "PER_SLIME_OK" );
 static const trap_str_id tr_goo( "tr_goo" );
 static const trap_str_id tr_portal( "tr_portal" );
 
-// Global to smuggle data into shrapnel_calc() function without replicating it across entire map.
+// Default fragment parameters for stateless standalone shrapnel_calc calls (e.g. unit tests).
 // Mass in kg
-static float fragment_mass = 0.0001f;
+static constexpr float fragment_mass = 0.0001f;
 // Cross-sectional area in cm^2
-static float fragment_area = 0.00001f;
+static constexpr float fragment_area = 0.00001f;
 // Minimum velocity resulting in skin perforation according to https://www.ncbi.nlg->m.nih.gov/pubmed/7304523
 static constexpr float MIN_EFFECTIVE_VELOCITY = 70.0f;
 // Pretty arbitrary minimum density.  1/100 chance of a fragment passing through the given square.
@@ -440,9 +440,9 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
 {
     // The gurney equation wants the total mass of the casing.
     const float fragment_velocity = gurney_spherical( power, casing_mass );
-    fragment_mass = per_fragment_mass;
-    fragment_area = mass_to_area( fragment_mass );
-    int fragment_count = casing_mass / fragment_mass;
+    const float frag_mass = per_fragment_mass;
+    const float frag_area = mass_to_area( frag_mass );
+    int fragment_count = casing_mass / frag_mass;
 
     // Contains all tiles reached by fragments.
     std::vector<tripoint_bub_ms> distrib;
@@ -472,7 +472,9 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
     // so apply it manually to catch monsters standing on the explosive.
     // This "blocks" some fragments, but does not apply deceleration.
     fragment_cloud initial_cloud = accumulate_fragment_cloud( obstacle_cache[src.x()][src.y()],
-    { fragment_velocity, static_cast<float>( fragment_count ) }, 1 );
+    { fragment_velocity, static_cast<float>( fragment_count ), frag_mass, frag_area }, 1 );
+    initial_cloud.fragment_mass = frag_mass;
+    initial_cloud.fragment_area = frag_area;
     visited_cache[src.x()][src.y()] = initial_cloud;
     visited_cache[src.x()][src.y()].density = static_cast<float>( fragment_count / 2.0 );
 
@@ -493,7 +495,7 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
             continue;
         }
         distrib.emplace_back( target );
-        int damage = ballistic_damage( cloud.velocity, fragment_mass );
+        int damage = ballistic_damage( cloud.velocity, frag_mass );
         const tripoint_abs_ms abs_target = m->get_abs( target );
         Creature *critter = creatures != nullptr ? creatures->creature_at( abs_target ) : nullptr;
         if( damage > 0 && critter && !critter->is_dead_state() ) {
@@ -556,15 +558,44 @@ void explosion( const Creature *source, map *here, const tripoint_bub_ms &p, flo
     explosion( source, here, p, data );
 }
 
+namespace
+{
+
+struct ExplosionQueueState {
+    std::vector<queued_explosion> queue;
+    bool in_progress = false;
+};
+
+ExplosionQueueState *try_explosion_state( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
+    if( rt == nullptr ) {
+        return nullptr;
+    }
+    return static_cast<ExplosionQueueState *>( rt->explosions_slot().get() );
+}
+
+ExplosionQueueState &explosion_state( const ccb::sim::WorldRuntime &rt )
+{
+    std::shared_ptr<void> &slot = rt.explosions_slot();
+    std::shared_ptr<ExplosionQueueState> state =
+        std::static_pointer_cast<ExplosionQueueState>( slot );
+    if( !state ) {
+        state = std::make_shared<ExplosionQueueState>();
+        slot = state;
+    }
+    return *state;
+}
+
+} // namespace
+
 // Blocks activation of maps loaded by process_explosions. Activation would trigger a recursive
 // activation of whatever caused the explosion triggering the map loading, leading to a recursive
 // death spiral. Activation could also trigger further explosions leading to a cascade effect which
 // is also undesirable. Such explosions should not be triggered recursively, but by a direct action.
-static bool process_explosions_in_progress = false;
-
-bool explosion_processing_active()
+bool explosion_processing_active( const ccb::sim::WorldRuntime *const rt )
 {
-    return process_explosions_in_progress;
+    const ExplosionQueueState *const state = try_explosion_state( rt );
+    return state != nullptr && state->in_progress;
 }
 
 queued_explosion::queued_explosion( const Creature *source, const tripoint_abs_ms &pos,
@@ -580,7 +611,13 @@ void explosion( const Creature *source, map *here, const tripoint_bub_ms &p,
     if( here == nullptr ) {
         return;
     }
-    _explosions.emplace_back( source, here->get_abs( p ), ex );
+    const ccb::sim::WorldRuntime *const rt = here->world() != nullptr ? here->world()
+            : ( source != nullptr ? source->world() : nullptr );
+    if( rt == nullptr ) {
+        debugmsg( "explosion_handler::explosion called without bound WorldRuntime" );
+        return;
+    }
+    explosion_state( *rt ).queue.emplace_back( source, here->get_abs( p ), ex );
 }
 
 void _make_explosion( map *m, const Creature *source, const tripoint_bub_ms &p,
@@ -1093,7 +1130,8 @@ void resonance_cascade( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
 
 void process_explosions( ccb::sim::WorldRuntime &rt )
 {
-    if( _explosions.empty() ) {
+    ExplosionQueueState *const state = try_explosion_state( &rt );
+    if( state == nullptr || state->queue.empty() ) {
         return;
     }
 
@@ -1105,8 +1143,8 @@ void process_explosions( ccb::sim::WorldRuntime &rt )
     // enter this function again during explosion processing, and we need to
     // guard against references becoming invalidated either by items being
     // added to the vector, or us clearing it here.
-    std::vector<queued_explosion> explosions_copy( _explosions );
-    _explosions.clear();
+    std::vector<queued_explosion> explosions_copy( state->queue );
+    state->queue.clear();
 
     for( const queued_explosion &ex : explosions_copy ) {
         const int safe_range = ex.data.safe_range();
@@ -1134,8 +1172,8 @@ void process_explosions( ccb::sim::WorldRuntime &rt )
                 loaded.emplace( session->simulation_regions( primary ) );
             }
             {
-                const restore_on_out_of_scope restore_processing( process_explosions_in_progress );
-                process_explosions_in_progress = true;
+                const restore_on_out_of_scope restore_processing( state->in_progress );
+                state->in_progress = true;
                 m.load( origin, true, false, loaded ? &*loaded : nullptr );
                 std::optional<swap_map> context;
                 if( rt.active_map_context() != nullptr ) {
@@ -1198,8 +1236,8 @@ fragment_cloud shrapnel_calc( const fragment_cloud &initial,
     constexpr float Cd = 1.5f;
     fragment_cloud new_cloud;
     new_cloud.velocity = initial.velocity * std::exp( -cloud.velocity * ( (
-                             Cd * fragment_area * distance ) /
-                         ( 2.0f * fragment_mass ) ) );
+                             Cd * initial.fragment_area * distance ) /
+                         ( 2.0f * initial.fragment_mass ) ) );
     // Two effects, the accumulated proportion of blocked fragments,
     // and the inverse-square dilution of fragments with distance.
     new_cloud.density = ( initial.density * cloud.density ) / ( distance * distance );

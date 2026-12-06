@@ -308,10 +308,15 @@ bool _stacks_rot( item const &lhs, item const &rhs, bool combine_liquid )
 {
     // Stack items that fall into the same "bucket" of freshness.
     // Distant buckets are larger than near ones.
+    const ccb::sim::WorldRuntime *const world = lhs.runtime_state().world != nullptr
+            ? lhs.runtime_state().world
+            : rhs.runtime_state().world;
     std::pair<int, clipped_unit> my_clipped_time_to_rot =
-        clipped_time( std::max( ccb::domains::items::get_shelf_life( lhs ) - ccb::domains::items::get_rot( lhs ), 0_seconds ) );
+        clipped_time( world, std::max( ccb::domains::items::get_shelf_life( lhs ) - ccb::domains::items::get_rot( lhs ),
+                                       0_seconds ) );
     std::pair<int, clipped_unit> other_clipped_time_to_rot =
-        clipped_time( std::max( ccb::domains::items::get_shelf_life( rhs ) - ccb::domains::items::get_rot( rhs ), 0_seconds ) );
+        clipped_time( world, std::max( ccb::domains::items::get_shelf_life( rhs ) - ccb::domains::items::get_rot( rhs ),
+                                       0_seconds ) );
 
     return ( ( combine_liquid && lhs.made_of_from_type( phase_id::LIQUID ) &&
                rhs.made_of_from_type( phase_id::LIQUID ) ) ||

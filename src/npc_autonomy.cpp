@@ -249,10 +249,12 @@ int npc::autonomous_pickup_quantity( const item &it )
 {
     refresh_autonomous_inventory();
     if( ccb::domains::items::is_dangerous( it ) || it.is_corpse() || it.is_filthy() || it.is_medication() ||
-        craft_reservation::contains_reserved( it ) || craft_reservation::contains_live_craft( it ) ) {
+        craft_reservation::contains_reserved( world(), it ) ||
+        craft_reservation::contains_live_craft( it ) ) {
         // Healing consumables below are explicitly recognized, not arbitrary drugs.
         if( !it.get_use( "heal" ) || ccb::domains::items::is_dangerous( it ) || it.is_filthy() ||
-            craft_reservation::contains_reserved( it ) || craft_reservation::contains_live_craft( it ) ) {
+            craft_reservation::contains_reserved( world(), it ) ||
+            craft_reservation::contains_live_craft( it ) ) {
             return 0;
         }
     }
@@ -546,7 +548,7 @@ bool npc::autonomous_equipment_step()
     visit_items( [this, &best, &replace, &best_gain, &evaluated, &skipped, &locations]( item * node,
     item * ) {
         if( is_worn( *node ) || node->is_favorite || node->is_filthy() || !node->is_armor() ||
-            craft_reservation::contains_reserved( *node ) || !node->is_owned_by( *this, true ) ) {
+            craft_reservation::contains_reserved( world(), *node ) || !node->is_owned_by( *this, true ) ) {
             return VisitResponse::NEXT;
         }
         if( skipped++ < autonomy.equipment_cursor ) {
@@ -577,7 +579,7 @@ bool npc::autonomous_equipment_step()
         // The equipment plan dry-runs content migration before detaching anything.
         if( conflicts > 1 || ( old_location && ( old_location->is_favorite ||
                                old_location->has_flag( flag_id( "SPLINT" ) ) ||
-                               craft_reservation::contains_reserved( *old_location ) ||
+                               craft_reservation::contains_reserved( world(), *old_location ) ||
                                !can_takeoff( *old_location ).success() ) ) ) {
             return VisitResponse::NEXT;
         }
@@ -633,7 +635,7 @@ bool score_autonomous_weapon_candidate( npc &guy, const map &here, const tripoin
 {
     if( ( !candidate.is_gun() && !candidate.is_melee() ) || candidate.active ||
         ccb::domains::items::is_dangerous( candidate ) || candidate.is_favorite ||
-        craft_reservation::contains_reserved( candidate ) ||
+        craft_reservation::contains_reserved( here.world(), candidate ) ||
         craft_reservation::contains_live_craft( candidate ) ||
         guy.autonomous_target_reserved( candidate ) || !guy.would_take_that( candidate, p ) ||
         !guy.can_wield( candidate ).success() ) {
@@ -766,7 +768,7 @@ bool npc::autonomous_weapon_step()
     const int radius = may_move ? 3 : 1;
     const item_location held = get_wielded_item();
     if( held && ( held->is_favorite || !can_unwield( *held ).success() ||
-                  craft_reservation::contains_reserved( *held ) ||
+                  craft_reservation::contains_reserved( world(), *held ) ||
                   craft_reservation::contains_live_craft( *held ) ) ) {
         autonomy.weapon_goal = {};
         return false;
@@ -877,7 +879,8 @@ Character *npc::autonomous_triage_patient()
         }
         item &medical = get_healing_item( options );
         if( medical.is_null() || medical.is_filthy() ||
-            !craft_reservation::usable_by_automation( medical ) || !ccb::domains::items::ammo_sufficient( medical,  this ) ) {
+            !craft_reservation::usable_by_automation( world(), medical ) ||
+            !ccb::domains::items::ammo_sufficient( medical,  this ) ) {
             return;
         }
         const int score = autonomous_care_priority( patient ) * 10 -

@@ -241,7 +241,7 @@ void install_recipe_forget_category( sol::table &recipes, const service_install_
         const std::size_t known_before = known_recipes.size();
         const std::vector<const recipe *> recipes_to_forget =
             recipes_from_cat( known_recipes, crafting_category_id( category.value() ),
-                              native_subcategory ).first;
+                              native_subcategory, character->world() ).first;
         for( const recipe *entry : recipes_to_forget ) {
             character->forget_recipe( entry );
         }

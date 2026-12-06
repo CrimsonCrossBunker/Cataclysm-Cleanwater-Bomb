@@ -50,22 +50,6 @@ static const fault_id fault_gun_unlubricated( "fault_gun_unlubricated" );
 
 static const flag_id json_flag_MISSION_ITEM( "MISSION_ITEM" );
 
-namespace
-{
-thread_local std::unordered_set<std::string> *active_consistency_cache = nullptr;
-} // namespace
-
-scoped_item_group_consistency_cache::scoped_item_group_consistency_cache()
-    : previous( active_consistency_cache )
-{
-    active_consistency_cache = &checked_plain_ids;
-}
-
-scoped_item_group_consistency_cache::~scoped_item_group_consistency_cache()
-{
-    active_consistency_cache = previous;
-}
-
 static Item_spawn_data *get_local_spawn_group( const item_group_id &id )
 {
     const item_group_id &local = north_america::regional_item_group( id );
@@ -92,7 +76,8 @@ item Item_spawn_data::create_single( const time_point &birthday,
     return create_single( birthday, rec, world );
 }
 
-void Item_spawn_data::check_consistency( bool actually_spawn ) const
+void Item_spawn_data::check_consistency(
+    bool actually_spawn, std::unordered_set<std::string> * ) const
 {
     if( on_overflow != overflow_behaviour::none && !container_item ) {
         debugmsg( "item group %s specifies overflow behaviour but not container", context() );
@@ -381,7 +366,8 @@ std::size_t Single_item_creator::create( ItemList &list,
     return list.size() - prev_list_size;
 }
 
-void Single_item_creator::check_consistency( bool actually_spawn ) const
+void Single_item_creator::check_consistency(
+    bool actually_spawn, std::unordered_set<std::string> *consistency_cache ) const
 {
     if( type == S_ITEM ) {
         if( !item::type_is_defined( itype_id( id ) ) ) {
@@ -405,18 +391,18 @@ void Single_item_creator::check_consistency( bool actually_spawn ) const
         debugmsg( "Unknown type of Single_item_creator: %d", static_cast<int>( type ) );
     }
     if( modifier ) {
-        modifier->check_consistency( context() );
+        modifier->check_consistency( context(), consistency_cache );
     }
     // If this is to create a group and there's no container to restrain it, no need to actually create it,
     // since groups are processed separately.
     bool spawn = ( type == S_ITEM_GROUP && !container_item ) ? false : actually_spawn;
-    if( spawn && active_consistency_cache != nullptr &&
+    if( spawn && consistency_cache != nullptr &&
         type == S_ITEM && !container_item && !modifier &&
         !components_items && !artifact && !active &&
-        !active_consistency_cache->insert( id ).second ) {
+        !consistency_cache->insert( id ).second ) {
         spawn = false;
     }
-    Item_spawn_data::check_consistency( spawn );
+    Item_spawn_data::check_consistency( spawn, consistency_cache );
 }
 
 bool Single_item_creator::remove_item( const itype_id &itemid )
@@ -846,16 +832,17 @@ void Item_modifier::modify( item &new_item, const std::string &context,
     }
 }
 
-void Item_modifier::check_consistency( const std::string &context ) const
+void Item_modifier::check_consistency(
+    const std::string &context, std::unordered_set<std::string> *consistency_cache ) const
 {
     if( ammo != nullptr ) {
-        ammo->check_consistency( true );
+        ammo->check_consistency( true, consistency_cache );
     }
     if( contents != nullptr ) {
-        contents->check_consistency( true );
+        contents->check_consistency( true, consistency_cache );
     }
     if( container != nullptr ) {
-        container->check_consistency( true );
+        container->check_consistency( true, consistency_cache );
     }
     if( with_ammo < 0 || with_ammo > 100 ) {
         debugmsg( "in %s: Item modifier's ammo chance %d is out of range", context, with_ammo );
@@ -1047,16 +1034,17 @@ const Item_spawn_data *Item_group::pick_distribution_entry(
     return elem;
 }
 
-void Item_group::check_consistency( bool actually_spawn ) const
+void Item_group::check_consistency(
+    bool actually_spawn, std::unordered_set<std::string> *consistency_cache ) const
 {
     // if type is collection, then spawning itself automatically spawnes all entries,
     // thus no need to spawn them individually.
     for( const auto &elem : items ) {
         // Assuming every entry needs to be spawned.
-        elem->check_consistency( true );
+        elem->check_consistency( true, consistency_cache );
     }
     // If this group has no container, no need to spawn it as a whole as every entry has been spawned.
-    Item_spawn_data::check_consistency( container_item ? actually_spawn : false );
+    Item_spawn_data::check_consistency( container_item ? actually_spawn : false, consistency_cache );
 }
 
 int Item_spawn_data::get_probability( bool skip_event_check ) const

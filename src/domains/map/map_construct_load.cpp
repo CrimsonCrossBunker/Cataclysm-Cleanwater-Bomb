@@ -153,7 +153,7 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
     }
     ccb::domains::maps::rebuild_vehicle_level_caches( *this );
 
-    if( !explosion_handler::explosion_processing_active() ) {
+    if( !explosion_handler::explosion_processing_active( world() ) ) {
         // actualize after loading all submaps to prevent errors
         // with entities at the edges
         for( int gridx = 0; gridx < grid_view_.mapsize(); gridx++ ) {
@@ -184,13 +184,14 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
 void map::reconcile_loaded_items( const reconcile_scope scope )
 {
     item_wakeup_manager *const wakeups = world() != nullptr ? world()->item_wakeups() : nullptr;
-    craft_reservation_index &index = get_craft_reservations();
-    if( scope == reconcile_scope::full_rebuild ) {
-        index.clear();
+    craft_reservation_index *const index = world() != nullptr ? &get_craft_reservations( *world() )
+                                           : nullptr;
+    if( scope == reconcile_scope::full_rebuild && index != nullptr ) {
+        index->clear();
     }
 
     std::vector<int64_t> seen;
-    auto reconcile_one = [this, wakeups, &index, &seen]( item_location loc ) {
+    auto reconcile_one = [this, wakeups, index, &seen]( item_location loc ) {
         item *it = loc.get_item();
         if( it == nullptr ) {
             return;
@@ -209,7 +210,9 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
                     ccb::domains::items::get_env_check_at( *( it ) ) == calendar::before_time_starts ) {
                     ccb::domains::items::set_env_check_at( *( it ),  calendar::now( world() ) );
                 }
-                index.rebuild_for_craft( loc );
+                if( index != nullptr ) {
+                    index->rebuild_for_craft( loc );
+                }
                 if( ccb::domains::items::peek_reservation_owner_token( *( it ) ) != 0 ) {
                     seen.push_back( ccb::domains::items::peek_reservation_owner_token( *( it ) ) );
                 }
@@ -295,9 +298,9 @@ void map::reconcile_loaded_items( const reconcile_scope scope )
 
     // Crafts this pass did not walk are left alone: the index retains earlier entries.
     for( const int64_t token : seen ) {
-        const craft_reservation_index::record *rec = index.find( token );
+        const craft_reservation_index::record *rec = index->find( token );
         if( rec != nullptr && rec->empty() ) {
-            index.erase( token );
+            index->erase( token );
         }
     }
 }

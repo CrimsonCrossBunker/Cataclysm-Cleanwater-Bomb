@@ -235,8 +235,8 @@ itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src 
         if( fertilizer.is_valid() ) {
             std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  fertilizer );
             fertilizer_inv.erase( std::remove_if( fertilizer_inv.begin(), fertilizer_inv.end(),
-            []( const item_location & loc ) {
-                return !loc || !craft_reservation::usable_by_automation( *loc );
+            [&you]( const item_location & loc ) {
+                return !loc || !craft_reservation::usable_by_automation( you.world(), *loc );
             } ), fertilizer_inv.end() );
             if( fertilizer_inv.empty() ) {
                 continue;

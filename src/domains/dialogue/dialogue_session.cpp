@@ -328,10 +328,9 @@ avatar_talk_to_result ccb::domains::character::talk_to(
         return avatar_talk_to_result::completed;
     }
 
-    if( uistate.distraction_conversation &&
+    ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : d.world();
+    if( rt != nullptr && rt->distractions().distraction_conversation &&
         !d.actor( true )->has_effect( effect_under_operation, bodypart_str_id::NULL_ID() ) ) {
-        ccb::sim::WorldRuntime *const rt = who.world() != nullptr ? who.world() : d.world();
-        cata_assert( rt != nullptr );
         ccb::domains::game::cancel_activity_or_ignore_query(
             *rt, distraction_type::talked_to,
             string_format( _( "%s talked to you." ),

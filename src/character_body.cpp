@@ -525,14 +525,15 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     ctx.sleepiness_warmth = has_sleep ? 0_C_delta : -1.725_C_delta * scaled_sleepiness;
 
     const time_point now = calendar::now( char_self.world() );
-    const float scaled_sun_irradiance = incident_sun_irradiance( weather_man.weather_id,
-                                        now ) / max_sun_irradiance();
+    const float scaled_sun_irradiance = incident_sun_irradiance( char_self.world(),
+                                        weather_man.weather_id, now ) / max_sun_irradiance();
     ctx.sunlight_warmth = !sheltered ? 3_C_delta * scaled_sun_irradiance : 0_C_delta;
     ctx.best_fire = char_self.world() != nullptr ?
                     get_best_fire( *char_self.world(), char_self.pos_bub() ) : 0;
     ctx.lying_warmth = use_floor_warmth ?
                        ccb::domains::character::floor_warmth( char_self, char_self.pos_bub() ) : 0_C_delta;
-    ctx.water_temperature = weather_man.get_cur_weather_gen().get_water_temperature( now );
+    ctx.water_temperature = weather_man.get_cur_weather_gen().get_water_temperature( char_self.world(),
+                            now );
 
     ctx.mutation_heat_low = ccb::domains::character::bodytemp_modifier_traits( char_self, true );
     const units::temperature_delta mutation_heat_high =

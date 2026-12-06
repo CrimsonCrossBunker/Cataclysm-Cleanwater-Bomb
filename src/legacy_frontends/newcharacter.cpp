@@ -143,7 +143,7 @@ static const trait_id trait_XXXL( "XXXL" );
 static character_creator_uistate cc_uistate;
 
 // Whether or not use Outfit (M) at character creation
-static bool &outfit = ccb::domains::character::chargen_outfit_gender();
+static bool outfit = true;
 
 static constexpr int RANDOM_START_LOC_ENTRY = INT_MIN;
 
@@ -1440,7 +1440,7 @@ void draw_skill_details( const avatar &u,
             ( r.skill_used == currentSkill || skill > 0 ) &&
             with_prof_skills.has_recipe_requirements( r ) ) {
 
-            recipes[r.skill_used->name()].emplace_back( r.result_name( /*decorated=*/true ),
+            recipes[r.skill_used->name()].emplace_back( r.result_name( /*decorated=*/true, u.world() ),
                     ( skill > 0 ) ? skill : r.difficulty );
         }
         // TODO: Find out why kevlar gambeson hood disppears when going from tailoring 7->8

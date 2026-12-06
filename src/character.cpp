@@ -445,7 +445,7 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_mend_item_prompt_options(
         }
 
         descr += string_format( _( "Time required: <color_cyan>%s</color>\n" ),
-                                to_string_approx( opt.time_to_fix ) );
+                                to_string_approx( char_self.world(), opt.time_to_fix ) );
         if( fix.skills.empty() ) {
             descr += string_format( _( "Skills: <color_cyan>none</color>\n" ) );
         } else {
@@ -486,7 +486,8 @@ std::vector<ccb::sim::prompts::PromptMenuOption> build_mend_item_prompt_options(
                                               "Skill: %s\nTime per attempt: %s\n"
                                               "Success chance: %.1f%%\nDamage chance: %.1f%%\n" ),
                                            opt.actor->used_skill->name(),
-                                           to_string_approx( time_duration::from_moves( opt.actor->move_cost ) ),
+                                           to_string_approx( char_self.world(),
+                                               time_duration::from_moves( opt.actor->move_cost ) ),
                                            success * 100, damage * 100 );
         descr += string_format( _( "Repair materials: %s\n" ), enumerate_as_string(
         opt.actor->get_valid_repair_materials( *obj ), []( const itype_id & id ) {
@@ -648,7 +649,7 @@ std::list < item > Character::use_amount( const itype_id &it, int quantity,
             tmp.erase( tmp.begin() + choice );
         }
     }
-    if( quantity > 0 && !craft_reservation::contains_reserved( inventory_.weapon ) &&
+    if( quantity > 0 && !craft_reservation::contains_reserved( world(), inventory_.weapon ) &&
         inventory_.weapon.use_amount( it, quantity, ret, filter ) ) {
         remove_weapon();
     }

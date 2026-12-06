@@ -1,6 +1,6 @@
 #pragma once
-#ifndef CATA_SRC_UISTATE_H
-#define CATA_SRC_UISTATE_H
+#ifndef CATA_SRC_LEGACY_FRONTENDS_UISTATE_H
+#define CATA_SRC_LEGACY_FRONTENDS_UISTATE_H
 
 #include <list>
 #include <map>
@@ -11,12 +11,16 @@
 #include "domains/map/editmap_types.h"
 #include "enums.h"
 #include "flat_set.h"
+#include "game_constants.h"
 #include "item_location.h"
 #include "json.h"
 #include "omdata.h"
 #include "type_id.h"
 
-constexpr int DEFAULT_TILESET_ZOOM = 16;
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
 
 class item;
 class tinymap;
@@ -356,4 +360,20 @@ extern uistatedata uistate;
 
 void cancel_aim_processing();
 
-#endif // CATA_SRC_UISTATE_H
+void sync_distractions_to_world_runtime( ccb::sim::WorldRuntime &wr );
+void sync_distractions_from_world_runtime( const ccb::sim::WorldRuntime &wr );
+void sync_overmap_ui_to_world_runtime( ccb::sim::WorldRuntime &wr );
+void sync_overmap_ui_from_world_runtime( const ccb::sim::WorldRuntime &wr );
+void sync_crafting_ui_to_world_runtime( ccb::sim::WorldRuntime &wr );
+void sync_crafting_ui_from_world_runtime( const ccb::sim::WorldRuntime &wr );
+void sync_consume_ui_to_world_runtime( ccb::sim::WorldRuntime &wr );
+void sync_consume_ui_from_world_runtime( const ccb::sim::WorldRuntime &wr );
+void sync_uistate_to_world_runtime( ccb::sim::WorldRuntime &wr );
+void sync_world_runtime_to_uistate( const ccb::sim::WorldRuntime &wr );
+void flush_pending_world_ui_requests_to_uistate( ccb::sim::WorldRuntime &wr );
+
+bool legacy_load_session_ui_state( ccb::sim::WorldRuntime &wr );
+bool legacy_save_session_ui_state( const ccb::sim::WorldRuntime &wr );
+void legacy_apply_loaded_session_ui_zoom( const ccb::sim::WorldRuntime &wr );
+
+#endif // CATA_SRC_LEGACY_FRONTENDS_UISTATE_H

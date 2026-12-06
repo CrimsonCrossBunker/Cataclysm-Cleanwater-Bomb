@@ -166,9 +166,12 @@ void fertilize_terrain_growth_tile( map &here, Character &who, const ter_t &terr
                                          ( terrain.terrain_growth->growth_multiplier * crop_growth_speed ) :
                                          0_seconds;
 
+    const auto usable_fertilizer = [&who]( const item & it ) {
+        return craft_reservation::usable_by_automation( who.world(), it );
+    };
     std::list<item> planted = fertilizer->count_by_charges()
-                              ? who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation )
-                              : who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
+                              ? who.use_charges( fertilizer, 1, usable_fertilizer )
+                              : who.use_amount( fertilizer, 1, usable_fertilizer );
     if( planted.empty() || !lifetime || !context || !expected.matches( here ) ) {
         return;
     }
@@ -261,9 +264,12 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
         return;
     }
 
+    const auto usable_fertilizer = [&who]( const item & it ) {
+        return craft_reservation::usable_by_automation( who.world(), it );
+    };
     const bool available = fertilizer->count_by_charges()
-                           ? who.has_charges( fertilizer, 1, craft_reservation::usable_by_automation )
-                           : who.has_amount( fertilizer, 1, false, craft_reservation::usable_by_automation );
+                           ? who.has_charges( fertilizer, 1, usable_fertilizer )
+                           : who.has_amount( fertilizer, 1, false, usable_fertilizer );
     if( !available ) {
         who.add_msg_if_player( m_info, _( "You no longer have any available %s." ),
                                fertilizer->nname( 1 ) );
@@ -271,8 +277,8 @@ void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_
     }
 
     std::list<item> planted = fertilizer->count_by_charges()
-                              ? who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation )
-                              : who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
+                              ? who.use_charges( fertilizer, 1, usable_fertilizer )
+                              : who.use_amount( fertilizer, 1, usable_fertilizer );
     if( planted.empty() ) {
         debugmsg( "Failed to consume fertilizer %s", fertilizer.c_str() );
         return;
@@ -434,8 +440,8 @@ ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
                                                 terrain.name() );
         }
         if( !terrain.terrain_growth->fertilize_seasons.empty() &&
-            terrain.terrain_growth->fertilize_seasons.count( season_of_year( calendar::now(
-                        you.world() ) ) ) == 0 ) {
+            terrain.terrain_growth->fertilize_seasons.count( season_of_year( you.world(),
+                    calendar::now( you.world() ) ) ) == 0 ) {
             return ret_val<void>::make_failure(
                        _( "The %s can only be fertilized in the correct season." ), terrain.name() );
         }

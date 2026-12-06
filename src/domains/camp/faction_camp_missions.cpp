@@ -83,7 +83,7 @@ void basecamp::choose_new_leader()
             "basecamp::choose_new_leader",
             string_format(
                 _( "It's too early for that.  A new leader can be chosen in %s." ),
-                to_string( next_succession_chance - calendar::now( world() ) ) ) );
+                to_string( rt, next_succession_chance - calendar::now( world() ) ) ) );
         return;
     }
     std::vector<std::string> choices;

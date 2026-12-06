@@ -52,10 +52,12 @@ int default_start_of_cataclysm_day()
 time_point scenario_start_time( const int hour, const int day, const season_type season,
                                 const int year )
 {
+    const int season_days = std::max( options_manager::get_option<int>(
+                                          DynamicDataLoader::get_instance().options(),
+                                          "SEASON_LENGTH" ), 1 );
     return calendar::turn_zero + 1_hours * hour + 1_days * ( day - 1 ) +
-           1_days * options_manager::get_option<int>( DynamicDataLoader::get_instance().options(),
-                   "SEASON_LENGTH" ) * season +
-           calendar::year_length() * ( year - 1 );
+           1_days * season_days * season +
+           1_days * ( season_days * 4 ) * ( year - 1 );
 }
 } // namespace
 

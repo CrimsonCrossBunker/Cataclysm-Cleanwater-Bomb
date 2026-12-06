@@ -192,7 +192,7 @@ void ccb::domains::items::disassembly_info( const item &item_self,  std::vector<
                         recipe_dictionary::get_uncraft( item_self.typeId() );
     const requirement_data &req = dis.disassembly_requirements();
     if( !req.is_empty() && world != nullptr && world->primary_avatar() != nullptr ) {
-        const std::string approx_time = to_string_approx( dis.time_to_craft( world->player(),
+        const std::string approx_time = to_string_approx( world, dis.time_to_craft( world->player(),
             {}, recipe_time_flag::ignore_proficiencies ) );
 
         const requirement_data::alter_item_comp_vector &comps_list = req.get_components();

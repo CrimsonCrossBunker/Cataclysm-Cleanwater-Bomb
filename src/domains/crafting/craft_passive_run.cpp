@@ -88,7 +88,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -169,7 +168,7 @@ static bool recipe_result_is_liquid( const recipe &rec )
 // at full progress until the player collects it via an explicit continue/activate.
 static void park_craft_for_collection( ccb::sim::WorldRuntime *rt, item &craft )
 {
-    release_step_resources( craft );
+    release_step_resources( rt, craft );
     ccb::domains::items::set_awaiting_collection( craft,  true );
     craft.item_counter = 10000000;
     ccb::domains::items::set_passive_started_at( craft,  calendar::before_time_starts );
@@ -189,7 +188,7 @@ static void park_craft_for_collection( ccb::sim::WorldRuntime *rt, item &craft )
 static void clear_stale_passive_craft_state( ccb::sim::WorldRuntime *rt, item &craft,
         const item_location &loc )
 {
-    release_step_resources( craft );
+    release_step_resources( rt, craft );
     ccb::domains::items::set_passive_started_at( craft, calendar::before_time_starts );
     ccb::domains::items::set_ready_at( craft, calendar::before_time_starts );
     ccb::domains::items::set_alarm_at( craft, calendar::before_time_starts );

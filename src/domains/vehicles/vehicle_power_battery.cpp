@@ -234,7 +234,7 @@ units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehic
     // Weather doesn't change much across the area of the vehicle, so just
     // sample it once.
     weather_type_id wtype = current_weather( *wr->weather(), veh_self.pos_abs() );
-    const float intensity = incident_sun_irradiance( wtype,
+    const float intensity = incident_sun_irradiance( wr, wtype,
                             calendar::now( veh_self.world() ) ) / max_sun_irradiance();
     return epower * intensity;
 }

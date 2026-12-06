@@ -80,7 +80,7 @@ static bool update_time_left( std::string &entry, const comp_list &npc_list,
             avail = true;
         } else {
             entry += " [" +
-                     to_string( comp->companion_mission_time_ret - now ) +
+                     to_string( rt, comp->companion_mission_time_ret - now ) +
                      _( " left]\n" );
             avail = player_character.has_trait( trait_DEBUG_HS );
         }
@@ -97,8 +97,9 @@ static bool update_time_fixed( std::string &entry, const comp_list &npc_list,
     bool avail = false;
     for( const auto &comp : npc_list ) {
         const time_duration elapsed = now - comp->companion_mission_time;
-        entry += "\n  " +  comp->get_name() + " [" + to_string( elapsed ) + " / " +
-                 to_string( duration ) + "]";
+        const ccb::sim::WorldRuntime *const comp_world = comp != nullptr ? comp->world() : nullptr;
+        entry += "\n  " + comp->get_name() + " [" + to_string( comp_world, elapsed ) + " / " +
+                 to_string( comp_world, duration ) + "]";
         avail |= elapsed >= duration;
     }
     if( avail ) {
@@ -114,9 +115,10 @@ static bool update_emergency_recall( std::string &entry, const comp_list &npc_li
     for( const auto &comp : npc_list ) {
         const time_duration elapsed = now - comp->companion_mission_time;
         const mission_id miss_id = comp->get_companion_mission().miss_id;
+        const ccb::sim::WorldRuntime *const comp_world = comp != nullptr ? comp->world() : nullptr;
 
-        entry += "\n  " + comp->get_name() + " [" + to_string( elapsed ) + " / " +
-                 to_string( duration ) + "] " + mission_ui_activity_of( miss_id );
+        entry += "\n  " + comp->get_name() + " [" + to_string( comp_world, elapsed ) + " / " +
+                 to_string( comp_world, duration ) + "] " + mission_ui_activity_of( miss_id );
         avail |= elapsed >= duration;
     }
     if( avail ) {
@@ -308,7 +310,7 @@ void add_crafting_and_visibility_dir_missions( basecamp &camp, mission_data &mis
                     entry += _( "[DONE]\n" );
                 } else {
                     entry += " [" +
-                             to_string( comp->companion_mission_time_ret - calendar::now( camp.world() ) ) +
+                             to_string( camp.world(), comp->companion_mission_time_ret - calendar::now( camp.world() ) ) +
                              _( " left] " ) + action_of( miss_id.id );
                 }
             }

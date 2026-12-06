@@ -85,7 +85,8 @@ bool inspect( Character &who, map &here, const tripoint_bub_ms &tile, completion
     const std::vector<item *> batch = contents( here, tile );
     const time_duration remaining = time_remaining( batch, calendar::now( here.world() ) );
     if( remaining > 0_turns ) {
-        who.add_msg_if_player( _( "The arc furnace will finish burning in %s." ), to_string( remaining ) );
+        who.add_msg_if_player( _( "The arc furnace will finish burning in %s." ),
+                               to_string( here.world(), remaining ) );
         return false;
     }
     choice = { who.pos_abs(), tool_activity_target::capture( here, here.get_abs( tile ) ), identity( batch ) };
@@ -96,10 +97,12 @@ bool finish( Character &who, map &here, const completion &choice )
 {
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms position = choice.target.position;
+    const ccb::sim::WorldRuntime *const wr = who.world() != nullptr ? who.world() : here.world();
+    const craft_reservation_index *const res_idx = try_get_craft_reservations( wr );
     if( who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() || ccb::domains::character::cant_do_mounted( who,  false ) ||
         who.has_effect( efftype_id( "incorporeal" ) ) || origin != choice.origin ||
         origin.z() != position.z() || !here.inbounds( position ) || square_dist( origin, position ) > 1 ||
-        get_craft_reservations().provider_tile_reserved( position ) ) {
+        ( res_idx != nullptr && res_idx->provider_tile_reserved( position ) ) ) {
         return false;
     }
     const tripoint_bub_ms tile = here.get_bub( position );
@@ -119,7 +122,8 @@ bool finish( Character &who, map &here, const completion &choice )
     }
     units::volume volume = 0_ml;
     for( const item *entry : batch ) {
-        if( !entry->is_owned_by( who, true ) || craft_reservation::contains_reserved( *entry ) ) {
+        if( !entry->is_owned_by( who, true ) ||
+            craft_reservation::contains_reserved( wr, *entry ) ) {
             return false;
         }
         volume += entry->volume();

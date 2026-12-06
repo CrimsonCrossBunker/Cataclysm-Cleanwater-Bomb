@@ -104,7 +104,7 @@ void adjust_radiation( map &map_self, const point_bub_ms &p, const int delta );
 units::temperature_delta get_temperature_mod( const map &map_self, const tripoint_bub_ms &p );
 void set_temperature_mod( map &map_self, const tripoint_bub_ms &p, units::temperature_delta temperature_mod );
 void set_temperature_mod( map &map_self, const point_bub_ms &p, units::temperature_delta new_temperature_mod );
-std::vector<item *> put_items_from_loc( map &map_self, const item_group_id &group_id, const tripoint_bub_ms &p, const time_point &turn = calendar::start_of_cataclysm );
+std::vector<item *> put_items_from_loc( map &map_self, const item_group_id &group_id, const tripoint_bub_ms &p, const time_point &turn = calendar::before_time_starts );
 void create_anomaly( map &map_self, const tripoint_bub_ms &p, artifact_natural_property prop, bool create_rubble = true );
 void create_anomaly( map &map_self, const point_bub_ms &cp, artifact_natural_property prop, bool create_rubble = true );
 void partial_con_set( map &map_self, const tripoint_bub_ms &p, const partial_con &con );

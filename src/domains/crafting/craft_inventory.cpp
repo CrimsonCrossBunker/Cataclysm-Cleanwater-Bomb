@@ -89,7 +89,6 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
-#include "uistate.h"
 #include "units.h"
 #include "value_ptr.h"
 #include "veh_type.h"
@@ -305,9 +304,11 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
     if( src_pos == tripoint_bub_ms::zero ) {
         inv_pos = here != nullptr ? pos_bub( *here ) : pos_bub();
     }
-    const uint64_t reservation_generation = get_craft_reservations().generation();
-    const time_point now = calendar::now( world() != nullptr ? world() : ( here != nullptr ?
-                                          here->world() : nullptr ) );
+    const ccb::sim::WorldRuntime *const wr = world() != nullptr ? world()
+            : ( here != nullptr ? here->world() : nullptr );
+    const craft_reservation_index *const idx = try_get_craft_reservations( wr );
+    const uint64_t reservation_generation = idx != nullptr ? idx->generation() : 0;
+    const time_point now = calendar::now( wr );
     if( inventory_.crafting_cache.valid
         && moves == inventory_.crafting_cache.moves
         && radius == inventory_.crafting_cache.radius
@@ -329,10 +330,10 @@ const temp_crafting_inventory &Character::crafting_inventory( map *here,
         // Worn storage is a carrier, not one indivisible tool unit. Its
         // independent contents stay available while a claimed tool and its
         // attached contents remain hidden together.
-        if( get_craft_reservations().is_reserved_uid( it->uid().get_value() ) ) {
+        if( idx != nullptr && idx->is_reserved_uid( it->uid().get_value() ) ) {
             return VisitResponse::SKIP;
         }
-        if( craft_reservation::contains_reserved( *it ) ) {
+        if( craft_reservation::contains_reserved( wr, *it ) ) {
             return is_worn( *it ) ? VisitResponse::NEXT : VisitResponse::SKIP;
         }
         if( !ccb::domains::items::empty_container( *(it) ) ) {

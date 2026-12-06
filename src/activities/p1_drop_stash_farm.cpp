@@ -490,9 +490,12 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
     const tool_activity_target expected = *target;
     // Retire before item placement/events, which may replace the activity.
     act.set_to_null();
+    const auto usable_seed = [&who]( const item & it ) {
+        return craft_reservation::usable_by_automation( who.world(), it );
+    };
     std::list<item> used_seed = item::count_by_charges( seed_id ) ?
-                                who.use_charges( seed_id, 1, craft_reservation::usable_by_automation ) :
-                                who.use_amount( seed_id, 1, craft_reservation::usable_by_automation );
+                                who.use_charges( seed_id, 1, usable_seed ) :
+                                who.use_amount( seed_id, 1, usable_seed );
     if( used_seed.empty() || !lifetime || !context || !expected.matches( here ) ) {
         return;
     }

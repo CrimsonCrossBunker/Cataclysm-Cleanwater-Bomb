@@ -147,7 +147,7 @@ void clear_map_with_vision_impl( ccb::sim::WorldRuntime &wr, const int zmin, con
         clear_fields_impl( here, z );
     }
     clear_zones_impl( wr );
-    clear_reservations();
+    clear_reservations( wr );
     clear_npcs_impl( wr );
     wipe_map_terrain_with_vision_impl( here, with_vision );
     clear_creatures_impl( wr );
@@ -223,11 +223,11 @@ void clear_npcs( ccb::sim::WorldRuntime &rt )
     clear_npcs_impl( rt );
 }
 
-void clear_reservations()
+void clear_reservations( ccb::sim::WorldRuntime &rt )
 {
     // Records outlive the items they claim, and tests never advance calendar::turn, so
     // nothing would expire between them.
-    get_craft_reservations().clear();
+    get_craft_reservations( rt ).clear();
 }
 
 void clear_items( map &here, const int zlevel )

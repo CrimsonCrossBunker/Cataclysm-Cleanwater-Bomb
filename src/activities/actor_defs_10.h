@@ -3,6 +3,7 @@
 #define CATA_SRC_ACTIVITIES_ACTOR_DEFS_10_H
 
 #include "activities/actor_defs_common.h"
+#include "game_constants.h"
 
 
 namespace ccb::sim

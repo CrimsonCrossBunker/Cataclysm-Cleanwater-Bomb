@@ -41,7 +41,7 @@
 #include "player_helpers.h"
 #include "point.h"
 #include "type_id.h"
-#include "uistate.h"
+#include "legacy_frontends/uistate.h"
 #include "weather_type.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "worldfactory.h"

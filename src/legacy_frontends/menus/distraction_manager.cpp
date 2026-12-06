@@ -10,10 +10,11 @@
 #include "legacy_frontends/output_ui.h"
 #include "point.h"
 #include "translations.h"
+#include "legacy_frontends/game.h"
+#include "legacy_frontends/uistate.h"
 #include "legacy_frontends/menus/ui_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "uistate.h"
 
 namespace distraction_manager
 {
@@ -56,6 +57,9 @@ static const std::vector<configurable_distraction> &get_configurable_distraction
 
 void distraction_manager_gui::show()
 {
+    if( g != nullptr ) {
+        sync_distractions_from_world_runtime( g->runtime() );
+    }
     const int iHeaderHeight = 4;
     int iContentHeight = 0;
     const int number_of_distractions = get_configurable_distractions().size();
@@ -168,7 +172,13 @@ void distraction_manager_gui::show()
                 uistate.distraction_non_hostile_melee = toggle_state;
                 uistate.distraction_toxin_food = toggle_state;
             }
+            if( g != nullptr ) {
+                sync_distractions_to_world_runtime( g->runtime() );
+            }
         }
+    }
+    if( g != nullptr ) {
+        sync_distractions_to_world_runtime( g->runtime() );
     }
 }
 

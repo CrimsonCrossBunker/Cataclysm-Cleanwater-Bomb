@@ -79,7 +79,7 @@ void SkillLevel::deserialize( const JsonObject &data )
     }
     data.read( "rustaccumulator", _rustAccumulator );
     if( !data.read( "lastpracticed", _lastPracticed ) ) {
-        _lastPracticed = calendar::start_of_game;
+        _lastPracticed = calendar::start_of_game_for( data.world() );
     }
     data.read( "knowledgeLevel", _knowledgeLevel );
     if( _knowledgeLevel < _level ) {
@@ -414,7 +414,8 @@ void event_multiset::deserialize( const JsonObject &jo )
         jo.read( "event_counts", copy );
         summaries_.clear();
         for( const std::pair<cata::event::data_type, int> &p : copy ) {
-            event_summary summary{ p.second, calendar::start_of_game, calendar::start_of_game };
+            const time_point game_start = calendar::start_of_game_for( jo.world() );
+            event_summary summary{ p.second, game_start, game_start };
             summaries_.emplace( p.first, summary );
         }
     } else {
@@ -472,7 +473,8 @@ void stats_tracker::deserialize( const JsonObject &jo )
                 gan_data["is_new_game"] = cata_variant::make<cata_variant_type::bool_>( true );
                 gan_data["is_debug"] = cata_variant::make<cata_variant_type::bool_>( false );
                 gan_data.erase( "game_version" );
-                send_restored_event( cata::event( event_type::game_avatar_new, calendar::start_of_game,
+                send_restored_event( cata::event( event_type::game_avatar_new,
+                                                  calendar::start_of_game_for( wr ),
                                                   std::move( gan_data ) ) );
 
                 // retroactively insert current avatar, if different from starting avatar
@@ -484,8 +486,9 @@ void stats_tracker::deserialize( const JsonObject &jo )
             } else {
                 // last ditch effort for really old saves that don't even have event_type::game_start
                 // treat current avatar as the starting avatar; abuse is_new_game=false to flag such cases
-                send_restored_event( cata::event::make_at<event_type::game_avatar_new>( calendar::start_of_game,
-                                     false, false, u.getID(), u.identity().name, u.identity().custom_profession ) );
+                send_restored_event( cata::event::make_at<event_type::game_avatar_new>(
+                                         calendar::start_of_game_for( wr ),
+                                         false, false, u.getID(), u.identity().name, u.identity().custom_profession ) );
             }
         }
     }

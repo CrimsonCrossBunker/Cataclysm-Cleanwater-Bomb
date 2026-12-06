@@ -39,7 +39,6 @@
 #include "translations.h"
 #include "type_id.h"
 #include "avatar_action.h"
-#include "uistate.h"
 #include "clzones.h"
 #include "zone_edit.h"
 #include "construction.h"
@@ -92,7 +91,7 @@ void flush_client_craft_notices( ccb::sim::WorldRuntime &rt,
     view.notices.clear();
     auto *sim = rt.sim_ops();
     for( const craft_notice &notice : notices ) {
-        const bool interrupt = notice.alarm || uistate.distraction_craft_step_complete;
+        const bool interrupt = notice.alarm || rt.distractions().distraction_craft_step_complete;
         const distraction_type type = notice.alarm ? distraction_type::noise :
                                       distraction_type::craft_step_complete;
         if( !interrupt || sim == nullptr ||
@@ -256,13 +255,12 @@ void handle_finished_client_inventory_activity( ccb::sim::WorldRuntime &rt,
             // local blueprint planner explicitly, without running world effects.
             who.resume_backlog_activity();
         }
-        if( reprompt && !uistate.open_menu ) {
+        if( reprompt ) {
             // The result has already replaced the carried items. Keep the menu's
             // filter/cursor, but discard locations into the previous replica.
-            uistate.consume_uistate.consume_menu_selected_items.clear();
-            uistate.open_menu = []() {
-                uistate.reopen_consume_menu = true;
-            };
+            if( const auto *ops = rt.session_domain_ops() ) {
+                ops->request_client_consume_menu_reprompt( rt );
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 #include "activity_actor.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "uistate.h"
+#include "domains/character/world_ui_session.h"
 #include <cata_scope_helpers.h>
 #include <algorithm>
 #include <cstddef>
@@ -566,9 +566,10 @@ void gunmod_remove_activity_actor::finish( player_activity &act, Character &who 
     act.set_to_null();
     gunmod_remove( who, *it_gun, *it_mod );
     it_gun->on_contents_changed();
-    if( show_menu ) {
-        uistate.reopen_gunmod_loc = gun_location;
-        uistate.reopen_gunmod_wait = true;
+    if( show_menu && who.world() != nullptr ) {
+        auto &ui = ccb::domains::character::world_ui_session( *who.world() );
+        ui.reopen_gunmod_loc = gun_location;
+        ui.reopen_gunmod_wait = true;
     }
 }
 
