@@ -1,7 +1,7 @@
-#include <coordinates.h>
-#include <creature.h>
-#include <map_scale_constants.h>
-#include <point.h>
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -18,22 +18,22 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "creature_reachability_filter.h"
-#include "creature_tracker.h"
-#include "flexbuffer_json.h"
-#include "flood_fill.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/creatures/creature_reachability_filter.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/map/flood_fill.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "npc.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 #include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_dog( "mon_dog" );

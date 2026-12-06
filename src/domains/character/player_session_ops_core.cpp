@@ -7,44 +7,44 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "cata_assert.h"
-#include "cata_path.h"
-#include "character.h"
-#include "character_action_guard.h"
-#include "character_id.h"
-#include "debug.h"
-#include "diary.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_path.h"
+#include "domains/character/character.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/character/diary.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "event.h"
-#include "event_bus.h"
-#include "faction.h"
-#include "input_replay.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/npc/faction.h"
 #include "item.h"
-#include "item_reload.h"
-#include "itype.h"
-#include "iuse.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/itype.h"
+#include "domains/iuse/iuse.h"
 #include "core/map_fwd.h"
-#include "map_memory.h"
-#include "messages.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "player_control.h"
-#include "player_identity.h"
+#include "domains/map/map_memory.h"
+#include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/character/player_control.h"
+#include "domains/character/player_identity.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/session/legacy_runtime_bridge.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "talker.h"
-#include "talker_character.h"
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_character.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 
 static const faction_id faction_your_followers( "your_followers" );
 static const mfaction_str_id monfaction_player( "player" );
@@ -153,7 +153,7 @@ const player_id &get_player_id( const Character &who )
 
 void assign_new_player_id( Character &who )
 {
-    const auto replay_identity = input_replay::next_profile_identity( get_save_id( who ) );
+    const auto replay_identity = ccb::sim::session::next_replay_profile_identity( get_save_id( who ) );
     player_session( who ).local_player_id =
         replay_identity ? player_id( *replay_identity ) : create_player_id();
 }

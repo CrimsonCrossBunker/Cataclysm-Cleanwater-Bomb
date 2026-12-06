@@ -1,6 +1,6 @@
 #include "domains/worldgen/overmap_internal.h"
 
-#include "options.h"
+#include "domains/systems/options.h"
 #include "sim/world/world_runtime.h"
 static const mongroup_id GROUP_SUBWAY_CITY( "GROUP_SUBWAY_CITY" );
 

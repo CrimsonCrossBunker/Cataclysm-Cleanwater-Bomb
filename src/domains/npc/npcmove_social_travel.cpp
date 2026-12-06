@@ -1,17 +1,17 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
-#include "clzones.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );

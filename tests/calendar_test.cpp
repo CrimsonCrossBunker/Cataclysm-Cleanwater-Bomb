@@ -6,13 +6,13 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "climate_seasons.h"
-#include "options.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/worldgen/climate_seasons.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "string_formatter.h"
+#include "domains/systems/string_formatter.h"
 
 TEST_CASE( "time_duration_to_string", "[calendar][nogame]" )
 {

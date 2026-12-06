@@ -8,11 +8,11 @@
 #include <optional>
 #include <utility>
 
-#include "hsv_color.h"
-#include "options.h"
+#include "domains/systems/hsv_color.h"
+#include "domains/systems/options.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "vehicle.h"
+#include "domains/vehicles/vehicle.h"
 
 // Self-contained rendering helpers for vehicle part coloring, kept out of
 // tileset_loader.cpp / cata_tiles.cpp so those files stay almost untouched:

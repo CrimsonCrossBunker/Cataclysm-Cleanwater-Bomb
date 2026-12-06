@@ -1,7 +1,7 @@
 #include "map_internal.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "event_bus.h"
+#include "domains/systems/event_bus.h"
 #include "sim/vehicles/vehicle_ops.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -14,8 +14,8 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/game/world_ops.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );

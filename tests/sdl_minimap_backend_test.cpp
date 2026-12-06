@@ -5,17 +5,17 @@
 #include <string>
 #include <vector>
 
-#include "atlas_bake_plan.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "cached_options.h"
-#include "character.h"
+#include "domains/systems/cached_options.h"
+#include "domains/character/character.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "level_cache.h"
-#include "map.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/map.h"
 #include "map_helpers_tests.h"
 #include "options_helpers.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
@@ -24,8 +24,8 @@
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
-#include "smooth_lighting.h"
-#include "type_id.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
+#include "domains/systems/type_id.h"
 
 static const ter_str_id ter_t_grass( "t_grass" );
 

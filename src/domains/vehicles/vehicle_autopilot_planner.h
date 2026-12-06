@@ -10,9 +10,9 @@
 #include <tuple>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/vehicles/vehicle_types.h"
-#include "units.h"
+#include "domains/systems/units.h"
 
 namespace ccb::domains::vehicles::autopilot
 {

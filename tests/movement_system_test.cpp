@@ -2,22 +2,22 @@
 #include <string>
 
 #include "avatar.h"
-#include "avatar_action.h"
+#include "domains/character/avatar_action.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/movement/movement_system.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "npc.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
 #include "protocol/command.h"
 #include "sim/world/world_mutation_log.h"
-#include "type_id.h"
-#include "walking.h"
+#include "domains/systems/type_id.h"
+#include "domains/movement/walking.h"
 
 namespace
 {

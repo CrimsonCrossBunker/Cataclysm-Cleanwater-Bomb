@@ -4,7 +4,7 @@
   "inventory_kind": "eoc_conditions",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:00b0b247999cdc3d68ad522ec803d6b4e4dd7ed03820e8f5fca814d0579581d5",
+    "source_fingerprint": "sha256:c6459e81a0b15b038232bef250d61ea3360254ed6c7996aea0764a538afccb95",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -12,8 +12,8 @@
       "data/sound"
     ],
     "discovery": "git ls-files",
-    "parser": "src/condition.cpp#conditional_t::conditional_t",
-    "variable_parser": "src/condition.cpp#var_info::_deserialize"
+    "parser": "src/domains/dialogue/condition.cpp#conditional_t::conditional_t",
+    "variable_parser": "src/domains/dialogue/condition.cpp#var_info::_deserialize"
   },
   "summary": {
     "complex_parser_registrations": 90,
@@ -66,7 +66,7 @@
             "and"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 572,
             "symbol": "conditional_t::conditional_t"
           }
@@ -162,7 +162,7 @@
             "at_safe_space"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 500,
             "symbol": "parsers_simple"
           }
@@ -250,7 +250,7 @@
             "compare_string"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 462,
             "symbol": "parsers"
           }
@@ -343,7 +343,7 @@
             "compare_string_match_all"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 463,
             "symbol": "parsers"
           }
@@ -431,7 +431,7 @@
             "current_dimension"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 401,
             "symbol": "parsers"
           }
@@ -519,7 +519,7 @@
             "expects_vars"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 416,
             "symbol": "parsers"
           }
@@ -607,7 +607,7 @@
             "follower_present"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 415,
             "symbol": "parsers"
           }
@@ -690,7 +690,7 @@
             "get_condition"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 464,
             "symbol": "parsers"
           }
@@ -778,7 +778,7 @@
             "has_alpha"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 537,
             "symbol": "parsers_simple"
           }
@@ -866,7 +866,7 @@
             "has_ammo"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 533,
             "symbol": "parsers_simple"
           }
@@ -954,7 +954,7 @@
             "has_assigned_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 479,
             "symbol": "parsers_simple"
           }
@@ -1044,7 +1044,7 @@
             "has_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 483,
             "symbol": "parsers_simple"
           }
@@ -1132,7 +1132,7 @@
             "has_beta"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 538,
             "symbol": "parsers_simple"
           }
@@ -1220,7 +1220,7 @@
             "has_many_assigned_missions"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 480,
             "symbol": "parsers_simple"
           }
@@ -1310,7 +1310,7 @@
             "has_many_available_missions"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 485,
             "symbol": "parsers_simple"
           }
@@ -1398,7 +1398,7 @@
             "has_no_assigned_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 478,
             "symbol": "parsers_simple"
           }
@@ -1483,7 +1483,7 @@
             "has_no_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 481,
             "symbol": "parsers_simple"
           }
@@ -1573,7 +1573,7 @@
             "has_pickup_list"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 515,
             "symbol": "parsers_simple"
           }
@@ -1661,7 +1661,7 @@
             "has_reason"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 518,
             "symbol": "parsers_simple"
           }
@@ -1749,7 +1749,7 @@
             "is_by_radio"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 517,
             "symbol": "parsers_simple"
           }
@@ -1837,7 +1837,7 @@
             "is_day"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 509,
             "symbol": "parsers_simple"
           }
@@ -1930,7 +1930,7 @@
             "is_outside"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 400,
             "symbol": "parsers"
           }
@@ -2018,7 +2018,7 @@
             "is_rotten"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 551,
             "symbol": "parsers_simple"
           }
@@ -2106,7 +2106,7 @@
             "is_season"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 429,
             "symbol": "parsers"
           }
@@ -2194,7 +2194,7 @@
             "is_weather"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 449,
             "symbol": "parsers"
           }
@@ -2282,7 +2282,7 @@
             "line_of_sight"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 436,
             "symbol": "parsers"
           }
@@ -2370,7 +2370,7 @@
             "map_field_id"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 455,
             "symbol": "parsers"
           }
@@ -2458,7 +2458,7 @@
             "map_furniture_id"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 454,
             "symbol": "parsers"
           }
@@ -2546,7 +2546,7 @@
             "map_furniture_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 451,
             "symbol": "parsers"
           }
@@ -2634,7 +2634,7 @@
             "map_in_city"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 457,
             "symbol": "parsers"
           }
@@ -2722,7 +2722,7 @@
             "map_is_outside"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 456,
             "symbol": "parsers"
           }
@@ -2810,7 +2810,7 @@
             "map_is_passable"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 452,
             "symbol": "parsers"
           }
@@ -2893,7 +2893,7 @@
             "map_terrain_id"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 453,
             "symbol": "parsers"
           }
@@ -2981,7 +2981,7 @@
             "map_terrain_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 450,
             "symbol": "parsers"
           }
@@ -3069,7 +3069,7 @@
             "math"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 460,
             "symbol": "parsers"
           }
@@ -3164,7 +3164,7 @@
             "mission_complete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 487,
             "symbol": "parsers_simple"
           }
@@ -3254,7 +3254,7 @@
             "mission_failed"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 491,
             "symbol": "parsers_simple"
           }
@@ -3344,7 +3344,7 @@
             "mission_goal"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 430,
             "symbol": "parsers"
           }
@@ -3432,7 +3432,7 @@
             "mission_has_generic_rewards"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 519,
             "symbol": "parsers_simple"
           }
@@ -3522,7 +3522,7 @@
             "mission_incomplete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 489,
             "symbol": "parsers_simple"
           }
@@ -3610,7 +3610,7 @@
             "mod_is_loaded"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 458,
             "symbol": "parsers"
           }
@@ -3698,7 +3698,7 @@
             "not"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 588,
             "symbol": "conditional_t::conditional_t"
           }
@@ -3794,7 +3794,7 @@
             "npc_aim_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 423,
             "symbol": "parsers"
           }
@@ -3883,7 +3883,7 @@
             "npc_allies"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 418,
             "symbol": "parsers"
           }
@@ -3973,7 +3973,7 @@
             "npc_allies_global"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 419,
             "symbol": "parsers"
           }
@@ -4064,7 +4064,7 @@
             "npc_at_om_location"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 413,
             "symbol": "parsers"
           }
@@ -4154,7 +4154,7 @@
             "npc_at_safe_space"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 501,
             "symbol": "parsers_simple"
           }
@@ -4244,7 +4244,7 @@
             "npc_available"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 493,
             "symbol": "parsers_simple"
           }
@@ -4334,7 +4334,7 @@
             "npc_bodytype"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 387,
             "symbol": "parsers"
           }
@@ -4429,7 +4429,7 @@
             "npc_can_drop_weapon"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 503,
             "symbol": "parsers_simple"
           }
@@ -4519,7 +4519,7 @@
             "npc_can_float"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 543,
             "symbol": "parsers_simple"
           }
@@ -4609,7 +4609,7 @@
             "npc_can_fly"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 541,
             "symbol": "parsers_simple"
           }
@@ -4699,7 +4699,7 @@
             "npc_can_see"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 520,
             "symbol": "parsers_simple"
           }
@@ -4789,7 +4789,7 @@
             "npc_can_see_location"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 448,
             "symbol": "parsers"
           }
@@ -4879,7 +4879,7 @@
             "npc_can_stow_weapon"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 502,
             "symbol": "parsers_simple"
           }
@@ -4969,7 +4969,7 @@
             "npc_cbm_recharge_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 426,
             "symbol": "parsers"
           }
@@ -5059,7 +5059,7 @@
             "npc_cbm_reserve_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 425,
             "symbol": "parsers"
           }
@@ -5149,7 +5149,7 @@
             "npc_controlling_vehicle"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 505,
             "symbol": "parsers_simple"
           }
@@ -5239,7 +5239,7 @@
             "npc_driving"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 506,
             "symbol": "parsers_simple"
           }
@@ -5329,7 +5329,7 @@
             "npc_engagement_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 424,
             "symbol": "parsers"
           }
@@ -5419,7 +5419,7 @@
             "npc_exists"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 524,
             "symbol": "parsers_simple"
           }
@@ -5509,7 +5509,7 @@
             "npc_female"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 476,
             "symbol": "parsers_simple"
           }
@@ -5599,7 +5599,7 @@
             "npc_following"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 494,
             "symbol": "parsers_simple"
           }
@@ -5689,7 +5689,7 @@
             "npc_friend"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 495,
             "symbol": "parsers_simple"
           }
@@ -5781,7 +5781,7 @@
             "npc_has_activity"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 389,
             "symbol": "parsers"
           }
@@ -5794,7 +5794,7 @@
             "npc_has_activity"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 507,
             "symbol": "parsers_simple"
           }
@@ -5885,7 +5885,7 @@
             "npc_has_any_effect"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 409,
             "symbol": "parsers"
           }
@@ -5975,7 +5975,7 @@
             "npc_has_any_trait"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 377,
             "symbol": "parsers"
           }
@@ -6063,7 +6063,7 @@
             "npc_has_assigned_camp"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 514,
             "symbol": "parsers_simple"
           }
@@ -6148,7 +6148,7 @@
             "npc_has_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 484,
             "symbol": "parsers_simple"
           }
@@ -6238,7 +6238,7 @@
             "npc_has_bionics"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 408,
             "symbol": "parsers"
           }
@@ -6328,7 +6328,7 @@
             "npc_has_class"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 388,
             "symbol": "parsers"
           }
@@ -6419,7 +6419,7 @@
             "npc_has_dexterity"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 395,
             "symbol": "parsers"
           }
@@ -6510,7 +6510,7 @@
             "npc_has_effect"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 410,
             "symbol": "parsers"
           }
@@ -6605,7 +6605,7 @@
             "npc_has_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 385,
             "symbol": "parsers"
           }
@@ -6701,7 +6701,7 @@
             "npc_has_intelligence"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 396,
             "symbol": "parsers"
           }
@@ -6792,7 +6792,7 @@
             "npc_has_item"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 402,
             "symbol": "parsers"
           }
@@ -6882,7 +6882,7 @@
             "npc_has_item_category"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 406,
             "symbol": "parsers"
           }
@@ -6972,7 +6972,7 @@
             "npc_has_item_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 403,
             "symbol": "parsers"
           }
@@ -7062,7 +7062,7 @@
             "npc_has_items"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 404,
             "symbol": "parsers"
           }
@@ -7152,7 +7152,7 @@
             "npc_has_items_sum"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 405,
             "symbol": "parsers"
           }
@@ -7242,7 +7242,7 @@
             "npc_has_many_available_missions"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 486,
             "symbol": "parsers_simple"
           }
@@ -7327,7 +7327,7 @@
             "npc_has_martial_art"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 382,
             "symbol": "parsers"
           }
@@ -7417,7 +7417,7 @@
             "npc_has_move_mode"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 447,
             "symbol": "parsers"
           }
@@ -7502,7 +7502,7 @@
             "npc_has_no_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 482,
             "symbol": "parsers_simple"
           }
@@ -7592,7 +7592,7 @@
             "npc_has_part_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 466,
             "symbol": "parsers"
           }
@@ -7683,7 +7683,7 @@
             "npc_has_part_temp"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 398,
             "symbol": "parsers"
           }
@@ -7775,7 +7775,7 @@
             "npc_has_perception"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 397,
             "symbol": "parsers"
           }
@@ -7866,7 +7866,7 @@
             "npc_has_pickup_list"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 516,
             "symbol": "parsers_simple"
           }
@@ -7956,7 +7956,7 @@
             "npc_has_profession"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 381,
             "symbol": "parsers"
           }
@@ -8046,7 +8046,7 @@
             "npc_has_proficiency"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 384,
             "symbol": "parsers"
           }
@@ -8136,7 +8136,7 @@
             "npc_has_software"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 407,
             "symbol": "parsers"
           }
@@ -8226,7 +8226,7 @@
             "npc_has_species"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 386,
             "symbol": "parsers"
           }
@@ -8321,7 +8321,7 @@
             "npc_has_stolen_item"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 510,
             "symbol": "parsers_simple"
           }
@@ -8407,7 +8407,7 @@
             "npc_has_strength"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 394,
             "symbol": "parsers"
           }
@@ -8498,7 +8498,7 @@
             "npc_has_trait"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 378,
             "symbol": "parsers"
           }
@@ -8588,7 +8588,7 @@
             "npc_has_visible_trait"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 380,
             "symbol": "parsers"
           }
@@ -8678,7 +8678,7 @@
             "npc_has_weapon"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 504,
             "symbol": "parsers_simple"
           }
@@ -8768,7 +8768,7 @@
             "npc_has_wielded_with_ammotype"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 441,
             "symbol": "parsers"
           }
@@ -8858,7 +8858,7 @@
             "npc_has_wielded_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 438,
             "symbol": "parsers"
           }
@@ -8948,7 +8948,7 @@
             "npc_has_wielded_with_skill"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 440,
             "symbol": "parsers"
           }
@@ -9038,7 +9038,7 @@
             "npc_has_wielded_with_weapon_category"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 439,
             "symbol": "parsers"
           }
@@ -9128,7 +9128,7 @@
             "npc_has_worn_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 437,
             "symbol": "parsers"
           }
@@ -9218,7 +9218,7 @@
             "npc_hostile"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 496,
             "symbol": "parsers_simple"
           }
@@ -9308,7 +9308,7 @@
             "npc_is_alive"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 522,
             "symbol": "parsers_simple"
           }
@@ -9398,7 +9398,7 @@
             "npc_is_avatar"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 525,
             "symbol": "parsers_simple"
           }
@@ -9488,7 +9488,7 @@
             "npc_is_avatar_passenger"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 549,
             "symbol": "parsers_simple"
           }
@@ -9578,7 +9578,7 @@
             "npc_is_character"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 527,
             "symbol": "parsers_simple"
           }
@@ -9668,7 +9668,7 @@
             "npc_is_deaf"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 521,
             "symbol": "parsers_simple"
           }
@@ -9758,7 +9758,7 @@
             "npc_is_driven"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 539,
             "symbol": "parsers_simple"
           }
@@ -9848,7 +9848,7 @@
             "npc_is_falling"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 545,
             "symbol": "parsers_simple"
           }
@@ -9938,7 +9938,7 @@
             "npc_is_floating"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 544,
             "symbol": "parsers_simple"
           }
@@ -10028,7 +10028,7 @@
             "npc_is_flying"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 542,
             "symbol": "parsers_simple"
           }
@@ -10118,7 +10118,7 @@
             "npc_is_furniture"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 530,
             "symbol": "parsers_simple"
           }
@@ -10208,7 +10208,7 @@
             "npc_is_in_field"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 446,
             "symbol": "parsers"
           }
@@ -10298,7 +10298,7 @@
             "npc_is_in_vehicle"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 550,
             "symbol": "parsers_simple"
           }
@@ -10388,7 +10388,7 @@
             "npc_is_item"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 529,
             "symbol": "parsers_simple"
           }
@@ -10478,7 +10478,7 @@
             "npc_is_monster"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 528,
             "symbol": "parsers_simple"
           }
@@ -10568,7 +10568,7 @@
             "npc_is_npc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 526,
             "symbol": "parsers_simple"
           }
@@ -10658,7 +10658,7 @@
             "npc_is_on_furniture"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 444,
             "symbol": "parsers"
           }
@@ -10748,7 +10748,7 @@
             "npc_is_on_furniture_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 445,
             "symbol": "parsers"
           }
@@ -10838,7 +10838,7 @@
             "npc_is_on_rails"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 548,
             "symbol": "parsers_simple"
           }
@@ -10928,7 +10928,7 @@
             "npc_is_on_terrain"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 442,
             "symbol": "parsers"
           }
@@ -11018,7 +11018,7 @@
             "npc_is_on_terrain_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 443,
             "symbol": "parsers"
           }
@@ -11108,7 +11108,7 @@
             "npc_is_outside"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 511,
             "symbol": "parsers_simple"
           }
@@ -11198,7 +11198,7 @@
             "npc_is_remote_controlled"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 540,
             "symbol": "parsers_simple"
           }
@@ -11290,7 +11290,7 @@
             "npc_is_riding"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 390,
             "symbol": "parsers"
           }
@@ -11303,7 +11303,7 @@
             "npc_is_riding"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 508,
             "symbol": "parsers_simple"
           }
@@ -11389,7 +11389,7 @@
             "npc_is_sinking"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 547,
             "symbol": "parsers_simple"
           }
@@ -11479,7 +11479,7 @@
             "npc_is_skidding"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 546,
             "symbol": "parsers_simple"
           }
@@ -11569,7 +11569,7 @@
             "npc_is_trait_purifiable"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 379,
             "symbol": "parsers"
           }
@@ -11659,7 +11659,7 @@
             "npc_is_travelling"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 477,
             "symbol": "parsers_simple"
           }
@@ -11749,7 +11749,7 @@
             "npc_is_underwater"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 512,
             "symbol": "parsers_simple"
           }
@@ -11839,7 +11839,7 @@
             "npc_is_vehicle"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 531,
             "symbol": "parsers_simple"
           }
@@ -11929,7 +11929,7 @@
             "npc_is_warm"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 523,
             "symbol": "parsers_simple"
           }
@@ -12019,7 +12019,7 @@
             "npc_is_wearing"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 399,
             "symbol": "parsers"
           }
@@ -12104,7 +12104,7 @@
             "npc_male"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 475,
             "symbol": "parsers_simple"
           }
@@ -12194,7 +12194,7 @@
             "npc_mission_complete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 488,
             "symbol": "parsers_simple"
           }
@@ -12284,7 +12284,7 @@
             "npc_mission_failed"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 492,
             "symbol": "parsers_simple"
           }
@@ -12374,7 +12374,7 @@
             "npc_mission_goal"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 431,
             "symbol": "parsers"
           }
@@ -12464,7 +12464,7 @@
             "npc_mission_incomplete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 490,
             "symbol": "parsers_simple"
           }
@@ -12554,7 +12554,7 @@
             "npc_near_om_location"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 414,
             "symbol": "parsers"
           }
@@ -12644,7 +12644,7 @@
             "npc_need"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 411,
             "symbol": "parsers"
           }
@@ -12734,7 +12734,7 @@
             "npc_override"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 428,
             "symbol": "parsers"
           }
@@ -12824,7 +12824,7 @@
             "npc_query"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 412,
             "symbol": "parsers"
           }
@@ -12912,7 +12912,7 @@
             "npc_role_nearby"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 417,
             "symbol": "parsers"
           }
@@ -13002,7 +13002,7 @@
             "npc_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 427,
             "symbol": "parsers"
           }
@@ -13092,7 +13092,7 @@
             "npc_see_u"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 535,
             "symbol": "parsers_simple"
           }
@@ -13177,7 +13177,7 @@
             "npc_see_u_loc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 536,
             "symbol": "parsers_simple"
           }
@@ -13262,7 +13262,7 @@
             "npc_service"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 420,
             "symbol": "parsers"
           }
@@ -13352,7 +13352,7 @@
             "npc_train_skills"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 497,
             "symbol": "parsers_simple"
           }
@@ -13442,7 +13442,7 @@
             "npc_train_spells"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 499,
             "symbol": "parsers_simple"
           }
@@ -13527,7 +13527,7 @@
             "npc_train_styles"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 498,
             "symbol": "parsers_simple"
           }
@@ -13617,7 +13617,7 @@
             "npc_using_martial_art"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 383,
             "symbol": "parsers"
           }
@@ -13707,7 +13707,7 @@
             "npc_vehicle_owned_by_avatar"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 532,
             "symbol": "parsers_simple"
           }
@@ -13796,7 +13796,7 @@
             "one_in_chance"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 434,
             "symbol": "parsers"
           }
@@ -13885,7 +13885,7 @@
             "or"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 580,
             "symbol": "conditional_t::conditional_t"
           }
@@ -13979,7 +13979,7 @@
             "overmap_at_point"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 461,
             "symbol": "parsers"
           }
@@ -14064,7 +14064,7 @@
             "player_see_npc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 534,
             "symbol": "parsers_simple"
           }
@@ -14154,7 +14154,7 @@
             "player_see_npc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 534,
             "symbol": "parsers_simple"
           }
@@ -14242,7 +14242,7 @@
             "roll_contested"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 432,
             "symbol": "parsers"
           }
@@ -14335,7 +14335,7 @@
             "test_eoc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 465,
             "symbol": "parsers"
           }
@@ -14425,7 +14425,7 @@
             "npc_aim_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 423,
             "symbol": "parsers"
           }
@@ -14514,7 +14514,7 @@
             "u_are_owed"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 422,
             "symbol": "parsers"
           }
@@ -14605,7 +14605,7 @@
             "npc_at_om_location"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 413,
             "symbol": "parsers"
           }
@@ -14696,7 +14696,7 @@
             "at_safe_space"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 500,
             "symbol": "parsers_simple"
           }
@@ -14709,7 +14709,7 @@
             "npc_at_safe_space"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 501,
             "symbol": "parsers_simple"
           }
@@ -14799,7 +14799,7 @@
             "npc_available"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 493,
             "symbol": "parsers_simple"
           }
@@ -14889,7 +14889,7 @@
             "npc_bodytype"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 387,
             "symbol": "parsers"
           }
@@ -14979,7 +14979,7 @@
             "npc_can_drop_weapon"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 503,
             "symbol": "parsers_simple"
           }
@@ -15069,7 +15069,7 @@
             "npc_can_float"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 543,
             "symbol": "parsers_simple"
           }
@@ -15159,7 +15159,7 @@
             "npc_can_fly"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 541,
             "symbol": "parsers_simple"
           }
@@ -15249,7 +15249,7 @@
             "npc_can_see"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 520,
             "symbol": "parsers_simple"
           }
@@ -15344,7 +15344,7 @@
             "npc_can_see_location"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 448,
             "symbol": "parsers"
           }
@@ -15434,7 +15434,7 @@
             "npc_can_stow_weapon"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 502,
             "symbol": "parsers_simple"
           }
@@ -15524,7 +15524,7 @@
             "npc_cbm_recharge_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 426,
             "symbol": "parsers"
           }
@@ -15614,7 +15614,7 @@
             "npc_cbm_reserve_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 425,
             "symbol": "parsers"
           }
@@ -15704,7 +15704,7 @@
             "npc_controlling_vehicle"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 505,
             "symbol": "parsers_simple"
           }
@@ -15794,7 +15794,7 @@
             "npc_driving"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 506,
             "symbol": "parsers_simple"
           }
@@ -15884,7 +15884,7 @@
             "npc_engagement_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 424,
             "symbol": "parsers"
           }
@@ -15974,7 +15974,7 @@
             "npc_exists"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 524,
             "symbol": "parsers_simple"
           }
@@ -16064,7 +16064,7 @@
             "npc_female"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 476,
             "symbol": "parsers_simple"
           }
@@ -16154,7 +16154,7 @@
             "npc_following"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 494,
             "symbol": "parsers_simple"
           }
@@ -16244,7 +16244,7 @@
             "npc_friend"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 495,
             "symbol": "parsers_simple"
           }
@@ -16336,7 +16336,7 @@
             "npc_has_activity"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 389,
             "symbol": "parsers"
           }
@@ -16349,7 +16349,7 @@
             "npc_has_activity"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 507,
             "symbol": "parsers_simple"
           }
@@ -16440,7 +16440,7 @@
             "npc_has_any_effect"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 409,
             "symbol": "parsers"
           }
@@ -16530,7 +16530,7 @@
             "npc_has_any_trait"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 377,
             "symbol": "parsers"
           }
@@ -16621,7 +16621,7 @@
             "has_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 483,
             "symbol": "parsers_simple"
           }
@@ -16634,7 +16634,7 @@
             "npc_has_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 484,
             "symbol": "parsers_simple"
           }
@@ -16724,7 +16724,7 @@
             "npc_has_bionics"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 408,
             "symbol": "parsers"
           }
@@ -16812,7 +16812,7 @@
             "u_has_camp"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 513,
             "symbol": "parsers_simple"
           }
@@ -16901,7 +16901,7 @@
             "u_has_cash"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 421,
             "symbol": "parsers"
           }
@@ -16992,7 +16992,7 @@
             "npc_has_class"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 388,
             "symbol": "parsers"
           }
@@ -17083,7 +17083,7 @@
             "npc_has_dexterity"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 395,
             "symbol": "parsers"
           }
@@ -17174,7 +17174,7 @@
             "npc_has_effect"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 410,
             "symbol": "parsers"
           }
@@ -17268,7 +17268,7 @@
             "u_has_faction_trust"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 459,
             "symbol": "parsers"
           }
@@ -17359,7 +17359,7 @@
             "npc_has_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 385,
             "symbol": "parsers"
           }
@@ -17455,7 +17455,7 @@
             "npc_has_intelligence"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 396,
             "symbol": "parsers"
           }
@@ -17546,7 +17546,7 @@
             "npc_has_item"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 402,
             "symbol": "parsers"
           }
@@ -17641,7 +17641,7 @@
             "npc_has_item_category"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 406,
             "symbol": "parsers"
           }
@@ -17731,7 +17731,7 @@
             "npc_has_item_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 403,
             "symbol": "parsers"
           }
@@ -17821,7 +17821,7 @@
             "npc_has_items"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 404,
             "symbol": "parsers"
           }
@@ -17911,7 +17911,7 @@
             "npc_has_items_sum"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 405,
             "symbol": "parsers"
           }
@@ -18002,7 +18002,7 @@
             "has_many_available_missions"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 485,
             "symbol": "parsers_simple"
           }
@@ -18015,7 +18015,7 @@
             "npc_has_many_available_missions"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 486,
             "symbol": "parsers_simple"
           }
@@ -18100,7 +18100,7 @@
             "npc_has_martial_art"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 382,
             "symbol": "parsers"
           }
@@ -18188,7 +18188,7 @@
             "u_has_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 391,
             "symbol": "parsers"
           }
@@ -18278,7 +18278,7 @@
             "npc_has_move_mode"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 447,
             "symbol": "parsers"
           }
@@ -18369,7 +18369,7 @@
             "has_no_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 481,
             "symbol": "parsers_simple"
           }
@@ -18382,7 +18382,7 @@
             "npc_has_no_available_mission"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 482,
             "symbol": "parsers_simple"
           }
@@ -18472,7 +18472,7 @@
             "npc_has_part_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 466,
             "symbol": "parsers"
           }
@@ -18563,7 +18563,7 @@
             "npc_has_part_temp"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 398,
             "symbol": "parsers"
           }
@@ -18655,7 +18655,7 @@
             "npc_has_perception"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 397,
             "symbol": "parsers"
           }
@@ -18747,7 +18747,7 @@
             "has_pickup_list"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 515,
             "symbol": "parsers_simple"
           }
@@ -18760,7 +18760,7 @@
             "npc_has_pickup_list"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 516,
             "symbol": "parsers_simple"
           }
@@ -18850,7 +18850,7 @@
             "npc_has_profession"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 381,
             "symbol": "parsers"
           }
@@ -18940,7 +18940,7 @@
             "npc_has_proficiency"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 384,
             "symbol": "parsers"
           }
@@ -19030,7 +19030,7 @@
             "npc_has_software"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 407,
             "symbol": "parsers"
           }
@@ -19120,7 +19120,7 @@
             "npc_has_species"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 386,
             "symbol": "parsers"
           }
@@ -19210,7 +19210,7 @@
             "npc_has_stolen_item"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 510,
             "symbol": "parsers_simple"
           }
@@ -19296,7 +19296,7 @@
             "npc_has_strength"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 394,
             "symbol": "parsers"
           }
@@ -19387,7 +19387,7 @@
             "npc_has_trait"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 378,
             "symbol": "parsers"
           }
@@ -19482,7 +19482,7 @@
             "npc_has_visible_trait"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 380,
             "symbol": "parsers"
           }
@@ -19572,7 +19572,7 @@
             "npc_has_weapon"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 504,
             "symbol": "parsers_simple"
           }
@@ -19662,7 +19662,7 @@
             "npc_has_wielded_with_ammotype"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 441,
             "symbol": "parsers"
           }
@@ -19752,7 +19752,7 @@
             "npc_has_wielded_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 438,
             "symbol": "parsers"
           }
@@ -19847,7 +19847,7 @@
             "npc_has_wielded_with_skill"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 440,
             "symbol": "parsers"
           }
@@ -19937,7 +19937,7 @@
             "npc_has_wielded_with_weapon_category"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 439,
             "symbol": "parsers"
           }
@@ -20027,7 +20027,7 @@
             "npc_has_worn_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 437,
             "symbol": "parsers"
           }
@@ -20122,7 +20122,7 @@
             "npc_hostile"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 496,
             "symbol": "parsers_simple"
           }
@@ -20212,7 +20212,7 @@
             "npc_is_alive"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 522,
             "symbol": "parsers_simple"
           }
@@ -20302,7 +20302,7 @@
             "npc_is_avatar"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 525,
             "symbol": "parsers_simple"
           }
@@ -20392,7 +20392,7 @@
             "npc_is_avatar_passenger"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 549,
             "symbol": "parsers_simple"
           }
@@ -20482,7 +20482,7 @@
             "npc_is_character"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 527,
             "symbol": "parsers_simple"
           }
@@ -20572,7 +20572,7 @@
             "npc_is_deaf"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 521,
             "symbol": "parsers_simple"
           }
@@ -20667,7 +20667,7 @@
             "npc_is_driven"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 539,
             "symbol": "parsers_simple"
           }
@@ -20757,7 +20757,7 @@
             "npc_is_falling"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 545,
             "symbol": "parsers_simple"
           }
@@ -20847,7 +20847,7 @@
             "npc_is_floating"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 544,
             "symbol": "parsers_simple"
           }
@@ -20937,7 +20937,7 @@
             "npc_is_flying"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 542,
             "symbol": "parsers_simple"
           }
@@ -21027,7 +21027,7 @@
             "npc_is_furniture"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 530,
             "symbol": "parsers_simple"
           }
@@ -21117,7 +21117,7 @@
             "npc_is_in_field"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 446,
             "symbol": "parsers"
           }
@@ -21207,7 +21207,7 @@
             "npc_is_in_vehicle"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 550,
             "symbol": "parsers_simple"
           }
@@ -21297,7 +21297,7 @@
             "npc_is_item"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 529,
             "symbol": "parsers_simple"
           }
@@ -21387,7 +21387,7 @@
             "npc_is_monster"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 528,
             "symbol": "parsers_simple"
           }
@@ -21477,7 +21477,7 @@
             "npc_is_npc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 526,
             "symbol": "parsers_simple"
           }
@@ -21567,7 +21567,7 @@
             "npc_is_on_furniture"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 444,
             "symbol": "parsers"
           }
@@ -21657,7 +21657,7 @@
             "npc_is_on_furniture_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 445,
             "symbol": "parsers"
           }
@@ -21747,7 +21747,7 @@
             "npc_is_on_rails"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 548,
             "symbol": "parsers_simple"
           }
@@ -21837,7 +21837,7 @@
             "npc_is_on_terrain"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 442,
             "symbol": "parsers"
           }
@@ -21927,7 +21927,7 @@
             "npc_is_on_terrain_with_flag"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 443,
             "symbol": "parsers"
           }
@@ -22017,7 +22017,7 @@
             "npc_is_outside"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 511,
             "symbol": "parsers_simple"
           }
@@ -22112,7 +22112,7 @@
             "npc_is_remote_controlled"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 540,
             "symbol": "parsers_simple"
           }
@@ -22204,7 +22204,7 @@
             "npc_is_riding"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 390,
             "symbol": "parsers"
           }
@@ -22217,7 +22217,7 @@
             "npc_is_riding"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 508,
             "symbol": "parsers_simple"
           }
@@ -22303,7 +22303,7 @@
             "npc_is_sinking"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 547,
             "symbol": "parsers_simple"
           }
@@ -22393,7 +22393,7 @@
             "npc_is_skidding"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 546,
             "symbol": "parsers_simple"
           }
@@ -22483,7 +22483,7 @@
             "npc_is_trait_purifiable"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 379,
             "symbol": "parsers"
           }
@@ -22573,7 +22573,7 @@
             "npc_is_travelling"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 477,
             "symbol": "parsers_simple"
           }
@@ -22663,7 +22663,7 @@
             "npc_is_underwater"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 512,
             "symbol": "parsers_simple"
           }
@@ -22753,7 +22753,7 @@
             "npc_is_vehicle"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 531,
             "symbol": "parsers_simple"
           }
@@ -22843,7 +22843,7 @@
             "npc_is_warm"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 523,
             "symbol": "parsers_simple"
           }
@@ -22933,7 +22933,7 @@
             "npc_is_wearing"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 399,
             "symbol": "parsers"
           }
@@ -23021,7 +23021,7 @@
             "u_know_recipe"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 433,
             "symbol": "parsers"
           }
@@ -23111,7 +23111,7 @@
             "npc_male"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 475,
             "symbol": "parsers_simple"
           }
@@ -23202,7 +23202,7 @@
             "mission_complete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 487,
             "symbol": "parsers_simple"
           }
@@ -23215,7 +23215,7 @@
             "npc_mission_complete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 488,
             "symbol": "parsers_simple"
           }
@@ -23306,7 +23306,7 @@
             "mission_failed"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 491,
             "symbol": "parsers_simple"
           }
@@ -23319,7 +23319,7 @@
             "npc_mission_failed"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 492,
             "symbol": "parsers_simple"
           }
@@ -23410,7 +23410,7 @@
             "mission_goal"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 430,
             "symbol": "parsers"
           }
@@ -23423,7 +23423,7 @@
             "npc_mission_goal"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 431,
             "symbol": "parsers"
           }
@@ -23514,7 +23514,7 @@
             "mission_incomplete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 489,
             "symbol": "parsers_simple"
           }
@@ -23527,7 +23527,7 @@
             "npc_mission_incomplete"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 490,
             "symbol": "parsers_simple"
           }
@@ -23615,7 +23615,7 @@
             "u_monsters_in_direction"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 392,
             "symbol": "parsers"
           }
@@ -23700,7 +23700,7 @@
             "npc_near_om_location"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 414,
             "symbol": "parsers"
           }
@@ -23790,7 +23790,7 @@
             "npc_need"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 411,
             "symbol": "parsers"
           }
@@ -23875,7 +23875,7 @@
             "npc_override"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 428,
             "symbol": "parsers"
           }
@@ -23965,7 +23965,7 @@
             "npc_query"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 412,
             "symbol": "parsers"
           }
@@ -24055,7 +24055,7 @@
             "npc_rule"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 427,
             "symbol": "parsers"
           }
@@ -24143,7 +24143,7 @@
             "u_safe_mode_trigger"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 393,
             "symbol": "parsers"
           }
@@ -24228,7 +24228,7 @@
             "npc_see_u"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 535,
             "symbol": "parsers_simple"
           }
@@ -24318,7 +24318,7 @@
             "npc_see_u_loc"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 536,
             "symbol": "parsers_simple"
           }
@@ -24408,7 +24408,7 @@
             "npc_service"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 420,
             "symbol": "parsers"
           }
@@ -24493,7 +24493,7 @@
             "npc_train_skills"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 497,
             "symbol": "parsers_simple"
           }
@@ -24583,7 +24583,7 @@
             "npc_train_spells"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 499,
             "symbol": "parsers_simple"
           }
@@ -24668,7 +24668,7 @@
             "npc_train_styles"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 498,
             "symbol": "parsers_simple"
           }
@@ -24758,7 +24758,7 @@
             "npc_using_martial_art"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 383,
             "symbol": "parsers"
           }
@@ -24848,7 +24848,7 @@
             "npc_vehicle_owned_by_avatar"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 532,
             "symbol": "parsers_simple"
           }
@@ -24936,7 +24936,7 @@
             "x_in_y_chance"
           ],
           "source": {
-            "path": "src/condition.cpp",
+            "path": "src/domains/dialogue/condition.cpp",
             "line": 435,
             "symbol": "parsers"
           }

@@ -1,12 +1,12 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <map_scale_constants.h>
-#include <translation.h>
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -24,22 +24,22 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"
-#include "city.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_enums.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "map_iterator.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "recipe_groups.h"
+#include "domains/systems/catacharset.h"
+#include "domains/worldgen/city.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/map/map_iterator.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/crafting/recipe_groups.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 struct mapgen_arguments;
 #include "scripting/lua_platform/overmap/overmap_internal.h"
 

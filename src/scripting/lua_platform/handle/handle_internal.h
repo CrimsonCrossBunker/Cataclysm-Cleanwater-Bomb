@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <memory>
 
-#include "lua_platform_handle.h"
-#include "safe_reference.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/systems/safe_reference.h"
 
 class basecamp;
 class item;

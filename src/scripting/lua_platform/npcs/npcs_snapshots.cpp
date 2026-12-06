@@ -2,7 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "sim/world/world_runtime.h"
-#include "mission.h"
+#include "domains/missions/mission.h"
 
 namespace cata::lua_platform::npcs_detail
 {

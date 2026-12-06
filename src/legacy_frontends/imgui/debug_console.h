@@ -18,12 +18,12 @@
 #include <imgui/imgui.h>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "debug_capture.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/debug_capture.h"
 #include "legacy_frontends/input/input_context.h"
-#include "pimpl.h"
-#include "type_id.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class JsonObject;

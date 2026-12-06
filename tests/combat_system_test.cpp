@@ -1,20 +1,20 @@
 #include "cata_catch.h"
 
 #include "avatar.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/combat/combat_system.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "mp_throw.h"
+#include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_throw.h"
 #include "player_helpers.h"
 #include "protocol/command.h"
 #include "session/multiplayer/mp_command_bridge.h"
 #include "sim/world/world_mutation_log.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_rock( "rock" );
 static const mtype_id mon_zombie( "mon_zombie" );

@@ -11,22 +11,22 @@
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
+#include "domains/character/bionics.h"
 #include "cata_catch.h"
-#include "flat_set.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_bionics.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_magic.h"
-#include "lua_platform_martial_arts.h"
-#include "lua_platform_mutations.h"
-#include "lua_platform_relation_page.h"
-#include "lua_platform_sol.h"
-#include "magic.h"
-#include "martialarts.h"
-#include "mutation.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/systems/flat_set.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_bionics.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_magic.h"
+#include "scripting/lua_platform/lua_platform_martial_arts.h"
+#include "scripting/lua_platform/lua_platform_mutations.h"
+#include "scripting/lua_platform/lua_platform_relation_page.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/magic.h"
+#include "domains/character/martialarts.h"
+#include "domains/character/mutation.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 static const bionic_id bio_flashlight( "bio_flashlight" );
 static const matec_id tech_base_headbutt( "tech_base_headbutt" );

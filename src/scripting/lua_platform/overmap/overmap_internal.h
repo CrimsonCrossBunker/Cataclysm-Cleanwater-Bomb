@@ -12,12 +12,12 @@
 #include <string_view>
 #include <vector>
 
-#include "coordinates.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "omdata.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 struct mapgen_arguments;
 class overmap;

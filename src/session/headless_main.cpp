@@ -6,8 +6,8 @@
 #include <string_view>
 
 #include "core/cata_allocator.h"
-#include "lua_platform_loader.h"
-#include "mp_world_session.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "session/multiplayer/mp_world_session.h"
 #include "scripting/lua_platform/lua_script_hook_adapter.h"
 #include "session/live_sim_session.h"
 #include "sim/world/world_sim_ops.h"

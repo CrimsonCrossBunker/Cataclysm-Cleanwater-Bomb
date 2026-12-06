@@ -1,4 +1,4 @@
-#include "iuse_software.h"
+#include "domains/iuse/iuse_software.h"
 
 #include <algorithm>
 #include <map>
@@ -9,8 +9,8 @@
 #include "legacy_frontends/menus/iuse_software_minesweeper.h"
 #include "legacy_frontends/menus/iuse_software_snake.h"
 #include "legacy_frontends/menus/iuse_software_sokoban.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 
 bool play_videogame( const std::string &function_name,
                      std::map<std::string, std::string> &game_data,

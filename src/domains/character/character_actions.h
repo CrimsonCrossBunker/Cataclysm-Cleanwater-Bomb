@@ -6,7 +6,7 @@
 
 #include "core/character_fwd.h"
 #include "core/npc_fwd.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 class item_location;
 struct bionic;

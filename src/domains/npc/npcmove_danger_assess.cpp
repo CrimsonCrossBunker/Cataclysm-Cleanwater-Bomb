@@ -1,13 +1,13 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );

@@ -12,13 +12,13 @@
 #include <unordered_set>
 #include <vector>
 
-#include "basecamp.h"
-#include "calendar.h"
-#include "faction_camp.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/camp/faction_camp.h"
 #include "item.h"
 #include "domains/systems/output_text.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 namespace pf
 {

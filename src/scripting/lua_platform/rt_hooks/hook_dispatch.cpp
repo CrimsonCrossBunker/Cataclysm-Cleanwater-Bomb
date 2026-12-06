@@ -2,9 +2,9 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "event_bus.h"
-#include "event_subscriber.h"
-#include "lua_platform_loader.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::detail

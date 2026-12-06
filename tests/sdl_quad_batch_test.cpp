@@ -1,7 +1,7 @@
 #if defined(TILES)
 
 #include "cata_catch.h"
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_utils.h"

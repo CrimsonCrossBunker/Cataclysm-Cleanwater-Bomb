@@ -5,13 +5,13 @@
 // input.h must be include *before* the ncurses header. The latter has some macro
 // defines that clash with the constants defined in input.h (e.g. KEY_UP).
 #include "legacy_frontends/input/input.h"
-#include "input_replay.h"
-#include "dev_bridge.h"
-#include "point.h"
-#include "translations.h"
+#include "session/input_replay.h"
+#include "session/dev_bridge.h"
+#include "domains/map/point.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #if defined(SDL_SOUND)
-    #include "sound_backend.h"
+    #include "legacy_frontends/audio/sound_backend.h"
 #endif
 
 // ncurses can define some functions as macros, but we need those identifiers
@@ -34,14 +34,14 @@
 #include <memory>
 #include <stdexcept>
 
-#include "cached_options.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "game_constants.h"
-#include "game_ui.h"
-#include "output.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/game_constants.h"
+#include "legacy_frontends/menus/game_ui.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
@@ -52,7 +52,7 @@
 #endif
 
 #if defined(SDL_SOUND)
-    #include "sdlsound.h"
+    #include "legacy_frontends/audio/sdlsound.h"
 #endif
 
 std::unique_ptr<cataimgui::client> imclient;

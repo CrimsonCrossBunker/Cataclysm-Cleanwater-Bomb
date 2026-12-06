@@ -1,22 +1,22 @@
-#include "overmapbuffer.h"
+#include "domains/systems/overmapbuffer.h"
 
 #include <string>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "city.h"
-#include "color.h"
-#include "coordinates.h"
+#include "domains/worldgen/city.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "line.h"
-#include "mod_manager.h"
-#include "omdata.h"
-#include "output.h"
+#include "domains/map/line.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/worldgen/omdata.h"
+#include "legacy_frontends/output.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "translations.h"
-#include "worldfactory.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "domains/game/worldfactory.h"
 
 void overmapbuffer::display_description_at( const tripoint_abs_sm &where, bool draw_origin )
 {

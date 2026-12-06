@@ -1,9 +1,9 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_vitamins.h"
+#include "scripting/lua_platform/lua_platform_vitamins.h"
 
-#include <calendar.h>
-#include <type_id.h>
+#include "domains/systems/calendar.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -14,11 +14,11 @@
 #include <utility>
 #include <vector>
 
-#include "character.h"
-#include "enum_conversions.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "vitamin.h"
+#include "domains/character/character.h"
+#include "domains/systems/enum_conversions.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/character/vitamin.h"
 
 namespace cata::lua_platform
 {

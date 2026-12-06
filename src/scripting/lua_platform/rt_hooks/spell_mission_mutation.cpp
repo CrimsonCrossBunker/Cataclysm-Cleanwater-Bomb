@@ -2,9 +2,9 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "magic.h"
-#include "mission.h"
-#include "spell_impact.h"
+#include "domains/systems/magic.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/spell_impact.h"
 
 namespace cata::lua_platform::detail
 {

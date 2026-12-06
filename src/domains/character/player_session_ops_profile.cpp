@@ -6,20 +6,20 @@
 #include <string>
 #include <utility>
 
-#include "calendar.h"
-#include "cata_utility.h"
-#include "character.h"
-#include "color.h"
-#include "debug.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/systems/debug.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
-#include "flexbuffer_json.h"
-#include "game_constants.h"
-#include "json.h"
-#include "move_mode.h"
-#include "string_formatter.h"
-#include "type_id.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/json.h"
+#include "domains/movement/move_mode.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
 
 static const bionic_id bio_cloak( "bio_cloak" );
 static const efftype_id effect_boomered( "boomered" );

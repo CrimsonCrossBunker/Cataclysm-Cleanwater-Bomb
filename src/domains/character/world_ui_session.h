@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "item_location.h"
-#include "type_id.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/type_id.h"
 
 namespace ccb::sim
 {

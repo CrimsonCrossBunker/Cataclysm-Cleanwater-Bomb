@@ -1,8 +1,8 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -11,7 +11,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "messages.h"
+#include "domains/systems/messages.h"
 
 static const efftype_id effect_mending( "mending" );
 static const item_group_id Item_spawn_data_guns_pistol_common( "guns_pistol_common" );

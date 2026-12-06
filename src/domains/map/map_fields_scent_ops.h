@@ -11,13 +11,13 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "map_scale_constants.h"
-#include "maptile_fwd.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/maptile_fwd.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

@@ -9,12 +9,12 @@
 #include <thread>
 
 #include "cata_catch.h"
-#include "compute_budget.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
-#include "json_loader_buffer.h"
-#include "submap_prefetch.h"
-#include "zzip.h"
+#include "core/compute_budget.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader_buffer.h"
+#include "domains/map/submap_prefetch.h"
+#include "domains/systems/zzip.h"
 
 namespace
 {

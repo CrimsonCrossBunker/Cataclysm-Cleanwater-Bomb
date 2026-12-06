@@ -1,15 +1,15 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "cata_path.h"
+#include "domains/systems/cata_path.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_runtime_internal.h"
-#include "messages.h"
-#include "path_info.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/path_info.h"
 #include "sim/world/world_runtime.h"
-#include "worldfactory.h"
-#include <cata_scope_helpers.h>
-#include <lua_platform_runtime.h>
+#include "domains/game/worldfactory.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -20,7 +20,7 @@
 #include <utility>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 TEST_CASE( "lua_platform_bad_saved_task_error_identifies_its_record",
            "[lua][platform][runtime][persistence]" )

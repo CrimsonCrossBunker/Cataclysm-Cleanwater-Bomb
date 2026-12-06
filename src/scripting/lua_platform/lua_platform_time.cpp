@@ -1,6 +1,6 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_time.h"
+#include "scripting/lua_platform/lua_platform_time.h"
 
 #include <algorithm>
 #include <array>
@@ -13,10 +13,10 @@
 #include <string_view>
 #include <utility>
 
-#include "calendar.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "timed_event.h"
+#include "domains/systems/calendar.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/systems/timed_event.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform

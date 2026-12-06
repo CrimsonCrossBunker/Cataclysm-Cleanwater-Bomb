@@ -5,9 +5,9 @@
 #include <optional>
 #include <vector>
 
-#include "coordinates.h"
-#include "enum_traits.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enum_traits.h"
+#include "domains/systems/type_id.h"
 
 class JsonObject;
 class JsonOut;

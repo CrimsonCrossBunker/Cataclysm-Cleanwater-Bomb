@@ -1,13 +1,13 @@
-#include "ui_style_picker.h"
+#include "legacy_frontends/menus/ui_style_picker.h"
 
 #include <filesystem>
 #include <string>
 #include <vector>
 
-#include "filesystem.h"
+#include "domains/systems/filesystem.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "cata_path.h"
-#include "path_info.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/menus/uilist.h"
 
 static std::vector<cata_path> load_styles()

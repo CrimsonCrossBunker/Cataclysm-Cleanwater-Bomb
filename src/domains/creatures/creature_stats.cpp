@@ -1,4 +1,4 @@
-#include "creature.h"
+#include "domains/creatures/creature.h"
 
 #include <algorithm>
 #include <cmath>
@@ -6,14 +6,14 @@
 #include <string>
 #include <utility>
 
-#include "bodypart.h"
-#include "cata_utility.h"
-#include "debug.h"
-#include "global_vars.h"
-#include "math_parser_diag_value.h"
-#include "translation.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 // Methods for setting/getting misc key/value pairs.
 void Creature::set_value( const std::string &key, diag_value value )

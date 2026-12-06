@@ -1,13 +1,13 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "recipe.h"
-#include "type_id.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_battery( "battery" );

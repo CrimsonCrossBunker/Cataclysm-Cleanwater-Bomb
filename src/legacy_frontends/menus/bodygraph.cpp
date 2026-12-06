@@ -1,8 +1,8 @@
-#include "bodygraph.h"
+#include "domains/character/bodygraph.h"
 
-#include <color.h>
-#include <effect.h>
-#include <type_id.h>
+#include "domains/systems/color.h"
+#include "domains/character/effect.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
@@ -10,32 +10,32 @@
 #include <set>
 #include <tuple>
 
-#include "bodypart.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "character.h"
-#include "character_attire.h"
-#include "creature.h"
-#include "cursesdef.h"
-#include "damage.h"
-#include "debug.h"
-#include "enums.h"
-#include "flexbuffer_json.h"
-#include "generic_factory.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
+#include "domains/creatures/creature.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
 #include "legacy_frontends/input/input_context.h"
-#include "lua_platform_content.h"
-#include "memory_fast.h"
-#include "output.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "domains/systems/memory_fast.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "subbodypart.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "units.h"
-#include "weather.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
 
 #define BPGRAPH_MAXROWS 20
 #define BPGRAPH_MAXCOLS 40

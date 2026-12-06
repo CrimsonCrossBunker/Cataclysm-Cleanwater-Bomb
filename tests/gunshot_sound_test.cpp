@@ -1,7 +1,7 @@
 #include <chrono>
 
 #include "cata_catch.h"
-#include "sound_effect_queue.h"
+#include "legacy_frontends/audio/sound_effect_queue.h"
 
 TEST_CASE( "gunshot_sounds_use_each_burst_start_and_rpm", "[gunshot_sound]" )
 {

@@ -2,8 +2,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "calendar.h"
-#include "rng.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/rng.h"
 
 static const item_group_id Item_spawn_data_default_zombie_clothes( "default_zombie_clothes" );
 static const item_group_id Item_spawn_data_default_zombie_items( "default_zombie_items" );

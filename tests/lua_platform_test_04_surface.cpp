@@ -5,11 +5,11 @@
 #include <functional>
 #include <set>
 #include <string>
-#include "lua_platform_dialogue.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
 
 namespace

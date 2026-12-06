@@ -32,16 +32,16 @@
 #include <stdexcept>
 #include <string>
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "dev_bridge.h"
-#include "game_ui.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "session/dev_bridge.h"
+#include "legacy_frontends/menus/game_ui.h"
 #include "legacy_frontends/input/input.h"
-#include "input_replay.h"
-#include "output.h"
-#include "point.h"
+#include "session/input_replay.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 // ImTui platform-layer shims. We reuse imtui-impl-text.cpp (the in-memory

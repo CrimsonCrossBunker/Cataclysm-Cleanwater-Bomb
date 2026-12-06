@@ -7,11 +7,11 @@
 #include <cmath>
 #include <utility>
 
-#include "color.h"
-#include "color_loader.h"
+#include "domains/systems/color.h"
+#include "domains/systems/color_loader.h"
 #include "legacy_frontends/curses/cursesport.h"
-#include "debug.h"
-#include "point.h"
+#include "domains/systems/debug.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 
 static color_pixel_function_map builtin_color_pixel_functions = {

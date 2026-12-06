@@ -14,17 +14,17 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "character_id.h"
-#include "colony.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/colony.h"
+#include "domains/systems/coordinates.h"
 #include "domains/vehicles/vehicle_types.h"
 #include "item.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 namespace ccb::sim
 {

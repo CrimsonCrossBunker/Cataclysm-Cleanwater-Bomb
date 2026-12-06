@@ -15,9 +15,9 @@
 #include <utility>
 #include <vector>
 
-#include "lua_platform_mapgen.h"
-#include "mapgen.h"
-#include "mapgendata.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/mapgendata.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
 

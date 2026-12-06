@@ -1,21 +1,21 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 
-#include <item_uid.h>
-#include <monster_uid.h>
-#include <safe_reference.h>
-#include <vehicle_uid.h>
+#include "domains/items/item_uid.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/vehicles/vehicle_uid.h"
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
 
-#include "basecamp.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "monster.h"
-#include "vehicle.h"
+#include "domains/camp/basecamp.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/monster.h"
+#include "domains/vehicles/vehicle.h"
 
 #include "scripting/lua_platform/handle/handle_internal.h"
 #include "sim/world/world_runtime.h"

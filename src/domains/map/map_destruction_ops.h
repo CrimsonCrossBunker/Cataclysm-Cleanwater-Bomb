@@ -7,9 +7,9 @@
 #include <map>
 #include <string>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/map/map_types.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 class Creature;
 struct map_data_common_t;

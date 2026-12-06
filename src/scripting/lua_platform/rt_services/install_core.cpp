@@ -14,11 +14,11 @@
 #include <fmt/args.h>
 #include <fmt/printf.h>
 
-#include "calendar.h"
-#include "debug.h"
-#include "lua_platform_mapgen.h"
-#include "messages.h"
-#include "translation.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/debug.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/translation.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

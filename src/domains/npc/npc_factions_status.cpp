@@ -1,11 +1,11 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const efftype_id effect_infection( "infection" );

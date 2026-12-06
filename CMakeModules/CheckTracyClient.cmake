@@ -21,7 +21,7 @@ function(ccb_check_tracy_client)
     # build tree; a cached successful link must not hide an incompatible client.
     unset(CATA_TRACY_CLIENT_LINKS CACHE)
     check_cxx_source_compiles([=[
-        #include "profiling.h"
+        #include "domains/systems/profiling.h"
         int main()
         {
             CATA_PROFILE_SCOPE_NAMED("ccb.cmake.tracy_probe");

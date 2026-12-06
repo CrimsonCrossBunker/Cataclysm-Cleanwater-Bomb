@@ -6,21 +6,21 @@
 #include <vector>
 
 #include "avatar.h"
-#include "butchery.h"
-#include "butchery_requirements.h"
+#include "domains/crafting/butchery.h"
+#include "domains/crafting/butchery_requirements.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "color.h"
-#include "creature.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/color.h"
+#include "domains/creatures/creature.h"
 #include "game.h"
-#include "harvest.h"
+#include "domains/items/harvest.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "npc.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "requirements.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
+#include "domains/crafting/requirements.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
 
 static const butchery_requirements_id butchery_requirements_default( "default" );
 

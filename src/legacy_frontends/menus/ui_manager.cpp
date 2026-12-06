@@ -1,17 +1,17 @@
 #include "legacy_frontends/menus/ui_manager.h"
 
-#include <cuboid_rectangle.h>
+#include "domains/map/cuboid_rectangle.h"
 #include <functional>
 #include <iterator>
 #include <optional>
 #include <vector>
 
-#include "cached_options.h"
-#include "cata_assert.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/cata_assert.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "cata_scope_helpers.h"
-#include "cursesdef.h"
-#include "point.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/map/point.h"
 
 #if defined(EMSCRIPTEN)
     #include <emscripten.h>

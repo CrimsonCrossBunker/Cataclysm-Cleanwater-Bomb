@@ -3,14 +3,14 @@
 
 #include <set>
 
-#include "cata_scope_helpers.h"
-#include "enums.h"
-#include "loading_ui_random.h"
-#include "lua_platform_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/menus/loading_ui_random.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
 #include "options_helpers.h"
-#include "path_info.h"
-#include "rng.h"
-#include "text_snippets.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/text_snippets.h"
 
 TEST_CASE( "loading_choices_do_not_advance_simulation_rng", "[loading_ui][rng][regression]" )
 {

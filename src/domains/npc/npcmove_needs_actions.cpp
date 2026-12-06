@@ -1,11 +1,11 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/game/world_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_sleep( "sleep" );

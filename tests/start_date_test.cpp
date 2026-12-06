@@ -2,13 +2,13 @@
 #include <memory>
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "game.h"
 #include "options_helpers.h"
-#include "scenario.h"
-#include "string_id.h"
+#include "domains/systems/scenario.h"
+#include "domains/systems/string_id.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 static const string_id<scenario> scenario_test_custom_both( "test_custom_both" );

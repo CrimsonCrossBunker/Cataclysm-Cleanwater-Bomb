@@ -1,5 +1,5 @@
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "dialogue_internal.h"
 #include "domains/character/player_session_state.h"
 #include "domains/character/char_health_ops.h"
@@ -9,7 +9,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#include "messages.h"
+#include "domains/systems/messages.h"
 
 namespace
 {

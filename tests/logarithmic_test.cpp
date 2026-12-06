@@ -1,5 +1,5 @@
 #include "cata_catch.h"
-#include "cata_utility.h"
+#include "domains/systems/cata_utility.h"
 
 TEST_CASE( "logarithmic_basic_shape", "[cata_utility]" )
 {

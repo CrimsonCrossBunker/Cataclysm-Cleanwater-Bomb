@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 class Character;
 class const_talker;

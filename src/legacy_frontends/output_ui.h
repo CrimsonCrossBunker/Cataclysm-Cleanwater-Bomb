@@ -17,13 +17,13 @@
 #include <utility>
 #include <vector>
 
-#include "cata_assert.h"
-#include "color.h"
-#include "cuboid_rectangle.h"
-#include "cursesdef.h"
-#include "output.h"
-#include "point.h"
-#include "string_formatter.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/color.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
 
 class input_context;
 

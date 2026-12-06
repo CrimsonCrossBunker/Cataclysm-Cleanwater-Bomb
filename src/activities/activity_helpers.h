@@ -8,11 +8,11 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
-#include "point.h"
-#include "requirements.h"
-#include "type_id.h"
-#include "units_fwd.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units_fwd.h"
 
 class Character;
 class character_id;

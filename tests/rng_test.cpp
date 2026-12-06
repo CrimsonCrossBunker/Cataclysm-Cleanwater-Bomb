@@ -4,7 +4,7 @@
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 #include "test_statistics.h"
 
 static void check_remainder( float proportion )

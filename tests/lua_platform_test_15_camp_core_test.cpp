@@ -1,21 +1,21 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <basecamp.h>
-#include <calendar.h>
-#include <cata_scope_helpers.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <dialogue.h>
-#include <faction.h>
-#include <lua_platform_camps.h>
-#include <lua_platform_handle.h>
-#include <memory_fast.h>
-#include <monster.h>
-#include <npc.h>
-#include <point.h>
-#include <stomach.h>
-#include <type_id.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/npc/faction.h"
+#include "scripting/lua_platform/lua_platform_camps.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -30,9 +30,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "condition.h"
+#include "domains/dialogue/condition.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
 
 static const itype_id itype_battery( "battery" );

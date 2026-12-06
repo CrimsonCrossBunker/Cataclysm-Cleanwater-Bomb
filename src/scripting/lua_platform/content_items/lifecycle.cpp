@@ -505,7 +505,7 @@ void items_content_transaction::discard()
 
 #else
 
-#include "lua_platform_content_items.h"
+#include "scripting/lua_platform/lua_platform_content_items.h"
 
 namespace cata::lua_platform
 {

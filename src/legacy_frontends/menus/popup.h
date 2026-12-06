@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
-#include "input_enums.h"
-#include "point.h"
-#include "string_formatter.h"
+#include "domains/systems/color.h"
+#include "domains/systems/input_enums.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
 
 class query_popup_impl;
 

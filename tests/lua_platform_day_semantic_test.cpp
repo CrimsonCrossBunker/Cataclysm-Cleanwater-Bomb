@@ -7,14 +7,14 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "condition.h"
-#include "dialogue.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform
 {

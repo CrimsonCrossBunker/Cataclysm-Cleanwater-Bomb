@@ -3,14 +3,14 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "item_pocket.h"
+#include "domains/items/item_pocket.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "rng.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"

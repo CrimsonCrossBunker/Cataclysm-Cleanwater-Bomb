@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "coords_fwd.h"
-#include "generic_factory.h"
-#include "itype.h"
-#include "type_id.h"
+#include "domains/map/coords_fwd.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/items/itype.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class Item_factory;

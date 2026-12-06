@@ -5,7 +5,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "creature_tracker.h"
+#include "domains/creatures/creature_tracker.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;

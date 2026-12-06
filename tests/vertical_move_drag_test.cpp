@@ -4,17 +4,17 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "npc.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
-#include "vertical_movement.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/movement/vertical_movement.h"
 
 TEST_CASE( "vertical_movement_preserves_drag_choice_cancellation", "[movement][vertical][drag]" )
 {

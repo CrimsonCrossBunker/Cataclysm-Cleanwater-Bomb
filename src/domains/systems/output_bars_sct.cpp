@@ -18,20 +18,20 @@
 #include <string>
 #include <vector>
 
-#include "cached_options.h" // IWYU pragma: keep
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
-#include "game_constants.h"
-#include "init.h"
-#include "line.h"
-#include "options.h"
-#include "point.h"
-#include "rng.h"
-#include "string_formatter.h"
-#include "unicode.h"
-#include "units_utility.h"
-#include "wcwidth.h"
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "domains/systems/game_constants.h"
+#include "domains/game/init.h"
+#include "domains/map/line.h"
+#include "domains/systems/options.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/unicode.h"
+#include "domains/systems/units_utility.h"
+#include "domains/systems/wcwidth.h"
 #include "sim/world/world_runtime.h"
 
 

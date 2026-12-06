@@ -1,20 +1,20 @@
-#include "creature.h"
+#include "domains/creatures/creature.h"
 
 #include <array>
 #include <map>
 #include <utility>
 
-#include "anatomy.h"
-#include "bodypart.h"
-#include "character.h"
-#include "debug.h"
-#include "enum_traits.h"
-#include "event.h"
-#include "event_bus.h"
-#include "player_control.h"
+#include "domains/character/anatomy.h"
+#include "domains/character/bodypart.h"
+#include "domains/character/character.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enum_traits.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 static const json_character_flag json_flag_IGNORE_TEMP( "IGNORE_TEMP" );
 

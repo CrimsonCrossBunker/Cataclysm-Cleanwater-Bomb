@@ -2,12 +2,12 @@
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#include "calendar.h"
-#include "cached_options.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cached_options.h"
 #include "domains/systems/output_text.h"
 #include "profile.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction" );
 

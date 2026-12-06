@@ -9,16 +9,16 @@
 #include <string>
 #include <vector>
 
-#include "action.h"
-#include "bodypart.h"
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/game/action.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
 #include "domains/character/character_types.h"
-#include "player_activity.h"
-#include "sleep.h"
-#include "subbodypart.h"
-#include "units.h"
+#include "activities/player_activity.h"
+#include "domains/character/sleep.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/units.h"
 
 class Creature;
 class map;

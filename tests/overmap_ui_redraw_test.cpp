@@ -2,10 +2,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "overmap_ui.h"
-#include "point.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/map/point.h"
 
 #if defined(TILES)
     #include <memory>

@@ -28,15 +28,15 @@ extern "C" {
     #pragma GCC diagnostic pop
 #endif
 
-#include "cata_scope_helpers.h"
-#include "debug.h"
-#include "init.h"
-#include "lua_platform_content.h"
-#include "martialarts.h"
-#include "mission.h"
-#include "native_file_path.h"
-#include "npc_class.h"
-#include "widget.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/game/init.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "domains/character/martialarts.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/native_file_path.h"
+#include "domains/npc/npc_class.h"
+#include "domains/systems/widget.h"
 
 namespace fs = std::filesystem;
 

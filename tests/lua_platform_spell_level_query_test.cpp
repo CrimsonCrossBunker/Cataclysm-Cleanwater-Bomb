@@ -1,7 +1,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <pimpl.h>
+#include "domains/character/pimpl.h"
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -11,18 +11,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "dialogue.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "magic.h"
-#include "math_parser.h"
-#include "npc.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/math_parser.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const spell_id spell_test_spell_pew( "test_spell_pew" );
 

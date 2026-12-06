@@ -1,7 +1,7 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "value_ptr.h"
+#include "domains/systems/value_ptr.h"
 
 TEST_CASE( "value_ptr_copy_constructor", "[value_ptr]" )
 {

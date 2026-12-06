@@ -1,15 +1,15 @@
 #include "domains/movement/movement_system.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "npc_internal.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );

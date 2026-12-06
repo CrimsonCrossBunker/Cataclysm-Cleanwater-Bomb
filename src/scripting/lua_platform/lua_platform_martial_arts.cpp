@@ -1,10 +1,10 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_martial_arts.h"
+#include "scripting/lua_platform/lua_platform_martial_arts.h"
 
-#include <pimpl.h>
-#include <translation.h>
-#include <type_id.h>
+#include "domains/character/pimpl.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -16,14 +16,14 @@
 #include <utility>
 #include <vector>
 
-#include "character.h"
-#include "calendar.h"
-#include "character_martial_arts.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_relation_page.h"
-#include "martialarts.h"
-#include "ret_val.h"
+#include "domains/character/character.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_martial_arts.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_relation_page.h"
+#include "domains/character/martialarts.h"
+#include "domains/systems/ret_val.h"
 
 static const matype_id style_kicks( "style_kicks" );
 static const matype_id style_none( "style_none" );

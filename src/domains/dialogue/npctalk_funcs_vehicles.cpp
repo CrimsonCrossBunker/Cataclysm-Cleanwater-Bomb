@@ -1,4 +1,4 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "domains/vehicles/vehicle_work_types.h"
@@ -7,8 +7,8 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
-#include "clzones.h"
-#include "messages.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/messages.h"
 
 namespace
 {

@@ -8,10 +8,10 @@
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "cata_generators.h"
-#include "coordinates.h"
-#include "line.h"
-#include "point.h"
-#include "rng.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/line.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
 
 #define SGN(a) (((a)<0) ? -1 : 1)
 // Compare all future line_to implementations to the canonical one.

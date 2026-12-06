@@ -3,8 +3,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 static const efftype_id effect_monster_armor( "monster_armor" );
 static const flag_id json_flag_FILTHY( "FILTHY" );

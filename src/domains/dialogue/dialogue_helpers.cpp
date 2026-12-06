@@ -1,11 +1,11 @@
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "dialogue_internal.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 

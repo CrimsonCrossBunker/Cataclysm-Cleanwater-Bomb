@@ -6,18 +6,18 @@
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "diary.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/character/diary.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "scores_ui.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/menus/scores_ui.h"
 #include "legacy_frontends/menus/string_editor_window.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
 

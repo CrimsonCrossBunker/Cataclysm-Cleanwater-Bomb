@@ -1,16 +1,16 @@
-#include <point.h>
+#include "domains/map/point.h"
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "temp_crafting_inventory.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "type_id.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/type_id.h"
 
 // Adapted from CDDA #88527, Matthew Richmond (CC BY-SA 3.0).
 TEST_CASE( "inventory_form_from_map_bulk_batching", "[inventory][map][upstream_ports]" )

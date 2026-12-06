@@ -1,17 +1,17 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "city.h"
-#include "coordinates.h"
+#include "domains/worldgen/city.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "map.h"
-#include "map_scale_constants.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const oter_str_id oter_field( "field" );
 static const oter_str_id oter_ncpt_predecessors( "ncpt_predecessors" );

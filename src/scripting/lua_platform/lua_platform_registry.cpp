@@ -1,7 +1,7 @@
-#include "lua_platform_registry.h"
+#include "scripting/lua_platform/lua_platform_registry.h"
 
-#include <translation.h>
-#include <translation_cache.h>
+#include "domains/systems/translation.h"
+#include "domains/systems/translation_cache.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -13,22 +13,22 @@
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
-#include "bodypart.h"
-#include "enum_conversions.h"
-#include "flag.h"
-#include "item_factory.h"
-#include "itype.h"
-#include "lua_platform_bindings_values.h"
-#include "mapdata.h"
-#include "monstergenerator.h"
-#include "mtype.h"
-#include "mutation.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "skill.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/bionics.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/items/flag.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/monstergenerator.h"
+#include "domains/creatures/mtype.h"
+#include "domains/character/mutation.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/character/skill.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 #include "scripting/lua_platform/registry/registry_internal.h"
 

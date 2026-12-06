@@ -15,18 +15,18 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "character_id.h"
-#include "color.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "domains/character/character_types.h"
 #include "domains/game/game_types.h"
-#include "global_vars.h"
-#include "map_scale_constants.h"
-#include "memory_fast.h"
-#include "pimpl.h"
-#include "type_id.h"
-#include "weather.h"
+#include "domains/systems/global_vars.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
 
 class Character;
 class Creature;

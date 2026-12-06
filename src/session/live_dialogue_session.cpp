@@ -4,17 +4,17 @@
 #include <utility>
 #include <vector>
 
-#include "character_id.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
-#include "dialogue.h"
-#include "line.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "overmapbuffer.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/map/line.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
-#include "talker.h"
+#include "domains/dialogue/talker.h"
 
 namespace ccb::session
 {

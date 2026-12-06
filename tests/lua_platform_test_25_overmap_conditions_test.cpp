@@ -1,21 +1,21 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <coordinates.h>
-#include <dialogue.h>
-#include <dialogue_helpers.h>
-#include "debug.h"
-#include <enums.h>
-#include "flexbuffer_json.h"
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flexbuffer_json.h"
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_enums.h>
-#include <overmap.h>
-#include <point.h>
-#include <type_id.h>
-#include "translation.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/translation.h"
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -25,22 +25,22 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "global_vars.h"
-#include "json_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
-#include "map_scale_constants.h"
-#include "mission.h"
-#include "npc.h"
-#include "overmap_connection.h"
-#include "overmapbuffer.h"
-#include "recipe_groups.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/missions/mission.h"
+#include "domains/npc/npc.h"
+#include "domains/worldgen/overmap_connection.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/crafting/recipe_groups.h"
 
 static const oter_str_id oter_road_nesw( "road_nesw" );
 

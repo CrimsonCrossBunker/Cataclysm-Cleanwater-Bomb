@@ -3,16 +3,16 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "dialogue.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/dialogue/dialogue.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "math_parser.h"
-#include "math_parser_type.h"
-#include "npc.h"
+#include "domains/systems/math_parser.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 TEST_CASE( "upstream_hunger_math_preserves_character_scopes", "[upstream_math]" )
 {

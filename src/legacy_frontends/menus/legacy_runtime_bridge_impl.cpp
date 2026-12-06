@@ -4,8 +4,8 @@
 
 #if defined(__ANDROID__)
     #include <jni.h>
-    #include "android_native_ui.h"
-    #include "android_ui_mode.h"
+    #include "legacy_frontends/menus/android_native_ui.h"
+    #include "core/android_ui_mode.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 

@@ -1,9 +1,9 @@
 #include "domains/worldgen/overmap_internal.h"
 
 #include "domains/game/world_ops.h"
-#include "options.h"
+#include "domains/systems/options.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 static const mongroup_id GROUP_NEMESIS( "GROUP_NEMESIS" );
 static const mongroup_id GROUP_OCEAN_DEEP( "GROUP_OCEAN_DEEP" );
 static const mongroup_id GROUP_OCEAN_SHORE( "GROUP_OCEAN_SHORE" );

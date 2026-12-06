@@ -1,6 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "domains/character/char_progression_social_ops.h"
 #include <cstdint>
 #include <functional>
@@ -10,23 +10,23 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "effect.h"
-#include "json_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/character/effect.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "map_helpers.h"
-#include "npc.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_catch_up( "catch_up" );
 

@@ -1,24 +1,24 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include <avatar.h>
-#include <character_id.h>
-#include <lua_platform_handle.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/character/character_id.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 #include <initializer_list>
-#include "cata_path.h"
-#include "calendar.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/calendar.h"
 #include "game.h"
-#include "lua_platform_state.h"
-#include "lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
 #include <variant>
-#include "lua_platform_runtime_internal.h"
-#include "path_info.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "sim/world/world_runtime.h"
-#include "worldfactory.h"
-#include <cata_scope_helpers.h>
-#include "flexbuffer_json.h"
-#include <json_loader.h>
-#include <lua_platform_runtime.h>
+#include "domains/game/worldfactory.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -28,7 +28,7 @@
 #include <string>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 TEST_CASE( "lua_platform_task_counter_survives_empty_save_and_exhaustion",
            "[lua][platform][tasks][persistence]" )

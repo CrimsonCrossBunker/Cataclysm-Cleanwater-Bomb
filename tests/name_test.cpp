@@ -2,9 +2,9 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "path_info.h"
-#include "text_snippets.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/text_snippets.h"
 
 namespace
 {

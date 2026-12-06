@@ -1,21 +1,21 @@
 #include <optional>
 #include <string>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "activities/activity_helpers.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "clzones.h"
-#include "construction.h"
-#include "coordinates.h"
-#include "faction.h"
+#include "domains/map/clzones.h"
+#include "domains/crafting/construction.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "memory_fast.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/memory_fast.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const zone_type_id zone_type_CONSTRUCTION_BLUEPRINT( "CONSTRUCTION_BLUEPRINT" );
 

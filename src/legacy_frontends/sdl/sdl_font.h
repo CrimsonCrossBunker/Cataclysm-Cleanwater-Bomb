@@ -5,7 +5,7 @@
 
 #if defined(TILES)
 
-#include "cursesdef.h" // IWYU pragma: associated
+#include "legacy_frontends/curses/cursesdef.h" // IWYU pragma: associated
 #include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: associated
 
 #include <array>
@@ -17,11 +17,11 @@
 #include <vector>
 #include <string>
 
-#include "color.h"
-#include "color_loader.h"
-#include "debug.h"
-#include "glyph_shelf_packer.h"
-#include "point.h"
+#include "domains/systems/color.h"
+#include "domains/systems/color_loader.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/glyph_shelf_packer.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 class text_batch;

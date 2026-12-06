@@ -2,22 +2,22 @@
 #include <memory>
 #include <string>
 
-#include "activity_actor.h"
+#include "activities/activity_actor.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_action_guard.h"
-#include "coordinates.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
 #include "game.h"
-#include "json.h"
+#include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/map/map_helpers.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
 #include "domains/character/char_progression_social_ops.h"
 
@@ -195,7 +195,7 @@ TEST_CASE( "proficiency_callback_can_destroy_its_character", "[activity_callback
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 TEST_CASE( "lua_activity_callbacks_respect_character_and_activity_lifetime",
            "[activity_callback_lifetime][lua][platform]" )

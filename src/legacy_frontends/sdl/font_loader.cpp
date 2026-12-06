@@ -2,7 +2,7 @@
 
 #if defined( TILES )
 
-#include "json_loader.h"
+#include "domains/systems/json_loader.h"
 
 // Ensure that unifont is always loaded as a fallback font to prevent users from shooting themselves in the foot
 void ensure_unifont_loaded( std::vector<font_config> &font_list )

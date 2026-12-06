@@ -2,34 +2,34 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <activity_actor_definitions.h>
-#include <avatar.h>
-#include <calendar.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <creature_tracker.h>
-#include <enums.h>
-#include <game.h>
+#include "activities/activity_actor_definitions.h"
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/enums.h"
+#include "legacy_frontends/game.h"
 #include <item.h>
-#include <item_location.h>
-#include <item_uid.h>
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_world.h>
-#include <map.h>
-#include <map_scale_constants.h>
-#include <memory_fast.h>
-#include <monster.h>
-#include <monster_uid.h>
-#include <npc.h>
-#include <overmapbuffer.h>
-#include <player_activity.h>
-#include <point.h>
-#include <type_id.h>
-#include <units.h>
-#include <veh_type.h>
-#include <vehicle.h>
-#include <vpart_position.h>
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -40,7 +40,7 @@
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
@@ -50,7 +50,7 @@ using cata::lua_platform::test::platform_npc_relocation_fixture;
 using cata::lua_platform::test::platform_vehicle_relocation_fixture;
 #include "lua_platform_test_support.h"
 #include "player_helpers.h"
-#include "teleport.h"
+#include "domains/combat/teleport.h"
 
 static const efftype_id effect_riding( "riding" );
 static const itype_id itype_remotevehcontrol( "remotevehcontrol" );

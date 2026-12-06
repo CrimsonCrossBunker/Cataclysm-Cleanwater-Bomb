@@ -5,13 +5,13 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "legacy_frontends/sdl/cata_shader.h"
-#include "debug.h"
+#include "domains/systems/debug.h"
 #include "legacy_frontends/sdl/sdl_renderer_policy.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
-#include "smooth_lighting.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
 
 TEST_CASE( "compatible_renderer_preserves_software_surface_rendering",
            "[nogame][tiles][sdl3][renderer_policy]" )

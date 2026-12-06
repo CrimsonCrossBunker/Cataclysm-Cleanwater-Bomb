@@ -8,17 +8,17 @@
 #include <thread>
 #include <vector>
 
-#include "cuboid_rectangle.h"
+#include "domains/map/cuboid_rectangle.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
-#include "output.h"
+#include "domains/systems/input_enums.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "text_snippets.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 static constexpr int EMPTY = -1;

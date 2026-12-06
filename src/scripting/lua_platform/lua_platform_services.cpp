@@ -1,4 +1,4 @@
-#include "lua_platform_services.h"
+#include "scripting/lua_platform/lua_platform_services.h"
 
 #include <algorithm>
 #include <cctype>

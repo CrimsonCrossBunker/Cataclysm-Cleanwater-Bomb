@@ -17,21 +17,21 @@
 #include <system_error>
 #include <utility>
 
-#include "activity_type.h"
-#include "bodypart.h"
-#include "color.h"
-#include "creature_tracker.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map.h"
-#include "messages.h"
-#include "mp_log.h"
-#include "mp_queue.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "activities/activity_type.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/color.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map.h"
+#include "domains/systems/messages.h"
+#include "session/multiplayer/mp_log.h"
+#include "session/multiplayer/mp_queue.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "sim/world/world_runtime.h"
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 

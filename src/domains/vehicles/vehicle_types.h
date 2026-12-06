@@ -13,14 +13,14 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "color.h"
-#include "coordinates.h"
-#include "enum_traits.h"
-#include "item_stack.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enum_traits.h"
+#include "domains/items/item_stack.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

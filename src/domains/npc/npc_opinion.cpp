@@ -1,5 +1,5 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/character/char_health_ops.h"
@@ -8,8 +8,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
-#include "messages.h"
+#include "domains/character/player_control.h"
+#include "domains/systems/messages.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );

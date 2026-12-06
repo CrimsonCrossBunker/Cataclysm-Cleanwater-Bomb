@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 class ma_technique;
 

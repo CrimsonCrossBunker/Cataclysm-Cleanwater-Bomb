@@ -11,14 +11,14 @@
 #include <string_view>
 #include <vector>
 
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_npc_services.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "mission_dialogue.h"
-#include "npc_opinion.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_npc_services.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/npc/npc_opinion.h"
 #include "sim/prompts/scripting_prompt_port.h"
 
 namespace cata::lua_platform

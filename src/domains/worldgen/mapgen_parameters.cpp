@@ -8,16 +8,16 @@
 #include <unordered_map>
 #include <vector>
 
-#include "catacharset.h"
-#include "debug.h"
-#include "enum_conversions.h"
-#include "generic_factory.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/generic_factory.h"
 #include "core/map_fwd.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "rng.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
+#include "domains/systems/string_formatter.h"
 
 jmapgen_int::jmapgen_int( const JsonObject &jo, std::string_view tag )
 {

@@ -226,7 +226,7 @@ def registration_files() -> list[str]:
         for pattern in (
             "src/scripting/lua_platform/lua_platform*.cpp",
             "src/scripting/lua_platform/*/*.cpp",
-            "src/lua_platform*.h",
+            "src/scripting/lua_platform/lua_platform*.h",
         )
         for path in REPOSITORY_ROOT.glob(pattern)
         if "obj-lua" not in path.parts
@@ -308,7 +308,7 @@ def build_contract(
         "source": {
             "declarations": repository_relative(declarations_path),
             "native_inventory": repository_relative(native_inventory_path),
-            "native_registration_glob": "src/lua_platform*.cpp",
+            "native_registration_glob": "src/scripting/lua_platform/lua_platform*.cpp",
         },
         "entrypoint": {
             "module": "ccb",

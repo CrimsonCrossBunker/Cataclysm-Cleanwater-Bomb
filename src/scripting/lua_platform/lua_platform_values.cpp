@@ -1,18 +1,18 @@
-#include "lua_platform_values.h"
+#include "scripting/lua_platform/lua_platform_values.h"
 #include <algorithm>
 #include <optional>
 #include <vector>
-#include "lua_platform_bindings_coords.h"
-#include "math_parser_diag_value.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "domains/systems/math_parser_diag_value.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 extern "C" {
 #include <lua.h>
 }
 #endif
-#include <lua_platform_state.h>
-#include <coordinates.h>
-#include <point.h>
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
 #include <cmath>
 #include <cstdint>
 #include <map>

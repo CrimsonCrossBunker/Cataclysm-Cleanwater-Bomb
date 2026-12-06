@@ -1,17 +1,17 @@
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "flag.h"
-#include "game_constants.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/items/flag.h"
+#include "domains/systems/game_constants.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
+#include "domains/map/map.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
 #include "domains/items/item_crafting_ops.h"
 
 static const itype_id itype_meat_cooked( "meat_cooked" );

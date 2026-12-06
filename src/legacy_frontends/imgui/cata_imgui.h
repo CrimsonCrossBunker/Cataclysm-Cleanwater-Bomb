@@ -6,7 +6,7 @@
 #include <vector>
 #include <unordered_map>
 
-#include "color.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/sdl/font_loader.h"
 
 class nc_color;
@@ -20,9 +20,9 @@ using ImGuiInputTextFlags = int;
 #ifndef TUI
     #include "legacy_frontends/sdl/sdl_geometry.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
-    #include "color_loader.h"
+    #include "domains/systems/color_loader.h"
 #endif
-#include "text.h"
+#include "domains/systems/text.h"
 
 struct point;
 struct ImVec2;

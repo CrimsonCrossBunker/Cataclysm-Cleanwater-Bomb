@@ -14,18 +14,18 @@
 #include <utility>
 #include <vector>
 
-#include "character_id.h"
-#include "coordinates.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
 #include "domains/character/character_types.h"
-#include "magic_teleporter_list.h"
-#include "map_scale_constants.h"
-#include "mdarray.h"
-#include "memory_fast.h"
-#include "player_identity.h"
-#include "point.h"
-#include "safe_reference.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/magic_teleporter_list.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mdarray.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/character/player_identity.h"
+#include "domains/map/point.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

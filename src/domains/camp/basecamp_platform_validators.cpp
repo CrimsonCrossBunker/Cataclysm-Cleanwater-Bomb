@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 
-#include "debug.h"
-#include "recipe.h"
-#include "string_formatter.h"
+#include "domains/systems/debug.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/string_formatter.h"
 
 using namespace ccb::internal::camp_split;
 

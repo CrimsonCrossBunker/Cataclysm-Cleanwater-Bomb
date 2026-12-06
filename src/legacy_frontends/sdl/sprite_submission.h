@@ -4,7 +4,7 @@
 
 #if defined(TILES)
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sprite_draw_command.h"
+#include "legacy_frontends/sdl/sprite_draw_command.h"
 
 class texture;
 

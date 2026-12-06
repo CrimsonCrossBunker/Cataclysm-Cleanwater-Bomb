@@ -2,10 +2,10 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 

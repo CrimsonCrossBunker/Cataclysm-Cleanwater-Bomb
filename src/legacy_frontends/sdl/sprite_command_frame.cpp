@@ -1,4 +1,4 @@
-#include "sprite_command_frame.h"
+#include "legacy_frontends/sdl/sprite_command_frame.h"
 
 #if defined(TILES)
 #include <utility>
@@ -7,7 +7,7 @@
 
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/sdltiles.h"
-#include "mod_tileset.h"
+#include "domains/worldgen/mod_tileset.h"
 #include "legacy_frontends/sdl/sprite_submission.h"
 
 namespace

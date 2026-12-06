@@ -4,12 +4,12 @@
 
 #include <memory>
 
-#include "activity_actor_definitions.h"
-#include "creature_tracker.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "monster_uid.h"
-#include "npc.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/npc/npc.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform

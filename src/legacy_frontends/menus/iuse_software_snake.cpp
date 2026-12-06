@@ -6,17 +6,17 @@
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"  // utf8_width()
-#include "color.h"
-#include "cursesdef.h"
+#include "domains/systems/catacharset.h"  // utf8_width()
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "rng.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 

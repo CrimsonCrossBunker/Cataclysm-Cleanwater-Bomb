@@ -12,7 +12,7 @@
 #include <vector>
 #include <utility>
 
-#include "point.h"
+#include "domains/map/point.h"
 
 namespace catacurses
 {

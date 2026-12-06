@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "color.h"
-#include "cursesdef.h"
-#include "mdarray.h"
-#include "point.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/point.h"
 
 struct kobject {
     point pos;

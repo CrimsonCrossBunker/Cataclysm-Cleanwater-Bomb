@@ -13,21 +13,21 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "color.h"
-#include "coordinates.h"
-#include "cursesdef.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "domains/vehicles/vehicle_work_types.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
-#include "item_location.h"
-#include "item_source.h"
-#include "mapdata.h"
-#include "memory_fast.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
-#include "vpart_position.h"
+#include "domains/systems/input_enums.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_source.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vpart_position.h"
 
 class Character;
 class item;

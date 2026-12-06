@@ -13,16 +13,16 @@
 #include <string_view>
 #include <vector>
 
-#include "coordinates.h"
-#include "horde_entity.h"
-#include "horde_map.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "mongroup.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/horde_entity.h"
+#include "domains/creatures/horde_map.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 enum class holiday : int;
 

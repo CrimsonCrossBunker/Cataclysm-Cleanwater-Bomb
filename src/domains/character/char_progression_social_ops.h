@@ -12,17 +12,17 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
 #include "domains/character/character_types.h"
-#include "item_location.h"
-#include "kill_statistics.h"
-#include "proficiency.h"
+#include "domains/items/item_location.h"
+#include "domains/combat/kill_statistics.h"
+#include "domains/character/proficiency.h"
 #include "sim/stats/modifier_stack.h"
-#include "skill.h"
-#include "type_id.h"
+#include "domains/character/skill.h"
+#include "domains/systems/type_id.h"
 
 class Creature;
 class JsonObject;

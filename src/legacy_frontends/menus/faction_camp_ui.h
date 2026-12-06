@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 namespace catacurses
 {

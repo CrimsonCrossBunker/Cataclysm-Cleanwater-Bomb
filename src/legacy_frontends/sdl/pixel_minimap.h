@@ -8,9 +8,9 @@
 #include <unordered_map>
 #include <vector>
 
-#include "coordinates.h"
-#include "map_scale_constants.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/pixel_minimap_geometry.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"

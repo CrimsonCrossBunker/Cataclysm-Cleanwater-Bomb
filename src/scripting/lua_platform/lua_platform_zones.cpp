@@ -1,9 +1,9 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_zones.h"
+#include "scripting/lua_platform/lua_platform_zones.h"
 
-#include <point.h>
-#include <type_id.h>
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -16,11 +16,11 @@
 #include <utility>
 #include <vector>
 
-#include "clzones.h"
-#include "coordinates.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
 

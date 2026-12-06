@@ -11,12 +11,12 @@
 #include <vector>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "coords_fwd.h"
+#include "domains/systems/color.h"
+#include "domains/map/coords_fwd.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "point.h"
-#include "translation.h"
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
 
 struct callback_input {
     std::string action;

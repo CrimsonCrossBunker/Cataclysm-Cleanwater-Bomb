@@ -1,11 +1,11 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "type_id.h"
+#include "domains/map/map.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_combat_ops.h"
 
 static const field_type_str_id field_fd_acid( "fd_acid" );

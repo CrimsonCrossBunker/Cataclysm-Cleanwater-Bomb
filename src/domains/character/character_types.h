@@ -9,15 +9,15 @@
 #include <unordered_map>
 #include <utility>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "enums.h"
-#include "global_vars.h"
-#include "item_location.h"
-#include "ret_val.h"
-#include "stomach.h"
-#include "type_id.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/global_vars.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/ret_val.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
 
 class JsonObject;
 class JsonOut;

@@ -1,8 +1,8 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -12,7 +12,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );

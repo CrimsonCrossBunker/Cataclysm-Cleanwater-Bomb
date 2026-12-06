@@ -10,11 +10,11 @@
 #include <string_view>
 #include <vector>
 
-#include "action.h"
-#include "coords_fwd.h"
-#include "input_enums.h"
-#include "point.h"
-#include "translation.h"
+#include "domains/game/action.h"
+#include "domains/map/coords_fwd.h"
+#include "domains/systems/input_enums.h"
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
 
 enum class kb_menu_status;
 

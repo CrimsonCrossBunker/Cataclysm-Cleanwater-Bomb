@@ -1,8 +1,8 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
 
-#include <type_id.h>
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstdint>
 #include <initializer_list>
@@ -12,17 +12,17 @@
 #include <utility>
 #include <vector>
 
-#include "action.h"
-#include "addiction.h"
-#include "calendar.h"
-#include "damage.h"
-#include "enums.h"
-#include "line.h"
-#include "mission.h"
-#include "move_mode.h"
-#include "mtype.h"
-#include "npc.h"
-#include "vitamin.h"
+#include "domains/game/action.h"
+#include "domains/character/addiction.h"
+#include "domains/systems/calendar.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/enums.h"
+#include "domains/map/line.h"
+#include "domains/missions/mission.h"
+#include "domains/movement/move_mode.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
+#include "domains/character/vitamin.h"
 
 namespace cata::lua_platform
 {

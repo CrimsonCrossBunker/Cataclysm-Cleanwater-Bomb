@@ -1,9 +1,9 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
-#include "item_reload.h"
-#include "ranged.h"
+#include "domains/items/item_reload.h"
+#include "domains/combat/ranged.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

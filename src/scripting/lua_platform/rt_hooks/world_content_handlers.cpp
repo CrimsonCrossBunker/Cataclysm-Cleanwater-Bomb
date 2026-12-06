@@ -2,10 +2,10 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "character_action_guard.h"
-#include "omdata.h"
-#include "profession.h"
-#include "scenario.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/systems/profession.h"
+#include "domains/systems/scenario.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform

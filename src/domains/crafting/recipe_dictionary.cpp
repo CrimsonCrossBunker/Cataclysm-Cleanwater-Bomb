@@ -1,0 +1,462 @@
+#include "domains/crafting/recipe_dictionary.h"
+
+#include "domains/crafting/recipe.h"
+#include "domains/systems/type_id.h"
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <chrono>
+#include <climits>
+#include <iterator>
+#include <list>
+#include <memory>
+#include <optional>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+
+#include "domains/character/bodypart.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_algo.h"
+#include "domains/systems/cata_compiler_support.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/crafting/recipe_dictionary_split_internal.h"
+#include "domains/character/character_id.h"
+#include "domains/crafting/recipe_categories.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/display.h"
+#include "domains/systems/enums.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/game/init.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/systems/mod_tracker.h"
+#include "domains/systems/output_text.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/ret_val.h"
+#include "sim/world/world_runtime.h"
+#include "domains/character/skill.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/character/subbodypart.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "sim/world/opaque_sync.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
+#include "domains/character/world_ui_session.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/items/visitable.h"
+#include "domains/character/char_crafting_ops.h"
+#include "domains/items/item_armor_ops.h"
+#include "domains/items/item_combat_ops.h"
+#include "domains/items/item_crafting_ops.h"
+#include "domains/items/item_display_ops.h"
+#include "domains/items/item_pockets_ops.h"
+
+static const flag_id json_flag_NUTRIENT_OVERRIDE( "NUTRIENT_OVERRIDE" );
+static const itype_id itype_paper( "paper" );
+static const requirement_id requirement_data_uncraft_book( "uncraft_book" );
+
+recipe_dictionary recipe_dict;
+
+namespace
+{
+
+void delete_if( std::map<recipe_id, recipe> &data,
+                const std::function<bool( const recipe & )> &pred )
+{
+    for( auto it = data.begin(); it != data.end(); ) {
+        if( pred( it->second ) ) {
+            it = data.erase( it );
+        } else {
+            ++it;
+        }
+    }
+}
+
+} // namespace
+
+static recipe null_recipe;
+static std::set<const recipe *> null_match;
+
+static DynamicDataLoader::deferred_json deferred;
+
+template<>
+const recipe &string_id<recipe>::obj() const
+{
+    const auto iter = recipe_dict.recipes.find( *this );
+    if( iter != recipe_dict.recipes.end() ) {
+        if( iter->second.obsolete ) {
+            return null_recipe;
+        }
+        return iter->second;
+    }
+    if( *this != NULL_ID() ) {
+        debugmsg( "invalid recipe id \"%s\"", c_str() );
+    }
+    return null_recipe;
+}
+
+template<>
+bool string_id<recipe>::is_valid() const
+{
+    return recipe_dict.recipes.find( *this ) != recipe_dict.recipes.end();
+}
+
+const recipe &recipe_dictionary::get_uncraft( const itype_id &id )
+{
+    auto iter = recipe_dict.uncraft.find( recipe_id( id.str() ) );
+    return iter != recipe_dict.uncraft.end() ? iter->second : null_recipe;
+}
+
+const recipe &recipe_dictionary::get_craft( const itype_id &id )
+{
+    auto iter = recipe_dict.recipes.find( recipe_id( id.str() ) );
+    return iter != recipe_dict.recipes.end() ? iter->second : null_recipe;
+}
+
+
+const std::set<const recipe *> &recipe_subset::of_component( const itype_id &id ) const
+{
+    auto iter = component.find( id );
+    return iter != component.end() ? iter->second : null_match;
+}
+
+void recipe_dictionary::load_recipe( const JsonObject &jo, const std::string &src )
+{
+    load( jo, src, recipe_dict.recipes );
+}
+
+void recipe_dictionary::load_uncraft( const JsonObject &jo, const std::string &src )
+{
+    load( jo, src, recipe_dict.uncraft );
+}
+
+void recipe_dictionary::load_practice( const JsonObject &jo, const std::string &src )
+{
+    load( jo, src, recipe_dict.recipes );
+}
+
+void recipe_dictionary::load_nested_category( const JsonObject &jo, const std::string &src )
+{
+    load( jo, src, recipe_dict.recipes );
+}
+
+recipe &recipe_dictionary::load( const JsonObject &jo, const std::string &src,
+                                 std::map<recipe_id, recipe> &out )
+{
+    recipe r;
+
+    // defer entries dependent upon as-yet unparsed definitions
+    if( jo.has_string( "copy-from" ) ) {
+        recipe_id base = recipe_id( jo.get_string( "copy-from" ) );
+        if( !out.count( base ) ) {
+            deferred.emplace_back( jo, src );
+            jo.allow_omitted_members();
+            return null_recipe;
+        }
+        r = out[ base ];
+    }
+
+    r.load( jo, src );
+    mod_tracker::assign_src( r, src );
+    r.was_loaded = true;
+
+    // Check for duplicate recipe_ids before assigning it to the map
+    auto duplicate = out.find( r.ident() );
+    if( duplicate != out.end() ) {
+        mod_tracker::check_duplicate_entries( r, duplicate->second );
+    }
+
+    return out[ r.ident() ] = std::move( r );
+}
+
+size_t recipe_dictionary::size() const
+{
+    return recipes.size();
+}
+
+std::map<recipe_id, recipe>::const_iterator recipe_dictionary::begin() const
+{
+    return recipes.begin();
+}
+
+std::map<recipe_id, recipe>::const_iterator recipe_dictionary::end() const
+{
+    return recipes.end();
+}
+
+std::map<recipe_id, const recipe *> recipe_dictionary::find_obsoletes(
+    const itype_id &item_id ) const
+{
+    std::map<recipe_id, const recipe *> ret;
+    auto p = obsoletes.equal_range( item_id );
+    for( auto it = p.first; it != p.second; ++it ) {
+        const recipe *r = it->second;
+        ret.emplace( r->ident(), r );
+    }
+    return ret;
+}
+
+bool recipe_dictionary::is_item_on_loop( const itype_id &i ) const
+{
+    return items_on_loops.count( i );
+}
+
+void recipe_dictionary::finalize_internal( std::map<recipe_id, recipe> &obj )
+{
+    std::vector<recipe *> parallel_recipes;
+    std::vector<recipe *> serial_recipes;
+    parallel_recipes.reserve( obj.size() );
+
+    for( auto &elem : obj ) {
+        erase_if( elem.second.nested_category_data, [&]( const recipe_id & nest ) {
+            return !nest.is_valid() || !nest.obj() || nest->will_be_blacklisted();
+        } );
+        recipe &r = elem.second;
+        if( !r.bp_autocalc && r.blueprint.is_empty() && !r.is_nested() && r.name_.empty() &&
+            !( test_mode && r.check_blueprint_needs ) ) {
+            parallel_recipes.push_back( &r );
+        } else {
+            serial_recipes.push_back( &r );
+        }
+    }
+
+    ccb::sim::session::pump_input_events();
+    ccb::sim::parallel_for_compute_indices( static_cast<int>( parallel_recipes.size() ), [&]( int i ) {
+        parallel_recipes[i]->finalize();
+    } );
+    flush_worker_debugmsgs();
+
+    for( recipe *r : serial_recipes ) {
+        r->finalize();
+        ccb::sim::session::pump_input_events();
+    }
+    // remove any blacklisted or invalid recipes...
+    ::delete_if( obj, []( const recipe & elem ) {
+        if( elem.is_blacklisted() ) {
+            return true;
+        }
+
+        if( elem.obsolete ) {
+            return false;
+        }
+
+        const std::string error = elem.get_consistency_error();
+
+        if( !error.empty() ) {
+            debugmsg( "Recipe %s %s.", elem.ident().c_str(), error.c_str() );
+        }
+
+        return !error.empty();
+    } );
+}
+
+void recipe_dictionary::find_items_on_loops()
+{
+    // Check for infinite recipe loops in food (which are problematic for
+    // nutrient calculations).
+    //
+    // Start by building a directed graph of itypes to potential components of
+    // those itypes.
+    items_on_loops.clear();
+    std::unordered_map<itype_id, std::vector<itype_id>> potential_components_of;
+    for( const itype *i : item_controller->all() ) {
+        if( !i->comestible || i->has_flag( json_flag_NUTRIENT_OVERRIDE ) ) {
+            continue;
+        }
+        std::vector<itype_id> &potential_components = potential_components_of[i->get_id()];
+        for( const recipe_id &rec : i->recipes ) {
+            const requirement_data requirements = rec->simple_requirements();
+            const requirement_data::alter_item_comp_vector &component_requirements =
+                requirements.get_components();
+
+            for( const std::vector<item_comp> &component_options : component_requirements ) {
+                for( const item_comp &component_option : component_options ) {
+                    potential_components.push_back( component_option.type );
+                }
+            }
+        }
+    }
+
+    // Now check that graph for loops
+    std::vector<std::vector<itype_id>> loops = cata::find_cycles( potential_components_of );
+    for( const std::vector<itype_id> &loop : loops ) {
+        std::string error_message =
+            "loop in comestible recipes detected: " + loop.back().str();
+        for( const itype_id &i : loop ) {
+            error_message += " -> " + i.str();
+            items_on_loops.insert( i );
+        }
+        error_message += ".  Such loops can be broken by either removing or altering "
+                         "recipes or marking one of the items involved with the NUTRIENT_OVERRIDE "
+                         "flag";
+        debugmsg( error_message );
+    }
+}
+
+void recipe_dictionary::resolve_deferred()
+{
+    DynamicDataLoader::get_instance().load_deferred( deferred, false );
+}
+
+void recipe_dictionary::finalize()
+{
+    DynamicDataLoader::get_instance().load_deferred( deferred );
+
+    // remove abstract recipes
+    delete_if( []( const recipe & element ) {
+        return element.abstract;
+    } );
+
+    finalize_internal( recipe_dict.recipes );
+    finalize_internal( recipe_dict.uncraft );
+
+    for( const auto &e : recipe_dict.recipes ) {
+        const recipe &r = e.second;
+
+        if( r.obsolete ) {
+            continue;
+        }
+
+        for( const auto &bk : r.booksets ) {
+            const itype *booktype = item::find_type( bk.first );
+            int req = bk.second.skill_req > 0 ? bk.second.skill_req : std::max( booktype->book->req,
+                r.difficulty );
+            islot_book::recipe_with_description_t desc{ &r, req, bk.second.alt_name, bk.second.hidden };
+            const_cast<islot_book &>( *booktype->book ).recipes.insert( desc );
+        }
+
+        // if reversible and no specific uncraft recipe exists use this recipe
+
+        const string_id<recipe> uncraft_id = recipe_id( r.result().str() );
+        if( r.is_reversible() && !recipe_dict.uncraft.count( uncraft_id ) ) {
+            recipe_dict.uncraft[ uncraft_id ] = r;
+
+            if( r.uncraft_time > 0 ) {
+                // If a specified uncraft time has been given, use that in the uncraft
+                // recipe rather than the original.
+                recipe_dict.uncraft[ uncraft_id ].time = r.uncraft_time;
+            }
+        }
+    }
+
+    // add pseudo uncrafting recipes
+    for( const itype *e : item_controller->all() ) {
+        const itype_id id = e->get_id();
+        const recipe_id rid = recipe_id( id.str() );
+
+        // books that don't already have an uncrafting recipe
+        if( e->book && !recipe_dict.uncraft.count( rid ) && e->weight > 0_gram ) {
+            const int pages = e->weight / itype_paper->weight;
+            recipe &bk = recipe_dict.uncraft[rid];
+            bk.id = rid;
+            bk.result_ = id;
+            bk.reversible = true;
+            bk.requirements_ = *requirement_data_uncraft_book * pages;
+            // TODO: allow specifying time in requirement_data
+            bk.time = pages * 10;
+        }
+    }
+
+    // Check for nested items without a category to make sure nothing is getting lost
+    std::unordered_set<recipe_id> nested_members;
+    for( const auto &nest : recipe_dict.recipes ) {
+        if( nest.second.is_nested() ) {
+            nested_members.insert( nest.second.nested_category_data.begin(),
+                                   nest.second.nested_category_data.end() );
+        }
+    }
+    for( const auto &rec : recipe_dict.recipes ) {
+        if( rec.second.subcategory == "CSC_*_NESTED" &&
+            nested_members.count( rec.first ) == 0 ) {
+            debugmsg( "recipe %s is nested but isn't in a nested group.  It will be impossible to path to by the player.",
+                      rec.first.str() );
+        }
+    }
+
+    // Cache auto-learn recipes and blueprints
+    for( const auto &e : recipe_dict.recipes ) {
+        if( e.second.obsolete ) {
+            recipe_dict.obsoletes.emplace( e.second.result(), &e.second );
+        }
+        if( e.second.autolearn ) {
+            recipe_dict.autolearn.insert( &e.second );
+        }
+        if( e.second.is_nested() ) {
+            recipe_dict.nested.insert( &e.second );
+        }
+        if( e.second.is_blueprint() ) {
+            recipe_dict.blueprints.insert( &e.second );
+        }
+    }
+
+    recipe_dict.find_items_on_loops();
+}
+
+void recipe_dictionary::check_consistency()
+{
+    for( const auto &e : recipe_dict.recipes ) {
+        const recipe &r = e.second;
+
+        if( r.category.str().empty() ) {
+            if( !r.subcategory.empty() ) {
+                debugmsg( "recipe %s has subcategory but no category", r.ident().str() );
+            }
+
+            continue;
+        }
+
+        if( !r.category.is_valid() ) {
+            debugmsg( "recipe %s has invalid category %s", r.ident().str(), r.category.str() );
+            continue;
+        }
+
+        const std::vector<std::string> &subcategories = r.category->subcategories;
+
+        if( !r.subcategory.empty() ) {
+            auto it = std::find( subcategories.begin(), subcategories.end(), r.subcategory );
+            if( it == subcategories.end() ) {
+                debugmsg(
+                    "recipe %s has subcategory %s which is invalid or doesn't match category %s",
+                    r.ident().str(), r.subcategory, r.category.str() );
+            }
+        }
+    }
+
+    for( const auto &e : recipe_dict.recipes ) {
+        const recipe &r = e.second;
+
+        if( !r.blueprint.is_empty() && !has_update_mapgen_for( r.blueprint ) ) {
+            debugmsg( "recipe %s specifies invalid construction_blueprint %s; that should be a "
+                      "defined update_mapgen_id but is not", r.ident().str(), r.blueprint.str() );
+        }
+    }
+}
+
+void recipe_dictionary::reset()
+{
+    recipe_dict.blueprints.clear();
+    recipe_dict.autolearn.clear();
+    recipe_dict.nested.clear();
+    recipe_dict.obsoletes.clear();
+    recipe_dict.recipes.clear();
+    recipe_dict.uncraft.clear();
+    recipe_dict.items_on_loops.clear();
+    for( std::pair<JsonObject, std::string> &deferred_json : deferred ) {
+        deferred_json.first.allow_omitted_members();
+    }
+    deferred.clear();
+}
+
+void recipe_dictionary::delete_if( const std::function<bool( const recipe & )> &pred )
+{
+    ::delete_if( recipe_dict.recipes, pred );
+    ::delete_if( recipe_dict.uncraft, pred );
+}

@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "field_type.h"
-#include "string_id_utils.h"
-#include "type_id.h"
+#include "domains/map/field_type.h"
+#include "domains/systems/string_id_utils.h"
+#include "domains/systems/type_id.h"
 
 class json_flag;
 

@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_LOADER_STATIC_DIALOGUE_TYPES_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_LOADER_STATIC_DIALOGUE_TYPES_H
 
-#include "dialogue.h"
+#include "domains/dialogue/dialogue.h"
 
 namespace cata::lua_platform::loader_detail
 {

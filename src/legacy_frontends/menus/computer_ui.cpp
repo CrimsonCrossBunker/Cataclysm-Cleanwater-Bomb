@@ -7,12 +7,12 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
-#include "cursesdef.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output_ui.h"
-#include "output.h"
-#include "point.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
 
 namespace
 {

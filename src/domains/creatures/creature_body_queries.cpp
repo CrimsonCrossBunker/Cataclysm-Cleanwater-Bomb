@@ -1,4 +1,4 @@
-#include "creature.h"
+#include "domains/creatures/creature.h"
 
 #include <algorithm>
 #include <map>
@@ -9,18 +9,18 @@
 #include <utility>
 #include <vector>
 
-#include "anatomy.h"
-#include "body_part_set.h"
-#include "bodypart.h"
-#include "cata_assert.h"
-#include "debug.h"
-#include "flat_set.h"
-#include "localized_comparator.h"
-#include "messages.h"
+#include "domains/character/anatomy.h"
+#include "domains/character/body_part_set.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flat_set.h"
+#include "domains/systems/localized_comparator.h"
+#include "domains/systems/messages.h"
 #include "domains/systems/output_text.h"
-#include "rng.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_quadruped_full( "quadruped_full" );
 static const efftype_id effect_quadruped_half( "quadruped_half" );

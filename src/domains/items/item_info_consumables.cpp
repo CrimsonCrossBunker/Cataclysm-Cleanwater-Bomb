@@ -8,7 +8,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
+#include "domains/systems/options.h"
 using namespace ccb::internal::item_sub_split;
 
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );

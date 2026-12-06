@@ -8,22 +8,22 @@
 #include <utility>
 #include <vector>
 
-#include "action.h"
+#include "domains/game/action.h"
 #include "avatar.h"
-#include "color.h"
-#include "coordinates.h"
-#include "crafting_gui.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/menus/crafting_gui.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "item_location.h"
+#include "domains/items/item_location.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output_ui.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "sim/prompts/prompt_port_registry.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 namespace ccb::legacy_frontends::menus
 {

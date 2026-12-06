@@ -1,6 +1,6 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_effects.h"
+#include "scripting/lua_platform/lua_platform_effects.h"
 
 extern "C" {
 #include <lua.h>
@@ -17,16 +17,16 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
-#include "creature.h"
-#include "effect.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "mod_manager.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/creatures/creature.h"
+#include "domains/character/effect.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/systems/mod_manager.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
-#include "worldfactory.h"
+#include "domains/systems/type_id.h"
+#include "domains/game/worldfactory.h"
 
 #include "scripting/lua_platform/effects/effects_internal.h"
 

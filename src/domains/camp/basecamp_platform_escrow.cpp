@@ -10,12 +10,12 @@
 #include <string_view>
 #include <vector>
 
-#include "itype.h"
-#include "npc.h"
-#include "recipe.h"
-#include "requirements.h"
-#include "temp_crafting_inventory.h"
-#include "cata_utility.h"
+#include "domains/items/itype.h"
+#include "domains/npc/npc.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/requirements.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/cata_utility.h"
 #include "domains/items/item_pockets_ops.h"
 
 using namespace ccb::internal::camp_split;

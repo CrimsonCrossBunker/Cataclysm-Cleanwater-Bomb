@@ -1,10 +1,10 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const efftype_id effect_sleep( "sleep" );
 

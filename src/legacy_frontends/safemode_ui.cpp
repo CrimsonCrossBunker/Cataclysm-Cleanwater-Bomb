@@ -1,4 +1,4 @@
-#include "safemode_ui.h"
+#include "domains/systems/safemode_ui.h"
 
 #include <algorithm>
 #include <array>
@@ -14,44 +14,44 @@
 #include <utility>
 
 #if defined(__ANDROID__)
-    #include "android_native_ui.h"
-    #include "android_ui_mode.h"
+    #include "legacy_frontends/menus/android_native_ui.h"
+    #include "core/android_ui_mode.h"
 #endif
 #if defined(__ANDROID__)
     #include "legacy_frontends/imgui/cata_imgui.h"
     #include "imgui/imgui.h"
 #endif
 
-#include "cata_path.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "debug.h"
-#include "filesystem.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "domains/game/sim_world.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "json.h"
-#include "json_loader.h"
-#include "monstergenerator.h"
-#include "mtype.h"
-#include "options.h"
-#include "output.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/creatures/monstergenerator.h"
+#include "domains/creatures/mtype.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "path_info.h"
-#include "point.h"
-#include "string_formatter.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "ui_profile.h"
+#include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 
 #if defined(__ANDROID__)
 namespace

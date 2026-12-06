@@ -4,14 +4,14 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <common_types.h>
-#include <cube_direction.h>
-#include <flat_set.h>
-#include <lightmap.h>
+#include "domains/systems/common_types.h"
+#include "domains/map/cube_direction.h"
+#include "domains/systems/flat_set.h"
+#include "domains/map/lightmap.h"
 #include <plf/list.h>
-#include <point.h>
-#include <stomach.h>
-#include <translation.h>
+#include "domains/map/point.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/translation.h"
 #include <exception>
 #include <functional>
 #include <initializer_list>
@@ -41,32 +41,32 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "catacharset.h"
-#include "color.h"
-#include "coordinates.h"
-#include "dialogue_chatbin.h"
-#include "distribution.h"
-#include "enum_conversions.h"
-#include "faction.h"
-#include "generic_factory.h"
-#include "init.h"
-#include "lua_platform_content.h"
-#include "lua_platform_content_text.h"
-#include "lua_platform_runtime.h"
-#include "mapgen.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "npc_class.h"
-#include "omdata.h"
-#include "shop_cons_rate.h"
-#include "type_id.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle_group.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/systems/distribution.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_class.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/systems/shop_cons_rate.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_group.h"
 
 
-#include "lua_platform_world_content.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
 
 namespace cata::lua_platform::world_content_detail
 {

@@ -2,30 +2,30 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include <algorithm>
-#include <enums.h>
-#include <pimpl.h>
+#include "domains/systems/enums.h"
+#include "domains/character/pimpl.h"
 #include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "effect.h"
-#include "flexbuffer_json.h"
-#include "inventory.h"
+#include "domains/character/character_id.h"
+#include "domains/character/effect.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_runtime.h"
-#include "mission.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/missions/mission.h"
 #include "player_helpers.h"
-#include "scenario.h"
-#include "type_id.h"
+#include "domains/systems/scenario.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_antivirals( "antivirals" );
 static const efftype_id effect_antivirals( "antivirals" );

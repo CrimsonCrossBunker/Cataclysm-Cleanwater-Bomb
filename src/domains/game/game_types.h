@@ -8,10 +8,10 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
-#include "memory_fast.h"
-#include "type_id.h"
-#include "view_action.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/systems/type_id.h"
+#include "domains/game/view_action.h"
 
 class Character;
 class Creature;

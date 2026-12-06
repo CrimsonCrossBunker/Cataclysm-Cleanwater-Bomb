@@ -1,16 +1,16 @@
-#include "item_reload.h"
+#include "domains/items/item_reload.h"
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_npc_services.h"
+#include "scripting/lua_platform/lua_platform_npc_services.h"
 
-#include <character_id.h>
-#include <dialogue_chatbin.h>
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue_chatbin.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <npc_opinion.h>
-#include <pimpl.h>
+#include "domains/npc/npc_opinion.h"
+#include "domains/character/pimpl.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -27,32 +27,32 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "auto_pickup.h"
-#include "bodypart.h"
-#include "calendar.h"
-#include "character_action_guard.h"
-#include "character_martial_arts.h"
-#include "creature.h"
-#include "dialogue.h"
-#include "enum_conversions.h"
-#include "faction.h"
-#include "item_location.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "lua_platform_missions.h"
-#include "mission.h"
-#include "mission_dialogue.h"
-#include "npc.h"
-#include "npctalk.h"
-#include "npctrade.h"
-#include "player_activity.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/items/auto_pickup.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/npc/faction.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
+#include "domains/missions/mission.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npctalk.h"
+#include "domains/npc/npctrade.h"
+#include "activities/player_activity.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );

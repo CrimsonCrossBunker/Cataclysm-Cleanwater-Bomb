@@ -1,9 +1,9 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_skills.h"
+#include "scripting/lua_platform/lua_platform_skills.h"
 
-#include <game_constants.h>
-#include <type_id.h>
+#include "domains/systems/game_constants.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -14,10 +14,10 @@
 #include <utility>
 #include <vector>
 
-#include "character.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "skill.h"
+#include "domains/character/character.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/character/skill.h"
 
 namespace cata::lua_platform
 {

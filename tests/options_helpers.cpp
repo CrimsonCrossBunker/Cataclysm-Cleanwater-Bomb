@@ -2,10 +2,10 @@
 
 #include <optional>
 
-#include "calendar.h"
-#include "options.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/options.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 override_option::override_option( const std::string &option, const std::string &value ) :

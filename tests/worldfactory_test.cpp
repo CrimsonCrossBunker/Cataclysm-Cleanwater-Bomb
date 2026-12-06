@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "filesystem.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/filesystem.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 
 TEST_CASE( "world_create_timestamp" )
 {

@@ -374,7 +374,7 @@ bool character_content_transaction::find_magic_type_handler(
 
 #else
 
-#include "lua_platform_content_character.h"
+#include "scripting/lua_platform/lua_platform_content_character.h"
 
 namespace cata::lua_platform
 {

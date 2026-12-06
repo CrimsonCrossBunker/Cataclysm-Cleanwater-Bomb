@@ -4,16 +4,16 @@
 #include <memory>
 #include <string>
 
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "map.h"
-#include "mapgen.h"
-#include "mapgen_functions.h"
+#include "domains/map/map.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/worldgen/mapgen_functions.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "mapgendata.h"
-#include "overmapbuffer.h"
-#include "weighted_list.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/weighted_list.h"
 
 static const oter_str_id oter_field( "field" );
 

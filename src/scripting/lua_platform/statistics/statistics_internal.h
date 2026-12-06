@@ -9,10 +9,10 @@
 #include <unordered_map>
 #include <vector>
 
-#include "cata_variant.h"
-#include "event_statistics.h"
-#include "lua_platform_sol.h"
-#include "type_id.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/systems/event_statistics.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
 
 namespace cata::lua_platform
 {

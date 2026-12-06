@@ -1,6 +1,6 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
-#include "memorial_logger.h"
+#include "domains/systems/memorial_logger.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -4,8 +4,8 @@
 
 #include "cata_catch.h"
 #include "item.h"
-#include "subbodypart.h"
-#include "type_id.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_armor_ops.h"
 
 TEST_CASE( "exoskeleton_reinforcement_preserves_plate_protection",

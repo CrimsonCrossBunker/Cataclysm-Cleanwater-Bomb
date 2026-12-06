@@ -4,16 +4,16 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/game/world_ops.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 static const oter_str_id oter_field( "field" );
 static const oter_str_id oter_forest( "forest" );

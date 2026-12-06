@@ -25,9 +25,9 @@ cases:
     expected_validation_ids: [json-load]
   - id: eoc
     task: Add an EOC condition and effect with the correct talker context.
-    files: [src/condition.cpp]
+    files: [src/domains/dialogue/condition.cpp]
     expected_routes: [eoc]
-    expected_paths: [src/condition.cpp]
+    expected_paths: [src/domains/dialogue/condition.cpp]
     expected_documentation_ids: [reference.eoc-conditions, reference.eoc-effects]
     expected_validation_ids: [json-load]
   - id: lua-api
@@ -46,9 +46,9 @@ cases:
     expected_validation_ids: [cpp-tests, json-load]
   - id: save-compatibility
     task: Change save serialization and migrate old worlds.
-    files: [src/savegame_json.cpp]
+    files: [src/domains/savegame/savegame_json.cpp]
     expected_routes: [save-compatibility]
-    expected_paths: [src/savegame_json.cpp]
+    expected_paths: [src/domains/savegame/savegame_json.cpp]
     expected_documentation_ids: [compatibility.save]
     expected_validation_ids: [cpp-tests]
   - id: generated-file-detection

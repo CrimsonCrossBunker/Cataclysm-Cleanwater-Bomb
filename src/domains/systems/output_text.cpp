@@ -17,19 +17,20 @@
 #include <string>
 #include <vector>
 
-#include "cached_options.h" // IWYU pragma: keep
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
-#include "game_constants.h"
-#include "line.h"
-#include "options.h"
-#include "point.h"
-#include "rng.h"
-#include "string_formatter.h"
-#include "unicode.h"
-#include "units_utility.h"
-#include "wcwidth.h"
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "item.h"
+#include "domains/systems/game_constants.h"
+#include "domains/map/line.h"
+#include "domains/systems/options.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/unicode.h"
+#include "domains/systems/units_utility.h"
+#include "domains/systems/wcwidth.h"
 
 
 
@@ -610,5 +611,73 @@ std::string word_rewrap( const std::string &in, int width, const uint32_t split 
     }
 
     return o;
+}
+
+item_info_data::item_info_data() = default;
+
+item_info_data::item_info_data( const std::string &sItemName, const std::string &sTypeName,
+                                const std::vector<iteminfo> &vItemDisplay,
+                                const std::vector<iteminfo> &vItemCompare )
+    : sItemName( sItemName ), sTypeName( sTypeName ),
+      vItemDisplay( vItemDisplay ), vItemCompare( vItemCompare ) {}
+
+item_info_data::item_info_data( const std::string &sItemName, const std::string &sTypeName,
+                                const std::vector<iteminfo> &vItemDisplay,
+                                const std::vector<iteminfo> &vItemCompare,
+                                int &ptr_selected )
+    : sItemName( sItemName ), sTypeName( sTypeName ),
+      vItemDisplay( vItemDisplay ), vItemCompare( vItemCompare ),
+      ptr_selected( &ptr_selected ) {}
+
+item_info_data::item_info_data( const item_info_data & ) = default;
+item_info_data::item_info_data( item_info_data && ) noexcept = default;
+item_info_data &item_info_data::operator=( const item_info_data & ) = default;
+item_info_data &item_info_data::operator=( item_info_data && ) noexcept = default;
+item_info_data::~item_info_data() = default;
+
+std::string string_from_int( const int ch )
+{
+    int charcode = ch;
+    // LINE_NESW  - X for on, O for off
+    switch( ch ) {
+        case LINE_XOXO:
+            charcode = LINE_XOXO_C;
+            break;
+        case LINE_OXOX:
+            charcode = LINE_OXOX_C;
+            break;
+        case LINE_XXOO:
+            charcode = LINE_XXOO_C;
+            break;
+        case LINE_OXXO:
+            charcode = LINE_OXXO_C;
+            break;
+        case LINE_OOXX:
+            charcode = LINE_OOXX_C;
+            break;
+        case LINE_XOOX:
+            charcode = LINE_XOOX_C;
+            break;
+        case LINE_XXOX:
+            charcode = LINE_XXOX_C;
+            break;
+        case LINE_XXXO:
+            charcode = LINE_XXXO_C;
+            break;
+        case LINE_XOXX:
+            charcode = LINE_XOXX_C;
+            break;
+        case LINE_OXXX:
+            charcode = LINE_OXXX_C;
+            break;
+        case LINE_XXXX:
+            charcode = LINE_XXXX_C;
+            break;
+        default:
+            break;
+    }
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays)
+    char buffer[2] = { static_cast<char>( charcode ), '\0' };
+    return buffer;
 }
 

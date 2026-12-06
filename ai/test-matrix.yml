@@ -51,7 +51,7 @@ entries:
     workdir: .
     cost: fast
   - id: replay-protocol
-    paths: [src/input_replay.cpp, src/input_replay.h, tests/standalone/CMakeLists.txt, tests/standalone/input_replay_test.cpp]
+    paths: [src/session/input_replay.cpp, src/session/input_replay.h, tests/standalone/CMakeLists.txt, tests/standalone/input_replay_test.cpp]
     command: cmake -S tests/standalone -B out/replay-protocol && cmake --build out/replay-protocol --target input_replay_test --parallel 2 && ctest --test-dir out/replay-protocol --output-on-failure
     workdir: .
     cost: fast
@@ -69,7 +69,7 @@ entries:
       - src/scripting/
       - src/session/
       - src/legacy_frontends/
-      - src/render3d.h
+      - src/legacy_frontends/render3d/render3d.h
       - src/legacy_frontends/render3d/render3d.cpp
       - tools/agent/check_arch_boundaries.py
       - tools/agent/test_arch_boundaries.py
@@ -88,24 +88,24 @@ entries:
       - src/legacy_frontends/menus/uilist.cpp
       - src/legacy_frontends/menus/string_input_popup.cpp
       - src/legacy_frontends/menus/input_popup.cpp
-      - src/do_turn.cpp
-      - src/melee.cpp
+      - src/domains/game/do_turn.cpp
+      - src/domains/combat/melee.cpp
       - src/legacy_frontends/menus/ranged_target_ui.cpp
-      - src/crafting.cpp
-      - src/npctalk.cpp
-      - src/npctalk_funcs.cpp
-      - src/player_activity.cpp
+      - src/domains/crafting/crafting.cpp
+      - src/domains/npc/npctalk.cpp
+      - src/domains/npc/npctalk_funcs.cpp
+      - src/activities/player_activity.cpp
       - src/activities/
-      - src/iuse.cpp
-      - src/iuse_actor.cpp
-      - src/character.cpp
+      - src/domains/iuse/iuse.cpp
+      - src/domains/iuse/iuse_actor.cpp
+      - src/domains/character/character.cpp
       - src/domains/character/player_session_ops_core.cpp
-      - src/pickup.cpp
-      - src/map.cpp
-      - src/vehicle.cpp
+      - src/domains/items/pickup.cpp
+      - src/domains/map/map.cpp
+      - src/domains/vehicles/vehicle.cpp
       - src/legacy_frontends/legacy_game_app.cpp
-      - src/handle_action.cpp
-      - src/item_contents.cpp
+      - src/legacy_frontends/input/handle_action.cpp
+      - src/domains/items/item_contents.cpp
       - ai/ui-blocking-budget.json
       - tools/agent/check_ui_blocking.py
       - tools/agent/test_ui_blocking.py
@@ -141,9 +141,9 @@ entries:
     cost: medium
   - id: json-eoc-contract
     paths:
-      - src/init.cpp
-      - src/condition.cpp
-      - src/npctalk.cpp
+      - src/domains/game/init.cpp
+      - src/domains/dialogue/condition.cpp
+      - src/domains/npc/npctalk.cpp
       - src/domains/dialogue/dialogue_effect_parse.cpp
       - data/core/
       - data/json/
@@ -156,7 +156,7 @@ entries:
     workdir: .
     cost: medium
   - id: lua-contract
-    paths: [CMakeLists.txt, Makefile, tests/CMakeLists.txt, tests/Makefile, tests/test_support_sources.txt, src/CMakeLists.txt, src/lua/CMakeLists.txt, src/main.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h', src/event.h, data/lua/, tools/lua_api/]
+    paths: [CMakeLists.txt, Makefile, tests/CMakeLists.txt, tests/Makefile, tests/test_support_sources.txt, src/CMakeLists.txt, src/lua/CMakeLists.txt, src/main.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/scripting/lua_platform/lua_platform*.h', src/domains/systems/event.h, data/lua/, tools/lua_api/]
     command: python3 -m unittest discover -s tools/lua_api -p 'test_*.py'
     workdir: .
     cost: fast
@@ -171,21 +171,21 @@ entries:
       - src/scripting/lua_platform/lua_platform_runtime.cpp
       - src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp
       - src/scripting/lua_platform/lua_platform_runtime_hooks.cpp
-      - src/lua_platform_runtime_internal.h
+      - src/scripting/lua_platform/lua_platform_runtime_internal.h
       - src/scripting/lua_platform/lua_platform_runtime_lifecycle.cpp
       - src/scripting/lua_platform/lua_platform_runtime_services.cpp
       - src/scripting/lua_platform/lua_platform_content_presentation.cpp
-      - src/lua_platform_content_presentation.h
+      - src/scripting/lua_platform/lua_platform_content_presentation.h
       - src/scripting/lua_platform/lua_platform_content_worldgen.cpp
-      - src/lua_platform_content_worldgen.h
+      - src/scripting/lua_platform/lua_platform_content_worldgen.h
       - src/scripting/lua_platform/lua_platform_content_items.cpp
-      - src/lua_platform_content_items.h
+      - src/scripting/lua_platform/lua_platform_content_items.h
       - src/scripting/lua_platform/lua_platform_content_creatures.cpp
-      - src/lua_platform_content_creatures.h
+      - src/scripting/lua_platform/lua_platform_content_creatures.h
       - src/scripting/lua_platform/lua_platform_content_character.cpp
-      - src/lua_platform_content_character.h
-      - src/game_io.cpp
-      - src/mod_manager.cpp
+      - src/scripting/lua_platform/lua_platform_content_character.h
+      - src/domains/game/game_io.cpp
+      - src/domains/systems/mod_manager.cpp
       - src/legacy_frontends/menus/mod_manager_ui.cpp
       - data/mods/Lua_First_Example/
       - 'tests/lua_platform*.cpp'

@@ -4,21 +4,21 @@
 #include <string>
 
 #include "avatar.h"
-#include "ballistics.h"
+#include "domains/combat/ballistics.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "debug.h"
-#include "dispersion.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/debug.h"
+#include "domains/combat/dispersion.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "projectile.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/combat/projectile.h"
+#include "domains/systems/type_id.h"
 
 static const ammo_effect_str_id ammo_effect_STREAM( "STREAM" );
 static const damage_type_id damage_bash( "bash" );

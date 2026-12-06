@@ -1,4 +1,4 @@
-#include "bodygraph.h"
+#include "domains/character/bodygraph.h"
 
 #include <cstddef>
 #include <initializer_list>
@@ -7,21 +7,21 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "catacharset.h"
-#include "character.h"
-#include "color.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
-#include "generic_factory.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/catacharset.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
 #include "domains/systems/output_text.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "subbodypart.h"
-#include "translations.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 #define BPGRAPH_MAXROWS 20
 #define BPGRAPH_MAXCOLS 40

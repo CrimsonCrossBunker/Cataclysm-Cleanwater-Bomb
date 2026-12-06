@@ -1,8 +1,8 @@
 #include "scripting/lua_platform/world/world_internal.h"
-#include "item_reload.h"
+#include "domains/items/item_reload.h"
 #include "sim/world/world_sim_ops.h"
-#include "timed_event.h"
-#include "calendar.h"
+#include "domains/systems/timed_event.h"
+#include "domains/systems/calendar.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

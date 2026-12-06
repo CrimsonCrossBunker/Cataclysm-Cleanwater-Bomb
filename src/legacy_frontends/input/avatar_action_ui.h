@@ -4,8 +4,8 @@
 
 #include <optional>
 
-#include "coordinates.h"
-#include "walking.h"
+#include "domains/systems/coordinates.h"
+#include "domains/movement/walking.h"
 
 class Character;
 using avatar = Character;

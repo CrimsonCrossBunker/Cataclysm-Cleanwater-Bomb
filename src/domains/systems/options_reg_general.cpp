@@ -1,12 +1,12 @@
-#include "options.h"
+#include "domains/systems/options.h"
 
 #include <algorithm>
 #include <string>
 #include <vector>
 
-#include "game_constants.h"
-#include "map_scale_constants.h"
-#include "translations.h"
+#include "domains/systems/game_constants.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/translations.h"
 
 namespace
 {

@@ -9,14 +9,14 @@
 #include <utility>
 #include <vector>
 
-#include "debug.h"
-#include "field_type.h"
-#include "generic_factory.h"
-#include "itype.h"
-#include "json.h"
-#include "mapdata.h"
-#include "trap.h"
-#include "type_id.h"
+#include "domains/systems/debug.h"
+#include "domains/map/field_type.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/trap.h"
+#include "domains/systems/type_id.h"
 
 void load_charge_removal_blacklist( const JsonObject &jo, std::string_view/*src*/ )
 {

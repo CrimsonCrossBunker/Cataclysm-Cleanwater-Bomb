@@ -7,117 +7,121 @@ namespace ccb::sim::session
 namespace
 {
 
-IViewportPresentationPort *g_viewport_presentation_port = nullptr;
+IViewportPresentationPort *&viewport_port_storage() noexcept
+{
+    static IViewportPresentationPort *port = nullptr;
+    return port;
+}
 
 } // namespace
 
 void register_viewport_presentation_port( IViewportPresentationPort *const port ) noexcept
 {
-    g_viewport_presentation_port = port;
+    viewport_port_storage() = port;
 }
 
 IViewportPresentationPort *viewport_presentation_port() noexcept
 {
-    return g_viewport_presentation_port;
+    return viewport_port_storage();
 }
 
 void invalidate_main_ui()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->invalidate_main_ui();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->invalidate_main_ui();
     }
 }
 
 void mark_main_ui_resize()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->mark_main_ui_resize();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->mark_main_ui_resize();
     }
 }
 
 void refresh_display()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->refresh_display();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->refresh_display();
     }
 }
 
 void drain_renderer_recovery()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->drain_renderer_recovery();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->drain_renderer_recovery();
     }
 }
 
 std::shared_ptr<void> add_main_draw_callback( std::function<void()> cb )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->add_main_draw_callback( std::move( cb ) );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->add_main_draw_callback( std::move( cb ) );
     }
     return nullptr;
 }
 
 void temp_exit_fullscreen()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->temp_exit_fullscreen();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->temp_exit_fullscreen();
     }
 }
 
 void reenter_fullscreen()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->reenter_fullscreen();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->reenter_fullscreen();
     }
 }
 
 void toggle_fullscreen()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->toggle_fullscreen();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->toggle_fullscreen();
     }
 }
 
 void toggle_pixel_minimap()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->toggle_pixel_minimap();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->toggle_pixel_minimap();
     }
 }
 
 void load_tileset()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->load_tileset();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->load_tileset();
     }
 }
 
 void reload_tileset()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->reload_tileset();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->reload_tileset();
     }
 }
 
 bool take_screenshot()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->take_screenshot();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->take_screenshot();
     }
     return false;
 }
 
 void set_window_title( const std::string &title )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->set_window_title( title );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->set_window_title( title );
     }
 }
 
 std::vector<std::string> capture_curses_screen_text()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->capture_curses_screen_text();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->capture_curses_screen_text();
     }
     return {};
 }
@@ -125,8 +129,8 @@ std::vector<std::string> capture_curses_screen_text()
 bool show_crash_error_dialog(
     const std::string &title, const std::string &body, std::string &out_err )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->show_crash_error_dialog( title, body, out_err );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->show_crash_error_dialog( title, body, out_err );
     }
     out_err.clear();
     return true;
@@ -134,150 +138,158 @@ bool show_crash_error_dialog(
 
 void shutdown_curses_on_crash()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->shutdown_curses_on_crash();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->shutdown_curses_on_crash();
     }
 }
 
 int get_zoom()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->get_zoom();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->get_zoom();
     }
     return 16;
 }
 
 void set_zoom( const int level )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->set_zoom( level );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->set_zoom( level );
     }
 }
 
 void zoom_in()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->zoom_in();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->zoom_in();
     }
 }
 
 void zoom_out()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->zoom_out();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->zoom_out();
     }
 }
 
 void set_overmap_zoom( const int level )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->set_overmap_zoom( level );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->set_overmap_zoom( level );
     }
 }
 
 bool is_tileset_isometric()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_tileset_isometric();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_tileset_isometric();
     }
     return false;
 }
 
 bool camera_map_to_screen_delta( int &dx, int &dy )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->camera_map_to_screen_delta( dx, dy );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->camera_map_to_screen_delta( dx, dy );
     }
     return false;
 }
 
 bool camera_screen_to_map_delta( int &dx, int &dy )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->camera_screen_to_map_delta( dx, dy );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->camera_screen_to_map_delta( dx, dy );
     }
     return false;
 }
 
 bool is_in_viewport( const ccb::protocol::world_coord &p, const int margin )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_in_viewport( p, margin );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_in_viewport( p, margin );
     }
     return false;
 }
 
 bool is_valid_in_terrain_window( const int x, const int y )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_valid_in_terrain_window( x, y );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_valid_in_terrain_window( x, y );
     }
     return false;
 }
 
 bool is_relative_pos_in_terrain_window( const int dx, const int dy )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_relative_pos_in_terrain_window( dx, dy );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_relative_pos_in_terrain_window( dx, dy );
     }
     return false;
 }
 
 std::pair<int, int> terrain_window_size()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->terrain_window_size();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->terrain_window_size();
     }
     return { 0, 0 };
 }
 
+int terminal_height()
+{
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->terminal_height();
+    }
+    return 24;
+}
+
 void release_game_windows( const void *const game_ptr )
 {
-    if( game_ptr != nullptr && g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->release_game_windows( game_ptr );
+    if( game_ptr != nullptr && viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->release_game_windows( game_ptr );
     }
 }
 
 void panel_manager_init()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->panel_manager_init();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->panel_manager_init();
     }
 }
 
 void ensure_mp_hud()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->ensure_mp_hud();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->ensure_mp_hud();
     }
 }
 
 void mark_mp_hud_resize()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->mark_mp_hud_resize();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->mark_mp_hud_resize();
     }
 }
 
 void reset_mp_hud()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->reset_mp_hud();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->reset_mp_hud();
     }
 }
 
 void draw_ter_default( const bool draw_sounds )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_ter_default( draw_sounds );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_ter_default( draw_sounds );
     }
 }
 
 void draw_ter_at(
     const ccb::protocol::world_coord &center, const bool looking, const bool draw_sounds )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_ter_at( center, looking, draw_sounds );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_ter_at( center, looking, draw_sounds );
     }
 }
 
@@ -285,8 +297,8 @@ void draw_async_anim(
     const ccb::protocol::world_coord &p, const std::string_view tile_id,
     const std::string &ncstr, const PresentationColorAttr &nccol )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_async_anim( p, tile_id, ncstr, nccol );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_async_anim( p, tile_id, ncstr, nccol );
     }
 }
 
@@ -295,8 +307,8 @@ void draw_bullet(
     const std::vector<ccb::protocol::world_coord> &trajectory,
     const char bullet, const std::string_view custom_sprite )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_bullet( t, i, trajectory, bullet, custom_sprite );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_bullet( t, i, trajectory, bullet, custom_sprite );
     }
 }
 
@@ -304,8 +316,8 @@ void draw_bullet_line(
     const std::vector<ccb::protocol::world_coord> &trajectory,
     const char bullet, const std::string_view custom_sprite )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_bullet_line( trajectory, bullet, custom_sprite );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_bullet_line( trajectory, bullet, custom_sprite );
     }
 }
 
@@ -313,16 +325,16 @@ void draw_bullet_async(
     const std::vector<ccb::protocol::world_coord> &trajectory,
     const char bullet, const bool as_line, const std::string_view custom_sprite )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_bullet_async(
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_bullet_async(
             trajectory, bullet, as_line, custom_sprite );
     }
 }
 
 void draw_creature_attack( const Creature &attacker, const Creature &target )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_creature_attack( attacker, target );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_creature_attack( attacker, target );
     }
 }
 
@@ -330,23 +342,23 @@ void draw_hit_mon(
     const ccb::protocol::world_coord &p, const monster &m,
     const bool dead, const int dam, const Creature *const source )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_hit_mon( p, m, dead, dam, source );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_hit_mon( p, m, dead, dam, source );
     }
 }
 
 void draw_hit_player(
     const Character &p, const int dam, const float damage_fraction, const Creature *const source )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_hit_player( p, dam, damage_fraction, source );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_hit_player( p, dam, damage_fraction, source );
     }
 }
 
 void draw_highlight( const ccb::protocol::world_coord &p )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_highlight( p );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_highlight( p );
     }
 }
 
@@ -355,8 +367,8 @@ void draw_line_center(
     const ccb::protocol::world_coord &center_point,
     const std::vector<ccb::protocol::world_coord> &points, const bool noreveal )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_line_center( p, center_point, points, noreveal );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_line_center( p, center_point, points, noreveal );
     }
 }
 
@@ -364,60 +376,60 @@ void draw_line_path(
     const ccb::protocol::world_coord &p,
     const std::vector<ccb::protocol::world_coord> &points )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_line_path( p, points );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_line_path( p, points );
     }
 }
 
 void draw_sct()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_sct();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_sct();
     }
 }
 
 void draw_weather( const weather_printable &wprint )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_weather( wprint );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_weather( wprint );
     }
 }
 
 void draw_explosion(
     const ccb::protocol::world_coord &p, const int radius, const PresentationColorAttr &col )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_explosion( p, radius, col );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_explosion( p, radius, col );
     }
 }
 
 void draw_custom_explosion( const CustomExplosionDrawParams &params )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->draw_custom_explosion( params );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->draw_custom_explosion( params );
     }
 }
 
 bool is_tileset_build_enabled()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_tileset_build_enabled();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_tileset_build_enabled();
     }
     return false;
 }
 
 void sync_tileset_zoom( const int tileset_zoom, const int overmap_zoom )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->sync_tileset_zoom( tileset_zoom, overmap_zoom );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->sync_tileset_zoom( tileset_zoom, overmap_zoom );
     }
 }
 
 std::string find_bullet_sprite_id(
     const std::string &item_type_id, const bool is_thrown, const std::string &ammo_type_id )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->find_bullet_sprite_id(
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->find_bullet_sprite_id(
                    item_type_id, is_thrown, ammo_type_id );
     }
     return {};
@@ -425,47 +437,47 @@ std::string find_bullet_sprite_id(
 
 void mark_tileset_draw_cache_dirty()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->mark_tileset_draw_cache_dirty();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->mark_tileset_draw_cache_dirty();
     }
 }
 
 bool has_gliding_or_shake_anim()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->has_gliding_or_shake_anim();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->has_gliding_or_shake_anim();
     }
     return false;
 }
 
 bool void_tileset_async_anim()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->void_tileset_async_anim();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->void_tileset_async_anim();
     }
     return false;
 }
 
 bool has_blinking_minimap()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->has_blinking_minimap();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->has_blinking_minimap();
     }
     return false;
 }
 
 bool expire_tileset_hit_animations()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->expire_tileset_hit_animations();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->expire_tileset_hit_animations();
     }
     return false;
 }
 
 bool has_animated_tiles()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->has_animated_tiles();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->has_animated_tiles();
     }
     return false;
 }
@@ -474,67 +486,67 @@ void start_creature_move_anim(
     const ccb::protocol::world_coord &old_pos_abs,
     const ccb::protocol::world_coord &new_pos_abs, const bool is_avatar )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->start_creature_move_anim( old_pos_abs, new_pos_abs, is_avatar );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->start_creature_move_anim( old_pos_abs, new_pos_abs, is_avatar );
     }
 }
 
 void loading_ui_show( const std::string &context, const std::string &step )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->loading_ui_show( context, step );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->loading_ui_show( context, step );
     }
 }
 
 void loading_ui_done()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->loading_ui_done();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->loading_ui_done();
     }
 }
 
 void input_init()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->input_init();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->input_init();
     }
 }
 
 void pump_input_events()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->pump_input_events();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->pump_input_events();
     }
 }
 
 bool poll_search_cancel()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->poll_search_cancel();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->poll_search_cancel();
     }
     return false;
 }
 
 bool is_mouse_enabled()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_mouse_enabled();
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_mouse_enabled();
     }
     return false;
 }
 
 int key_f_code( const int n )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->key_f_code( n );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->key_f_code( n );
     }
     return 0x108 + n;
 }
 
 int default_mode_first_bound_key( const std::string &action_id_str, const int fallback_key )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->default_mode_first_bound_key(
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->default_mode_first_bound_key(
                    action_id_str, fallback_key );
     }
     return fallback_key;
@@ -544,8 +556,8 @@ std::string default_mode_press_x(
     const std::string &action_id_str, const std::string &key_bound_pre,
     const std::string &key_bound_suf, const std::string &key_unbound )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->default_mode_press_x(
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->default_mode_press_x(
                    action_id_str, key_bound_pre, key_bound_suf, key_unbound );
     }
     return key_unbound;
@@ -553,8 +565,8 @@ std::string default_mode_press_x(
 
 bool default_mode_has_bound_keys( const std::string &action_id_str )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->default_mode_has_bound_keys( action_id_str );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->default_mode_has_bound_keys( action_id_str );
     }
     return false;
 }
@@ -562,8 +574,8 @@ bool default_mode_has_bound_keys( const std::string &action_id_str )
 std::string get_keybind_action_name(
     const std::string &category, const std::string &action_id_str )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->get_keybind_action_name( category, action_id_str );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->get_keybind_action_name( category, action_id_str );
     }
     return {};
 }
@@ -571,8 +583,8 @@ std::string get_keybind_action_name(
 std::string format_dialogue_keybind_tag(
     const std::string &category, const std::string &keybind, const std::string &raw_tag )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->format_dialogue_keybind_tag(
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->format_dialogue_keybind_tag(
                    category, keybind, raw_tag );
     }
     return raw_tag;
@@ -580,16 +592,16 @@ std::string format_dialogue_keybind_tag(
 
 bool is_key_bound_in_spell_menu( const char key )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_key_bound_in_spell_menu( key );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->is_key_bound_in_spell_menu( key );
     }
     return false;
 }
 
 RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->curses_color_to_rgba( col );
+    if( viewport_port_storage() != nullptr ) {
+        return viewport_port_storage()->curses_color_to_rgba( col );
     }
     return RgbaColor4{};
 }
@@ -597,43 +609,43 @@ RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col )
 void render_terminal_screen(
     const int left, const int top, const std::vector<std::pair<int, std::string>> &lines )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->render_terminal_screen( left, top, lines );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->render_terminal_screen( left, top, lines );
     }
 }
 
 void sync_mp_dialogue_view( const bool reset, const cata_mp::dialogue_view_prompt &prompt )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->sync_mp_dialogue_view( reset, prompt );
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->sync_mp_dialogue_view( reset, prompt );
     }
 }
 
 void clear_mp_dialogue_view()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->clear_mp_dialogue_view();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->clear_mp_dialogue_view();
     }
 }
 
 void sync_music_volume()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->sync_music_volume();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->sync_music_volume();
     }
 }
 
 void omap_force_quit()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->omap_force_quit();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->omap_force_quit();
     }
 }
 
 void redraw_viewport()
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->redraw_viewport();
+    if( viewport_port_storage() != nullptr ) {
+        viewport_port_storage()->redraw_viewport();
     }
 }
 

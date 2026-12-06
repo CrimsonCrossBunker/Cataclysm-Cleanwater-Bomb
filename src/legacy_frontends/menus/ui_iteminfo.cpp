@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "color.h"
-#include "input_enums.h"
-#include "translations.h"
+#include "domains/systems/color.h"
+#include "domains/systems/input_enums.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 

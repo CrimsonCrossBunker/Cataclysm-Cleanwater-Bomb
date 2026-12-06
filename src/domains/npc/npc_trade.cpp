@@ -1,7 +1,7 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
-#include "init.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/game/init.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -10,8 +10,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
-#include "options.h"
-#include "rng.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
 
 static const activity_id ACT_TRY_SLEEP( "ACT_TRY_SLEEP" );
 static const efftype_id effect_lying_down( "lying_down" );

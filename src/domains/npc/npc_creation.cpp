@@ -1,6 +1,6 @@
 #include "npc_internal.h"
 #include "domains/game/world_ops.h"
-#include "init.h"
+#include "domains/game/init.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -9,9 +9,9 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
-#include "options.h"
+#include "domains/systems/options.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );

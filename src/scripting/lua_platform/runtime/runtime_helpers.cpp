@@ -1,6 +1,6 @@
 #include "scripting/lua_platform/runtime/definition_data_world.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -40,11 +40,11 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "lua_platform_handle.h"
-#include "lua_platform_state.h"
-#include "mapdata.h"
-#include "mod_tileset.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/mod_tileset.h"
+#include "domains/systems/type_id.h"
 
 namespace cata::lua_platform
 {

@@ -7,14 +7,14 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "global_vars.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/global_vars.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 TEST_CASE( "lua_platform_native_variable_scalar_strings_preserve_full_bytes",

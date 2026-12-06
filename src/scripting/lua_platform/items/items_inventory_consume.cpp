@@ -1,7 +1,7 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "sim/prompts/scripting_prompt_port.h"
-#include "string_formatter.h"
-#include "item_reload.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/items/item_reload.h"
 #include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM

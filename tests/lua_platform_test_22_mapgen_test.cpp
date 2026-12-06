@@ -1,37 +1,37 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <calendar.h>
-#include <cata_scope_helpers.h>
-#include <clzones.h>
-#include <coordinates.h>
-#include <faction.h>
-#include <game.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
+#include "legacy_frontends/game.h"
 #include <item.h>
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_enums.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_mapgen.h>
-#include <lua_platform_overmap.h>
-#include <lua_platform_world.h>
-#include <map.h>
-#include <map_scale_constants.h>
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include <mapbuffer.h>
-#include <mapgen_functions.h>
-#include <mapgendata.h>
-#include <memory_fast.h>
-#include <npc.h>
-#include <overmap.h>
-#include <overmapbuffer.h>
-#include <pocket_type.h>
-#include <point.h>
-#include <ret_val.h>
-#include <submap.h>
-#include <type_id.h>
+#include "domains/map/mapbuffer.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -43,14 +43,14 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_map_support.h"
 
 using cata::lua_platform::test::platform_overmap_travel_fixture;
 using cata::lua_platform::test::platform_mapgen_callback_transaction_test_fixture;
 #include "lua_platform_test_support.h"
-#include "mapgen.h"
-#include "timed_event.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/systems/timed_event.h"
 
 static const faction_id faction_tacoma_commune( "tacoma_commune" );
 static const faction_id faction_your_followers( "your_followers" );

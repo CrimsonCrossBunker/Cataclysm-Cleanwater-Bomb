@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "color.h"
+#include "domains/systems/color.h"
 #include "core/item_fwd.h"
 #include "domains/items/item_types.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class item;

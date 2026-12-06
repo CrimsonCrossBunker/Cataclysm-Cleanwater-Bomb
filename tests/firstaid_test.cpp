@@ -2,24 +2,24 @@
 #include <string>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 

@@ -1,9 +1,9 @@
 #include "mon_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "sim/world/world_runtime.h"
 
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 namespace
 {
 map &target_map( const Creature *who )

@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-#include "lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
 
 class dialogue;
 

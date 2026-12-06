@@ -7,11 +7,11 @@
 #include <utility>
 #include <vector>
 
-#include "cata_utility.h"
-#include "debug.h"
-#include "mod_id_compat.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/mod_id_compat.h"
 #include "domains/systems/output_text.h"
-#include "string_formatter.h"
+#include "domains/systems/string_formatter.h"
 
 namespace
 {

@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:00b0b247999cdc3d68ad522ec803d6b4e4dd7ed03820e8f5fca814d0579581d5",
+    "source_fingerprint": "sha256:c6459e81a0b15b038232bef250d61ea3360254ed6c7996aea0764a538afccb95",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -12,7 +12,7 @@
       "data/sound"
     ],
     "discovery": "git ls-files",
-    "registrations": "src/init.cpp#DynamicDataLoader::initialize"
+    "registrations": "src/domains/game/init.cpp#DynamicDataLoader::initialize"
   },
   "summary": {
     "registration_calls": 193,
@@ -163,8 +163,8 @@
           "handler_expression": "&load_external_option",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 363,
+            "path": "src/domains/game/init.cpp",
+            "line": 364,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -212,8 +212,8 @@
           "handler_expression": "&items::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 462,
+            "path": "src/domains/game/init.cpp",
+            "line": 463,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -271,8 +271,8 @@
           "handler_expression": "[]( const JsonObject & jo ) { item_controller->load_item_blacklist( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 544,
+            "path": "src/domains/game/init.cpp",
+            "line": 545,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -320,8 +320,8 @@
           "handler_expression": "&item_category::load_item_cat",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 463,
+            "path": "src/domains/game/init.cpp",
+            "line": 464,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -369,8 +369,8 @@
           "handler_expression": "&zone_type::load_zones",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 481,
+            "path": "src/domains/game/init.cpp",
+            "line": 482,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -423,8 +423,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { item_controller->load_migration( jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 465,
+            "path": "src/domains/game/init.cpp",
+            "line": 466,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -477,8 +477,8 @@
           "handler_expression": "&load_ignored_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 558,
+            "path": "src/domains/game/init.cpp",
+            "line": 559,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -536,8 +536,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { MonsterGenerator::generator().load_monster( jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 473,
+            "path": "src/domains/game/init.cpp",
+            "line": 474,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -595,8 +595,8 @@
           "handler_expression": "&MonsterGroupManager::LoadMonsterBlacklist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 412,
+            "path": "src/domains/game/init.cpp",
+            "line": 413,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -644,8 +644,8 @@
           "handler_expression": "&monfactions::load_monster_faction",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 566,
+            "path": "src/domains/game/init.cpp",
+            "line": 567,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -703,8 +703,8 @@
           "handler_expression": "&MonsterGroupManager::LoadMonsterWhitelist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 413,
+            "path": "src/domains/game/init.cpp",
+            "line": 414,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -752,8 +752,8 @@
           "handler_expression": "&scen_blacklist::load_scen_blacklist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 418,
+            "path": "src/domains/game/init.cpp",
+            "line": 419,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -801,8 +801,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { MonsterGenerator::generator().load_species( jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 476,
+            "path": "src/domains/game/init.cpp",
+            "line": 477,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -855,8 +855,8 @@
           "handler_expression": "&spell_type::load_spell",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 592,
+            "path": "src/domains/game/init.cpp",
+            "line": 599,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -914,8 +914,8 @@
           "handler_expression": "[]( const JsonObject & jo ) { mutation_branch::load_trait_blacklist( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 547,
+            "path": "src/domains/game/init.cpp",
+            "line": 548,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -963,8 +963,8 @@
           "handler_expression": "[]( const JsonObject & jo ) { mutation_branch::load_trait_migration( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 551,
+            "path": "src/domains/game/init.cpp",
+            "line": 552,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1017,8 +1017,8 @@
           "handler_expression": "&load_world_option",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 362,
+            "path": "src/domains/game/init.cpp",
+            "line": 363,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1066,8 +1066,8 @@
           "handler_expression": "&achievement::load_achievement",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 600,
+            "path": "src/domains/game/init.cpp",
+            "line": 607,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1125,8 +1125,8 @@
           "handler_expression": "&activity_type::load_all",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 383,
+            "path": "src/domains/game/init.cpp",
+            "line": 384,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1184,8 +1184,8 @@
           "handler_expression": "&add_type::load_add_types",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 384,
+            "path": "src/domains/game/init.cpp",
+            "line": 385,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1243,8 +1243,8 @@
           "handler_expression": "&ammo_effects::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 379,
+            "path": "src/domains/game/init.cpp",
+            "line": 380,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1297,8 +1297,8 @@
           "handler_expression": "&ammunition_type::load_ammunition_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 415,
+            "path": "src/domains/game/init.cpp",
+            "line": 416,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1356,8 +1356,8 @@
           "handler_expression": "&anatomy::load_anatomy",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 590,
+            "path": "src/domains/game/init.cpp",
+            "line": 597,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1410,8 +1410,8 @@
           "handler_expression": "&ascii_art::load_ascii_art",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 426,
+            "path": "src/domains/game/init.cpp",
+            "line": 427,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1464,8 +1464,8 @@
           "handler_expression": "&attack_vector::load_attack_vectors",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 495,
+            "path": "src/domains/game/init.cpp",
+            "line": 496,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1523,8 +1523,8 @@
           "handler_expression": "&bash_damage_profile::load_all",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 388,
+            "path": "src/domains/game/init.cpp",
+            "line": 389,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1577,8 +1577,8 @@
           "handler_expression": "&behavior::load_behavior",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 564,
+            "path": "src/domains/game/init.cpp",
+            "line": 565,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1631,8 +1631,8 @@
           "handler_expression": "&bionic_data::load_bionic",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 389,
+            "path": "src/domains/game/init.cpp",
+            "line": 390,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1690,8 +1690,8 @@
           "handler_expression": "&bionic_data::load_bionic_migration",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 390,
+            "path": "src/domains/game/init.cpp",
+            "line": 391,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1744,8 +1744,8 @@
           "handler_expression": "&bodygraph::load_bodygraphs",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 589,
+            "path": "src/domains/game/init.cpp",
+            "line": 596,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1798,8 +1798,8 @@
           "handler_expression": "&body_part_type::load_bp",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 587,
+            "path": "src/domains/game/init.cpp",
+            "line": 594,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1857,8 +1857,8 @@
           "handler_expression": "&butchery_requirements::load_butchery_req",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 577,
+            "path": "src/domains/game/init.cpp",
+            "line": 584,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1906,8 +1906,8 @@
           "handler_expression": "&overmap::load_oter_id_camp_migration",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 499,
+            "path": "src/domains/game/init.cpp",
+            "line": 500,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -1955,8 +1955,8 @@
           "handler_expression": "&character_modifier::load_character_modifiers",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 586,
+            "path": "src/domains/game/init.cpp",
+            "line": 593,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2014,8 +2014,8 @@
           "handler_expression": "load_charge_removal_blacklist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 469,
+            "path": "src/domains/game/init.cpp",
+            "line": 470,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2068,8 +2068,8 @@
           "handler_expression": "&city::load_city",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 509,
+            "path": "src/domains/game/init.cpp",
+            "line": 510,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2122,8 +2122,8 @@
           "handler_expression": "&city_buildings::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 512,
+            "path": "src/domains/game/init.cpp",
+            "line": 513,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2176,8 +2176,8 @@
           "handler_expression": "&climbing_aid::load_climbing_aid",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 494,
+            "path": "src/domains/game/init.cpp",
+            "line": 495,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2230,8 +2230,8 @@
           "handler_expression": "&clothing_mods::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 595,
+            "path": "src/domains/game/init.cpp",
+            "line": 602,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2284,8 +2284,8 @@
           "handler_expression": "&load_ignored_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 556,
+            "path": "src/domains/game/init.cpp",
+            "line": 557,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2333,8 +2333,8 @@
           "handler_expression": "&achievement::load_achievement",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 601,
+            "path": "src/domains/game/init.cpp",
+            "line": 608,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2387,8 +2387,8 @@
           "handler_expression": "&connect_group::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 368,
+            "path": "src/domains/game/init.cpp",
+            "line": 369,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2441,8 +2441,8 @@
           "handler_expression": "&load_construction",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 504,
+            "path": "src/domains/game/init.cpp",
+            "line": 505,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2500,8 +2500,8 @@
           "handler_expression": "&construction_categories::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 502,
+            "path": "src/domains/game/init.cpp",
+            "line": 503,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2549,8 +2549,8 @@
           "handler_expression": "&construction_groups::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 503,
+            "path": "src/domains/game/init.cpp",
+            "line": 504,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2603,8 +2603,8 @@
           "handler_expression": "&damage_info_order::load_damage_info_orders",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 605,
+            "path": "src/domains/game/init.cpp",
+            "line": 612,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2662,8 +2662,8 @@
           "handler_expression": "&damage_type::load_damage_types",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 604,
+            "path": "src/domains/game/init.cpp",
+            "line": 611,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2721,8 +2721,8 @@
           "handler_expression": "&dimension_world::load_dimensions",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 541,
+            "path": "src/domains/game/init.cpp",
+            "line": 542,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2775,8 +2775,8 @@
           "handler_expression": "&dimension_region_layout::load_dimension_regions",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 542,
+            "path": "src/domains/game/init.cpp",
+            "line": 543,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2829,8 +2829,8 @@
           "handler_expression": "&disease_type::load_disease_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 425,
+            "path": "src/domains/game/init.cpp",
+            "line": 426,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2883,8 +2883,8 @@
           "handler_expression": "&dream::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 404,
+            "path": "src/domains/game/init.cpp",
+            "line": 405,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2937,8 +2937,8 @@
           "handler_expression": "&effect_migration::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 497,
+            "path": "src/domains/game/init.cpp",
+            "line": 498,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -2991,8 +2991,8 @@
           "handler_expression": "&load_effect_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 496,
+            "path": "src/domains/game/init.cpp",
+            "line": 497,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3050,8 +3050,8 @@
           "handler_expression": "&emit::load_emit",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 381,
+            "path": "src/domains/game/init.cpp",
+            "line": 382,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3104,8 +3104,8 @@
           "handler_expression": "&enchantment::load_enchantment",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 422,
+            "path": "src/domains/game/init.cpp",
+            "line": 423,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3163,8 +3163,8 @@
           "handler_expression": "&end_screen::load_end_screen",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 427,
+            "path": "src/domains/game/init.cpp",
+            "line": 428,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3217,8 +3217,8 @@
           "handler_expression": "&event_statistic::load_statistic",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 598,
+            "path": "src/domains/game/init.cpp",
+            "line": 605,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3276,8 +3276,8 @@
           "handler_expression": "&event_transformation::load_transformation",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 597,
+            "path": "src/domains/game/init.cpp",
+            "line": 604,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3335,8 +3335,8 @@
           "handler_expression": "&explosion_lights::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 380,
+            "path": "src/domains/game/init.cpp",
+            "line": 381,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3384,8 +3384,8 @@
           "handler_expression": "&faction_template::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 560,
+            "path": "src/domains/game/init.cpp",
+            "line": 561,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3443,8 +3443,8 @@
           "handler_expression": "&faction_mission::load_faction_missions",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 609,
+            "path": "src/domains/game/init.cpp",
+            "line": 616,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3497,8 +3497,8 @@
           "handler_expression": "&faults::load_fault",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 369,
+            "path": "src/domains/game/init.cpp",
+            "line": 370,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3551,8 +3551,8 @@
           "handler_expression": "&faults::load_fix",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 371,
+            "path": "src/domains/game/init.cpp",
+            "line": 372,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3605,8 +3605,8 @@
           "handler_expression": "&faults::load_group",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 372,
+            "path": "src/domains/game/init.cpp",
+            "line": 373,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3659,8 +3659,8 @@
           "handler_expression": "&field_types::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 374,
+            "path": "src/domains/game/init.cpp",
+            "line": 375,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3718,8 +3718,8 @@
           "handler_expression": "&field_type_migrations::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 375,
+            "path": "src/domains/game/init.cpp",
+            "line": 376,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3777,8 +3777,8 @@
           "handler_expression": "&forest_biome_component::load_forest_biome_feature",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 534,
+            "path": "src/domains/game/init.cpp",
+            "line": 535,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3831,8 +3831,8 @@
           "handler_expression": "&forest_biome_mapgen::load_forest_biome_mapgen",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 536,
+            "path": "src/domains/game/init.cpp",
+            "line": 537,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3885,8 +3885,8 @@
           "handler_expression": "&load_furniture",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 408,
+            "path": "src/domains/game/init.cpp",
+            "line": 409,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3944,8 +3944,8 @@
           "handler_expression": "&gates::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 572,
+            "path": "src/domains/game/init.cpp",
+            "line": 579,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -3998,8 +3998,8 @@
           "handler_expression": "&harvest_list::load_harvest_list",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 579,
+            "path": "src/domains/game/init.cpp",
+            "line": 586,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4057,8 +4057,8 @@
           "handler_expression": "&harvest_drop_type::load_harvest_drop_types",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 578,
+            "path": "src/domains/game/init.cpp",
+            "line": 585,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4111,8 +4111,8 @@
           "handler_expression": "&help::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 382,
+            "path": "src/domains/game/init.cpp",
+            "line": 383,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4165,8 +4165,8 @@
           "handler_expression": "&Creature::load_hit_range",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 423,
+            "path": "src/domains/game/init.cpp",
+            "line": 424,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4214,8 +4214,8 @@
           "handler_expression": "[]( const JsonObject & jo ) { item_action_generator::generator().load_item_action( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 440,
+            "path": "src/domains/game/init.cpp",
+            "line": 441,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4263,8 +4263,8 @@
           "handler_expression": "[]( const JsonObject & jo ) { item_controller->load_item_group( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 434,
+            "path": "src/domains/game/init.cpp",
+            "line": 435,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4322,8 +4322,8 @@
           "handler_expression": "&jmath_func::load_func",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 366,
+            "path": "src/domains/game/init.cpp",
+            "line": 367,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4376,8 +4376,8 @@
           "handler_expression": "&json_flag::load_all",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 365,
+            "path": "src/domains/game/init.cpp",
+            "line": 366,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4430,8 +4430,8 @@
           "handler_expression": "&limb_score::load_limb_scores",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 585,
+            "path": "src/domains/game/init.cpp",
+            "line": 592,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4489,8 +4489,8 @@
           "handler_expression": "&magic_type::load_magic_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 594,
+            "path": "src/domains/game/init.cpp",
+            "line": 601,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4548,8 +4548,8 @@
           "handler_expression": "&MapExtras::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 513,
+            "path": "src/domains/game/init.cpp",
+            "line": 514,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4607,8 +4607,8 @@
           "handler_expression": "&map_extra_collection::load_map_extra_collection",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 538,
+            "path": "src/domains/game/init.cpp",
+            "line": 539,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4661,8 +4661,8 @@
           "handler_expression": "&load_mapgen",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 505,
+            "path": "src/domains/game/init.cpp",
+            "line": 506,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4720,8 +4720,8 @@
           "handler_expression": "&load_martial_art",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 493,
+            "path": "src/domains/game/init.cpp",
+            "line": 494,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4779,8 +4779,8 @@
           "handler_expression": "&materials::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 387,
+            "path": "src/domains/game/init.cpp",
+            "line": 388,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4838,8 +4838,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { mission_type::load_mission_type( jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 574,
+            "path": "src/domains/game/init.cpp",
+            "line": 581,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4897,8 +4897,8 @@
           "handler_expression": "&mod_migrations::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 608,
+            "path": "src/domains/game/init.cpp",
+            "line": 615,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -4953,8 +4953,8 @@
             "if defined(TILES)"
           ],
           "source": {
-            "path": "src/init.cpp",
-            "line": 611,
+            "path": "src/domains/game/init.cpp",
+            "line": 618,
             "symbol": "DynamicDataLoader::initialize"
           }
         },
@@ -4968,8 +4968,8 @@
             "else (if defined(TILES))"
           ],
           "source": {
-            "path": "src/init.cpp",
-            "line": 614,
+            "path": "src/domains/game/init.cpp",
+            "line": 621,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5022,8 +5022,8 @@
           "handler_expression": "&load_monster_adjustment",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 482,
+            "path": "src/domains/game/init.cpp",
+            "line": 483,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5071,8 +5071,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { MonsterGenerator::generator().load_monster_attack( jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 580,
+            "path": "src/domains/game/init.cpp",
+            "line": 587,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5130,8 +5130,8 @@
           "handler_expression": "&mon_flag::load_mon_flags",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 479,
+            "path": "src/domains/game/init.cpp",
+            "line": 480,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5184,8 +5184,8 @@
           "handler_expression": "&MonsterGroupManager::LoadMonsterGroup",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 411,
+            "path": "src/domains/game/init.cpp",
+            "line": 412,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5243,8 +5243,8 @@
           "handler_expression": "&mood_face::load_mood_faces",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 401,
+            "path": "src/domains/game/init.cpp",
+            "line": 402,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5297,8 +5297,8 @@
           "handler_expression": "&morale_type_data::load_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 591,
+            "path": "src/domains/game/init.cpp",
+            "line": 598,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5351,8 +5351,8 @@
           "handler_expression": "&move_mode::load_move_mode",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 385,
+            "path": "src/domains/game/init.cpp",
+            "line": 386,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5405,8 +5405,8 @@
           "handler_expression": "&mutation_branch::load_trait",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 407,
+            "path": "src/domains/game/init.cpp",
+            "line": 408,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5464,8 +5464,8 @@
           "handler_expression": "&mutation_category_trait::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 405,
+            "path": "src/domains/game/init.cpp",
+            "line": 406,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5523,8 +5523,8 @@
           "handler_expression": "&load_mutation_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 406,
+            "path": "src/domains/game/init.cpp",
+            "line": 407,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5572,8 +5572,8 @@
           "handler_expression": "&RGBColor::load_named_color",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 454,
+            "path": "src/domains/game/init.cpp",
+            "line": 455,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5621,8 +5621,8 @@
           "handler_expression": "&recipe_dictionary::load_nested_category",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 487,
+            "path": "src/domains/game/init.cpp",
+            "line": 488,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5675,8 +5675,8 @@
           "handler_expression": "&npc_template::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 561,
+            "path": "src/domains/game/init.cpp",
+            "line": 562,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5734,8 +5734,8 @@
           "handler_expression": "&npc_class::load_npc_class",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 562,
+            "path": "src/domains/game/init.cpp",
+            "line": 563,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5793,8 +5793,8 @@
           "handler_expression": "&map_data_placeholders::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 514,
+            "path": "src/domains/game/init.cpp",
+            "line": 515,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5842,8 +5842,8 @@
           "handler_expression": "&option_slider::load_option_sliders",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 364,
+            "path": "src/domains/game/init.cpp",
+            "line": 365,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5901,8 +5901,8 @@
           "handler_expression": "&overmap::load_oter_id_migration",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 498,
+            "path": "src/domains/game/init.cpp",
+            "line": 499,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -5955,8 +5955,8 @@
           "handler_expression": "&oter_vision::load_oter_vision",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 501,
+            "path": "src/domains/game/init.cpp",
+            "line": 502,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6009,8 +6009,8 @@
           "handler_expression": "&load_overlay_ordering",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 573,
+            "path": "src/domains/game/init.cpp",
+            "line": 580,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6063,8 +6063,8 @@
           "handler_expression": "&overmap_connections::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 507,
+            "path": "src/domains/game/init.cpp",
+            "line": 508,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6117,8 +6117,8 @@
           "handler_expression": "&overmap_land_use_codes::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 506,
+            "path": "src/domains/game/init.cpp",
+            "line": 507,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6166,8 +6166,8 @@
           "handler_expression": "&overmap_locations::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 508,
+            "path": "src/domains/game/init.cpp",
+            "line": 509,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6225,8 +6225,8 @@
           "handler_expression": "&overmap_specials::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 510,
+            "path": "src/domains/game/init.cpp",
+            "line": 511,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6284,8 +6284,8 @@
           "handler_expression": "&overmap_special_migration::load_migrations",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 511,
+            "path": "src/domains/game/init.cpp",
+            "line": 512,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6338,8 +6338,8 @@
           "handler_expression": "&overmap_terrains::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 500,
+            "path": "src/domains/game/init.cpp",
+            "line": 501,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6397,8 +6397,8 @@
           "handler_expression": "mapgen_palette::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 583,
+            "path": "src/domains/game/init.cpp",
+            "line": 590,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6456,8 +6456,8 @@
           "handler_expression": "&load_pet_slots",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 398,
+            "path": "src/domains/game/init.cpp",
+            "line": 399,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6500,13 +6500,13 @@
         {
           "registration_order": 156,
           "type": "playlist",
-          "handler_kind": "direct_function",
-          "handler_symbol": "sfx::load_playlist",
-          "handler_expression": "&sfx::load_playlist",
+          "handler_kind": "lambda",
+          "handler_symbol": "ccb::sim::session::load_playlist",
+          "handler_expression": "[]( const JsonObject & jo ) { ccb::sim::session::load_playlist( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 570,
+            "path": "src/domains/game/init.cpp",
+            "line": 575,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6559,8 +6559,8 @@
           "handler_expression": "&pp_generators::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 370,
+            "path": "src/domains/game/init.cpp",
+            "line": 371,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6618,8 +6618,8 @@
           "handler_expression": "&recipe_dictionary::load_practice",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 486,
+            "path": "src/domains/game/init.cpp",
+            "line": 487,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6672,8 +6672,8 @@
           "handler_expression": "&profession::load_profession",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 391,
+            "path": "src/domains/game/init.cpp",
+            "line": 392,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6731,8 +6731,8 @@
           "handler_expression": "&profession_blacklist::load_profession_blacklist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 392,
+            "path": "src/domains/game/init.cpp",
+            "line": 393,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6780,8 +6780,8 @@
           "handler_expression": "&profession_group::load_profession_group",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 393,
+            "path": "src/domains/game/init.cpp",
+            "line": 394,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6834,8 +6834,8 @@
           "handler_expression": "&profession::load_item_substitutions",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 394,
+            "path": "src/domains/game/init.cpp",
+            "line": 395,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6893,8 +6893,8 @@
           "handler_expression": "&proficiency::load_proficiencies",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 395,
+            "path": "src/domains/game/init.cpp",
+            "line": 396,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -6952,8 +6952,8 @@
           "handler_expression": "&proficiency_category::load_proficiency_categories",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 396,
+            "path": "src/domains/game/init.cpp",
+            "line": 397,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7011,8 +7011,8 @@
           "handler_expression": "&proficiency_migration::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 397,
+            "path": "src/domains/game/init.cpp",
+            "line": 398,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7065,8 +7065,8 @@
           "handler_expression": "&recipe_dictionary::load_recipe",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 484,
+            "path": "src/domains/game/init.cpp",
+            "line": 485,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7124,8 +7124,8 @@
           "handler_expression": "&load_recipe_category",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 483,
+            "path": "src/domains/game/init.cpp",
+            "line": 484,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7173,8 +7173,8 @@
           "handler_expression": "&recipe_group::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 488,
+            "path": "src/domains/game/init.cpp",
+            "line": 489,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7227,8 +7227,8 @@
           "handler_expression": "&region_settings::load_region_settings",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 540,
+            "path": "src/domains/game/init.cpp",
+            "line": 541,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7281,8 +7281,8 @@
           "handler_expression": "&region_settings_city::load_region_settings_city",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 524,
+            "path": "src/domains/game/init.cpp",
+            "line": 525,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7335,8 +7335,8 @@
           "handler_expression": "&region_settings_forest::load_region_settings_forest",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 520,
+            "path": "src/domains/game/init.cpp",
+            "line": 521,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7389,8 +7389,8 @@
           "handler_expression": "&region_settings_forest_mapgen::load_region_settings_forest_mapgen",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 530,
+            "path": "src/domains/game/init.cpp",
+            "line": 531,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7443,8 +7443,8 @@
           "handler_expression": "&region_settings_forest_trail::load_region_settings_forest_trail",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 522,
+            "path": "src/domains/game/init.cpp",
+            "line": 523,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7497,8 +7497,8 @@
           "handler_expression": "&region_settings_highway::load_region_settings_highway",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 521,
+            "path": "src/domains/game/init.cpp",
+            "line": 522,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7551,8 +7551,8 @@
           "handler_expression": "&region_settings_lake::load_region_settings_lake",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 517,
+            "path": "src/domains/game/init.cpp",
+            "line": 518,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7605,8 +7605,8 @@
           "handler_expression": "&region_settings_map_extras::load_region_settings_map_extras",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 532,
+            "path": "src/domains/game/init.cpp",
+            "line": 533,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7659,8 +7659,8 @@
           "handler_expression": "&region_settings_ocean::load_region_settings_ocean",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 518,
+            "path": "src/domains/game/init.cpp",
+            "line": 519,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7713,8 +7713,8 @@
           "handler_expression": "&region_settings_ravine::load_region_settings_ravine",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 519,
+            "path": "src/domains/game/init.cpp",
+            "line": 520,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7767,8 +7767,8 @@
           "handler_expression": "&region_settings_river::load_region_settings_river",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 516,
+            "path": "src/domains/game/init.cpp",
+            "line": 517,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7821,8 +7821,8 @@
           "handler_expression": "&region_settings_terrain_furniture::load_region_settings_terrain_furniture",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 526,
+            "path": "src/domains/game/init.cpp",
+            "line": 527,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7875,8 +7875,8 @@
           "handler_expression": "&region_terrain_furniture::load_region_terrain_furniture",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 528,
+            "path": "src/domains/game/init.cpp",
+            "line": 529,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7929,8 +7929,8 @@
           "handler_expression": "&regional_climate::load_station",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 378,
+            "path": "src/domains/game/init.cpp",
+            "line": 379,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -7978,8 +7978,8 @@
           "handler_expression": "&relic_procgen_data::load_relic_procgen_data",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 373,
+            "path": "src/domains/game/init.cpp",
+            "line": 374,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8032,8 +8032,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { requirement_data::load_requirement( jo, requirement_id::NULL_ID(), true, false, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 456,
+            "path": "src/domains/game/init.cpp",
+            "line": 457,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8091,8 +8091,8 @@
           "handler_expression": "&load_riding_config",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 399,
+            "path": "src/domains/game/init.cpp",
+            "line": 400,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8140,8 +8140,8 @@
           "handler_expression": "&rotatable_symbols::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 584,
+            "path": "src/domains/game/init.cpp",
+            "line": 591,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8189,8 +8189,8 @@
           "handler_expression": "&scenario::load_scenario",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 417,
+            "path": "src/domains/game/init.cpp",
+            "line": 418,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8248,8 +8248,8 @@
           "handler_expression": "&scent_type::load_scent_type",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 424,
+            "path": "src/domains/game/init.cpp",
+            "line": 425,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8302,8 +8302,8 @@
           "handler_expression": "&score::load_score",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 599,
+            "path": "src/domains/game/init.cpp",
+            "line": 606,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8356,8 +8356,8 @@
           "handler_expression": "&shopkeeper_blacklist::load_blacklist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 419,
+            "path": "src/domains/game/init.cpp",
+            "line": 420,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8415,8 +8415,8 @@
           "handler_expression": "&shopkeeper_cons_rates::load_rate",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 421,
+            "path": "src/domains/game/init.cpp",
+            "line": 422,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8474,8 +8474,8 @@
           "handler_expression": "&shopkeeper_whitelist::load_whitelist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 420,
+            "path": "src/domains/game/init.cpp",
+            "line": 421,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8528,8 +8528,8 @@
           "handler_expression": "&Skill::load_skill",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 402,
+            "path": "src/domains/game/init.cpp",
+            "line": 403,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8582,8 +8582,8 @@
           "handler_expression": "&SkillDisplayType::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 403,
+            "path": "src/domains/game/init.cpp",
+            "line": 404,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8631,8 +8631,8 @@
           "handler_expression": "[]( const JsonObject & jo, const std::string & src ) { SNIPPET.load_snippet( jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 431,
+            "path": "src/domains/game/init.cpp",
+            "line": 432,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8685,13 +8685,13 @@
         {
           "registration_order": 154,
           "type": "sound_effect",
-          "handler_kind": "direct_function",
-          "handler_symbol": "sfx::load_sound_effects",
-          "handler_expression": "&sfx::load_sound_effects",
+          "handler_kind": "lambda",
+          "handler_symbol": "ccb::sim::session::load_sound_effects",
+          "handler_expression": "[]( const JsonObject & jo ) { ccb::sim::session::load_sound_effects( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 568,
+            "path": "src/domains/game/init.cpp",
+            "line": 569,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8744,13 +8744,13 @@
         {
           "registration_order": 155,
           "type": "sound_effect_preload",
-          "handler_kind": "direct_function",
-          "handler_symbol": "sfx::load_sound_effect_preload",
-          "handler_expression": "&sfx::load_sound_effect_preload",
+          "handler_kind": "lambda",
+          "handler_symbol": "ccb::sim::session::load_sound_effect_preload",
+          "handler_expression": "[]( const JsonObject & jo ) { ccb::sim::session::load_sound_effect_preload( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 569,
+            "path": "src/domains/game/init.cpp",
+            "line": 572,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8798,8 +8798,8 @@
           "handler_expression": "&load_speech",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 414,
+            "path": "src/domains/game/init.cpp",
+            "line": 415,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8852,8 +8852,8 @@
           "handler_expression": "&speed_description::load_speed_descriptions",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 400,
+            "path": "src/domains/game/init.cpp",
+            "line": 401,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8911,8 +8911,8 @@
           "handler_expression": "&spell_migration::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 593,
+            "path": "src/domains/game/init.cpp",
+            "line": 600,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -8965,8 +8965,8 @@
           "handler_expression": "&start_locations::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 416,
+            "path": "src/domains/game/init.cpp",
+            "line": 417,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9019,8 +9019,8 @@
           "handler_expression": "&sub_body_part_type::load_bp",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 588,
+            "path": "src/domains/game/init.cpp",
+            "line": 595,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9078,8 +9078,8 @@
           "handler_expression": "&load_talk_topic",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 563,
+            "path": "src/domains/game/init.cpp",
+            "line": 564,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9132,8 +9132,8 @@
           "handler_expression": "&load_technique",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 491,
+            "path": "src/domains/game/init.cpp",
+            "line": 492,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9191,8 +9191,8 @@
           "handler_expression": "load_temperature_removal_blacklist",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 470,
+            "path": "src/domains/game/init.cpp",
+            "line": 471,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9245,8 +9245,8 @@
           "handler_expression": "&ter_furn_migrations::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 410,
+            "path": "src/domains/game/init.cpp",
+            "line": 411,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9304,8 +9304,8 @@
           "handler_expression": "&ter_furn_transform::load_transform",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 596,
+            "path": "src/domains/game/init.cpp",
+            "line": 603,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9363,8 +9363,8 @@
           "handler_expression": "&load_terrain",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 409,
+            "path": "src/domains/game/init.cpp",
+            "line": 410,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9422,8 +9422,8 @@
           "handler_expression": "&test_data::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 471,
+            "path": "src/domains/game/init.cpp",
+            "line": 472,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9476,8 +9476,8 @@
           "handler_expression": "&quality::load_static",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 490,
+            "path": "src/domains/game/init.cpp",
+            "line": 491,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9535,8 +9535,8 @@
           "handler_expression": "[]( const JsonObject & jo ) { mutation_branch::load_trait_group( jo ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 437,
+            "path": "src/domains/game/init.cpp",
+            "line": 438,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9584,8 +9584,8 @@
           "handler_expression": "&trap::load_trap",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 459,
+            "path": "src/domains/game/init.cpp",
+            "line": 460,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9638,8 +9638,8 @@
           "handler_expression": "&trap_migrations::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 460,
+            "path": "src/domains/game/init.cpp",
+            "line": 461,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9692,8 +9692,8 @@
           "handler_expression": "&recipe_dictionary::load_uncraft",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 485,
+            "path": "src/domains/game/init.cpp",
+            "line": 486,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9751,8 +9751,8 @@
           "handler_expression": "[this]( const JsonObject & jo, std::string_view src ) { global_variables::load_migrations( bound_runtime_, jo, src ); }",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 367,
+            "path": "src/domains/game/init.cpp",
+            "line": 368,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9805,8 +9805,8 @@
           "handler_expression": "&vehicles::load_prototype",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 448,
+            "path": "src/domains/game/init.cpp",
+            "line": 449,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9864,8 +9864,8 @@
           "handler_expression": "&VehiclePalette::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 453,
+            "path": "src/domains/game/init.cpp",
+            "line": 454,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9913,8 +9913,8 @@
           "handler_expression": "&VehicleGroup::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 449,
+            "path": "src/domains/game/init.cpp",
+            "line": 450,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -9967,8 +9967,8 @@
           "handler_expression": "&vehicles::parts::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 444,
+            "path": "src/domains/game/init.cpp",
+            "line": 445,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10026,8 +10026,8 @@
           "handler_expression": "&vpart_category::load_all",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 445,
+            "path": "src/domains/game/init.cpp",
+            "line": 446,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10075,8 +10075,8 @@
           "handler_expression": "&vpart_location::load_vehicle_part_locations",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 446,
+            "path": "src/domains/game/init.cpp",
+            "line": 447,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10129,8 +10129,8 @@
           "handler_expression": "&vpart_migration::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 447,
+            "path": "src/domains/game/init.cpp",
+            "line": 448,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10183,8 +10183,8 @@
           "handler_expression": "&VehiclePlacement::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 450,
+            "path": "src/domains/game/init.cpp",
+            "line": 451,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10237,8 +10237,8 @@
           "handler_expression": "&VehicleSpawn::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 451,
+            "path": "src/domains/game/init.cpp",
+            "line": 452,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10291,8 +10291,8 @@
           "handler_expression": "&vitamins::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 386,
+            "path": "src/domains/game/init.cpp",
+            "line": 387,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10350,8 +10350,8 @@
           "handler_expression": "&weakpoints::load_weakpoint_sets",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 603,
+            "path": "src/domains/game/init.cpp",
+            "line": 610,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10409,8 +10409,8 @@
           "handler_expression": "&weapon_category::load_weapon_categories",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 492,
+            "path": "src/domains/game/init.cpp",
+            "line": 493,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10468,8 +10468,8 @@
           "handler_expression": "&weather_generator::load_weather_generator",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 377,
+            "path": "src/domains/game/init.cpp",
+            "line": 378,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10522,8 +10522,8 @@
           "handler_expression": "&weather_types::load",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 376,
+            "path": "src/domains/game/init.cpp",
+            "line": 377,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10576,8 +10576,8 @@
           "handler_expression": "&widget::load_widget",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 602,
+            "path": "src/domains/game/init.cpp",
+            "line": 609,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10630,8 +10630,8 @@
           "handler_expression": "&wound_type::load_wounds",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 606,
+            "path": "src/domains/game/init.cpp",
+            "line": 613,
             "symbol": "DynamicDataLoader::initialize"
           }
         }
@@ -10684,8 +10684,8 @@
           "handler_expression": "&wound_fix::load_wound_fixes",
           "compile_context": [],
           "source": {
-            "path": "src/init.cpp",
-            "line": 607,
+            "path": "src/domains/game/init.cpp",
+            "line": 614,
             "symbol": "DynamicDataLoader::initialize"
           }
         }

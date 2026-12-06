@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
-#include "dialogue.h"
-#include "lua_platform_content.h"
+#include "domains/dialogue/dialogue.h"
+#include "scripting/lua_platform/lua_platform_content.h"
 #include "scripting/lua_platform/loader/flex_writer.h"
 
 namespace cata::lua_platform::loader_detail

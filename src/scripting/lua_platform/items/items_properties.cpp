@@ -1,6 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
-#include "item_reload.h"
-#include "ranged.h"
+#include "domains/items/item_reload.h"
+#include "domains/combat/ranged.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

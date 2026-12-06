@@ -4,9 +4,9 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -24,18 +24,18 @@
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"
-#include "enum_conversions.h"
-#include "lua_platform_content_character.h"
-#include "lua_platform_content_creatures.h"
-#include "lua_platform_content_items.h"
-#include "lua_platform_content_presentation.h"
-#include "lua_platform_content_worldgen.h"
-#include "lua_platform_world_content.h"
-#include "map_scale_constants.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/enum_conversions.h"
+#include "scripting/lua_platform/lua_platform_content_character.h"
+#include "scripting/lua_platform/lua_platform_content_creatures.h"
+#include "scripting/lua_platform/lua_platform_content_items.h"
+#include "scripting/lua_platform/lua_platform_content_presentation.h"
+#include "scripting/lua_platform/lua_platform_content_worldgen.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
+#include "domains/map/map_scale_constants.h"
 #include "scripting/lua_platform/runtime/definition_data.h"
 #include "scripting/lua_platform/runtime/definition_data_world.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 namespace cata::lua_platform::rt_core_detail
 {

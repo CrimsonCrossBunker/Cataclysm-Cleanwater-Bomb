@@ -1,12 +1,12 @@
-#include "creature_tracker.h"
+#include "domains/creatures/creature_tracker.h"
 
 #include <type_traits>
 
-#include "character_id.h"
-#include "creature.h"
-#include "monster.h"
-#include "npc.h"
-#include "overmapbuffer.h"
+#include "domains/character/character_id.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 
 npc *creature_tracker::find_npc( character_id id ) const

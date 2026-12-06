@@ -1,16 +1,16 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "creature.h"
+#include "domains/creatures/creature.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "mondefense.h"
-#include "monster.h"
-#include "npc.h"
-#include "projectile.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/creatures/mondefense.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/combat/projectile.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_firearm_ops.h"
 

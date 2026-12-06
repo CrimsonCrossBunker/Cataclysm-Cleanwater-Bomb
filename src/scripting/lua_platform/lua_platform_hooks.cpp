@@ -1,26 +1,26 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
 
-#include <character_id.h>
-#include <coordinates.h>
-#include <creature.h>
-#include <dialogue.h>
-#include <item_uid.h>
-#include <safe_reference.h>
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/items/item_uid.h"
+#include "domains/systems/safe_reference.h"
 #include <algorithm>
 #include <exception>
 #include <ostream>
 #include <stdexcept>
 
-#include "debug.h"
-#include "item_location.h"
-#include "lua_platform_creatures.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_runtime.h"
-#include "talker.h"
-#include "thread_pool.h"
-#include "vehicle.h"
+#include "domains/systems/debug.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/dialogue/talker.h"
+#include "session/thread_pool.h"
+#include "domains/vehicles/vehicle.h"
 
 class npc;
 

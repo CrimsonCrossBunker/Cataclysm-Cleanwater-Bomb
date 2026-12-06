@@ -1,15 +1,15 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include <calendar.h>
-#include <enums.h>
+#include "domains/systems/calendar.h"
+#include "domains/systems/enums.h"
 #include <set>
 
-#include "lua_platform_mutations.h"
+#include "scripting/lua_platform/lua_platform_mutations.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <translation.h>
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -21,15 +21,15 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "character.h"
-#include "event.h"
-#include "event_bus.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_relation_page.h"
-#include "mutation.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/character.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_relation_page.h"
+#include "domains/character/mutation.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 #include "scripting/lua_platform/mutations/mutations_internal.h"
 #include "sim/world/world_runtime.h"

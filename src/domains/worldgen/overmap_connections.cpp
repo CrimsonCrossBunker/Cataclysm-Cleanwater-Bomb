@@ -1,5 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 point_om_omt overmap::get_fallback_road_connection_point() const
 {

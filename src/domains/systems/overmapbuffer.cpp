@@ -1,0 +1,678 @@
+#include "domains/systems/overmapbuffer.h"
+
+#include "domains/systems/cata_path.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/systems/type_id.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <iterator>
+#include <limits>
+#include <map>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <type_traits>
+
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character_id.h"
+#include "domains/worldgen/city.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/creatures/horde_entity.h"
+#include "domains/creatures/horde_map.h"
+#include "domains/systems/json.h"
+#include "domains/map/line.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/systems/messages.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc_lifetime.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/worldgen/overmap_connection.h"
+#include "domains/worldgen/overmap_types.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "sim/world/world_runtime.h"
+#include "domains/game/world_ops.h"
+#include "domains/map/simple_pathfinding.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/text.h"
+#include "domains/systems/translations.h"
+#include "domains/game/worldfactory.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
+
+enum class ot_match_type : int;
+#include "domains/systems/overmapbuffer_split_internal.h"
+
+using ccb::internal::overmapbuffer_split::omt_to_sm_copy;
+
+overmapbuffer::overmapbuffer()
+    : last_requested_overmap( nullptr )
+{
+}
+
+const city_reference city_reference::invalid{ nullptr, tripoint_abs_sm(), -1 };
+
+int city_reference::get_distance_from_bounds() const
+{
+    cata_assert( city != nullptr );
+    return distance - omt_to_sm_copy( city->size );
+}
+
+int camp_reference::get_distance_from_bounds() const
+{
+    cata_assert( camp != nullptr );
+    return distance - omt_to_sm_copy( 4 );
+}
+
+std::string overmapbuffer::terrain_filename( const point_abs_om &p )
+{
+    return string_format( "o.%d.%d", p.x(), p.y() );
+}
+
+cata_path overmapbuffer::player_filename( const ccb::sim::WorldRuntime *world,
+        const point_abs_om &p )
+{
+    return PATH_INFO::current_dimension_player_save_path( world ) +
+           string_format( ".seen.%d.%d", p.x(), p.y() );
+}
+
+overmap &overmapbuffer::get( const point_abs_om &p )
+{
+    // Fast path: cache hit (no lock needed — pointer value is stable once set,
+    // and overmap objects are never deleted until clear())
+    if( last_requested_overmap != nullptr && last_requested_overmap->pos() == p ) {
+        return *last_requested_overmap;
+    }
+
+    // Try shared (read) lock first
+    {
+        ccb::sim::OpaqueSharedLock lk( overmaps_mutex_ );
+        const auto it = overmaps.find( p );
+        if( it != overmaps.end() ) {
+            return *( last_requested_overmap = it->second.get() );
+        }
+    }
+
+    // Cache miss: upgrade to exclusive (write) lock
+    overmap *new_om_ptr;
+    {
+        ccb::sim::OpaqueUniqueLock lk( overmaps_mutex_ );
+        // Double-check: another thread may have inserted while upgrading
+        const auto it = overmaps.find( p );
+        if( it != overmaps.end() ) {
+            return *( last_requested_overmap = it->second.get() );
+        }
+
+        overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
+        new_om.bind_world( world() );
+        global_state.overmap_count++;
+        new_om_ptr = &new_om;
+        last_requested_overmap = &new_om;
+    }
+
+    new_om_ptr->populate();
+    fix_mongroups( *new_om_ptr );
+    fix_npcs( *new_om_ptr );
+    return *new_om_ptr;
+}
+
+void overmapbuffer::create_custom_overmap( const point_abs_om &p, overmap_special_batch &specials )
+{
+    if( last_requested_overmap != nullptr ) {
+        auto om_iter = overmaps.find( p );
+        if( om_iter != overmaps.end() && om_iter->second.get() == last_requested_overmap ) {
+            last_requested_overmap = nullptr;
+        }
+    }
+    overmap &new_om = *( overmaps[ p ] = std::make_unique<overmap>( *this, p ) );
+    new_om.bind_world( world() );
+    global_state.overmap_count++;
+    new_om.populate( specials );
+}
+
+void overmapbuffer::fix_mongroups( overmap &new_overmap )
+{
+    for( auto it = new_overmap.zg.begin(); it != new_overmap.zg.end(); ) {
+        mongroup &mg = it->second;
+        // spawn related code simply sets population to 0 when they have been
+        // transformed into spawn points on a submap, the group can then be removed
+        if( mg.empty() ) {
+            new_overmap.zg.erase( it++ );
+            continue;
+        }
+        // Inside the bounds of the overmap?
+        point_abs_om omp;
+        point_om_sm sm_rem;
+        std::tie( omp, sm_rem ) = project_remain<coords::om>( mg.abs_pos.xy() );
+        if( omp == new_overmap.pos() ) {
+            ++it;
+            continue;
+        }
+        if( !has( omp ) ) {
+            // Don't generate new overmaps, as this can be called from the
+            // overmap-generating code.
+            ++it;
+            continue;
+        }
+        overmap &om = get( omp );
+        om.spawn_mon_group( mg, 1 );
+        new_overmap.zg.erase( it++ );
+    }
+}
+
+void overmapbuffer::fix_nemesis( overmap &new_overmap )
+{
+    for( std::multimap<tripoint_om_sm, mongroup>::iterator it = new_overmap.zg.begin();
+         it != new_overmap.zg.end(); ) {
+        mongroup &mg = it->second;
+
+        //if it's not the nemesis, continue
+        if( mg.behaviour != mongroup::horde_behaviour::nemesis ) {
+            ++it;
+            continue;
+        }
+
+        point_abs_om omp;
+        point_om_sm sm_rem;
+        std::tie( omp, sm_rem ) = project_remain<coords::om>( mg.abs_pos.xy() );
+        //if the nemesis's abs coordinates put it in this overmap, it belongs here
+        if( omp == new_overmap.pos() ) {
+            ++it;
+            continue;
+        }
+
+        //otherwise, place it in the overmap that corresponds to its abs_sm coords
+        overmap &om = get( omp );
+        om.spawn_mon_group( mg, 1 );
+        new_overmap.zg.erase( it++ );
+    }
+}
+
+void overmapbuffer::fix_npcs( overmap &new_overmap )
+{
+    // First step: move all npcs that are located outside of the given overmap
+    // into a separate container. After that loop, new_overmap.npcs is no
+    // accessed anymore!
+    decltype( overmap::npcs ) to_relocate;
+    for( auto it = new_overmap.npcs.begin(); it != new_overmap.npcs.end(); ) {
+        npc &np = **it;
+        const tripoint_abs_omt npc_omt_pos = np.pos_abs_omt();
+        const point_abs_om npc_om_pos = project_to<coords::om>( npc_omt_pos.xy() );
+        if( npc_om_pos == new_overmap.pos() ) {
+            // NPC is still in the same overmap (common case), nothing to do
+            ++it;
+            continue;
+        }
+        to_relocate.push_back( *it );
+        it = new_overmap.npcs.erase( it );
+    }
+    // Second step: put them back where they belong. This step involves loading
+    // new overmaps (via `get`), which does in turn call this function for the
+    // newly loaded overmaps. This in turn may move NPCs from the second overmap
+    // back into the first overmap. This messes up the iteration of it. The
+    // iteration is therefore done in a separate step above (which does *not*
+    // involve loading new overmaps).
+    for( auto &ptr : to_relocate ) {
+        npc &np = *ptr;
+        const tripoint_abs_omt npc_omt_pos = np.pos_abs_omt();
+        const point_abs_om npc_om_pos = project_to<coords::om>( npc_omt_pos.xy() );
+        const point_abs_om loc = new_overmap.pos();
+        if( !has( npc_om_pos ) ) {
+            // This can't really happen without save editing
+            // Just move the NPC back into the bounds of new_overmap, as close
+            // as possible to where they were supposed to be.
+            debugmsg( "NPC %s is out of bounds at %s, on non-generated overmap %s",
+                      np.get_name(), npc_omt_pos.to_string(), loc.to_string() );
+            // bounding box for new_overmap in omt coords
+            const half_open_rectangle<point_abs_omt> om_bounds( project_to<coords::omt>( loc ),
+                    project_to<coords::omt>( loc + point( 1, 1 ) ) ); // NOLINT(cata-use-named-point-constants)
+            const tripoint_abs_omt adjusted_omt_pos( clamp( npc_omt_pos.xy(), om_bounds ),  npc_omt_pos.z() );
+            np.spawn_at_omt( adjusted_omt_pos );
+            new_overmap.npcs.push_back( ptr );
+            platform_register_npc( ptr );
+            continue;
+        }
+
+        // Simplest case: just move the pointer
+        get( npc_om_pos ).insert_npc( ptr );
+    }
+}
+
+void overmapbuffer::save()
+{
+    for( auto &omp : overmaps ) {
+        // Note: this may throw io errors from std::ofstream
+        omp.second->save();
+    }
+}
+
+void overmapbuffer::reset()
+{
+    platform_npc_index_.clear();
+    platform_authoritative_missing_npcs_.clear();
+    overmaps.clear();
+    global_state.highway_intersections.clear();
+    last_requested_overmap = nullptr;
+}
+
+void overmapbuffer::clear()
+{
+    platform_npc_index_.clear();
+    platform_authoritative_missing_npcs_.clear();
+    overmaps.clear();
+    known_non_existing.clear();
+    global_state.clear();
+    last_requested_overmap = nullptr;
+}
+
+void overmap_global_state::clear()
+{
+    placed_unique_specials.clear();
+    unique_special_count.clear();
+    unique_special_decks.clear();
+    highway_intersections.clear();
+    placed_regions.clear();
+    overmap_count = 0;
+    major_river_count = 0;
+}
+
+const region_settings &overmapbuffer::get_settings( const tripoint_abs_omt &p )
+{
+    return *get_overmap_region( project_to<coords::om>( p ) );
+}
+
+void overmapbuffer::add_note( const tripoint_abs_omt &p, const std::string &message )
+{
+    overmap_with_local_coords om_loc = get_om_global( p );
+    om_loc.om->add_note( om_loc.local, message );
+}
+
+void overmapbuffer::delete_note( const tripoint_abs_omt &p )
+{
+    if( has_note( p ) ) {
+        overmap_with_local_coords om_loc = get_om_global( p );
+        om_loc.om->delete_note( om_loc.local );
+    }
+}
+
+void overmapbuffer::mark_note_dangerous( const tripoint_abs_omt &p, int radius, bool is_dangerous )
+{
+    if( has_note( p ) ) {
+        overmap_with_local_coords om_loc = get_om_global( p );
+        om_loc.om->mark_note_dangerous( om_loc.local, radius, is_dangerous );
+    }
+}
+
+void overmapbuffer::add_extra( const tripoint_abs_omt &p, const map_extra_id &id )
+{
+    overmap_with_local_coords om_loc = get_om_global( p );
+    om_loc.om->add_extra( om_loc.local, id );
+}
+
+void overmapbuffer::add_extra_note( const tripoint_abs_omt &p, const bool force_add )
+{
+    overmap_with_local_coords om_loc = get_om_global( p );
+    om_loc.om->add_extra_note( om_loc.local, force_add );
+}
+
+void overmapbuffer::delete_extra( const tripoint_abs_omt &p )
+{
+    if( has_extra( p ) ) {
+        overmap_with_local_coords om_loc = get_om_global( p );
+        om_loc.om->delete_extra( om_loc.local );
+    }
+}
+
+overmap *overmapbuffer::get_existing( const point_abs_om &p )
+{
+    if( last_requested_overmap && last_requested_overmap->pos() == p ) {
+        return last_requested_overmap;
+    }
+    const auto it = overmaps.find( p );
+    if( it != overmaps.end() ) {
+        return last_requested_overmap = it->second.get();
+    }
+    if( known_non_existing.count( p ) > 0 ) {
+        // This overmap does not exist on disk (this has already been
+        // checked in a previous call of this function).
+        return nullptr;
+    }
+
+    cata_path path;
+
+    const std::string terfilename = overmapbuffer::terrain_filename( p );
+    const std::filesystem::path terfilename_path = std::filesystem::u8path( terfilename );
+
+    ccb::sim::WorldRuntime *const rt = world();
+    const WORLD *const cur_world = rt != nullptr ? rt->current_world() : nullptr;
+    if( cur_world != nullptr && cur_world->has_compression_enabled() ) {
+        assure_dir_exist( PATH_INFO::current_dimension_save_path( rt ) / zzip_overmap_directory );
+        path = PATH_INFO::current_dimension_save_path( rt ) / zzip_overmap_directory / terfilename_path
+               +
+               zzip_suffix;
+    } else {
+        assure_dir_exist( PATH_INFO::current_dimension_save_path( rt ) );
+        path = PATH_INFO::current_dimension_save_path( rt ) / terfilename_path;
+    }
+
+    if( file_exist( path ) ) {
+        // File exists, load it normally (the get function
+        // indirectly call overmap::open to do so).
+        return &get( p );
+    }
+    // File does not exist (or not readable which is essentially
+    // the same for our usage). A second call of this function with
+    // the same coordinates will not check the file system, and
+    // return early.
+    // If the overmap had been created in the mean time, the previous
+    // loop would have found and returned it.
+    known_non_existing.insert( p );
+    return nullptr;
+}
+
+bool overmapbuffer::has( const point_abs_om &p )
+{
+    return get_existing( p ) != nullptr;
+}
+
+overmap_with_local_coords
+overmapbuffer::get_om_global( const point_abs_omt &p )
+{
+    return get_om_global( tripoint_abs_omt( p, 0 ) );
+}
+
+overmap_with_local_coords
+overmapbuffer::get_om_global( const tripoint_abs_omt &p )
+{
+    point_abs_om om_pos;
+    point_om_omt local;
+    std::tie( om_pos, local ) = project_remain<coords::om>( p.xy() );
+    overmap *om = &get( om_pos );
+    return { om, tripoint_om_omt( local, p.z() ) };
+}
+
+overmap_with_local_coords
+overmapbuffer::get_existing_om_global( const point_abs_omt &p )
+{
+    return get_existing_om_global( tripoint_abs_omt( p, 0 ) );
+}
+
+overmap_with_local_coords
+overmapbuffer::get_existing_om_global( const tripoint_abs_omt &p )
+{
+    point_abs_om om_pos;
+    point_om_omt local;
+    std::tie( om_pos, local ) = project_remain<coords::om>( p.xy() );
+    overmap *om = get_existing( om_pos );
+    if( om == nullptr ) {
+        return overmap_with_local_coords{ nullptr, tripoint_om_omt() };
+    }
+
+    return overmap_with_local_coords{ om, tripoint_om_omt( local, p.z() ) };
+}
+
+bool overmapbuffer::is_omt_generated( const tripoint_abs_omt &loc )
+{
+    if( overmap_with_local_coords om_loc = get_existing_om_global( loc ) ) {
+        return om_loc.om->is_omt_generated( om_loc.local );
+    }
+
+    // If the overmap doesn't exist, then for sure the local mapgen
+    // hasn't happened.
+    return false;
+}
+
+bool overmapbuffer::has_note( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->has_note( om_loc.local );
+    }
+    return false;
+}
+
+bool overmapbuffer::is_marked_dangerous( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->is_marked_dangerous( om_loc.local );
+    }
+    return false;
+}
+
+const std::string &overmapbuffer::note( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->note( om_loc.local );
+    }
+    static const std::string empty_string;
+    return empty_string;
+}
+
+int overmapbuffer::note_danger_radius( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->note_danger_radius( om_loc.local );
+    }
+    return -1;
+}
+
+bool overmapbuffer::has_extra( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->has_extra( om_loc.local );
+    }
+    return false;
+}
+
+const map_extra_id &overmapbuffer::extra( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->extra( om_loc.local );
+    }
+    static const map_extra_id id;
+    return id;
+}
+
+bool overmapbuffer::is_explored( const tripoint_abs_omt &p )
+{
+    if( const overmap_with_local_coords om_loc = get_existing_om_global( p ) ) {
+        return om_loc.om->is_explored( om_loc.local );
+    }
+    return false;
+}
+
+void overmapbuffer::toggle_explored( const tripoint_abs_omt &p )
+{
+    const overmap_with_local_coords om_loc = get_om_global( p );
+    om_loc.om->explored( om_loc.local ) = !om_loc.om->explored( om_loc.local );
+}
+
+bool overmapbuffer::distance_limit( const int distance, const tripoint_abs_omt &origin_pos,
+                                    const tripoint_abs_omt &picked_pos )
+{
+    return rl_dist( origin_pos, picked_pos ) <= distance;
+}
+
+bool overmapbuffer::distance_limit_line( const int distance, const tripoint_abs_omt &origin_pos,
+        const tripoint_abs_omt &picked_pos )
+{
+    return rl_dist( origin_pos, picked_pos ) == distance;
+}
+
+bool overmapbuffer::has_horde( const tripoint_abs_omt &p )
+{
+    for( mongroup * const &m : monsters_at( p ) ) {
+        if( m->horde ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+int overmapbuffer::get_horde_size( const tripoint_abs_omt &p, int filter )
+{
+    int horde_size = 0;
+    std::vector<std::unordered_map<tripoint_abs_ms, horde_entity>*> hordes = hordes_at( p, filter );
+    for( std::unordered_map<tripoint_abs_ms, horde_entity> *horde_group : hordes ) {
+        horde_size += horde_group->size();
+    }
+
+    return horde_size;
+}
+
+bool overmapbuffer::has_camp( const tripoint_abs_omt &p )
+{
+    if( p.z() ) {
+        return false;
+    }
+
+    const auto camp = find_camp( p.xy() );
+    return !!camp;
+}
+
+bool overmapbuffer::has_vehicle( const tripoint_abs_omt &p )
+{
+    const overmap_with_local_coords om_loc = get_existing_om_global( p );
+    if( !om_loc ) {
+        return false;
+    }
+
+    for( const auto &v : om_loc.om->vehicles ) {
+        if( v.second.p.xy() == om_loc.local.xy() ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+std::vector<om_vehicle> overmapbuffer::get_vehicle( const tripoint_abs_omt &p )
+{
+    std::vector<om_vehicle> result;
+    const overmap_with_local_coords om_loc = get_existing_om_global( p );
+    if( !om_loc ) {
+        return result;
+    }
+    for( const auto &ov : om_loc.om->vehicles ) {
+        if( ov.second.p.xy() == om_loc.local.xy() ) {
+            result.push_back( ov.second );
+        }
+    }
+    return result;
+}
+
+std::string overmapbuffer::get_vehicle_ter_sym( const tripoint_abs_omt &omt )
+{
+    std::string ter_sym;
+    std::vector<om_vehicle> vehicles = get_vehicle( omt );
+    int distance = std::max( OVERMAP_DEPTH, OVERMAP_HEIGHT ) + 1;
+    for( om_vehicle vehicle : vehicles ) {
+        int temp_distance = std::abs( vehicle.p.z() - omt.z() );
+        if( temp_distance < distance ) {
+            distance = temp_distance;
+            if( vehicle.p.z() == omt.z() ) {
+                return "c"; // Break to always show vehicles on current level first
+            } else if( vehicle.p.z() > omt.z() ) {
+                ter_sym = "^";
+            } else {
+                ter_sym = "v";
+            }
+        }
+    }
+
+    return ter_sym;
+}
+
+std::string overmapbuffer::get_vehicle_tile_id( const tripoint_abs_omt &omt )
+{
+    std::string tile_id;
+    std::vector<om_vehicle> vehicles = get_vehicle( omt );
+    int distance = std::max( OVERMAP_DEPTH, OVERMAP_HEIGHT ) + 1;
+    for( om_vehicle vehicle : vehicles ) {
+        int temp_distance = std::abs( vehicle.p.z() - omt.z() );
+        if( temp_distance < distance ) {
+            distance = temp_distance;
+            if( vehicle.p.z() == omt.z() ) {
+                return "overmap_remembered_vehicle"; // Break to always show vehicles on current level first
+            } else if( vehicle.p.z() > omt.z() ) {
+                tile_id = "overmap_remembered_vehicle_above";
+            } else {
+                tile_id = "overmap_remembered_vehicle_below";
+            }
+        }
+    }
+
+    return tile_id;
+}
+
+bool overmapbuffer::passable( const tripoint_abs_ms &p )
+{
+    point_abs_om loc;
+    tripoint_om_ms offset;
+    std::tie( loc, offset ) = project_remain<coords::om>( p );
+    overmap *om = get_existing( loc );
+    if( om == nullptr ) {
+        return false;
+    }
+    return om->passable( offset );
+}
+
+std::shared_ptr<map_data_summary> overmapbuffer::get_omt_summary( const tripoint_abs_omt &p )
+{
+    point_abs_om loc;
+    tripoint_om_omt offset;
+    std::tie( loc, offset ) = project_remain<coords::om>( p );
+    overmap *om = get_existing( loc );
+    if( om == nullptr ) {
+        return {};
+    }
+    return om->get_omt_summary( offset );
+}
+
+void overmapbuffer::set_passable( const tripoint_abs_ms &p, bool new_passable )
+{
+    point_abs_om loc;
+    tripoint_om_ms offset;
+    std::tie( loc, offset ) = project_remain<coords::om>( p );
+    overmap *om = get_existing( loc );
+    if( om == nullptr ) {
+        return;
+    }
+    om->set_passable( offset, new_passable );
+}
+
+void overmapbuffer::set_passable( const tripoint_abs_omt &p,
+                                  const std::bitset<24 * 24> &new_passable )
+{
+    const tripoint_abs_om loc = project_to<coords::om>( p );
+    overmap *om = get_existing( loc.xy() );
+    if( om == nullptr ) {
+        return;
+    }
+    om->set_passable( p, new_passable );
+}
+
+void overmapbuffer::signal_hordes( const tripoint_abs_sm &center, const int sig_power )
+{
+    for( overmap *&om : get_overmaps_near( center, sig_power ) ) {
+        om->signal_hordes( project_to<coords::ms>( center ), sig_power );
+    }
+}

@@ -1,10 +1,10 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_variables.h"
+#include "scripting/lua_platform/lua_platform_variables.h"
 
-#include <coordinates.h>
-#include <point.h>
-#include <talker.h>
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -15,16 +15,16 @@
 #include <utility>
 #include <vector>
 
-#include "creature.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "global_vars.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_values.h"
-#include "math_parser_diag_value.h"
-#include "math_parser_type.h"
-#include "vehicle.h"
+#include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/global_vars.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/vehicles/vehicle.h"
 
 #include "scripting/lua_platform/variables/variables_internal.h"
 #include "sim/world/world_runtime.h"

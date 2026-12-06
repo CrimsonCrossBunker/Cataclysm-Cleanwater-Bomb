@@ -13,20 +13,20 @@
 #include <utility>
 #include <vector>
 
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "cuboid_rectangle.h"
-#include "cursesdef.h"
+#include "domains/systems/color.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "imgui/imgui.h"
 #undef IMGUI_DEFINE_MATH_OPERATORS
 #include "legacy_frontends/input/input_context.h"
-#include "memory_fast.h"
-#include "pimpl.h"
-#include "point.h"
-#include "string_formatter.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
 
 class scrollbar;
 class translation;

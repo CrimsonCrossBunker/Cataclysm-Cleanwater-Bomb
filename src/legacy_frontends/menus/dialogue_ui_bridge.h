@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 
 namespace cata::lua_platform
 {

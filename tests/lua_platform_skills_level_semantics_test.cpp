@@ -1,7 +1,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <type_id.h>
+#include "domains/systems/type_id.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -10,18 +10,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "debug.h"
-#include "dialogue.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser.h"
-#include "npc.h"
-#include "skill.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser.h"
+#include "domains/npc/npc.h"
+#include "domains/character/skill.h"
 
 static const skill_id skill_speech( "speech" );
 

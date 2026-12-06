@@ -1,15 +1,15 @@
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "dialogue_internal.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
-#include "init.h"
-#include "player_control.h"
-#include "clzones.h"
-#include "options.h"
-#include "rng.h"
+#include "domains/game/init.h"
+#include "domains/character/player_control.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );

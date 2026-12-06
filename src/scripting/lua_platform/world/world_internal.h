@@ -4,20 +4,20 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_world.h"
-#include "lua_platform_values.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "scripting/lua_platform/lua_platform_values.h"
 
-#include <enums.h>
-#include <item_uid.h>
+#include "domains/systems/enums.h"
+#include "domains/items/item_uid.h"
 extern "C" {
 #include <lua.h>
 }
-#include <magic_teleporter_list.h>
-#include <map_iterator.h>
-#include <mapdata.h>
-#include <memory_fast.h>
-#include <pocket_type.h>
-#include <veh_type.h>
+#include "domains/systems/magic_teleporter_list.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/items/pocket_type.h"
+#include "domains/vehicles/veh_type.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -40,40 +40,40 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "cata_assert.h"
-#include "cata_scope_helpers.h"
-#include "clzones.h"
-#include "coordinates.h"
-#include "creature_tracker.h"
-#include "field.h"
-#include "field_type.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/field.h"
+#include "domains/map/field_type.h"
 #include "item.h"
-#include "item_category.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "map.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "monster.h"
-#include "mtype.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "ret_val.h"
-#include "rng.h"
+#include "domains/items/item_category.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
-#include "submap.h"
-#include "timed_event.h"
-#include "trap.h"
-#include "type_id.h"
-#include "vehicle.h"
-#include "visitable.h"
-#include "vpart_position.h"
+#include "domains/map/submap.h"
+#include "domains/systems/timed_event.h"
+#include "domains/map/trap.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/items/visitable.h"
+#include "domains/vehicles/vpart_position.h"
 
 namespace cata::lua_platform
 {

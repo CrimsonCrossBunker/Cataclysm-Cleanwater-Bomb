@@ -12,21 +12,21 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
-#include "damage.h"
+#include "domains/combat/damage.h"
 #include "domains/character/character_types.h"
-#include "game_constants.h"
-#include "item_location.h"
-#include "projectile.h"
-#include "ranged.h"
-#include "ret_val.h"
+#include "domains/systems/game_constants.h"
+#include "domains/items/item_location.h"
+#include "domains/combat/projectile.h"
+#include "domains/combat/ranged.h"
+#include "domains/systems/ret_val.h"
 #include "sim/stats/modifier_stack.h"
-#include "subbodypart.h"
-#include "units.h"
-#include "weakpoint.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/units.h"
+#include "domains/combat/weakpoint.h"
 
 class Creature;
 class dispersion_sources;

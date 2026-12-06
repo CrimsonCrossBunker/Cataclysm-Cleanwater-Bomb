@@ -1,12 +1,12 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_achievements.h"
+#include "scripting/lua_platform/lua_platform_achievements.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <translation.h>
-#include <type_id.h>
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -17,11 +17,11 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "achievement.h"
-#include "calendar.h"
-#include "enum_conversions.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
+#include "domains/systems/achievement.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/enum_conversions.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 
 #include "scripting/lua_platform/achievements/achievements_internal.h"
 #include "sim/world/world_runtime.h"

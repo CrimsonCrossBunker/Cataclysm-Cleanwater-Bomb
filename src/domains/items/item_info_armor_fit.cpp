@@ -4,7 +4,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
+#include "domains/systems/options.h"
 using namespace ccb::internal::item_sub_split;
 
 static const bodygraph_id bodygraph_full_body_iteminfo( "full_body_iteminfo" );

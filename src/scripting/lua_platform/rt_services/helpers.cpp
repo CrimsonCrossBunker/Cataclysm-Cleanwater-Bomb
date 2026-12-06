@@ -12,18 +12,18 @@
 #include <string_view>
 #include <utility>
 
-#include "character.h"
-#include "computer.h"
-#include "coordinates.h"
-#include "dialogue.h"
-#include "item_location.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_values.h"
-#include "math_parser_diag_value.h"
-#include "output.h"
-#include "talker.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/character/character.h"
+#include "domains/computer/computer.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/output_text.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::rt_services_detail

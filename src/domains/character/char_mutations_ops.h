@@ -9,8 +9,8 @@
 #include <unordered_set>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "core/character_fwd.h"
 #include "domains/character/character_types.h"
 

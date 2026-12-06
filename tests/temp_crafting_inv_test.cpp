@@ -1,8 +1,8 @@
 #include "../src/temp_crafting_inventory.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_test_fire_ax( "test_fire_ax" );
 static const itype_id itype_test_gum( "test_gum" );

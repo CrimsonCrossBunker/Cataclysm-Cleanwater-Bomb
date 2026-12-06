@@ -7,15 +7,15 @@
 #include <bitset>
 #include <optional>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/map/map_types.h"
-#include "enums.h"
-#include "lightmap.h"
-#include "map_scale_constants.h"
-#include "maptile_fwd.h"
-#include "mdarray.h"
-#include "shadowcasting.h"
-#include "units.h"
+#include "domains/systems/enums.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/maptile_fwd.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/shadowcasting.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

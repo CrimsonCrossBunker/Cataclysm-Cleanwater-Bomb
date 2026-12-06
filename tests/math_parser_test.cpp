@@ -1,5 +1,5 @@
-#include <enums.h>
-#include <stomach.h>
+#include "domains/systems/enums.h"
+#include "domains/character/stomach.h"
 #include <algorithm>
 #include <clocale>
 #include <cmath>
@@ -14,24 +14,24 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_variant.h"
-#include "character.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "dialogue.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
 #include "game.h"
-#include "global_vars.h"
+#include "domains/systems/global_vars.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "math_parser.h"
-#include "math_parser_diag_value.h"
-#include "math_parser_func.h"
-#include "math_parser_type.h"
-#include "npc.h"
-#include "point.h"
-#include "stats_tracker.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/systems/math_parser.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/math_parser_func.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/stats_tracker.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 static const limb_score_id limb_score_balance( "balance" );
 static const vitamin_id vitamin_vitC( "vitC" );

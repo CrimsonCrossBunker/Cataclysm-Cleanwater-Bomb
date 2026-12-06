@@ -7,16 +7,16 @@
 #include <utility>
 #include <vector>
 
-#include "debug.h"
-#include "flat_set.h"
-#include "inventory.h"
-#include "item_contents.h"
-#include "item_factory.h"
-#include "item_pocket.h"
-#include "itype.h"
-#include "json.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flat_set.h"
+#include "domains/items/inventory.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 
 void item_contents::serialize( JsonOut &json ) const
 {

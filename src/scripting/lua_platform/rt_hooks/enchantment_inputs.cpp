@@ -1,23 +1,23 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
-#include "item_reload.h"
+#include "domains/items/item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "dialogue_helpers.h"
-#include "field_type.h"
-#include "item_category.h"
-#include "itype.h"
-#include "magic.h"
-#include "map_iterator.h"
-#include "math_parser_diag_value.h"
-#include "math_parser_type.h"
-#include "move_mode.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "proficiency.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/map/field_type.h"
+#include "domains/items/item_category.h"
+#include "domains/items/itype.h"
+#include "domains/systems/magic.h"
+#include "domains/map/map_iterator.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/math_parser_type.h"
+#include "domains/movement/move_mode.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/character/proficiency.h"
 #include "sim/world/world_runtime.h"
-#include "weather.h"
+#include "domains/worldgen/weather.h"
 
 namespace cata::lua_platform::detail
 {

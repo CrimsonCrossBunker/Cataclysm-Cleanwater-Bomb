@@ -5,11 +5,11 @@
 #include <optional>
 #include <utility>
 
-#include "calendar.h"
-#include "character_id.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "overmapbuffer.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
 #include "session/live_dialogue_session.h"
 #include "session/live_play_adapters.h"
 #include "session/live_zeus_adapter.h"

@@ -1,27 +1,27 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
 
-#include <bodypart.h>
-#include <calendar.h>
-#include <character_id.h>
-#include <coordinates.h>
-#include <dialogue.h>
-#include <effect.h>
-#include <flag.h>
-#include <item_uid.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_hooks.h>
-#include <lua_platform_items.h>
-#include <npctalk.h>
-#include <output.h>
-#include <overmapbuffer.h>
-#include <point.h>
-#include <safe_reference.h>
-#include <talker.h>
-#include <translation.h>
-#include <translations.h>
-#include <type_id.h>
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/character/effect.h"
+#include "domains/items/flag.h"
+#include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "domains/npc/npctalk.h"
+#include "domains/systems/output_text.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include <cmath>
 #include <limits>
 #include <stdexcept>
@@ -29,14 +29,14 @@
 #include <utility>
 #include <vector>
 
-#include "creature.h"
-#include "event.h"
-#include "event_bus.h"
-#include "lua_platform_creatures.h"
-#include "lua_platform_state.h"
-#include "math_parser_diag_value.h"
-#include "mission_dialogue.h"
-#include "translation_gendered.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/systems/translation_gendered.h"
 
 #include "scripting/lua_platform/dialogue/dialogue_internal.h"
 

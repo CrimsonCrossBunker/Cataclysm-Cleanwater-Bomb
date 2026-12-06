@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
-#include "faction.h"
-#include "npc.h"
+#include "domains/npc/faction.h"
+#include "domains/npc/npc.h"
 
 namespace ccb::internal::camp_split
 {

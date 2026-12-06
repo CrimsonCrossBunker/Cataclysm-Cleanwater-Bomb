@@ -11,14 +11,14 @@
 #include <cstddef>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "coordinates.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
-#include "enums.h"
+#include "domains/systems/enums.h"
 #include "legacy_frontends/input/input_context.h"
-#include "map_entity_stack.h"
-#include "translations.h"
-#include "view_action.h"
+#include "domains/map/map_entity_stack.h"
+#include "domains/systems/translations.h"
+#include "domains/game/view_action.h"
 
 class Character;
 using avatar = Character;

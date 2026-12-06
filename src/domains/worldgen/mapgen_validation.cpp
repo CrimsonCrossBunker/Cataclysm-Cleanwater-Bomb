@@ -7,12 +7,12 @@
 #include <unordered_set>
 #include <utility>
 
-#include "coordinates.h"
-#include "debug.h"
-#include "enum_bitset.h"
-#include "mapdata.h"
-#include "omdata.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enum_bitset.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/map/point.h"
 
 namespace
 {

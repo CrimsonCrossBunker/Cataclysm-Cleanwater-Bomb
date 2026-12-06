@@ -11,12 +11,12 @@
 #include <utility>
 #include <vector>
 
-#include "action.h"
+#include "domains/game/action.h"
 #if defined(TILES)
 #include "legacy_frontends/imgui/cata_imgui.h"
 #endif
-#include "color.h"
-#include "input_enums.h"
+#include "domains/systems/color.h"
+#include "domains/systems/input_enums.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
@@ -28,10 +28,10 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "messages.h"
-#include "output.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/messages.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 
 namespace ccb::legacy_frontends::menus
 {

@@ -5,11 +5,11 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "current_map.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/map/current_map.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
+#include "domains/map/map.h"
 
 static_assert( !std::is_copy_constructible_v<current_map> );
 static_assert( !std::is_move_constructible_v<current_map> );

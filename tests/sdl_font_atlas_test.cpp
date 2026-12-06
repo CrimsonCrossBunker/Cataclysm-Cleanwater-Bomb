@@ -8,9 +8,9 @@
 #include <type_traits>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "path_info.h"
-#include "point.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_font.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"

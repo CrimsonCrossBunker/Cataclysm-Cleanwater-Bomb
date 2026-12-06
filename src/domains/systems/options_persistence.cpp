@@ -1,4 +1,4 @@
-#include "options.h"
+#include "domains/systems/options.h"
 
 #include <algorithm>
 #include <ios>
@@ -17,21 +17,21 @@
 #include <variant>
 #include <vector>
 
-#include "cached_options.h"
-#include "cata_path.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "debug.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
 #include "domains/character/character_types.h"
-#include "json.h"
-#include "line.h"
-#include "mod_world_option.h"
-#include "path_info.h"
+#include "domains/systems/json.h"
+#include "domains/map/line.h"
+#include "domains/systems/mod_world_option.h"
+#include "domains/systems/path_info.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "string_formatter.h"
-#include "translations.h"
-#include "units.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/units.h"
 
 namespace
 {

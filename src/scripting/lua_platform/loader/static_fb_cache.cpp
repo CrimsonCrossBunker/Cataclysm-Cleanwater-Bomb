@@ -15,11 +15,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "get_version.h"
-#include "json.h"
-#include "json_loader.h"
-#include "native_file_path.h"
-#include "path_info.h"
+#include "domains/systems/get_version.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/native_file_path.h"
+#include "domains/systems/path_info.h"
 
 namespace fs = std::filesystem;
 

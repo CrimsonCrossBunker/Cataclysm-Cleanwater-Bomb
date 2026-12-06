@@ -1,8 +1,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <coordinates.h>
-#include <point.h>
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -12,19 +12,19 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "global_vars.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/global_vars.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_variables.h"
-#include "math_parser_diag_value.h"
-#include "talker.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_variables.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/dialogue/talker.h"
 
 namespace
 {

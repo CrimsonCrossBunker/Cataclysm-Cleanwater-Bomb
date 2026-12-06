@@ -1,0 +1,156 @@
+#include "domains/creatures/creature_render_view.h"
+
+#include "domains/creatures/creature_tracker.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/character/effect.h"
+#include "domains/systems/magic_enchantment.h"
+#include "sim/map/map_world_access.h"
+#include "domains/map/map_query_ops.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/mtype.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/monster.h"
+#include "domains/character/mutation.h"
+#include "domains/npc/npc.h"
+#include "domains/character/player_control.h"
+#include "sim/world/world_runtime.h"
+#include "domains/character/char_progression_social_ops.h"
+
+namespace
+{
+int rotation_for( FacingDirection facing )
+{
+    return facing == FacingDirection::RIGHT ? 0 : facing == FacingDirection::LEFT ? -1 : -2;
+}
+} // namespace
+
+entity_render_view capture_character_render_view( const Character &ch,
+        FacingDirection facing_override )
+{
+    entity_render_view view;
+    view.male = ch.identity().male;
+    view.rotation = rotation_for( facing_override == FacingDirection::NONE ? ch.facing :
+                                  facing_override );
+    const std::vector<trait_id> mutations = ccb::domains::character::get_functioning_mutations( ch,  true,
+    false, []( const mutation_branch & mut ) {
+        return mut.override_look.has_value();
+    } );
+    if( mutations.empty() ) {
+        const bool controlled = ch.world() != nullptr && ch.world()->controls() != nullptr ?
+                                ch.world()->controls()->controlled( ch ) : ch.has_native_player_control();
+        view.body = !controlled ? ( ch.identity().male ? "npc_male" : "npc_female" ) :
+                    ( ch.identity().male ? "player_male" : "player_female" );
+        view.category = "none";
+        view.overlays = ch.get_overlay_ids();
+    } else {
+        const mutation_branch::OverrideLook &look = *mutations.front().obj().override_look;
+        view.body = look.id;
+        view.category = look.tile_category;
+        view.overlays = ch.get_overlay_ids_when_override_look();
+    }
+    return view;
+}
+
+entity_render_view capture_monster_overlay_view( const monster &mon )
+{
+    entity_render_view view;
+    view.rotation = rotation_for( mon.facing );
+    view.stack_overlays = true;
+    view.overlays = mon.get_overlay_ids();
+    return view;
+}
+
+void Character::populate_render_view( creature_render_view &view,
+                                      const FacingDirection facing_override ) const
+{
+    view.character = capture_character_render_view( *this, facing_override );
+    view.character_result = true;
+}
+
+void monster::populate_render_view( creature_render_view &view,
+                                    const FacingDirection /*facing_override*/ ) const
+{
+    view.rotation = facing == FacingDirection::RIGHT ? 0 :
+                    facing == FacingDirection::LEFT ? -1 : -2;
+    if( view.rotation < -1 ) {
+        return;
+    }
+    view.body = type->id.str();
+    view.species = type->species.empty() ? std::string{} :
+                   type->species.begin()->str();
+    if( has_effect( efftype_id( "ridden" ) ) ) {
+        view.ridden_body = "rid_" + view.body;
+        if( mounted_player ) {
+            view.rider = capture_character_render_view( *mounted_player, FacingDirection::NONE );
+        }
+    }
+    Creature *summoner = has_flag( mon_flag_COPY_SUMMONER_LOOK ) ? get_summoner() : nullptr;
+    if( summoner ) {
+        view.body.clear();
+        if( const std::optional<mtype_id> summoner_mtype = summoner->monster_type_id() ) {
+            view.body = summoner_mtype->str();
+        } else {
+            summoner->populate_render_view( view, facing );
+        }
+        view.ridden_body.clear();
+    } else if( has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
+        view.body.clear();
+        view.ridden_body.clear();
+        ccb::sim::WorldRuntime *const wr = world();
+        if( wr != nullptr && wr->primary_avatar() != nullptr ) {
+            view.character = capture_character_render_view( wr->u(), facing );
+        }
+        // Retain the legacy copy-avatar branch's false result after drawing.
+    }
+    view.monster_overlays = capture_monster_overlay_view( *this );
+}
+
+std::optional<creature_render_view> capture_creature_render_view( const map &here,
+        Character &you, const Creature *critter, const tripoint_bub_ms &p, bool invisible )
+{
+    ccb::sim::WorldRuntime *const wr = ccb::sim::map_world( here ) != nullptr ? ccb::sim::map_world( here ) : you.world();
+    if( critter && critter->is_underwater() &&
+        ccb::domains::maps::has_flag( here, ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
+        critter = you.pos_bub() == p ? &you :
+                  ( wr != nullptr && wr->creatures() != nullptr ?
+                    wr->creatures()->creature_at<npc>( p ) : nullptr );
+    }
+    creature_render_view view;
+    if( !critter ) {
+        return std::nullopt;
+    }
+    const bool always_visible = critter->has_flag( mon_flag_ALWAYS_VISIBLE );
+    const bool visible_branch = !invisible || always_visible;
+    if( !visible_branch || !you.sees( here, *critter ) ) {
+        const_dialogue d( get_const_talker_for( you ), get_const_talker_for( *critter ) );
+        const enchant_cache::special_vision vision = you.enchantment_cache->get_vision( d );
+        if( vision.is_empty() || ( !visible_branch &&
+                                   wr != nullptr && wr->primary_avatar() != nullptr &&
+                                   &you == &wr->u() &&
+                                   ( you.cant_see( p ) || vision.ignores_aiming_cone ) ) ) {
+            return std::nullopt;
+        }
+        view.special = true;
+        view.body = you.enchantment_cache->get_vision_description_struct( vision, d ).id;
+        return view;
+    }
+    critter->populate_render_view( view, FacingDirection::NONE );
+    if( view.character.has_value() || view.monster_overlays.has_value() ) {
+        view.disposition = capture_creature_disposition( here, you, *critter );
+    }
+    return view;
+}
+
+std::string capture_creature_disposition( const map &here, Character &you, const Creature &actor )
+{
+    if( &actor == &you ) {
+        return {};
+    }
+    const bool sees = actor.sees( here, you );
+    const Creature::Attitude attitude = actor.attitude_to( you );
+    std::string id = "overlay_" + Creature::attitude_raw_string( attitude );
+    if( sees && !you.has_trait( trait_id( "INATTENTIVE" ) ) ) {
+        id += "_sees_player";
+    }
+    return id;
+}

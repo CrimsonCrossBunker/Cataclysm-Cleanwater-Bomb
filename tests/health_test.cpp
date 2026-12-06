@@ -1,12 +1,12 @@
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "npc.h"
-#include "type_id.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_npc_suspend( "npc_suspend" );

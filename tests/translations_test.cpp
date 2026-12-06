@@ -4,10 +4,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "hsv_color.h"
-#include "translation_manager.h"
-#include "translations.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/hsv_color.h"
+#include "domains/systems/translation_manager.h"
+#include "domains/systems/translations.h"
 
 // wrapping in another macro to prevent collection of the test string for translation
 #ifndef TRANSLATE_MACRO

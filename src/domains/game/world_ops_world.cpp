@@ -5,7 +5,7 @@
 
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
-#include "overmapbuffer.h"
+#include "domains/systems/overmapbuffer.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::domains::game

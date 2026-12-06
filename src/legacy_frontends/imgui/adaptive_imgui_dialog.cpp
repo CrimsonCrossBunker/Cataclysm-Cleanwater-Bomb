@@ -1,4 +1,4 @@
-#include "adaptive_imgui_dialog.h"
+#include "legacy_frontends/imgui/adaptive_imgui_dialog.h"
 
 #if defined(TILES)
 
@@ -10,8 +10,8 @@
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "translations.h"
-#include "ui_profile.h"
+#include "domains/systems/translations.h"
+#include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 namespace adaptive_imgui_dialog

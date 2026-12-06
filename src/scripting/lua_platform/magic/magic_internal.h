@@ -11,9 +11,9 @@
 #include <utility>
 #include <vector>
 
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_sol.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class spell;

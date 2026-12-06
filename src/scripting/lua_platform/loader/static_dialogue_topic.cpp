@@ -14,9 +14,9 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "dialogue.h"
-#include "lua_platform_content_text.h"
-#include "npc_opinion.h"
+#include "domains/dialogue/dialogue.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "domains/npc/npc_opinion.h"
 #include "scripting/lua_platform/loader/static_dialogue_types.h"
 
 namespace cata::lua_platform::loader_detail

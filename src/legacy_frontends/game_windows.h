@@ -4,7 +4,7 @@
 
 #include <memory>
 
-#include "cursesdef.h"
+#include "legacy_frontends/curses/cursesdef.h"
 
 class game;
 class live_view;

@@ -1,14 +1,14 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_weather.h"
+#include "scripting/lua_platform/lua_platform_weather.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <overmap_ui.h>
-#include <pimpl.h>
-#include <string_id.h>
-#include <translation.h>
+#include "domains/worldgen/overmap_ui.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/string_id.h"
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -24,20 +24,20 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "point.h"
-#include "timed_event.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_gen.h"
-#include "weather_type.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/map/point.h"
+#include "domains/systems/timed_event.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
+#include "domains/worldgen/weather_type.h"
 
 #include "scripting/lua_platform/weather/weather_internal.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform

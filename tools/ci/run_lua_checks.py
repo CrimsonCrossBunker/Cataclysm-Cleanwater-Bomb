@@ -18,7 +18,7 @@ BUILD_INPUTS = {
     "CMakeLists.txt", "Makefile", "tests/CMakeLists.txt", "tests/Makefile",
     "tests/test_support_sources.txt", "src/CMakeLists.txt",
     "src/lua/CMakeLists.txt", "src/sol/config.hpp", "src/main.cpp",
-    "src/init.cpp",
+    "src/domains/game/init.cpp",
 }
 SCAFFOLD_INPUTS = {
     "tools/create_lua_mod.py", "tools/test_create_lua_mod.py",
@@ -71,7 +71,7 @@ def select_checks(paths: list[str] | None) -> dict:
     api = full or any(
         path.startswith(("data/lua/types/", "data/lua/reference/",
                          "src/scripting/lua_platform")) or
-        path in {"src/event.h", "src/init.cpp"}
+        path in {"src/domains/systems/event.h", "src/domains/game/init.cpp"}
         for path in paths)
     build = full or bool(set(paths) & BUILD_INPUTS)
     scaffold = full or any(

@@ -4,21 +4,21 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "craft_reservation.h"
-#include "inventory.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/craft_reservation.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "itype.h"
+#include "domains/items/itype.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "point.h"
-#include "smoking_rack.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/point.h"
+#include "domains/crafting/smoking_rack.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
 
 static const furn_str_id furn_f_forge_rock( "f_forge_rock" );
 static const furn_str_id furn_f_metal_smoking_rack( "f_metal_smoking_rack" );

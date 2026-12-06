@@ -1,4 +1,4 @@
-#include <cata_utility.h>
+#include "domains/systems/cata_utility.h"
 #include <array>
 #include <climits>
 #include <cstddef>
@@ -8,17 +8,17 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "flag.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_location.h"
+#include "domains/items/item_location.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "temp_crafting_inventory.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const flag_id json_flag_ITEM_BROKEN( "ITEM_BROKEN" );

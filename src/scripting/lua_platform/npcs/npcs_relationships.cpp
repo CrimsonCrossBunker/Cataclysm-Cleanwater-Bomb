@@ -1,6 +1,6 @@
 #include "sim/world/world_runtime.h"
-#include "faction.h"
-#include "messages.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/messages.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 #include "sim/world/world_sim_ops.h"
 

@@ -10,16 +10,16 @@
 #include <vector>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "coordinates.h"
-#include "cursesdef.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "domains/map/editmap_types.h"
 #include "game.h"
 #include "legacy_frontends/input/input_context.h"
-#include "memory_fast.h"
-#include "point.h"
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/map/point.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 
 class Creature;
 class field;

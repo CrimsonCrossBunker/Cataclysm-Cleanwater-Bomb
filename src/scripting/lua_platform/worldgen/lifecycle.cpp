@@ -227,7 +227,7 @@ void worldgen_content_transaction::discard()
 
 #else
 
-#include "lua_platform_content_worldgen.h"
+#include "scripting/lua_platform/lua_platform_content_worldgen.h"
 
 namespace cata::lua_platform
 {

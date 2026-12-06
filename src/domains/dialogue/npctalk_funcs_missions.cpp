@@ -1,6 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
-#include "mission.h"
+#include "domains/missions/mission.h"
 
 namespace mission_dialogue
 {

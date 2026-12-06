@@ -559,7 +559,7 @@ bool world_content_transaction::validate( const runtime &owner_runtime,
 
 #else
 
-#include "lua_platform_world_content.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
 
 namespace cata::lua_platform
 {

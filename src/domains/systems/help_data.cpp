@@ -1,4 +1,4 @@
-#include "help.h"
+#include "domains/systems/help.h"
 
 #include <map>
 #include <optional>
@@ -6,13 +6,13 @@
 #include <utility>
 #include <vector>
 
-#include "cata_path.h"
-#include "flexbuffer_json.h"
-#include "mod_id_compat.h"
-#include "path_info.h"
-#include "string_formatter.h"
-#include "text_snippets.h"
-#include "translation.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/mod_id_compat.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/systems/translation.h"
 
 help &get_help()
 {

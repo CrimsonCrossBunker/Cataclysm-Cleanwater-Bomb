@@ -1,12 +1,12 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
-#include "clzones.h"
-#include "rng.h"
+#include "domains/character/player_control.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/rng.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );

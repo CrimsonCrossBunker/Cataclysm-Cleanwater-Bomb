@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "item_location.h"
+#include "domains/items/item_location.h"
 
 using trade_entry_t = std::pair<item_location, int>;
 using trade_select_t = std::vector<trade_entry_t>;

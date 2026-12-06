@@ -4,12 +4,12 @@
 #include <cstdint>
 #include <memory>
 
-#include "catacharset.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "game_ui.h"
-#include "output.h"
-#include "wcwidth.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/menus/game_ui.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/wcwidth.h"
 
 /**
  * Whoever cares, btw. not my base design, but this is how it works:

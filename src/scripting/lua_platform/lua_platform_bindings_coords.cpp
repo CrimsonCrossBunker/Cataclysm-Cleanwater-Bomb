@@ -1,6 +1,6 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
 
 #include <algorithm>
 #include <array>
@@ -13,9 +13,9 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "line.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/line.h"
+#include "domains/map/point.h"
 
 #include "scripting/lua_platform/coords/coords_internal.h"
 

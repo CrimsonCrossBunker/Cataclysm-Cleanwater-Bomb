@@ -13,7 +13,7 @@ class RegressionTest(unittest.TestCase):
     def test_production_behavior(self):
         source = Path(os.environ.get(
             "CCB_AIM_LISTITEM_SOURCE",
-            ROOT / "src/advanced_inv_listitem.cpp")).read_text()
+            ROOT / "src/domains/items/advanced_inv_listitem.cpp")).read_text()
         body = "\n".join(line for line in source.splitlines()
                          if not line.startswith("#include"))
         with tempfile.TemporaryDirectory() as temp:
@@ -58,6 +58,10 @@ struct item_location {
 };
 struct Auto { bool has_rule(item *) const { return false; } } ap;
 Auto &get_auto_pickup() { return ap; }
+namespace ccb::domains::items {
+inline item::aggregate aggregated_contents( const item &it ) { return it.aggregated_contents(); }
+inline const item_category &get_category_of_contents( const item &it ) { return it.get_category_of_contents(); }
+}
 struct advanced_inv_listitem {
     int idx; aim_location area; itype_id id;
     std::vector<item_location> items;

@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 
 enum class description_target : int {
     creature = 0,

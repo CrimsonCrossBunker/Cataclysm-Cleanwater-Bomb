@@ -1,10 +1,10 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/player_session_state.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
-#include "mission.h"
-#include "rng.h"
+#include "domains/character/player_control.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/rng.h"
 
 using namespace ccb::internal::dialogue_split;
 

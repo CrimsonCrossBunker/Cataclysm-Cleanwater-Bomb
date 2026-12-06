@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "player_difficulty.h"
+#include "domains/character/player_difficulty.h"
 
 class Character;
 

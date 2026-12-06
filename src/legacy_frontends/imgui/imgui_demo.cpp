@@ -4,10 +4,10 @@
 #include <string>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/input/input_context.h"
-#include "text.h"
-#include "translations.h"
+#include "domains/systems/text.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 

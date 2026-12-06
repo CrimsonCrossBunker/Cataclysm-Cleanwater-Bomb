@@ -13,15 +13,15 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "coords_fwd.h"
-#include "game_constants.h"
-#include "lru_cache.h"
-#include "map_scale_constants.h"
-#include "map_viewpoint.h"
-#include "point.h"
-#include "safe_reference.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/coords_fwd.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/lru_cache.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/map_viewpoint.h"
+#include "domains/map/point.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/systems/type_id.h"
 
 class map;
 class vehicle;

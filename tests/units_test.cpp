@@ -1,14 +1,14 @@
 #include <string>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
-#include "math_defines.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/math_defines.h"
 #include "options_helpers.h"
-#include "units.h"
-#include "units_utility.h"
+#include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
 
 TEST_CASE( "units_have_correct_ratios", "[units]" )
 {

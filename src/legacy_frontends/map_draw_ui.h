@@ -6,10 +6,10 @@
 #include <optional>
 #include <string>
 
-#include "color.h"
-#include "coordinates.h"
-#include "maptile_fwd.h"
-#include "type_id.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/maptile_fwd.h"
+#include "domains/systems/type_id.h"
 
 class map;
 struct drawsq_params;

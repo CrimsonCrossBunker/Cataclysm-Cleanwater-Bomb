@@ -5,12 +5,12 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
-#include "player_control.h"
-#include "player_identity.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/character/player_control.h"
+#include "domains/character/player_identity.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

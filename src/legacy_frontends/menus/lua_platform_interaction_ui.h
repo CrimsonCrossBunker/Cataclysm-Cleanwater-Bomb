@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 class string_input_popup_imgui;
 class uilist;

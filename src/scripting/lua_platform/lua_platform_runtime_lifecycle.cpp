@@ -1,4 +1,4 @@
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -13,14 +13,14 @@
 #include <utility>
 #include <vector>
 
-#include "creature_tracker.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_character_tasks.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_values.h"
-#include "monster.h"
-#include "vehicle.h"
+#include "domains/creatures/creature_tracker.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_character_tasks.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/creatures/monster.h"
+#include "domains/vehicles/vehicle.h"
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
 

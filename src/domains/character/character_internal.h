@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_DOMAINS_CHARACTER_CHARACTER_INTERNAL_H
 #define CATA_SRC_DOMAINS_CHARACTER_CHARACTER_INTERNAL_H
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 
 namespace ccb::internal::character_split
 {

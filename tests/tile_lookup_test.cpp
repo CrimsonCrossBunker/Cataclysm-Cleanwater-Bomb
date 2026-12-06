@@ -6,12 +6,12 @@
 #include <type_traits>
 #include <utility>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "mapdata.h"
+#include "domains/map/mapdata.h"
 #include "legacy_frontends/sdl/tile_lookup.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static_assert( std::is_same_v<decltype( std::declval<const tile_lookup_res &>().tile() ),
                const tile_type &>, "Resolved metadata must remain read-only" );

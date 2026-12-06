@@ -246,7 +246,7 @@ def parse_json_registrations(contents: str) -> list[dict[str, object]]:
                 "handler_expression": normalized_handler,
                 "compile_context": contexts[source_line],
                 "source": {
-                    "path": "src/init.cpp",
+                    "path": "src/domains/game/init.cpp",
                     "line": source_line,
                     "symbol": "DynamicDataLoader::initialize",
                 },
@@ -554,7 +554,7 @@ def add_logical_conditions(
                     "alias_role": "special",
                     "alias_group": [key],
                     "source": source_reference(
-                        "src/condition.cpp",
+                        "src/domains/dialogue/condition.cpp",
                         condition_contents,
                         offset,
                         "conditional_t::conditional_t",
@@ -724,8 +724,8 @@ def source_fingerprint(root: Path, paths: Iterable[str]) -> str:
 
 def build_contracts(
         root: Path = REPOSITORY_ROOT) -> dict[str, dict[str, object]]:
-    init_cpp = read_text(root, "src/init.cpp")
-    condition_cpp = read_text(root, "src/condition.cpp")
+    init_cpp = read_text(root, "src/domains/game/init.cpp")
+    condition_cpp = read_text(root, "src/domains/dialogue/condition.cpp")
     dialogue_effect_parse_cpp = read_text(
         root, "src/domains/dialogue/dialogue_effect_parse.cpp"
     )
@@ -737,14 +737,14 @@ def build_contracts(
     complex_conditions = parse_parser_vector(
         condition_cpp,
         "std::vector<condition_parser>\nparsers =",
-        "src/condition.cpp",
+        "src/domains/dialogue/condition.cpp",
         "object_member",
         source_symbol="parsers",
     )
     simple_conditions = parse_parser_vector(
         condition_cpp,
         "std::vector<condition_parser>\nparsers_simple =",
-        "src/condition.cpp",
+        "src/domains/dialogue/condition.cpp",
         "condition_string",
         order_offset=len(complex_conditions),
         source_symbol="parsers_simple",
@@ -836,8 +836,8 @@ def build_contracts(
         effect_docs,
     )
     input_paths = [
-        "src/init.cpp",
-        "src/condition.cpp",
+        "src/domains/game/init.cpp",
+        "src/domains/dialogue/condition.cpp",
         "src/domains/dialogue/dialogue_effect_parse.cpp",
         *scan["paths"],
         *git_tracked_files(root, "doc/JSON"),
@@ -855,7 +855,7 @@ def build_contracts(
         "inventory_kind": "json_object_types",
         "source": {
             **common_source,
-            "registrations": "src/init.cpp#DynamicDataLoader::initialize",
+            "registrations": "src/domains/game/init.cpp#DynamicDataLoader::initialize",
         },
         "summary": {
             "registration_calls": len(registrations),
@@ -886,8 +886,8 @@ def build_contracts(
         "inventory_kind": "eoc_conditions",
         "source": {
             **common_source,
-            "parser": "src/condition.cpp#conditional_t::conditional_t",
-            "variable_parser": "src/condition.cpp#var_info::_deserialize",
+            "parser": "src/domains/dialogue/condition.cpp#conditional_t::conditional_t",
+            "variable_parser": "src/domains/dialogue/condition.cpp#var_info::_deserialize",
         },
         "summary": {
             "complex_parser_registrations": len(complex_conditions),

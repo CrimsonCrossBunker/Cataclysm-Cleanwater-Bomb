@@ -5,13 +5,13 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "cata_assert.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "npc.h"
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/world/world_runtime.h"
 

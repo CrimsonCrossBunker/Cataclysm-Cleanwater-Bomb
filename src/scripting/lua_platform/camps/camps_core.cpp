@@ -1,4 +1,4 @@
-#include "lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include "scripting/lua_platform/camps/camps_internal.h"
 #include "sim/world/world_runtime.h"
 

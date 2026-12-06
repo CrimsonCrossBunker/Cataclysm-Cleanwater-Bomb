@@ -1,29 +1,29 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <calendar.h>
-#include <character_id.h>
-#include <inventory.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/items/inventory.h"
 #include <item.h>
-#include <item_contents.h>
-#include <item_location.h>
-#include <item_pocket.h>
-#include <item_uid.h>
+#include "domains/items/item_contents.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/item_uid.h"
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_items.h>
-#include <lua_platform_runtime.h>
-#include <lua_platform_trade.h>
-#include <npc.h>
-#include <npc_opinion.h>
-#include <npctrade.h>
-#include <pimpl.h>
-#include <pocket_type.h>
-#include <type_id.h>
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "domains/npc/npc.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/npc/npctrade.h"
+#include "domains/character/pimpl.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -39,10 +39,10 @@ extern "C" {
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
 #include "player_helpers.h"
-#include "talker_npc.h"
+#include "domains/dialogue/talker_npc.h"
 
 static const itype_id itype_2x4( "2x4" );
 static const itype_id itype_9mm( "9mm" );

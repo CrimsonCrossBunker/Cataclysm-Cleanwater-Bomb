@@ -40,9 +40,9 @@ extern "C" {
     #pragma GCC diagnostic pop
 #endif
 
-#include "init.h"
-#include "native_file_path.h"
-#include "path_info.h"
+#include "domains/game/init.h"
+#include "domains/systems/native_file_path.h"
+#include "domains/systems/path_info.h"
 
 namespace fs = std::filesystem;
 

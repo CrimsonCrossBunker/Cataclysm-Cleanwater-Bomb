@@ -5,11 +5,11 @@
 #include <array>
 #include <string>
 
-#include "coordinates.h"
-#include "point.h"
-#include "translation.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"

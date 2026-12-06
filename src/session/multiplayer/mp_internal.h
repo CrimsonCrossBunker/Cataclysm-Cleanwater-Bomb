@@ -12,12 +12,12 @@
 #include <utility>
 #include <vector>
 
-#include "character_id.h"
-#include "coordinates.h"
-#include "mp_apply_watchdog.h"
-#include "mp_gamestate.h"
-#include "mp_inventory_activity.h"
-#include "mp_world_session.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "session/multiplayer/mp_apply_watchdog.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_inventory_activity.h"
+#include "session/multiplayer/mp_world_session.h"
 
 class Character;
 class JsonObject;

@@ -12,9 +12,9 @@
 #include <type_traits>
 #include <vector>
 
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "smooth_lighting.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
 
 struct renderer_recovery_test_support;
 

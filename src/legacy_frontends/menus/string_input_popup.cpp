@@ -4,24 +4,24 @@
 #include <cctype>
 #include <climits>
 
-#include "cata_scope_helpers.h"
-#include "catacharset.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/catacharset.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "generic_factory.h"
+#include "domains/systems/generic_factory.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
-#include "output.h"
+#include "domains/systems/input_enums.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "ret_val.h"
-#include "translation.h"
-#include "translations.h"
-#include "try_parse_integer.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/try_parse_integer.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/uistate.h"
-#include "wcwidth.h"
+#include "domains/systems/wcwidth.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -31,7 +31,7 @@
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
 
-    #include "options.h"
+    #include "domains/systems/options.h"
 #endif
 
 #include <algorithm>

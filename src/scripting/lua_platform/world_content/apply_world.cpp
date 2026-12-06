@@ -564,7 +564,7 @@ void world_content_transaction::impl::apply_mapgens()
 
 #else
 
-#include "lua_platform_world_content.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
 
 namespace cata::lua_platform
 {

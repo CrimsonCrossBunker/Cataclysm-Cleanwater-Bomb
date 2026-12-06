@@ -8,9 +8,9 @@
 #include <optional>
 #include <vector>
 
-#include "coordinates.h"
-#include "pathfinding.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/pathfinding.h"
+#include "domains/systems/type_id.h"
 
 class Creature;
 class field;

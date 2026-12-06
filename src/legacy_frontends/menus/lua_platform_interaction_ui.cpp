@@ -11,25 +11,25 @@
 #include <utility>
 #include <vector>
 
-#include <translation.h>
+#include "domains/systems/translation.h"
 
 #include "avatar.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/character/player_session_state.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
-#include "game_inventory.h"
+#include "domains/items/game_inventory.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "legacy_frontends/menus/game_inventory_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_interaction.h"
+#include "scripting/lua_platform/lua_platform_interaction.h"
 #include "legacy_frontends/menus/lua_platform_interaction_ui.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "overmap_ui.h"
+#include "domains/worldgen/overmap_ui.h"
 #include "legacy_frontends/menus/popup.h"
-#include "ranged.h"
+#include "domains/combat/ranged.h"
 #include "legacy_frontends/menus/uilist.h"
 
 namespace cata::lua_platform

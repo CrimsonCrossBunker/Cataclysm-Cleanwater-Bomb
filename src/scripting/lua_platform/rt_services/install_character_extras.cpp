@@ -12,17 +12,17 @@
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
-#include "bodypart.h"
-#include "calendar.h"
-#include "character.h"
-#include "character_martial_arts.h"
-#include "creature.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_values.h"
-#include "type_id.h"
-#include "units.h"
-#include "wound.h"
+#include "domains/character/bionics.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/creatures/creature.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/character/wound.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

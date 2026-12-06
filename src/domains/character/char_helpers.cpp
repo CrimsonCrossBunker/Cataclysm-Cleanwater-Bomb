@@ -1,6 +1,6 @@
 #include "domains/character/character_internal.h"
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/map/map_vision_ops.h"
 
 namespace ccb::internal::character_split

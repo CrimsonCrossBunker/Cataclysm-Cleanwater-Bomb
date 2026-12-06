@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "overmap_ui.h"
+#include "domains/worldgen/overmap_ui.h"
 
 class input_context;
 class nc_color;

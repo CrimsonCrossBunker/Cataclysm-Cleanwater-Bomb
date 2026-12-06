@@ -1,17 +1,17 @@
-#include "addiction.h"
+#include "domains/character/addiction.h"
 
 #include <algorithm>
 #include <map>
 #include <memory>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "enums.h"
+#include "domains/character/character.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "itype.h"
+#include "domains/items/itype.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "value_ptr.h"
+#include "domains/systems/value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 

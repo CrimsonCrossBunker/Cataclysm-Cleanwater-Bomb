@@ -11,19 +11,19 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/calendar.h"
 #include "core/item_fwd.h"
-#include "damage.h"
+#include "domains/combat/damage.h"
 #include "domains/items/item_types.h"
-#include "enums.h"
-#include "gun_mode.h"
-#include "item_location.h"
-#include "item_reload.h"
-#include "ranged.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/enums.h"
+#include "domains/items/gun_mode.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
+#include "domains/combat/ranged.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

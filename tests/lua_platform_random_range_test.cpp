@@ -1,10 +1,10 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <calendar.h>
-#include "flexbuffer_json.h"
-#include <point.h>
-#include <talker.h>
+#include "domains/systems/calendar.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <cstddef>
 #include <initializer_list>
 #include <random>
@@ -24,25 +24,25 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "condition.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "global_vars.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
-#include "rng.h"
-#include "weighted_list.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/weighted_list.h"
 
 TEST_CASE( "lua_platform_random_accepts_native_integer_boundaries",
            "[lua][platform][random_range][semantic]" )

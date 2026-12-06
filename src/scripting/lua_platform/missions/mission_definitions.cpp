@@ -1,15 +1,15 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_missions.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
 
-#include <coordinates.h>
-#include <dialogue_chatbin.h>
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue_chatbin.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <point.h>
-#include <translation.h>
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <cstddef>
 #include <exception>
@@ -21,18 +21,18 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "character_action_guard.h"
-#include "character_id.h"
-#include "dialogue_helpers.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_enums.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "map_scale_constants.h"
-#include "mission.h"
-#include "mission_dialogue.h"
-#include "type_id.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/missions/mission.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/missions/missions_internal.h"
 #include "sim/world/world_runtime.h"

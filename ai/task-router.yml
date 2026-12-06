@@ -37,7 +37,7 @@ entries:
       - Confirm the CCB loader and registered type before copying upstream JSON.
   - id: eoc
     keywords: [EOC, effect_on_condition, condition, effect, talker, 条件, 效果]
-    paths: [data/json/, data/mods/, src/condition.cpp, src/domains/dialogue/dialogue_effect_parse.cpp]
+    paths: [data/json/, data/mods/, src/domains/dialogue/condition.cpp, src/domains/dialogue/dialogue_effect_parse.cpp]
     project_ids: [core-data, bundled-mods]
     documentation_ids: [eoc.overview, reference.eoc-conditions, reference.eoc-effects]
     source_symbols: [effect_on_condition]
@@ -48,7 +48,7 @@ entries:
       - EOC syntax may differ when CCB registrations lag or diverge from upstream.
   - id: lua-api
     keywords: [Lua, LuaLS, Platform, callback, hook, 脚本, 能力]
-    paths: [data/lua/, tools/lua_api/, src/main.cpp, src/game_io.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/lua_platform*.h']
+    paths: [data/lua/, tools/lua_api/, src/main.cpp, src/domains/game/game_io.cpp, 'src/scripting/lua_platform/**/*.cpp', 'src/scripting/lua_platform/lua_platform*.h']
     project_ids: [lua-api]
     documentation_ids: [architecture.lua-first-platform, architecture.lua-first-glossary]
     source_symbols: [platform_version]
@@ -82,7 +82,7 @@ entries:
       - Shared ancestry does not make newer upstream behaviour authoritative for CCB.
   - id: save-compatibility
     keywords: [save, load, serialization, migration, world, 存档, 加载, 序列化, 迁移]
-    paths: [src/savegame.cpp, src/savegame_json.cpp, src/savegame_legacy.cpp, src/legacy_frontends/worldfactory.cpp]
+    paths: [src/domains/savegame/savegame.cpp, src/domains/savegame/savegame_json.cpp, src/domains/savegame/savegame_legacy.cpp, src/legacy_frontends/worldfactory.cpp]
     project_ids: [engine, tests]
     documentation_ids: [compatibility.save]
     source_symbols: []

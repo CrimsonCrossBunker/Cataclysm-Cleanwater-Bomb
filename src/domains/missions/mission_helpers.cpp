@@ -5,20 +5,20 @@
 #include <string>
 #include <vector>
 
-#include "basecamp.h"
-#include "cata_utility.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "enum_conversions.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "point.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
-#include "skill.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/character/skill.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 static const skill_id skill_bashing( "bashing" );
 static const skill_id skill_cutting( "cutting" );

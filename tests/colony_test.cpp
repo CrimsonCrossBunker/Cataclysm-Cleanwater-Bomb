@@ -6,7 +6,7 @@
 #include <vector> // range-insert testing
 
 #include "cata_catch.h"
-#include "colony.h"
+#include "domains/systems/colony.h"
 #include "colony_list_test_helpers.h"
 
 // Fast xorshift+128 random number generator function

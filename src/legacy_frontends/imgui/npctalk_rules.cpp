@@ -1,4 +1,4 @@
-#include "npctalk_rules.h"
+#include "domains/npc/npctalk_rules.h"
 
 #include <iterator>
 #include <map>
@@ -9,23 +9,23 @@
 #include <utility>
 #include <vector>
 
-#include "auto_pickup.h"
+#include "domains/items/auto_pickup.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "character_id.h"
-#include "color.h"
-#include "debug.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/color.h"
+#include "domains/systems/debug.h"
 #include "game.h"
-#include "game_constants.h"
+#include "domains/systems/game_constants.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
+#include "domains/systems/input_enums.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "npc.h"
-#include "pimpl.h"
-#include "string_formatter.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "domains/character/char_bionics_ops.h"
 

@@ -1,4 +1,4 @@
-#include "safemode_ui.h"
+#include "domains/systems/safemode_ui.h"
 
 #include <array>
 #include <filesystem>
@@ -7,19 +7,19 @@
 #include <string_view>
 #include <vector>
 
-#include "cata_path.h"
-#include "cata_utility.h"
-#include "debug.h"
-#include "filesystem.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
-#include "monstergenerator.h"
-#include "mtype.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/creatures/monstergenerator.h"
+#include "domains/creatures/mtype.h"
 #include "domains/systems/output_text.h"
-#include "path_info.h"
-#include "translations.h"
-#include "worldfactory.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/translations.h"
+#include "domains/game/worldfactory.h"
 
 safemode &get_safemode()
 {

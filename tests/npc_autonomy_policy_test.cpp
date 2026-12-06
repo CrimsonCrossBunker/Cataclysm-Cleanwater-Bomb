@@ -1,5 +1,5 @@
 #include "cata_catch.h"
-#include "npc_autonomy.h"
+#include "domains/npc/npc_autonomy.h"
 
 TEST_CASE( "npc_autonomy_supply_quotas", "[npc][autonomy][policy]" )
 {

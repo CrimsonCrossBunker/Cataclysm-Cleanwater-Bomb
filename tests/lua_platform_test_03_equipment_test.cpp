@@ -4,24 +4,24 @@
 #include "domains/items/item_crafting_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "ret_val.h"
-#include "visitable.h"
-#include <avatar.h>
-#include <calendar.h>
-#include <character.h>
-#include <character_id.h>
-#include <faction.h>
-#include <inventory.h>
+#include "domains/systems/ret_val.h"
+#include "domains/items/visitable.h"
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/npc/faction.h"
+#include "domains/items/inventory.h"
 #include <item.h>
-#include <item_location.h>
-#include <item_uid.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_items.h>
-#include <lua_platform_npcs.h>
-#include <pimpl.h>
-#include <talker_character.h>
-#include <type_id.h>
-#include <units.h>
+#include "domains/items/item_location.h"
+#include "domains/items/item_uid.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "domains/character/pimpl.h"
+#include "domains/dialogue/talker_character.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -33,12 +33,12 @@
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
+#include "domains/character/bionics.h"
 #include "cata_catch.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_sol.h"
-#include "npc.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/npc.h"
 
 static const bionic_id bio_blade( "bio_blade" );
 static const bionic_id bio_power_storage( "bio_power_storage" );

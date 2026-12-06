@@ -2,14 +2,14 @@
 
 #include <string>
 
-#include "cata_assert.h"
-#include "color.h"
-#include "cursesdef.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input.h"
-#include "loading_ui.h"
-#include "output.h"
+#include "domains/systems/loading_ui.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 #if defined(__ANDROID__)

@@ -9,13 +9,13 @@
 #include <vector>
 
 #include "domains/map/editmap_types.h"
-#include "enums.h"
-#include "flat_set.h"
-#include "game_constants.h"
-#include "item_location.h"
-#include "json.h"
-#include "omdata.h"
-#include "type_id.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flat_set.h"
+#include "domains/systems/game_constants.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/systems/type_id.h"
 
 namespace ccb::sim
 {

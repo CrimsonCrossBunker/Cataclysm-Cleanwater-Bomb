@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_LEGACY_FRONTENDS_MENUS_CREATURE_UI_H
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_CREATURE_UI_H
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 
 class Creature;
 class Character;

@@ -14,10 +14,10 @@
 #include <utility>
 #include <vector>
 
-#include "json.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
+#include "domains/systems/json.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform
 {

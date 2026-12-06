@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_SDLTILES_H
 #define CATA_SRC_SDLTILES_H
 
-#include "point.h" // IWYU pragma: keep
+#include "domains/map/point.h" // IWYU pragma: keep
 
 namespace catacurses
 {
@@ -16,11 +16,11 @@ class window;
 #include <optional>
 #include <string>
 
-#include "atlas_bake_plan.h"
-#include "color_loader.h"
-#include "coords_fwd.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
+#include "domains/systems/color_loader.h"
+#include "domains/map/coords_fwd.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "string_id.h"
+#include "domains/systems/string_id.h"
 
 #if defined(__APPLE__)
     // For TARGET_OS_IPHONE macro to test if is on iOS

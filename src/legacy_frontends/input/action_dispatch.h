@@ -5,9 +5,9 @@
 #include <optional>
 #include <vector>
 
-#include "action.h"
-#include "coordinates.h"
-#include "item_location.h"
+#include "domains/game/action.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
 
 class Character;
 class game;

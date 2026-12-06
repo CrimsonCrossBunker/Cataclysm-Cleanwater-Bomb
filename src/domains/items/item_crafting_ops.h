@@ -11,20 +11,20 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "color.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
-#include "craft_command.h"
-#include "craft_reservation.h"
-#include "craft_result_state.h"
-#include "crafting_enums.h"
-#include "enums.h"
-#include "item_components.h"
-#include "item_reload.h"
-#include "proficiency.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/crafting/craft_command.h"
+#include "domains/crafting/craft_reservation.h"
+#include "domains/crafting/craft_result_state.h"
+#include "domains/crafting/crafting_enums.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_components.h"
+#include "domains/items/item_reload.h"
+#include "domains/character/proficiency.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class enchant_cache;

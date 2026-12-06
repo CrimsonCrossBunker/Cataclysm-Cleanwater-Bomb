@@ -6,9 +6,9 @@
 #include <optional>
 #include <string>
 
-#include "lua_platform_sol.h"
-#include "type_id.h"
-#include "calendar.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/calendar.h"
 
 class Creature;
 class effect;

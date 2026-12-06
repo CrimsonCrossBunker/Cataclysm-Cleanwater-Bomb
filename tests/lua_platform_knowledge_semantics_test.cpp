@@ -1,12 +1,12 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 
-#include <coordinates.h>
-#include <math_parser_diag_value.h>
-#include <pimpl.h>
-#include <talker.h>
+#include "domains/systems/coordinates.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/character/pimpl.h"
+#include "domains/dialogue/talker.h"
 #include <cstddef>
 #include <optional>
 #include <random>
@@ -19,40 +19,40 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "character_martial_arts.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
-#include "global_vars.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/global_vars.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "magic.h"
-#include "martialarts.h"
-#include "messages.h"
-#include "mtype.h"
-#include "npc.h"
-#include "options.h"
-#include "rng.h"
-#include "skill.h"
-#include "talker_topic.h"
-#include "translation.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/magic.h"
+#include "domains/character/martialarts.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
+#include "domains/character/skill.h"
+#include "domains/dialogue/talker_topic.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_longsword( "longsword" );
 static const itype_id itype_test_hazmat_shirt( "test_hazmat_shirt" );

@@ -10,9 +10,9 @@
 #include <string_view>
 #include <vector>
 
-#include "coordinates.h"
-#include "lua_platform_sol.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/point.h"
 
 namespace cata::lua_platform::coords_detail
 {

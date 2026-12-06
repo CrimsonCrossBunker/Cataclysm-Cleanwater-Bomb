@@ -2,12 +2,12 @@
 
 #include <algorithm>
 
-#include "all_enum_values.h"
-#include "cata_assert.h"
-#include "cuboid_rectangle.h"
-#include "global_vars.h"
-#include "line.h"
-#include "mapgen_functions.h"
+#include "domains/systems/all_enum_values.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/systems/global_vars.h"
+#include "domains/map/line.h"
+#include "domains/worldgen/mapgen_functions.h"
 
 #include "sim/world/world_runtime.h"
 namespace ccb::internal::mapgen_split

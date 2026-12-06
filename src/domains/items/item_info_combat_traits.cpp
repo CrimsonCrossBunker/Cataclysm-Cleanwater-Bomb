@@ -5,7 +5,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
+#include "domains/systems/options.h"
 using namespace ccb::internal::item_sub_split;
 
 static const itype_id itype_disassembly( "disassembly" );

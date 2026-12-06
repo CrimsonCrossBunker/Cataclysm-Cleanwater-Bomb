@@ -5,7 +5,7 @@
 // Extracted RemovePartHandler hierarchy from vehicle.h.
 // Out-of-line implementations live in src/domains/vehicles/vehicle_construct_parts.cpp.
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 
 class item;
 class map;

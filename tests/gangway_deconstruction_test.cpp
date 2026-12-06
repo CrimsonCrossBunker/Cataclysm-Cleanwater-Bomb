@@ -1,21 +1,21 @@
 #include <map>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "construction.h"
-#include "coordinates.h"
+#include "domains/crafting/construction.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "player_activity.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "requirements.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/map/point.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/map/map_world_ops.h"
 
 static const construction_str_id construction_constr_metal_gangway( "constr_metal_gangway" );

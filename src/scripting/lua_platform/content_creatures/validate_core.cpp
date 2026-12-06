@@ -501,7 +501,7 @@ bool creatures_content_transaction::validate( const runtime &owner_runtime,
 
 #else
 
-#include "lua_platform_content_creatures.h"
+#include "scripting/lua_platform/lua_platform_content_creatures.h"
 
 namespace cata::lua_platform
 {

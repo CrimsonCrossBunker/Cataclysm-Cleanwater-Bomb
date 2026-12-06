@@ -1,4 +1,4 @@
-#include "calendar_ui.h"
+#include "legacy_frontends/menus/calendar_ui.h"
 
 #include <algorithm>
 #include <array>
@@ -7,12 +7,12 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "string_formatter.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/uilist.h"
 
 namespace

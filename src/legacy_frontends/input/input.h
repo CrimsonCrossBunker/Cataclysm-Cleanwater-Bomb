@@ -6,8 +6,8 @@
 #include <string>
 #include <vector>
 
-#include "input_enums.h"
-#include "translation.h"
+#include "domains/systems/input_enums.h"
+#include "domains/systems/translation.h"
 
 class cata_path;
 

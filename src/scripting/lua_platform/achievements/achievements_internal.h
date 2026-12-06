@@ -8,9 +8,9 @@
 #include <unordered_set>
 #include <vector>
 
-#include "lua_platform_sol.h"
-#include "calendar.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/type_id.h"
 
 class achievement;
 namespace ccb::sim

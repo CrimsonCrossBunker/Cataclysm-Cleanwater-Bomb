@@ -577,7 +577,7 @@ ifeq ($(PCH), 1)
   endif
 endif
 
-CPPFLAGS += -Isrc -I$(ODIR) -isystem ${SRC_DIR}/third-party -isystem ${SRC_DIR}/third-party/asio/asio/include $(DEFINES)
+CPPFLAGS += -Isrc -Isrc/domains/systems -I$(ODIR) -isystem ${SRC_DIR}/third-party -isystem ${SRC_DIR}/third-party/asio/asio/include $(DEFINES)
 CXXFLAGS += $(WARNINGS) $(DEBUG) $(DEBUGSYMS) $(PROFILE) $(OTHERS)
 TOOL_CXXFLAGS = -DCATA_IN_TOOL
 DEFINES += -DZSTD_STATIC_LINKING_ONLY -DZSTD_DISABLE_ASM -DFMT_USE_LOCALE=0
@@ -1103,21 +1103,24 @@ LUA_C_SOURCE_NAMES := \
   lzio.c
 LUA_C_SOURCES := $(addprefix $(SRC_DIR)/lua/,$(LUA_C_SOURCE_NAMES))
 LUA_PLATFORM_ENABLED_SOURCES := \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_a.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_content_registry_forwarders_b.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_dialogue.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_snapshots.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_registry.cpp \
   $(SRC_DIR)/scripting/lua_platform/lua_platform_services.cpp \
-  $(SRC_DIR)/scripting/lua_platform/lua_platform_values.cpp
+  $(SRC_DIR)/scripting/lua_platform/lua_platform_values.cpp \
+  $(SRC_DIR)/scripting/lua_platform/lua_script_hook_adapter_ext.cpp
 THIRD_PARTY_SOURCES := $(wildcard $(SRC_DIR)/third-party/flatbuffers/*.cpp $(SRC_DIR)/third-party/fmt/*.cc)
 THIRD_PARTY_C_SOURCES := $(wildcard $(SRC_DIR)/third-party/zstd/common/*.c $(SRC_DIR)/third-party/zstd/compress/*.c $(SRC_DIR)/third-party/zstd/decompress/*.c)
 HEADERS := $(wildcard $(SRC_DIR)/*.h) $(MODULAR_HEADERS)
 TESTSRC := $(wildcard tests/*.cpp)
 TESTHDR := $(wildcard tests/*.h)
-JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/wcwidth.cpp src/json.cpp src/json_split_object.cpp src/json_split_array.cpp src/json_split_text_in.cpp src/json_split_errors_read.cpp
+JSON_FORMATTER_SOURCES := $(wildcard tools/format/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
 JSON_FORMATTER_HEADERS := $(wildcard tools/format/*.h)
 ZZIP_SOURCES := tools/save/zzip_main.cpp
-CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/wcwidth.cpp src/json.cpp src/json_split_object.cpp src/json_split_array.cpp src/json_split_text_in.cpp src/json_split_errors_read.cpp
+CHKJSON_SOURCES := $(wildcard src/chkjson/*.cpp) src/domains/systems/wcwidth.cpp src/domains/systems/json.cpp src/domains/systems/json_split_object.cpp src/domains/systems/json_split_array.cpp src/domains/systems/json_split_text_in.cpp src/domains/systems/json_split_errors_read.cpp
 CLANG_TIDY_PLUGIN_SOURCES := \
   $(wildcard tools/clang-tidy-plugin/*.cpp tools/clang-tidy-plugin/*/*.cpp)
 CLANG_TIDY_PLUGIN_HEADERS := \
@@ -1302,7 +1305,7 @@ $(PCH_P): $(PCH_H)
 
 $(BUILD_PREFIX)$(TARGET_NAME).a: $(OBJS) $(LUA_PLATFORM_LINK_MODE_STAMP)
 	$(RM) $@
-	$(AR) $(AR_FLAGS) rcs $(BUILD_PREFIX)$(TARGET_NAME).a $(filter-out $(ODIR)/main.o $(ODIR)/messages.o,$(OBJS))
+	$(AR) $(AR_FLAGS) rcs $(BUILD_PREFIX)$(TARGET_NAME).a $(filter-out $(ODIR)/main.o $(ODIR)/domains/systems/messages.o,$(OBJS))
 
 .PHONY: FORCE_LUA_PLATFORM_LINK_MODE version prefix
 FORCE_LUA_PLATFORM_LINK_MODE:
@@ -1396,7 +1399,7 @@ check-builtin-mod-manifest:
 $(BUILTIN_MODS_HEADER): tools/generate_builtin_mods.py tools/bundled_mod_metadata.py tools/lua_api/extract_translations.py $(BUILTIN_MOD_SOURCES) | check-builtin-mod-manifest
 	@:
 
-$(ODIR)/mod_manager.o: $(BUILTIN_MODS_HEADER)
+$(ODIR)/domains/systems/mod_manager.o: $(BUILTIN_MODS_HEADER)
 
 TEST_MO := data/mods/TEST_DATA/lang/mo/ru/LC_MESSAGES/TEST_DATA.mo
 
@@ -1416,7 +1419,7 @@ lang/mo_built.stamp: $(MO_DEPS)
 localization: lang/mo_built.stamp
 
 $(CHKJSON_BIN): $(CHKJSON_SOURCES)
-	$(LINK.cc) $(OUTPUT_OPTION) $(TOOL_CXXFLAGS) -Isrc/chkjson -Isrc -isystem src/third-party $^
+	$(LINK.cc) $(OUTPUT_OPTION) $(TOOL_CXXFLAGS) -Isrc/chkjson -Isrc -Isrc/domains/systems -isystem src/third-party $^
 
 json-check: $(CHKJSON_BIN)
 	./$(CHKJSON_BIN)
@@ -1671,7 +1674,7 @@ astyle-all: $(ASTYLE_SOURCES)
 	mkdir -p $(ODIR) && touch $(ODIR)/.astyle-check-stamp
 
 # Test whether the system has a version of astyle that supports --dry-run
-ifeq ($(shell $(ASTYLE_BINARY) -Q -X --dry-run src/character.h >/dev/null 2>/dev/null && echo foo),foo)
+ifeq ($(shell $(ASTYLE_BINARY) -Q -X --dry-run src/domains/character/character.h >/dev/null 2>/dev/null && echo foo),foo)
   ASTYLE_CHECK=$(shell $(ASTYLE_BINARY) --options=.astylerc --dry-run -X -Q --ascii $(ASTYLE_SOURCES) | sed -E "s/Formatted[[:space:]]+(.*)/Needs formatting: \1\\\n/" | tr -d '\n')
 endif
 
@@ -1711,7 +1714,7 @@ style-all-json-parallel: $(JSON_FORMATTER_BIN)
 	$(JSON_STYLE_FIND) | xargs -0 -L 1 -P $$(nproc) $(JSON_FORMATTER_BIN)
 
 $(JSON_FORMATTER_BIN): $(JSON_FORMATTER_SOURCES)
-	$(LINK.cc) $(OUTPUT_OPTION) -MMD -MP $(TOOL_CXXFLAGS) -Itools/format -Isrc -isystem src/third-party $^
+	$(LINK.cc) $(OUTPUT_OPTION) -MMD -MP $(TOOL_CXXFLAGS) -Itools/format -Isrc -Isrc/domains/systems -isystem src/third-party $^
 
 $(BUILD_PREFIX)zstd.a: $(filter $(ODIR)/third-party/zstd/%.o,$(OBJS))
 	$(AR) $(AR_FLAGS) rcs $(BUILD_PREFIX)zstd.a $^

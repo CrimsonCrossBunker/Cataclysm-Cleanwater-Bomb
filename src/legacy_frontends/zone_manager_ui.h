@@ -5,9 +5,9 @@
 #include <memory>
 #include <optional>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/game/game_types.h"
-#include "memory_fast.h"
+#include "domains/systems/memory_fast.h"
 
 class zone_edit_session;
 

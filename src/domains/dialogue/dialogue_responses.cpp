@@ -2,7 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const activity_id ACT_TRAIN( "ACT_TRAIN" );
 static const efftype_id effect_narcosis( "narcosis" );

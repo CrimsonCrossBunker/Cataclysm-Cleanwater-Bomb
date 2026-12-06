@@ -6,18 +6,18 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "faction.h"
-#include "json.h"
-#include "mission.h"
-#include "mtype.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/json.h"
+#include "domains/missions/mission.h"
+#include "domains/creatures/mtype.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 struct oter_type_t;
 

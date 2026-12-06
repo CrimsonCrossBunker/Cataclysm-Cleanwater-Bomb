@@ -1,4 +1,4 @@
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "scripting/lua_platform/rt_hooks/impl.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -16,11 +16,11 @@
 #include <utility>
 #include <vector>
 
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform::detail
 {

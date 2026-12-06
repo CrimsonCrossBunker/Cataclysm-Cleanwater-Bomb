@@ -1,6 +1,6 @@
 #if defined(SDL_SOUND)
 
-#include "sound_backend.h"
+#include "legacy_frontends/audio/sound_backend.h"
 
 #include <SDL3/SDL.h>
 #include <SDL3_mixer/SDL_mixer.h>
@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include "debug.h"
+#include "domains/systems/debug.h"
 
 #define dbg(x) DebugLog((x), D_SDL) << __FILE__ << ":" << __LINE__ << ": "
 

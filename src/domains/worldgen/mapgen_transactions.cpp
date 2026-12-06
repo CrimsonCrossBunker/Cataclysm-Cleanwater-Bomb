@@ -11,20 +11,20 @@
 #include <unordered_map>
 #include <vector>
 
-#include "coordinates.h"
-#include "json.h"
-#include "json_loader.h"
-#include "map_scale_constants.h"
-#include "mapbuffer.h"
-#include "mapgen_functions.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "point.h"
-#include "savegame.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapbuffer.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
+#include "domains/savegame/savegame.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "submap.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/map/submap.h"
+#include "domains/systems/translations.h"
 
 namespace
 {

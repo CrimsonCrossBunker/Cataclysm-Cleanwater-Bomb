@@ -1,10 +1,10 @@
 #include <unordered_map>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_health_ops.h"
 
 static const itype_id itype_mustard( "mustard" );

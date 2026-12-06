@@ -1,12 +1,12 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_hordes.h"
+#include "scripting/lua_platform/lua_platform_hordes.h"
 
-#include <enums.h>
+#include "domains/systems/enums.h"
 extern "C" {
 #include <lua.h>
 }
-#include <map_scale_constants.h>
+#include "domains/map/map_scale_constants.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -25,21 +25,21 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "horde_entity.h"
-#include "horde_map.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/horde_entity.h"
+#include "domains/creatures/horde_map.h"
 #include "sim/world/world_runtime.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "mongroup.h"
-#include "monster.h"
-#include "mtype.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "point.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/hordes/hordes_internal.h"
 

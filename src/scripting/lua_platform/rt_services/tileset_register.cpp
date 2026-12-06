@@ -16,7 +16,7 @@
 #include <utility>
 #include <vector>
 
-#include "mod_tileset.h"
+#include "domains/worldgen/mod_tileset.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

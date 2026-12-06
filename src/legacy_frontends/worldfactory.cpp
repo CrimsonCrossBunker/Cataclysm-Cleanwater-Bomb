@@ -1,7 +1,7 @@
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
-#include "world_identity_store.h"
+#include "domains/game/world_identity_store.h"
 
 #include <algorithm>
 #include <array>
@@ -18,44 +18,44 @@
 #include <unordered_map>
 #include <utility>
 
-#include "android_ui_mode.h"
+#include "core/android_ui_mode.h"
 
 #if defined(__ANDROID__)
-    #include "adaptive_imgui_dialog.h"
+    #include "legacy_frontends/imgui/adaptive_imgui_dialog.h"
     #include "legacy_frontends/imgui/cata_imgui.h"
     #include "imgui/imgui.h"
 #endif
 
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "char_validity_check.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "debug.h"
-#include "enums.h"
-#include "filesystem.h"
-#include "native_file_path.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/char_validity_check.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/native_file_path.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "json.h"
-#include "json_loader.h"
-#include "mod_manager.h"
-#include "output.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/mod_manager.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "path_info.h"
-#include "point.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"
-#include "sounds.h"
-#include "string_formatter.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
-#include "text_snippets.h"
-#include "translations.h"
-#include "ui_profile.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/systems/translations.h"
+#include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "zzip.h"
-#include "zzip_stack.h"
+#include "domains/systems/zzip.h"
+#include "domains/systems/zzip_stack.h"
 
 // Helper to build a lightweight stateless mod_ui over worldfactory's mod_manager.
 static mod_ui make_mod_ui( worldfactory &wf )

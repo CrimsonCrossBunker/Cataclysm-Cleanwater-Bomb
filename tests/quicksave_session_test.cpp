@@ -7,19 +7,19 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "debug.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
 #include "player_helpers.h"
-#include "save_snapshot.h"
-#include "worldfactory.h"
+#include "domains/savegame/save_snapshot.h"
+#include "domains/game/worldfactory.h"
 
 namespace
 {

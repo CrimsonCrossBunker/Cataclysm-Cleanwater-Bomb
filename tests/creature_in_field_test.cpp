@@ -1,15 +1,15 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/creatures/monster.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/map/map_fields_scent_ops.h"
 
 static const vproto_id vehicle_prototype_handjack( "handjack" );

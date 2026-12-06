@@ -7,12 +7,12 @@
 #include <cmath>
 #include <utility>
 
-#include "cata_utility.h"
+#include "domains/systems/cata_utility.h"
 #include "legacy_frontends/imgui/character_creator_ui.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
-#include "translations.h"
-#include "ui_profile.h"
+#include "domains/systems/translations.h"
+#include "legacy_frontends/menus/ui_profile.h"
 
 adaptive_character_creator_ui::adaptive_character_creator_ui( detail_renderer render_details,
         preview_renderer render_preview ) :

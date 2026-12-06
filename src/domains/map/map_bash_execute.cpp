@@ -3,7 +3,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );

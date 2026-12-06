@@ -1,4 +1,4 @@
-#include "lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_items.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

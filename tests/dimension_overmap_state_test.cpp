@@ -1,5 +1,5 @@
-#include <item_location.h>
-#include <point.h>
+#include "domains/items/item_location.h"
+#include "domains/map/point.h"
 #include <memory>
 #include <optional>
 #include <unordered_map>
@@ -8,14 +8,14 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "overmapbuffer.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/overmapbuffer.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 // Hidden: exercises the real save/load path in the disposable test world.
 TEST_CASE( "dimension_travel_keeps_loaded_unique_special_state", "[.][dimension][upstream_ports]" )

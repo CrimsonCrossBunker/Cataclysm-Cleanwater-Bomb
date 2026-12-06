@@ -236,7 +236,7 @@ class InventoryMetadataImpactTest(unittest.TestCase):
                 self.assertTrue(self.compare(self.after, path))
         with mock.patch("check_docs_impact.subprocess.run") as git:
             self.assertFalse(inventory_metadata_only_change(
-                "src/condition.cpp", "base", "head"
+                "src/domains/dialogue/condition.cpp", "base", "head"
             ))
             git.assert_not_called()
 
@@ -449,7 +449,7 @@ class InventoryMetadataImpactTest(unittest.TestCase):
 
     def test_refresh_does_not_hide_a_source_contract_change(self) -> None:
         self.assertEqual(self.cli_result([self.path]), 0)
-        self.assertEqual(self.cli_result([self.path, "src/condition.cpp"]), 1)
+        self.assertEqual(self.cli_result([self.path, "src/domains/dialogue/condition.cpp"]), 1)
 
     def test_without_revision_evidence_inventory_stays_required(self) -> None:
         self.assertEqual(self.cli_result([self.path], revisions=False), 1)

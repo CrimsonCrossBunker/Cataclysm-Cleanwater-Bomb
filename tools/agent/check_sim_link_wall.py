@@ -225,7 +225,7 @@ def analyze_sim_link_wall(obj_dir: Path, limit: int = 30) -> dict[str, Any]:
         sim_strs = [str(p) for p in sim_objs]
         for i in range(0, len(sim_strs), 200):
             subprocess.check_call(
-                ["ar", "qc", str(archive), *sim_strs[i:i + 200]],
+                ["ar", "qcT", str(archive), *sim_strs[i:i + 200]],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -415,7 +415,7 @@ def run_sim_link_probe(
         sim_strs = [str(p) for p in sim_objs]
         for i in range(0, len(sim_strs), 200):
             subprocess.check_call(
-                ["ar", "qc", str(sim_archive), *sim_strs[i:i + 200]],
+                ["ar", "qcT", str(sim_archive), *sim_strs[i:i + 200]],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
@@ -427,7 +427,7 @@ def run_sim_link_probe(
             sup_strs = [str(p) for p in buckets["non_ui_support"]]
             for i in range(0, len(sup_strs), 200):
                 subprocess.check_call(
-                    ["ar", "qc", str(sup_archive), *sup_strs[i:i + 200]],
+                    ["ar", "qcT", str(sup_archive), *sup_strs[i:i + 200]],
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )

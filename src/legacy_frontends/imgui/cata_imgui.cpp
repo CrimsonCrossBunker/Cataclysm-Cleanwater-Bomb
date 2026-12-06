@@ -12,16 +12,16 @@
 #undef IMGUI_DEFINE_MATH_OPERATORS
 #include <imgui/imgui_freetype.h>
 
-#include "catacharset.h"
-#include "cached_options.h"
-#include "color.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/color.h"
 #if defined(TILES)
     #include "legacy_frontends/curses/cursesport.h"
 #endif
 #include "legacy_frontends/input/input.h"
-#include "output.h"
-#include "path_info.h"
-#include "point.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/input/input_context.h"
 
@@ -48,7 +48,7 @@ static ImGuiKey cata_key_to_imgui( int cata_key );
 #include <imtui/imtui-impl-ncurses.h>
 #include <imtui/imtui-impl-text.h>
 
-#include "color_loader.h"
+#include "domains/systems/color_loader.h"
 
 namespace
 {

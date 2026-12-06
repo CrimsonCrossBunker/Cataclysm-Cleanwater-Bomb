@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "item_factory.h"
-#include "itype.h"
-#include "type_id.h"
-#include "units.h"
-#include "value_ptr.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
 
 static const ammotype ammo_battery( "battery" );
 static const flag_id json_flag_DEBUG_ONLY( "DEBUG_ONLY" );

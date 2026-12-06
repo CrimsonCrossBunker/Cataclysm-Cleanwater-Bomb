@@ -2,7 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );

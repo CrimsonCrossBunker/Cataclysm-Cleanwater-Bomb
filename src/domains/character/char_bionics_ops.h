@@ -8,13 +8,13 @@
 #include <string>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
 #include "domains/character/character_types.h"
-#include "ret_val.h"
-#include "units.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/units.h"
 
 class item;
 class map;

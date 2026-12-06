@@ -2,11 +2,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "character_action_guard.h"
-#include "item_wakeup.h"
-#include "magic.h"
-#include "player_activity.h"
-#include "stomach.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/items/item_wakeup.h"
+#include "domains/systems/magic.h"
+#include "activities/player_activity.h"
+#include "domains/character/stomach.h"
 
 namespace cata::lua_platform
 {

@@ -7,11 +7,11 @@
 #include <string_view>
 #include <vector>
 
-#include "coordinates.h"
-#include "debug_console_snap.h"
-#include "event.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug_console_snap.h"
+#include "domains/systems/event.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 namespace debug_menu
 {

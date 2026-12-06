@@ -7,14 +7,14 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_utility.h"
-#include "enums.h"
-#include "flag.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/enums.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_group.h"
-#include "options.h"
+#include "domains/items/item_group.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_40x46mm_m1006( "40x46mm_m1006" );

@@ -12,11 +12,11 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
-#include "coordinates.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/input/input_context.h"
-#include "memory_fast.h"
-#include "ranged.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/combat/ranged.h"
 
 class Character;
 class Creature;

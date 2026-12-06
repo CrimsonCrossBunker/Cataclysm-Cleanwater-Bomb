@@ -9,19 +9,19 @@
 #include <set>
 
 #include "avatar.h"
-#include "cached_options.h" // IWYU pragma: keep
-#include "cata_assert.h"
-#include "cata_utility.h"
-#include "catacharset.h"
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "game.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "memory_fast.h"
-#include "output.h"
+#include "domains/systems/memory_fast.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/menus/input_popup.h"
-#include "translations.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "imgui/imgui.h"
@@ -29,7 +29,7 @@
 
 #if defined(__ANDROID__)
     #include <jni.h>
-    #include "options.h"
+    #include "domains/systems/options.h"
 #endif
 
 #if defined(TILES) && !defined(__ANDROID__)

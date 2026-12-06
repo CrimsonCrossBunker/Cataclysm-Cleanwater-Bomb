@@ -8,10 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "domains/vehicles/vehicle_types.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 class turret_data;
 class veh_menu;

@@ -1,5 +1,5 @@
-#include "worldfactory.h"
-#include "world_identity_store.h"
+#include "domains/game/worldfactory.h"
+#include "domains/game/world_identity_store.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -10,10 +10,10 @@
 #include <string_view>
 #include <vector>
 
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "debug.h"
-#include "path_info.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/path_info.h"
 
 save_t::save_t( const std::string &name ) : name( name ) {}
 

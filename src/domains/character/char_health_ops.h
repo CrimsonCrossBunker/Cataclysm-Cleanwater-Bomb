@@ -8,18 +8,18 @@
 #include <string>
 #include <utility>
 
-#include "body_part_set.h"
-#include "bodypart.h"
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/character/body_part_set.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
-#include "damage.h"
+#include "domains/combat/damage.h"
 #include "domains/character/character_types.h"
-#include "item_location.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
-#include "weighted_list.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/weighted_list.h"
 
 class Creature;
 class effect;

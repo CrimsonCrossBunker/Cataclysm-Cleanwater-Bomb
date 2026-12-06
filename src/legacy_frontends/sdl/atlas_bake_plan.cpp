@@ -1,4 +1,4 @@
-#include "atlas_bake_plan.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
 
 #if defined(TILES)
 

@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "options.h"
+#include "domains/systems/options.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 class nc_color;

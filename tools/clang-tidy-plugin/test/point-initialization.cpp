@@ -1,6 +1,6 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-point-initialization %t -- --load=%cata_plugin -- -isystem %cata_include
 
-#include "point.h"
+#include "domains/map/point.h"
 
 struct non_point {
     constexpr non_point() = default;

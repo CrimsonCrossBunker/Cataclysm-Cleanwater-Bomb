@@ -2,8 +2,8 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
 
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
 static const ammo_effect_str_id ammo_effect_LASER( "LASER" );

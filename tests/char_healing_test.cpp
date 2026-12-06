@@ -3,12 +3,12 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
-#include "calendar.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "options.h"
-#include "type_id.h"
+#include "domains/character/character.h"
+#include "domains/systems/options.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"

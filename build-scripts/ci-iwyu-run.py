@@ -28,8 +28,8 @@ GET_AFFECTED_FILES_SCRIPT = "build-scripts/get_affected_files.py"
 BLACKLIST_PATH = "tools/iwyu/bad_files.txt"
 MARKER_FORCE_GLOBAL_RUN = "MARKER_CHECK_ALL"
 BOUNDED_GLOBAL_FILES = [
-    Path("src/point.cpp"),
-    Path("src/item_category.cpp"),
+    Path("src/domains/map/point.cpp"),
+    Path("src/domains/items/item_category.cpp"),
     Path("tests/point_test.cpp"),
 ]
 BOUNDED_GLOBAL_PATHS = {

@@ -3,8 +3,8 @@
 #include <memory>
 #include <string>
 
-#include "mp_actor_binding.h"
-#include "npc.h"
+#include "session/multiplayer/mp_actor_binding.h"
+#include "domains/npc/npc.h"
 #include "domains/character/char_progression_social_ops.h"
 
 namespace

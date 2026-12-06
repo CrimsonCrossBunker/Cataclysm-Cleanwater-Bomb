@@ -15,8 +15,8 @@
 #include <type_traits>
 #include <vector>
 
-#include "lua_platform_content_text.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform::content_detail
 {

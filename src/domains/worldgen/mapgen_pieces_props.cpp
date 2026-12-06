@@ -4,22 +4,22 @@
 #include <string_view>
 #include <vector>
 
-#include "city.h"
-#include "clzones.h"
-#include "computer.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "faction.h"
-#include "generic_factory.h"
-#include "mapdata.h"
-#include "mission.h"
+#include "domains/worldgen/city.h"
+#include "domains/map/clzones.h"
+#include "domains/computer/computer.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/map/mapdata.h"
+#include "domains/missions/mission.h"
 #include "domains/systems/output_text.h"
-#include "overmapbuffer.h"
-#include "rng.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "text_snippets.h"
-#include "vehicle.h"
-#include "vpart_position.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 
 static const furn_str_id furn_f_sign( "f_sign" );
 

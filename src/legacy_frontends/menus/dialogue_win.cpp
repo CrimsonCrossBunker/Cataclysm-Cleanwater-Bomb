@@ -7,18 +7,18 @@
 #include <algorithm>
 #include <iterator>
 
-#include "catacharset.h"
-#include "debug.h"
-#include "dialogue.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output_ui.h"
-#include "mission_dialogue.h"
-#include "output.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/missions/mission_dialogue.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 
 // Height of the response section
 static const int RESPONSES_LINES = 15;

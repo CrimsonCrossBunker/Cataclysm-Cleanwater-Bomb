@@ -2,12 +2,12 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_CONTENT_PRESENTATION_HANDLES_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_CONTENT_PRESENTATION_HANDLES_H
 
-#include "lua_platform_content_presentation.h"
+#include "scripting/lua_platform/lua_platform_content_presentation.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <dialogue.h>
-#include <game_constants.h>
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/game_constants.h"
 #include <exception>
 #include <functional>
 #include <iterator>
@@ -34,23 +34,23 @@ enum class distraction_type : int;
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "activity_type.h"
-#include "clzones.h"
-#include "end_screen.h"
-#include "enum_conversions.h"
-#include "event_statistics.h"
-#include "generic_factory.h"
-#include "help.h"
-#include "lua_platform_content.h"
-#include "lua_platform_content_text.h"
-#include "lua_platform_runtime_internal.h"
-#include "overlay_ordering.h"
-#include "sounds.h"
-#include "speech.h"
-#include "text_snippets.h"
-#include "translation.h"
-#include "type_id.h"
+#include "activities/activity_actor.h"
+#include "activities/activity_type.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/end_screen.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/event_statistics.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/systems/help.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/overlay_ordering.h"
+#include "domains/systems/sounds.h"
+#include "domains/dialogue/speech.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 
 namespace cata::lua_platform::presentation_detail

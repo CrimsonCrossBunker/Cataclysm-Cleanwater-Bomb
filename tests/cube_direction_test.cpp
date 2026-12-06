@@ -1,6 +1,6 @@
 #include "cata_catch.h"
-#include "cube_direction.h"
-#include "omdata.h"
+#include "domains/map/cube_direction.h"
+#include "domains/worldgen/omdata.h"
 
 TEST_CASE( "cube_direction_add_om_direction", "[cube_direction]" )
 {

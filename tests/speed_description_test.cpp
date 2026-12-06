@@ -5,11 +5,11 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
-#include "monster.h"
-#include "mtype.h"
+#include "domains/map/map_helpers.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const mtype_id mon_test_speed_desc_base( "mon_test_speed_desc_base" );
 static const mtype_id mon_test_speed_desc_base_150( "mon_test_speed_desc_base_150" );

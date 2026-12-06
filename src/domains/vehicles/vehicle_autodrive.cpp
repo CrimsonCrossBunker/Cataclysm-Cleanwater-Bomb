@@ -1,0 +1,415 @@
+#include "domains/vehicles/vehicle.h" // IWYU pragma: associated
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <functional>
+#include <map>
+#include <memory>
+#include <optional>
+#include <queue>
+#include <string>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/map/field.h"
+#include "domains/map/flood_fill.h"
+#include "domains/systems/hash_utils.h"
+#include "domains/map/line.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_memory.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/point.h"
+#include "sim/world/world_runtime.h"
+#include "domains/map/tileray.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/map/map_fields_scent_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
+#include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/vehicles/vehicle_topology_ops.h"
+#include "domains/vehicles/vehicle_autodrive_split_internal.h"
+
+/*
+ * This file contains code that allows a vehicle to be driven by an in-game character (most
+ * likely the player character) to some remote destination, following a path of adjacent overmap
+ * tile (OMT) coordinates, while avoiding any obstacles along the way.
+ *
+ * The main entry point is do_autodrive(), which is intended to be called from the do_turn() of
+ * a long-running activity. This will cause the driver character to perform one or more driving
+ * actions (as long as they have enough moves), which could be steering and/or changing the
+ * desired speed. The driver may also do nothing if the vehicle is going in the right
+ * direction.
+ *
+ * Most of the logic is inside the private implementation class autodrive_controller, which is
+ * instantiated at the beginning of an autodrive activity and cleaned up at the end. This class
+ * caches information about the vehicle, driver and the local terrain in order to minimize the
+ * amount of computation required on each invocation of do_autodrive().
+ *
+ * Upon reaching a new overmap tile, as well as once initially, the autodrive algorithm will
+ * try to find a path that takes the vehicle from its current position through the current
+ * and next OMT in order to reach the 2nd next OMT in the overall path to destination (which
+ * is obtained from driver.omt_path). Thus we always plan ahead 2 OMTs worth of navigation,
+ * but we only follow the first half of the route, then recompute a new route for the next
+ * 2 OMTs. This ensures that we don't drive up to the edge of an OMT only to get stuck due
+ * to a large obstacle that can't be driven around from that position (a dead end) and instead
+ * we always choose to cross OMT boundaries in a position from which we are guaranteed to be
+ * able to continue onward.
+ *
+ * The pathfinding algorithm being employed is A*. The graph being searched is made up of nodes
+ * denoted by x and y coordinates as well as a direction of travel. Since steering changes the
+ * vehicle's direction in increments of 15 degrees there are 360/15 possible orientations. By
+ * limiting navigation to 2 OMTs at a time we have a maximum search space of 2*24*24*24 nodes.
+ * In practice, A* finds a good path after visiting fewer than 50 nodes due to the heuristic
+ * function that estimates which nodes are most likely to lead to the destination (which is
+ * based on proximity to the "exit zone" leading to the next OMT and whether the vehicle is
+ * pointing towards the middle of that zone). Although there can be many paths that we could
+ * take to get through to the next OMT, we just take the first one we find since it tends to
+ * be the most direct and is usually near-optimal. When the way is blocked we'll either give
+ * up after exhausting the search space or after we hit a limit on the search length.
+ *
+ * In order to build the search graph for A*, we consider every possible map tile and orientation
+ * in the search zone and we figure out whether the vehicle's pivot point could be placed there
+ * without the vehicle overlapping some obstacle (a collision-free placement). The pivot point
+ * is the part of the vehicle that moves the least while steering and is usually between the
+ * wheels of the vehicle, closer to the non-steerable ones. The pathfinding problem reduces to
+ * finding a path for the pivot point to follow through the set of possible positions and
+ * orientations (nodes). In order to figure out the possible connections between nodes (the
+ * edges of the graph) we consider a limited set of actions that the driver can perform at
+ * each location: nothing, steer left or steer right (possibly more than once). Given a current
+ * node, current speed and amount of steering we can predict where the vehicle's pivot point
+ * will end up in 1 turn and connect the 2 nodes.
+ *
+ * In order to keep the search space small we only consider paths traveled at constant speed
+ * (otherwise we'd have to add speed as an extra attribute in every node). When we need to
+ * compute a new path we first try to use the maximum safe autodrive speed (which is typically
+ * much less than the vehicle's max speed). If we can't find a path we cut the speed in half and
+ * try again, repeating until we succeed or reach the minimum speed. When the target speed is
+ * different from the current speed of the vehicle we try to estimate how long it will take to
+ * reach that speed and take that into account when simulating the first few edges (they'll be
+ * shorter or longer than the rest).
+ *
+ * Once we have generated a sequence of nodes to follow, we do not invoke A* again until we reach
+ * the next OMT. We simply cache the path and on every subsequent call to do_autodrive() we
+ * check where we are on that path, what node we're supposed to reach next and what action we
+ * should use to get there. However, sometimes the simplified simulation used to compute the
+ * search graph fails to accurately predict where the vehicle will end up. This could be because
+ * there was too much error in an approximation (such as time to accelerate) or the driving
+ * conditions changed (ran over a mound of dirt that interfered with steering). When such a
+ * discrepancy is detected, autodrive will fall back to "safe mode", cutting the speed to the
+ * minimum (1 tile per second) and recomputing the path.
+ *
+ * Since the navigation graph is cached and not updated in response to dynamic obstacles (such
+ * as animals) autodrive will also perform collision detection at every turn, before taking
+ * any action that may end the turn. If a possible collision is detected autodrive will enter
+ * "safe mode", reducing speed and recomputing. If the speed is already at minimum it will
+ * abort instead with a warning message.
+ *
+ * In most cases when autodrive aborts it will not automatically stop the vehicle. Stopping
+ * may be undesirable since nearby enemies could get into the vehicle. It is up to the player
+ * to either stop or continue driving manually for a while. However, when aborting due to a
+ * collision (which happened despite collision detection, i.e. there was a simulation discrepancy
+ * near an obstacle) the brakes will be engaged.
+ *
+ * In order to prevent exploiting the system to navigate in the dark, autodrive will also
+ * perform visibility checks. Not being able to see anything in front of the vehicle will
+ * immediately cancel (or fail to start) autodrive. If the driver has only partial visibility
+ * of the front of the vehicle, safe mode will engage limiting the speed. Furthermore, the
+ * driver needs to either see or have map memory for the map tiles in the current OMT; all
+ * unseen tiles will be treated as obstacles during pathfinding. In practice, this means
+ * that driving at night should only be possible through familiar terrain with limited
+ * lights / night vision or through unfamiliar terrain but with good headlights / excellent
+ * night vision.
+ *
+ * In order to keep the memory footprint small and constant, this implementation uses a different
+ * coordinate system for the navigation caches than on the game map. The "nav map" is always
+ * allocated to the size of two OMTs wide and one OMT high. Picture it like having one OMT `a` on
+ * the left and one OMT `b` on the right. The coordinates of the nav map are translated and
+ * rotated so that `a` is always the current OMT and `b` is the next OMT we are trying to reach.
+ * So even if, for example, we are planning a route south, the nav map is still allocated as two
+ * OMTs wide, but its coordinates are instead rotated when we want to deal with actual game map
+ * coordinates.
+ *
+ * Additional greedy optimization has been added to the main A* algorithm to increase autodrive
+ * maximum speed whenever possible. If the path calculated by A* does not contain any turns,
+ * we can increase the vehicle speed for this segment. This is mostly applicable when the car
+ * is traversing via roads across long distances.
+ */
+
+namespace vehicle_autodrive_detail
+{
+bool air_autodrive_allows( map &here, const tripoint_bub_ms &pt )
+{
+    if( ccb::domains::maps::is_open_air( here,  pt ) ) {
+        return true;
+    }
+    // Treetops are sparse support terrain above ground; flying vehicles can pass over them.
+    if( pt.z() <= 0 ||
+        !here.has_flag_ter( ter_furn_flag::TFLAG_TRANSPARENT, pt ) ||
+        !here.has_flag_ter( ter_furn_flag::TFLAG_UNSTABLE, pt ) ||
+        !here.has_flag_ter( ter_furn_flag::TFLAG_SINGLE_SUPPORT, pt ) ) {
+        return false;
+    }
+
+    if( ccb::domains::maps::get_impassable_field_at( here,  pt ).has_value() || ccb::domains::maps::impassable_ter_furn( here,  pt ) ) {
+        return false;
+    }
+
+    return !here.is_bashable_ter_furn( pt, false ) ||
+           ccb::domains::maps::move_cost_ter_furn( here,  pt ) == 2 ||
+           here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NOCOLLIDE, pt );
+}
+
+const std::array<orientation, NUM_ORIENTATIONS> &all_orientations()
+{
+    static const auto orientations_array = [] {
+        std::array<orientation, NUM_ORIENTATIONS> ret;
+        for( int i = 0; i < NUM_ORIENTATIONS; i++ )
+        {
+            ret[i] = static_cast<orientation>( i );
+        }
+        return ret;
+    }();
+    return orientations_array;
+}
+
+/*
+ * Normalize an orientation value to the range [0, NUM_ORIENTATIONS-1] using modular arithmetic.
+ */
+orientation normalize_orientation( int steering_turns )
+{
+    steering_turns %= NUM_ORIENTATIONS;
+    // beware that x % N < 0 when x < 0
+    if( steering_turns < 0 ) {
+        steering_turns += NUM_ORIENTATIONS;
+    }
+    return static_cast<orientation>( steering_turns );
+}
+
+orientation to_orientation( units::angle angle )
+{
+    return normalize_orientation( std::lround( units::to_degrees(
+                angle ) / TURNING_INCREMENT ) );
+}
+
+std::string to_string( orientation dir )
+{
+    return std::to_string( static_cast<int>( dir ) );
+}
+
+orientation operator- ( const orientation &dir )
+{
+    return static_cast<orientation>( ( NUM_ORIENTATIONS - static_cast<int>
+                                       ( dir ) ) % NUM_ORIENTATIONS );
+}
+
+orientation operator+ ( const orientation &dir1, const orientation &dir2 )
+{
+    return static_cast<orientation>( ( static_cast<int>( dir1 ) + static_cast<int>
+                                       ( dir2 ) ) % NUM_ORIENTATIONS );
+}
+
+orientation operator- ( const orientation &dir1, const orientation &dir2 )
+{
+    return dir1 + -dir2;
+}
+
+orientation operator+ ( const orientation &dir, int steering_turns )
+{
+    return dir + normalize_orientation( steering_turns );
+}
+
+quad_rotation operator- ( const quad_rotation &rot )
+{
+    return static_cast<quad_rotation>( ( 4 - static_cast<int>( rot ) ) % 4 );
+}
+
+quad_rotation operator+ ( const quad_rotation &rot1, const quad_rotation &rot2 )
+{
+    return static_cast<quad_rotation>( ( static_cast<int>( rot1 ) + static_cast<int>( rot2 ) ) % 4 );
+}
+
+quad_rotation operator- ( const quad_rotation &rot1, const quad_rotation &rot2 )
+{
+    return rot1 + -rot2;
+}
+
+orientation operator+ ( const orientation &dir, const quad_rotation &rot )
+{
+    return dir + static_cast<orientation>( static_cast<int>( rot ) *  NUM_ORIENTATIONS / 4 );
+}
+
+orientation &operator+= ( orientation &dir, const quad_rotation &rot )
+{
+    return dir = dir + rot;
+}
+
+units::angle to_angle( const orientation &dir )
+{
+    return units::from_degrees( static_cast<int>( dir ) * TURNING_INCREMENT );
+}
+
+/*
+ * Returns the difference between two orientation values, normalized to the range
+ * [-NUM_ORIENTATIONS/2, NUM_ORIENTATIONS/2) via modular arithmetic.
+ */
+int orientation_diff( const orientation &dir1, const orientation &dir2 )
+{
+    return static_cast<int>( dir1 - dir2 + quad_rotation::d180 ) - NUM_ORIENTATIONS / 2;
+}
+
+/*
+ * Returns the angle of the given point, which must lie on either axis
+ */
+quad_rotation to_quad_rotation( const point &pt )
+{
+    if( pt.x > 0 ) {
+        return quad_rotation::d0;
+    } else if( pt.x < 0 ) {
+        return quad_rotation::d180;
+    } else if( pt.y > 0 ) {
+        return quad_rotation::d90;
+    } else {
+        return quad_rotation::d270;
+    }
+}
+
+node_address make_node_address( point pos, orientation dir )
+{
+    return { static_cast<int16_t>( pos.x ), static_cast<int16_t>( pos.y ), dir };
+}
+
+/*
+ * Computes atan2(dy, dx) in "orientation" units. Optimized to use only integer
+ * arithmetic and table lookups since it's used in the inner loop of A*.
+ */
+// NOLINTNEXTLINE(cata-xy)
+orientation approx_orientation( int dx, int dy )
+{
+    orientation ret = orientation::d0;
+    if( dy < 0 ) {
+        dx *= -1;
+        dy *= -1;
+        ret += quad_rotation::d180;
+    }
+    if( dx < 0 ) {
+        std::swap( dx, dy );
+        dy *= -1;
+        ret += quad_rotation::d90;
+    }
+    if( dy > dx ) {
+        ret = ret + quad_rotation::d90 - approx_orientation( dy, dx );
+    } else if( dy > 0 ) {
+        static const auto atan_table = [] {
+            constexpr int table_size = 101;
+            std::array<orientation, table_size> table;
+            for( int i = 0; i <  table_size; i++ )
+            {
+                table[i] = to_orientation( units::from_radians( std::atan( 1.0 * i /
+                    ( table_size - 1 ) ) ) );
+            }
+            return table;
+        }();
+        ret = ret + atan_table[ dy * 100 / dx ];
+    }
+    return ret;
+}
+
+point rotate( point p, quad_rotation rotation )
+{
+    switch( rotation ) {
+        case quad_rotation::d0:
+            return p;
+        case quad_rotation::d90:
+            return { -p.y - 1, p.x };
+        case quad_rotation::d180:
+            return { -p.x - 1, -p.y - 1 };  // NOLINT(cata-use-point-arithmetic)
+        case quad_rotation::d270:
+            return { p.y, -p.x - 1 };
+    }
+    return p;
+}
+
+point coord_transformation::transform( const point &p ) const
+{
+    return rotate( p - pre_offset, rotation ) + post_offset;
+}
+
+tripoint coord_transformation::transform( const point &p, int z ) const
+{
+    return tripoint( transform( p ), z );
+}
+
+orientation coord_transformation::transform( orientation dir ) const
+{
+    return dir + rotation;
+}
+
+node_address coord_transformation::transform( const point &p, orientation dir ) const
+{
+    return make_node_address( transform( p ), transform( dir ) );
+}
+
+coord_transformation coord_transformation::inverse() const
+{
+    return { post_offset, -rotation, pre_offset };
+}
+
+int signum( int val )
+{
+    return ( 0 < val ) - ( val < 0 );
+}
+
+navigation_node make_start_node( const node_address &start, const vehicle &driven_veh )
+{
+    navigation_node ret;
+    ret.prev = start;
+    ret.cost = 0;
+    ret.tileray_steps = driven_veh.face.get_steps();
+    ret.speed = driven_veh.velocity;
+    ret.target_speed_tps = 0;
+    ret.is_goal = false;
+    return ret;
+}
+
+tripoint_bub_ms auto_navigation_data::adjust_z( map &here, const tripoint_bub_ms &p ) const
+{
+    if( !land_ok ) {
+        return p;
+    }
+    const point pt_view = to_view( here, p );
+    if( !view_bounds.contains( pt_view ) ) {
+        debugmsg( "Autodrive tried to adjust zlevel on out-of-bounds point p=%s", p.to_string() );
+        return p; // shouldn't happen, but who knows.
+    }
+    return { p.xy(), ground_z[pt_view] };
+}
+
+tripoint_abs_ms auto_navigation_data::adjust_z( const tripoint_abs_ms &p ) const
+{
+    if( !land_ok ) {
+        return p;
+    }
+    const point pt_view = to_view( p );
+    if( !view_bounds.contains( pt_view ) ) {
+        debugmsg( "Autodrive tried to adjust zlevel on out-of-bounds point p=%s", p.to_string() );
+        return p; // shouldn't happen, but who knows.
+    }
+    return { p.xy(), ground_z[pt_view] };
+}
+} // namespace vehicle_autodrive_detail

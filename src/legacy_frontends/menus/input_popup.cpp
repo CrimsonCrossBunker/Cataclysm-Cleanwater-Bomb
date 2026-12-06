@@ -2,15 +2,15 @@
 
 #include <cstddef>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_stdlib.h"
-#include "input_enums.h"
-#include "ret_val.h"
-#include "text.h"
-#include "translations.h"
-#include "try_parse_integer.h"
+#include "domains/systems/input_enums.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/text.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/try_parse_integer.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/uistate.h"

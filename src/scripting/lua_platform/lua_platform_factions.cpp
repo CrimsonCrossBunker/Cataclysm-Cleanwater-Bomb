@@ -1,13 +1,13 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_factions.h"
+#include "scripting/lua_platform/lua_platform_factions.h"
 
-#include <calendar.h>
-#include <character_id.h>
-#include <pimpl.h>
-#include <stomach.h>
-#include <translation.h>
-#include <type_id.h>
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/character/pimpl.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <bitset>
 #include <cctype>
@@ -23,10 +23,10 @@
 #include <utility>
 #include <vector>
 
-#include "character.h"
-#include "faction.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
+#include "domains/character/character.h"
+#include "domains/npc/faction.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 #include "sim/world/world_runtime.h"
 
 #include "scripting/lua_platform/factions/factions_internal.h"

@@ -13,14 +13,14 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "calendar.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "enum_conversions.h"
-#include "enums.h"
-#include "lua_platform_content_text.h"
-#include "lua_platform_runtime_internal.h"
-#include "math_parser_type.h"
+#include "domains/systems/calendar.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/enums.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/math_parser_type.h"
 #include "scripting/lua_platform/loader/static_dialogue_types.h"
 
 namespace cata::lua_platform::loader_detail

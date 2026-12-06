@@ -1,13 +1,13 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 
 static const item_category_id item_category_food( "food" );
 static const itype_id itype_water( "water" );

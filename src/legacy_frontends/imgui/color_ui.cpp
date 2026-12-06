@@ -1,4 +1,4 @@
-#include "color.h"
+#include "domains/systems/color.h"
 
 #include <algorithm>
 #include <array>
@@ -13,25 +13,25 @@
 #include <vector>
 
 #if defined(__ANDROID__)
-    #include "android_ui_mode.h"
+    #include "core/android_ui_mode.h"
 #endif
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "cata_path.h"
-#include "cata_utility.h"
-#include "cursesdef.h"
-#include "filesystem.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/filesystem.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/frontend_lifecycle.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "path_info.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "ui_profile.h"
+#include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "sim/session/frontend_hooks.h"
 

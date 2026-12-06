@@ -5,11 +5,11 @@
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "mp_player_store.h"
-#include "path_info.h"
-#include "rng.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "session/multiplayer/mp_player_store.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

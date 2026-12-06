@@ -1,18 +1,18 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "mapdata.h"
-#include "overmapbuffer.h"
-#include "rng.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 static const vproto_id vehicle_prototype_motorized_draisine_2seats( "motorized_draisine_2seats" );
 static const vproto_id vehicle_prototype_motorized_draisine_6seats( "motorized_draisine_6seats" );

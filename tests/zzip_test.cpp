@@ -24,15 +24,15 @@
 #include <zstd/common/mem.h>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "filesystem.h"
-#include "mmap_file.h"
-#include "native_file_path.h"
-#include "path_info.h"
-#include "std_hash_fs_path.h"
-#include "zzip.h"
-#include "zzip_stack.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/mmap_file.h"
+#include "domains/systems/native_file_path.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/std_hash_fs_path.h"
+#include "domains/systems/zzip.h"
+#include "domains/systems/zzip_stack.h"
 
 namespace
 {

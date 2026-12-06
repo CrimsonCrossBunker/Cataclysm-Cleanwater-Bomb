@@ -6,17 +6,17 @@
 #include <utility>
 
 #include "avatar.h"
-#include "calendar.h"
-#include "cata_scope_helpers.h"
-#include "character_turn.h"
-#include "json.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_turn.h"
+#include "domains/systems/json.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "player_control.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_progression_social_ops.h"
 
 namespace

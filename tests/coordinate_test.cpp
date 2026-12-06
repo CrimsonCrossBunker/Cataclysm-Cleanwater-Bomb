@@ -6,9 +6,9 @@
 
 #include "cata_catch.h"
 #include "cata_generators.h"
-#include "coordinates.h"
-#include "map_scale_constants.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
 
 static constexpr int num_trials = 5;
 

@@ -3,14 +3,14 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_combat_ops.h"
 
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );

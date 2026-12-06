@@ -7,12 +7,12 @@
 #include <string>
 
 #include "avatar.h"
-#include "cata_scope_helpers.h"
-#include "input_replay.h"
-#include "json.h"
-#include "json_loader.h"
-#include "player_identity.h"
-#include "rng.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "session/input_replay.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/character/player_identity.h"
+#include "domains/systems/rng.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 

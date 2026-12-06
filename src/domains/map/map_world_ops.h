@@ -15,13 +15,13 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "mapdata.h"
-#include "type_id.h"
-#include "units.h"
-#include "weighted_list.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/systems/weighted_list.h"
 
 class Character;
 class Creature;

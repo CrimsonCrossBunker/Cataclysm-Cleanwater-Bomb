@@ -1,14 +1,14 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
 
-#include <character_id.h>
-#include <item_uid.h>
+#include "domains/character/character_id.h"
+#include "domains/items/item_uid.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <npc_opinion.h>
+#include "domains/npc/npc_opinion.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -26,17 +26,17 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "faction.h"
+#include "domains/systems/calendar.h"
+#include "domains/npc/faction.h"
 #include "item.h"
-#include "item_contents.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "npctrade.h"
-#include "type_id.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "domains/npc/npctrade.h"
+#include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/trade/trade_internal.h"
 

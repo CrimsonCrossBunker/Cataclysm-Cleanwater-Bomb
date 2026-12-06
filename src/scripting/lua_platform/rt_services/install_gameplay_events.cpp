@@ -17,25 +17,25 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "enum_conversions.h"
-#include "enums.h"
-#include "event.h"
-#include "event_bus.h"
-#include "field.h"
-#include "fungal_effects.h"
-#include "lua_platform_values.h"
-#include "map.h"
-#include "mod_id_compat.h"
-#include "options.h"
-#include "path_info.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/map/field.h"
+#include "domains/creatures/fungal_effects.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/map/map.h"
+#include "domains/systems/mod_id_compat.h"
+#include "domains/systems/options.h"
+#include "domains/systems/path_info.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 // Supplies enum_traits<cardinal_direction> for string_to_enum_optional.
-#include "widget.h" // IWYU pragma: keep
-#include "worldfactory.h"
+#include "domains/systems/widget.h" // IWYU pragma: keep
+#include "domains/game/worldfactory.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

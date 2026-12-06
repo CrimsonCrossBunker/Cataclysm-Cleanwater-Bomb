@@ -1,8 +1,8 @@
 #include "cata_catch.h"
 
-#include "calendar.h"
-#include "plant_climate.h"
-#include "weather.h"
+#include "domains/systems/calendar.h"
+#include "domains/worldgen/plant_climate.h"
+#include "domains/worldgen/weather.h"
 
 TEST_CASE( "crop_heat_units_account_for_cold_and_heat_stress", "[farming][weather]" )
 {

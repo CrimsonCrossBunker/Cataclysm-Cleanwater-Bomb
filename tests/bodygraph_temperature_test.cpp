@@ -1,9 +1,9 @@
-#include <color.h>
+#include "domains/systems/color.h"
 #include <utility>
 
-#include "bodygraph.h"
+#include "domains/character/bodygraph.h"
 #include "cata_catch.h"
-#include "units.h"
+#include "domains/systems/units.h"
 
 TEST_CASE( "bodygraph_decodes_legacy_bodypart_temperature",
            "[bodygraph][temperature][upstream_ports]" )

@@ -1,4 +1,4 @@
-#include "morale.h"
+#include "domains/character/morale.h"
 
 #include <algorithm>
 #include <numeric>
@@ -6,16 +6,16 @@
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"
-#include "color.h"
-#include "cursesdef.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
-#include "localized_comparator.h"
-#include "output.h"
+#include "domains/systems/localized_comparator.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 void player_morale::display( int focus_eq, int pain_penalty, int sleepiness_penalty )

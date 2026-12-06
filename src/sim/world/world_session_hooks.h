@@ -13,6 +13,7 @@
 #include "core/vehicle_fwd.h"
 #include "protocol/command.h"
 #include "protocol/world_view.h"
+#include "sim/world/world_session_hooks_domains.h"
 
 class Character;
 class JsonObject;
@@ -110,10 +111,10 @@ enum class FirearmViewPhase : std::uint8_t {
  * multiplayer session layer. Implemented in src/session/multiplayer/ and bound
  * to each WorldRuntime instance via WorldRuntimeServices::mp_hooks.
  */
-class IMpSessionHooks
+class IMpSessionHooks : public IMpDomainActionHooks
 {
     public:
-        virtual ~IMpSessionHooks() = default;
+        ~IMpSessionHooks() override = default;
 
         // Session mode & spatial/lifecycle hooks
         virtual scent_map *scent_for_active_map( const WorldRuntime &rt ) const = 0;

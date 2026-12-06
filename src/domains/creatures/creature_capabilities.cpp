@@ -1,7 +1,7 @@
 #include "domains/creatures/creature_capabilities.h"
 
-#include "monster.h"
-#include "mtype.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 
 namespace ccb::domains::creatures
 {

@@ -1,4 +1,4 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"

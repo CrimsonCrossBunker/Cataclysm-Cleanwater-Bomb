@@ -3,7 +3,7 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "liquid_transfer.h"
+#include "domains/items/liquid_transfer.h"
 
 TEST_CASE( "bulk_keg_capacity_matches_incremental_transfer", "[liquid][keg]" )
 {

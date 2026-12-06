@@ -213,6 +213,7 @@ MP_REACHABLE_DOMAIN_PREFIXES = (
     "src/domains/iuse/",
     "src/domains/character/",
     "src/domains/multiplayer/",
+    "src/session/multiplayer/",
     "src/mp_",
 )
 MP_REACHABLE_ACTIVITY_FILES = frozenset({
@@ -336,6 +337,7 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
     )
     in_mp = (
         rel_posix.startswith("src/domains/multiplayer/")
+        or rel_posix.startswith("src/session/multiplayer/")
         or (len(parts) == 2 and parts[1].startswith("mp_") and path.suffix in SOURCE_SUFFIXES)
     )
     in_domains = len(parts) >= 2 and parts[1] == "domains"
@@ -464,7 +466,7 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         res["k1"] = sum(k1_sub.values())
         has_cmd = k1_sub["CommandDispatcher"] > 0
         if has_cmd and (
-            (rel_posix.startswith("src/domains/multiplayer/") and "host" in path.name)
+            (rel_posix.startswith(("src/domains/multiplayer/", "src/session/multiplayer/")) and "host" in path.name)
             or (len(parts) == 2 and parts[1].startswith("mp_") and "host" in path.name)
         ):
             res["k1_mp_host_cmd"] = True
@@ -1008,7 +1010,14 @@ def collect_metrics(
     s3_over.sort(key=lambda x: (-x["lines"], x["file"]))
 
     phase4_header_lines = {
-        rel: next((r["line_count"] for r in file_results if r["rel_posix"] == rel), 0)
+        rel: next(
+            (
+                r["line_count"]
+                for r in file_results
+                if r["rel_posix"] == rel or r["rel_posix"].endswith("/" + Path(rel).name)
+            ),
+            0,
+        )
         for rel in PHASE_4_HEADER_LIMITS
     }
 
@@ -1113,7 +1122,10 @@ def collect_metrics(
             "mp_host_uses_command_dispatcher": mp_host_uses_cmd,
             "mcp_uses_command_dispatcher": mcp_uses_cmd,
             "has_legacy_frontends_dir": (resolved_root / "src/legacy_frontends").is_dir(),
-            "has_multiplayer_dir": (resolved_root / "src/domains/multiplayer").is_dir(),
+            "has_multiplayer_dir": (
+                (resolved_root / "src/domains/multiplayer").is_dir()
+                or (resolved_root / "src/session/multiplayer").is_dir()
+            ),
             "has_dev_bridge": (
                 (resolved_root / "src/dev_bridge.cpp").is_file()
                 or (resolved_root / "src/session/dev_bridge.cpp").is_file()

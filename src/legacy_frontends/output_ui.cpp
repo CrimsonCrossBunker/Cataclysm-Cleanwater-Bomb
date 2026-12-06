@@ -1,4 +1,4 @@
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 
 #include <cctype>
@@ -19,32 +19,32 @@
 #include <vector>
 #include <chrono>
 
-#include "cached_options.h" // IWYU pragma: keep
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/curses/cursesport.h" // IWYU pragma: keep
-#include "cursesdef.h"
-#include "game_constants.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/game_constants.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
-#include "line.h"
+#include "domains/map/line.h"
 #include "game.h"
-#include "options.h"
-#include "point.h"
+#include "domains/systems/options.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 #include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
-#include "string_formatter.h"
+#include "domains/systems/string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "unicode.h"
-#include "units_utility.h"
-#include "wcwidth.h"
+#include "domains/systems/unicode.h"
+#include "domains/systems/units_utility.h"
+#include "domains/systems/wcwidth.h"
 
 #if defined(__ANDROID__)
     #include <jni.h>

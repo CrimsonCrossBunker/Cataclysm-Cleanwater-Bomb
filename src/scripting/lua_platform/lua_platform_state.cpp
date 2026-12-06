@@ -1,4 +1,4 @@
-#include "lua_platform_state.h"
+#include "scripting/lua_platform/lua_platform_state.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,9 +12,9 @@
 #include <utility>
 #include <vector>
 
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "point.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/map/point.h"
 
 namespace ccb::sim::scripting
 {

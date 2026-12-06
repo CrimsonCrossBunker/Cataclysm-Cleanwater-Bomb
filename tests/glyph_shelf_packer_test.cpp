@@ -3,8 +3,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "glyph_shelf_packer.h"
-#include "point.h"
+#include "domains/systems/glyph_shelf_packer.h"
+#include "domains/map/point.h"
 
 TEST_CASE( "next_power_of_two_rounds_up", "[sdl_font]" )
 {

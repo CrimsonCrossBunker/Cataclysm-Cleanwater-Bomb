@@ -1,7 +1,7 @@
 enum class error_log_format_t { human_readable };
 extern constexpr error_log_format_t error_log_format = error_log_format_t::human_readable;
 
-#include "json.h"
+#include "domains/systems/json.h"
 #include "format.h"
 
 extern "C" {

@@ -1,11 +1,11 @@
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "skill.h"
+#include "domains/character/skill.h"
 #include "domains/character/char_health_ops.h"
 
 TEST_CASE( "skill_rust_occurs", "[character][skill]" )

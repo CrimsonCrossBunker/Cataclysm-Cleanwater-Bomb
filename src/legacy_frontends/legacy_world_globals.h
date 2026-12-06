@@ -8,11 +8,11 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "message_routing.h"
-#include "messages.h"
-#include "options.h"
-#include "rng.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/message_routing.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
 
 namespace ccb::sim
 {

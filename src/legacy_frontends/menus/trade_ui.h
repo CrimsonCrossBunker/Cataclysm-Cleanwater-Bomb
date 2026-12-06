@@ -10,20 +10,20 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
-#include "coordinates.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
-#include "creature.h"
-#include "cursesdef.h"
+#include "domains/creatures/creature.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "domains/dialogue/trade_types.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/inventory_ui.h"
-#include "item_location.h"
-#include "memory_fast.h"
-#include "point.h"
-#include "translations.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/map/point.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "units.h"
+#include "domains/systems/units.h"
 
 class npc;
 class trade_ui;

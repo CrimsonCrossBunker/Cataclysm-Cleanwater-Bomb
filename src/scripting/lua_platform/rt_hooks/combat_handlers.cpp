@@ -1,15 +1,15 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
-#include "item_reload.h"
+#include "domains/items/item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "effect.h"
-#include "effect_source.h"
-#include "mounted_charge.h"
-#include "move_mode.h"
+#include "domains/character/effect.h"
+#include "domains/character/effect_source.h"
+#include "domains/creatures/mounted_charge.h"
+#include "domains/movement/move_mode.h"
 #include "sim/world/world_runtime.h"
-#include "weakpoint.h"
-#include "player_control.h"
+#include "domains/combat/weakpoint.h"
+#include "domains/character/player_control.h"
 
 static const damage_type_id damage_bash( "bash" );
 

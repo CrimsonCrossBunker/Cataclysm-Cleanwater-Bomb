@@ -10,18 +10,18 @@
 #include <string>
 #include <vector>
 
-#include "cached_options.h"
-#include "calendar.h"
-#include "cata_utility.h"
-#include "coordinates.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
 #include "core/character_fwd.h"
-#include "craft_command.h"
+#include "domains/crafting/craft_command.h"
 #include "domains/character/character_types.h"
-#include "item_components.h"
-#include "item_location.h"
-#include "magic.h"
-#include "proficiency.h"
-#include "ret_val.h"
+#include "domains/items/item_components.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/magic.h"
+#include "domains/character/proficiency.h"
+#include "domains/systems/ret_val.h"
 
 class basecamp;
 class item;

@@ -7,18 +7,18 @@
 #include <set>
 #include <sstream>
 
-#include "debug.h"
-#include "faction.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
-#include "npc.h"
-#include "recipe.h"
-#include "recipe_groups.h"
+#include "domains/systems/debug.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/npc/npc.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_groups.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "temp_crafting_inventory.h"
-#include "stomach.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/crafting/temp_crafting_inventory.h"
+#include "domains/character/stomach.h"
 
 namespace ccb::internal::camp_split
 {

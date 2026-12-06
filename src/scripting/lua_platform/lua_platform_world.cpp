@@ -1,6 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_world.h"
+#include "scripting/lua_platform/lua_platform_world.h"
 #include "scripting/lua_platform/world/world_internal.h"
 
 namespace cata::lua_platform

@@ -5,10 +5,10 @@
 #include <cmath>
 #include <ostream>
 
-#include "debug.h"
+#include "domains/systems/debug.h"
 #include "legacy_frontends/input/input.h"
-#include "input_enums.h"
-#include "point.h"
+#include "domains/systems/input_enums.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"

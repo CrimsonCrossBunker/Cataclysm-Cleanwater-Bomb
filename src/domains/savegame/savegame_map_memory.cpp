@@ -5,14 +5,14 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
-#include "debug.h"
-#include "game_constants.h"
-#include "json.h"
-#include "map_memory.h"
-#include "point.h"
-#include "type_id.h"
-#include "units_utility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/json.h"
+#include "domains/map/map_memory.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units_utility.h"
 
 void mm_submap::serialize( JsonOut &jsout ) const
 {

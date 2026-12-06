@@ -1,13 +1,13 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_vehicles.h"
+#include "scripting/lua_platform/lua_platform_vehicles.h"
 
-#include <creature.h>
-#include <item_uid.h>
-#include <point.h>
-#include <tileray.h>
-#include <translation.h>
-#include <type_id.h>
+#include "domains/creatures/creature.h"
+#include "domains/items/item_uid.h"
+#include "domains/map/point.h"
+#include "domains/map/tileray.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -24,18 +24,18 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "line.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "math_parser_diag_value.h"
-#include "npctalk.h"
-#include "npctrade.h"
-#include "teleport.h"
-#include "units.h"
-#include "veh_type.h"
-#include "vehicle_price.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/line.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npctalk.h"
+#include "domains/npc/npctrade.h"
+#include "domains/combat/teleport.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/vehicles/vehicle_price.h"
 
 enum class veh_spawn_status : int;
 

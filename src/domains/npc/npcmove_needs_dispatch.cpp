@@ -1,10 +1,10 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );

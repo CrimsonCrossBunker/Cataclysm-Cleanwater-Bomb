@@ -8,11 +8,11 @@
 #include "imgui/imgui_internal.h"
 #undef IMGUI_DEFINE_MATH_OPERATORS
 
-#include "catacharset.h"
+#include "domains/systems/catacharset.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "output.h"
-#include "text.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/text.h"
 
 static uint32_t u32_from_color( nc_color color )
 {

@@ -1,12 +1,12 @@
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "dialogue_internal.h"
 #include "domains/game/world_ops.h"
-#include "calendar.h"
-#include "recipe_categories.h"
+#include "domains/systems/calendar.h"
+#include "domains/crafting/recipe_categories.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

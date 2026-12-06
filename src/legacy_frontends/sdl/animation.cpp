@@ -11,46 +11,46 @@
 #include <utility>
 #include <vector>
 
-#include "animation.h"
+#include "legacy_frontends/sdl/animation.h"
 #include "avatar.h"
-#include "cached_options.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
-#include "cursesdef.h"
-#include "explosion.h"
-#include "explosion_light.h" // IWYU pragma: keep
+#include "domains/systems/cached_options.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/combat/explosion.h"
+#include "domains/combat/explosion_light.h" // IWYU pragma: keep
 #include "game.h"
 #include "domains/game/sim_world.h"
-#include "game_constants.h"
+#include "domains/systems/game_constants.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "mtype.h"
-#include "options.h"
-#include "output.h"
+#include "domains/map/map.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "player_activity.h"
-#include "point.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"
-#include "screen_shake.h" // IWYU pragma: keep
-#include "shockwave.h" // IWYU pragma: keep
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/screen_shake.h" // IWYU pragma: keep
+#include "domains/combat/shockwave.h" // IWYU pragma: keep
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "units_fwd.h"
-#include "viewer.h"
-#include "weather.h"
+#include "domains/systems/units_fwd.h"
+#include "domains/game/viewer.h"
+#include "domains/worldgen/weather.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/cata_tiles.h" // all animation functions will be pushed out to a cata_tiles function in some manner
     #include "legacy_frontends/sdl/sdltiles.h"
-    #include "weather_type.h"
+    #include "domains/worldgen/weather_type.h"
 #endif
 
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );

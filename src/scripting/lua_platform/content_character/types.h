@@ -4,19 +4,19 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <addiction.h>
-#include <body_part_set.h>
-#include <bonuses.h>
-#include <coordinates.h>
-#include <damage.h>
-#include <enum_bitset.h>
-#include <enums.h>
-#include <flat_set.h>
-#include <martialarts.h>
-#include <mutation.h>
-#include <sleep.h>
-#include <units.h>
-#include <value_ptr.h>
+#include "domains/character/addiction.h"
+#include "domains/character/body_part_set.h"
+#include "domains/combat/bonuses.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/systems/enum_bitset.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flat_set.h"
+#include "domains/character/martialarts.h"
+#include "domains/character/mutation.h"
+#include "domains/character/sleep.h"
+#include "domains/systems/units.h"
+#include "domains/systems/value_ptr.h"
 
 #include <algorithm>
 #include <array>
@@ -53,37 +53,37 @@ namespace sounds
 enum class sound_t : int;
 }  // namespace sounds
 
-#include "bionics.h"
-#include "calendar.h"
-#include "catacharset.h"
-#include "color.h"
-#include "creature.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "enum_conversions.h"
-#include "flexbuffer_json.h"
-#include "generic_factory.h"
-#include "init.h"
+#include "domains/character/bionics.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "domains/creatures/creature.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/game/init.h"
 #include "item.h"
-#include "item_group.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_content.h"
-#include "lua_platform_content_character.h"
-#include "lua_platform_content_text.h"
-#include "lua_platform_runtime_internal.h"
-#include "magic.h"
-#include "magic_enchantment.h"
-#include "magic_type.h"
-#include "mission.h"
-#include "move_mode.h"
-#include "profession.h"
-#include "profession_group.h"
+#include "domains/items/item_group.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_content_character.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/magic_enchantment.h"
+#include "domains/systems/magic_type.h"
+#include "domains/missions/mission.h"
+#include "domains/movement/move_mode.h"
+#include "domains/systems/profession.h"
+#include "domains/systems/profession_group.h"
 #include "scripting/lua_platform/content_common.h"
-#include "spell_impact.h"
-#include "translation.h"
-#include "type_id.h"
-#include "widget.h"
+#include "domains/systems/spell_impact.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/widget.h"
 
 
 namespace cata::lua_platform::character_detail

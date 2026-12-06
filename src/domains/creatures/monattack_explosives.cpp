@@ -1,10 +1,10 @@
 #include "mon_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

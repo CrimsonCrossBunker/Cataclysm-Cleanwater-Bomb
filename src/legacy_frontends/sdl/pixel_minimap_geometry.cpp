@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdlib>
 
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_quad_batch.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 

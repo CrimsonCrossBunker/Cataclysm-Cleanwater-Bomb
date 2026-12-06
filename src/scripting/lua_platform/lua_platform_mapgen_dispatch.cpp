@@ -1,7 +1,7 @@
-#include "lua_platform_mapgen_dispatch.h"
+#include "scripting/lua_platform/lua_platform_mapgen_dispatch.h"
 
-#include "lua_platform_runtime.h"
-#include "thread_pool.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "session/thread_pool.h"
 
 namespace cata::lua_platform
 {

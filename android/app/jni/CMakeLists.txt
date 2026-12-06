@@ -41,6 +41,7 @@ foreach(lib SDL3 SDL3_image SDL3_ttf SDL3_mixer)
 endforeach()
 list(REMOVE_DUPLICATES _sdl3_subdir_inc)
 
+include_directories(${CATA_REPO_ROOT}/src/domains/systems)
 add_subdirectory(${CATA_REPO_ROOT}/src/third-party third-party)
 
 file(GLOB CATA_SOURCES CONFIGURE_DEPENDS ${CATA_REPO_ROOT}/src/*.cpp

@@ -1,18 +1,18 @@
-#include "mod_manager.h" // IWYU pragma: associated
+#include "domains/systems/mod_manager.h" // IWYU pragma: associated
 
-#include <translation.h>
-#include <translations.h>
-#include <type_id.h>
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <exception>
 
-#include "color.h"
-#include "debug.h"
-#include "dependency_tree.h"
-#include "lua_platform_loader.h"
-#include "output.h"
+#include "domains/systems/color.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/dependency_tree.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "string_formatter.h"
+#include "domains/systems/string_formatter.h"
 
 mod_ui::mod_ui( mod_manager &mman )
     : active_manager( mman )

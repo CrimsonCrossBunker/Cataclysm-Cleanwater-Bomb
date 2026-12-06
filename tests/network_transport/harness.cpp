@@ -1,8 +1,8 @@
-#include "mp_client_conn.h"
-#include "mp_server.h"
-#include "mp_queue.h"
-#include "mp_protocol.h"
-#include "mp_renet_transport.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_server.h"
+#include "session/multiplayer/mp_queue.h"
+#include "session/multiplayer/mp_protocol.h"
+#include "session/multiplayer/mp_renet_transport.h"
 
 #include <chrono>
 #include <iostream>

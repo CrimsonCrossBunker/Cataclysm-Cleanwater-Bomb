@@ -6,8 +6,8 @@
 #include <functional>
 #include <memory>
 
-#include "cuboid_rectangle.h"
-#include "point.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/map/point.h"
 
 namespace cataimgui
 {

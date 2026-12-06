@@ -11,16 +11,16 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "cata_utility.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
-#include "enums.h"
-#include "item_location.h"
-#include "item_reload.h"
-#include "item_wakeup.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/item_wakeup.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class item;

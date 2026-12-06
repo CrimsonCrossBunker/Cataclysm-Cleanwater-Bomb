@@ -11,18 +11,18 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "calendar.h"
-#include "color.h"
-#include "coords_fwd.h"
-#include "damage.h"
-#include "explosion.h"
-#include "item_transformation.h"
-#include "iuse.h"
-#include "ret_val.h"
-#include "translation.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/color.h"
+#include "domains/map/coords_fwd.h"
+#include "domains/combat/damage.h"
+#include "domains/combat/explosion.h"
+#include "domains/items/item_transformation.h"
+#include "domains/iuse/iuse.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 namespace ccb::sim

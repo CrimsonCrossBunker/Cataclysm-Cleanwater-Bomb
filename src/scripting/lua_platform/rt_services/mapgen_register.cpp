@@ -17,8 +17,8 @@
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"
-#include "mapgen.h"
+#include "domains/systems/catacharset.h"
+#include "domains/worldgen/mapgen.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

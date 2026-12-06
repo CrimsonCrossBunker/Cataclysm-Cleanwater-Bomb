@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 
 class Creature;
 class game;

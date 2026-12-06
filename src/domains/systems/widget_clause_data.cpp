@@ -1,4 +1,4 @@
-#include "widget.h"
+#include "domains/systems/widget.h"
 
 #include <climits>
 #include <cstddef>
@@ -10,21 +10,21 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "character.h"
-#include "color.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "enum_conversions.h"
-#include "flexbuffer_json.h"
-#include "generic_factory.h"
+#include "domains/character/bodypart.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "talker.h"
-#include "translation.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 
 namespace
 {

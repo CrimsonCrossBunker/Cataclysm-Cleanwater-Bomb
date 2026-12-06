@@ -1,24 +1,24 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <character_id.h>
-#include <coordinates.h>
-#include <dialogue_chatbin.h>
-#include "debug.h"
-#include "flexbuffer_json.h"
-#include <game.h>
-#include <json.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_dialogue.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_missions.h>
-#include <lua_platform_npcs.h>
-#include <map.h>
-#include <map_helpers.h>
-#include <mission.h>
-#include <npc_opinion.h>
-#include <point.h>
-#include <talker.h>
-#include <type_id.h>
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue_chatbin.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "legacy_frontends/game.h"
+#include "domains/systems/json.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/missions/mission.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -29,18 +29,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "json_loader.h"
-#include "lua_platform_npc_services.h"
-#include "lua_platform_runtime_internal.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_npc_services.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_sol.h"
-#include "npc.h"
-#include "cata_scope_helpers.h"
-#include "player_control.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/player_control.h"
 #include "player_helpers.h"
-#include "npctalk.h"
+#include "domains/npc/npctalk.h"
 
 static const mission_type_id mission_TEST_MISSION_GENERIC_REWARD( "TEST_MISSION_GENERIC_REWARD" );
 static const mission_type_id mission_TEST_MISSION_GOAL_CONDITION1( "TEST_MISSION_GOAL_CONDITION1" );

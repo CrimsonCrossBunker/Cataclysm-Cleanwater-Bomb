@@ -3,8 +3,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "options.h"
-#include "rng.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
 static const itype_id itype_maple_sap( "maple_sap" );
 static const ter_str_id ter_t_stump( "t_stump" );
 static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );

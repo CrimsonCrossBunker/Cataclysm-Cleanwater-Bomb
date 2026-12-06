@@ -16,12 +16,12 @@
 #include <utility>
 #include <vector>
 
-#include "debug.h"
-#include "map_scale_constants.h"
-#include "path_info.h"
+#include "domains/systems/debug.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
-#include "smooth_lighting.h"
-#include "tile_tint.h"
+#include "legacy_frontends/sdl/smooth_lighting.h"
+#include "legacy_frontends/sdl/tile_tint.h"
 
 namespace cata_shader
 {

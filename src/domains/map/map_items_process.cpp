@@ -6,8 +6,8 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "sim/world/world_runtime.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_HEW_printout_data_amigara( "HEW_printout_data_amigara" );

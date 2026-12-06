@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_SDL_GAMEPAD_H
 #define CATA_SRC_SDL_GAMEPAD_H
 #if defined(TILES)
-#include "input_enums.h"
+#include "domains/systems/input_enums.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 #define SDL_GAMEPAD_SCHEDULER (SDL_EVENT_USER+1)

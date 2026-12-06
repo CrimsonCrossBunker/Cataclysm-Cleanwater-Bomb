@@ -9,9 +9,9 @@
 #include "domains/character/char_chargen_ops.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "player_difficulty.h"
+#include "domains/character/player_difficulty.h"
 #include "legacy_frontends/menus/uilist.h"
-#include "scenario.h"
+#include "domains/systems/scenario.h"
 
 const int CHARACTER_CREATOR_TAB_COUNT = 8;
 const int CHARACTER_CREATOR_SUMMARY_LINES = 5;

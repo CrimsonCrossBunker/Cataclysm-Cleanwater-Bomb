@@ -100,6 +100,9 @@ class IViewportPresentationPort
         virtual std::pair<int, int> terrain_window_size() {
             return { 0, 0 };
         }
+        virtual int terminal_height() {
+            return 24;
+        }
         virtual void release_game_windows( const void *game_ptr ) = 0;
         virtual void panel_manager_init() = 0;
         virtual void ensure_mp_hud() = 0;
@@ -224,6 +227,7 @@ bool is_in_viewport( const ccb::protocol::world_coord &p, int margin = 0 );
 bool is_valid_in_terrain_window( int x, int y );
 bool is_relative_pos_in_terrain_window( int dx, int dy );
 std::pair<int, int> terrain_window_size();
+int terminal_height();
 void release_game_windows( const void *game_ptr );
 void panel_manager_init();
 void ensure_mp_hud();

@@ -5,10 +5,10 @@
 #include <typeinfo>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "demangle.h"
-#include "ret_val.h"
-#include "try_parse_integer.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/demangle.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/try_parse_integer.h"
 
 template<typename TestType>
 static void try_parse_int_simple_parsing()

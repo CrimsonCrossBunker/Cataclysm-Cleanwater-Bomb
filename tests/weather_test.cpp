@@ -6,18 +6,18 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "options_helpers.h"
-#include "pimpl.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_gen.h"
-#include "weather_type.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
+#include "domains/worldgen/weather_type.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 static double mean_abs_running_diff( std::vector<double> const &v )

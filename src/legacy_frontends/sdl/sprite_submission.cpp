@@ -2,7 +2,7 @@
 
 #if defined(TILES)
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 
 bool submit_sprite_command( const sprite_draw_command &command, const sprite_asset_binding &binding,
                             render_command_order &order, render_resource_stamp current, int &height_3d )

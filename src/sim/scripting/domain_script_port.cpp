@@ -1,5 +1,7 @@
 #include "sim/scripting/domain_script_port.h"
 
+#include <atomic>
+
 #include "sim/world/world_runtime.h"
 
 namespace ccb::sim::scripting
@@ -11,6 +13,12 @@ NullDomainScriptPort &null_domain_script_port() noexcept
 {
     static NullDomainScriptPort instance;
     return instance;
+}
+
+std::atomic<IDomainScriptPort *> &default_port_slot() noexcept
+{
+    static std::atomic<IDomainScriptPort *> slot{ nullptr };
+    return slot;
 }
 } // namespace
 
@@ -246,10 +254,30 @@ void mount_domain_script_port( ccb::sim::WorldRuntime &rt, IDomainScriptPort *co
     rt.set_domain_script_port( port );
 }
 
+void set_default_domain_script_port( IDomainScriptPort *const port ) noexcept
+{
+    default_port_slot().store( port, std::memory_order_release );
+}
+
+IDomainScriptPort &default_domain_script_port() noexcept
+{
+    IDomainScriptPort *const port = default_port_slot().load( std::memory_order_acquire );
+    return port != nullptr ? *port : null_domain_script_port();
+}
+
 IDomainScriptPort &domain_script_port( const ccb::sim::WorldRuntime *const rt ) noexcept
 {
+    if( rt != nullptr ) {
+        IDomainScriptPort *const port = rt->domain_script_port();
+        return port != nullptr ? *port : null_domain_script_port();
+    }
+    return default_domain_script_port();
+}
+
+IDomainScriptPort &active_domain_script_port( const ccb::sim::WorldRuntime *const rt ) noexcept
+{
     IDomainScriptPort *const port = rt != nullptr ? rt->domain_script_port() : nullptr;
-    return port != nullptr ? *port : null_domain_script_port();
+    return port != nullptr ? *port : default_domain_script_port();
 }
 
 } // namespace ccb::sim::scripting

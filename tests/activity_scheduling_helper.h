@@ -6,10 +6,10 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor.h"
-#include "calendar.h"
-#include "clone_ptr.h"
-#include "type_id.h"
+#include "activities/activity_actor.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/clone_ptr.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 using avatar = Character;

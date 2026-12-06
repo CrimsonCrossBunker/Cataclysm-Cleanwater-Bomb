@@ -4,11 +4,11 @@
 #include <random>
 #include <thread>
 
-#include "ai_reachability.h"
+#include "domains/creatures/ai_reachability.h"
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "rng.h"
-#include "thread_pool.h"
+#include "domains/systems/rng.h"
+#include "session/thread_pool.h"
 
 namespace
 {

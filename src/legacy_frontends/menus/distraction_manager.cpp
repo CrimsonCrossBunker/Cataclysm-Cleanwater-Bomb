@@ -1,15 +1,15 @@
-#include "distraction_manager.h"
+#include "domains/systems/distraction_manager.h"
 
 #include <string>
 #include <vector>
 
-#include "color.h"
-#include "cursesdef.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "translations.h"
+#include "domains/map/point.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/uistate.h"
 #include "legacy_frontends/menus/ui_helpers.h"

@@ -1,6 +1,6 @@
 #include "scripting/lua_platform/content_items/impl.h"
-#include "init.h"
-#include "options.h"
+#include "domains/game/init.h"
+#include "domains/systems/options.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

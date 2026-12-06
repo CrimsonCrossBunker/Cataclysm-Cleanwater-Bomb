@@ -2,9 +2,9 @@
 #include "lua_platform_test_support.h"
 #include "avatar.h"
 #include <array>
-#include <cata_scope_helpers.h>
-#include <json_loader.h>
-#include <lua_platform_runtime.h>
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -15,18 +15,18 @@
 #include <variant>
 #include <vector>
 #include "cata_catch.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include <cmath>
 #include <limits>
 
-#include "cata_path.h"
+#include "domains/systems/cata_path.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_state.h"
-#include "lua_platform_runtime_internal.h"
-#include "path_info.h"
+#include "scripting/lua_platform/lua_platform_state.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/path_info.h"
 #include "sim/world/world_runtime.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 
 TEST_CASE( "lua_platform_state_codec_preserves_double_precision_and_signed_zero",
            "[lua][platform][state][persistence]" )

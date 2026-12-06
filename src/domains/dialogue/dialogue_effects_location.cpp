@@ -1,12 +1,12 @@
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "dialogue_internal.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "clzones.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {

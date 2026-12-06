@@ -10,27 +10,28 @@
 #include <utility>
 #include <vector>
 
-#include "android_ui_mode.h"
-#include "creature.h"
-#include "creature_tracker.h"
-#include "debug_capture.h"
+#include "core/android_ui_mode.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug_capture.h"
 #include "domains/game/sim_world.h"
 #include "domains/game/sim_world_bootstrap.h"
 #include "domains/game/world_ops.h"
-#include "event_bus.h"
+#include "domains/systems/event_bus.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/uistate.h"
-#include "lua_platform_loader.h"
-#include "mp_world_session.h"
-#include "npc_lifetime.h"
-#include "player_control.h"
-#include "render_backend.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_script_hook_adapter.h"
+#include "session/multiplayer/mp_world_session.h"
+#include "domains/npc/npc_lifetime.h"
+#include "domains/character/player_control.h"
+#include "legacy_frontends/sdl/render_backend.h"
 #include "session/live_sim_session.h"
 #include "session/multiplayer/mp_session_hooks_impl.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
-#include "vehicle.h"
-#include "vpart_range.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_range.h"
 
 // The one and only legacy frontend game instance
 std::unique_ptr<game> g;
@@ -78,6 +79,7 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
     rt->services().save_session_ui_state = &legacy_save_session_ui_state;
     rt->services().apply_loaded_session_ui_zoom = &legacy_apply_loaded_session_ui_zoom;
     sync_uistate_to_world_runtime( *rt );
+    cata::lua_platform::mount_lua_script_hook_registry( rt );
     ccb::session::shared_live_sim_session().bind_runtime( rt );
     debug_menu::debug_capture::instance().on_game_load( events() );
     render_backend_ptr = create_render_backend();
@@ -93,6 +95,7 @@ game::~game()
     }
 #endif
     cata::lua_platform::shutdown();
+    cata::lua_platform::unmount_lua_script_hook_registry( world_runtime_ptr.get() );
     if( debug_menu::debug_capture::is_initialized() ) {
         debug_menu::debug_capture::instance().on_game_shutdown();
     }

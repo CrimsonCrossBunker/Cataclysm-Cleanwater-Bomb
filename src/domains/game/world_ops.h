@@ -13,15 +13,15 @@
 #include <unordered_set>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "core/world_services_fwd.h"
 #include "domains/game/game_types.h"
-#include "enums.h"
-#include "item_location.h"
-#include "memory_fast.h"
-#include "point.h"
-#include "type_id.h"
-#include "units_fwd.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units_fwd.h"
 
 class Character;
 class cata_path;

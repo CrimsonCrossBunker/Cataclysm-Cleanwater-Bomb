@@ -4,19 +4,19 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "enum_traits.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/enum_traits.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "mtype.h"
-#include "npc.h"
+#include "domains/creatures/mtype.h"
+#include "domains/npc/npc.h"
 #include "player_helpers.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 #include "test_statistics.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_bionics_ops.h"
 
 static const json_character_flag json_flag_LIMB_LOWER( "LIMB_LOWER" );

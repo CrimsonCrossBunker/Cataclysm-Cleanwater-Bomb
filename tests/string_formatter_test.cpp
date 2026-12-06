@@ -11,8 +11,8 @@
 #include <fmt/printf.h>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "string_formatter.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/string_formatter.h"
 
 // Same as @ref string_format, but does not swallow errors and throws them instead.
 template<typename ...Args>

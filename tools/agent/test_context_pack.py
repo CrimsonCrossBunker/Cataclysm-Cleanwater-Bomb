@@ -37,7 +37,7 @@ class ContextPackTests(unittest.TestCase):
         self.assertIn("architecture.lua-first-platform", pack["documentation_ids"])
         self.assertIn("lua-contract", {entry["id"] for entry in pack["tests"]})
         self.assertIn("src/scripting/lua_platform/lua_platform_loader.cpp", pack["source_paths"])
-        self.assertIn("src/game_io.cpp", pack["source_paths"])
+        self.assertIn("src/domains/game/game_io.cpp", pack["source_paths"])
         self.assertLessEqual(pack["estimated_tokens"], 4000)
 
     def test_untracked_and_obj_lua_paths_are_rejected(self) -> None:

@@ -4,7 +4,7 @@
 
 #include <vector>
 
-#include "magic.h"
+#include "domains/systems/magic.h"
 #include "legacy_frontends/menus/uilist.h"
 
 class spellbook_callback : public uilist_callback

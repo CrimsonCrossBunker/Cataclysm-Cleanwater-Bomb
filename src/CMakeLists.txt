@@ -31,7 +31,7 @@ if (TRACY)
 endif()
 
 set(MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp)
-set(MESSAGES_CPP ${CMAKE_CURRENT_SOURCE_DIR}/messages.cpp)
+set(MESSAGES_CPP ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/messages.cpp)
 set(HEADLESS_MAIN_CPP ${CMAKE_CURRENT_SOURCE_DIR}/session/headless_main.cpp)
 set(RESOURCE_RC ${CMAKE_CURRENT_SOURCE_DIR}/resource.rc)
 
@@ -49,7 +49,7 @@ file(GLOB ccb_root_sim_sources CONFIGURE_DEPENDS
 
 if (NOT WARN_STALE_DATA)
     set_source_files_properties(
-        ${CMAKE_CURRENT_SOURCE_DIR}/flexbuffer_cache.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/flexbuffer_cache.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/domains/systems/options_reg_world.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/legacy_frontends/options.cpp
         PROPERTIES COMPILE_DEFINITIONS NO_STALE_DATA_WARN
@@ -120,6 +120,7 @@ file(GLOB_RECURSE CCB_DOMAINS_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/domains/*.h)
 file(GLOB_RECURSE ccb_domains_sources CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/domains/*.cpp)
+list(REMOVE_ITEM ccb_domains_sources ${MESSAGES_CPP})
 file(GLOB_RECURSE CCB_ACTIVITIES_HEADERS CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/activities/*.h)
 file(GLOB_RECURSE ccb_activities_sources CONFIGURE_DEPENDS
@@ -141,12 +142,15 @@ set_source_files_properties(
 )
 
 set(LUA_PLATFORM_ENABLED_SOURCES
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_content_registry_forwarders_a.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_content_registry_forwarders_b.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_dialogue.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_mapgen_dispatch.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_snapshots.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_registry.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_services.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_values.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_values.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_script_hook_adapter_ext.cpp)
 if (CATA_ENABLE_LUA_PLATFORM)
     list(REMOVE_ITEM CCB_SCRIPTING_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/scripting/lua_platform/lua_platform_disabled.cpp)
@@ -165,7 +169,7 @@ if (MSVC)
     list(FILTER LUA_PLATFORM_MSVC_SOURCES INCLUDE REGEX "/scripting/lua_platform/.*\\.cpp$")
     set_source_files_properties(
         ${LUA_PLATFORM_MSVC_SOURCES}
-        ${CMAKE_CURRENT_SOURCE_DIR}/mapgen.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/domains/worldgen/mapgen.cpp
         PROPERTIES COMPILE_OPTIONS "/bigobj"
     )
 endif()

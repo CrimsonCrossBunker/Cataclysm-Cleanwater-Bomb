@@ -1,12 +1,12 @@
-#include "item_reload.h"
+#include "domains/items/item_reload.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "lua_platform_snapshots.h"
+#include "scripting/lua_platform/lua_platform_snapshots.h"
 
-#include <coordinates.h>
-#include <item_uid.h>
-#include <pimpl.h>
-#include <translation.h>
-#include <type_id.h>
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_uid.h"
+#include "domains/character/pimpl.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -21,24 +21,24 @@
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
-#include "calendar.h"
-#include "character.h"
-#include "creature.h"
-#include "effect.h"
-#include "field.h"
-#include "item_category.h"
-#include "lua_platform_handle.h"
-#include "mission.h"
-#include "move_mode.h"
-#include "mutation.h"
-#include "player_activity.h"
-#include "point.h"
-#include "skill.h"
-#include "trap.h"
-#include "units.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/character/bionics.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/character/effect.h"
+#include "domains/map/field.h"
+#include "domains/items/item_category.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/missions/mission.h"
+#include "domains/movement/move_mode.h"
+#include "domains/character/mutation.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/character/skill.h"
+#include "domains/map/trap.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
 #include "sim/world/world_runtime.h"

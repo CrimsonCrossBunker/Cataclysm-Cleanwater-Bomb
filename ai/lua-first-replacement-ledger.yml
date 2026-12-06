@@ -31,17 +31,17 @@ sources:
 - id: json-object-types
   path: data/reference/json/ccb_json_object_types.json
   selector: type
-  source_fingerprint: sha256:00b0b247999cdc3d68ad522ec803d6b4e4dd7ed03820e8f5fca814d0579581d5
+  source_fingerprint: sha256:c6459e81a0b15b038232bef250d61ea3360254ed6c7996aea0764a538afccb95
   entry_count: 192
 - id: eoc-conditions
   path: data/reference/json/ccb_eoc_conditions.json
   selector: key
-  source_fingerprint: sha256:00b0b247999cdc3d68ad522ec803d6b4e4dd7ed03820e8f5fca814d0579581d5
+  source_fingerprint: sha256:c6459e81a0b15b038232bef250d61ea3360254ed6c7996aea0764a538afccb95
   entry_count: 276
 - id: eoc-effects
   path: data/reference/json/ccb_eoc_effects.json
   selector: key
-  source_fingerprint: sha256:00b0b247999cdc3d68ad522ec803d6b4e4dd7ed03820e8f5fca814d0579581d5
+  source_fingerprint: sha256:c6459e81a0b15b038232bef250d61ea3360254ed6c7996aea0764a538afccb95
   entry_count: 329
 summary:
   total: 797
@@ -8686,6 +8686,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -8765,6 +8766,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -8791,6 +8793,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -8804,6 +8807,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -8830,6 +8834,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -8844,6 +8849,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -8880,6 +8886,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9010,6 +9017,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9024,6 +9032,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9103,6 +9112,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9116,6 +9126,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9129,6 +9140,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9178,6 +9190,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9204,6 +9217,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9269,6 +9283,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9283,6 +9298,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9310,6 +9326,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9323,6 +9340,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9362,6 +9380,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9389,6 +9408,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9403,6 +9423,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9430,6 +9451,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9444,6 +9466,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9457,6 +9480,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9470,6 +9494,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9509,6 +9534,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9522,6 +9548,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9535,6 +9562,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9548,6 +9576,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9561,6 +9590,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9652,6 +9682,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9705,6 +9736,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9746,6 +9778,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9772,6 +9805,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9814,6 +9848,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -9905,6 +9940,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9971,6 +10007,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9985,6 +10022,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -9999,6 +10037,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10013,6 +10052,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10027,6 +10067,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10105,6 +10146,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10119,6 +10161,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10132,6 +10175,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10183,6 +10227,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10210,6 +10255,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10224,6 +10270,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10250,6 +10297,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10290,6 +10338,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10342,6 +10391,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10356,6 +10406,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10369,6 +10420,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10382,6 +10434,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10395,6 +10448,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10408,6 +10462,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10421,6 +10476,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10434,6 +10490,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10447,6 +10504,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10460,6 +10518,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10473,6 +10532,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10486,6 +10546,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10499,6 +10560,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10521,6 +10583,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10609,6 +10672,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10622,6 +10686,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10635,6 +10700,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10793,6 +10859,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10806,6 +10873,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10819,6 +10887,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10832,6 +10901,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10846,6 +10916,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10881,6 +10952,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10894,6 +10966,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10907,6 +10980,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10933,6 +11007,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -10946,6 +11021,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -10986,6 +11062,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -11026,6 +11103,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -11039,6 +11117,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -11053,6 +11132,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp
@@ -11106,6 +11186,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - tests/lua_platform_test.cpp
   - tools/migrate_lua_first.py
@@ -11132,6 +11213,7 @@ entries:
   evidence:
   - data/lua/types/ccb_platform_v1.d.lua
   - data/reference/json/ccb_json_object_types.json
+  - src/scripting/lua_platform/lua_platform_content.h
   - src/scripting/lua_platform/lua_platform_runtime.cpp
   - src/scripting/lua_platform/lua_platform_world_content.cpp
   - tests/lua_platform_test.cpp

@@ -4,7 +4,7 @@
 
 #include <memory>
 
-#include "activity_actor.h"
+#include "activities/activity_actor.h"
 
 class Character;
 class JsonOut;

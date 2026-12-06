@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class Creature;

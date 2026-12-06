@@ -3,10 +3,10 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "sounds.h"
+#include "domains/systems/sounds.h"
 
 // STEP3-LEGACY-WRAPPER (LF-ONLY)
 void sounds::reset_sounds()

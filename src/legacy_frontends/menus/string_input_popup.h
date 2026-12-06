@@ -12,11 +12,11 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
-#include "coordinates.h"
-#include "cursesdef.h"
-#include "dialogue_helpers.h"
-#include "string_input_params.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/string_input_params.h"
 
 class JsonObject;
 class input_context;

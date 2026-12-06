@@ -3,14 +3,14 @@
 #include "avatar.h"
 #include "domains/items/inventory_system.h"
 #include "item.h"
-#include "item_uid.h"
+#include "domains/items/item_uid.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
 #include "protocol/command.h"
 #include "sim/world/world_mutation_log.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_backpack( "backpack" );
 static const itype_id itype_rock( "rock" );

@@ -1,22 +1,22 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_activities.h"
+#include "scripting/lua_platform/lua_platform_activities.h"
 
-#include <activity_actor.h>
-#include <calendar.h>
-#include <character_id.h>
-#include <clone_ptr.h>
-#include <coordinates.h>
-#include <enums.h>
-#include <game_inventory.h>
-#include <item_uid.h>
-#include <map_selector.h>
-#include <memory_fast.h>
-#include <monster_uid.h>
-#include <pickup.h>
-#include <point.h>
-#include <translation.h>
-#include <visitable.h>
+#include "activities/activity_actor.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/clone_ptr.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/items/game_inventory.h"
+#include "domains/items/item_uid.h"
+#include "domains/map/map_selector.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/items/pickup.h"
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
+#include "domains/items/visitable.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -34,17 +34,17 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
-#include "activity_type.h"
-#include "item_location.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "monster.h"
-#include "npctalk.h"
-#include "player_activity.h"
-#include "type_id.h"
-#include "units.h"
+#include "activities/activity_actor_definitions.h"
+#include "activities/activity_type.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npctalk.h"
+#include "activities/player_activity.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 #include "scripting/lua_platform/activities/activities_internal.h"
 

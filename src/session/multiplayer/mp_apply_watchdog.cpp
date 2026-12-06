@@ -1,5 +1,5 @@
-#include "mp_apply_watchdog.h"
-#include "mp_log.h"
+#include "session/multiplayer/mp_apply_watchdog.h"
+#include "session/multiplayer/mp_log.h"
 
 #include <algorithm>
 #include <condition_variable>

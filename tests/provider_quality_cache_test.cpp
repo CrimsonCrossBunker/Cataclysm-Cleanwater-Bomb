@@ -4,19 +4,19 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "crafting.h"
-#include "inventory.h"
+#include "domains/crafting/crafting.h"
+#include "domains/items/inventory.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "requirements.h"
-#include "type_id.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
 #include "legacy_frontends/menus/veh_interact.h"
-#include "veh_type.h"
-#include "visitable.h"
-#include "temp_crafting_inventory.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/items/visitable.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 
 static const itype_id itype_frame_wood( "frame_wood" );
 static const itype_id itype_hammer( "hammer" );

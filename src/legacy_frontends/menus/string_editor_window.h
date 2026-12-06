@@ -7,9 +7,9 @@
 #include <string>
 #include <utility>
 
-#include "catacharset.h"
-#include "cursesdef.h"
-#include "point.h"
+#include "domains/systems/catacharset.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/map/point.h"
 
 class folded_text;
 class input_context;

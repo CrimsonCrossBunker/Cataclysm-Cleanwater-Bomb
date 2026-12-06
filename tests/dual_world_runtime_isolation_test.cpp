@@ -2,16 +2,16 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "craft_reservation.h"
-#include "explosion.h"
-#include "point.h"
-#include "rng.h"
+#include "domains/crafting/craft_reservation.h"
+#include "domains/combat/explosion.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
 #include "sim/world/content_database.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/world_runtime.h"
-#include "sounds.h"
+#include "domains/systems/sounds.h"
 
 TEST_CASE( "dual_world_runtime_100_turn_interleaved_isolation_and_parity", "[sim][world_runtime]" )
 {

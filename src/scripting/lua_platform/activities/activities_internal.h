@@ -12,16 +12,16 @@
 #include <string_view>
 #include <vector>
 
-#include "activity_type.h"
-#include "calendar.h"
-#include "creature_tracker.h"
-#include "item_location.h"
-#include "lua_platform_activities.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "memory_fast.h"
-#include "npctalk.h"
-#include "point.h"
+#include "activities/activity_type.h"
+#include "domains/systems/calendar.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_activities.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npctalk.h"
+#include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
 
 class Character;

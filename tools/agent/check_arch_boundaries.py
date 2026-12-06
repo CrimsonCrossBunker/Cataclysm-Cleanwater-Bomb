@@ -16,11 +16,11 @@ LAYER_RANKS: dict[str, int] = {
     "core": 0,
     "protocol": 1,
     "sim": 2,
-    "scripting": 3,
-    "session": 3,
-    "domains": 4,
-    "legacy_frontends": 4,
-    "activities": 4,
+    "domains": 3,
+    "activities": 3,
+    "scripting": 4,
+    "session": 4,
+    "legacy_frontends": 5,
 }
 
 SOFT_TARGET_LINES = 800
@@ -442,7 +442,7 @@ def check_repository(root: Path, strict_target: bool = False) -> BoundaryReport:
         stripped_all = strip_comments_and_strings(text) if has_legacy_runtime_allowlist else ""
         for lineno, raw_line in enumerate(text.splitlines(), start=1):
             m = INCLUDE_RE.match(raw_line)
-            if m and m.group("path") == "render3d.h" and rel_posix not in RENDER3D_ALLOWED_CALLERS:
+            if m and m.group("path") in ("render3d.h", "legacy_frontends/render3d/render3d.h") and rel_posix not in RENDER3D_ALLOWED_CALLERS:
                 report.errors.append(
                     f"{rel_posix}:{lineno}: frozen header \"render3d.h\" included by non-legacy caller"
                 )

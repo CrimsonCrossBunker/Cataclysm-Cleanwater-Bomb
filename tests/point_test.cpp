@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "cuboid_rectangle.h"
-#include "point.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/map/point.h"
 
 TEST_CASE( "coordinate_scale_division_preserves_full_signed_int_range", "[point][coords]" )
 {

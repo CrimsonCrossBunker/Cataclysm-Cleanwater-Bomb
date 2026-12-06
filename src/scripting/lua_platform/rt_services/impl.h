@@ -2,8 +2,8 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_SERVICES_IMPL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_RT_SERVICES_IMPL_H
 
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -18,11 +18,11 @@
 #include <string_view>
 #include <vector>
 
-#include "coordinates.h"
-#include "enums.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_sol.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 class Character;
 class computer;

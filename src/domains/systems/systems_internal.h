@@ -7,12 +7,12 @@
 #include <string_view>
 #include <vector>
 
-#include "bionics.h"
-#include "character.h"
-#include "color.h"
-#include "condition.h"
-#include "magic.h"
-#include "type_id.h"
+#include "domains/character/bionics.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/type_id.h"
 
 class JsonObject;
 

@@ -8,16 +8,16 @@
 #include <system_error>
 
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "debug.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
 #include "game.h"
-#include "path_info.h"
+#include "domains/systems/path_info.h"
 #include "player_helpers.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "sim/world/world_runtime.h"
-#include "worldfactory.h"
-#include "zzip.h"
+#include "domains/game/worldfactory.h"
+#include "domains/systems/zzip.h"
 
 TEST_CASE( "compressed_player_save_reports_unopenable_archive", "[save][regression][zzip]" )
 {

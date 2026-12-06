@@ -5,10 +5,10 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
 static const furn_str_id furn_f_wreckage( "f_wreckage" );

@@ -345,7 +345,7 @@ if (TRACY)
     message(STATUS "  Tracy library: ${TRACY_LIBRARY}")
     # TRACY_ENABLE is what the tracy headers check to activate the real macros
     # (see Tracy.hpp:19).  Without it the headers compile to no-ops; we define
-    # it globally so src/profiling.h picks up the real implementations.
+    # it globally so src/domains/systems/profiling.h picks up the real implementations.
     add_compile_definitions(TRACY_ENABLE)
 else()
     message(STATUS "Tracy profiler : disabled")
@@ -522,6 +522,7 @@ if (CCACHE_FOUND AND CATA_CCACHE)
     endif ()
 endif ()
 
+include_directories(${CMAKE_SOURCE_DIR}/src/domains/systems)
 add_subdirectory(src)
 add_subdirectory(data)
 if (NOT MSVC)

@@ -3,7 +3,7 @@
 #include <utility>
 
 #include "item.h"
-#include "map.h"
+#include "domains/map/map.h"
 
 namespace ccb::domains::maps
 {

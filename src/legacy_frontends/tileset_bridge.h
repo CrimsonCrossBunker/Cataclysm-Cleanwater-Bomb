@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "coords_fwd.h"
+#include "domains/map/coords_fwd.h"
 
 namespace ccb::legacy_frontends
 {

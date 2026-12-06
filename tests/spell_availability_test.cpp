@@ -1,11 +1,11 @@
-#include <pimpl.h>
+#include "domains/character/pimpl.h"
 #include <map>
 #include <memory>
 
 #include "cata_catch.h"
-#include "magic.h"
-#include "npc.h"
-#include "type_id.h"
+#include "domains/systems/magic.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/type_id.h"
 
 static const magic_type_id magic_test_magic_available( "test_magic_available" );
 static const magic_type_id magic_test_magic_unavailable( "test_magic_unavailable" );

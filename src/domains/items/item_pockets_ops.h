@@ -11,16 +11,16 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
 #include "domains/items/item_types.h"
-#include "enums.h"
-#include "item_location.h"
-#include "item_reload.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_reload.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class item;

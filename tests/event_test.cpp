@@ -4,17 +4,17 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
-#include "cata_variant.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_variant.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "event.h"
-#include "event_bus.h"
-#include "event_subscriber.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/event_subscriber.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "talker.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 
 class Creature;
 

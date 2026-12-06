@@ -9,8 +9,8 @@
 #include <thread>
 #include <vector>
 
-#include "compute_budget.h"
-#include "thread_pool.h"
+#include "core/compute_budget.h"
+#include "session/thread_pool.h"
 
 namespace
 {

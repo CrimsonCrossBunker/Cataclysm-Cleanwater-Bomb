@@ -6,15 +6,15 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "enums.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "mapdata.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/mapdata.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const ter_str_id ter_t_floor( "t_floor" );
 static const ter_str_id ter_t_pavement( "t_pavement" );

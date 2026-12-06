@@ -14,21 +14,21 @@
 #include <utility>
 #include <vector>
 
-#include "achievement.h"
-#include "character.h"
-#include "coordinates.h"
-#include "recipe_categories.h"
-#include "item_location.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_values.h"
-#include "map.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "rng.h"
-#include "sounds.h"
-#include "type_id.h"
+#include "domains/systems/achievement.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/recipe_categories.h"
+#include "domains/items/item_location.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/map/map.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
-#include "units.h"
+#include "domains/systems/units.h"
 
 static const efftype_id effect_sleep( "sleep" );
 

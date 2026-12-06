@@ -1,16 +1,16 @@
 #include <array>
 #include <functional>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_utility.h"
+#include "domains/systems/cata_utility.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "temp_crafting_inventory.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "item.h"
-#include "pocket_type.h"
-#include "requirements.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 
 static const requirement_id requirement_smelting_standard( "smelting_standard" );
 

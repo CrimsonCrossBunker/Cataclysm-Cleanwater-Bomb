@@ -3,10 +3,10 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
+#include "domains/systems/options.h"
 using namespace ccb::internal::item_sub_split;
 
 std::pair<item_location, item_pocket *> item_pocket::best_pocket_in_contents(

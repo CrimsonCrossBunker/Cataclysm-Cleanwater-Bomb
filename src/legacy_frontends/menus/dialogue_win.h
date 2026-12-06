@@ -7,9 +7,9 @@
 #include <tuple>
 #include <vector>
 
-#include "color.h"
-#include "cursesdef.h"
-#include "output.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 
 class input_context;

@@ -1,5 +1,5 @@
 #include "mon_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_crafting_ops.h"
@@ -7,12 +7,12 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "init.h"
+#include "domains/game/init.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
-#include "rng.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
 namespace
 {
 map &target_map( const Creature &who )

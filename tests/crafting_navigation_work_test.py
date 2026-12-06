@@ -26,12 +26,12 @@ def block(source, marker):
 
 class CraftingWorkTest(unittest.TestCase):
     def test_inventory_work_is_linear_and_not_repeated_on_redraw(self):
-        helpers = (ROOT / 'src/crafting_gui_helpers.cpp').read_text()
+        helpers = (ROOT / 'src/legacy_frontends/menus/crafting_gui_helpers.cpp').read_text()
         gui = Path(os.environ.get(
             'CCB_CRAFTING_GUI_SOURCE',
             ROOT / 'src/legacy_frontends/crafting_gui.cpp'
         )).read_text()
-        header = (ROOT / 'src/crafting_gui_helpers.h').read_text()
+        header = (ROOT / 'src/legacy_frontends/menus/crafting_gui_helpers.h').read_text()
         structure = block(header, 'struct crafting_component_display') + ';'
         builder = block(helpers, 'crafting_component_groups '
                         'build_component_display(')
@@ -75,6 +75,11 @@ struct Character {
         return 100 * batch;
     }
 };
+namespace ccb::domains::character {
+inline int64_t expected_time_to_craft(const Character &c, const recipe &rec, int batch) {
+    return c.expected_time_to_craft(rec, batch);
+}
+}
 struct temp_crafting_inventory {
     int charges_of(int type, int, int) const {
         ++quantity_queries;

@@ -1,8 +1,8 @@
 #include "legacy_frontends/menus/ui_helpers.h"
 
-#include "cursesdef.h"
-#include "output.h"
-#include "point.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 void ui_helpers::full_screen_window( ui_adaptor &ui,

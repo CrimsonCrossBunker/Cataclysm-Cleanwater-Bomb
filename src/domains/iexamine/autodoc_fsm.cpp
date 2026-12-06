@@ -1,8 +1,8 @@
 #include "domains/iexamine/autodoc_fsm.h"
 
-#include "color.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/color.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 
 namespace ccb::domains::iexamine
 {

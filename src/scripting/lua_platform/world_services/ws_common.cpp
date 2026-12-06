@@ -2,7 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
 
 namespace cata::lua_platform::world_services_detail
 {

@@ -4,7 +4,7 @@
 
 #include <set>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 
 class Character;
 class Creature;

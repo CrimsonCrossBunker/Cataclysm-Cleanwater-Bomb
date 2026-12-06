@@ -3,7 +3,7 @@
 
 #include "cata_catch.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "imgui/imgui.h"
 #include "imgui/imgui_internal.h"
 #include "legacy_frontends/menus/ui_manager.h"
@@ -12,7 +12,7 @@
     #include <initializer_list>
     #include <memory>
 
-    #include "point.h"
+    #include "domains/map/point.h"
     #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "legacy_frontends/sdl/sdltiles.h"

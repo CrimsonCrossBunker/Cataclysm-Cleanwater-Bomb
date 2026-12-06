@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "faction.h"
-#include "npc.h"
+#include "domains/npc/faction.h"
+#include "domains/npc/npc.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::camp_split;

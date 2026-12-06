@@ -1,18 +1,18 @@
-#include "lua_platform_mapgen_dispatch.h"
+#include "scripting/lua_platform/lua_platform_mapgen_dispatch.h"
 
-#include "lua_platform_camps.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_world_services.h"
-#include "lua_platform_world.h"
+#include "scripting/lua_platform/lua_platform_camps.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_world_services.h"
+#include "scripting/lua_platform/lua_platform_world.h"
 
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "dialogue.h"
-#include "npc_lifetime.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/npc/npc_lifetime.h"
 
 namespace cata::lua_platform
 {

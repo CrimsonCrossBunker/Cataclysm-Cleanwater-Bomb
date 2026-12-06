@@ -3,7 +3,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/game/world_ops.h"
-#include "options.h"
+#include "domains/systems/options.h"
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
     if( !who ) {

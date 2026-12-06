@@ -1,16 +1,16 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_crafting.h"
+#include "scripting/lua_platform/lua_platform_crafting.h"
 
-#include <calendar.h>
-#include <coordinates.h>
-#include <crafting.h>
-#include <player_activity.h>
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/crafting/crafting.h"
+#include "activities/player_activity.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <translation.h>
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -24,15 +24,15 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "character.h"
-#include "creature.h"
-#include "itype.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "recipe.h"
-#include "recipe_dictionary.h"
-#include "requirements.h"
-#include "type_id.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/items/itype.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_dictionary.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
 
 class temp_crafting_inventory;
 

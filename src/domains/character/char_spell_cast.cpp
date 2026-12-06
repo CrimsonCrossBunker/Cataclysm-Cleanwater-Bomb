@@ -1,23 +1,23 @@
-#include "bionics.h"
-#include "character.h"
+#include "domains/character/bionics.h"
+#include "domains/character/character.h"
 
 #include <optional>
 
-#include "activity_actor_definitions.h"
-#include "coordinates.h"
-#include "effect.h"
-#include "enums.h"
-#include "flag.h"
-#include "item_location.h"
-#include "magic.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/systems/coordinates.h"
+#include "domains/character/effect.h"
+#include "domains/systems/enums.h"
+#include "domains/items/flag.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/magic.h"
 #include "domains/map/map_query_ops.h"
-#include "messages.h"
+#include "domains/systems/messages.h"
 #include "sim/world/world_session_hooks.h"
-#include "player_activity.h"
-#include "player_control.h"
+#include "activities/player_activity.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 
 static const efftype_id effect_stunned( "stunned" );
 static const json_character_flag json_flag_SUBTLE_SPELL( "SUBTLE_SPELL" );

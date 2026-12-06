@@ -6,8 +6,8 @@
 #include <cstddef>
 #include <string>
 
-#include "faction.h"
-#include "lua_platform_sol.h"
+#include "domains/npc/faction.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 class faction;
 

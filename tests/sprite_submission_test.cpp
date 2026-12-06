@@ -4,11 +4,11 @@
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
 #include "legacy_frontends/sdl/sdltiles.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
-#include "sprite_command_frame.h"
+#include "legacy_frontends/sdl/sprite_command_frame.h"
 #include <stdexcept>
 #include "legacy_frontends/sdl/sprite_submission.h"
 

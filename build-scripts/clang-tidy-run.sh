@@ -91,8 +91,8 @@ then
     then
         line_filter_paths="$(printf '%s\n' \
             "$line_filter_paths" \
-            src/point.cpp \
-            src/item_category.cpp \
+            src/domains/map/point.cpp \
+            src/domains/items/item_category.cpp \
             tests/point_test.cpp | sed '/^$/d' | sort -u)"
     fi
     if [ -n "$line_filter_paths" ]
@@ -136,8 +136,8 @@ else
         echo "Global clang-tidy configuration changed; adding bounded representative TUs"
         tidyable_cpp_files="$(printf '%s\n' \
             "$tidyable_cpp_files" \
-            src/point.cpp \
-            src/item_category.cpp \
+            src/domains/map/point.cpp \
+            src/domains/items/item_category.cpp \
             tests/point_test.cpp | sed '/^$/d' | sort -u)"
     fi
     if [ -z "$tidyable_cpp_files" ]

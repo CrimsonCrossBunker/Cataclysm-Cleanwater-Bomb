@@ -1,11 +1,11 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_interaction.h"
+#include "scripting/lua_platform/lua_platform_interaction.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <translation.h>
+#include "domains/systems/translation.h"
 #include <cstdlib>
 #include <algorithm>
 #include <array>
@@ -21,19 +21,19 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "action.h"
-#include "cached_options.h"
-#include "character.h"
-#include "coordinates.h"
-#include "lua_platform_bindings_coords.h"
-#include "map.h"
-#include "point.h"
+#include "domains/game/action.h"
+#include "domains/systems/cached_options.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "domains/map/map.h"
+#include "domains/map/point.h"
 #include "sim/prompts/prompt_port_registry.h"
 #include "sim/prompts/scripting_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sounds.h"
-#include "units.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/units.h"
 
 #include "scripting/lua_platform/interaction/interaction_internal.h"
 #include "sim/world/world_runtime.h"

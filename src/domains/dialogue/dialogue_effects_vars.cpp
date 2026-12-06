@@ -1,9 +1,9 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
-#include "string_input_params.h"
+#include "domains/systems/string_input_params.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {

@@ -38,9 +38,9 @@ extern "C" {
     #pragma GCC diagnostic pop
 #endif
 
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_sol.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "scripting/lua_platform/loader/loader_internal.h"
 
 namespace cata::lua_platform::loader_detail

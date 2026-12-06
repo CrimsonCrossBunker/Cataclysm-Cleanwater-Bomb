@@ -65,6 +65,7 @@ ROOT_CORE_FILES: tuple[str, ...] = (
     "src/computer_session.cpp",
     "src/mp_gamestate.cpp",
     "src/mp_inventory_activity.cpp",
+    "src/session/multiplayer/mp_inventory_activity.cpp",
     "src/scripting/lua_platform/lua_platform_interaction.cpp",
     "src/scripting/lua_platform/lua_platform_runtime_dialogue.cpp",
 )

@@ -1,4 +1,4 @@
-#include "options.h"
+#include "domains/systems/options.h"
 
 #include <array>
 #include <cfloat>
@@ -12,43 +12,43 @@
 #include <thread>
 #include <type_traits>
 
-#include "android_ui_mode.h"
-#include "cached_options.h"
-#include "calendar.h"
-#include "lua_platform_content.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
-#include "cursesdef.h"
+#include "core/android_ui_mode.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/curses/cursesport.h" // IWYU pragma: keep
-#include "debug.h"
-#include "filesystem.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
 #include "game.h"
-#include "game_constants.h"
-#include "generic_factory.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/generic_factory.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
-#include "json.h"
-#include "lang_stats.h"
-#include "line.h"
-#include "mapsharing.h"
-#include "output.h"
+#include "domains/systems/json.h"
+#include "domains/systems/lang_stats.h"
+#include "domains/map/line.h"
+#include "domains/map/mapsharing.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "path_info.h"
-#include "point.h"
+#include "domains/systems/path_info.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
-#include "sdlsound.h"
-#include "sounds.h"
-#include "string_formatter.h"
+#include "legacy_frontends/audio/sdlsound.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/string_formatter.h"
 #include "legacy_frontends/menus/string_input_popup.h"
-#include "system_locale.h"
-#include "translations.h"
-#include "try_parse_integer.h"
-#include "ui_profile.h"
+#include "domains/systems/system_locale.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/try_parse_integer.h"
+#include "legacy_frontends/menus/ui_profile.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/worldfactory_ui.h"
 
@@ -59,7 +59,7 @@
 
 #if defined(__ANDROID__)
     #include <jni.h>
-    #include "android_native_ui.h"
+    #include "legacy_frontends/menus/android_native_ui.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h" // for GetAndroidJNIEnv(), GetAndroidActivity()
 #endif
 

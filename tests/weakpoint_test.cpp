@@ -9,19 +9,19 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
-#include "damage.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "monster.h"
-#include "mtype.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
 #include "player_helpers.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "weakpoint.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/combat/weakpoint.h"
 #include "domains/character/char_progression_social_ops.h"
 
 static const damage_type_id damage_bash( "bash" );

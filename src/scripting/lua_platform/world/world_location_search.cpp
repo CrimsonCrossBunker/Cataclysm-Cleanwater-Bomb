@@ -1,6 +1,6 @@
 #include "scripting/lua_platform/world/world_internal.h"
-#include "clzones.h"
-#include "rng.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

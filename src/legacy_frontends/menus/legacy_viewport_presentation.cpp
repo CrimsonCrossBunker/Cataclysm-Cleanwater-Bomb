@@ -9,14 +9,14 @@
 #include <utility>
 #include <vector>
 
-#include "action.h"
-#include "cata_utility.h"
-#include "color.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "dev_bridge.h"
-#include "explosion.h"
-#include "explosion_light.h"
+#include "domains/game/action.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "session/dev_bridge.h"
+#include "domains/combat/explosion.h"
+#include "domains/combat/explosion_light.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/input/input.h"
@@ -26,19 +26,19 @@
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/tileset_bridge.h"
-#include "loading_ui.h"
-#include "memory_fast.h"
-#include "monster.h"
-#include "mp_gamestate.h"
-#include "output.h"
-#include "overmap_ui.h"
-#include "sdlsound.h"
+#include "domains/systems/loading_ui.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "legacy_frontends/output.h"
+#include "domains/worldgen/overmap_ui.h"
+#include "legacy_frontends/audio/sdlsound.h"
 #include "sim/session/frontend_hooks.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "string_formatter.h"
-#include "translations.h"
-#include "type_id.h"
-#include "weather.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_utils.h"
@@ -226,6 +226,9 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         }
         std::pair<int, int> terrain_window_size() override {
             return { TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT };
+        }
+        int terminal_height() override {
+            return TERMY;
         }
         void release_game_windows( const void *const game_ptr ) override {
             menus::release_legacy_game_windows( game_ptr );

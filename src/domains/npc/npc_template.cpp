@@ -1,6 +1,6 @@
 #include "npc_internal.h"
 #include "sim/world/world_runtime.h"
-#include "mission.h"
+#include "domains/missions/mission.h"
 
 static std::map<string_id<npc_template>, npc_template> npc_templates;
 

@@ -7,8 +7,8 @@
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "skill.h"
-#include "type_id.h"
+#include "domains/character/skill.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 

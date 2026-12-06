@@ -8,8 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class JsonObject;

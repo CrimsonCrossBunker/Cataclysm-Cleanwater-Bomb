@@ -10,15 +10,15 @@
 #include <utility>
 #include <vector>
 
-#include "body_part_set.h"
-#include "clothing_mod.h"
+#include "domains/character/body_part_set.h"
+#include "domains/crafting/clothing_mod.h"
 #include "core/item_fwd.h"
-#include "damage.h"
+#include "domains/combat/damage.h"
 #include "domains/items/item_types.h"
-#include "item_reload.h"
-#include "subbodypart.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/item_reload.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class item;

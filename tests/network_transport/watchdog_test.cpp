@@ -1,4 +1,4 @@
-#include "mp_apply_watchdog.h"
+#include "session/multiplayer/mp_apply_watchdog.h"
 
 #include <chrono>
 #include <condition_variable>

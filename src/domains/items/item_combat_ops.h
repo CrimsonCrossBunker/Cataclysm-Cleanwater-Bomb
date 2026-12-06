@@ -16,14 +16,14 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/item_fwd.h"
 #include "domains/items/item_types.h"
-#include "item_reload.h"
-#include "type_id.h"
-#include "units.h"
-#include "visitable.h"
+#include "domains/items/item_reload.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/items/visitable.h"
 
 class Character;
 class item;

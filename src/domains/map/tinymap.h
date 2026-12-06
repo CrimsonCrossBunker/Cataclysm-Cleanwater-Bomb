@@ -10,16 +10,16 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "coords_fwd.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/coords_fwd.h"
 #include "domains/map/map_types.h"
-#include "enums.h"
-#include "map_scale_constants.h"
-#include "maptile_fwd.h"
+#include "domains/systems/enums.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/maptile_fwd.h"
 #include "sim/map/submap_grid_view.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class computer;
 class field;

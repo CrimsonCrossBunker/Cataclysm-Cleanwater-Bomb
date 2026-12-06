@@ -11,15 +11,15 @@
 #include <string>
 #include <vector>
 
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "legacy_frontends/ui_prompt_hook.h"
-#include "lua_platform_canvas.h"
-#include "music.h"
-#include "output.h"
+#include "scripting/lua_platform/lua_platform_canvas.h"
+#include "legacy_frontends/audio/music.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/popup.h"
-#include "sdlsound.h"
-#include "sounds.h"
+#include "legacy_frontends/audio/sdlsound.h"
+#include "domains/systems/sounds.h"
 #include "legacy_frontends/menus/string_input_popup.h"
 #include "legacy_frontends/menus/uilist.h"
 

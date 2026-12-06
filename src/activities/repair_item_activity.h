@@ -7,11 +7,11 @@
 #include <optional>
 #include <string>
 
-#include "activity_actor.h"
-#include "coordinates.h"
-#include "item_location.h"
-#include "point.h"
-#include "repair_activity.h"
+#include "activities/activity_actor.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
+#include "domains/map/point.h"
+#include "activities/repair_activity.h"
 
 class Character;
 class JsonOut;

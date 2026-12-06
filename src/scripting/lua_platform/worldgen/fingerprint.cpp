@@ -482,7 +482,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
 
 #else
 
-#include "lua_platform_content_worldgen.h"
+#include "scripting/lua_platform/lua_platform_content_worldgen.h"
 
 namespace cata::lua_platform
 {

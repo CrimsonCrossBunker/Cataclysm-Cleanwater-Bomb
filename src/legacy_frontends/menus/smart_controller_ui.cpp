@@ -6,16 +6,16 @@
 #include <string>
 #include <vector>
 
-#include "cata_utility.h"
-#include "color.h"
-#include "cursesdef.h"
-#include "output.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/color.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "text_snippets.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/menus/ui_manager.h"
 

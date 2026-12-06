@@ -1,7 +1,7 @@
 // RUN: %check_clang_tidy -allow-stdinc %s cata-json-translation-input %t -- --load=%cata_plugin -- -isystem %cata_include -isystem %cata_third_party_include -DLOCALIZE
 
-#include "json.h"
-#include "translations.h"
+#include "domains/systems/json.h"
+#include "domains/systems/translations.h"
 
 class foo
 {

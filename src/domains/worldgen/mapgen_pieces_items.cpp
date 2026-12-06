@@ -8,24 +8,24 @@
 #include <unordered_set>
 #include <vector>
 
-#include "calendar.h"
-#include "cata_utility.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "item_factory.h"
-#include "item_group.h"
-#include "itype.h"
-#include "map.h"
-#include "mapdata.h"
-#include "mongroup.h"
-#include "north_america.h"
-#include "options.h"
-#include "rng.h"
-#include "string_formatter.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/item_group.h"
+#include "domains/items/itype.h"
+#include "domains/map/map.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/string_formatter.h"
 #include "domains/items/item_combat_ops.h"
 
 #include "sim/world/world_runtime.h"
-#include "init.h"
+#include "domains/game/init.h"
 static const itype_id itype_american_flag( "american_flag" );
 static const itype_id itype_national_flag( "national_flag" );
 

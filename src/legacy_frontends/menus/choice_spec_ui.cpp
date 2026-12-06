@@ -9,13 +9,13 @@
 #include <utility>
 #include <vector>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "domains/game/sim_world.h"
 #include "domains/items/item_firearm_ops.h"
 #include "game.h"
-#include "gun_mode.h"
+#include "domains/items/gun_mode.h"
 #include "legacy_frontends/menus/input_popup.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ranged_target_ui.h"
@@ -24,12 +24,12 @@
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "player_activity.h"
+#include "domains/map/map.h"
+#include "activities/player_activity.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
-#include "translations.h"
+#include "domains/systems/translations.h"
 
 namespace ccb::legacy_frontends::menus
 {

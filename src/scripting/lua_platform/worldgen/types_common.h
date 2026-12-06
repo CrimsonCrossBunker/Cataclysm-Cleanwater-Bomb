@@ -4,11 +4,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <coordinates.h>
-#include <enums.h>
-#include <map_scale_constants.h>
-#include <type_id.h>
-#include <weighted_list.h>
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/weighted_list.h"
 #include <algorithm>
 #include <array>
 #include <bitset>
@@ -33,21 +33,21 @@ extern "C" {
 #include <lua.h>
 }
 
-#include "city.h"
-#include "faction_camp.h"
-#include "game_constants.h"
-#include "generic_factory.h"
-#include "lua_platform_content.h"
-#include "lua_platform_content_text.h"
-#include "mapdata.h"
-#include "options.h"
-#include "overmap_map_data_cache.h"
-#include "overmap_worldgen.h"
-#include "point.h"
-#include "regional_settings.h"
-#include "translation.h"
+#include "domains/worldgen/city.h"
+#include "domains/camp/faction_camp.h"
+#include "domains/systems/game_constants.h"
+#include "domains/systems/generic_factory.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "domains/map/mapdata.h"
+#include "domains/systems/options.h"
+#include "domains/worldgen/overmap_map_data_cache.h"
+#include "domains/worldgen/overmap_worldgen.h"
+#include "domains/map/point.h"
+#include "domains/worldgen/regional_settings.h"
+#include "domains/systems/translation.h"
 
-#include "lua_platform_content_worldgen.h"
+#include "scripting/lua_platform/lua_platform_content_worldgen.h"
 
 namespace cata::lua_platform::worldgen_detail
 {

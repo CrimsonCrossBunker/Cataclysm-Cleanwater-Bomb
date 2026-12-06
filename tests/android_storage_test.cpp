@@ -3,12 +3,12 @@
 #include <fstream>
 #include <string>
 
-#include "android_storage.h"
+#include "legacy_frontends/menus/android_storage.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "debug.h"
-#include "filesystem.h"
-#include "path_info.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/path_info.h"
 
 TEST_CASE( "android_storage_migration", "[android][filesystem]" )
 {

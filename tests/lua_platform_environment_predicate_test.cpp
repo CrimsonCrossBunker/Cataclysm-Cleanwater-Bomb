@@ -2,9 +2,9 @@
 #include "domains/map/map_world_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <mapdata.h>
-#include <point.h>
-#include <talker.h>
+#include "domains/map/mapdata.h"
+#include "domains/map/point.h"
+#include "domains/dialogue/talker.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -17,40 +17,40 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "condition.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "field.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/map/field.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "global_vars.h"
-#include "json_loader.h"
-#include "line.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/systems/global_vars.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/line.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "map_scale_constants.h"
+#include "domains/map/map_scale_constants.h"
 #include "player_helpers.h"
-#include "trap.h"
+#include "domains/map/trap.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "sim/world/world_runtime.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 #if defined(LOCALIZE)
-    #include "translation_manager.h"
-    #include "translations.h"
+    #include "domains/systems/translation_manager.h"
+    #include "domains/systems/translations.h"
 #endif
-#include "type_id.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/systems/type_id.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 
 static const efftype_id effect_webbed( "webbed" );
 static const field_type_str_id field_fd_blood( "fd_blood" );

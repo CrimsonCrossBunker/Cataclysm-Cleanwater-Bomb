@@ -4,13 +4,13 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "debug.h"
+#include "domains/systems/debug.h"
 #include "item.h"
-#include "itype.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/itype.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 

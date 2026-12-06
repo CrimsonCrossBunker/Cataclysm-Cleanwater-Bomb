@@ -1,5 +1,5 @@
 #include "scripting/lua_platform/world_services/world_services_internal.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

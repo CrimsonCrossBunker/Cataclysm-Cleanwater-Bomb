@@ -1,20 +1,20 @@
 #include <set>
 #include <string>
 
-#include "ammo.h"
+#include "domains/items/ammo.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "damage.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
 #include "item.h"
-#include "item_location.h"
+#include "domains/items/item_location.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
 #include "talker_avatar.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const ammotype ammo_762( "762" );

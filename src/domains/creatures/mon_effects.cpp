@@ -1,14 +1,14 @@
-#include "calendar.h"
-#include "cata_assert.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_assert.h"
 #include "mon_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/game/world_ops.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/options.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 namespace
 {
 map &target_map( const Creature &who )

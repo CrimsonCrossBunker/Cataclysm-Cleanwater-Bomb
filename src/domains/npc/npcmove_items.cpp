@@ -1,6 +1,6 @@
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "npc_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/game/world_ops.h"
@@ -9,8 +9,8 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 static const itype_id itype_lsd( "lsd" );
 static const itype_id itype_thorazine( "thorazine" );

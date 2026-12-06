@@ -6,7 +6,7 @@
 
 #include <memory>
 
-#include "render_backend.h"
+#include "legacy_frontends/sdl/render_backend.h"
 
 class cata_tiles;
 

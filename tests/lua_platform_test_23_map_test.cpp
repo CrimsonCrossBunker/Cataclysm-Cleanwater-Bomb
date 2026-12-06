@@ -1,19 +1,19 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vision_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include <avatar.h>
-#include <calendar.h>
-#include <cata_scope_helpers.h>
-#include "debug.h"
-#include <character_id.h>
-#include <coordinates.h>
-#include <creature_tracker.h>
-#include <field_type.h>
+#include "legacy_frontends/avatar.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/debug.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/map/field_type.h"
 #include <item.h>
-#include <monster_uid.h>
-#include <talker.h>
-#include <vehicle.h>
-#include <vpart_position.h>
+#include "domains/creatures/monster_uid.h"
+#include "domains/dialogue/talker.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vpart_position.h"
 
 #include "lua_platform_test_map_support.h"
 
@@ -23,23 +23,23 @@ using cata::lua_platform::test::platform_vehicle_relocation_fixture;
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_coords.h>
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <lua_platform_items.h>
-#include <lua_platform_trade.h>
-#include <lua_platform_world.h>
-#include <map.h>
-#include <map_scale_constants.h>
-#include <memory_fast.h>
-#include <monster.h>
-#include <npc.h>
-#include <point.h>
-#include <rng.h>
-#include <talker_npc.h>
-#include <trap.h>
-#include <type_id.h>
-#include <viewer.h>
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/dialogue/talker_npc.h"
+#include "domains/map/trap.h"
+#include "domains/systems/type_id.h"
+#include "domains/game/viewer.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -55,8 +55,8 @@ extern "C" {
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_creatures.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 #include "lua_platform_test_support.h"
 
 static const itype_id itype_knife_combat( "knife_combat" );

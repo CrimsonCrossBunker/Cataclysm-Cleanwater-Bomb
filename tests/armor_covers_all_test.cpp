@@ -3,12 +3,12 @@
 #include <string>
 #include <vector>
 
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
 #include "item.h"
-#include "itype.h"
-#include "subbodypart.h"
-#include "type_id.h"
+#include "domains/items/itype.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_armor_ops.h"
 
 static const itype_id itype_artifact_energy_shield( "artifact_energy_shield" );

@@ -7,8 +7,8 @@
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "monster_planning_reaction.h"
-#include "rng.h"
+#include "domains/creatures/monster_planning_reaction.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

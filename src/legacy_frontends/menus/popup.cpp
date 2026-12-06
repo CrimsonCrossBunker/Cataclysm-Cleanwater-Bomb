@@ -4,15 +4,15 @@
 #include <array>
 #include <memory>
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "catacharset.h"
-#include "color.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
-#include "string_formatter.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/string_formatter.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 class query_popup_impl : public cataimgui::window

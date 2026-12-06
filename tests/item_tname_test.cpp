@@ -3,23 +3,23 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "color.h"
-#include "flag.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/items/flag.h"
 #include "item.h"
-#include "item_category.h"
-#include "item_contents.h"
-#include "item_pocket.h"
-#include "item_tname.h"
-#include "itype.h"
+#include "domains/items/item_category.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/item_tname.h"
+#include "domains/items/itype.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "options_helpers.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "value_ptr.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
@@ -30,8 +30,8 @@
 #include "domains/items/item_thermal_ops.h"
 
 #if defined(LOCALIZE)
-    #include "translation_manager.h"
-    #include "translations.h"
+    #include "domains/systems/translation_manager.h"
+    #include "domains/systems/translations.h"
 #endif
 
 static const fault_id fault_gun_dirt( "fault_gun_dirt" );

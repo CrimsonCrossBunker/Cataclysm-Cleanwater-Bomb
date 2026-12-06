@@ -4,7 +4,7 @@
 #include <utility>
 
 #include "cata_catch.h"
-#include "pathfinding.h"
+#include "domains/map/pathfinding.h"
 
 TEST_CASE( "pathfinding_workspace_reentrancy_moves_and_owner_retirement",
            "[pathfinding][workspace]" )

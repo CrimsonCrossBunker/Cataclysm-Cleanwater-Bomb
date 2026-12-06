@@ -1,12 +1,12 @@
-#include "calendar.h"
-#include "cata_assert.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
-#include "rng.h"
+#include "domains/character/player_control.h"
+#include "domains/systems/rng.h"
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 

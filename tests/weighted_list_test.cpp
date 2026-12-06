@@ -1,11 +1,11 @@
-#include <rng.h>
+#include "domains/systems/rng.h"
 #include <random>
 #include <string>
 
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "test_statistics.h"
-#include "weighted_list.h"
+#include "domains/systems/weighted_list.h"
 
 // Cap the convergence loops so a genuinely broken distribution fails the avg
 // checks instead of hanging. At Z99_9 and MARGIN_OF_ERROR=0.01 the worst-case

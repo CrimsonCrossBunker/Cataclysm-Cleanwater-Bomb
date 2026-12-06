@@ -14,14 +14,15 @@
 #include <utility>
 #include <vector>
 
-#include "cata_path.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_hordes.h"
-#include "lua_platform_overmap.h"
-#include "lua_platform_trade.h"
-#include "lua_platform_world.h"
-#include "mod_tileset.h"
+#include "domains/systems/cata_path.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_hordes.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/worldgen/mod_tileset.h"
 #include "scripting/lua_platform/lua_script_hook_adapter.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -274,7 +275,11 @@ void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values,
         owner->game_handle_owner->set_world_runtime( owner->world_runtime );
     }
     if( active_runtimes.empty() ) {
-        unmount_lua_script_hook_registry( world != nullptr ? world : previous_world );
+        ccb::sim::WorldRuntime *const target_world = world != nullptr ? world : previous_world;
+        if( target_world != nullptr &&
+            target_world->script_hooks() == &shared_lua_script_hook_adapter() ) {
+            target_world->set_script_hooks( nullptr );
+        }
     } else {
         mount_lua_script_hook_registry( active_runtimes.front()->world_runtime );
     }

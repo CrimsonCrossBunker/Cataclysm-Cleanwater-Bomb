@@ -6,11 +6,11 @@
 #include <string>
 #include <utility>
 
-#include "coordinates.h"
-#include "iuse_actor.h"
-#include "safe_reference.h"
-#include "smoking_rack.h"
-#include "string_formatter.h"
+#include "domains/systems/coordinates.h"
+#include "domains/iuse/iuse_actor.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/crafting/smoking_rack.h"
+#include "domains/systems/string_formatter.h"
 
 class Character;
 class item;

@@ -2,7 +2,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 
 static const efftype_id effect_gliding( "gliding" );

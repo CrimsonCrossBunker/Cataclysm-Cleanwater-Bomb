@@ -1,4 +1,4 @@
-#include "options.h"
+#include "domains/systems/options.h"
 
 #include <algorithm>
 #include <array>
@@ -12,12 +12,12 @@
 #include <utility>
 #include <vector>
 
-#include "debug.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "path_info.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 
 namespace
 {

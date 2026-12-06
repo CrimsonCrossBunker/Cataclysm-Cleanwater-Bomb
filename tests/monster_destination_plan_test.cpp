@@ -2,18 +2,18 @@
 #include <optional>
 #include <utility>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "creature_tracker.h"
+#include "domains/creatures/creature_tracker.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "monster_destination_plan.h"
-#include "point.h"
-#include "rng.h"
-#include "type_id.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/monster_destination_plan.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/type_id.h"
 #include "domains/map/map_world_ops.h"
 
 TEST_CASE( "monster_destination_policy_uses_only_fixed_values", "[monster][destination_plan]" )

@@ -1,21 +1,21 @@
 #include <algorithm>
 #include <cmath>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
-#include "item_group.h"
-#include "mapdata.h"
-#include "north_america.h"
-#include "north_america_soil.h"
-#include "north_america_transport.h"
-#include "options.h"
+#include "domains/items/item_group.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_soil.h"
+#include "domains/worldgen/north_america_transport.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "weather.h"
-#include "weather_gen.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america][worldgen]" )

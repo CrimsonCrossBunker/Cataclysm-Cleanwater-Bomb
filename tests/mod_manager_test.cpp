@@ -3,22 +3,22 @@
 #if !defined(CATA_ENABLE_LUA_PLATFORM) || !CATA_ENABLE_LUA_PLATFORM
     #include <filesystem>
     #include <string>
-    #include "lua_platform_loader.h"
+    #include "scripting/lua_platform/lua_platform_loader.h"
 #endif
 
-#include <cata_path.h>
-#include <type_id.h>
+#include "domains/systems/cata_path.h"
+#include "domains/systems/type_id.h"
 #include <functional>
 #include <vector>
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "mod_id_compat.h"
-#include "mod_manager.h"
-#include "path_info.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/mod_id_compat.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 
 static const mod_id MOD_INFORMATION_Lua_First_Example( "Lua_First_Example" );
 static const mod_id MOD_INFORMATION_dda( "dda" );

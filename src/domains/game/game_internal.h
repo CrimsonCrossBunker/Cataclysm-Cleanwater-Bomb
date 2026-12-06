@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "climbing.h"
+#include "domains/movement/climbing.h"
 
 class Character;
 class item_location;

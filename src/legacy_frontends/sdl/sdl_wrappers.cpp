@@ -10,11 +10,11 @@
 #include <string>
 #include <vector>
 
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "legacy_frontends/sdl/cata_shader.h"
-#include "debug.h"
+#include "domains/systems/debug.h"
 #include "game.h"
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_renderer_policy.h"
 
 #include <SDL3_image/SDL_image.h>

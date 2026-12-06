@@ -1,18 +1,18 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
 
-#include <character_id.h>
-#include <coordinates.h>
-#include <memory_fast.h>
-#include <ret_val.h>
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/systems/ret_val.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_bindings_values.h>
-#include <lua_platform_handle.h>
-#include <map_scale_constants.h>
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/map/map_scale_constants.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,28 +25,28 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "clzones.h"
-#include "computer.h"
-#include "debug.h"
-#include "faction.h"
-#include "item_group.h"
-#include "lua_platform_content_text.h"
-#include "lua_platform_missions.h"
-#include "lua_platform_overmap.h"
-#include "lua_platform_world.h"
-#include "mapgen.h"
-#include "mapgen_functions.h"
-#include "mapgendata.h"
-#include "mission.h"
-#include "mongroup.h"
-#include "omdata.h"
-#include "point.h"
+#include "domains/systems/calendar.h"
+#include "domains/map/clzones.h"
+#include "domains/computer/computer.h"
+#include "domains/systems/debug.h"
+#include "domains/npc/faction.h"
+#include "domains/items/item_group.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
+#include "scripting/lua_platform/lua_platform_overmap.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/missions/mission.h"
+#include "domains/creatures/mongroup.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
-#include "talker.h"
-#include "timed_event.h"
-#include "trap.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/timed_event.h"
+#include "domains/map/trap.h"
+#include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/mapgen/mapgen_internal.h"
 

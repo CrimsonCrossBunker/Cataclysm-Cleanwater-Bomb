@@ -8,19 +8,19 @@
 #include <string>
 #include <utility>
 
-#include "android_ui_mode.h"
-#include "coordinates.h"
+#include "core/android_ui_mode.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
+#include "domains/systems/input_enums.h"
 #include "legacy_frontends/menus/live_view.h"
-#include "options.h"
-#include "output.h"
-#include "point.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/uistate.h"
 #if !defined(TUI)
     #include "legacy_frontends/curses/cursesport.h"

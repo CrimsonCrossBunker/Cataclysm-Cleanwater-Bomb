@@ -3,8 +3,8 @@
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
     "id_registry": "src/scripting/lua_platform/lua_platform_bindings_values.cpp",
-    "json_registry": "src/init.cpp",
-    "event_registry": "src/event.h",
+    "json_registry": "src/domains/game/init.cpp",
+    "event_registry": "src/domains/systems/event.h",
     "export_registry": "src/scripting/lua_platform/lua_platform*.cpp"
   },
   "id_kinds": [
@@ -10062,7 +10062,7 @@
             "reason": "The native resolver returns a raw engine pointer; Lua must use audited handle-backed services instead.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 171
               }
             ]
@@ -10079,7 +10079,7 @@
             "reason": "The native resolver returns a raw engine pointer; Lua must use audited handle-backed services instead.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 174
               }
             ]
@@ -10096,7 +10096,7 @@
             "reason": "The native resolver returns a raw engine pointer; Lua must use audited handle-backed services instead.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 177
               }
             ]
@@ -10113,7 +10113,7 @@
             "reason": "Generation counters are internal lifetime guards and cannot be authored or inspected by Lua.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 167
               }
             ]
@@ -10130,7 +10130,7 @@
             "reason": "The weak runtime-owner identity is an internal stale-handle guard and cannot be observed or replaced by Lua.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 203
               }
             ]
@@ -10150,7 +10150,7 @@
             "reason": "Validation is exposed as a boolean and a detached result envelope instead of a native optional error object.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 196
               }
             ]
@@ -10167,7 +10167,7 @@
             "reason": "Generation counters are internal lifetime guards and cannot be authored or inspected by Lua.",
             "evidence": [
               {
-                "path": "src/lua_platform_handle.h",
+                "path": "src/scripting/lua_platform/lua_platform_handle.h",
                 "line": 168
               }
             ]
@@ -15587,7 +15587,7 @@
             "reason": "Lua receives a validity predicate that combines runtime owner identity with the token's other native guards.",
             "evidence": [
               {
-                "path": "src/lua_platform_missions.h",
+                "path": "src/scripting/lua_platform/lua_platform_missions.h",
                 "line": 30
               }
             ]
@@ -15604,7 +15604,7 @@
             "reason": "The complete runtime owner and generation context is an internal stale-token guard.",
             "evidence": [
               {
-                "path": "src/lua_platform_missions.h",
+                "path": "src/scripting/lua_platform/lua_platform_missions.h",
                 "line": 45
               }
             ]
@@ -15935,7 +15935,7 @@
             "reason": "Field-presence tracking belongs to native metadata validation and is not Mod-authored state.",
             "evidence": [
               {
-                "path": "src/lua_platform_loader.h",
+                "path": "src/scripting/lua_platform/lua_platform_loader.h",
                 "line": 76
               }
             ]
@@ -15952,7 +15952,7 @@
             "reason": "Field-presence tracking belongs to native metadata validation and is not Mod-authored state.",
             "evidence": [
               {
-                "path": "src/lua_platform_loader.h",
+                "path": "src/scripting/lua_platform/lua_platform_loader.h",
                 "line": 72
               }
             ]
@@ -15969,7 +15969,7 @@
             "reason": "Field-presence tracking belongs to native metadata validation and is not Mod-authored state.",
             "evidence": [
               {
-                "path": "src/lua_platform_loader.h",
+                "path": "src/scripting/lua_platform/lua_platform_loader.h",
                 "line": 71
               }
             ]
@@ -15986,7 +15986,7 @@
             "reason": "Field-presence tracking belongs to native metadata validation and is not Mod-authored state.",
             "evidence": [
               {
-                "path": "src/lua_platform_loader.h",
+                "path": "src/scripting/lua_platform/lua_platform_loader.h",
                 "line": 68
               }
             ]
@@ -16003,7 +16003,7 @@
             "reason": "Field-presence tracking belongs to native metadata validation and is not Mod-authored state.",
             "evidence": [
               {
-                "path": "src/lua_platform_loader.h",
+                "path": "src/scripting/lua_platform/lua_platform_loader.h",
                 "line": 69
               }
             ]
@@ -16020,7 +16020,7 @@
             "reason": "Field-presence tracking belongs to native metadata validation and is not Mod-authored state.",
             "evidence": [
               {
-                "path": "src/lua_platform_loader.h",
+                "path": "src/scripting/lua_platform/lua_platform_loader.h",
                 "line": 70
               }
             ]
@@ -20805,7 +20805,7 @@
             "reason": "Lua reaches line generation through the bounded coordinate service so maximum output is enforced.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 45
               }
             ]
@@ -20822,7 +20822,7 @@
             "reason": "Native coordinate representations are engine-only; Lua uses checked coordinate values and services.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 54
               }
             ]
@@ -20839,7 +20839,7 @@
             "reason": "Native coordinate representations are engine-only; Lua uses checked coordinate values and services.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 55
               }
             ]
@@ -20856,7 +20856,7 @@
             "reason": "Native coordinate representations are engine-only; Lua uses checked coordinate values and services.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 35
               }
             ]
@@ -32180,7 +32180,7 @@
             "reason": "Lua reaches line generation through the bounded coordinate service so maximum output is enforced.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 103
               }
             ]
@@ -32197,7 +32197,7 @@
             "reason": "Native coordinate representations are engine-only; Lua uses checked coordinate values and services.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 112
               }
             ]
@@ -32214,7 +32214,7 @@
             "reason": "Native coordinate representations are engine-only; Lua uses checked coordinate values and services.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 113
               }
             ]
@@ -32231,7 +32231,7 @@
             "reason": "Native coordinate representations are engine-only; Lua uses checked coordinate values and services.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_coords.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_coords.h",
                 "line": 89
               }
             ]
@@ -32703,7 +32703,7 @@
             "reason": "Canonical storage access stays native; Lua uses the unit-aware value conversion method.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_values.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_values.h",
                 "line": 67
               }
             ]
@@ -32720,7 +32720,7 @@
             "reason": "Canonical storage access stays native; Lua uses the unit-aware value conversion method.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_values.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_values.h",
                 "line": 68
               }
             ]
@@ -32737,7 +32737,7 @@
             "reason": "Canonical storage access stays native; Lua uses the unit-aware value conversion method.",
             "evidence": [
               {
-                "path": "src/lua_platform_bindings_values.h",
+                "path": "src/scripting/lua_platform/lua_platform_bindings_values.h",
                 "line": 69
               }
             ]

@@ -3,7 +3,7 @@
 
 #include <cstddef>
 
-#include <character.h>
+#include "domains/character/character.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -13,16 +13,16 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character_id.h"
-#include "computer.h"
-#include "coordinates.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
-#include "npc.h"
-#include "point.h"
+#include "domains/character/character_id.h"
+#include "domains/computer/computer.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
 
 namespace
 {

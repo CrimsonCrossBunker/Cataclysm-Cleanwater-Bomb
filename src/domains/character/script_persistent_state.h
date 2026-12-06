@@ -13,7 +13,7 @@
 #include <variant>
 #include <vector>
 
-#include "point.h"
+#include "domains/map/point.h"
 
 class JsonObject;
 class JsonOut;

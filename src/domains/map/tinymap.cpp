@@ -1,10 +1,10 @@
 #include "domains/map/map_internal.h"
 #include "domains/map/tinymap.h"
 
-#include "mapdata.h"
-#include "submap.h"
-#include "trap.h"
-#include "vpart_position.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/submap.h"
+#include "domains/map/trap.h"
+#include "domains/vehicles/vpart_position.h"
 
 tinymap::tinymap( int mapsize, bool zlev )
     : backing_map_( mapsize, zlev )

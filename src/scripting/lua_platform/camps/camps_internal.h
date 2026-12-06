@@ -2,22 +2,22 @@
 #ifndef CATA_SRC_SCRIPTING_LUA_PLATFORM_CAMPS_CAMPS_INTERNAL_H
 #define CATA_SRC_SCRIPTING_LUA_PLATFORM_CAMPS_CAMPS_INTERNAL_H
 
-#include "lua_platform_camps.h"
+#include "scripting/lua_platform/lua_platform_camps.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <character.h>
-#include <character_id.h>
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <map_scale_constants.h>
-#include <mapgendata.h>
-#include <overmap.h>
-#include <pimpl.h>
-#include <point.h>
-#include <type_id.h>
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mapgendata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -37,21 +37,21 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "basecamp.h"
-#include "calendar.h"
-#include "cata_variant.h"
-#include "coordinates.h"
-#include "faction.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/faction.h"
 #include "sim/world/world_runtime.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_content.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "lua_platform_world.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "stomach.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/character/stomach.h"
 
 namespace cata::lua_platform::camps_service_detail
 {

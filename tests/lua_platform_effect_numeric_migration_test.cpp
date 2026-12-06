@@ -1,10 +1,10 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include <calendar.h>
-#include <creature.h>
-#include "flexbuffer_json.h"
-#include <type_id.h>
+#include "domains/systems/calendar.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/type_id.h"
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -19,24 +19,24 @@
 #include <vector>
 
 #include "avatar.h"
-#include "bodypart.h"
+#include "domains/character/bodypart.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character.h"
-#include "character_id.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "effect.h"
-#include "json_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/character/effect.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
-#include "npc.h"
-#include "rng.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/rng.h"
 
 static const efftype_id effect_bleed( "bleed" );
 

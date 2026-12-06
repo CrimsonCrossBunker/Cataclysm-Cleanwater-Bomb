@@ -6,20 +6,20 @@
 
 #include <utility>
 
-#include "cata_assert.h"
-#include "cata_utility.h"
-#include "enum_conversions.h"
-#include "field_type.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/map/field_type.h"
 #include "item.h"
-#include "itype.h"
-#include "mapdata.h"
-#include "mtype.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "profiling.h"
-#include "string_formatter.h"
-#include "type_id.h"
-#include "veh_type.h"
+#include "domains/items/itype.h"
+#include "domains/map/mapdata.h"
+#include "domains/creatures/mtype.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/profiling.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/veh_type.h"
 
 const std::array<std::string, 8> tile_lookup_frame::subtile_keys = {{
         "center", "corner", "edge", "t_connection", "end_piece", "unconnected", "open", "broken"

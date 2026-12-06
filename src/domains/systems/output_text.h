@@ -15,15 +15,15 @@
 #include <utility>
 #include <vector>
 
-#include "catacharset.h"
-#include "color.h"
-#include "debug.h"
-#include "enums.h"
-#include "line.h"
-#include "point.h"
-#include "string_formatter.h"
-#include "translations.h"
-#include "units_fwd.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enums.h"
+#include "domains/map/line.h"
+#include "domains/map/point.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/units_fwd.h"
 
 struct iteminfo;
 
@@ -123,6 +123,10 @@ std::vector<std::string> split_by_color( std::string_view s );
 
 std::vector<std::string> get_hotkeys( std::string_view s );
 
+enum class query_ynq_result {
+    quit, no, yes
+};
+
 enum PopupFlags {
     PF_NONE        = 0,
     PF_GET_KEY     = 1 << 0,
@@ -140,6 +144,52 @@ PopupFlags popup_flag_from_string( const std::string &str );
 /*@}*/
 std::string format_item_info( const std::vector<iteminfo> &vItemDisplay,
                               const std::vector<iteminfo> &vItemCompare );
+
+// the extra data that item_info needs to draw
+struct item_info_data {
+    private:
+        std::string sItemName;
+        std::string sTypeName;
+        std::vector<iteminfo> vItemDisplay;
+        std::vector<iteminfo> vItemCompare;
+        int selected = 0;
+
+    public:
+        item_info_data();
+        item_info_data( const std::string &sItemName, const std::string &sTypeName,
+                        const std::vector<iteminfo> &vItemDisplay, const std::vector<iteminfo> &vItemCompare );
+        item_info_data( const std::string &sItemName, const std::string &sTypeName,
+                        const std::vector<iteminfo> &vItemDisplay, const std::vector<iteminfo> &vItemCompare,
+                        int &ptr_selected );
+        item_info_data( const item_info_data & );
+        item_info_data( item_info_data && ) noexcept;
+        item_info_data &operator=( const item_info_data & );
+        item_info_data &operator=( item_info_data && ) noexcept;
+        ~item_info_data();
+
+        const std::string &get_item_name() const {
+            return sItemName;
+        }
+        const std::string &get_type_name() const {
+            return sTypeName;
+        }
+        const std::vector<iteminfo> &get_item_display() const {
+            return vItemDisplay;
+        }
+        const std::vector<iteminfo> &get_item_compare() const {
+            return vItemCompare;
+        }
+
+        int *ptr_selected = &selected;
+        bool without_getch = false;
+        bool without_border = false;
+        bool handle_scrolling = false;
+        bool arrow_scrolling = false;
+        bool any_input = true;
+        bool scrollbar_left = true;
+        bool use_full_win = false;
+        unsigned int padding = 1;
+};
 
 enum class item_filter_type : int {
     FIRST = 1, // used for indexing into tables

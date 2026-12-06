@@ -1,8 +1,8 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_world_info.h"
+#include "scripting/lua_platform/lua_platform_world_info.h"
 
-#include <enums.h>
+#include "domains/systems/enums.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,17 +15,17 @@
 #include <utility>
 #include <vector>
 
-#include "lua_platform_runtime.h"
-#include "lightmap.h"
-#include "messages.h"
-#include "options.h"
-#include "rng.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/map/lightmap.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/options.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
-#include "worldfactory.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
+#include "domains/game/worldfactory.h"
 
 namespace cata::lua_platform
 {

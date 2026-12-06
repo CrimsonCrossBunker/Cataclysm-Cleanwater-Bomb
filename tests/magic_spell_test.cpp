@@ -1,33 +1,33 @@
-#include <calendar.h>
-#include <player_activity.h>
+#include "domains/systems/calendar.h"
+#include "activities/player_activity.h"
 #include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 
-#include "activity_actor_definitions.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "creature.h"
-#include "creature_tracker.h"
-#include "debug.h"
-#include "dialogue_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue_helpers.h"
 #include "game.h"
 #include "item.h"
-#include "magic.h"
-#include "magic_type.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/magic_type.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "messages.h"
-#include "monster.h"
-#include "npc.h"
-#include "pimpl.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster.h"
+#include "domains/npc/npc.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const spell_id spell_test_spell_box( "test_spell_box" );
 static const spell_id spell_test_spell_json( "test_spell_json" );

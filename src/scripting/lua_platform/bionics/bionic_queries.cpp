@@ -1,13 +1,13 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_bionics.h"
+#include "scripting/lua_platform/lua_platform_bionics.h"
 
-#include <calendar.h>
+#include "domains/systems/calendar.h"
 extern "C" {
 #include <lua.h>
 }
-#include <pimpl.h>
-#include <translation.h>
+#include "domains/character/pimpl.h"
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -22,16 +22,16 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "bionics.h"
-#include "bodypart.h"
-#include "character.h"
-#include "creature.h"
-#include "damage.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_relation_page.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/character/bionics.h"
+#include "domains/character/bodypart.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/combat/damage.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_relation_page.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 #include "scripting/lua_platform/bionics/bionics_internal.h"
 

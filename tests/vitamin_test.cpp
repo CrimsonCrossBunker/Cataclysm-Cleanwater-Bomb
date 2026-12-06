@@ -4,8 +4,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "type_id.h"
-#include "vitamin.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/vitamin.h"
 
 static const vitamin_id vitamin_test_vit_extend_base( "test_vit_extend_base" );
 static const vitamin_id vitamin_test_vit_extend_derived( "test_vit_extend_derived" );

@@ -1,6 +1,6 @@
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
 #include "scripting/lua_platform/runtime/transaction_impl.h"
 #include "scripting/lua_platform/rt_core/rt_core_internal.h"
 #include "scripting/lua_platform/rt_core/handles.h"
@@ -10,9 +10,9 @@
 #include <type_traits>
 #include <utility>
 
-#include "map_accessories.h"
-#include "martialarts.h"
-#include "regional_settings.h"
+#include "domains/map/map_accessories.h"
+#include "domains/character/martialarts.h"
+#include "domains/worldgen/regional_settings.h"
 
 namespace cata::lua_platform
 {

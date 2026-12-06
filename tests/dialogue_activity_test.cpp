@@ -1,19 +1,19 @@
 #include <string>
 
-#include "clone_ptr.h"
-#include "activity_actor.h"
-#include "activity_actor_definitions.h"
+#include "domains/systems/clone_ptr.h"
+#include "activities/activity_actor.h"
+#include "activities/activity_actor_definitions.h"
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "dialogue.h"
-#include "flexbuffer_json.h"
-#include "json_loader.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "npc.h"
-#include "player_activity.h"
+#include "domains/npc/npc.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 

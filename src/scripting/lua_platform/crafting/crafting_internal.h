@@ -6,8 +6,8 @@
 #include <optional>
 #include <string>
 
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace cata::lua_platform
 {

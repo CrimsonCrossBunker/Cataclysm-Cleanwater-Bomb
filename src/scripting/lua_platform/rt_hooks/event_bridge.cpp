@@ -2,11 +2,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_creatures.h"
-#include "lua_platform_missions.h"
-#include "messages.h"
-#include "monster_uid.h"
-#include "vehicle_uid.h"
+#include "scripting/lua_platform/lua_platform_creatures.h"
+#include "scripting/lua_platform/lua_platform_missions.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster_uid.h"
+#include "domains/vehicles/vehicle_uid.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::detail

@@ -2,9 +2,9 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "weather.h"
+#include "domains/worldgen/weather.h"
 #include "sim/world/world_runtime.h"
-#include "weather_gen.h"
+#include "domains/worldgen/weather_gen.h"
 
 namespace cata::lua_platform
 {

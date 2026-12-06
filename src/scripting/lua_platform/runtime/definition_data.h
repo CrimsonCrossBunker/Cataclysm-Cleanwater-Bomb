@@ -13,13 +13,13 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "climbing.h"
-#include "enums.h"
-#include "explosion_light.h"
-#include "lua_platform_content.h"
-#include "lua_platform_content_text.h"
-#include "mongroup.h"
+#include "domains/systems/calendar.h"
+#include "domains/movement/climbing.h"
+#include "domains/systems/enums.h"
+#include "domains/combat/explosion_light.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "domains/creatures/mongroup.h"
 
 namespace cata::lua_platform::runtime_detail
 {

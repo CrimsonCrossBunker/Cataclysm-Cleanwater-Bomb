@@ -4,7 +4,7 @@
 
 #include <map>
 
-#include "point.h"
+#include "domains/map/point.h"
 
 class minesweeper_game
 {

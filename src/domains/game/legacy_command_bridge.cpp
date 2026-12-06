@@ -2,10 +2,10 @@
 
 #include <utility>
 
-#include "coordinates.h"
-#include "item_disposition.h"
-#include "spell_casting_choice.h"
-#include "walking.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_disposition.h"
+#include "domains/systems/spell_casting_choice.h"
+#include "domains/movement/walking.h"
 
 namespace ccb::domains::game
 {

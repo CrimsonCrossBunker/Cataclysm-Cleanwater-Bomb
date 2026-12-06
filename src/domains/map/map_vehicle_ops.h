@@ -11,11 +11,11 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "enums.h"
-#include "map_scale_constants.h"
-#include "safe_reference.h"
-#include "units.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

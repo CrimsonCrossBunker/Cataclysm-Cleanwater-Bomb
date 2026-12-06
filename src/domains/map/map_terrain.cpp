@@ -1,9 +1,9 @@
 #include "map_internal.h"
 #include "domains/character/player_session_state.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_runtime.h"
 
-#include "rng.h"
+#include "domains/systems/rng.h"
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );
 static const flag_id json_flag_FLAT( "FLAT" );

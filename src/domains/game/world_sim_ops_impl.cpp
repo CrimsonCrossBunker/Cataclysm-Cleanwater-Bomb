@@ -4,18 +4,18 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "character_id.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/game_internal.h"
 #include "domains/game/sim_world.h"
-#include "enums.h"
-#include "item_location.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
 #include "sim/world/world_runtime.h"
 #include "sim/world/world_sim_ops.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 namespace ccb::domains::game
 {

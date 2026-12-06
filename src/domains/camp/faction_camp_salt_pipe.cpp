@@ -5,15 +5,15 @@
 #include <unordered_set>
 #include <vector>
 
-#include "debug.h"
-#include "mapgen_functions.h"
-#include "mdarray.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "recipe.h"
-#include "string_formatter.h"
-#include "translations.h"
-#include "cata_assert.h"
+#include "domains/systems/debug.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mdarray.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/cata_assert.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/world/world_runtime.h"
 

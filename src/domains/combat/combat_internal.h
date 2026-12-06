@@ -14,14 +14,14 @@
 #include <utility>
 #include <vector>
 
-#include "action.h"
-#include "character.h"
-#include "color.h"
-#include "coordinates.h"
-#include "memory_fast.h"
-#include "options.h"
-#include "ranged.h"
-#include "type_id.h"
+#include "domains/game/action.h"
+#include "domains/character/character.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/systems/options.h"
+#include "domains/combat/ranged.h"
+#include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 
 class Creature;

@@ -652,7 +652,7 @@ bool items_content_transaction::apply_phase( const items_content_apply_phase pha
 
 #else
 
-#include "lua_platform_content_items.h"
+#include "scripting/lua_platform/lua_platform_content_items.h"
 
 namespace cata::lua_platform
 {

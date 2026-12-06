@@ -3,9 +3,9 @@
 
 #include "cata_catch.h"
 #include "item.h"
-#include "pocket_type.h"
-#include "ret_val.h"
-#include "type_id.h"
+#include "domains/items/pocket_type.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_pockets_ops.h"
 
 TEST_CASE( "large_grenade_bandoliers_hold_molotovs", "[item][pocket][bandolier][upstream_ports]" )

@@ -11,14 +11,14 @@
 #include <utility>
 #include <vector>
 
-#include "basecamp.h"
-#include "calendar.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "json.h"
-#include "json_loader.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::internal::savegame_split

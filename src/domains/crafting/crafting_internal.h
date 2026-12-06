@@ -8,15 +8,15 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "calendar.h"
-#include "item_location.h"
-#include "type_id.h"
-#include "requirements.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/type_id.h"
+#include "domains/crafting/requirements.h"
 #include "item.h"
-#include "crafting_enums.h"
-#include "craft_reservation.h"
-#include "craft_reservation_search.h"
+#include "domains/crafting/crafting_enums.h"
+#include "domains/crafting/craft_reservation.h"
+#include "domains/crafting/craft_reservation_search.h"
 #include <cstdint>
 
 class Character;

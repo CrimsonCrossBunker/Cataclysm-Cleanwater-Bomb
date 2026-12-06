@@ -5,8 +5,8 @@
 #include "legacy_frontends/imgui/cata_imgui.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "output.h"
-#include "point.h"
+#include "legacy_frontends/output.h"
+#include "domains/map/point.h"
 
 class iteminfo_window : public cataimgui::window
 {

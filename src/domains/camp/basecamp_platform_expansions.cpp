@@ -8,11 +8,11 @@
 #include <string_view>
 #include <vector>
 
-#include "faction_camp.h"
-#include "overmap.h"
-#include "overmapbuffer.h"
-#include "recipe.h"
-#include "recipe_groups.h"
+#include "domains/camp/faction_camp.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/crafting/recipe.h"
+#include "domains/crafting/recipe_groups.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::camp_split;

@@ -3,8 +3,8 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/game/world_ops.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 void city_buildings::load( const JsonObject &jo, const std::string &src )
 {
     // Just an alias

@@ -5,12 +5,12 @@
 #include <limits>
 #include <string>
 
-#include "calendar.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "point.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/map/point.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::session

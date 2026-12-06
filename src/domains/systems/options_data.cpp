@@ -1,4 +1,4 @@
-#include "options.h"
+#include "domains/systems/options.h"
 
 #include <algorithm>
 #include <array>
@@ -16,21 +16,21 @@
 #include <utility>
 #include <vector>
 
-#include "cata_utility.h"
-#include "debug.h"
-#include "filesystem.h"
-#include "flexbuffer_json.h"
-#include "generic_factory.h"
-#include "lang_stats.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/systems/lang_stats.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "mapsharing.h"
+#include "domains/map/mapsharing.h"
 #include "domains/systems/output_text.h"
-#include "path_info.h"
-#include "ret_val.h"
-#include "string_formatter.h"
-#include "translation.h"
-#include "translations.h"
-#include "try_parse_integer.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/try_parse_integer.h"
 
 options_manager::options_manager()
 {

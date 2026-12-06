@@ -12,20 +12,20 @@
 #include <utility>
 #include <vector>
 
-#include "body_part_set.h"
-#include "bodypart.h"
-#include "cata_utility.h"
+#include "domains/character/body_part_set.h"
+#include "domains/character/bodypart.h"
+#include "domains/systems/cata_utility.h"
 #include "core/character_fwd.h"
-#include "damage.h"
+#include "domains/combat/damage.h"
 #include "domains/character/character_components.h"
 #include "domains/character/character_types.h"
-#include "enums.h"
-#include "game_constants.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "ret_val.h"
-#include "subbodypart.h"
-#include "units.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/game_constants.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/systems/ret_val.h"
+#include "domains/character/subbodypart.h"
+#include "domains/systems/units.h"
 
 class JsonObject;
 class JsonOut;

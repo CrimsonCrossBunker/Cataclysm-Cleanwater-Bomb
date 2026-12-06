@@ -15,11 +15,11 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "debug.h"
-#include "lua_platform_content_text.h"
-#include "math_parser_type.h"
+#include "domains/systems/debug.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "domains/systems/math_parser_type.h"
 #include "scripting/lua_platform/loader/static_dialogue_types.h"
-#include "widget.h"
+#include "domains/systems/widget.h"
 
 namespace cata::lua_platform::loader_detail
 {

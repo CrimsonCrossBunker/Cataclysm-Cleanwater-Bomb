@@ -4,7 +4,7 @@
 #include <thread>
 
 #include "cata_catch.h"
-#include "thread_pool.h"
+#include "session/thread_pool.h"
 
 TEST_CASE( "parallel_loops_nested_on_workers_stay_on_the_caller", "[thread_pool]" )
 {

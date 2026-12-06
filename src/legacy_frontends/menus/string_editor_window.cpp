@@ -15,21 +15,21 @@
 #if defined(__ANDROID__)
     #include <SDL_keyboard.h>
 
-    #include "cata_utility.h"
-    #include "options.h"
+    #include "domains/systems/cata_utility.h"
+    #include "domains/systems/options.h"
 #endif
 
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "color.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
-#include "output.h"
+#include "domains/systems/input_enums.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "unicode.h"
-#include "wcwidth.h"
+#include "domains/systems/unicode.h"
+#include "domains/systems/wcwidth.h"
 
 static bool is_linebreak( const uint32_t uc )
 {

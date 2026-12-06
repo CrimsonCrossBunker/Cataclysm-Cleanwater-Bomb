@@ -1,12 +1,12 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_needs.h"
+#include "scripting/lua_platform/lua_platform_needs.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <stomach.h>
-#include <type_id.h>
+#include "domains/character/stomach.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -19,10 +19,10 @@ extern "C" {
 #include <string_view>
 #include <utility>
 
-#include "calendar.h"
-#include "character.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
 
 #include "scripting/lua_platform/needs/needs_internal.h"
 

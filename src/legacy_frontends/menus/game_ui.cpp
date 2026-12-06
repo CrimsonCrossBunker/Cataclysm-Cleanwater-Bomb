@@ -1,4 +1,4 @@
-#include "game_ui.h"
+#include "legacy_frontends/menus/game_ui.h"
 
 #if !defined(TILES)
 

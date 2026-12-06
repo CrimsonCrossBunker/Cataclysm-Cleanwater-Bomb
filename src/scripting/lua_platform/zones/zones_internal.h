@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "lua_platform_sol.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 class zone_data;
 class zone_type;

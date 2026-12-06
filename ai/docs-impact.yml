@@ -47,8 +47,8 @@ entries:
     enforcement: required
     patterns:
       - src/scripting/lua_platform*
-      - src/lua_platform*.h
-      - src/event.h
+      - src/scripting/lua_platform/lua_platform*.h
+      - src/domains/systems/event.h
       - data/lua/types/ccb_platform_v1.d.lua
       - data/lua/reference/ccb_platform_*
       - tools/lua_api/*
@@ -82,32 +82,32 @@ entries:
       - tools/create_lua_mod.py
       - tools/migrate_lua_first.py
       - src/scripting/lua_platform/lua_platform_loader.cpp
-      - src/lua_platform_loader.h
+      - src/scripting/lua_platform/lua_platform_loader.h
       - src/scripting/lua_platform/lua_platform_runtime.cpp
-      - src/lua_platform_runtime.h
+      - src/scripting/lua_platform/lua_platform_runtime.h
       - src/scripting/lua_platform/lua_platform_runtime_services.cpp
       - src/scripting/lua_platform/lua_platform_content_presentation.cpp
-      - src/lua_platform_content_presentation.h
+      - src/scripting/lua_platform/lua_platform_content_presentation.h
       - src/scripting/lua_platform/lua_platform_content_worldgen.cpp
-      - src/lua_platform_content_worldgen.h
+      - src/scripting/lua_platform/lua_platform_content_worldgen.h
       - src/scripting/lua_platform/lua_platform_content_items.cpp
-      - src/lua_platform_content_items.h
+      - src/scripting/lua_platform/lua_platform_content_items.h
       - src/scripting/lua_platform/lua_platform_content_creatures.cpp
-      - src/lua_platform_content_creatures.h
+      - src/scripting/lua_platform/lua_platform_content_creatures.h
       - src/scripting/lua_platform/lua_platform_content_character.cpp
-      - src/lua_platform_content_character.h
-      - src/lua_platform_content.h
+      - src/scripting/lua_platform/lua_platform_content_character.h
+      - src/scripting/lua_platform/lua_platform_content.h
       - src/scripting/lua_platform/lua_platform_world_content.cpp
-      - src/lua_platform_world_content.h
+      - src/scripting/lua_platform/lua_platform_world_content.h
       - src/scripting/lua_platform/lua_platform_hooks.cpp
-      - src/lua_platform_hooks.h
-      - src/mod_manager.cpp
-      - src/mod_manager.h
+      - src/scripting/lua_platform/lua_platform_hooks.h
+      - src/domains/systems/mod_manager.cpp
+      - src/domains/systems/mod_manager.h
       - src/legacy_frontends/menus/mod_manager_ui.cpp
-      - src/game_io.cpp
+      - src/domains/game/game_io.cpp
       - src/domains/game/sim_world_bootstrap.cpp
       - src/legacy_frontends/legacy_game_app.cpp
-      - src/do_turn.cpp
+      - src/domains/game/do_turn.cpp
     documentation_ids:
       - cpp.lua-bridge
       - architecture.lua-first-glossary
@@ -121,8 +121,8 @@ entries:
     enforcement: required
     patterns:
       - data/reference/json/ccb_json_object_types.json
-      - src/init.cpp
-      - src/generic_factory.h
+      - src/domains/game/init.cpp
+      - src/domains/systems/generic_factory.h
       - src/*factory*
       - tools/json_api/*
     documentation_ids:
@@ -149,8 +149,8 @@ entries:
     patterns:
       - data/reference/json/ccb_eoc_conditions.json
       - data/reference/json/ccb_eoc_effects.json
-      - src/condition.cpp
-      - src/npctalk.cpp
+      - src/domains/dialogue/condition.cpp
+      - src/domains/npc/npctalk.cpp
       - src/domains/dialogue/dialogue_effect_parse.cpp
       - tools/json_api/*
     documentation_ids:

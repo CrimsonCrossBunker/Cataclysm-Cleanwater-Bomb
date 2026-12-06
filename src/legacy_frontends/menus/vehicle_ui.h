@@ -4,9 +4,9 @@
 
 #include <map>
 
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class map;
 class vehicle;

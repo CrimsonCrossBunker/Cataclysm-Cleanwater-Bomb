@@ -14,11 +14,11 @@
 #include <string_view>
 #include <vector>
 
-#include "debug.h"
-#include "lua_platform_mapgen.h"
-#include "mapgen.h"
-#include "mapgen_functions.h"
-#include "mapgendata.h"
+#include "domains/systems/debug.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/systems/mapgendata.h"
 #include "sim/map/map_world_access.h"
 #include "sim/world/world_runtime.h"
 

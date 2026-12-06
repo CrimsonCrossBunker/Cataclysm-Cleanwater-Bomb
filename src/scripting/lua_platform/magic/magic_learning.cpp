@@ -1,17 +1,17 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_magic.h"
+#include "scripting/lua_platform/lua_platform_magic.h"
 
-#include <coordinates.h>
-#include <dialogue_helpers.h>
-#include <enum_bitset.h>
+#include "domains/systems/coordinates.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/enum_bitset.h"
 extern "C" {
 #include <lua.h>
 }
-#include <magic_type.h>
-#include <pimpl.h>
-#include <point.h>
-#include <translation.h>
+#include "domains/systems/magic_type.h"
+#include "domains/character/pimpl.h"
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -26,19 +26,19 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "character.h"
-#include "character_action_guard.h"
-#include "enum_conversions.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_relation_page.h"
-#include "magic.h"
-#include "magic_enchantment.h"
-#include "mod_manager.h"
-#include "player_activity.h"
-#include "type_id.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/systems/enum_conversions.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_relation_page.h"
+#include "domains/systems/magic.h"
+#include "domains/systems/magic_enchantment.h"
+#include "domains/systems/mod_manager.h"
+#include "activities/player_activity.h"
+#include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/magic/magic_internal.h"
 

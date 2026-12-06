@@ -1,11 +1,11 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include <cata_scope_helpers.h>
-#include <enums.h>
-#include <event.h>
-#include <lua_platform_loader.h>
-#include <type_id.h>
-#include <value_ptr.h>
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/event.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/value_ptr.h"
 #include <filesystem>
 #include <functional>
 #include <list>
@@ -14,11 +14,11 @@
 #include <string>
 #include <vector>
 #include "cata_catch.h"
-#include "effect.h"
+#include "domains/character/effect.h"
 #include "item.h"
-#include "item_group.h"
-#include "itype.h"
-#include "translation.h"
+#include "domains/items/item_group.h"
+#include "domains/items/itype.h"
+#include "domains/systems/translation.h"
 
 TEST_CASE( "lua_platform_effect_definitions_preserve_native_symptoms_and_death_rules",
            "[lua][platform][content][effects]" )

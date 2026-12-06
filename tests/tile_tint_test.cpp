@@ -7,10 +7,10 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "lightmap.h"
-#include "point.h"
-#include "shader_tint_self_test.h"
-#include "tile_tint.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/point.h"
+#include "legacy_frontends/sdl/shader_tint_self_test.h"
+#include "legacy_frontends/sdl/tile_tint.h"
 
 TEST_CASE( "compute_tile_tint_white_light_has_no_tint", "[tint_overlay]" )
 {

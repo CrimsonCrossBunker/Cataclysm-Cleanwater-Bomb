@@ -4,13 +4,13 @@
 #include <string>
 #include <utility>
 
-#include "field.h"
-#include "level_cache.h"
+#include "domains/map/field.h"
+#include "domains/map/level_cache.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
+#include "domains/map/map.h"
 #include "map_test_case.h"
-#include "mdarray.h"
-#include "shadowcasting.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/shadowcasting.h"
 #include "domains/map/map_vision_ops.h"
 
 tripoint_bub_ms map_test_case::get_origin()

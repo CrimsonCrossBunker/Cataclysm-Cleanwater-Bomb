@@ -5,21 +5,21 @@
 #include <utility>
 #include <vector>
 
-#include "advanced_inv_area.h"
-#include "avatar_action.h"
-#include "cata_utility.h"
-#include "character.h"
+#include "domains/items/advanced_inv_area.h"
+#include "domains/character/avatar_action.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/character/character.h"
 #include "domains/character/world_ui_session.h"
-#include "generic_factory.h"
-#include "json.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/systems/json.h"
 #include "legacy_frontends/game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "mp_client_conn.h"
-#include "path_info.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "domains/systems/path_info.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
-#include "translations.h"
+#include "domains/systems/translations.h"
 
 uistatedata uistate;
 

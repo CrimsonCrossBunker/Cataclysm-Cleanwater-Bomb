@@ -6,7 +6,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
+#include "domains/systems/options.h"
 using namespace ccb::internal::item_sub_split;
 
 std::string ccb::domains::items::print_compatible_mags_or_flags( const item &item_self,

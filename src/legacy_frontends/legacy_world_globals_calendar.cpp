@@ -5,20 +5,20 @@
 #include <string>
 #include <utility>
 
-#include "calendar.h"
-#include "climate_seasons.h"
-#include "craft_reservation.h"
-#include "display.h"
-#include "explosion.h"
+#include "domains/systems/calendar.h"
+#include "domains/worldgen/climate_seasons.h"
+#include "domains/crafting/craft_reservation.h"
+#include "domains/systems/display.h"
+#include "domains/combat/explosion.h"
 #include "game.h"
-#include "lightmap.h"
-#include "line.h"
-#include "map_helpers.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/line.h"
+#include "domains/map/map_helpers.h"
 #include "sim/world/world_runtime.h"
-#include "units.h"
-#include "units_utility.h"
-#include "weather.h"
-#include "weather_gen.h"
+#include "domains/systems/units.h"
+#include "domains/systems/units_utility.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
 
 namespace
 {

@@ -9,8 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "color.h"
-#include "coordinates.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
 #include "sim/prompts/dialogue_prompt_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"

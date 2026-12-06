@@ -1,10 +1,10 @@
-#include "options.h"
+#include "domains/systems/options.h"
 
 #include <string>
 #include <vector>
 
-#include "system_locale.h"
-#include "translations.h"
+#include "domains/systems/system_locale.h"
+#include "domains/systems/translations.h"
 
 namespace
 {

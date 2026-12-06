@@ -1,7 +1,7 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_state.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_state.h"
 
 extern "C" {
 #include <lua.h>
@@ -18,12 +18,12 @@ extern "C" {
 #include <string>
 #include <utility>
 
-#include "calendar.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_enums.h"
-#include "lua_platform_bindings_serde.h"
-#include "mod_manager.h"
-#include "string_id.h"
+#include "domains/systems/calendar.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_serde.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/systems/string_id.h"
 
 class Item_spawn_data;
 class Skill;

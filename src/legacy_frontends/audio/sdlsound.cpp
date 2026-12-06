@@ -1,6 +1,6 @@
 #if defined(SDL_SOUND)
 
-#include "sdlsound.h"
+#include "legacy_frontends/audio/sdlsound.h"
 
 #include <algorithm>
 #include <array>
@@ -22,27 +22,27 @@
 #include <utility>
 #include <vector>
 
-#include "cached_options.h"
-#include "cata_path.h"
-#include "debug.h"
-#include "flexbuffer_json.h"
-#include "init.h"
-#include "messages.h"
-#include "music.h"
-#include "profiling.h"
-#include "options.h"
-#include "path_info.h"
-#include "rng.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/game/init.h"
+#include "domains/systems/messages.h"
+#include "legacy_frontends/audio/music.h"
+#include "domains/systems/profiling.h"
+#include "domains/systems/options.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/rng.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
-#include "sound_backend.h"
-#include "sound_effect_queue.h"
-#include "sounds.h"
-#include "units.h"
+#include "legacy_frontends/audio/sound_backend.h"
+#include "legacy_frontends/audio/sound_effect_queue.h"
+#include "domains/systems/sounds.h"
+#include "domains/systems/units.h"
 #include "avatar.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "mp_gamestate.h"
+#include "session/multiplayer/mp_gamestate.h"
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -356,11 +356,17 @@ static bool is_time_slowed();
 
 static const int audio_rate = 44100; // samples per second
 
+namespace ccb::legacy_frontends::audio
+{
+void register_legacy_sound_frontend_port() noexcept;
+} // namespace ccb::legacy_frontends::audio
+
 /**
  * Attempt to initialize an audio device.  Returns false if initialization fails.
  */
 bool init_sound()
 {
+    ccb::legacy_frontends::audio::register_legacy_sound_frontend_port();
     if( sound_init_success ) {
         return true;
     }

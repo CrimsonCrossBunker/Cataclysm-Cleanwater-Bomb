@@ -4,35 +4,35 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "creature.h"
+#include "domains/creatures/creature.h"
 
-#include "lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_items.h"
 
-#include <cached_options.h>
-#include <character_attire.h>
-#include <character_id.h>
-#include <enums.h>
-#include <flat_set.h> // IWYU pragma: keep
-#include <item_uid.h>
+#include "domains/systems/cached_options.h"
+#include "domains/character/character_attire.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flat_set.h" // IWYU pragma: keep
+#include "domains/items/item_uid.h"
 #include <sim/world/world_runtime.h>
-#include <translations.h>
-#include <vpart_position.h>
+#include "domains/systems/translations.h"
+#include "domains/vehicles/vpart_position.h"
 
-#include "lua_platform_values.h"
+#include "scripting/lua_platform/lua_platform_values.h"
 
 extern "C" {
 #include <lua.h>
 }
-#include <map_selector.h>
-#include <pimpl.h>
-#include <pocket_type.h>
-#include <point.h>
-#include <ret_val.h>
-#include <stomach.h>
-#include <translation.h>
-#include <value_ptr.h>
-#include <veh_type.h>
-#include <visitable.h>
+#include "domains/map/map_selector.h"
+#include "domains/character/pimpl.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/ret_val.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/value_ptr.h"
+#include "domains/vehicles/veh_type.h"
+#include "domains/items/visitable.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -56,44 +56,44 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "basecamp.h"
-#include "calendar.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "character.h"
-#include "coordinates.h"
-#include "damage.h"
-#include "faction.h"
-#include "flag.h"
-#include "flexbuffer_json.h"
-#include "game_inventory.h"
-#include "inventory.h"
-#include "temp_crafting_inventory.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/combat/damage.h"
+#include "domains/npc/faction.h"
+#include "domains/items/flag.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/game_inventory.h"
+#include "domains/items/inventory.h"
+#include "domains/crafting/temp_crafting_inventory.h"
 #include "item.h"
-#include "item_category.h"
-#include "item_contents.h"
-#include "item_group.h"
-#include "item_location.h"
-#include "item_pocket.h"
-#include "itype.h"
-#include "json.h"
-#include "json_loader.h"
-#include "line.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_world.h"
-#include "map.h"
-#include "math_parser_diag_value.h"
-#include "output.h"
-#include "requirements.h"
-#include "rng.h"
-#include "string_formatter.h"
-#include "talker.h"
-#include "talker_character.h"
-#include "type_id.h"
-#include "units.h"
-#include "vehicle.h"
+#include "domains/items/item_category.h"
+#include "domains/items/item_contents.h"
+#include "domains/items/item_group.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_pocket.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/map/line.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_world.h"
+#include "domains/map/map.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/systems/output_text.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/rng.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/dialogue/talker.h"
+#include "domains/dialogue/talker_character.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle.h"
 
 static const flag_id json_flag_ONE_PER_LAYER( "ONE_PER_LAYER" );
 

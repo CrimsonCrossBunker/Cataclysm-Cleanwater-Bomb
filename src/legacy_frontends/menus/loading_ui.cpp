@@ -1,11 +1,11 @@
-#include "loading_ui.h"
+#include "domains/systems/loading_ui.h"
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "loading_ui_random.h"
-#include "options.h"
-#include "output.h"
+#include "legacy_frontends/menus/loading_ui_random.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
 #include "legacy_frontends/output_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
@@ -13,15 +13,15 @@
     #define IMGUI_DEFINE_MATH_OPERATORS
     #include "imgui/imgui.h"
     #undef IMGUI_DEFINE_MATH_OPERATORS
-    #include "mod_manager.h"
-    #include "path_info.h"
+    #include "domains/systems/mod_manager.h"
+    #include "domains/systems/path_info.h"
     #include "legacy_frontends/sdl/sdltiles.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
     #include "legacy_frontends/imgui/cata_imgui.h"
     #include "legacy_frontends/legacy_world_globals.h"
-    #include "worldfactory.h"
+    #include "domains/game/worldfactory.h"
 #else
-    #include "cursesdef.h"
+    #include "legacy_frontends/curses/cursesdef.h"
 #endif // TILES
 
 namespace

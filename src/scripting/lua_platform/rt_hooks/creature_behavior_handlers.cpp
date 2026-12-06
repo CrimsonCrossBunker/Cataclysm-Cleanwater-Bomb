@@ -1,11 +1,11 @@
 #include "scripting/lua_platform/rt_hooks/impl.h"
-#include "item_reload.h"
+#include "domains/items/item_reload.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "item_category.h"
-#include "itype.h"
-#include "magic.h"
+#include "domains/items/item_category.h"
+#include "domains/items/itype.h"
+#include "domains/systems/magic.h"
 #include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform

@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "monfaction.h"
-#include "type_id.h"
+#include "domains/creatures/monfaction.h"
+#include "domains/systems/type_id.h"
 
 static const mfaction_str_id monfaction_animal( "animal" );
 static const mfaction_str_id monfaction_bear( "bear" );

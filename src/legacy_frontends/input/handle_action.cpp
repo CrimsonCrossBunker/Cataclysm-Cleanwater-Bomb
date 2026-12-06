@@ -3,12 +3,12 @@
 #include "domains/character/player_session_state.h"
 #include "domains/combat/combat_internal.h"
 
-#include <coordinates.h>
-#include <creature.h>
-#include <enums.h>
-#include <map_scale_constants.h>
-#include <memory_fast.h>
-#include <pimpl.h>
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/creature.h"
+#include "domains/systems/enums.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/character/pimpl.h"
 #include <algorithm>
 #include <chrono>
 #include <list>
@@ -18,45 +18,45 @@
 #include <string>
 #include <utility>
 
-#include "action.h"
-#include "android_ui_mode.h" // IWYU pragma: keep
+#include "domains/game/action.h"
+#include "core/android_ui_mode.h" // IWYU pragma: keep
 #include "avatar.h"
-#include "avatar_action.h"
-#include "cached_options.h"
-#include "calendar.h"
-#include "catacharset.h"
-#include "color.h"
-#include "creature_tracker.h"
-#include "debug.h"
-#include "do_turn.h"
-#include "game_constants.h"
-#include "game_inventory.h"
-#include "game_ui.h"
-#include "gamemode.h"
-#include "gunmod_ui.h"
+#include "domains/character/avatar_action.h"
+#include "domains/systems/cached_options.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/color.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/systems/debug.h"
+#include "domains/game/do_turn.h"
+#include "domains/systems/game_constants.h"
+#include "domains/items/game_inventory.h"
+#include "legacy_frontends/menus/game_ui.h"
+#include "domains/game/gamemode.h"
+#include "domains/items/gunmod_ui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
+#include "domains/systems/input_enums.h"
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "sim/world/world_runtime.h"
-#include "level_cache.h"
+#include "domains/map/level_cache.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "magic.h"
-#include "map.h"
-#include "messages.h"
-#include "options.h"
-#include "output.h"
-#include "player_activity.h"
-#include "point.h"
-#include "profiling.h"
-#include "string_formatter.h"
-#include "translations.h"
+#include "domains/systems/magic.h"
+#include "domains/map/map.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
+#include "activities/player_activity.h"
+#include "domains/map/point.h"
+#include "domains/systems/profiling.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/uistate.h"
-#include "weather.h"
-#include "weather_type.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_type.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -66,16 +66,16 @@
 #endif
 
 #define MP_ENABLED
-#include "mp_client_conn.h"
-#include "mp_gamestate.h"
-#include "mp_world_session.h"
+#include "session/multiplayer/mp_client_conn.h"
+#include "session/multiplayer/mp_gamestate.h"
+#include "session/multiplayer/mp_world_session.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_vision_ops.h"
 
 #if defined(__ANDROID__)
     #include <jni.h>
 
-    #include "android_native_ui.h"
+    #include "legacy_frontends/menus/android_native_ui.h"
     #include "legacy_frontends/sdl/sdl_wrappers.h"
 #endif
 

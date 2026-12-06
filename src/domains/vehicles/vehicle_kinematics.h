@@ -6,10 +6,10 @@
 
 #include <optional>
 
-#include "coordinates.h"
-#include "line.h"
-#include "units.h"
-#include "vehicle_turning.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/line.h"
+#include "domains/systems/units.h"
+#include "domains/vehicles/vehicle_turning.h"
 
 class Character;
 class map;

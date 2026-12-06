@@ -11,18 +11,18 @@
 #include <utility>
 #include <vector>
 
-#include "basecamp.h"
-#include "calendar.h"
-#include "character.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "faction.h"
-#include "json.h"
-#include "mapdata.h"
-#include "mission.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/camp/basecamp.h"
+#include "domains/systems/calendar.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/npc/faction.h"
+#include "domains/systems/json.h"
+#include "domains/map/mapdata.h"
+#include "domains/missions/mission.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include "sim/world/world_runtime.h"
 
 namespace

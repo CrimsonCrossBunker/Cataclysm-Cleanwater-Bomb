@@ -3,18 +3,18 @@
 #include <climits>
 #include <cstdlib>
 
-#include "activity_tracker.h"
+#include "activities/activity_tracker.h"
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character_attire.h"
-#include "debug.h"
+#include "domains/character/character_attire.h"
+#include "domains/systems/debug.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
-#include "player_activity.h"
+#include "domains/map/map_helpers.h"
+#include "activities/player_activity.h"
 #include "player_helpers.h"
-#include "stomach.h"
-#include "string_formatter.h"
+#include "domains/character/stomach.h"
+#include "domains/systems/string_formatter.h"
 #include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_sleep( "sleep" );

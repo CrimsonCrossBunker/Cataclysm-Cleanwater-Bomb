@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-#include "cuboid_rectangle.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 class input_context;
 class worldfactory;

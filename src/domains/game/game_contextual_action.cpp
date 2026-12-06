@@ -2,18 +2,18 @@
 
 #include <optional>
 
-#include "action.h"
-#include "activity_actor_definitions.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "line.h"
-#include "messages.h"
-#include "monster.h"
+#include "domains/game/action.h"
+#include "activities/activity_actor_definitions.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/map/line.h"
+#include "domains/systems/messages.h"
+#include "domains/creatures/monster.h"
 #include "sim/world/world_session_hooks.h"
-#include "mtype.h"
+#include "domains/creatures/mtype.h"
 #include "sim/world/world_runtime.h"
-#include "translations.h"
-#include "vertical_movement.h"
+#include "domains/systems/translations.h"
+#include "domains/movement/vertical_movement.h"
 
 namespace ccb::domains::game
 {

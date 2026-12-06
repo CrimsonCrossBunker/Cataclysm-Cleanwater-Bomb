@@ -9,12 +9,12 @@
 #include <utility>
 #include <vector>
 
-#include "active_item_cache.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "item_location.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/items/active_item_cache.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Creature;
 class map_simulation_regions;

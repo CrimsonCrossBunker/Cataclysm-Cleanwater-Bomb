@@ -1,4 +1,4 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
@@ -6,8 +6,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "clzones.h"
-#include "messages.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/messages.h"
 
 namespace
 {

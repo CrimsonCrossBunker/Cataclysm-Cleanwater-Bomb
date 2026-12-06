@@ -9,20 +9,20 @@
 #include <utility>
 #include <vector>
 
-#include "all_enum_values.h"
-#include "cata_assert.h"
-#include "coordinates.h"
-#include "cube_direction.h"
-#include "debug.h"
-#include "enum_conversions.h"
-#include "enums.h"
-#include "flat_set.h"
-#include "generic_factory.h"
-#include "map_scale_constants.h"
-#include "omdata.h"
-#include "overmap.h"
-#include "weighted_dbl_or_var_list.h"
-#include "rng.h"
+#include "domains/systems/all_enum_values.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/cube_direction.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/flat_set.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/worldgen/overmap.h"
+#include "domains/systems/weighted_dbl_or_var_list.h"
+#include "domains/systems/rng.h"
 
 namespace
 {

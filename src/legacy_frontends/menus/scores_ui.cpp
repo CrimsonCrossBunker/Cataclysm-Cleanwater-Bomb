@@ -1,4 +1,4 @@
-#include "scores_ui.h"
+#include "legacy_frontends/menus/scores_ui.h"
 
 #include <imgui/imgui.h>
 #include <algorithm>
@@ -11,23 +11,23 @@
 #include <utility>
 #include <vector>
 
-#include "achievement.h"
+#include "domains/systems/achievement.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "color.h"
-#include "enum_traits.h"
-#include "event_statistics.h"
+#include "domains/systems/color.h"
+#include "domains/systems/enum_traits.h"
+#include "domains/systems/event_statistics.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "legacy_frontends/input/input_context.h"
-#include "kill_tracker.h"
-#include "localized_comparator.h"
-#include "mtype.h"
-#include "past_games_info.h"
-#include "stats_tracker.h"
-#include "string_formatter.h"
-#include "string_id.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/combat/kill_tracker.h"
+#include "domains/systems/localized_comparator.h"
+#include "domains/creatures/mtype.h"
+#include "domains/systems/past_games_info.h"
+#include "domains/systems/stats_tracker.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/string_id.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 template <typename E> struct enum_traits;

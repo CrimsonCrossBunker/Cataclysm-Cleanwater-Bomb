@@ -1,6 +1,6 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
-#include "creature_tracker.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/creatures/creature_tracker.h"
 #include "domains/game/world_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "domains/map/map_fields_scent_ops.h"

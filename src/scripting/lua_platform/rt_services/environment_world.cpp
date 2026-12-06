@@ -11,18 +11,18 @@
 #include <string>
 #include <string_view>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "field_type.h"
-#include "line.h"
-#include "lua_platform_values.h"
-#include "map.h"
-#include "map_iterator.h"
-#include "map_scale_constants.h"
-#include "mapdata.h"
-#include "trap.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/field_type.h"
+#include "domains/map/line.h"
+#include "scripting/lua_platform/lua_platform_values.h"
+#include "domains/map/map.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/trap.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

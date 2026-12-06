@@ -1,11 +1,11 @@
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "debug.h"
+#include "domains/systems/debug.h"
 
-#include <coordinates.h>
-#include <item_uid.h>
-#include <pimpl.h>
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_uid.h"
+#include "domains/character/pimpl.h"
 #include <functional>
 #include <memory>
 #include <optional>
@@ -16,27 +16,27 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "itype.h"
-#include "json_loader.h"
+#include "domains/items/item_location.h"
+#include "domains/items/itype.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "messages.h"
-#include "npc.h"
-#include "point.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/systems/messages.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_efile_map( "efile_map" );
 static const itype_id itype_fidget_spinner( "fidget_spinner" );

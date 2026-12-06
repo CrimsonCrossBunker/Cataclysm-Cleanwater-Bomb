@@ -186,9 +186,17 @@ class FormatterCheckoutTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copyfile(ROOT / "Makefile", root / "Makefile")
-            (root / "src").mkdir()
-            for name in ("json.cpp", "wcwidth.cpp"):
-                (root / "src" / name).touch()
+            for rel in (
+                "src/domains/systems/json.cpp",
+                "src/domains/systems/json_split_object.cpp",
+                "src/domains/systems/json_split_array.cpp",
+                "src/domains/systems/json_split_text_in.cpp",
+                "src/domains/systems/json_split_errors_read.cpp",
+                "src/domains/systems/wcwidth.cpp",
+            ):
+                target = root / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
             if "build-scripts" in paths:
                 (root / "build-scripts").mkdir()
                 shutil.copyfile(ROOT / "build-scripts/coop.mk",

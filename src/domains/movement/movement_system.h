@@ -4,8 +4,8 @@
 
 #include <string>
 
-#include "coordinates.h"
-#include "monster_movement_plan.h"
+#include "domains/systems/coordinates.h"
+#include "domains/creatures/monster_movement_plan.h"
 #include "protocol/command.h"
 
 class Character;

@@ -1,9 +1,9 @@
-#include "damage.h"
-#include "dialogue_helpers.h"
+#include "domains/combat/damage.h"
+#include "domains/dialogue/dialogue_helpers.h"
 #include "cata_catch.h"
-#include "itype.h"
-#include "mattack_common.h"
-#include "mtype.h"
+#include "domains/items/itype.h"
+#include "domains/creatures/mattack_common.h"
+#include "domains/creatures/mtype.h"
 
 static const damage_type_id damage_cut( "cut" );
 static const damage_type_id damage_heat( "heat" );

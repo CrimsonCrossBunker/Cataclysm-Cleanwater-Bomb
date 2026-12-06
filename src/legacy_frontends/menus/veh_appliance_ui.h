@@ -6,10 +6,10 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/input/input_context.h"
-#include "memory_fast.h"
-#include "point.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/menus/uilist.h"
 
 class map;

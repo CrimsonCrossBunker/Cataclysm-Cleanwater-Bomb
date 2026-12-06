@@ -4,12 +4,12 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
 #include "protocol/command.h"
 #include "protocol/play_commands.h"
@@ -18,7 +18,7 @@
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 namespace
 {

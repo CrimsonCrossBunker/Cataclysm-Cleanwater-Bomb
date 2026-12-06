@@ -11,9 +11,9 @@
 #include <unordered_map>
 #include <vector>
 
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "lua_platform_trade.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_trade.h"
 
 namespace ccb::sim
 {

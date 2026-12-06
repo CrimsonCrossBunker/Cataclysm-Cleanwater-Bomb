@@ -1,15 +1,15 @@
 #include <set>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
-#include "map_scale_constants.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
 

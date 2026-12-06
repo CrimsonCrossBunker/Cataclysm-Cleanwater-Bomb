@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "view_snapshot.h"
+#include "legacy_frontends/sdl/view_snapshot.h"
 
 class Font;
 namespace cataimgui

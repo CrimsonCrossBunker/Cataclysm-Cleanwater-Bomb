@@ -2,12 +2,12 @@
 
 #include <utility>
 
-#include "coordinates.h"
-#include "item_disposition.h"
-#include "mp_firearm.h"
-#include "mp_melee.h"
-#include "mp_throw.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_disposition.h"
+#include "session/multiplayer/mp_firearm.h"
+#include "session/multiplayer/mp_melee.h"
+#include "session/multiplayer/mp_throw.h"
+#include "domains/systems/type_id.h"
 
 namespace ccb::session::mp
 {

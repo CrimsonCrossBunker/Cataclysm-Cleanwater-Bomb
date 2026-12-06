@@ -6,7 +6,7 @@
 #include "sim/world/world_runtime.h"
 
 #include "domains/game/world_ops.h"
-#include "messages.h"
+#include "domains/systems/messages.h"
 static const damage_type_id damage_bash( "bash" );
 
 

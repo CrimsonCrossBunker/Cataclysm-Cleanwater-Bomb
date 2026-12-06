@@ -3,16 +3,16 @@
 #include <string>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "dialogue.h"
+#include "domains/character/character.h"
+#include "domains/dialogue/dialogue.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "math_parser.h"
+#include "domains/systems/math_parser.h"
 #include "player_helpers.h"
-#include "talker.h"
-#include "type_id.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 static const itype_id itype_butter( "butter" );
 static const itype_id itype_ghee( "ghee" );

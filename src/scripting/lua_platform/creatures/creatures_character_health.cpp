@@ -1,6 +1,6 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "sim/prompts/scripting_prompt_port.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 

@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_PIXEL_MINIMAP_PROJECTORS_H
 #define CATA_SRC_PIXEL_MINIMAP_PROJECTORS_H
 
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 
 class pixel_minimap_projector

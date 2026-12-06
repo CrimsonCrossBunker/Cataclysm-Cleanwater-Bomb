@@ -9,10 +9,10 @@
 #include <string>
 #include <string_view>
 
-#include "lua_platform_handle.h"
-#include "lua_platform_sol.h"
-#include "math_parser_diag_value.h"
-#include "talker.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/dialogue/talker.h"
 
 class item;
 

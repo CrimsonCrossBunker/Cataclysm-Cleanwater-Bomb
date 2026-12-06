@@ -8,17 +8,17 @@
 #include <utility>
 #include <vector>
 
-#include "bodypart.h"
-#include "character.h"
-#include "coordinates.h"
-#include "debug.h"
-#include "item_contents.h"
-#include "json.h"
-#include "point.h"
-#include "requirements.h"
-#include "type_id.h"
-#include "units.h"
-#include "weather.h"
+#include "domains/character/bodypart.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/items/item_contents.h"
+#include "domains/systems/json.h"
+#include "domains/map/point.h"
+#include "domains/crafting/requirements.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
+#include "domains/worldgen/weather.h"
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 

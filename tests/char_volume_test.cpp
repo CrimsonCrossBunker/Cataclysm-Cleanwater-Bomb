@@ -1,11 +1,11 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "player_helpers.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 

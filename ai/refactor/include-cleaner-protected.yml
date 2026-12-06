@@ -69,5 +69,5 @@ protected_file_patterns:
   - 'src/sol/**'
   - 'src/chkjson/**'
   - 'src/core/*_fwd.h'
-  - 'src/activity_actor_definitions.h'
-  - 'src/iuse_actor.h'
+  - 'src/activities/activity_actor_definitions.h'
+  - 'src/domains/iuse/iuse_actor.h'

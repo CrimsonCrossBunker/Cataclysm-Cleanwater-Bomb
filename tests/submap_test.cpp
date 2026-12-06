@@ -1,13 +1,13 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "map_scale_constants.h"
-#include "point.h"
-#include "submap.h"
-#include "type_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/map/point.h"
+#include "domains/map/submap.h"
+#include "domains/systems/type_id.h"
 
 TEST_CASE( "submap_rotation", "[submap]" )
 {

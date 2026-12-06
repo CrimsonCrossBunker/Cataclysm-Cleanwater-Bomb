@@ -6,15 +6,15 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "sim/world/world_session_hooks.h"
 #include "sim/world/world_runtime.h"
 
 #include <set>
 
 #include "domains/game/world_ops.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );

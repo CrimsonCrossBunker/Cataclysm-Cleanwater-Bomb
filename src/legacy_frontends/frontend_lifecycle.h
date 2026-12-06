@@ -10,12 +10,12 @@
 #include <utility>
 #include <vector>
 
-#include "color.h"
-#include "coordinates.h"
-#include "item_location.h"
-#include "point.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/color.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class basecamp;
 class Character;

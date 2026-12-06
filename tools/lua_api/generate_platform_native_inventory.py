@@ -1090,7 +1090,7 @@ def append_reviewed_member(
 def add_reviewed_dispositions(
     roots: dict[str, dict[str, object]]
 ) -> None:
-    values_header = "src/lua_platform_bindings_values.h"
+    values_header = "src/scripting/lua_platform/lua_platform_bindings_values.h"
     for method in (
         "canonical_integer",
         "canonical_number",
@@ -1113,7 +1113,7 @@ def add_reviewed_dispositions(
             ),
         )
 
-    coords_header = "src/lua_platform_bindings_coords.h"
+    coords_header = "src/scripting/lua_platform/lua_platform_bindings_coords.h"
     for root_name, cpp_type in (
         ("PointCoord", "script_point_coord"),
         ("TripointCoord", "script_tripoint_coord"),
@@ -1163,7 +1163,7 @@ def add_reviewed_dispositions(
                 ),
             )
 
-    handle_header = "src/lua_platform_handle.h"
+    handle_header = "src/scripting/lua_platform/lua_platform_handle.h"
     for method in ("resolve_creature", "resolve_item", "resolve_vehicle"):
         append_reviewed_member(
             roots,
@@ -1367,7 +1367,7 @@ def add_reviewed_dispositions(
             ),
         )
 
-    platform_header = "src/lua_platform_loader.h"
+    platform_header = "src/scripting/lua_platform/lua_platform_loader.h"
     for field in (
         "id_set",
         "name_set",
@@ -1425,7 +1425,7 @@ def add_reviewed_dispositions(
     transient_tokens = (
         (
             "MissionToken",
-            "src/lua_platform_missions.h",
+            "src/scripting/lua_platform/lua_platform_missions.h",
             "class mission_token",
             " runtime_;",
         ),
@@ -1997,15 +1997,15 @@ def build_native_inventory(
         "source": {
             "project": "Cataclysm-Cleanwater-Bomb",
             "id_registry": "src/scripting/lua_platform/lua_platform_bindings_values.cpp",
-            "json_registry": "src/init.cpp",
-            "event_registry": "src/event.h",
+            "json_registry": "src/domains/game/init.cpp",
+            "event_registry": "src/domains/systems/event.h",
             "export_registry": "src/scripting/lua_platform/lua_platform*.cpp",
         },
         "id_kinds": parse_id_kinds(
             source_text("src/scripting/lua_platform/lua_platform_bindings_values.cpp")
         ),
-        "json_types": parse_json_types(source_text("src/init.cpp")),
-        "event_types": parse_event_types(source_text("src/event.h")),
+        "json_types": parse_json_types(source_text("src/domains/game/init.cpp")),
+        "event_types": parse_event_types(source_text("src/domains/systems/event.h")),
         "native_domains": [
             {"id": domain, "requirement": requirement}
             for domain, requirement in NATIVE_DOMAINS

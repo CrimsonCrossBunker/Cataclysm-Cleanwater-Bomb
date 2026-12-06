@@ -1,8 +1,8 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "flexbuffer_json.h"
-#include <item_uid.h>
-#include <pimpl.h>
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/items/item_uid.h"
+#include "domains/character/pimpl.h"
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
@@ -11,21 +11,21 @@
 #include <vector>
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
 #include "game.h"
-#include "inventory.h"
+#include "domains/items/inventory.h"
 #include "item.h"
-#include "item_location.h"
-#include "json_loader.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_items.h"
-#include "lua_platform_sol.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_items.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
 
 static const flag_id json_flag_FILTHY( "FILTHY" );
 static const itype_id itype_rock( "rock" );

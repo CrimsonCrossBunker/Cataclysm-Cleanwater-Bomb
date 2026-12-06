@@ -2,8 +2,8 @@
 #include "legacy_frontends/legacy_world_globals.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
-#include "cata_scope_helpers.h"
-#include "faction.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/npc/faction.h"
 #include "domains/game/sim_world.h"
 
 TEST_CASE( "lua_platform_faction_for_character_requires_exact_live_handle",

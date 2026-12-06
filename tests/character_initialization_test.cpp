@@ -8,11 +8,11 @@
 #include "avatar.h"
 #include "cata_catch.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "cata_scope_helpers.h"
-#include "json.h"
-#include "json_loader.h"
-#include "npc.h"
-#include "rng.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/rng.h"
 #include "domains/character/char_combat_ops.h"
 
 namespace

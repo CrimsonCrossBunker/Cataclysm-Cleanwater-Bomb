@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-#include "mission_companion.h"
-#include "translation.h"
+#include "domains/missions/mission_companion.h"
+#include "domains/systems/translation.h"
 
 namespace ccb::sim
 {

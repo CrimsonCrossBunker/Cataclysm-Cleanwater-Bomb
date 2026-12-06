@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/input/input_context.h"
-#include "vpart_position.h"
+#include "domains/vehicles/vpart_position.h"
 
 class map;
 class player_activity;

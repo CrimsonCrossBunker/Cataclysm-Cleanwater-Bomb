@@ -7,13 +7,13 @@
 #include <utility>
 #include <vector>
 
-#include "cuboid_rectangle.h"
-#include "cursesdef.h"
-#include "enums.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/enums.h"
 #include "legacy_frontends/input/input_context.h"
-#include "input_enums.h"
-#include "point.h"
-#include "worldfactory.h"
+#include "domains/systems/input_enums.h"
+#include "domains/map/point.h"
+#include "domains/game/worldfactory.h"
 
 class main_menu
 {

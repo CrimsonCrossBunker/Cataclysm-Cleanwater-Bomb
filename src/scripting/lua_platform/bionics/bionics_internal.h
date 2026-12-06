@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-#include "lua_platform_sol.h"
-#include "type_id.h"
-#include "units.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 struct bionic;
 class Character;

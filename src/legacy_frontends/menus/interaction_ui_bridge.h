@@ -8,8 +8,8 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "item_location.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
 #include "scripting/lua_platform/interaction/interaction_specs.h"
 
 class Character;

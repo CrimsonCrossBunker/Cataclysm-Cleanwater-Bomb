@@ -6,11 +6,11 @@
 #include <stdexcept>
 #include <utility>
 
-#include "creature_tracker.h"
-#include "monster.h"
-#include "mp_entity_registry.h"
-#include "rng.h"
-#include "vehicle.h"
+#include "domains/creatures/creature_tracker.h"
+#include "domains/creatures/monster.h"
+#include "session/multiplayer/mp_entity_registry.h"
+#include "domains/systems/rng.h"
+#include "domains/vehicles/vehicle.h"
 
 static const mtype_id mon_test_zombie( "mon_test_zombie" );
 static const vproto_id vehicle_prototype_bicycle( "bicycle" );

@@ -37,7 +37,7 @@ if (BUILD_TESTING)
     option(CATA_TEST_REAL_MESSAGES "Test the production message log instead of the recording stub" OFF)
     if (CATA_TEST_REAL_MESSAGES)
         list(REMOVE_ITEM CATACLYSM_DDA_TEST_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/fake_messages.cpp")
-        list(APPEND CATACLYSM_DDA_TEST_SOURCES "${CMAKE_SOURCE_DIR}/src/messages.cpp")
+        list(APPEND CATACLYSM_DDA_TEST_SOURCES "${CMAKE_SOURCE_DIR}/src/domains/systems/messages.cpp")
     endif ()
 
     # Enabling benchmarks

@@ -1,14 +1,14 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_statistics.h"
+#include "scripting/lua_platform/lua_platform_statistics.h"
 
-#include <character_id.h>
-#include <hash_utils.h>
+#include "domains/character/character_id.h"
+#include "domains/systems/hash_utils.h"
 extern "C" {
 #include <lua.h>
 }
-#include <translation.h>
-#include <type_id.h>
+#include "domains/systems/translation.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -20,15 +20,15 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "cata_variant.h"
-#include "enum_conversions.h"
-#include "enums.h"
-#include "event.h"
-#include "event_statistics.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "point.h"
-#include "stats_tracker.h"
+#include "domains/systems/cata_variant.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/enums.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_statistics.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "domains/map/point.h"
+#include "domains/systems/stats_tracker.h"
 
 #include "scripting/lua_platform/statistics/statistics_internal.h"
 #include "sim/world/world_runtime.h"

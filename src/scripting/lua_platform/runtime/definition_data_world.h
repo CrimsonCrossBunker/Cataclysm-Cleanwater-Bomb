@@ -14,17 +14,17 @@
 #include <utility>
 #include <vector>
 
-#include "climbing.h"
-#include "enums.h"
-#include "explosion_light.h"
-#include "lua_platform_content.h"
-#include "lua_platform_content_text.h"
-#include "lua_platform_sol.h"
-#include "map_extras.h"
-#include "mapdata.h"
-#include "omdata.h"
+#include "domains/movement/climbing.h"
+#include "domains/systems/enums.h"
+#include "domains/combat/explosion_light.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_content_text.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map_extras.h"
+#include "domains/map/mapdata.h"
+#include "domains/worldgen/omdata.h"
 #include "scripting/lua_platform/runtime/definition_data.h"
-#include "weather_type.h"
+#include "domains/worldgen/weather_type.h"
 
 namespace cata::lua_platform::runtime_detail
 {

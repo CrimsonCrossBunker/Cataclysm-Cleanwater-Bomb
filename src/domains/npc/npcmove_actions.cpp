@@ -1,8 +1,8 @@
 #include "npc_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -11,7 +11,7 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/creatures/ai_planner.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );

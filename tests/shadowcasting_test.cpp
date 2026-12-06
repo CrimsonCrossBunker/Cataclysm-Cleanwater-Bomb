@@ -10,18 +10,18 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "coordinates.h"
-#include "cuboid_rectangle.h"
-#include "level_cache.h"
-#include "lightmap.h"
-#include "line.h" // For rl_dist.
+#include "domains/systems/coordinates.h"
+#include "domains/map/cuboid_rectangle.h"
+#include "domains/map/level_cache.h"
+#include "domains/map/lightmap.h"
+#include "domains/map/line.h" // For rl_dist.
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_scale_constants.h"
-#include "mdarray.h"
-#include "point.h"
-#include "rng.h"
-#include "shadowcasting.h"
+#include "domains/map/map.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/mdarray.h"
+#include "domains/map/point.h"
+#include "domains/systems/rng.h"
+#include "domains/map/shadowcasting.h"
 #include "domains/map/map_vision_ops.h"
 
 // Constants setting the ratio of set to unset tiles.

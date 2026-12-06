@@ -1,7 +1,7 @@
 #include "domains/worldgen/overmap_internal.h"
 #include "domains/game/world_ops.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 /**
  * Let the group wander aimlessly, unless behaviour is set to city, in which case it will move to the city center.

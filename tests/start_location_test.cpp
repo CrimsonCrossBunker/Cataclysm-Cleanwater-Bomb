@@ -3,21 +3,21 @@
 #include <string>
 #include <utility>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "coordinates.h"
-#include "current_map.h"
-#include "debug.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/coordinates.h"
+#include "domains/map/current_map.h"
+#include "domains/systems/debug.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "pocket_type.h"
-#include "point.h"
-#include "scenario.h"
-#include "start_location.h"
-#include "type_id.h"
+#include "domains/map/map.h"
+#include "domains/items/pocket_type.h"
+#include "domains/map/point.h"
+#include "domains/systems/scenario.h"
+#include "domains/worldgen/start_location.h"
+#include "domains/systems/type_id.h"
 #include "domains/items/item_pockets_ops.h"
 
 static const itype_id itype_jeans( "jeans" );

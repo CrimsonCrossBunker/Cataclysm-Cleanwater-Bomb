@@ -3,8 +3,8 @@
 
 #include "cata_catch.h"
 #include "item.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 #include "domains/items/item_firearm_ops.h"
 
 static const itype_id itype_battery( "battery" );

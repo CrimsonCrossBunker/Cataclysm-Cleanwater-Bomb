@@ -8,10 +8,10 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "debug.h"
-#include "mapdata.h"
-#include "point.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/debug.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/point.h"
 
 void jmapgen_objects::collect_terrain_data(
     terrain_coord_map &data,

@@ -7,13 +7,13 @@
 #include <optional>
 #include <string>
 
-#include "atlas_bake_plan.h"
+#include "legacy_frontends/sdl/atlas_bake_plan.h"
 #include "cata_catch.h"
 #include "legacy_frontends/sdl/cata_shader.h"
 #include "legacy_frontends/sdl/cata_tiles.h"
-#include "options.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"

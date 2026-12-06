@@ -10,18 +10,18 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
 #include "core/map_fwd.h"
-#include "effect_source.h"
-#include "enums.h"
-#include "item_stack.h"
-#include "map_iterator.h"
-#include "mapdata.h"
-#include "point.h"
-#include "safe_reference.h"
-#include "type_id.h"
-#include "vpart_position.h"
+#include "domains/character/effect_source.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_stack.h"
+#include "domains/map/map_iterator.h"
+#include "domains/map/mapdata.h"
+#include "domains/map/point.h"
+#include "domains/systems/safe_reference.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vpart_position.h"
 
 class Character;
 class item;

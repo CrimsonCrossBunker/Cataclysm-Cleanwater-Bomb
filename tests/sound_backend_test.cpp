@@ -1,11 +1,11 @@
 #if defined(SDL_SOUND)
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "sdlsound.h"
-#include "sound_backend.h"
-#include "sounds.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "legacy_frontends/audio/sdlsound.h"
+#include "legacy_frontends/audio/sound_backend.h"
+#include "domains/systems/sounds.h"
 
 namespace
 {

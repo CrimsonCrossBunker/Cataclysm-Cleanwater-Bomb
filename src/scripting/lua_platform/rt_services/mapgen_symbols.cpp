@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "lua_platform_mapgen.h"
+#include "scripting/lua_platform/lua_platform_mapgen.h"
 
 namespace cata::lua_platform::rt_services_detail
 {

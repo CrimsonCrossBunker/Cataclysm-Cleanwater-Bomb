@@ -10,11 +10,11 @@
 #include <utility>
 #include <vector>
 
-#include "coordinates.h"
-#include "item_location.h"
-#include "ret_val.h"
-#include "type_id.h"
-#include "units.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/ret_val.h"
+#include "domains/systems/type_id.h"
+#include "domains/systems/units.h"
 
 class Character;
 class Creature;

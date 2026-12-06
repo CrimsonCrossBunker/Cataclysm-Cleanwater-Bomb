@@ -8,10 +8,10 @@
 #include <imgui/imgui.h>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "game_constants.h"
+#include "domains/systems/game_constants.h"
 #include "legacy_frontends/input/input_context.h"
-#include "translations.h"
-#include "type_id.h"
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 
 class basecamp;
 class faction;

@@ -13,10 +13,10 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "generic_factory.h"
-#include "mod_tracker.h"
+#include "domains/systems/generic_factory.h"
+#include "domains/systems/mod_tracker.h"
 #include "scripting/lua_platform/loader/static_dialogue_types.h"
-#include "weakpoint.h"
+#include "domains/combat/weakpoint.h"
 
 namespace cata::lua_platform::loader_detail
 {

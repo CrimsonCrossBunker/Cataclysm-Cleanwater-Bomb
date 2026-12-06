@@ -7,22 +7,22 @@
 #include <string>
 #include <vector>
 
-#include "character.h"
-#include "character_id.h"
-#include "debug.h"
+#include "domains/character/character.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/debug.h"
 #include "domains/character/character_components.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/player_session_state.h"
-#include "inventory.h"
-#include "json.h"
-#include "npc.h"
-#include "player_identity.h"
-#include "point.h"
-#include "profession.h"
-#include "scenario.h"
+#include "domains/items/inventory.h"
+#include "domains/systems/json.h"
+#include "domains/npc/npc.h"
+#include "domains/character/player_identity.h"
+#include "domains/map/point.h"
+#include "domains/systems/profession.h"
+#include "domains/systems/scenario.h"
 #include "sim/world/world_runtime.h"
-#include "skill.h"
-#include "type_id.h"
+#include "domains/character/skill.h"
+#include "domains/systems/type_id.h"
 
 void Character::serialize( JsonOut &json ) const
 {

@@ -3,18 +3,18 @@
 #include <algorithm>
 #include <memory>
 
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
-#include "coordinates.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "north_america.h"
-#include "north_america_ecology.h"
-#include "north_america_transport.h"
-#include "overmap.h"
+#include "domains/worldgen/north_america.h"
+#include "domains/worldgen/north_america_ecology.h"
+#include "domains/worldgen/north_america_transport.h"
+#include "domains/worldgen/overmap.h"
 #include "overmap_test_helpers.h"
-#include "overmapbuffer.h"
-#include "rng.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/systems/rng.h"
 
 TEST_CASE( "north_america_geographic_vegetation_and_population", "[north_america]" )
 {

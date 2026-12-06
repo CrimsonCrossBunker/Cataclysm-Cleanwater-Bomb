@@ -4,18 +4,18 @@
 #include <memory>
 #include <map>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "character.h"
-#include "character_attire.h"
+#include "domains/character/character.h"
+#include "domains/character/character_attire.h"
 #include "game.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
+#include "domains/map/map_helpers.h"
 #include "player_helpers.h"
-#include "proficiency.h"
-#include "test_data.h"
-#include "type_id.h"
+#include "domains/character/proficiency.h"
+#include "domains/systems/test_data.h"
+#include "domains/systems/type_id.h"
 
 class Skill;
 

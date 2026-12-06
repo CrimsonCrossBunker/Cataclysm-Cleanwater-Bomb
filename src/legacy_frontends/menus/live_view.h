@@ -4,8 +4,8 @@
 
 #include <memory>
 
-#include "cursesdef.h"
-#include "point.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/map/point.h"
 
 class ui_adaptor;
 

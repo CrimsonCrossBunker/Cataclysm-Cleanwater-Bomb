@@ -4,7 +4,7 @@
 
 #include <string>
 
-#include "character.h"
+#include "domains/character/character.h"
 #include "domains/character/player_session_state.h"
 
 enum class character_type : int;

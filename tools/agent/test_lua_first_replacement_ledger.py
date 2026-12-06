@@ -70,7 +70,7 @@ class LuaFirstReplacementLedgerTest(unittest.TestCase):
         self.assertEqual(entry["target"], "services.coords")
         self.assertEqual(entry["status"], "bounded_implemented_unverified")
         for path in (
-            "src/point.cpp",
+            "src/domains/map/point.cpp",
             "src/scripting/lua_platform/lua_platform_bindings_coords.cpp",
             "tests/point_test.cpp",
             ("tests/lua_platform_variable_native_key_test.cpp"),

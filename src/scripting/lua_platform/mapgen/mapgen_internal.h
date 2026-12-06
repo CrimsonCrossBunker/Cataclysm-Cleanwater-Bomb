@@ -12,16 +12,16 @@
 #include <utility>
 #include <vector>
 
-#include "clzones.h"
-#include "coordinates.h"
-#include "mapgen.h"
-#include "mapgen_functions.h"
-#include "lua_platform_sol.h"
-#include "map_scale_constants.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/map/clzones.h"
+#include "domains/systems/coordinates.h"
+#include "domains/worldgen/mapgen.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map_scale_constants.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 class mapgendata;
 

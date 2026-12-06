@@ -1,13 +1,13 @@
-#include <coordinates.h>
-#include "item_reload.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_reload.h"
 extern "C" {
 #include <lua.h>
 }
-#include <lua_platform_handle.h>
-#include <lua_platform_hooks.h>
-#include <lua_platform_runtime.h>
-#include <point.h>
-#include <translation.h>
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_hooks.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/map/point.h"
+#include "domains/systems/translation.h"
 #include <cstddef>
 #include <exception>
 #include <functional>
@@ -16,9 +16,9 @@ extern "C" {
 #include <ostream>
 #include <unordered_map>
 
-#include "lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
 
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -36,25 +36,25 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "cata_scope_helpers.h"
-#include "catacharset.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "mission_dialogue.h"
-#include "dialogue_helpers.h"
-#include "item_category.h"
-#include "itype.h"
-#include "lua_platform_bindings_coords.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/missions/mission_dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/items/item_category.h"
+#include "domains/items/itype.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
 // Sol instantiates the bound member signatures, which need the complete ID type.
-#include "lua_platform_bindings_values.h" // IWYU pragma: keep
-#include "lua_platform_canvas.h"
-#include "lua_platform_dialogue.h"
-#include "lua_platform_npc_services.h"
-#include "math_parser_diag_value.h"
-#include "npc_opinion.h"
-#include "sounds.h"
-#include "talker.h"
-#include "type_id.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h" // IWYU pragma: keep
+#include "scripting/lua_platform/lua_platform_canvas.h"
+#include "scripting/lua_platform/lua_platform_dialogue.h"
+#include "scripting/lua_platform/lua_platform_npc_services.h"
+#include "domains/systems/math_parser_diag_value.h"
+#include "domains/npc/npc_opinion.h"
+#include "domains/systems/sounds.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 
 #include "scripting/lua_platform/rt_dialogue/rt_dialogue_internal.h"
 

@@ -1,10 +1,10 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "flexbuffer_json.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "domains/character/char_progression_social_ops.h"
-#include <pimpl.h>
-#include <talker.h>
-#include <type_id.h>
+#include "domains/character/pimpl.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/type_id.h"
 #include <functional>
 #include <initializer_list>
 #include <memory>
@@ -13,18 +13,18 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "character_martial_arts.h"
-#include "dialogue.h"
-#include "dialogue_helpers.h"
-#include "json_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/character/character_martial_arts.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/dialogue/dialogue_helpers.h"
+#include "domains/systems/json_loader.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_bindings_values.h"
-#include "lua_platform_handle.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
+#include "scripting/lua_platform/lua_platform_handle.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 static const matype_id style_none( "style_none" );
 

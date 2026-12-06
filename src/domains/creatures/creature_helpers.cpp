@@ -2,15 +2,15 @@
 
 #include <algorithm>
 
-#include "character.h"
-#include "creature.h"
-#include "map_iterator.h"
+#include "domains/character/character.h"
+#include "domains/creatures/creature.h"
+#include "domains/map/map_iterator.h"
 #include "sim/map/map_world_access.h"
-#include "monster.h"
-#include "mtype.h"
-#include "rng.h"
+#include "domains/creatures/monster.h"
+#include "domains/creatures/mtype.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_health_ops.h"
 
 static const efftype_id effect_ridden( "ridden" );

@@ -1,6 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_npcs.h"
+#include "scripting/lua_platform/lua_platform_npcs.h"
 
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 

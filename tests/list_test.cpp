@@ -9,7 +9,7 @@
 
 #include "cata_catch.h"
 #include "colony_list_test_helpers.h"
-#include "list.h"
+#include "domains/systems/list.h"
 
 TEST_CASE( "list_basics", "[list]" )
 {

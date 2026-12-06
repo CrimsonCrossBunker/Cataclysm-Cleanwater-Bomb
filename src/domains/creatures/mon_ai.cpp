@@ -1,16 +1,16 @@
 #include "mon_internal.h"
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "player_control.h"
+#include "domains/character/player_control.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
-#include "options.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/systems/options.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 namespace
 {
 map &target_map( const Creature &who )

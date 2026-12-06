@@ -1,5 +1,5 @@
-#include "worldfactory.h"
-#include "world_identity_store.h"
+#include "domains/game/worldfactory.h"
+#include "domains/game/world_identity_store.h"
 
 #include <algorithm>
 #include <array>
@@ -22,25 +22,25 @@
 #include <utility>
 #include <vector>
 
-#include "cata_path.h"
-#include "cata_utility.h"
-#include "char_validity_check.h"
-#include "debug.h"
-#include "filesystem.h"
-#include "gamemode.h"
-#include "init.h"
-#include "json.h"
-#include "json_loader.h"
-#include "mod_manager.h"
-#include "native_file_path.h"
-#include "options.h"
-#include "path_info.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/char_validity_check.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/game/gamemode.h"
+#include "domains/game/init.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/mod_manager.h"
+#include "domains/systems/native_file_path.h"
+#include "domains/systems/options.h"
+#include "domains/systems/path_info.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "text_snippets.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/text_snippets.h"
+#include "domains/systems/translations.h"
 
 namespace
 {

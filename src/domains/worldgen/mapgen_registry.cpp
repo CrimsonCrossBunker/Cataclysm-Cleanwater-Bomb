@@ -11,20 +11,20 @@
 #include <utility>
 #include <vector>
 
-#include "cata_assert.h"
-#include "condition.h"
-#include "debug.h"
-#include "dialogue.h"
-#include "generic_factory.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/dialogue/condition.h"
+#include "domains/systems/debug.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_script_port.h"
-#include "map_extras.h"
-#include "mapgen_functions.h"
-#include "omdata.h"
-#include "rng.h"
+#include "domains/map/map_extras.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/worldgen/omdata.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
-#include "string_formatter.h"
-#include "talker.h"
-#include "weighted_list.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/dialogue/talker.h"
+#include "domains/systems/weighted_list.h"
 
 namespace
 {

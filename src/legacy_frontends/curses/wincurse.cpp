@@ -10,37 +10,37 @@
 #include <cstdlib>
 #include <fstream>
 
-#include "cached_options.h"
+#include "domains/systems/cached_options.h"
 #if defined(SDL_SOUND)
-    #include "sound_backend.h"
+    #include "legacy_frontends/audio/sound_backend.h"
 #endif
-#include "cursesdef.h"
-#include "options.h"
-#include "output.h"
-#include "color.h"
-#include "catacharset.h"
-#include "init.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/systems/options.h"
+#include "legacy_frontends/output.h"
+#include "domains/systems/color.h"
+#include "domains/systems/catacharset.h"
+#include "domains/game/init.h"
 #include "legacy_frontends/input/input.h"
-#include "input_replay.h"
-#include "json.h"
-#include "path_info.h"
-#include "filesystem.h"
-#include "debug.h"
-#include "dev_bridge.h"
+#include "session/input_replay.h"
+#include "domains/systems/json.h"
+#include "domains/systems/path_info.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/debug.h"
+#include "session/dev_bridge.h"
 #include "sim/session/frontend_hooks.h"
-#include "cata_scope_helpers.h"
-#include "cata_utility.h"
-#include "string_formatter.h"
-#include "color_loader.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/color_loader.h"
 #include "legacy_frontends/sdl/font_loader.h"
-#include "platform_win.h"
+#include "domains/systems/platform_win.h"
 #include "mmsystem.h"
 #include "legacy_frontends/menus/ui_manager.h"
-#include "wcwidth.h"
+#include "domains/systems/wcwidth.h"
 
 
 #if defined(SDL_SOUND)
-    #include "sdlsound.h"
+    #include "legacy_frontends/audio/sdlsound.h"
 #endif
 
 //***********************************

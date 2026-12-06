@@ -2,16 +2,16 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "combat_training.h"
-#include "coordinates.h"
+#include "domains/combat/combat_training.h"
+#include "domains/systems/coordinates.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map_helpers.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
+#include "domains/creatures/monster.h"
 #include "player_helpers.h"
-#include "point.h"
-#include "skill.h"
-#include "type_id.h"
+#include "domains/map/point.h"
+#include "domains/character/skill.h"
+#include "domains/systems/type_id.h"
 #include "domains/character/char_movement_ops.h"
 
 static const skill_id skill_bashing( "bashing" );

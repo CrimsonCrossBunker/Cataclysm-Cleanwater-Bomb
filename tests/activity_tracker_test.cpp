@@ -2,12 +2,12 @@
 #include <string>
 #include <vector>
 
-#include "activity_tracker.h"
-#include "calendar.h"
+#include "activities/activity_tracker.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "game_constants.h"
+#include "domains/systems/game_constants.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 static void test_activity_tracker( const std::vector<float> &values )
 {

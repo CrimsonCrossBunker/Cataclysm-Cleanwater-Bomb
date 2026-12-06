@@ -1,15 +1,15 @@
-#include "end_screen.h"
+#include "domains/systems/end_screen.h"
 
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "condition.h"
-#include "dialogue.h"
-#include "flexbuffer_json.h"
-#include "generic_factory.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/generic_factory.h"
 #include "sim/scripting/domain_content_registries.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 namespace
 {

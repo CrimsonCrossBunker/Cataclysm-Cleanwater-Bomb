@@ -12,23 +12,23 @@
 #include <tuple>
 #include <utility>
 
-#include "action.h"
-#include "cached_options.h" // IWYU pragma: keep
-#include "cata_path.h"
-#include "cata_utility.h"
-#include "catacharset.h"
-#include "debug.h"
-#include "filesystem.h"
-#include "flexbuffer_json.h"
+#include "domains/game/action.h"
+#include "domains/systems/cached_options.h" // IWYU pragma: keep
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_utility.h"
+#include "domains/systems/catacharset.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/filesystem.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "legacy_frontends/input/input_context.h" // IWYU pragma: keep
-#include "input_enums.h"
-#include "json.h"
-#include "json_loader.h"
-#include "path_info.h"
+#include "domains/systems/input_enums.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/sdl/sdltiles.h" // IWYU pragma: keep
-#include "string_formatter.h"
-#include "translation.h"
-#include "translations.h"
+#include "domains/systems/string_formatter.h"
+#include "domains/systems/translation.h"
+#include "domains/systems/translations.h"
 
 static const std::string default_context_id( "default" );
 

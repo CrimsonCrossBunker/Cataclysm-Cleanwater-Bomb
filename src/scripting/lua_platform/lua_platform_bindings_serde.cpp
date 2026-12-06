@@ -1,6 +1,6 @@
 #if CATA_ENABLE_LUA_PLATFORM
 
-#include "lua_platform_bindings_serde.h"
+#include "scripting/lua_platform/lua_platform_bindings_serde.h"
 
 extern "C" {
 #include <lua.h>
@@ -16,12 +16,12 @@ extern "C" {
 #include <utility>
 #include <vector>
 
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_bindings_coords.h"
-#include "lua_platform_bindings_enums.h"
-#include "lua_platform_bindings_values.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_bindings_coords.h"
+#include "scripting/lua_platform/lua_platform_bindings_enums.h"
+#include "scripting/lua_platform/lua_platform_bindings_values.h"
 
 namespace cata::lua_platform
 {

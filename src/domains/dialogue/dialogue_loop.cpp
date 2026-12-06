@@ -1,7 +1,7 @@
 #include "dialogue_internal.h"
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 
 using namespace ccb::internal::dialogue_split;
 

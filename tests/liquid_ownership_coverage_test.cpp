@@ -4,14 +4,14 @@
 #include <memory>
 #include <vector>
 
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "enums.h"
+#include "domains/systems/enums.h"
 #include "item.h"
-#include "item_factory.h"
-#include "itype.h"
-#include "type_id.h"
-#include "vehicle.h"
+#include "domains/items/item_factory.h"
+#include "domains/items/itype.h"
+#include "domains/systems/type_id.h"
+#include "domains/vehicles/vehicle.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 

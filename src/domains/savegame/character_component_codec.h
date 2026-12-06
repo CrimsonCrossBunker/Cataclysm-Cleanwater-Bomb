@@ -8,7 +8,7 @@
 #include <variant>
 
 #include "domains/character/character_components.h"
-#include "json.h"
+#include "domains/systems/json.h"
 #include "protocol/component_schema.h"
 
 namespace ccb::domains::savegame

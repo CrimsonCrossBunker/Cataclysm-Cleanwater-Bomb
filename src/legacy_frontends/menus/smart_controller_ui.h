@@ -2,7 +2,7 @@
 #ifndef CATA_SRC_SMART_CONTROLLER_UI_H
 #define CATA_SRC_SMART_CONTROLLER_UI_H
 
-#include "cursesdef.h"
+#include "legacy_frontends/curses/cursesdef.h"
 #include "legacy_frontends/input/input_context.h"
 
 /**

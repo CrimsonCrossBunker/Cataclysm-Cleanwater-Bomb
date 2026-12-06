@@ -10,8 +10,8 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "debug.h"
-#include "debug_capture.h"
+#include "domains/systems/debug.h"
+#include "domains/systems/debug_capture.h"
 
 TEST_CASE( "scoped_debug_error_source", "[debug]" )
 {

@@ -8,10 +8,10 @@
 #include <string_view>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "lua_platform_sol.h"
-#include "type_id.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/systems/type_id.h"
 
 struct weather_type;
 

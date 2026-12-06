@@ -1,14 +1,14 @@
-#include "cata_assert.h"
+#include "domains/systems/cata_assert.h"
 #include "dialogue_internal.h"
 #include "domains/character/player_session_state.h"
 #include "domains/game/world_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
-#include "player_control.h"
-#include "mission.h"
-#include "messages.h"
-#include "rng.h"
+#include "domains/character/player_control.h"
+#include "domains/missions/mission.h"
+#include "domains/systems/messages.h"
+#include "domains/systems/rng.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );

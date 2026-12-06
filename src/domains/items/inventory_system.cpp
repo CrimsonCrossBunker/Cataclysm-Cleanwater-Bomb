@@ -5,16 +5,16 @@
 #include <variant>
 #include <vector>
 
-#include "character_action_guard.h"
-#include "coordinates.h"
-#include "item_location.h"
-#include "item_stack.h"
-#include "item_uid.h"
-#include "pickup.h"
+#include "domains/character/character_action_guard.h"
+#include "domains/systems/coordinates.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_stack.h"
+#include "domains/items/item_uid.h"
+#include "domains/items/pickup.h"
 #include "sim/world/world_mutation_log.h"
-#include "vpart_position.h"
-#include "vehicle.h"
-#include "vehicle_selector.h"
+#include "domains/vehicles/vpart_position.h"
+#include "domains/vehicles/vehicle.h"
+#include "domains/vehicles/vehicle_selector.h"
 
 namespace ccb::domains::items
 {

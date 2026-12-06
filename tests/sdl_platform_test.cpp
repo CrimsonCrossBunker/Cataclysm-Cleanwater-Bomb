@@ -6,10 +6,10 @@
 #include <string>
 
 #include "cata_catch.h"
-#include "flexbuffer_json.h"
-#include "json.h"
-#include "json_loader.h"
-#include "options.h"
+#include "domains/systems/flexbuffer_json.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "domains/systems/options.h"
 #include "options_helpers.h"
 #include "legacy_frontends/sdl/sdl_version_wrappers.h"
 

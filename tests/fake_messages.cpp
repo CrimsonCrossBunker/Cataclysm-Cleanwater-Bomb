@@ -6,13 +6,13 @@
 #include <utility>
 #include <vector>
 
-#include "calendar.h"
-#include "coords_fwd.h"
-#include "creature.h"
+#include "domains/systems/calendar.h"
+#include "domains/map/coords_fwd.h"
+#include "domains/creatures/creature.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "message_routing.h"
-#include "messages.h"
+#include "domains/systems/message_routing.h"
+#include "domains/systems/messages.h"
 #include "sim/world/message_sink.h"
 #include "sim/world/world_runtime.h"
 

@@ -1,6 +1,6 @@
 #include "mon_internal.h"
-#include "cata_assert.h"
-#include "rng.h"
+#include "domains/systems/cata_assert.h"
+#include "domains/systems/rng.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::internal::mon_split

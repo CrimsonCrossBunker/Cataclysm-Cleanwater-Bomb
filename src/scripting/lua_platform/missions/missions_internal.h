@@ -6,9 +6,9 @@
 #include <optional>
 #include <string>
 
-#include "coordinates.h"
-#include "lua_platform_sol.h"
-#include "mission.h"
+#include "domains/systems/coordinates.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/missions/mission.h"
 
 class Character;
 

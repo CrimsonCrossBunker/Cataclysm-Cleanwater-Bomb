@@ -4,8 +4,8 @@
 #include <ostream>
 #include <stdexcept>
 
-#include "debug.h"
-#include "point.h"
+#include "domains/systems/debug.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_utils.h"
 
 void GeometryRenderer::rect( const SDL_Renderer_Ptr &renderer, const point &pos, int width,

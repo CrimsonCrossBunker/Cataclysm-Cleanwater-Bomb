@@ -5,11 +5,11 @@
 #include <memory>
 #include <string>
 
-#include "activity_actor.h"
-#include "coordinates.h"
-#include "enums.h"
-#include "item_location.h"
-#include "point.h"
+#include "activities/activity_actor.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enums.h"
+#include "domains/items/item_location.h"
+#include "domains/map/point.h"
 
 class Character;
 class JsonOut;

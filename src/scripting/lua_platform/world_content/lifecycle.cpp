@@ -416,7 +416,7 @@ void world_content_transaction::append_fingerprint( std::uint64_t &state ) const
 
 #else
 
-#include "lua_platform_world_content.h"
+#include "scripting/lua_platform/lua_platform_world_content.h"
 
 namespace cata::lua_platform
 {

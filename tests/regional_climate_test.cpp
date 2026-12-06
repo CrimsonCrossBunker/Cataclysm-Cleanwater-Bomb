@@ -1,9 +1,9 @@
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
+#include "domains/systems/cata_scope_helpers.h"
 #include "game.h"
-#include "regional_climate.h"
-#include "weather.h"
-#include "weather_gen.h"
+#include "domains/worldgen/regional_climate.h"
+#include "domains/worldgen/weather.h"
+#include "domains/worldgen/weather_gen.h"
 #include "legacy_frontends/legacy_world_globals.h"
 
 TEST_CASE( "regional_climate_uses_station_normals_and_interpolates_neighbours",

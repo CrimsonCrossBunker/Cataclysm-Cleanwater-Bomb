@@ -7,14 +7,14 @@
 #include <string>
 #include <vector>
 
-#include "calendar.h"
-#include "coordinates.h"
-#include "enum_conversions.h"
-#include "enum_traits.h"
-#include "item_location.h"
-#include "item_source.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/systems/calendar.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/enum_conversions.h"
+#include "domains/systems/enum_traits.h"
+#include "domains/items/item_location.h"
+#include "domains/items/item_source.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 
 class Character;
 class item;

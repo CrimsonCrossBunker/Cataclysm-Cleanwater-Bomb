@@ -1,4 +1,4 @@
-#include "android_hud.h"
+#include "legacy_frontends/imgui/android_hud.h"
 
 #include <algorithm>
 #include <cctype>
@@ -15,26 +15,26 @@
 #include <utility>
 #include <vector>
 
-#include "android_ui_mode.h"
+#include "core/android_ui_mode.h"
 
 #if defined(__ANDROID__)
     #include "avatar.h"
-    #include "catacharset.h"
-    #include "color.h"
-    #include "coordinates.h"
-    #include "creature.h"
+    #include "domains/systems/catacharset.h"
+    #include "domains/systems/color.h"
+    #include "domains/systems/coordinates.h"
+    #include "domains/creatures/creature.h"
     #include "legacy_frontends/curses/cursesport.h"
-    #include "input_context_actions.h"
-    #include "item_location.h"
-    #include "json.h"
+    #include "legacy_frontends/input/input_context_actions.h"
+    #include "domains/items/item_location.h"
+    #include "domains/systems/json.h"
     #include "legacy_frontends/legacy_world_globals.h"
-    #include "messages.h"
-    #include "omdata.h"
-    #include "output.h"
-    #include "overmapbuffer.h"
+    #include "domains/systems/messages.h"
+    #include "domains/worldgen/omdata.h"
+    #include "legacy_frontends/output.h"
+    #include "domains/systems/overmapbuffer.h"
     #include "legacy_frontends/sdl/sdltiles.h"
-    #include "translations.h"
-    #include "widget.h"
+    #include "domains/systems/translations.h"
+    #include "domains/systems/widget.h"
 #endif
 
 namespace android_hud

@@ -1,27 +1,27 @@
 #include <imgui/imgui.h>
-#include <translations.h>
-#include <type_id.h>
+#include "domains/systems/translations.h"
+#include "domains/systems/type_id.h"
 #include <algorithm>
 #include <memory>
 #include <optional>
 
-#include "ascii_art.h"
+#include "domains/worldgen/ascii_art.h"
 #include "avatar.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "condition.h"
-#include "dialogue.h"
-#include "end_screen.h"
-#include "event.h"
-#include "event_bus.h"
-#include "flexbuffer_json.h"
+#include "domains/dialogue/condition.h"
+#include "domains/dialogue/dialogue.h"
+#include "domains/systems/end_screen.h"
+#include "domains/systems/event.h"
+#include "domains/systems/event_bus.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
-#include "generic_factory.h"
+#include "domains/systems/generic_factory.h"
 #include "imgui/imgui_stdlib.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "lua_platform_content.h"
-#include "lua_platform_runtime.h"
-#include "talker.h"
+#include "scripting/lua_platform/lua_platform_content.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "domains/dialogue/talker.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 class end_screen_ui_impl : public cataimgui::window

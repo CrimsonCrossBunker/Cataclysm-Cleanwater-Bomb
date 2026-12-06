@@ -3,22 +3,22 @@
 #include <memory>
 
 #include "cata_catch.h"
-#include "cata_scope_helpers.h"
-#include "cached_options.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/systems/cached_options.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
+#include "domains/map/map.h"
 #include "map_helpers_tests.h"
 #include "legacy_frontends/sdl/pixel_minimap.h"
 #include "player_helpers.h"
-#include "point.h"
+#include "domains/map/point.h"
 #include "legacy_frontends/sdl/sdl_geometry.h"
 #include "legacy_frontends/sdl/sdl_renderer_recovery.h"
 #include "legacy_frontends/sdl/sdl_wrappers.h"
 #include "legacy_frontends/sdl/sdltiles.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 
 static const ter_str_id ter_t_grass( "t_grass" );
 

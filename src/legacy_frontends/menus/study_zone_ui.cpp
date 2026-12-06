@@ -1,4 +1,4 @@
-#include "study_zone_ui.h"
+#include "domains/systems/study_zone_ui.h"
 
 #include <algorithm>
 #include <array>
@@ -11,21 +11,21 @@
 #include <vector>
 
 #include "legacy_frontends/imgui/cata_imgui.h"
-#include "character_id.h"
-#include "character_action_guard.h"
+#include "domains/character/character_id.h"
+#include "domains/character/character_action_guard.h"
 #include "avatar.h"
-#include "clzones.h"
-#include "mp_gamestate.h"
+#include "domains/map/clzones.h"
+#include "session/multiplayer/mp_gamestate.h"
 #include "game.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "localized_comparator.h"
-#include "memory_fast.h"
-#include "npc.h"
-#include "overmapbuffer.h"
-#include "skill.h"
-#include "translations.h"
+#include "domains/systems/localized_comparator.h"
+#include "domains/systems/memory_fast.h"
+#include "domains/npc/npc.h"
+#include "domains/systems/overmapbuffer.h"
+#include "domains/character/skill.h"
+#include "domains/systems/translations.h"
 #include "legacy_frontends/menus/ui_manager.h"
 
 

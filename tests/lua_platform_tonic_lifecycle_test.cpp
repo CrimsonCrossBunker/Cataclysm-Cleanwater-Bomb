@@ -2,24 +2,24 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "avatar.h"
-#include "calendar.h"
+#include "domains/systems/calendar.h"
 #include "cata_catch.h"
-#include "cata_path.h"
-#include "cata_scope_helpers.h"
-#include "character_id.h"
-#include "coordinates.h"
-#include "flexbuffer_json.h"
+#include "domains/systems/cata_path.h"
+#include "domains/systems/cata_scope_helpers.h"
+#include "domains/character/character_id.h"
+#include "domains/systems/coordinates.h"
+#include "domains/systems/flexbuffer_json.h"
 #include "game.h"
 #include "item.h"
-#include "json.h"
-#include "json_loader.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_sol.h"
-#include "map.h"
-#include "mod_manager.h"
+#include "domains/systems/json.h"
+#include "domains/systems/json_loader.h"
+#include "scripting/lua_platform/lua_platform_loader.h"
+#include "scripting/lua_platform/lua_platform_runtime.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
+#include "domains/map/map.h"
+#include "domains/systems/mod_manager.h"
 #include "player_helpers.h"
-#include "type_id.h"
+#include "domains/systems/type_id.h"
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -30,12 +30,12 @@
 #include <string>
 #include <vector>
 #include "lua_platform_test_support.h"
-#include "itype.h"
-#include "lua_platform_runtime_internal.h"
-#include "path_info.h"
+#include "domains/items/itype.h"
+#include "scripting/lua_platform/lua_platform_runtime_internal.h"
+#include "domains/systems/path_info.h"
 #include "legacy_frontends/legacy_world_globals.h"
 #include "sim/world/world_runtime.h"
-#include "worldfactory.h"
+#include "domains/game/worldfactory.h"
 
 static const efftype_id effect_lua_first_nano_recovery( "lua_first_nano_recovery" );
 

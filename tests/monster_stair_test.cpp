@@ -5,16 +5,16 @@
 #include <vector>
 
 #include "cata_catch.h"
-#include "character.h"
-#include "coordinates.h"
+#include "domains/character/character.h"
+#include "domains/systems/coordinates.h"
 #include "game.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "map.h"
-#include "map_helpers.h"
+#include "domains/map/map.h"
+#include "domains/map/map_helpers.h"
 #include "map_helpers_tests.h"
-#include "monster.h"
-#include "point.h"
-#include "type_id.h"
+#include "domains/creatures/monster.h"
+#include "domains/map/point.h"
+#include "domains/systems/type_id.h"
 #include "domains/map/map_vision_ops.h"
 
 static const mtype_id mon_bear( "mon_bear" );

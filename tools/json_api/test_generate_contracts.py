@@ -98,7 +98,7 @@ class ParserFixtureTest(unittest.TestCase):
         parsed = parse_parser_vector(
             source,
             "std::vector<condition_parser>\n        parsers =",
-            "src/condition.cpp",
+            "src/domains/dialogue/condition.cpp",
             "object_member",
         )
         entries = aggregate_parser_entries(parsed, "condition")
@@ -290,14 +290,14 @@ class RepositoryParityTest(unittest.TestCase):
 
     def test_discovery_invokes_git_ls_files(self) -> None:
         completed = subprocess.CompletedProcess(
-            args=[], returncode=0, stdout=b"src/init.cpp\0"
+            args=[], returncode=0, stdout=b"src/domains/game/init.cpp\0"
         )
         with mock.patch("subprocess.run", return_value=completed) as run:
             self.assertEqual(
                 git_tracked_files(
                     Path("/repo"),
                     "src"),
-                ["src/init.cpp"])
+                ["src/domains/game/init.cpp"])
         command = run.call_args.args[0]
         self.assertEqual(command[:4], ["git", "ls-files", "-z", "--"])
         self.assertNotIn("obj-lua", command)

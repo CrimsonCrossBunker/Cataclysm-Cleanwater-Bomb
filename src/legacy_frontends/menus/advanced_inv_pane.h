@@ -7,11 +7,11 @@
 #include <string>
 #include <vector>
 
-#include "advanced_inv_area.h"
-#include "advanced_inv_listitem.h"
-#include "cursesdef.h"
-#include "item_location.h"
-#include "units_fwd.h"
+#include "domains/items/advanced_inv_area.h"
+#include "domains/items/advanced_inv_listitem.h"
+#include "legacy_frontends/curses/cursesdef.h"
+#include "domains/items/item_location.h"
+#include "domains/systems/units_fwd.h"
 
 class item;
 struct advanced_inv_pane_save_state;

@@ -10,10 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "mapgen_functions.h"
-#include "npc.h"
-#include "recipe.h"
-#include "ret_val.h"
+#include "domains/worldgen/mapgen_functions.h"
+#include "domains/npc/npc.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/ret_val.h"
 
 using namespace ccb::internal::camp_split;
 

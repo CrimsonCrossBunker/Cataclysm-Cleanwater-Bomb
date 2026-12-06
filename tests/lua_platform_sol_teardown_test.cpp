@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "lua_platform_sol.h"
+#include "scripting/lua_platform/lua_platform_sol.h"
 
 namespace
 {

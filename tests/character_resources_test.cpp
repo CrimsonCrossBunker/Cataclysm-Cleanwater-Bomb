@@ -5,15 +5,15 @@
 
 #include "avatar.h"
 #include "cata_catch.h"
-#include "character.h"
+#include "domains/character/character.h"
 #include "item.h"
 #include "legacy_frontends/legacy_world_globals.h"
-#include "magic.h"
-#include "pimpl.h"
+#include "domains/systems/magic.h"
+#include "domains/character/pimpl.h"
 #include "player_helpers.h"
-#include "recipe.h"
-#include "type_id.h"
-#include "vitamin.h"
+#include "domains/crafting/recipe.h"
+#include "domains/systems/type_id.h"
+#include "domains/character/vitamin.h"
 #include "domains/character/char_crafting_ops.h"
 
 static const itype_id itype_stick( "stick" );

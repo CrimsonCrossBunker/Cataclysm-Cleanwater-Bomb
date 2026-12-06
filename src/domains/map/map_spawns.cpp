@@ -1,7 +1,7 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/world_ops.h"
-#include "rng.h"
+#include "domains/systems/rng.h"
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );
