@@ -140,7 +140,6 @@ void main()
         if( sampled.a <= 0.0 ) {
             discard;
         }
-        // The translucent pipeline writes only RGB; alpha is its blend weight.
         composite_alpha = sampled.a;
     }
     vec3 rgb = v_color.rgb * sampled.rgb;

@@ -233,6 +233,9 @@ enum draw_mode : int {
     MODE_LINEQUAD_DECAL = 7
 };
 
+constexpr int INST_FLAG_TRANSLUCENT = 1 << 14;
+constexpr int INST_FLAG_SOURCE_RGB = 1 << 15;
+
 struct mat4 {
     // column-major, matching GLSL's default layout
     float c[16];
@@ -1350,7 +1353,6 @@ bool probe( SDL_Renderer *renderer )
     // draw order — painter's algorithm, exactly what 2D does
     pi.depth_stencil_state.enable_depth_write = false;
     g_ctx.pipeline_decal = SDL_CreateGPUGraphicsPipeline( device, &pi );
-    // Preserve the discrete relation/LOD tags behind translucent sprites.
     color_desc.blend_state.enable_color_write_mask = true;
     color_desc.blend_state.color_write_mask = SDL_GPU_COLORCOMPONENT_R |
             SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
@@ -1647,7 +1649,6 @@ struct sprite_info {
     bool has_transparency = false;
     bool translucent = false;
     bool frozen_fallback = false;
-    // Additional alpha for fallbacks; graded textures already include opacity.
     float opacity = 1.0f;
     bool vertex_color_is_source = false;
 };
@@ -2012,7 +2013,7 @@ bool lookup_sprite_layers_3d( cata_tiles *tiles, const std::string &id,
                               const int subtile, const int rota, const bool force_rota,
                               sprite_lookup_3d &out, const std::string &variant = "",
                               const std::optional<color_grading_mask> &mask = std::nullopt,
-                              const bool frozen_fallback = false )
+                              bool frozen_fallback = false )
 {
     out = sprite_lookup_3d{};
     if( !tiles ) {
@@ -2090,7 +2091,7 @@ bool lookup_sprite( cata_tiles *tiles, const std::string &id, const TILE_CATEGOR
                     const tripoint_bub_ms &p, sprite_info &out, const int rot = 0,
                     int *rot4_out = nullptr, const std::string &variant = "",
                     const std::optional<color_grading_mask> &mask = std::nullopt,
-                    const bool frozen_fallback = false )
+                    bool frozen_fallback = false )
 {
     sprite_lookup_3d l;
     lookup_sprite_layers_3d( tiles, id, cat, p, -1, rot, true, l, variant, mask, frozen_fallback );
@@ -2206,8 +2207,9 @@ void push_instance( instance_sink out, const float dx, const float dy,
                    static_cast<float>( ( rota4 & 3 ) << 2 ) + ( side_strip ? 16.0f : 0.0f ) +
                    ( ghost ? 32.0f : 0.0f ) + ( memory ? 64.0f : 0.0f ) +
                    ( soft_alpha ? 128.0f : 0.0f ) + ( edge_skirt ? 256.0f : 0.0f ) +
-                   static_cast<float>( creature_relation ) + ( spr.translucent ? 16384.0f : 0.0f ) +
-                   ( spr.vertex_color_is_source ? 32768.0f : 0.0f );
+                   static_cast<float>( creature_relation ) +
+                   ( spr.translucent ? static_cast<float>( INST_FLAG_TRANSLUCENT ) : 0.0f ) +
+                   ( spr.vertex_color_is_source ? static_cast<float>( INST_FLAG_SOURCE_RGB ) : 0.0f );
     out.data[15] = pad_value >= 0.0f ? pad_value : spr.translucent ? spr.opacity
                    : ( side_strip ? spr.v1 - 0.02f * ( spr.v1 - spr.v0 ) : 0.0f );
 }
@@ -4380,7 +4382,6 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                             ispr.vertex_color_is_source = true;
                             ImVec4 ic( 1.0f, 1.0f, 1.0f, 1.0f );
                             if( g_ctx.glyph_tex ) {
-                                // Sprite-less items use their ASCII symbol and console color.
                                 const std::string &sym = itm.symbol();
                                 const uint32_t cp = sym.empty() ? '?'
                                                     : static_cast<unsigned char>( sym[0] );
@@ -6285,12 +6286,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         constexpr size_t stride = INSTANCE_STRIDE / sizeof( float );
         for( size_t offset = 0; offset < b.data.size(); offset += stride ) {
             const float *const entry = b.data.data() + offset;
-            if( ( static_cast<int>( entry[14] ) & 16384 ) != 0 ) {
+            if( ( static_cast<int>( entry[14] ) & INST_FLAG_TRANSLUCENT ) != 0 ) {
                 decal_instance sprite;
                 sprite.mode = b.mode;
                 sprite.atlas = b.atlas;
                 std::copy_n( entry, stride, sprite.f );
-                // Billboards share world-up; canvas height does not change their plane.
                 sprite.sort_key = ( entry[0] - eye.x ) * g_basis_f.x +
                                   ( entry[1] - eye.y ) * g_basis_f.y;
                 translucent.push_back( sprite );
