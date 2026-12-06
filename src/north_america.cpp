@@ -30,6 +30,7 @@
 #include "mongroup.h"
 #include "mp_client_conn.h"
 #include "north_america_elevation.h"
+#include "north_america_transport.h"
 #include "options.h"
 #include "omdata.h"
 #include "path_info.h"
@@ -1359,11 +1360,9 @@ std::uint32_t shore_plant_seed( point_abs_ms position )
     seed ^= seed >> 15;
     return seed;
 }
-} // namespace
-
-bool dry_building_site( point_abs_omt position )
+template<typename Predicate>
+bool dry_site( point_abs_omt position, lru_cache<point_abs_omt, int> &cache, Predicate &&predicate )
 {
-    static thread_local lru_cache<point_abs_omt, int> cache;
     const int found = cache.get( position, -1 );
     if( found >= 0 ) {
         return found != 0;
@@ -1374,12 +1373,43 @@ bool dry_building_site( point_abs_omt position )
     } );
     if( !dry ) {
         const auto plan = shore_plan_at( position );
-        dry = std::all_of( plan->squares.begin(), plan->squares.end(), []( const shore_square & square ) {
-            return square.kind == terrain::land && square.distance >= 4.0;
-        } );
+        dry = predicate( *plan );
     }
     cache.insert( 4096, position, dry ? 1 : 0 );
     return dry;
+}
+} // namespace
+
+bool dry_building_site( point_abs_omt position )
+{
+    static thread_local lru_cache<point_abs_omt, int> cache;
+    return dry_site( position, cache, []( const shore_plan & plan ) {
+        return std::all_of( plan.squares.begin(), plan.squares.end(),
+        []( const shore_square & square ) {
+            return square.kind == terrain::land && square.distance >= 4.0;
+        } );
+    } );
+}
+
+bool dry_road_site( point_abs_omt position )
+{
+    static thread_local lru_cache<point_abs_omt, int> cache;
+    return dry_site( position, cache, []( const shore_plan & plan ) {
+        constexpr int span = 2 * SEEX;
+        for( int y = 0; y < span; ++y ) {
+            for( int x = 0; x < span; ++x ) {
+                const shore_square &square = plan.squares[y * span + x];
+                if( square.kind != terrain::land ) {
+                    return false;
+                }
+                // Keep paved street carriageways and sidewalks clear of smoothed banks.
+                if( x >= 2 && x < span - 2 && y >= 2 && y < span - 2 && square.distance < 2.0 ) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    } );
 }
 
 bool shoreline_water_tiles( point_abs_omt position,

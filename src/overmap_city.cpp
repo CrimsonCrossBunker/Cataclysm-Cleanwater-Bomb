@@ -58,6 +58,7 @@ static const overmap_special_id
 overmap_special_house_regional_mexican_patio( "house_regional_mexican_patio" );
 static const overmap_special_id overmap_special_house_regional_ranch( "house_regional_ranch" );
 static const overmap_special_id overmap_special_museum( "museum" );
+static const overmap_special_id overmap_special_nature_trail_city( "nature_trail_city" );
 static const overmap_special_id overmap_special_office_cubical( "office_cubical" );
 static const overmap_special_id overmap_special_office_doctor( "office_doctor" );
 static const overmap_special_id overmap_special_office_skyscraper( "office_skyscraper" );
@@ -66,10 +67,17 @@ static const overmap_special_id overmap_special_office_tower_large( "office_towe
 static const overmap_special_id overmap_special_park( "park" );
 static const overmap_special_id overmap_special_park_5( "park_5" );
 static const overmap_special_id overmap_special_park_7( "park_7" );
+static const overmap_special_id overmap_special_park_central_2x2( "park_central_2x2" );
+static const overmap_special_id overmap_special_park_corner_L( "park_corner_L" );
+static const overmap_special_id overmap_special_park_greenway_3x1( "park_greenway_3x1" );
+static const overmap_special_id overmap_special_park_regional_3x2( "park_regional_3x2" );
+static const overmap_special_id overmap_special_botanical_garden( "botanical_garden" );
 static const overmap_special_id overmap_special_parking_lot_2x2( "parking_lot_2x2" );
 static const overmap_special_id overmap_special_playground( "playground" );
 static const overmap_special_id overmap_special_public_works( "public_works" );
 static const overmap_special_id overmap_special_recyclecenter( "recyclecenter" );
+static const overmap_special_id overmap_special_s_apt( "s_apt" );
+static const overmap_special_id overmap_special_s_apt_2( "s_apt_2" );
 static const overmap_special_id overmap_special_s_bookstore( "s_bookstore" );
 static const overmap_special_id overmap_special_s_clothes( "s_clothes" );
 static const overmap_special_id overmap_special_s_garage( "s_garage" );
@@ -529,6 +537,44 @@ int urban_cell( const point_om_omt &p )
 {
     return p.y() * OMAPX + p.x();
 }
+
+int regional_park_per_mille( const north_america::place &owner, point_abs_omt pos )
+{
+    static constexpr std::array<std::string_view, 11> high_park_cities = {
+        "New York", "Washington", "San Francisco", "Seattle", "Minneapolis",
+        "Boston", "Vancouver", "Portland", "Victoria", "Ottawa", "Montreal"
+    };
+    static constexpr std::array<std::string_view, 11> low_park_cities = {
+        "Phoenix", "Mesa", "Fresno", "Oklahoma City", "El Paso",
+        "Tucson", "Las Vegas", "Bakersfield", "Lubbock", "Guadalajara", "Monterrey"
+    };
+    if( std::find( high_park_cities.begin(), high_park_cities.end(),
+                   owner.name ) != high_park_cities.end() ) {
+        return 155;
+    }
+    if( std::find( low_park_cities.begin(), low_park_cities.end(),
+                   owner.name ) != low_park_cities.end() ) {
+        return 50;
+    }
+    const std::string eco = north_america::ecoregion_code( pos );
+    auto starts_with = [&eco]( std::string_view prefix ) {
+        return eco.compare( 0, prefix.size(), prefix ) == 0;
+    };
+    // Match Trust for Public Land regional parkland ranges (~5% arid/plains, ~9-10% median, ~13-16% coastal/boreal).
+    if( eco == "9.3" || eco == "9.4" || eco == "9.6" ||
+        starts_with( "10." ) || starts_with( "12." ) || starts_with( "14." ) ) {
+        return 58;
+    }
+    if( starts_with( "4." ) || eco == "5.1" || eco == "5.2" ||
+        starts_with( "6." ) || starts_with( "7." ) || eco == "8.1" || eco == "8.4" ) {
+        return 128;
+    }
+    if( starts_with( "9." ) || starts_with( "8." ) || starts_with( "5." ) ||
+        starts_with( "11." ) || starts_with( "13." ) || starts_with( "15." ) ) {
+        return 94;
+    }
+    return 98;
+}
 } // namespace
 
 void overmap::build_atlas_neighborhoods( const overmap_connection &road,
@@ -691,7 +737,91 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         return true;
     };
 
+    std::size_t total_urban_lots = fronts.size();
+    for( const auto &lots : interiors ) {
+        total_urban_lots += lots.size();
+    }
+    std::unordered_map<const north_america::place *, int> city_park_rates;
+    int park_per_mille_sum = 0;
+    int park_per_mille_count = 0;
+    for( const north_america::urban_district &district : districts ) {
+        const north_america::place *owner = &north_america::cities()[district.city_index];
+        auto [it, inserted] = city_park_rates.try_emplace( owner, 0 );
+        if( inserted ) {
+            it->second = regional_park_per_mille( *owner, district.center );
+        }
+        park_per_mille_sum += it->second;
+        ++park_per_mille_count;
+    }
+    const int avg_park_per_mille = park_per_mille_count > 0 ?
+                                   park_per_mille_sum / park_per_mille_count : 98;
+    const std::size_t park_budget = ( total_urban_lots * avg_park_per_mille + 500 ) / 1000;
+    std::size_t park_tiles_placed = 0;
+    std::vector<point_om_omt> park_anchors;
+    std::vector<point_om_omt> large_park_anchors;
+    const auto park_spaced = []( const std::vector<point_om_omt> &anchors, point_om_omt pos, int min_dist ) {
+        return std::none_of( anchors.begin(), anchors.end(), [pos, min_dist]( point_om_omt other ) {
+            return square_dist( pos, other ) < min_dist;
+        } );
+    };
+    const auto try_place_park = [&]( const atlas_lot & lot, const overmap_special_id & id,
+    om_direction::type dir, bool is_large ) {
+        const std::size_t before = city_tiles.size();
+        if( !try_place( lot, id, dir ) ) {
+            return false;
+        }
+        park_tiles_placed += city_tiles.size() - before;
+        park_anchors.push_back( lot.pos.xy() );
+        if( is_large ) {
+            large_park_anchors.push_back( lot.pos.xy() );
+        }
+        return true;
+    };
+
     std::shuffle( fronts.begin(), fronts.end(), rng_get_engine() );
+    // Reserve roughly half to two-thirds of regional parkland budget for multi-shape large parks
+    // before smaller front buildings subdivide blocks.
+    const std::size_t large_park_budget = ( park_budget * 3 ) / 5;
+    if( large_park_budget >= 3 ) {
+        static const std::array<std::pair<overmap_special_id, int>, 6> large_parks = { {
+                { overmap_special_park_central_2x2, 4 },
+                { overmap_special_park_greenway_3x1, 3 },
+                { overmap_special_park_corner_L, 3 },
+                { overmap_special_park_regional_3x2, 6 },
+                { overmap_special_botanical_garden, 2 },
+                { overmap_special_nature_trail_city, 2 }
+            }
+        };
+        for( const atlas_lot &lot : fronts ) {
+            if( park_tiles_placed >= large_park_budget ) {
+                break;
+            }
+            if( city_tiles.count( lot.pos.xy() ) || lot.zone == urban_zone::industrial ||
+                !park_spaced( large_park_anchors, lot.pos.xy(), 10 ) ) {
+                continue;
+            }
+            const int chance = lot.zone == urban_zone::institutional ? 10 :
+                               lot.zone == urban_zone::housing ? 14 : 22;
+            if( !one_in( chance ) ) {
+                continue;
+            }
+            const int start_pick = rng( 0, static_cast<int>( large_parks.size() ) - 1 );
+            bool placed = false;
+            for( std::size_t k = 0; k < large_parks.size() && !placed; ++k ) {
+                const auto &[park_id, tile_count] = large_parks[( start_pick + k ) % large_parks.size()];
+                if( tile_count == 6 && lot.zone == urban_zone::downtown && lot.dense ) {
+                    continue;
+                }
+                if( park_tiles_placed + tile_count > park_budget + 2 ) {
+                    continue;
+                }
+                for( unsigned i = 0; i < lot.frontage && !placed; ++i ) {
+                    placed = try_place_park( lot, park_id, lot.entrances[i], true );
+                }
+            }
+        }
+    }
+
     for( const atlas_lot &lot : fronts ) {
         // Buildings with a larger footprint get first choice of contiguous lots.
         const int frequency = lot.zone == urban_zone::downtown ? 4 : lot.dense ? 8 : 14;
@@ -724,7 +854,11 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     }
 
     const region_settings_city &city_spec = settings->get_settings_city();
+    std::size_t remaining_fronts = fronts.size();
     for( const atlas_lot &lot : fronts ) {
+        if( remaining_fronts > 0 ) {
+            --remaining_fronts;
+        }
         if( city_tiles.count( lot.pos.xy() ) ) {
             continue;
         }
@@ -733,8 +867,16 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
                                      lot.zone == urban_zone::institutional ) && one_in( 5 );
         const urban_zone use = mixed_housing ? urban_zone::housing : lot.zone;
         const bool housing = use == urban_zone::housing;
-        if( one_in( 26 ) && try_place( lot, city_spec.pick_park(), dir ) ) {
-            continue;
+        if( park_tiles_placed < park_budget && use != urban_zone::industrial &&
+            park_spaced( park_anchors, lot.pos.xy(), 4 ) ) {
+            const std::size_t remaining_budget = park_budget - park_tiles_placed;
+            // Aim for roughly ~65-80% of remaining park budget across street-facing fronts, leaving ~20-35% for courtyard greens.
+            const std::size_t denom = std::max<std::size_t>(
+                                          remaining_budget > 0 ? ( remaining_fronts * 3 ) / ( remaining_budget * 2 + 1 ) : 40, 14 );
+            if( one_in( static_cast<int>( std::clamp<std::size_t>( denom, 14, 64 ) ) ) &&
+                try_place_park( lot, city_spec.pick_park(), dir, false ) ) {
+                continue;
+            }
         }
         if( housing && one_in( 3 ) && try_place( lot, lot.regional_house, dir ) ) {
             continue;
@@ -752,16 +894,48 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         }
     }
 
-    static const std::array<overmap_special_id, 3> green_space = {
-        overmap_special_park, overmap_special_park_5, overmap_special_park_7
+    static const std::array<overmap_special_id, 4> green_space = {
+        overmap_special_park, overmap_special_park_5, overmap_special_park_7, overmap_special_playground
     };
-    // Work from the front toward the backs of developed blocks. Do not turn
-    // large gaps between streets or unserved shoreline into planned grounds.
+    static const std::array<overmap_special_id, 2> infill_apts = {
+        overmap_special_s_apt, overmap_special_s_apt_2
+    };
+    // Fill most superblock interiors with zone-appropriate urban buildings, reserving only
+    // budget-gated courtyard pocket parks instead of carpeting every block interior in parks.
     for( const auto &lots : interiors ) {
         for( const atlas_lot &lot : lots ) {
+            if( city_tiles.count( lot.pos.xy() ) ) {
+                continue;
+            }
             const auto facing = lot.entrances[0];
-            if( city_tiles.count( ( lot.pos + om_direction::displace( facing ) ).xy() ) ) {
-                try_place( lot, random_entry( green_space ), facing );
+            if( !city_tiles.count( ( lot.pos + om_direction::displace( facing ) ).xy() ) ) {
+                continue;
+            }
+            if( park_tiles_placed < park_budget && lot.zone != urban_zone::industrial &&
+                park_spaced( park_anchors, lot.pos.xy(), 5 ) && one_in( 9 ) &&
+                try_place_park( lot, random_entry( green_space ), facing, false ) ) {
+                continue;
+            }
+            if( lot.zone == urban_zone::housing ) {
+                if( lot.dense && !one_in( 4 ) && try_place( lot, random_entry( infill_apts ), facing ) ) {
+                    continue;
+                }
+                if( one_in( 3 ) && try_place( lot, lot.regional_house, facing ) ) {
+                    continue;
+                }
+                if( !one_in( 4 ) && try_place( lot, city_spec.pick_house(), facing ) ) {
+                    continue;
+                }
+            } else if( lot.zone == urban_zone::commercial && one_in( 2 ) &&
+                       try_place( lot, city_spec.pick_shop(), facing ) ) {
+                continue;
+            }
+            const auto &small = buildings_for( lot.zone ).small;
+            const int first = rng( 0, static_cast<int>( small.size() ) - 1 );
+            for( std::size_t i = 0; i < small.size(); ++i ) {
+                if( try_place( lot, small[( first + i ) % small.size()], facing ) ) {
+                    break;
+                }
             }
         }
     }
@@ -914,6 +1088,10 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             return false;
         }
         const oter_id &ter_id = ter( pos );
+        if( north_america::active() && !ter_id->is_highway_reserved() &&
+            !north_america::dry_road_site( origin + pos.xy().raw() ) ) {
+            return false;
+        }
         // TODO: Make it so the city picks a bridge direction ( ns or ew ) and allows bridging over rivers in that direction with the same logic as highways
         if( ter_id->is_river() || ter_id->is_ravine() || ter_id->is_ravine_edge() ||
             ter_id->is_highway() || ter_id->is_highway_reserved() || !connection.pick_subtype_for( ter_id ) ) {
@@ -953,6 +1131,13 @@ pf::directed_path<point_om_omt> overmap::lay_out_street( const overmap_connectio
             break;
         }
         const oter_id &ter_id = ter( pos );
+        if( actual_len > 0 && north_america::elevation_active() && !ter_id->is_highway_reserved() ) {
+            const tripoint_om_omt prev = pos - om_direction::displace( dir, 1 );
+            if( !ter( prev )->is_highway_reserved() &&
+                north_america::road_edge_grade( origin + prev.xy().raw(), origin + pos.xy().raw() ) > 0.14 ) {
+                break;
+            }
+        }
         if( ter_id->is_highway_reserved() ) {
             if( !checked_highway ) {
                 // Break if parallel to the highway direction
