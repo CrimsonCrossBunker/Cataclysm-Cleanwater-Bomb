@@ -82,7 +82,7 @@ const vec2 shadow_poisson[16] = vec2[](
     vec2( 0.19984126, 0.78641367 ), vec2( 0.14383161, -0.14100790 )
 );
 
-float sun_visibility( vec3 normal, vec3 light_dir )
+float sun_visibility( vec3 normal, vec3 light_dir, float indoor )
 {
     float ndotl = max( dot( normal, light_dir ), 0.0 );
     if( shadow_params.x < 0.5 || ndotl <= 0.001 ) {
@@ -125,13 +125,9 @@ float sun_visibility( vec3 normal, vec3 light_dir )
 
     float blocker_depth = blocker_depth_sum / float( blocker_count );
     float world_gap = max( ( ndc.z - blocker_depth ) * shadow_pcss.y, 0.0 );
-    float penumbra_scale = 1.0;
-    if( bounce_params.x > 0.5 ) {
-        vec3 mask_position = vec3( v_world.xy, v_tile.z );
-        float indoor = weather_roof_mask_contains( mask_position )
-                       ? 1.0 - weather_roof_exposure( mask_position ) : 0.0;
-        penumbra_scale = mix( 1.0, bounce_params.y, indoor );
-    }
+    // The caller resolved `indoor` from this surface's own logical level; it is
+    // 0 whenever the bounce pass is off, which keeps the ordinary penumbra.
+    float penumbra_scale = mix( 1.0, bounce_params.y, indoor );
     float penumbra_world = world_gap * shadow_pcss.z * penumbra_scale;
     float radius = clamp( penumbra_world / shadow_pcss.x,
                           shadow_params.y, search_radius );
@@ -448,6 +444,29 @@ void main()
         return;
     }
 
+    // The bounce receiver weight comes from this surface's own logical level.
+    // The apply pass must not infer a level from reconstructed depth: ground
+    // tops sit just below their level base, which would drop every outdoor
+    // ground pixel into the level below, and the roof mask always reports that
+    // level as roofed. Structural faces (boxes, flat quads, the terrain grid)
+    // carry wrap 0; sprites and fences keep their own tile.
+    float bounce_indoor = 0.0;
+    if( bounce_params.x > 0.5 ) {
+        vec3 probe = vec3( v_world.xy, v_tile.z );
+        if( v_wrap < 0.05 ) {
+            if( abs( v_normal.z ) < 0.5 ) {
+                // A vertical face belongs to the tile it looks into, so an
+                // exterior wall face is outdoor and an interior one is not.
+                probe.xy += normalize( v_normal.xy ) * 0.25;
+            } else if( v_normal.z < -0.5 ) {
+                // The underside of a slab is the ceiling of the level below.
+                probe.z -= mask_mapping.z;
+            }
+        }
+        bounce_indoor = weather_roof_mask_contains( probe )
+                        ? 1.0 - weather_roof_exposure( probe ) : 0.0;
+    }
+
     scene_light_sample scene_light = sample_scene_light();
     // Retain chroma well into darkness; only genuinely near-black cells approach
     // monochrome.  This is deliberately gentler than the 2D readability drain.
@@ -459,7 +478,7 @@ void main()
 
     float ndotl = dot( normal, light_dir );
     float diffuse = clamp( ( ndotl + v_wrap ) / ( 1.0 + v_wrap ), 0.0, 1.0 );
-    float shadow = sun_visibility( normal, light_dir );
+    float shadow = sun_visibility( normal, light_dir, bounce_indoor );
     float cloud = mix( cloud_sun_visibility(), 1.0 - 0.75 * atmosphere_wind.z,
                        lighting_params.x );
     float light_fill = mix( 0.12, 1.0, pow( clamp( scene_light.intensity, 0.0, 1.0 ), 0.70 ) );
@@ -491,6 +510,9 @@ void main()
     }
     vec3 lit = albedo * ( ambient + direct ) + emission;
     out_color = vec4( apply_air_perspective( lit ), composite_alpha );
-    float material_alpha = sun_portal ? -2.0 : ( ( flags & 16384 ) != 0 ? 1.0 : 0.0 );
+    // Emissive alpha: -2 sun portal source, -1 remembered terrain, 1 water
+    // surface, 0.25 fully roofed bounce receiver, 0 everything else.
+    float material_alpha = sun_portal ? -2.0
+                          : ( ( flags & 16384 ) != 0 ? 1.0 : 0.25 * bounce_indoor );
     out_emissive = vec4( emission + portal_emission, material_alpha );
 }

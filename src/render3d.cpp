@@ -2851,7 +2851,7 @@ bool probe( SDL_Renderer *renderer )
     SDL_GPUShader *bounce_blur_fs = load_shader( device, "bounce3d_blur.frag",
                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
     SDL_GPUShader *bounce_apply_fs = load_shader( device, "bounce3d_apply.frag",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
+                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 4 );
     SDL_GPUShader *post_bloom_fs = load_shader( device, "tonemap3d_bloom.frag",
                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
     SDL_GPUShader *water_fs = load_shader( device, "water3d.frag",
@@ -9374,26 +9374,14 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     bounce_extract_ub.bounce_params = { 0.0f, 45.0f, 95.0f, 0.0f };
 
     struct bounce_apply_uniforms {
-        std::array<float, 4> eye_pos;
-        std::array<float, 4> cam_right;
-        std::array<float, 4> cam_up;
-        std::array<float, 4> cam_forward;
         std::array<float, 4> ray_params;
-        std::array<float, 4> mask_mapping;
         std::array<float, 4> bounce_params;
-        std::array<float, 4> height_mapping;
     };
-    static_assert( sizeof( bounce_apply_uniforms ) == 8 * 16,
+    static_assert( sizeof( bounce_apply_uniforms ) == 2 * 16,
                    "sun-bounce apply UBO must match std140" );
     bounce_apply_uniforms bounce_apply_ub{};
-    bounce_apply_ub.eye_pos = sky_ub.eye_pos;
-    bounce_apply_ub.cam_right = sky_ub.cam_right;
-    bounce_apply_ub.cam_up = sky_ub.cam_up;
-    bounce_apply_ub.cam_forward = sky_ub.cam_forward;
     bounce_apply_ub.ray_params = water_ub.ray_params;
-    bounce_apply_ub.mask_mapping = frag_ub.mask_mapping;
     bounce_apply_ub.bounce_params = { 0.55f, 45.0f, 95.0f, 0.0f };
-    bounce_apply_ub.height_mapping = uniforms.height_mapping;
 
     struct precipitation_uniforms {
         mat4 view_proj;
@@ -10009,21 +9997,17 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         apply_target.store_op = SDL_GPU_STOREOP_STORE;
         SDL_GPURenderPass *apply_pass = SDL_BeginGPURenderPass( cmd, &apply_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( apply_pass, g_ctx.bounce_apply_pipeline );
-        SDL_GPUTextureSamplerBinding apply_samplers[6]{};
+        // The emissive target's alpha carries the world pass's receiver weight.
+        SDL_GPUTextureSamplerBinding apply_samplers[4]{};
         apply_samplers[0].texture = slot.bounce_raw_tex;
         apply_samplers[0].sampler = g_ctx.linear_sampler;
         apply_samplers[1].texture = slot.bounce_blur_tex[0];
         apply_samplers[1].sampler = g_ctx.linear_sampler;
         apply_samplers[2].texture = slot.depth_tex;
         apply_samplers[2].sampler = g_ctx.sampler;
-        apply_samplers[3].texture = slot.weather_mask_tex;
+        apply_samplers[3].texture = slot.emissive_tex;
         apply_samplers[3].sampler = g_ctx.sampler;
-        apply_samplers[4].texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
-        apply_samplers[4].sampler = g_ctx.sampler;
-        apply_samplers[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
-                                    g_ctx.fallback_tex;
-        apply_samplers[5].sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( apply_pass, 0, apply_samplers, 6 );
+        SDL_BindGPUFragmentSamplers( apply_pass, 0, apply_samplers, 4 );
         SDL_PushGPUFragmentUniformData( cmd, 0, &bounce_apply_ub, sizeof( bounce_apply_ub ) );
         SDL_DrawGPUPrimitives( apply_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( apply_pass );
