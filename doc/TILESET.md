@@ -979,6 +979,7 @@ are not composited into a single image before transparency is applied.
 The experimental 3D renderer sorts translucent billboards from back to front.
 Translucent sprites leave the underlying relation/LOD mask unchanged: they do not
 generate an opaque creature outline or erase a relation tag behind them.
+ASCII item fallbacks apply the same grading to their glyph color and opacity.
 
 For `copy-from`, omitting the field inherits the parent's mask. An object replaces
 the complete inherited mask; `{}` is an identity mask, while `null` clears it.

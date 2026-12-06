@@ -53,6 +53,7 @@
 #include "font_loader.h"
 #include "game.h"
 #include "game_constants.h"
+#include "hsv_color.h"
 #include "iexamine.h"
 #include "item.h"
 #include "itype.h"
@@ -1646,6 +1647,9 @@ struct sprite_info {
     bool has_transparency = false;
     bool translucent = false;
     bool frozen_fallback = false;
+    // Additional alpha for fallbacks; graded textures already include opacity.
+    float opacity = 1.0f;
+    bool vertex_color_is_source = false;
 };
 
 bool fill_sprite_info( const texture_draw_data &d, sprite_info &out )
@@ -2196,13 +2200,15 @@ void push_instance( instance_sink out, const float dx, const float dy,
     // bit10: same-level wall — solid lower third, dithered fade, transparent top
     // bit11-13: hostile / neutral / friendly creature outline for the composite
     // bit14: sprite alpha is visible opacity, drawn in the transparent pass
-    // pad: side-strip v, or the run direction for MODE_LINEQUAD (0 = E-W)
+    // bit15: vertex RGB is part of the source color (glyph fallback)
+    // pad: translucent billboard opacity, side-strip v, or MODE_LINEQUAD direction
     out.data[14] = ( spr.atlas ? 1.0f : 0.0f ) + ( no_discard ? 2.0f : 0.0f ) +
                    static_cast<float>( ( rota4 & 3 ) << 2 ) + ( side_strip ? 16.0f : 0.0f ) +
                    ( ghost ? 32.0f : 0.0f ) + ( memory ? 64.0f : 0.0f ) +
                    ( soft_alpha ? 128.0f : 0.0f ) + ( edge_skirt ? 256.0f : 0.0f ) +
-                   static_cast<float>( creature_relation ) + ( spr.translucent ? 16384.0f : 0.0f );
-    out.data[15] = pad_value >= 0.0f ? pad_value
+                   static_cast<float>( creature_relation ) + ( spr.translucent ? 16384.0f : 0.0f ) +
+                   ( spr.vertex_color_is_source ? 32768.0f : 0.0f );
+    out.data[15] = pad_value >= 0.0f ? pad_value : spr.translucent ? spr.opacity
                    : ( side_strip ? spr.v1 - 0.02f * ( spr.v1 - spr.v0 ) : 0.0f );
 }
 
@@ -4362,39 +4368,54 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         const item &itm = mt.get_uppermost_item();
                         sprite_info ispr;
                         const std::string variant = itm.has_itype_variant() ? itm.itype_variant().id : "";
+                        const std::optional<color_grading_mask> mask = itm.get_color_grading_mask();
                         bool itex = lookup_sprite( tiles, itm.typeId().str(), TILE_CATEGORY::ITEM,
-                                                   p, ispr, 0, nullptr, variant, itm.get_color_grading_mask() );
+                                                   p, ispr, 0, nullptr, variant, mask );
                         float ir = tone.shade;
                         float ig = tone.shade;
                         float ib = tone.shade;
-                        if( !itex && g_ctx.glyph_tex ) {
-                            // sprite-less item: its ASCII symbol tinted with the
-                            // item's own color (curses-style fallback) instead of
-                            // a white blob
-                            const std::string &sym = itm.symbol();
-                            const uint32_t cp = sym.empty() ? '?'
-                                                : static_cast<unsigned char>( sym[0] );
-                            const int gc = ( cp > 32 && cp <= 126 ) ? static_cast<int>( cp ) - 32
-                                           : '?' - 32;
-                            ispr.atlas = g_ctx.glyph_tex;
-                            ispr.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w /
-                                      static_cast<float>( g_ctx.glyph_atlas_w );
-                            const int glyph_row = gc / 16;
-                            ispr.v0 = glyph_row * g_ctx.glyph_cell_h /
-                                      static_cast<float>( g_ctx.glyph_atlas_h );
-                            ispr.u1 = ispr.u0 + g_ctx.glyph_cell_w /
-                                      static_cast<float>( g_ctx.glyph_atlas_w );
-                            ispr.v1 = ispr.v0 + g_ctx.glyph_cell_h /
-                                      static_cast<float>( g_ctx.glyph_atlas_h );
-                            ispr.aspect = g_ctx.glyph_cell_h > 0
-                                          ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h
-                                          : 1.0f;
-                            ispr.base_drop = 0.0f;
-                            itex = true;
-                            const ImVec4 ic = itm.color();
-                            ir = ic.x * tone.shade;
-                            ig = ic.y * tone.shade;
-                            ib = ic.z * tone.shade;
+                        if( !itex ) {
+                            ispr.opacity = mask ? mask->opacity : 1.0f;
+                            ispr.translucent = ispr.opacity < 1.0f;
+                            ispr.vertex_color_is_source = true;
+                            ImVec4 ic( 1.0f, 1.0f, 1.0f, 1.0f );
+                            if( g_ctx.glyph_tex ) {
+                                // Sprite-less items use their ASCII symbol and console color.
+                                const std::string &sym = itm.symbol();
+                                const uint32_t cp = sym.empty() ? '?'
+                                                    : static_cast<unsigned char>( sym[0] );
+                                const int gc = ( cp > 32 && cp <= 126 ) ? static_cast<int>( cp ) - 32
+                                               : '?' - 32;
+                                ispr.atlas = g_ctx.glyph_tex;
+                                ispr.u0 = ( gc % 16 ) * g_ctx.glyph_cell_w /
+                                          static_cast<float>( g_ctx.glyph_atlas_w );
+                                const int glyph_row = gc / 16;
+                                ispr.v0 = glyph_row * g_ctx.glyph_cell_h /
+                                          static_cast<float>( g_ctx.glyph_atlas_h );
+                                ispr.u1 = ispr.u0 + g_ctx.glyph_cell_w /
+                                          static_cast<float>( g_ctx.glyph_atlas_w );
+                                ispr.v1 = ispr.v0 + g_ctx.glyph_cell_h /
+                                          static_cast<float>( g_ctx.glyph_atlas_h );
+                                ispr.aspect = g_ctx.glyph_cell_h > 0
+                                              ? static_cast<float>( g_ctx.glyph_cell_w ) / g_ctx.glyph_cell_h
+                                              : 1.0f;
+                                ispr.base_drop = 0.0f;
+                                itex = true;
+                                ic = itm.color();
+                            }
+                            if( mask ) {
+                                const RGBColor source{ static_cast<uint8_t>( std::lround( ic.x * 255.0f ) ),
+                                                       static_cast<uint8_t>( std::lround( ic.y * 255.0f ) ),
+                                                       static_cast<uint8_t>( std::lround( ic.z * 255.0f ) ), 255 };
+                                const RGBColor graded = mask->apply( source );
+                                ic.x = graded.r / 255.0f;
+                                ic.y = graded.g / 255.0f;
+                                ic.z = graded.b / 255.0f;
+                            }
+                            const float shade = nv_tint ? 1.0f : tone.shade;
+                            ir = ic.x * shade;
+                            ig = ic.y * shade;
+                            ib = ic.z * shade;
                         }
                         const float iw = ITEM_HEIGHT * std::clamp( ispr.aspect, 0.5f, 2.0f );
                         // separate co-tile quads along the camera axis so items,
