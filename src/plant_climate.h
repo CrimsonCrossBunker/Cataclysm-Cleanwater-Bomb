@@ -25,6 +25,7 @@ struct crop_climate_profile {
     int vernalization_days;
     double root_zone_water_mm;
     double harvest_yield_g_per_m2 = 0;
+    double photoperiod_sensitivity = 0;
 
     static crop_climate_profile load( const JsonObject &jo );
     double heat_units( double low, double high ) const;
@@ -35,6 +36,7 @@ struct field_crop {
     int planting_day;
     int harvest_day;
     int planting_year_offset;
+    std::optional<double> photoperiod_sensitivity = std::nullopt;
 
     // Dates follow the displayed game calendar and scale with the configured year length.
     std::optional<time_point> sowing_date( time_point when ) const;

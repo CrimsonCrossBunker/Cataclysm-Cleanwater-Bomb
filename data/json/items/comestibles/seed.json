@@ -2501,6 +2501,7 @@
       "growing_days": 112,
       "water_peak": 0.7,
       "vernalization_days": 26,
+      "photoperiod_sensitivity": 0.45,
       "root_zone_water_mm": 190
     },
     "growth_stages": [
