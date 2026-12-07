@@ -52,6 +52,7 @@ struct wide_bridge_cell {
     bool elevated_underpass = false;
     bool block_local_ns = false;
     bool block_local_ew = false;
+    bool covered_by_span = false;
     std::size_t masked_diagonal_links = 0;
 };
 

@@ -2569,6 +2569,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
         return !halo_bridges.empty() &&
                halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].present;
     };
+    const auto covered_by_wide_span = [&]( const tripoint_om_omt & p ) {
+        return !halo_bridges.empty() &&
+               halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].covered_by_span;
+    };
     const auto viaduct_underpass = [&]( const tripoint_om_omt & p ) {
         return !halo_bridges.empty() &&
                halo_bridges[( p.y() + 1 ) * ( OMAPX + 2 ) + p.x() + 1].elevated_underpass;
@@ -2628,6 +2632,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                 }
             }
             if( atlas_water_at( p ) && links ) {
+                if( !has_grade_separation( p ) && covered_by_wide_span( p ) &&
+                    ( links & ~tile.mapped_wide_connections ) == 0 ) {
+                    continue;
+                }
                 const bool ns = links == om_lines::set_segment(
                                     om_lines::set_segment( 0, om_direction::type::north ), om_direction::type::south );
                 const bool ew = links == om_lines::set_segment(
@@ -2649,9 +2657,11 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     const tripoint_om_omt water_nbr = p + om_direction::displace( direction );
                     if( om_lines::has_segment( links, direction ) && atlas_water_at( water_nbr ) ) {
                         const bool span_nbr = has_grade_separation( water_nbr );
+                        const bool wide_link = om_lines::has_segment( tile.mapped_wide_connections, direction );
                         const bool has_bridge = !inbounds( water_nbr ) ||
                                                 ( span_nbr ? has_grade_separation( p ) :
-                                                  ( mapped && om_lines::has_segment(
+                                                  ( !( wide_link && covered_by_wide_span( water_nbr ) ) &&
+                                                    mapped && om_lines::has_segment(
                                                         network[water_nbr.y() * OMAPX + water_nbr.x()].mapped_connections,
                                                         om_direction::opposite( direction ) ) ) );
                         if( has_bridge ) {
@@ -2957,6 +2967,9 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                     continue;
                 }
                 if( atlas_water_at( position ) ) {
+                    if( bridge.covered_by_span ) {
+                        continue;
+                    }
                     const oter_type_str_id existing_deck = ter( position + tripoint::above )->get_type_id();
                     if( existing_deck == oter_type_atlas_raised_bridge_deck ||
                         existing_deck == oter_type_bridge_road ) {
@@ -2977,7 +2990,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
                      } ) {
                     const tripoint_om_omt next = position + om_direction::displace( direction );
                     const tripoint_om_omt behind = position - om_direction::displace( direction );
-                    const bool next_has_bridge = inbounds( next ) &&
+                    const bool next_wide_span = inbounds( next ) &&
+                                                ( bridges[next.y() * OMAPX + next.x()].present ||
+                                                  bridges[next.y() * OMAPX + next.x()].covered_by_span );
+                    const bool next_has_bridge = !next_wide_span && inbounds( next ) &&
                                                  ( ter( next )->get_type_id() == oter_type_bridge ||
                                                    ter( next + tripoint::above )->get_type_id() ==
                                                    oter_type_atlas_raised_bridge_deck );
