@@ -211,6 +211,10 @@ static const mfaction_str_id monfaction_bee( "bee" );
 static const mfaction_str_id monfaction_nether_player_hate( "nether_player_hate" );
 static const mfaction_str_id monfaction_wasp( "wasp" );
 
+static const mon_flag_str_id mon_flag_COLDPROOF( "COLDPROOF" );
+static const mon_flag_str_id mon_flag_COLD_BLOODED( "COLD_BLOODED" );
+static const mon_flag_str_id mon_flag_HIBERNATES( "HIBERNATES" );
+
 static const pet_slot_id pet_slot_armor( "armor" );
 static const pet_slot_id pet_slot_saddle( "saddle" );
 static const pet_slot_id pet_slot_storage( "storage" );
@@ -3434,10 +3438,9 @@ double monster::frozen_temperature_c() const
 
 bool monster::wants_winter_shelter() const
 {
-    static const mon_flag_str_id hibernates( "HIBERNATES" );
     const season_type season = season_of_year( calendar::turn );
     const tripoint_abs_omt surface( project_to<coords::omt>( pos_abs() ).xy(), 0 );
-    return has_flag( hibernates.id() ) && is_warm() && !in_species( species_ZOMBIE ) &&
+    return has_flag( mon_flag_HIBERNATES.id() ) && is_warm() && !in_species( species_ZOMBIE ) &&
            ( season == AUTUMN || season == WINTER ) &&
            get_weather().get_area_temperature( surface ) <
            units::from_celsius( has_effect( effect_hibernating ) ? 10 : 5 );
@@ -3445,13 +3448,11 @@ bool monster::wants_winter_shelter() const
 
 bool monster::wants_weather_shelter() const
 {
-    static const mon_flag_str_id cold_blooded( "COLD_BLOODED" );
-    static const mon_flag_str_id coldproof( "COLDPROOF" );
     if( in_species( species_ZOMBIE ) || is_hallucination() || is_likely_underwater( get_map() ) ||
-        has_flag( mon_flag_FIREY ) || has_flag( coldproof.id() ) ) {
+        has_flag( mon_flag_FIREY ) || has_flag( mon_flag_COLDPROOF.id() ) ) {
         return false;
     }
-    const bool ectotherm = !is_warm() && ( has_flag( cold_blooded.id() ) ||
+    const bool ectotherm = !is_warm() && ( has_flag( mon_flag_COLD_BLOODED.id() ) ||
                                            has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     return wants_winter_shelter() ||
            ( ( has_flag( mon_flag_ANIMAL ) || ectotherm ) &&
@@ -3469,8 +3470,7 @@ bool monster::is_weather_shelter( const tripoint_bub_ms &p ) const
         ( has_flag( mon_flag_SMALL_HIDER ) && here.has_flag( ter_furn_flag::TFLAG_SMALL_HIDE, p ) ) ) {
         return true;
     }
-    static const mon_flag_str_id hibernates( "HIBERNATES" );
-    if( has_flag( hibernates.id() ) && get_size() >= creature_size::medium &&
+    if( has_flag( mon_flag_HIBERNATES.id() ) && get_size() >= creature_size::medium &&
         here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ) ) {
         for( const tripoint_bub_ms &neighbor : here.points_in_radius( p, 1 ) ) {
             if( here.inbounds( neighbor ) && here.has_flag( ter_furn_flag::TFLAG_TREE, neighbor ) ) {
@@ -3508,13 +3508,12 @@ void monster::update_weather_exposure( bool force )
     if( !force && calendar::turn - last_weather_update < 1_minutes ) {
         return;
     }
-    static const mon_flag_str_id cold_blooded( "COLD_BLOODED" );
-    static const mon_flag_str_id coldproof( "COLDPROOF" );
     map &here = get_map();
-    const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) || has_flag( coldproof.id() );
+    const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) ||
+                        has_flag( mon_flag_COLDPROOF.id() );
     const bool undead = !exempt && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh );
     const bool ectotherm = !exempt && !in_species( species_ZOMBIE ) && !is_warm() &&
-                           ( has_flag( cold_blooded.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
+                           ( has_flag( mon_flag_COLD_BLOODED.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     const bool sheltered = !here.is_outside( pos_bub() );
     const bool submerged = is_likely_underwater( here );
     if( !exempt && wants_winter_shelter() && is_weather_shelter( pos_bub() ) &&
