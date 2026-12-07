@@ -222,7 +222,7 @@ void parse_weighted_table_entries(
     const std::string &label,
     std::vector<std::pair<std::string, std::int64_t>> &out_entries )
 {
-    const std::size_t count = require_dense_array( table, label.c_str(), 0, 1024 );
+    const std::size_t count = require_dense_array( table, label, 0, 1024 );
     for( std::size_t i = 1; i <= count; ++i ) {
         const sol::object elem = table.raw_get<sol::object>( i );
         std::string id;
@@ -231,7 +231,7 @@ void parse_weighted_table_entries(
             id = elem.as<std::string>();
         } else if( elem.is<sol::table>() ) {
             const sol::table item = elem.as<sol::table>();
-            if( require_dense_array( item, ( label + " entry" ).c_str(), 2, 2 ) != 2 ) {
+            if( require_dense_array( item, label + " entry", 2, 2 ) != 2 ) {
                 throw std::runtime_error( label + " entries must contain exactly an id and weight" );
             }
             const sol::object id_value = item.raw_get<sol::object>( 1 );
@@ -347,7 +347,7 @@ struct overmap_connection_definition_data {
     bool registered = false;
 };
 
-void validate_monster_group_entry( const std::string &id,
+void validate_monster_group_entry( const std::string_view id,
                                    std::int64_t weight, std::int64_t cost,
                                    std::int64_t pack_minimum, std::int64_t pack_maximum );
 
@@ -403,11 +403,11 @@ class lua_platform_examine_actor final : public iexamine_actor
     public:
         lua_platform_examine_actor( std::string target_kind, std::string target_id,
                                     std::string owner, std::string handler,
-                                    std::string label ) :
+                                    const std::string &label ) :
             iexamine_actor( "lua_platform" ), target_kind_( std::move( target_kind ) ),
             target_id_( std::move( target_id ) ), owner_( std::move( owner ) ),
             handler_( std::move( handler ) ) {
-            name = no_translation( label.empty() ? "Examine" : label );
+            name = label.empty() ? no_translation( "Examine" ) : no_translation( label );
         }
 
         void load( const JsonObject &, const std::string & ) override {}
@@ -591,10 +591,8 @@ struct vehicle_group_definition_data {
 };
 
 struct vehicle_placement_location_definition_data {
-    std::int64_t x_min = 0;
-    std::int64_t x_max = 0;
-    std::int64_t y_min = 0;
-    std::int64_t y_max = 0;
+    std::pair<std::int64_t, std::int64_t> x_range;
+    std::pair<std::int64_t, std::int64_t> y_range;
     std::vector<std::int64_t> facings;
 };
 
@@ -1825,22 +1823,19 @@ struct vehicle_placement_definition_handle {
         throw std::runtime_error( "vehicle facings must be an integer or dense array" );
     }
 
+    static vehicle_placement_location_definition_data read_location( const sol::table &options ) {
+        return { coordinate_range( options.raw_get<sol::object>( "x" ), "x" ),
+                 coordinate_range( options.raw_get<sol::object>( "y" ), "y" ),
+                 facing_values( options.raw_get<sol::object>( "facings" ) )
+               };
+    }
+
     vehicle_placement_definition_handle &location( const sol::table &options ) {
         require_building_handle( token, *definition, "vehicle placement" );
         if( definition->locations.size() >= 1024 ) {
             throw std::runtime_error( "vehicle placement exceeds the Platform location limit" );
         }
-        const auto [x_min, x_max] = coordinate_range(
-                                        options.raw_get<sol::object>( "x" ), "x" );
-        const auto [y_min, y_max] = coordinate_range(
-                                        options.raw_get<sol::object>( "y" ), "y" );
-        vehicle_placement_location_definition_data value;
-        value.x_min = x_min;
-        value.x_max = x_max;
-        value.y_min = y_min;
-        value.y_max = y_max;
-        value.facings = facing_values( options.raw_get<sol::object>( "facings" ) );
-        definition->locations.push_back( std::move( value ) );
+        definition->locations.push_back( read_location( options ) );
         return *this;
     }
 
@@ -1884,20 +1879,7 @@ struct vehicle_spawn_definition_handle {
         value.placement = options.get_or( "placement", std::string() );
         if( const sol::optional<sol::table> location =
                 options.get<sol::optional<sol::table>>( "location" ) ) {
-            vehicle_placement_location_definition_data position;
-            const auto [x_min, x_max] =
-                vehicle_placement_definition_handle::coordinate_range(
-                    location->raw_get<sol::object>( "x" ), "x" );
-            const auto [y_min, y_max] =
-                vehicle_placement_definition_handle::coordinate_range(
-                    location->raw_get<sol::object>( "y" ), "y" );
-            position.x_min = x_min;
-            position.x_max = x_max;
-            position.y_min = y_min;
-            position.y_max = y_max;
-            position.facings = vehicle_placement_definition_handle::facing_values(
-                                   location->raw_get<sol::object>( "facings" ) );
-            value.location = std::move( position );
+            value.location = vehicle_placement_definition_handle::read_location( *location );
         }
         definition->entries.push_back( std::move( value ) );
         return *this;
@@ -3128,7 +3110,7 @@ std::string operation_name( definition_operation operation )
     return "unknown";
 }
 
-void validate_monster_group_entry( const std::string &id,
+void validate_monster_group_entry( const std::string_view id,
                                    std::int64_t weight, std::int64_t cost,
                                    std::int64_t pack_minimum, std::int64_t pack_maximum )
 {
@@ -3337,6 +3319,8 @@ runtime::runtime( std::string id, const std::size_t candidate_generation,
     lua( &state ),
     content( mod_id, generation ),
     mod_root( std::move( root ) ),
+    // Lua draws use a separate seeded stream, not the game RNG.
+    // NOLINTNEXTLINE(cata-determinism)
     random_engine( fnv1a( mod_id ) ^ static_cast<std::uint64_t>( generation ) )
 {
 }
@@ -3526,11 +3510,6 @@ struct content_transaction::impl {
     bool applied = false;
 };
 
-talk_topic invoke_platform_dialogue_response_callback(
-    std::weak_ptr<runtime> owner, std::string topic_id,
-    sol::protected_function callback, ::dialogue &d, const talk_topic &fallback,
-    bool trial_success );
-
 namespace detail
 {
 
@@ -3565,6 +3544,7 @@ content_transaction::content_transaction( std::string owner, std::size_t generat
 
 content_transaction::~content_transaction() = default;
 
+// NOLINTNEXTLINE(readability-function-size)
 void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         const std::shared_ptr<runtime> &owner_runtime )
 {
@@ -5438,6 +5418,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     static_cast<void>( owner_runtime );
 }
 
+// NOLINTNEXTLINE(readability-function-size)
 bool content_transaction::validate( const runtime &owner_runtime,
                                     bool check_engine_state,
                                     std::string &error ) const
@@ -5647,7 +5628,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
                                 definition.id, "bash damage profile" );
         }
 
-        const auto staged_morale_type = [this]( const std::string & id ) {
+        const auto staged_morale_type = [this]( const std::string_view id ) {
             return pimpl_->creatures.defines_morale_type( id );
         };
 
@@ -5836,11 +5817,12 @@ bool content_transaction::validate( const runtime &owner_runtime,
                     return value >= std::numeric_limits<std::int16_t>::min() &&
                            value <= std::numeric_limits<std::int16_t>::max();
                 };
-                if( !valid_coordinate( location.x_min ) ||
-                    !valid_coordinate( location.x_max ) ||
-                    !valid_coordinate( location.y_min ) ||
-                    !valid_coordinate( location.y_max ) ||
-                    location.x_min > location.x_max || location.y_min > location.y_max ||
+                if( !valid_coordinate( location.x_range.first ) ||
+                    !valid_coordinate( location.x_range.second ) ||
+                    !valid_coordinate( location.y_range.first ) ||
+                    !valid_coordinate( location.y_range.second ) ||
+                    location.x_range.first > location.x_range.second ||
+                    location.y_range.first > location.y_range.second ||
                     location.facings.empty() || location.facings.size() > 64 ||
                     std::any_of( location.facings.begin(), location.facings.end(),
                 []( const std::int64_t facing ) {
@@ -5908,12 +5890,12 @@ bool content_transaction::validate( const runtime &owner_runtime,
                         return value >= std::numeric_limits<std::int16_t>::min() &&
                                value <= std::numeric_limits<std::int16_t>::max();
                     };
-                    if( !valid_coordinate( location.x_min ) ||
-                        !valid_coordinate( location.x_max ) ||
-                        !valid_coordinate( location.y_min ) ||
-                        !valid_coordinate( location.y_max ) ||
-                        location.x_min > location.x_max ||
-                        location.y_min > location.y_max ||
+                    if( !valid_coordinate( location.x_range.first ) ||
+                        !valid_coordinate( location.x_range.second ) ||
+                        !valid_coordinate( location.y_range.first ) ||
+                        !valid_coordinate( location.y_range.second ) ||
+                        location.x_range.first > location.x_range.second ||
+                        location.y_range.first > location.y_range.second ||
                         location.facings.empty() || location.facings.size() > 64 ||
                         std::any_of( location.facings.begin(), location.facings.end(),
                     []( const std::int64_t facing ) {
@@ -6633,9 +6615,9 @@ bool content_transaction::validate( const runtime &owner_runtime,
         }
 
         std::set<std::string> terrain_ids;
-        const auto terrain_is_staged = [this]( const std::string & id ) {
+        const auto terrain_is_staged = [this]( const std::string_view id ) {
             return std::any_of( pimpl_->terrain.begin(), pimpl_->terrain.end(),
-            [&id]( const terrain_registration & candidate ) {
+            [id]( const terrain_registration & candidate ) {
                 return candidate.definition->id == id;
             } );
         };
@@ -7608,6 +7590,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
     }
 }
 
+// NOLINTNEXTLINE(readability-function-size)
 bool content_transaction::apply( std::string &error )
 {
     if( pimpl_->applied ) {
@@ -7968,10 +7951,10 @@ bool content_transaction::apply( std::string &error )
                     facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
                 }
                 native.add(
-                    jmapgen_int( static_cast<int>( location.x_min ),
-                                 static_cast<int>( location.x_max ) ),
-                    jmapgen_int( static_cast<int>( location.y_min ),
-                                 static_cast<int>( location.y_max ) ),
+                    jmapgen_int( static_cast<int>( location.x_range.first ),
+                                 static_cast<int>( location.x_range.second ) ),
+                    jmapgen_int( static_cast<int>( location.y_range.first ),
+                                 static_cast<int>( location.y_range.second ) ),
                     VehicleFacings( std::move( facings ) ) );
             }
             detail::vehicle_placement_registry_set( entry.definition->id, native );
@@ -7998,10 +7981,10 @@ bool content_transaction::apply( std::string &error )
                         facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
                     }
                     native_location.emplace(
-                        jmapgen_int( static_cast<int>( location.x_min ),
-                                     static_cast<int>( location.x_max ) ),
-                        jmapgen_int( static_cast<int>( location.y_min ),
-                                     static_cast<int>( location.y_max ) ),
+                        jmapgen_int( static_cast<int>( location.x_range.first ),
+                                     static_cast<int>( location.x_range.second ) ),
+                        jmapgen_int( static_cast<int>( location.y_range.first ),
+                                     static_cast<int>( location.y_range.second ) ),
                         VehicleFacings( std::move( facings ) ) );
                 }
                 native.add(
@@ -11082,10 +11065,10 @@ std::string content_transaction::fingerprint() const
         hash_part( state, entry.definition->id );
         for( const vehicle_placement_location_definition_data &location :
              entry.definition->locations ) {
-            hash_part( state, std::to_string( location.x_min ) );
-            hash_part( state, std::to_string( location.x_max ) );
-            hash_part( state, std::to_string( location.y_min ) );
-            hash_part( state, std::to_string( location.y_max ) );
+            hash_part( state, std::to_string( location.x_range.first ) );
+            hash_part( state, std::to_string( location.x_range.second ) );
+            hash_part( state, std::to_string( location.y_range.first ) );
+            hash_part( state, std::to_string( location.y_range.second ) );
             for( const std::int64_t facing : location.facings ) {
                 hash_part( state, std::to_string( facing ) );
             }
@@ -11106,10 +11089,10 @@ std::string content_transaction::fingerprint() const
             hash_part( state, std::to_string( spawn.status ) );
             hash_part( state, spawn.placement );
             if( spawn.location ) {
-                hash_part( state, std::to_string( spawn.location->x_min ) );
-                hash_part( state, std::to_string( spawn.location->x_max ) );
-                hash_part( state, std::to_string( spawn.location->y_min ) );
-                hash_part( state, std::to_string( spawn.location->y_max ) );
+                hash_part( state, std::to_string( spawn.location->x_range.first ) );
+                hash_part( state, std::to_string( spawn.location->x_range.second ) );
+                hash_part( state, std::to_string( spawn.location->y_range.first ) );
+                hash_part( state, std::to_string( spawn.location->y_range.second ) );
                 for( const std::int64_t facing : spawn.location->facings ) {
                     hash_part( state, std::to_string( facing ) );
                 }
