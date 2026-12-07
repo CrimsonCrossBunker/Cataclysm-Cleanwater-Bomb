@@ -28,6 +28,8 @@
 #include "regional_settings.h"
 #include "rng.h"
 
+static const overmap_connection_id overmap_connection_local_road( "local_road" );
+
 void fixed_overmap_special_data::finalize(
     const std::string &,
     const cata::flat_set<string_id<overmap_location>> &default_locations )
@@ -256,9 +258,8 @@ int fixed_overmap_special_data::score_rotation_at( const overmap &om, const trip
             return -1;
         }
         const oter_id &oter = om.ter( rp );
-        static const overmap_connection_id local_road( "local_road" );
         const region_settings &region = om.get_settings();
-        if( north_america::active() && rp.z() == 0 && con.connection == local_road &&
+        if( north_america::active() && rp.z() == 0 && con.connection == overmap_connection_local_road &&
             ( region.place_roads || region.overmap_highway.has_value() ) &&
             !oter->has_flag( oter_flags::bridge ) &&
             north_america::controlled_highway_at( project_to<coords::omt>( om.pos() ) + rp.xy().raw(),

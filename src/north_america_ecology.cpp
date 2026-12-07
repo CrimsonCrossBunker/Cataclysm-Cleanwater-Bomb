@@ -41,6 +41,22 @@ static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_grass_long( "t_grass_long" );
 static const ter_str_id ter_t_grass_tall( "t_grass_tall" );
+static const ter_str_id ter_t_rock_floor( "t_rock_floor" );
+static const ter_str_id ter_t_tree_blue_oak( "t_tree_blue_oak" );
+static const ter_str_id ter_t_tree_bur_oak( "t_tree_bur_oak" );
+static const ter_str_id ter_t_tree_gumbo_limbo( "t_tree_gumbo_limbo" );
+static const ter_str_id ter_t_tree_montezuma_pine( "t_tree_montezuma_pine" );
+static const ter_str_id ter_t_tree_netleaf_oak( "t_tree_netleaf_oak" );
+static const ter_str_id ter_t_tree_oregon_white_oak( "t_tree_oregon_white_oak" );
+static const ter_str_id ter_t_tree_pacific_madrone( "t_tree_pacific_madrone" );
+static const ter_str_id ter_t_tree_paper_birch( "t_tree_paper_birch" );
+static const ter_str_id ter_t_tree_ponderosa_pine( "t_tree_ponderosa_pine" );
+static const ter_str_id ter_t_tree_shagbark_hickory( "t_tree_shagbark_hickory" );
+static const ter_str_id ter_t_tree_southern_live_oak( "t_tree_southern_live_oak" );
+static const ter_str_id ter_t_tree_spanish_cedar( "t_tree_spanish_cedar" );
+static const ter_str_id ter_t_tree_texas_mesquite( "t_tree_texas_mesquite" );
+static const ter_str_id ter_t_tree_white_spruce( "t_tree_white_spruce" );
+static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
 namespace north_america
 {
@@ -167,15 +183,17 @@ struct habitat_atlas {
                 entry.shrub_percent = jo.get_int( "shrub_percent", 0 );
                 entry.rock_percent = jo.get_int( "rock_percent", 0 );
                 entry.water_percent = jo.get_int( "water_percent", 0 );
-                for( const int percent : { entry.tree_percent, entry.shrub_percent,
-                                          entry.rock_percent, entry.water_percent } ) {
+                for( const int percent : {
+                         entry.tree_percent, entry.shrub_percent,
+                         entry.rock_percent, entry.water_percent
+                     } ) {
                     if( percent < 0 || percent > 100 ) {
                         jo.throw_error( "Habitat cover percentages must be between zero and 100" );
                     }
                 }
                 for( const JsonArray grove : jo.get_array( "groves" ) ) {
                     entry.groves.push_back( { grove.get_float( 0 ), grove.get_float( 1 ),
-                                             grove.get_float( 2 ) } );
+                                              grove.get_float( 2 ) } );
                 }
                 for( const JsonArray vertex : jo.get_array( "corridor" ) ) {
                     entry.corridor.push_back( { vertex.get_float( 1 ), vertex.get_float( 0 ) } );
@@ -219,7 +237,7 @@ double treeline_at( regional_climate::coordinates location, std::string_view reg
         for( std::size_t i = 1; i < heights.size(); ++i ) {
             if( location.latitude < heights[i].first ) {
                 const double fraction = std::clamp( ( location.latitude - heights[i - 1].first ) /
-                                        ( heights[i].first - heights[i - 1].first ), 0.0, 1.0 );
+                                                    ( heights[i].first - heights[i - 1].first ), 0.0, 1.0 );
                 return heights[i - 1].second + fraction * ( heights[i].second - heights[i - 1].second );
             }
         }
@@ -285,14 +303,14 @@ const habitat *habitat_at( point_abs_omt pos, std::string_view region, bool wet 
         }
         const double above_treeline = *height - treeline_height;
         const double margin = std::min( { *height - entry.minimum_m, entry.maximum_m - *height,
-                                         above_treeline - entry.treeline_minimum_m,
-                                         entry.treeline_maximum_m - above_treeline } );
+                                          above_treeline - entry.treeline_minimum_m,
+                                          entry.treeline_maximum_m - above_treeline } );
         if( margin <= 0 || habitat_roll( pos ) >= std::min( 1.0, margin / entry.transition_m ) ) {
             continue;
         }
         if( !entry.groves.empty() && std::none_of( entry.groves.begin(), entry.groves.end(),
         [&geo]( const auto & grove ) {
-            return horizontal_distance_km( geo, grove[0], grove[1] ) <= grove[2];
+        return horizontal_distance_km( geo, grove[0], grove[1] ) <= grove[2];
         } ) ) {
             continue;
         }
@@ -374,13 +392,11 @@ void draw_habitat_cover( mapgendata &dat, const habitat &entry, habitat_surface 
                     replacement = shrub;
                 }
             } else if( surface == habitat_surface::wilderness && x_in_y( entry.water_percent * patch, 100 ) ) {
-                static const ter_str_id water( "t_water_sh" );
                 replacement = nullptr;
-                dat.m.ter_set( pos, water.id() );
+                dat.m.ter_set( pos, ter_t_water_sh.id() );
             } else if( x_in_y( entry.rock_percent * patch, 100 ) ) {
-                static const ter_str_id rock( "t_rock_floor" );
                 replacement = nullptr;
-                dat.m.ter_set( pos, rock.id() );
+                dat.m.ter_set( pos, ter_t_rock_floor.id() );
             }
             if( replacement ) {
                 dat.m.ter_set( pos, *replacement );
@@ -831,13 +847,13 @@ ter_id street_tree_at( point_abs_omt pos )
     }
 
     static const std::unordered_set<ter_str_id> street_species = {
-        ter_str_id( "t_tree_paper_birch" ), ter_str_id( "t_tree_oregon_white_oak" ),
-        ter_str_id( "t_tree_blue_oak" ), ter_str_id( "t_tree_southern_live_oak" ),
-        ter_str_id( "t_tree_bur_oak" ), ter_str_id( "t_tree_shagbark_hickory" ),
-        ter_str_id( "t_tree_pacific_madrone" ), ter_str_id( "t_tree_netleaf_oak" ),
-        ter_str_id( "t_tree_texas_mesquite" ), ter_str_id( "t_tree_gumbo_limbo" ),
-        ter_str_id( "t_tree_spanish_cedar" ), ter_str_id( "t_tree_montezuma_pine" ),
-        ter_str_id( "t_tree_white_spruce" ), ter_str_id( "t_tree_ponderosa_pine" )
+        ter_t_tree_paper_birch, ter_t_tree_oregon_white_oak,
+        ter_t_tree_blue_oak, ter_t_tree_southern_live_oak,
+        ter_t_tree_bur_oak, ter_t_tree_shagbark_hickory,
+        ter_t_tree_pacific_madrone, ter_t_tree_netleaf_oak,
+        ter_t_tree_texas_mesquite, ter_t_tree_gumbo_limbo,
+        ter_t_tree_spanish_cedar, ter_t_tree_montezuma_pine,
+        ter_t_tree_white_spruce, ter_t_tree_ponderosa_pine
     };
     weighted_int_list<ter_id> trees;
     for( const plant &species : profile->plants ) {
@@ -861,8 +877,8 @@ oter_id wilderness_terrain( point_abs_omt pos, const oter_id &original )
     }
     const ecology_profile *profile = profile_at( pos );
     const habitat *local = habitat_at( pos, profile ? std::string_view( profile->ecoregion ) :
-                                      std::string_view(),
-                                      type == "forest_water" );
+                                       std::string_view(),
+                                       type == "forest_water" );
     return local && local->terrain.is_valid() ? local->terrain.id() : original;
 }
 
@@ -943,7 +959,7 @@ void place_native_vegetation( mapgendata &dat )
     const ter_id groundcover = profile->biome.groundcover.id();
     const ter_id null_terrain = ter_str_id::NULL_ID().id();
     const bool keep_eastern_harvests = !rural_site &&
-                                     ( profile->ecoregion == "5.3" || profile->ecoregion == "8.1" );
+                                       ( profile->ecoregion == "5.3" || profile->ecoregion == "8.1" );
     const bool sparse_canopy = profile->biome.forest_adjustment < -0.30f;
     map &here = dat.m;
     for( int y = 0; y < 2 * SEEY; ++y ) {

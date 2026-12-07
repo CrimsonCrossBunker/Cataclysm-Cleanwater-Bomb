@@ -39,7 +39,7 @@ const std::vector<point_abs_omt> &public_campuses_in( point_abs_om overmap );
 bool suitable_for_highway_intersection( point_abs_om overmap );
 bool military_base_region( point_abs_om overmap, unsigned seed );
 regional_climate::coordinates location( point_abs_ms position );
-point_abs_ms position_at( regional_climate::coordinates location );
+point_abs_ms position_at( regional_climate::coordinates geo );
 bool is_ocean_at( point_abs_ms position );
 std::optional<int> ocean_bed_layer( point_abs_omt position );
 // Empty outside the covered land. Coordinates use the same projection as the terrain atlas.
