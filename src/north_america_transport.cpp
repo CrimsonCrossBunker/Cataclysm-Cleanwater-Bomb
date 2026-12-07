@@ -5257,7 +5257,7 @@ void place_wide_highway_surface( mapgendata &dat )
     bool has_embankment = false;
     const auto sample_route = [&dat, &corridors, &surface, &grade_sum, &grade_weight,
                                      &embankments, &bridge_grades, &found, &has_embankment,
-          grade_surface, mapped, arterials]( const wide_route & route ) {
+          grade_surface]( const wide_route & route ) {
         const highway_stroke stroke = make_highway_stroke( route );
         const point offset = dat.pos().xy().raw() * road_span - route.begin;
         const int corridor = stroke.half_width + highway_shoulder;
