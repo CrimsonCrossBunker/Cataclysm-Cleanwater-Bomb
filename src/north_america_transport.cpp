@@ -1213,7 +1213,7 @@ struct wide_bridge_span {
                    std::abs( across( route.begin ) - ( across_low + across_high ) / 2.0 ) < 2.0 &&
                    r_hi >= s_lo - 2.0 && r_lo <= s_hi + 2.0;
         }
-        if( route.ramp ) {
+        if( route.ramp || ( follow_terrain && !route.controlled_access ) ) {
             return false;
         }
         const double alignment = std::abs( stroke.east * east + stroke.south * south );
@@ -4017,18 +4017,62 @@ bridge_span_owner wide_bridge_spans_at( point_abs_omt tile,
     return result;
 }
 
+constexpr double embankment_skirt_width = 16.0;
+
+struct centerline_bridge_sample {
+    bool covered = false;
+    double height = 0.0;
+    double ramp = std::numeric_limits<double>::max();
+};
+
 struct wide_bridge_query {
     bridge_span_owner owner;
     std::vector<const wide_bridge_span *> candidates;
+    std::vector<const wide_bridge_span *> skirt_candidates;
 
     wide_bridge_query( point_abs_omt tile, bool mapped, bool arterials ) :
         owner( wide_bridge_spans_at( tile, mapped, arterials ) ) {
         const point center = project_to<coords::ms>( tile ).raw() + point( SEEX, SEEY );
+        const double candidate_radius = std::hypot( SEEX, SEEY ) + 2.0;
+        const double skirt_radius = candidate_radius + embankment_skirt_width;
         for( const wide_bridge_span &span : *owner ) {
-            if( span.contains( center, std::hypot( SEEX, SEEY ) + 2.0 ) ) {
+            if( span.contains( center, candidate_radius ) ) {
                 candidates.push_back( &span );
             }
+            if( span.contains( center, skirt_radius ) ) {
+                skirt_candidates.push_back( &span );
+            }
         }
+    }
+
+    centerline_bridge_sample centerline_sample( const wide_route &route, point p,
+            double ground ) const {
+        centerline_bridge_sample result{ false, ground, std::numeric_limits<double>::max() };
+        std::optional<double> elevation;
+        for( const wide_bridge_span *span : skirt_candidates ) {
+            if( !span->contains( p ) || !span->carries( route ) ) {
+                continue;
+            }
+            const double h = span->height_at( p, ground );
+            if( !elevation || h > *elevation ) {
+                elevation = h;
+            }
+            const double band = std::abs( span->east ) + std::abs( span->south );
+            const double along = span->station( p );
+            double end_dist = std::numeric_limits<double>::max();
+            if( span->has_low_ramp ) {
+                end_dist = std::min( end_dist, ( along - span->low ) / band );
+            }
+            if( span->has_high_ramp ) {
+                end_dist = std::min( end_dist, ( span->high - along ) / band );
+            }
+            result.ramp = std::min( result.ramp, end_dist );
+        }
+        if( elevation ) {
+            result.covered = true;
+            result.height = *elevation;
+        }
+        return result;
     }
 
     double ramp_distance( const wide_route &route, point p ) const {
@@ -4245,8 +4289,6 @@ double wide_road_height( point_abs_ms center, point_abs_ms position, bool mapped
     return elevation.value_or( ground );
 }
 
-constexpr double embankment_skirt_width = 16.0;
-
 struct embankment_sample {
     double sum = 0.0;
     double weight = 0.0;
@@ -4256,20 +4298,28 @@ struct embankment_sample {
     double max_lift_inf = 0.0;
 
     bool accumulate( point absolute, const wide_route &route, const highway_stroke &stroke,
-                     double distance, int corridor, double ramp, bool mapped, bool arterials,
-                     const wide_bridge_query *query ) {
+                     double distance, int corridor, const wide_bridge_query &query ) {
         const double along = std::clamp( ( absolute.x + 0.5 - route.begin.x ) * stroke.east +
                                          ( absolute.y + 0.5 - route.begin.y ) * stroke.south,
                                          0.0, stroke.length );
         const point projected = route.begin + point( std::lround( along * stroke.east ),
                                 std::lround( along * stroke.south ) );
-        const point_abs_ms proj_ms( projected );
-        // Sample the bridge height on the route centerline so lateral falloff works outside the deck.
-        const double h = wide_road_height( proj_ms, proj_ms,
-                                           mapped, arterials, &route, query );
-        const double lift = h - surface_elevation( proj_ms );
+        const double proj_ground = surface_elevation( point_abs_ms( projected ) );
+        // Sample bridge elevation and ramp distance on the centerline so lateral falloff
+        // outside the deck tracks the deck's ramp state rather than off-deck non-coverage.
+        const centerline_bridge_sample bridge =
+            query.centerline_sample( route, projected, proj_ground );
+        if( bridge.covered && bridge.ramp >= 2.0 ) {
+            if( distance < corridor ||
+                bridge.ramp >= 2.0 + embankment_skirt_width / 1.35 ) {
+                return false;
+            }
+        }
+        const double h = bridge.height;
+        const double lift = h - proj_ground;
         const double lateral_excess = std::max( 0.0, distance - corridor );
-        const double ramp_excess = std::max( 0.0, ( ramp - 2.0 ) * 1.35 );
+        const double ramp_excess = bridge.covered ?
+                                   std::max( 0.0, ( bridge.ramp - 2.0 ) * 1.35 ) : 0.0;
         const double edge_dist = std::hypot( lateral_excess, ramp_excess );
         if( edge_dist >= embankment_skirt_width ) {
             return false;
@@ -4277,13 +4327,13 @@ struct embankment_sample {
         const double t = 1.0 - edge_dist / embankment_skirt_width;
         const double inf = t * t * ( 3.0 - 2.0 * t );
         const double bw = inf / ( edge_dist + 0.25 );
-        if( distance < corridor && ramp < 2.0 && std::abs( lift ) > 0.01 ) {
+        if( distance < corridor && std::abs( lift ) > 0.01 ) {
             max_lift_inf = std::max( max_lift_inf, 1.0 );
             lift_sum += bw * lift;
             lift_weight += bw;
             return false;
         }
-        if( std::abs( lift ) > 0.01 && ramp < 2.0 ) {
+        if( std::abs( lift ) > 0.01 ) {
             max_lift_inf = std::max( max_lift_inf, inf );
             lift_sum += bw * lift;
             lift_weight += bw;
@@ -5128,6 +5178,10 @@ void place_wide_highway_surface( mapgendata &dat )
         return;
     }
     const bool ordinary_road = terrain->get_type_id() == oter_type_road;
+    const oter_id above = ordinary_road ?
+                          overmap_buffer.ter_existing( dat.pos() + tripoint::above ) : oter_id();
+    const bool street_underpass = ordinary_road && above &&
+                                  above->get_type_id() == oter_type_atlas_raised_bridge_deck;
     const bool highway_flank = terrain == oter_atlas_highway_north_south ||
                                terrain == oter_atlas_highway_east_west;
     const bool field_corridor = terrain->get_type_id().str() == "field" &&
@@ -5232,7 +5286,7 @@ void place_wide_highway_surface( mapgendata &dat )
                 if( distance >= corridor || ramp >= 2 ) {
                     if( grade_surface &&
                         embankments[idx].accumulate( absolute, route, stroke, distance, corridor,
-                                                     ramp, mapped, arterials, &*bridge_grades ) ) {
+                                                     *bridge_grades ) ) {
                         has_embankment = true;
                     }
                     continue;
@@ -5254,7 +5308,7 @@ void place_wide_highway_surface( mapgendata &dat )
                     grade_sum[idx] += weight * surface_elevation( point_abs_ms( center ) );
                     grade_weight[idx] += weight;
                     embankments[idx].accumulate( absolute, route, stroke, distance, corridor,
-                                                 ramp, mapped, arterials, &*bridge_grades );
+                                                 *bridge_grades );
                 }
                 if( preferred ) {
                     cell = { route.lanes, stroke.half_width, distance, proj.perp, proj.raw_along,
@@ -5333,6 +5387,10 @@ void place_wide_highway_surface( mapgendata &dat )
     };
     if( !had_wide_route && !had_bridge_connection && !road_end_clean && !superseded_corner &&
         ( ordinary_road || field_corridor ) ) {
+        if( street_underpass && bridge_grades && !bridge_grades->candidates.empty() ) {
+            // draw_wide_bridge already generated and graded this underpass tile.
+            return;
+        }
         // Only grade nearby embankment skirts around vanilla/curved roads; do not overwrite them
         // with local wide-route segments.
         if( grade_surface && ( has_embankment || found ) ) {
@@ -6072,14 +6130,13 @@ static bool draw_wide_bridge( mapgendata &dat )
                                               route.square_begin, route.square_end );
                 const double distance = proj.distance;
                 const double corridor = stroke.half_width + highway_shoulder;
-                const double ramp = bridges.ramp_distance( route, absolute );
                 if( bridges.replaces( route, stroke, absolute ) ) {
                     continue;
                 }
                 if( distance >= corridor || !allowed( corridors[r_idx], absolute ) ) {
                     if( dry_ground && grade_surface ) {
                         embankment.accumulate( absolute, route, stroke, distance, corridor,
-                                               ramp, mapped, arterials, &bridges );
+                                               bridges );
                     }
                     continue;
                 }
@@ -6092,7 +6149,7 @@ static bool draw_wide_bridge( mapgendata &dat )
                     ground_weight += weight;
                     if( dry_ground ) {
                         embankment.accumulate( absolute, route, stroke, distance, corridor,
-                                               ramp, mapped, arterials, &bridges );
+                                               bridges );
                     }
                 }
                 const bool paved = distance < stroke.half_width;
