@@ -2,12 +2,15 @@
 #ifndef CATA_SRC_NORTH_AMERICA_H
 #define CATA_SRC_NORTH_AMERICA_H
 
+#include <array>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "coordinates.h"
+#include "map_scale_constants.h"
 #include "point.h"
 #include "regional_climate.h"
 #include "type_id.h"
@@ -36,7 +39,9 @@ const std::vector<point_abs_omt> &public_campuses_in( point_abs_om overmap );
 bool suitable_for_highway_intersection( point_abs_om overmap );
 bool military_base_region( point_abs_om overmap, unsigned seed );
 regional_climate::coordinates location( point_abs_ms position );
-point_abs_ms position_at( regional_climate::coordinates location );
+point_abs_ms position_at( regional_climate::coordinates geo );
+bool is_ocean_at( point_abs_ms position );
+std::optional<int> ocean_bed_layer( point_abs_omt position );
 // Empty outside the covered land. Coordinates use the same projection as the terrain atlas.
 std::string_view jurisdiction_at( point_abs_ms position );
 std::string jurisdiction_name_at( point_abs_ms position );
@@ -67,6 +72,10 @@ const std::string &civic_flag_variant();
 std::vector<terrain> raster( point_abs_omt origin, int width, int height, int stride = 1,
                              bool chart = false );
 void shape_shoreline( mapgendata &dat );
+bool dry_building_site( point_abs_omt position );
+bool shoreline_water_tiles( point_abs_omt position,
+                            std::array<terrain, 2 * SEEX * 2 * SEEY> &kinds,
+                            std::array<double, 2 * SEEX * 2 * SEEY> *distances = nullptr );
 
 } // namespace north_america
 

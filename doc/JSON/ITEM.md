@@ -130,6 +130,11 @@ These fields can be read by any ITEM regardless of subtypes:
 "repairs_like": "scarf",          // If this item does not have recipe, what item to look for a recipe for when repairing it.
 "color": "blue",                 // Color of the item symbol.
 "symbol": "[",                   // The item symbol as it appears on the map. Must be a Unicode string exactly 1 console cell width.
+"color_grading_mask": {          // (Optional) Recolor sprite RGB, grading intensity, and opacity; see TILESET.md#item-and-creature-color-grading
+  "color": "#64A0EB",
+  "intensity": 0.35,
+  "opacity": 0.8
+},
 "looks_like": "sheet_cotton",              // hint to tilesets if this item has no tile, use the looks_like tile
 "description": "Socks. Put 'em on your feet.", // Description of the item
 "snippet_category": "snippet_category",        // Can be used instead of description, if author want to have multiple ways to describe an item. See #Snippets

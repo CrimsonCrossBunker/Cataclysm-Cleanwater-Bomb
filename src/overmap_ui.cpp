@@ -3,12 +3,14 @@
 #include <map_scale_constants.h>
 #include <memory_fast.h>
 #include <monster.h>
+#include <regional_climate.h>
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -2062,7 +2064,7 @@ class atlas_utm
             double phi = std::atan( std::sinh( psi ) );
             for( int i = 0; i < 5; ++i ) {
                 phi = std::atan( std::sinh( psi + eccentricity *
-                                          std::atanh( eccentricity * std::sin( phi ) ) ) );
+                                            std::atanh( eccentricity * std::sin( phi ) ) ) );
             }
             const double lat = phi / radians;
             if( lat < 0 || lat > 84 || std::abs( lambda ) > 95 ) {
@@ -2093,13 +2095,13 @@ class atlas_utm
         };
         static constexpr std::array<double, 4> beta = {
             -( n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360 ),
-            -( n2 / 48 + n3 / 15 - 437 * n4 / 1440 ),
-            -( 17 * n3 / 480 - 37 * n4 / 840 ), -4397 * n4 / 161280
-        };
+                -( n2 / 48 + n3 / 15 - 437 * n4 / 1440 ),
+                -( 17 * n3 / 480 - 37 * n4 / 840 ), -4397 * n4 / 161280
+            };
         double meridian;
 
         static atlas_projected_point series( const std::array<double, 4> &coeffs, double xi,
-                                            double eta ) {
+                                             double eta ) {
             atlas_projected_point result{ eta, xi };
             for( std::size_t i = 0; i < coeffs.size(); ++i ) {
                 const double harmonic = 2.0 * ( i + 1 );
@@ -2121,7 +2123,7 @@ struct atlas_chart_cell {
     nc_color color = c_dark_gray;
 };
 
-static double atlas_cell_aspect()
+double atlas_cell_aspect()
 {
 #if defined(TILES)
     return static_cast<double>( std::max( 1, fontheight ) ) / std::max( 1, fontwidth );
@@ -2130,7 +2132,7 @@ static double atlas_cell_aspect()
 #endif
 }
 
-static void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
+void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
 {
     using north_america::terrain;
     if( cell.surface != terrain::ocean ) {
@@ -2167,6 +2169,76 @@ static void color_atlas_cell( atlas_chart_cell &cell, bool elevation )
         cell.color = cell.lanes >= 4 ? c_yellow : c_light_gray;
     }
 }
+
+struct chart_scale_bar {
+    int columns;
+    std::string label;
+    std::string per_column;
+};
+
+chart_scale_bar build_chart_scale_bar( double cell_width, int max_width )
+{
+    constexpr double metre_per_foot = 0.3048;
+    constexpr double metre_per_mile = 1609.344;
+    const bool metric = get_option<std::string>( "DISTANCE_UNITS" ) == "metric";
+    const std::string per_column = metric ?
+                                   ( cell_width >= 1000.0 ? string_format( _( "%.1f km/col" ), cell_width / 1000.0 ) :
+                                     string_format( _( "%.0f m/col" ), cell_width ) ) :
+                                   ( cell_width >= metre_per_mile * 0.5 ?
+                                     string_format( _( "%.2f mi/col" ), cell_width / metre_per_mile ) :
+                                     string_format( _( "%.0f ft/col" ), cell_width / metre_per_foot ) );
+
+    struct stop_spec {
+        double metres;
+        std::string label;
+    };
+    std::vector<stop_spec> stops;
+    if( metric ) {
+        for( const int m : {
+                 100, 200, 500
+             } ) {
+            stops.push_back( { static_cast<double>( m ), string_format( _( "%d m" ), m ) } );
+        }
+        for( const int km : {
+                 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000
+             } ) {
+            stops.push_back( { km * 1000.0, string_format( _( "%d km" ), km ) } );
+        }
+    } else {
+        for( const int ft : {
+                 500, 1000, 2000
+             } ) {
+            stops.push_back( { ft * metre_per_foot, string_format( _( "%d ft" ), ft ) } );
+        }
+        stops.push_back( { 0.5 * metre_per_mile, _( "0.5 mi" ) } );
+        for( const int mi : {
+                 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000
+             } ) {
+            stops.push_back( { mi * metre_per_mile, string_format( _( "%d mi" ), mi ) } );
+        }
+    }
+
+    const int max_cols = std::clamp( max_width / 4, 8, 22 );
+    const int min_cols = std::min( 6, max_cols );
+    const int target_cols = std::clamp( max_width / 6, min_cols, max_cols );
+    int best_cols = min_cols;
+    std::string best_label = stops.front().label;
+    double best_score = 1e9;
+    for( const stop_spec &stop : stops ) {
+        const int cols = static_cast<int>( std::lround( stop.metres / std::max( 1.0, cell_width ) ) );
+        if( cols < min_cols || cols > max_cols ) {
+            continue;
+        }
+        const double err = std::abs( cols * cell_width - stop.metres ) / stop.metres;
+        const double score = err + 0.015 * std::abs( cols - target_cols );
+        if( score < best_score ) {
+            best_score = score;
+            best_cols = cols;
+            best_label = stop.label;
+        }
+    }
+    return { best_cols, best_label, per_column };
+}
 } // namespace
 
 static void show_north_america_chart( point_abs_omt initial_center, bool reveal_all )
@@ -2181,7 +2253,8 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
     controls.register_action( "HELP_KEYBINDINGS" );
 
     constexpr int omt_metres = coords::map_squares_per( coords::scale::overmap_terrain );
-    const auto start = north_america::location( project_to<coords::ms>( initial_center ) );
+    const regional_climate::coordinates start = north_america::location( project_to<coords::ms>
+            ( initial_center ) );
     regional_climate::coordinates center = start;
     int stride = 512;
     bool elevation = false;
@@ -2208,7 +2281,7 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
         auto [entry, inserted] = discovered.try_emplace( jurisdiction );
         if( inserted ) {
             entry->second = static_cast<bool>( get_avatar().maybe_get_value(
-                                                north_america::chart_discovery_key( jurisdiction ) ) );
+                                                   north_america::chart_discovery_key( jurisdiction ) ) );
         }
         return entry->second;
     };
@@ -2264,19 +2337,21 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
                 const point rounding( source_stride / 2, source_stride / 2 );
                 const int source_width = extent.x / source_stride + 3;
                 const int source_height = extent.y / source_stride + 3;
-                const auto water = north_america::raster( origin, source_width, source_height, source_stride, true );
+                const auto water = north_america::raster( origin, source_width, source_height, source_stride,
+                                   true );
                 const auto roads = elevation ? std::vector<unsigned>() :
                                    north_america::chart_roads( origin, source_width, source_height, source_stride );
                 const auto screen_at = [&]( regional_climate::coordinates geo ) -> std::optional<point> {
                     const auto p = projection.project( geo );
-                    if( !p ) {
+                    if( !p )
+                    {
                         return std::nullopt;
                     }
-                    const point screen(
-                        cursor.x + static_cast<int>( std::lround( ( p->east - midpoint->east ) / cell_width ) ),
-                        cursor.y - static_cast<int>( std::lround( ( p->north - midpoint->north ) / cell_height ) ) );
+                    const point screen = cursor + point(
+                        static_cast<int>( std::lround( ( p->east - midpoint->east ) / cell_width ) ),
+                        -static_cast<int>( std::lround( ( p->north - midpoint->north ) / cell_height ) ) );
                     return screen.x >= 0 && screen.x < width && screen.y >= 0 && screen.y < height ?
-                           std::optional<point>( screen ) : std::nullopt;
+                    std::optional<point>( screen ) : std::nullopt;
                 };
                 for( atlas_chart_cell &cell : cells ) {
                     if( !cell.position ) {
@@ -2287,7 +2362,7 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
                     const int index = source.y * source_width + source.x;
                     cell.surface = water[index];
                     if( elevation && cell.known && cell.surface == north_america::terrain::land ) {
-                        cell.metres = north_america::dem_elevation( cell.geo );
+                        cell.metres = north_america::land_elevation( cell.geo );
                     }
                 }
                 // Project thin lines forward as well, so pixel resampling does not break them up.
@@ -2346,8 +2421,10 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
         }
 
         const bool overview = stride >= 1024 && zone == 14;
-        const std::string title = elevation ? _( "North America elevation" ) : _( "North America transport" );
-        mvwprintz( chart, point::zero, c_white, overview ? _( "%s / Extended UTM %dN" ) : _( "%s / UTM %dN" ),
+        const std::string title = elevation ? _( "North America elevation" ) :
+                                  _( "North America transport" );
+        mvwprintz( chart, point::zero, c_white,
+                   overview ? _( "%s / Extended UTM %dN" ) : _( "%s / UTM %dN" ),
                    title, zone );
         for( int y = 0; y < height; ++y ) {
             for( int x = 0; x < width; ++x ) {
@@ -2356,8 +2433,26 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
             }
         }
         mvwputch( chart, cursor + point::south, c_white, '+' );
-        mvwprintz( chart, point( 0, height + 1 ), c_light_gray, _( "%.1f km/column  %s" ),
-                   cell_width / 1000.0, location );
+        const chart_scale_bar scale = build_chart_scale_bar( cell_width, width );
+        int draw_x = 0;
+        if( scale.columns >= 4 && width >= scale.columns + utf8_width( scale.label ) + 4 ) {
+            const int mid = scale.columns / 2;
+            mvwputch( chart, point( draw_x, height + 1 ), c_white, '|' );
+            for( int col = 1; col < scale.columns; ++col ) {
+                const char glyph = col == mid ? '+' : ( col < mid ? '=' : '-' );
+                const nc_color col_color = col == mid ? c_white : ( col < mid ? c_yellow : c_light_gray );
+                mvwputch( chart, point( draw_x + col, height + 1 ), col_color, glyph );
+            }
+            mvwputch( chart, point( draw_x + scale.columns, height + 1 ), c_white, '|' );
+            draw_x += scale.columns + 2;
+            mvwprintz( chart, point( draw_x, height + 1 ), c_white, "%s", scale.label );
+            draw_x += utf8_width( scale.label ) + 2;
+        }
+        if( draw_x < width ) {
+            const std::string footer = string_format( _( "(%s)  %s" ), scale.per_column, location );
+            mvwprintz( chart, point( draw_x, height + 1 ), c_light_gray, "%s",
+                       trim_by_length( footer, std::max( 0, width - draw_x ) ) );
+        }
         mvwprintz( chart, point( 0, height + 2 ), c_light_gray,
                    elevation ? _( ": <0  . 0+  ; 250+  ^ 1000+  A 2500+ m  [%s] Overmap" ) :
                    _( "= Highway  - Road  ~ Water  o City  [%s] Elevation" ),
@@ -2378,7 +2473,7 @@ static void show_north_america_chart( point_abs_omt initial_center, bool reveal_
             const atlas_utm projection( zone );
             if( const auto pos = projection.project( center ) ) {
                 const auto next = projection.unproject( { pos->east + direction->x() * cell_width * 3,
-                                  pos->north - direction->y() * cell_height * 3 } );
+                                                        pos->north - direction->y() * cell_height * 3 } );
                 if( next ) {
                     const point omt = project_to<coords::omt>( north_america::position_at( *next ) ).raw();
                     if( std::abs( omt.x ) <= 450000 && std::abs( omt.y ) <= 450000 ) {

@@ -15,7 +15,7 @@ layout(location = 4) in vec2 a_inst_uv0;    // atlas uv, top-left
 layout(location = 5) in vec2 a_inst_uv1;    // atlas uv, bottom-right
 layout(location = 6) in vec4 a_inst_color;  // rgb = tint / untextured fallback color
 layout(location = 7) in float a_inst_flags; // bit0: textured; bit1: no cutout; bit2-3: top uv rotation; bit4: side strip; bit8: silhouette side
-layout(location = 8) in float a_inst_pad;   // bit4 mode: strip v coordinate (sprite bottom edge)
+layout(location = 8) in float a_inst_pad;   // strip v coordinate, fence axis, flat-quad angle, or translucent billboard opacity
 layout(location = 9) in vec4 a_inst_emission; // rgb = explicit light-source radiance
 layout(location = 10) in float a_inst_logical_z; // undeformed display-level Z
 
@@ -45,6 +45,7 @@ layout(location = 6) out float v_wrap;
 layout(location = 7) out vec4 v_tile; // xy = tile, z = logical level, w = local wall height
 layout(location = 8) out vec4 v_emission;
 layout(location = 9) out float v_grid;
+layout(location = 10) out float v_opacity;
 
 void main()
 {
@@ -197,4 +198,8 @@ void main()
     v_flags = float( out_flags );
     v_emission = a_inst_emission;
     v_grid = 0.0;
+    // bit20 marks a sprite whose alpha is visible opacity. Only billboards
+    // carry it, in a_inst_pad; they are drawn in the translucent pass.
+    v_opacity = ( mode == 2 || mode == 3 ) && ( out_flags & 1048576 ) != 0
+                ? a_inst_pad : 1.0;
 }

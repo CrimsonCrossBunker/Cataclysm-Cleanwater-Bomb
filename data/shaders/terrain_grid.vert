@@ -27,6 +27,7 @@ layout(location = 6) out float v_wrap;
 layout(location = 7) out vec4 v_tile;
 layout(location = 8) out vec4 v_emission;
 layout(location = 9) out float v_grid;
+layout(location = 10) out float v_opacity;
 
 void main()
 {
@@ -41,6 +42,7 @@ void main()
     v_tile = vec4( world.xy, height_mapping.z, 0.0 );
     v_emission = vec4( 0.0 );
     v_grid = vertex.kind;
+    v_opacity = 1.0;
     gl_Position = mvp * vec4( world, 1.0 );
     vec2 ndc = gl_Position.xy / gl_Position.w;
     v_screen = vec2( ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5 );

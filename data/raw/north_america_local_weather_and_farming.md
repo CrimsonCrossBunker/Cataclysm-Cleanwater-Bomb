@@ -14,6 +14,7 @@ Celsius and millimetres of water.
 | `water_mm` | Approximate seasonal water requirement |
 | `water_peak` | Stage of highest water demand, from 0 at sowing to 1 at ripeness |
 | `vernalization_days` | Optional cold exposure needed for winter crops to head |
+| `photoperiod_sensitivity` | Optional long-day response, 0–1; fractional development-rate reduction at 10 hours compared with 20 hours of daylight. Defaults to 0 |
 | `root_zone_water_mm` | Optional plant-available soil water before applying terrain modifiers |
 | `harvest_yield_g_per_m2` | Optional primary harvest mass per one-square-metre plot, before water stress and the harvest option |
 
@@ -136,6 +137,70 @@ and the [Great Plains wheat production handbook](https://aes.colostate.edu/swrcr
 Pregame crops use the local seasonal weather simulation. Central Plains
 weather includes monthly precipitation and wet-day counts for Goodland,
 Dodge City, Salina and Wichita from the [NOAA 1991–2020 climate normals](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/).
+
+Crop development keeps heat and minimum growing time within the current
+growth phase. A surplus of autumn growing days cannot pay for the later
+grain-filling phase, and heat accumulated while another requirement blocks
+a phase cannot immediately advance several phases when that block clears.
+The displayed degree-day ledger still records the unadjusted weather heat
+sum; it is not a maturity guarantee when chilling, day length, water or the
+minimum growing span limits development. Photoperiod-sensitive crops also
+display their actual development percentage.
+
+Winter wheat and winter canola apply a long-day response between emergence
+and the mature/heading stage. Germination and subsequent grain filling do
+not use this reduction. The response is
+`max(0, 1 - sensitivity * (max(0, 20 - daylight_hours) / 10)^2)`;
+daylight follows local latitude and the date's fraction of the configured
+game year. Both winter profiles have a fallback sensitivity of 0.45;
+Washington and Oregon explicitly select 0.95 for wheat and 0.8 for winter
+canola. These are representative cultivar estimates. This is a simplified
+phase model, not a calibrated CERES or APSIM implementation. The distinction between thermal time,
+vernalization and photoperiod follows the
+[USDA wheat model description](https://ipad.fas.usda.gov/cropexplorer/Definitions/cssw.htm)
+and [Ottman et al.'s day-length response](https://www.ars.usda.gov/ARSUserFiles/20200500/Ottman%20et%20al.%20AgonJ2013.pdf).
+Winter canola's separate vernalization and day-length responses are described
+in [NSW DPI's growth guide](https://www.dpi.nsw.gov.au/__data/assets/pdf_file/0004/516181/Procrop-canola-growth-and-development.pdf).
+For comparison, [WSU's western Washington guide](https://wpcdn.web.wsu.edu/wp-extension/uploads/sites/2056/2023/05/Growign-Wheat-in-Western-Washington.pdf)
+places usual winter wheat harvest around mid-August. Actual game dates vary
+with weather, soil, sowing, crop speed and cultivar approximations.
+
+An optional `photoperiod_sensitivity` in the fifth field-calendar column
+selects the local cultivar response. Where that setting is absent,
+`north_america_crop_phenology.json` supplies same-crop reference coefficients
+at named climate stations. These coefficients are model estimates, not
+observed agronomic or weather measurements. Missing regions estimate a
+coefficient from the three nearest references in combined geographic and
+climate space: squared distance divided by 750 km squared, plus squared
+coldest- and warmest-month mean-temperature differences divided by 4 °C
+squared. Weights are `1 / (1 + score)^2`. The weighted mean remains within
+the reference values. If no same-crop references or local climate normals
+are available, the crop profile supplies the fallback. Spring cultivars
+never borrow winter coefficients. Resolution is cached by weather cell
+and saved on the seed at initialization; existing saved cultivar settings
+take precedence and do not change as weather or nearby fields change.
+
+Spring wheat, spring and early spring canola, barley, oats, legumes, roots
+and warm-season vegetables retain their separate base temperatures, heat
+targets and minimum growing spans. No chilling or long-day requirement is
+added to these profiles. Sowing an adapted spring cultivar in autumn, as
+in some Mexican field calendars, does not turn it into a winter cultivar.
+The distinct heat bases used in Canadian crop models are documented by
+[AAFC](https://agriculture.canada.ca/en/agricultural-production/weather/agroclimate-maps/about-agroclimate-maps).
+The phase boundaries also apply to these crops, without changing their
+regional sowing windows. Perennial terrain fruit retains its separate
+annual ripening model.
+
+Heat, equivalent chilling days, active growing days and the post-harvest
+standing window scale by `364 / days(calendar::year_length())`. Solar
+calculations use the same configured year's fraction, including pregame
+dates; no real-world year length is used as elapsed game time.
+Untouched autogenerated winter fields whose recorded history ends no later
+than game start can rebuild that pregame history once with this model.
+Their sowing date is retained and water ledgers are rebuilt together.
+Player-planted crops, fertilized or irrigated fields, and fields with
+recorded post-start progress are not rewound. Terrain and other saved
+objects are not regenerated.
 
 Outdoor winter wheat can be relay-planted with corn from heading onward
 when the weather is warm enough. The corn can establish under the wheat

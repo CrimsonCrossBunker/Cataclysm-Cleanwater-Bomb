@@ -56,8 +56,8 @@ class world_content_transaction;
 namespace detail
 {
 std::vector<std::pair<std::string, std::string>> overmap_special_migration_snapshot();
-}
-}
+} // namespace detail
+} // namespace cata::lua_platform
 
 using join_map = std::unordered_map<cube_direction, mutable_overmap_terrain_join>;
 using overmap_land_use_code_id = string_id<overmap_land_use_code>;
@@ -725,6 +725,8 @@ struct overmap_special_spawns : public overmap_spawns {
 struct overmap_special_locations {
     tripoint_rel_omt p;
     cata::flat_set<string_id<overmap_location>> locations;
+    // True only when inherited from surface defaults so explicit z != 0 constraints stay strict.
+    bool allow_default_terrain = false;
 
     /**
      * Returns whether this terrain of the special can be placed on the specified terrain.

@@ -49,6 +49,7 @@
 #include "character_id.h"
 #include "clzones.h"
 #include "colony.h"
+#include "color_grading_mask.h"
 #include "color.h"
 #include "creature_tracker.h"
 #include "cursesdef.h"
@@ -688,6 +689,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         return;
     }
     CATA_PROFILE_SCOPE_NAMED( "tiles.draw" );
+    tileset_ptr->trim_tinted_tiles();
     std::optional<int> invalid_silhouette_sprite;
 
     // Prevent divide-by-zero if no tile width/height specified
@@ -830,12 +832,15 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
     // Invalidate this view when its viewport changes.
     point_rel_ms top_left( min_col, min_row );
     point_rel_ms bottom_right( max_col, max_row );
-    if( top_left != prev_top_left_ || bottom_right != prev_bottom_right_ || o != prev_o_ ) {
+    const bool underwater_view = you.is_underwater();
+    if( top_left != prev_top_left_ || bottom_right != prev_bottom_right_ || o != prev_o_ ||
+        underwater_view != prev_underwater_ ) {
         set_draw_cache_dirty();
     }
     prev_top_left_ = top_left;
     prev_bottom_right_ = bottom_right;
     prev_o_ = o;
+    prev_underwater_ = underwater_view;
 
     {
         CATA_PROFILE_SCOPE_NAMED( "tiles.map_memory_prepare" );
@@ -1251,8 +1256,13 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                     draw_points_cache_.tiles[zlevel][row].emplace_back( tile_render_info::tile_view_data{ pos },
                             tile_render_info::tile_render_scratch{},
                             sprite_var );
-                    // Stop building draw points below when floor reached
-                    if( here.dont_draw_lower_floor( pos ) ) {
+                    const ter_t &surface = here.ter( pos ).obj();
+                    const bool opaque_water = !underwater_view &&
+                                              surface.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) &&
+                                              surface.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) &&
+                                              !surface.has_flag( ter_furn_flag::TFLAG_WATER_CUBE );
+                    // Deep water hides its submerged column from an above-water observer.
+                    if( opaque_water || here.dont_draw_lower_floor( pos ) ) {
                         break;
                     }
                 }
@@ -1399,7 +1409,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                     mon ? mon->id : mtype_id::NULL_ID(),
                                     itm.has_itype_variant()
                                     ? itm.itype_variant().id : std::string{},
-                                    count, true );
+                                    count, true, itm.get_color_grading_mask() );
                             } else {
                                 var->set_item_content( itype_id::NULL_ID(),
                                                        mtype_id::NULL_ID(), std::string{},
@@ -1677,7 +1687,8 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         std::unordered_map<tripoint_abs_omt, snow_cover> snow_cover_for_cell;
         const weather_manager &weather = get_weather_const();
         const auto ground_snow = [&]( const tripoint_bub_ms & pos ) {
-            if( !here.inbounds( pos ) ) {
+            if( !here.inbounds( pos ) || here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
+                here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
                 return snow_cover::none;
             }
             const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( here.get_abs( pos ) ) );
@@ -1685,9 +1696,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
             if( inserted ) {
                 entry->second = classify_snow( weather.get_snow_depth_mm( cell ) );
             }
-            if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ||
-                here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos ) ||
-                here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos ) ) {
+            if( entry->second == snow_cover::none || here.is_open_air( pos ) || here.is_roofed( pos ) ) {
                 return snow_cover::none;
             }
             return entry->second;
@@ -2050,7 +2059,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 // Clip is per-target; clear defensively for reused mask.
                                 RenderSetClipRect( renderer, nullptr );
                                 SetRenderDrawBlendMode( renderer, SDL_BLENDMODE_NONE );
-                                SetRenderDrawColor( renderer, 0, 0, 0, 0 );
+                                SetRenderDrawColor( renderer, 255, 255, 255, 0 );
                                 const SDL_Rect clear_rect = { 0, 0, batch_union.w, batch_union.h };
                                 RenderFillRect( renderer, &clear_rect );
 
@@ -2073,8 +2082,18 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                             rec.destination.w,
                                             rec.destination.h
                                         };
+                                        const auto &atlas = sil->get_texture_ptr();
+                                        Uint8 saved_alpha = 255;
+                                        SDL_BlendMode saved_blend = SDL_BLENDMODE_BLEND;
+                                        SDL_GetTextureAlphaMod( atlas.get(), &saved_alpha );
+                                        SDL_GetTextureBlendMode( atlas.get(), &saved_blend );
+                                        SetTextureBlendMode( atlas, SDL_BLENDMODE_BLEND );
+                                        SetTextureAlphaMod( atlas, static_cast<Uint8>( std::lround(
+                                                                saved_alpha * rec.opacity ) ) );
                                         sil->render_copy_ex( renderer, &mask_dest, rec.angle, nullptr,
                                                              static_cast<CataFlipMode>( rec.flip ) );
+                                        SetTextureAlphaMod( atlas, saved_alpha );
+                                        SetTextureBlendMode( atlas, saved_blend );
                                     }
                                 }
                                 // Explicit restore before phase 2 so a failure
@@ -2247,7 +2266,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             ++last;
                         }
                         // Background pads stay below every foreground on their own layer.
-                        for( const auto pass : {
+                        for( const subtile_vpart_pass pass : {
                                  subtile_vpart_pass::background, subtile_vpart_pass::foreground
                              } ) {
                             for( size_t i = first; i < last; ++i ) {
@@ -3416,8 +3435,8 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int subtile, int rota, lit_level ll,
                                       bool apply_night_vision_goggles, int &height_3d, int intensity )
 {
-    return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
-            ll, -1, apply_night_vision_goggles, height_3d, intensity, "", point() );
+    return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
+                                            ll, apply_night_vision_goggles, height_3d, intensity, "", point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3425,8 +3444,8 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int subtile, int rota, lit_level ll,
                                       bool apply_night_vision_goggles, int &height_3d )
 {
-    return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
-            ll, -1, apply_night_vision_goggles, height_3d, 0, "", point() );
+    return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
+                                            ll, apply_night_vision_goggles, height_3d, 0, "", point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3435,9 +3454,9 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       bool apply_night_vision_goggles, int &height_3d,
                                       int intensity_level, const std::string &variant )
 {
-    return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
-            ll, -1, apply_night_vision_goggles, height_3d, intensity_level,
-            variant, point() );
+    return cata_tiles::draw_from_id_string( id, category, subcategory, pos, subtile, rota,
+                                            ll, apply_night_vision_goggles, height_3d, intensity_level,
+                                            variant, point() );
 }
 
 bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY category,
@@ -3447,6 +3466,17 @@ bool cata_tiles::draw_from_id_string( const std::string &id, TILE_CATEGORY categ
                                       int intensity_level, const std::string &variant,
                                       const point &offset )
 {
+    restore_on_out_of_scope<std::optional<color_grading_mask>> restore_mask( pending_color_grading_ );
+    restore_on_out_of_scope<bool> restore_frozen( pending_frozen_fallback_ );
+    if( category == TILE_CATEGORY::TERRAIN ) {
+        const ter_str_id type( id );
+        pending_color_grading_ = type.is_valid() ? type->color_grading : std::nullopt;
+        pending_frozen_fallback_ = false;
+    } else if( category == TILE_CATEGORY::FURNITURE ) {
+        const furn_str_id type( id );
+        pending_color_grading_ = type.is_valid() ? type->color_grading : std::nullopt;
+        pending_frozen_fallback_ = false;
+    }
     return cata_tiles::draw_from_id_string_internal( id, category, subcategory, pos, subtile, rota,
             ll, -1, apply_night_vision_goggles, height_3d, intensity_level,
             variant, offset );
@@ -3590,7 +3620,8 @@ static std::optional<texture_draw_data> make_texture_draw_data_3d( const texture
 
 bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY category,
         const tripoint_bub_ms &p, int subtile, int rota, bool force_rota,
-        sprite_layers_3d &out, const std::string &variant )
+        sprite_layers_3d &out, const std::string &variant,
+        const std::optional<color_grading_mask> &mask, bool frozen_fallback )
 {
     out = sprite_layers_3d{};
     // the variant joins the FIRST lookup (vehicle parts: vp_frame_wood ->
@@ -3623,6 +3654,20 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
     out.bg_variant_count = static_cast<int>( ttype.bg.size() );
     out.offset = ttype.offset;
     out.resolved_id = &res->id();
+    out.frozen_fallback = frozen_fallback || ( variant == "frozen" &&
+                          res->id().find( "_var_frozen" ) == std::string::npos );
+    const bool apply_frozen = out.frozen_fallback;
+    const auto grade = [this, &mask, apply_frozen]( int index ) {
+        const texture *sprite = tileset_ptr->get_tile( index );
+        if( mask && mask->active() && sprite ) {
+            sprite = tileset_ptr->get_color_graded_tile( renderer, index, *mask, sprite );
+        }
+        if( apply_frozen && sprite ) {
+            sprite = tileset_ptr->get_color_graded_tile( renderer, index,
+                     frozen_color_grading_mask(), sprite );
+        }
+        return sprite;
+    };
     // draw_from_id_string_internal zeroes rota on non-rotating tiles so plain
     // floors never rotate; vertical-face 3D callers opt out to keep their
     // straight "edge" convention
@@ -3661,7 +3706,7 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
                 out.fg_index = use_rota % static_cast<int>( fg->size() );
             }
             out.fg_sprite = ( *fg )[out.fg_index];
-            out.fg = make_texture_draw_data_3d( tileset_ptr->get_tile( ( *fg )[out.fg_index] ),
+            out.fg = make_texture_draw_data_3d( grade( ( *fg )[out.fg_index] ),
                                                 &out.fg_owner );
             out.fg_found = out.fg.has_value();
         }
@@ -3672,7 +3717,7 @@ bool cata_tiles::resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY 
             // a bg without manual rotations is never rotated (draw_sprite_at)
             out.bg_index = bg->size() == 1 ? 0 : use_rota % static_cast<int>( bg->size() );
             out.bg_sprite = ( *bg )[out.bg_index];
-            out.bg = make_texture_draw_data_3d( tileset_ptr->get_tile( ( *bg )[out.bg_index] ),
+            out.bg = make_texture_draw_data_3d( grade( ( *bg )[out.bg_index] ),
                                                 &out.bg_owner );
             out.bg_found = out.bg.has_value();
         }
@@ -4125,6 +4170,8 @@ bool cata_tiles::draw_from_id_string_internal( const std::string &id, TILE_CATEG
         rp.tint = pending_part_tint_;
         render_offset += pending_part_offset_;
     }
+    rp.color_grading = pending_color_grading_;
+    rp.frozen_fallback = pending_frozen_fallback_;
     draw_tile_at( display_tile, screen_pos, loc_rand, rota, rp,
                   retract, height_3d, render_offset, /*allow_diagonal_rota:*/ category == TILE_CATEGORY::BULLET );
 
@@ -4243,6 +4290,12 @@ bool cata_tiles::draw_sprite_at(
         return true;
     }
 
+    const float opacity = rp.color_grading ? rp.color_grading->opacity : 1.0f;
+    if( std::lround( 255.0f * opacity ) == 0 ) {
+        height_3d += tile.height_3d;
+        return true;
+    }
+
     // blit foreground based on rotation
     bool rotate_sprite = false;
     int sprite_num = 0;
@@ -4276,19 +4329,51 @@ bool cata_tiles::draw_sprite_at(
     sprite_command_frame::submission_guard cancel_unsubmitted( frame );
     const texture *sprite_tex = tileset_ptr->get_tile( sprite_index );
 
-    // Painted parts use a CPU-recolored texture instead of the base atlas.
-    const cata_shader::variant_kind variant = rp.tint ? cata_shader::variant_kind::NORMAL
-            : compute_variant_kind( rp.ll, rp.use_night_vision_tiles );
+    const bool recolored = rp.tint || rp.frozen_fallback ||
+                           ( rp.color_grading && rp.color_grading->active() );
+    if( rp.tint ) {
+        if( const texture *tinted = tileset_ptr->get_tinted_tile(
+                                        renderer, sprite_index, *rp.tint, sprite_tex ) ) {
+            sprite_tex = tinted;
+        } else if( renderer_boundary_recovery_pending() ||
+                   display_buffer_scope_recovery_pending() ) {
+            display_buffer_scope_signal_recovery_required();
+            throw std::runtime_error(
+                "cata_tiles::draw_sprite_at: get_tinted_tile lost render target boundary" );
+        }
+    }
+
+    const auto apply_mask = [this, sprite_index, &sprite_tex]( const color_grading_mask & mask,
+    const std::string &filter = "" ) {
+        if( const texture *graded = tileset_ptr->get_color_graded_tile(
+                                        renderer, sprite_index, mask, sprite_tex, filter ) ) {
+            sprite_tex = graded;
+        } else if( renderer_boundary_recovery_pending() ||
+                   display_buffer_scope_recovery_pending() ) {
+            display_buffer_scope_signal_recovery_required();
+            throw std::runtime_error(
+                "cata_tiles::draw_sprite_at: color grading lost render target boundary" );
+        }
+    };
+    if( rp.color_grading && rp.color_grading->active() ) {
+        apply_mask( *rp.color_grading );
+    }
+    if( rp.frozen_fallback ) {
+        apply_mask( frozen_color_grading_mask() );
+    }
+
+    const cata_shader::variant_kind variant = compute_variant_kind( rp.ll,
+            rp.use_night_vision_tiles );
     bool shader_bound = false;
-    // Try the GPU shader variant first. On success the main atlas drives
-    // the render and the variant transform happens per-pixel in the
+    // Try the GPU shader variant first. On success the prepared source texture
+    // drives the render and the variant transform happens per-pixel in the
     // fragment shader. On unsupported variant (untinted NORMAL, custom MEMORY
     // preset, clean session-disable) try_begin reports use_atlas; abort_frame
     // means undefined shader state -- latch recovery and throw.
     const bool use_subtile_angle = rotate_sprite && pending_part_exact_angle_deg_.has_value();
     const bool scene_lit = smooth_lighting::lit_path_for( smooth_lighting_active,
                            rp.light == draw_light::scene, lit_extent.covers( rp.pos ) ) &&
-                           !rp.tint && !allow_diagonal_rota && !use_subtile_angle;
+                           !allow_diagonal_rota && !use_subtile_angle;
     // sprites that keep their lit_level's look draw classic while lighting is on
     const bool shown_unlit = smooth_lighting_active && !scene_lit;
     if( test_draw_light_log && test_draw_id ) {
@@ -4305,7 +4390,7 @@ bool cata_tiles::draw_sprite_at(
     if( cata_shader::variant_pass *vp = get_shared_variant_pass() ) {
         vp->set_lit_suspended( shown_unlit );
         const cata_shader::variant_pass::begin_result br =
-            vp->try_begin( variant, !rp.tint && m_zlev_tint_bound );
+            vp->try_begin( variant, m_zlev_tint_bound );
         if( br == cata_shader::variant_pass::begin_result::abort_frame ) {
             display_buffer_scope_signal_recovery_required();
             throw std::runtime_error(
@@ -4317,7 +4402,21 @@ bool cata_tiles::draw_sprite_at(
     //use night vision colors when in use
     //then use low light tile if available
     if( !shader_bound ) {
-        if( rp.ll == lit_level::MEMORIZED ) {
+        if( recolored ) {
+            std::string filter;
+            if( variant == cata_shader::variant_kind::MEMORY ) {
+                filter = tileset_ptr->get_memory_map_mode_at_upload();
+            } else if( variant == cata_shader::variant_kind::SHADOW ) {
+                filter = "color_pixel_grayscale";
+            } else if( variant == cata_shader::variant_kind::NIGHT ) {
+                filter = "color_pixel_nightvision";
+            } else if( variant == cata_shader::variant_kind::OVEREXPOSED ) {
+                filter = "color_pixel_overexposed";
+            }
+            if( !filter.empty() ) {
+                apply_mask( color_grading_mask{}, filter );
+            }
+        } else if( rp.ll == lit_level::MEMORIZED ) {
             if( const texture *ptr = tileset_ptr->get_memory_tile( sprite_index ) ) {
                 sprite_tex = ptr;
             }
@@ -4335,19 +4434,6 @@ bool cata_tiles::draw_sprite_at(
             if( const texture *ptr = tileset_ptr->get_shadow_tile( sprite_index ) ) {
                 sprite_tex = ptr;
             }
-        }
-    }
-
-    // Recolor the chosen (light-adjusted) sprite toward the vehicle part's paint.
-    if( rp.tint ) {
-        if( const texture *tinted = tileset_ptr->get_tinted_tile(
-                                        renderer, sprite_index, *rp.tint, sprite_tex ) ) {
-            sprite_tex = tinted;
-        } else if( renderer_boundary_recovery_pending() ||
-                   display_buffer_scope_recovery_pending() ) {
-            display_buffer_scope_signal_recovery_required();
-            throw std::runtime_error(
-                "cata_tiles::draw_sprite_at: get_tinted_tile lost render target boundary" );
         }
     }
 
@@ -4436,7 +4522,7 @@ bool cata_tiles::draw_sprite_at(
                                              ( geometry.flip_vertical ? SDL_FLIP_VERTICAL : SDL_FLIP_NONE ) );
         m_cur_tint_sprites->push_back( { sprite_index,
             { destination.origin.x, destination.origin.y, destination.size.x, destination.size.y },
-            geometry.angle, static_cast<int>( render_flip ) } );
+            geometry.angle, static_cast<int>( render_flip ), opacity } );
     }
 
     // only a bound sprite shader decodes the tint from the vertex color; with
@@ -4478,7 +4564,9 @@ bool cata_tiles::draw_sprite_at(
     }
     if( pending_gray_overlay_ ) {
         const SDL_Color &color = *pending_gray_overlay_;
-        command.gray_overlay = std::array<std::uint8_t, 4> { color.r, color.g, color.b, color.a };
+        command.gray_overlay = std::array<std::uint8_t, 4> { color.r, color.g, color.b,
+                static_cast<std::uint8_t>( std::lround( color.a * opacity ) )
+                                                           };
     }
     bool d3d_adjustment = false;
 #if defined(_WIN32) && defined(CROSS_LINUX)
@@ -4855,6 +4943,8 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
                                                    layer_variant ) ) {
                             continue;
                         }
+                        restore_on_out_of_scope restore_mask( pending_color_grading_ );
+                        pending_color_grading_ = i.color_grading;
                         // if we have found info on the item go through and draw its stuff
                         draw_from_id_string( sprite_to_draw, TILE_CATEGORY::ITEM, layer_it_category, p, 0,
                                              0, layer_lit, layer_nv, height_3d, 0, layer_variant,
@@ -4951,6 +5041,8 @@ bool cata_tiles::draw_field_or_item( const tripoint_bub_ms &p, const lit_level l
                     m_draw_light = draw_light::fixed;
                 }
 
+                restore_on_out_of_scope restore_mask( pending_color_grading_ );
+                pending_color_grading_ = it_overridden ? it_type->color_grading : cap.item_color_grading;
                 ret_draw_items = draw_from_id_string( disp_id, TILE_CATEGORY::ITEM, it_category, p, 0,
                                                       0, lit, nv, height_3d, 0, variant );
                 if( ret_draw_items && hilite ) {
@@ -5167,7 +5259,7 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
             while( last < entries.size() && entries[last].first == entries[first].first ) {
                 ++last;
             }
-            for( const auto pass : {
+            for( const subtile_vpart_pass pass : {
                      subtile_vpart_pass::background, subtile_vpart_pass::foreground
                  } ) {
                 for( size_t i = first; i < last; ++i ) {
@@ -5759,6 +5851,7 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
                                     lit_level::LIT, false, height_3d );
     }
     bool result = false;
+    bool frozen_fallback = false;
     if( view.rider ) {
         int rider_height = 6;
         draw_entity_view( *view.rider, p, ll, rider_height );
@@ -5767,6 +5860,14 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
         const std::string &id = !view.ridden_body.empty() &&
                                 tileset_ptr->find_tile_type( view.ridden_body ) ?
                                 view.ridden_body : view.body;
+        restore_on_out_of_scope restore_mask( pending_color_grading_ );
+        restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+        pending_color_grading_ = view.color_grading;
+        const std::optional<tile_lookup_res> resolved = find_tile_looks_like( id, TILE_CATEGORY::MONSTER,
+                view.variant );
+        frozen_fallback = view.variant == "frozen" &&
+                          ( !resolved || resolved->id().find( "_var_frozen" ) == std::string::npos );
+        pending_frozen_fallback_ = frozen_fallback;
         result = draw_from_id_string( id, TILE_CATEGORY::MONSTER, view.species, p, corner,
                                       view.rotation, view.overridden ? lit_level::LIT : ll, false, height_3d,
                                       0, view.variant );
@@ -5776,6 +5877,8 @@ bool cata_tiles::draw_critter_at( const tripoint_bub_ms &p, lit_level ll, int &h
         result = view.character_result;
     }
     if( view.monster_overlays ) {
+        restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+        pending_frozen_fallback_ = frozen_fallback;
         draw_entity_view( *view.monster_overlays, p, ll, height_3d );
     }
     if( result && !view.disposition.empty() && show_creature_overlay_icons ) {
@@ -5977,6 +6080,10 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
                                    lit_level ll, int &height_3d )
 {
     const int base_height = height_3d;
+    restore_on_out_of_scope restore_mask( pending_color_grading_ );
+    restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+    const bool frozen_fallback = pending_frozen_fallback_;
+    pending_color_grading_ = view.color_grading;
     if( !view.body.empty() ) {
         const auto category = to_TILE_CATEGORY.find( view.category );
         if( category == to_TILE_CATEGORY.end() ) {
@@ -5987,7 +6094,13 @@ void cata_tiles::draw_entity_view( const entity_render_view &view, const tripoin
                                  category->second, empty_string, p, corner, view.rotation, ll, false, height_3d );
         }
     }
-    for( const auto &overlay : view.overlays ) {
+    for( size_t i = 0; i < view.overlays.size(); ++i ) {
+        const auto &overlay = view.overlays[i];
+        const bool icon = is_creature_overlay_icon( overlay.first );
+        pending_color_grading_ = icon ? std::nullopt :
+                                 i < view.overlay_masks.size() && view.overlay_masks[i] ?
+                                 view.overlay_masks[i] : view.color_grading;
+        pending_frozen_fallback_ = !icon && frozen_fallback;
         std::string id = overlay.first;
         if( find_overlay_looks_like( view.male, overlay.first, overlay.second, id ) ) {
             int overlay_height = view.stack_overlays ? height_3d : base_height;
@@ -6014,6 +6127,10 @@ void cata_tiles::draw_entity_with_overlays( const monster &mon, const tripoint_b
 
 bool cata_tiles::draw_item_highlight( const tripoint_bub_ms &pos, int &height_3d )
 {
+    restore_on_out_of_scope restore_mask( pending_color_grading_ );
+    restore_on_out_of_scope restore_frozen( pending_frozen_fallback_ );
+    pending_color_grading_.reset();
+    pending_frozen_fallback_ = false;
     restore_on_out_of_scope<draw_light> restore_light( m_draw_light );
     m_draw_light = draw_light::fixed;
     return draw_from_id_string( ITEM_HIGHLIGHT, TILE_CATEGORY::NONE, empty_string, pos, 0, 0,

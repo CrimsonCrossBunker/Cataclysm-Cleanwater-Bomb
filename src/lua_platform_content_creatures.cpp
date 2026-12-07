@@ -58,6 +58,7 @@ extern "C" {
 #include "bodypart.h"
 #include "calendar.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "damage.h"
 #include "disease.h"
 #include "effect.h"
@@ -65,6 +66,7 @@ extern "C" {
 #include "enum_conversions.h"
 #include "field_type.h"
 #include "generic_factory.h"
+#include "lua_platform_values.h"
 #include "mattack_actors.h"
 #include "mattack_common.h"
 #include "mondefense.h"
@@ -686,6 +688,7 @@ struct monster_definition_data {
     authored_text description;
     std::string symbol = "?";
     std::string color = "white";
+    std::optional<color_grading_mask> color_grading;
     std::string looks_like;
     std::string body_type;
     std::string default_faction;
@@ -3272,6 +3275,8 @@ void creatures_content_transaction::install_lua_api( sol::state &lua, sol::table
                                   "monster description" );
         definition->symbol = options.get_or( "symbol", std::string( "?" ) );
         definition->color = options.get_or( "color", std::string( "white" ) );
+        definition->color_grading = color_grading_mask_from_lua(
+                                        options["color_grading_mask"], "Monster color_grading_mask" );
         definition->looks_like = options.get_or( "looks_like", std::string() );
         definition->body_type = options.get_or( "body_type", std::string() );
         definition->default_faction = options.get_or( "default_faction", std::string() );
@@ -5290,6 +5295,7 @@ void creatures_content_transaction::impl::apply_monster()
                              source.description.native();
         native.sym = source.symbol;
         native.color = color_from_string( source.color, report_color_error::no );
+        native.color_grading = source.color_grading;
         native.looks_like = source.looks_like;
         native.bodytype = source.body_type;
         native.default_faction = mfaction_str_id( source.default_faction );
@@ -6631,6 +6637,10 @@ void creatures_content_transaction::append_fingerprint(
             hash_part( state, value.description );
             hash_part( state, value.symbol );
             hash_part( state, value.color );
+            if( value.color_grading ) {
+                hash_part( state, "color_grading_mask" );
+                hash_part( state, color_grading_mask_fingerprint( *value.color_grading ) );
+            }
             hash_part( state, value.looks_like );
             hash_part( state, value.body_type );
             hash_part( state, value.default_faction );

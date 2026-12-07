@@ -75,6 +75,7 @@ layout(location = 6) in float v_wrap;
 layout(location = 7) in vec4 v_tile; // xy = tile, z = logical level, w = local wall height
 layout(location = 8) in vec4 v_emission;
 layout(location = 9) in float v_grid;
+layout(location = 10) in float v_opacity;
 
 layout(location = 0) out vec4 out_color;
 layout(location = 1) out vec4 out_emissive;
@@ -404,6 +405,9 @@ void main()
 
     bool textured = ( flags & 1 ) != 0;
     bool no_discard = ( flags & 2 ) != 0;
+    // bit14 is the water surface, bit15 shadow-only geometry, bit20 a sprite
+    // whose alpha is visible opacity (translucent pass).
+    bool translucent = ( flags & 1048576 ) != 0;
     // Alpha is an internal composite mask, not visible transparency. Distant
     // structural LOD and creature relations use distinct, exactly representable
     // values in the R8 offscreen target; the composite restores full opacity.
@@ -417,14 +421,15 @@ void main()
     } else if( ( flags & 8192 ) != 0 ) {
         composite_alpha = 0.75;
     }
-    vec4 sampled = vec4( 1.0 );
+    vec4 sampled = vec4( 1.0, 1.0, 1.0, v_opacity );
     if( textured ) {
         if( v_grid > 1.5 ) {
             sampled = texture( cliff_tex, instance_uv );
         } else {
             sampled = texture( atlas_tex, instance_uv );
         }
-        if( !no_discard && sampled.a < 0.1 ) {
+        sampled.a *= v_opacity;
+        if( !no_discard && !translucent && sampled.a < 0.1 ) {
             discard;
         }
         // field layers: bit7 (128) renders translucent pixels as a screen-door
@@ -433,6 +438,12 @@ void main()
         if( ( flags & 128 ) != 0 && sampled.a < 0.9 && hash > sampled.a ) {
             discard;
         }
+    }
+    if( translucent ) {
+        if( sampled.a <= 0.0 ) {
+            discard;
+        }
+        composite_alpha = sampled.a;
     }
     if( effect_params.w > 0.5 ) {
         out_color = vec4( 0.0 );
@@ -459,7 +470,9 @@ void main()
     }
     // Night vision keeps its own reference palette and brightness hand-over.
     if( nv_params.x > 0.5 ) {
-        vec3 base = textured ? sampled.rgb : instance_color.rgb;
+        // bit21: the vertex RGB is part of the source color (glyph fallback),
+        // so it has to be multiplied into the sampled glyph before grading.
+        vec3 base = textured && ( flags & 2097152 ) == 0 ? sampled.rgb : display_rgb;
         float light = clamp( instance_color.a, 0.0, 1.0 );
         float av = ( base.r + base.g + base.b ) / 3.0;
         float night = min( av * ( av * 0.75 + 64.0 / 255.0 ) + 16.0 / 255.0, 1.0 );

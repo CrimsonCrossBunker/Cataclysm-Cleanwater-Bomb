@@ -16856,19 +16856,40 @@ bool shatter_frozen_activity_actor::has_tool( const Character &who )
                        ( tool->get_quality( hammer ) >= 2 || tool->has_flag( dig_tool ) ) ) );
 }
 
-void shatter_frozen_activity_actor::start( player_activity &act, Character & )
+static void frozen_tool_failure( const Character &who )
 {
+    if( const auto tool = who.get_wielded_item() ) {
+        who.add_msg_if_player( m_info, _( "That frozen creature looks too hard to smash with your %s." ),
+                               tool->tname() );
+    } else {
+        who.add_msg_if_player( m_info,
+                               _( "That frozen creature looks too hard to smash with your bare hands." ) );
+    }
+}
+
+void shatter_frozen_activity_actor::start( player_activity &act, Character &who )
+{
+    if( !has_tool( who ) ) {
+        frozen_tool_failure( who );
+        act.set_to_null();
+        return;
+    }
     act.moves_total = act.moves_left = INT_MAX;
 }
 
 void shatter_frozen_activity_actor::do_turn( player_activity &act, Character &who )
 {
+    if( !has_tool( who ) ) {
+        frozen_tool_failure( who );
+        act.set_to_null();
+        return;
+    }
     const auto target = get_creature_tracker().find_by_uid( target_uid );
     map &here = get_map();
     if( !target || target->is_dead() || !target->is_weather_frozen() ||
         target->posz() != who.posz() || rl_dist( who.pos_bub(), target->pos_bub() ) > 1 ||
         !who.sees( here, *target ) ||
-        !here.clear_path( who.pos_bub(), target->pos_bub(), 1, 1, 100 ) || !has_tool( who ) ) {
+        !here.clear_path( who.pos_bub(), target->pos_bub(), 1, 1, 100 ) ) {
         who.add_msg_if_player( m_info, _( "You can no longer smash that frozen creature." ) );
         act.set_to_null();
         return;

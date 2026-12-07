@@ -22,6 +22,7 @@
 #include "cata_lazy.h"
 #include "cata_utility.h"
 #include "character_id.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
@@ -2687,6 +2688,9 @@ class item : public visitable
 
         void clear_itype_variant();
 
+        std::optional<color_grading_mask> get_color_grading_mask() const;
+        void set_color_grading_mask( const std::optional<color_grading_mask> &mask );
+
         /** Description of the item provided by the variant, or an empty string. */
         std::string variant_description() const;
 
@@ -3647,6 +3651,7 @@ class item : public visitable
 
         /** If the item has a gun variant, this points to it. */
         const itype_variant_data *_itype_variant = nullptr;
+        std::optional<color_grading_mask> color_grading_override;
 
         /**
          * Data for items that represent in-progress crafts.

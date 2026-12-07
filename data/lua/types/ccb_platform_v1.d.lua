@@ -671,6 +671,7 @@ local ModDefinition = {}
 ---@field description? string|LocalizedText Player-facing description; plural text is rejected.
 ---@field symbol? string Map symbol; defaults to `?`.
 ---@field color? string Native color id.
+---@field color_grading_mask? CcbColorGradingMask Omit to inherit from `copy_from`; `{}` sets an identity mask.
 ---@field category? string Native item-category id.
 ---@field looks_like? string Existing item id used for presentation.
 ---@field default_container? string Default package item id; `null` explicitly disables inherited packaging.
@@ -1664,6 +1665,7 @@ function BodyGraphDefinition:part(symbol, options) end
 ---@field description? string|LocalizedText Player-facing description.
 ---@field symbol? string Exactly one display-cell glyph.
 ---@field color? string Native color name.
+---@field color_grading_mask? CcbColorGradingMask Default sprite mask for instances of this monster type.
 ---@field looks_like? string Tileset fallback id.
 ---@field body_type? string Native visual body-type tag.
 ---@field default_faction string Existing or same-transaction MonsterFaction id.
@@ -3037,11 +3039,16 @@ function ConstructionDefinition:pre_flag(flag_id, force_terrain) end
 ---@return ConstructionDefinition self
 function ConstructionDefinition:post_flag(flag_id) end
 
+---@class CcbMapColorGradingMask
+---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected.
+---@field intensity? number Finite 0..1 recoloring strength; defaults to 1. Terrain and furniture do not support sprite opacity changes.
+
 ---@class FurnitureDefinitionOptions
 ---@field id string Stable furniture id.
 ---@field name string Player-facing furniture name.
 ---@field description? string Furniture description.
 ---@field color string Native color name.
+---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol string Single map symbol character.
 ---@field move_cost_mod? integer Native signed-int move cost modifier; negative values make the furniture impassable.
 ---@field required_str? integer Non-negative strength required to move through.
@@ -3073,6 +3080,7 @@ function FurnitureDefinition:on_examine(handler_id) end
 ---@field name string Player-facing terrain name.
 ---@field description? string Terrain description.
 ---@field color string Native color name.
+---@field color_grading_mask? CcbMapColorGradingMask Type-level sprite recoloring; omitted or nil means no grading in this complete definition.
 ---@field symbol string Single map symbol character.
 ---@field move_cost? integer Non-negative move cost modifier.
 ---@field light_emitted? integer Non-negative light emitted.
@@ -10185,6 +10193,11 @@ function CcbItemCategoriesApi.set_spawn_rate(id, rate) end
 ---@return CcbResult result `value` is a CcbItemCategorySpawnRateBatchResult.
 function CcbItemCategoriesApi.set_spawn_rates(updates) end
 
+---@class CcbColorGradingMask
+---@field color? string|integer[] Opaque hex/named RGB color or dense three-channel RGB array (0..255); random selectors and console color names are rejected. Reads return hex.
+---@field intensity? number Finite 0..1 blend with the vehicle-paint recoloring result; defaults to 1.
+---@field opacity? number Finite 0..1 multiplier of the source sprite alpha; defaults to 1.
+
 ---@class CcbItemsApi
 local CcbItemsApi = {}
 
@@ -10201,8 +10214,15 @@ function CcbItemsApi.transfer(item_handle, source_holder, destination_holder, qu
 function CcbItemsApi.page(holder, options, continuation) end
 ---@param handle GameHandle Exact live item handle.
 ---@param relation_limit? integer
----@return CcbResult result `value` is a detached bounded item snapshot.
+---@return CcbResult result `value` is a detached bounded item snapshot, including optional effective `color_grading_mask` (CcbColorGradingMask).
 function CcbItemsApi.snapshot(handle, relation_limit) end
+---@param handle GameHandle Exact live item handle.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil.
+function CcbItemsApi.get_color_grading_mask(handle) end
+---@param handle GameHandle Exact live item handle.
+---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
+function CcbItemsApi.set_color_grading_mask(handle, mask) end
 ---@param id GameId GameId<item>
 ---@return integer
 function CcbItemsApi.food_fun(id) end
@@ -12577,6 +12597,7 @@ local CcbPlatformGameplayApi = {}
 ---@field truncated boolean
 
 ---@class CcbCreatureSnapshot
+---@field color_grading_mask? CcbColorGradingMask Detached effective type or instance mask.
 ---@field kind 'avatar'|'npc'|'monster'|'creature'
 ---@field name string
 ---@field display_name string
@@ -12611,6 +12632,15 @@ function CcbCreaturesApi.avatar() end
 ---@param handle GameHandle Exact live Creature handle.
 ---@return CcbResult result `value` is a detached CcbCreatureSnapshot; stale or dead handles fail closed.
 function CcbCreaturesApi.snapshot(handle) end
+
+---@param handle GameHandle Exact live avatar, NPC or monster.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil.
+function CcbCreaturesApi.get_color_grading_mask(handle) end
+
+---@param handle GameHandle Exact live avatar, NPC or monster.
+---@param mask? CcbColorGradingMask Nil restores the type default; an empty table installs an identity override.
+---@return CcbResult result `value` is the effective CcbColorGradingMask or nil after the saved instance update.
+function CcbCreaturesApi.set_color_grading_mask(handle, mask) end
 
 ---@param observer GameHandle Exact live Character observer handle.
 ---@param options? CcbCreatureNearbyOptions Query limits and filters; results contain generation-safe handles and detached values.

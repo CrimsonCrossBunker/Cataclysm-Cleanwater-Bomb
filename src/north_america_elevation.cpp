@@ -1,7 +1,11 @@
 #include "north_america_elevation.h"
 
+#include <cstdlib>
+#include <zconf.h>
+#include <zlib.h>
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -14,11 +18,8 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 #include <vector>
-#include <zconf.h>
-#include <zlib.h>
 
 #include "calendar.h"
 #include "cata_path.h"
@@ -27,6 +28,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "filesystem.h"
+#include "lru_cache.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "mapbuffer.h"
@@ -44,6 +46,14 @@
 #include "type_id.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+
+static const oter_type_str_id oter_type_hw_road( "hw_road" );
+static const oter_type_str_id oter_type_road_nesw_manhole( "road_nesw_manhole" );
+
+static const ter_str_id ter_t_dirt( "t_dirt" );
+static const ter_str_id ter_t_dirtfloor_no_roof( "t_dirtfloor_no_roof" );
+static const ter_str_id ter_t_railroad_rubble( "t_railroad_rubble" );
+static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
 
 namespace north_america
 {
@@ -154,6 +164,73 @@ struct elevation_grid {
         const int raw = bytes[index] | ( bytes[index + 1] << 8 );
         return raw < 32768 ? raw : raw - 65536;
     }
+
+    int land_elevation_at( const point &position ) const {
+        const int raw = elevation_at( position );
+        if( raw >= 0 ) {
+            return raw;
+        }
+        static thread_local lru_cache<point, int> cache;
+        constexpr int uncached = std::numeric_limits<int>::min();
+        if( const int cached = cache.get( position, uncached ); cached != uncached ) {
+            return cached;
+        }
+        const auto node_is_ocean = []( const point & p ) {
+            return is_ocean_at( position_at( { south + p.y / samples_per_degree,
+                                               west + p.x / samples_per_degree } ) );
+        };
+        if( node_is_ocean( position ) ) {
+            cache.insert( 16384, position, 0 );
+            return 0;
+        }
+        constexpr std::size_t max_small_component = 12;
+        std::vector<point> comp{ position };
+        std::size_t head = 0;
+        bool touches_ocean = false;
+        bool exceeded = false;
+        std::optional<int> min_nonneg;
+        while( head < comp.size() && !exceeded ) {
+            const point cur = comp[head++];
+            for( int dy = -1; dy <= 1 && !exceeded; ++dy ) {
+                for( int dx = -1; dx <= 1; ++dx ) {
+                    if( dx == 0 && dy == 0 ) {
+                        continue;
+                    }
+                    const point nb = cur + point( dx, dy );
+                    if( nb.x < 0 || nb.y < 0 || nb.x >= grid_width || nb.y >= grid_height ) {
+                        continue;
+                    }
+                    const int nb_val = elevation_at( nb );
+                    if( nb_val >= 0 ) {
+                        min_nonneg = min_nonneg ? std::min( *min_nonneg, nb_val ) : nb_val;
+                        continue;
+                    }
+                    if( node_is_ocean( nb ) ) {
+                        touches_ocean = true;
+                        continue;
+                    }
+                    if( std::find( comp.begin(), comp.end(), nb ) == comp.end() ) {
+                        comp.push_back( nb );
+                        if( comp.size() > max_small_component ) {
+                            exceeded = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        if( exceeded || ( !touches_ocean && comp.size() > 6 ) ) {
+            for( const point &p : comp ) {
+                cache.insert( 16384, p, elevation_at( p ) );
+            }
+            return raw;
+        }
+        const int fixed = touches_ocean ? 0 : min_nonneg.value_or( 0 );
+        for( const point &p : comp ) {
+            cache.insert( 16384, p, fixed );
+        }
+        return fixed;
+    }
 };
 
 const elevation_grid &grid()
@@ -207,11 +284,6 @@ bool natural_surface( ter_id id )
            id->has_flag( ter_furn_flag::TFLAG_SHRUB );
 }
 
-static const ter_str_id ter_t_dirt( "t_dirt" );
-static const ter_str_id ter_t_dirtfloor_no_roof( "t_dirtfloor_no_roof" );
-static const ter_str_id ter_t_railroad_rubble( "t_railroad_rubble" );
-static const ter_str_id ter_t_sidewalk( "t_sidewalk" );
-
 int to_centimetres( double metres )
 {
     return static_cast<int>( std::lround( metres * 100.0 ) );
@@ -244,7 +316,9 @@ bool is_dirt_road_omt( const oter_id &omt )
     return tid == "dirt_road_farm_parking" || tid == "godco_enter";
 }
 
-std::optional<double> dem_elevation( regional_climate::coordinates location )
+template<typename SampleFn>
+static std::optional<double> interpolate_grid( regional_climate::coordinates location,
+        SampleFn &&sample )
 {
     const elevation_grid &data = grid();
     if( data.bytes.empty() || !std::isfinite( location.latitude ) ||
@@ -260,16 +334,35 @@ std::optional<double> dem_elevation( regional_climate::coordinates location )
     }
     const int column = std::min( static_cast<int>( x ), grid_width - 2 );
     const int row = std::min( static_cast<int>( y ), grid_height - 2 );
-    const double a = interpolate( data.elevation_at( point( column, row ) ),
-                                  data.elevation_at( point( column + 1, row ) ), x - column );
-    const double b = interpolate( data.elevation_at( point( column, row + 1 ) ),
-                                  data.elevation_at( point( column + 1, row + 1 ) ), x - column );
+    const double a = interpolate( sample( data, point( column, row ) ),
+                                  sample( data, point( column + 1, row ) ), x - column );
+    const double b = interpolate( sample( data, point( column, row + 1 ) ),
+                                  sample( data, point( column + 1, row + 1 ) ), x - column );
     return interpolate( a, b, y - row );
+}
+
+std::optional<double> dem_elevation( regional_climate::coordinates location )
+{
+    return interpolate_grid( location, []( const elevation_grid & data, const point & p ) {
+        return data.elevation_at( p );
+    } );
 }
 
 std::optional<double> dem_elevation( point_abs_ms position )
 {
     return dem_elevation( location( position ) );
+}
+
+std::optional<double> land_elevation( regional_climate::coordinates location )
+{
+    return interpolate_grid( location, []( const elevation_grid & data, const point & p ) {
+        return data.land_elevation_at( p );
+    } );
+}
+
+std::optional<double> land_elevation( point_abs_ms position )
+{
+    return land_elevation( location( position ) );
 }
 
 bool elevation_active()
@@ -280,17 +373,45 @@ bool elevation_active()
 static terrain water_terrain_at( point_abs_omt tile )
 {
     constexpr int width = 32;
-    static thread_local std::unordered_map<point, std::vector<terrain>> cache;
+    constexpr int set_count = 32;
+    constexpr int way_count = 4;
+    struct chunk_slot {
+        point key;
+        std::vector<terrain> tiles;
+        std::uint64_t stamp = 0;
+        bool valid = false;
+    };
+    static thread_local std::array<chunk_slot, set_count *way_count> cache;
+    static thread_local std::uint64_t tick = 0;
+    static thread_local chunk_slot *last_chunk = nullptr;
+
     const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), width ) * width;
-    auto found = cache.find( bucket );
-    if( found == cache.end() ) {
-        if( cache.size() >= 32 ) {
-            cache.clear();
-        }
-        found = cache.emplace( bucket, raster( point_abs_omt( bucket ), width, width ) ).first;
-    }
     const point offset = tile.raw() - bucket;
-    return found->second[offset.y * width + offset.x];
+    if( last_chunk != nullptr && last_chunk->valid && last_chunk->key == bucket ) {
+        return last_chunk->tiles[offset.y * width + offset.x];
+    }
+    const std::size_t set_idx =
+        ( static_cast<unsigned int>( bucket.x ) * 73856093u ^
+          static_cast<unsigned int>( bucket.y ) * 19349663u ) & ( set_count - 1 );
+    const std::size_t base = set_idx * way_count;
+    chunk_slot *target = &cache[base];
+    for( int w = 0; w < way_count; ++w ) {
+        chunk_slot &slot = cache[base + w];
+        if( slot.valid && slot.key == bucket ) {
+            slot.stamp = ++tick;
+            last_chunk = &slot;
+            return slot.tiles[offset.y * width + offset.x];
+        }
+        if( !slot.valid || ( target->valid && slot.stamp < target->stamp ) ) {
+            target = &slot;
+        }
+    }
+    target->key = bucket;
+    target->tiles = raster( point_abs_omt( bucket ), width, width );
+    target->stamp = ++tick;
+    target->valid = true;
+    last_chunk = target;
+    return target->tiles[offset.y * width + offset.x];
 }
 
 static double surface_corner( point_abs_omt corner )
@@ -300,7 +421,7 @@ static double surface_corner( point_abs_omt corner )
         double height = 0;
         bool initialized = false;
     };
-    static thread_local std::array<corner_sample, 8192> cache;
+    static thread_local std::array<corner_sample, 65536> cache;
     corner_sample &sample = cache[std::hash<point_abs_omt> {}( corner ) % cache.size()];
     if( sample.initialized && sample.key == corner ) {
         return sample.height;
@@ -334,7 +455,7 @@ static double surface_corner( point_abs_omt corner )
             }
         }
     }
-    sample = { corner, water ? water->metres : dem_elevation( position ).value_or( 0.0 ), true };
+    sample = { corner, water ? water->metres : land_elevation( position ).value_or( 0.0 ), true };
     return sample.height;
 }
 
@@ -347,7 +468,7 @@ double surface_elevation( point_abs_ms position )
         std::array<double, 4> heights{};
         bool initialized = false;
     };
-    static thread_local std::array<terrain_cell, 8192> cache;
+    static thread_local std::array<terrain_cell, 65536> cache;
     const point_abs_omt tile = project_to<coords::omt>( position );
     terrain_cell &entry = cache[std::hash<point_abs_omt> {}( tile ) % cache.size()];
     const point_abs_ms start = project_to<coords::ms>( tile );
@@ -465,19 +586,17 @@ void grade_generated_surface( mapgendata &dat )
                                   id == ter_t_dirtfloor_no_roof.id() ||
                                   id == ter_t_railroad_rubble.id() );
     };
-    static const oter_type_str_id manhole( "road_nesw_manhole" );
-    static const oter_type_str_id divided_highway( "hw_road" );
     if( terrain->has_flag( oter_flags::bridge ) || terrain->is_highway_special() ) {
         return; // Elevated decks and abutments keep their existing structural levels.
     }
 
     const point middle( SEEX, SEEY );
     std::vector<point> arms;
-    if( terrain->is_linear() || terrain->get_type_id() == manhole ) {
+    if( terrain->is_linear() || terrain->get_type_id() == oter_type_road_nesw_manhole ) {
         for( const om_direction::type direction : om_direction::all ) {
             if( !terrain->is_linear() || om_lines::has_segment( terrain->get_line(), direction ) ) {
                 const point step = om_direction::displace( direction ).raw();
-                arms.push_back( { step.x * SEEX, step.y * SEEY } );
+                arms.emplace_back( step.x * SEEX, step.y * SEEY );
             }
         }
     }
@@ -528,7 +647,7 @@ void grade_generated_surface( mapgendata &dat )
         } );
     }
     ();
-    const bool divided = terrain->get_type_id() == divided_highway;
+    const bool divided = terrain->get_type_id() == oter_type_hw_road;
     const point median_offset = divided ? om_direction::displace( terrain->get_dir() ).raw() :
                                 point::zero;
     const bool airfield = string_starts_with( terrain_name, "helipad" ) ||
@@ -646,7 +765,7 @@ void grade_generated_surface( mapgendata &dat )
             point lo = start;
             point hi = start;
             point bldg_lo( width, height );
-            point bldg_hi( -1, -1 );
+            point bldg_hi = point::north_west;
             std::vector<point> landings;
             std::optional<point> entrance;
             int entrances = 0;
@@ -915,7 +1034,7 @@ void grade_generated_surface( mapgendata &dat )
                 for( const om_direction::type nd : om_direction::all ) {
                     if( om_lines::has_segment( neighbor->get_line(), nd ) ) {
                         const point step = om_direction::displace( nd ).raw();
-                        n_arms.push_back( { step.x * SEEX, step.y * SEEY } );
+                        n_arms.emplace_back( step.x * SEEX, step.y * SEEY );
                     }
                 }
             }
@@ -1037,8 +1156,8 @@ void grade_generated_surface( mapgendata &dat )
     };
     std::array<bool, pad_w *pad_h> skirt_terrace{};
     std::array<double, pad_w *pad_h> skirt_height{};
-    const auto pad_key = []( int px, int py ) {
-        return ( py + halo_pad ) * pad_w + ( px + halo_pad );
+    const auto pad_key = []( const point & p ) {
+        return ( p.y + halo_pad ) * pad_w + ( p.x + halo_pad );
     };
     bool any_local_skirt_source = !comp_height_m.empty();
     bool has_neighbor_terrace_near_self = false;
@@ -1046,8 +1165,8 @@ void grade_generated_surface( mapgendata &dat )
         for( int x = 0; x < width; ++x ) {
             const point p( x, y );
             if( is_terrace[key( p )] ) {
-                skirt_terrace[pad_key( x, y )] = true;
-                skirt_height[pad_key( x, y )] = terrace_height_m[key( p )];
+                skirt_terrace[pad_key( p )] = true;
+                skirt_height[pad_key( p )] = terrace_height_m[key( p )];
                 any_local_skirt_source = true;
             }
         }
@@ -1079,8 +1198,9 @@ void grade_generated_surface( mapgendata &dat )
                     const point_sm_ms lp( lx, ly );
                     const graded_surface *g = sm->get_grade( lp );
                     if( g && is_neighbor_terrace_ter( sm->get_ter( lp ), non_road_omt ) ) {
-                        skirt_terrace[pad_key( px, py )] = true;
-                        skirt_height[pad_key( px, py )] = g->centimetres / 100.0;
+                        const int index = pad_key( point( px, py ) );
+                        skirt_terrace[index] = true;
+                        skirt_height[index] = g->centimetres / 100.0;
                         if( px >= -skirt_r && px < width + skirt_r &&
                             py >= -skirt_r && py < height + skirt_r ) {
                             has_neighbor_terrace_near_self = true;
@@ -1092,9 +1212,9 @@ void grade_generated_surface( mapgendata &dat )
     }
     const auto compute_skirt_grade = [&]( point p ) -> std::optional<double> {
         // Reproduce a terrace's own height without a zero-distance interpolation weight.
-        if( skirt_terrace[pad_key( p.x, p.y )] )
+        if( skirt_terrace[pad_key( p )] )
         {
-            return skirt_height[pad_key( p.x, p.y )];
+            return skirt_height[pad_key( p )];
         }
         double min_d = static_cast<double>( skirt_r + 1 );
         double weighted_h = 0.0;
@@ -1104,7 +1224,7 @@ void grade_generated_surface( mapgendata &dat )
             const int qy = p.y + dy;
             for( int dx = -skirt_r; dx <= skirt_r; ++dx ) {
                 const int qx = p.x + dx;
-                const int pkey = pad_key( qx, qy );
+                const int pkey = pad_key( point( qx, qy ) );
                 if( !skirt_terrace[pkey] ) {
                     continue;
                 }
@@ -1269,7 +1389,7 @@ double altitude_at( const map &here, const tripoint_bub_ms &position )
 double occupant_altitude( const map &here, const tripoint_bub_ms &position )
 {
     if( elevation_active() ) {
-        if( const auto part = here.veh_at( position ) ) {
+        if( const optional_vpart_position part = here.veh_at( position ) ) {
             const vehicle &aircraft = part->vehicle();
             if( const auto altitude = aircraft.flight_altitude() ) {
                 return *altitude + ( position.z() - aircraft.pos_abs().z() ) * floor_height_m;

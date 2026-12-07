@@ -978,6 +978,16 @@
     "description": "Some small decorative plant seeds, likely grass or flower.  Don't expect them to be useful for anything other than dry plant material.",
     "plant_name": "decorative plant",
     "fruit": "withered",
+    "crop_climate": {
+      "base_c": 5,
+      "optimum_c": 23,
+      "min_c": -5,
+      "max_c": 35,
+      "degree_days": 720,
+      "water_mm": 300,
+      "growing_days": 80,
+      "water_peak": 0.6
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -1302,6 +1312,16 @@
     "fruit": "null",
     "//": "dummy entry, results are hardcoded",
     "plant_name": "fungal flower",
+    "crop_climate": {
+      "base_c": 1,
+      "optimum_c": 20,
+      "min_c": -8,
+      "max_c": 38,
+      "degree_days": 500,
+      "water_mm": 320,
+      "growing_days": 75,
+      "water_peak": 0.55
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -1335,6 +1355,16 @@
     "fruit": "null",
     "//": "dummy entry, results are hardcoded",
     "plant_name": "Marloss berry",
+    "crop_climate": {
+      "base_c": 1,
+      "optimum_c": 22,
+      "min_c": -10,
+      "max_c": 40,
+      "degree_days": 520,
+      "water_mm": 300,
+      "growing_days": 75,
+      "water_peak": 0.55
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -1783,6 +1813,16 @@
     "volume": "2 ml",
     "plant_name": "wild herb",
     "fruit": "wild_herbs",
+    "crop_climate": {
+      "base_c": 4,
+      "optimum_c": 21,
+      "min_c": -5,
+      "max_c": 34,
+      "degree_days": 580,
+      "water_mm": 260,
+      "growing_days": 70,
+      "water_peak": 0.58
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -1804,6 +1844,17 @@
     "plant_name": "wild vegetable",
     "fruit": "veggy_wild",
     "byproducts": [ "withered" ],
+    "crop_climate": {
+      "base_c": 4,
+      "optimum_c": 21,
+      "min_c": -5,
+      "max_c": 33,
+      "degree_days": 620,
+      "water_mm": 300,
+      "growing_days": 76,
+      "water_peak": 0.62,
+      "root_zone_water_mm": 50
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -2216,6 +2267,16 @@
     "plant_name": "mushroom",
     "fruit": "mushroom",
     "seeds": false,
+    "crop_climate": {
+      "base_c": 2,
+      "optimum_c": 16,
+      "min_c": -2,
+      "max_c": 28,
+      "degree_days": 420,
+      "water_mm": 360,
+      "growing_days": 65,
+      "water_peak": 0.55
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -2235,6 +2296,16 @@
     "plant_name": "morel mushroom",
     "fruit": "mushroom_morel",
     "seeds": false,
+    "crop_climate": {
+      "base_c": 2,
+      "optimum_c": 17,
+      "min_c": -3,
+      "max_c": 28,
+      "degree_days": 460,
+      "water_mm": 360,
+      "growing_days": 70,
+      "water_peak": 0.6
+    },
     "growth_stages": [
       { "GROWTH_SEED": "23 days" },
       { "GROWTH_SEEDLING": "23 days" },
@@ -2430,6 +2501,7 @@
       "growing_days": 112,
       "water_peak": 0.7,
       "vernalization_days": 26,
+      "photoperiod_sensitivity": 0.45,
       "root_zone_water_mm": 190
     },
     "growth_stages": [

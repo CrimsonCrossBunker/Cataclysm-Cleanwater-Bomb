@@ -54,6 +54,7 @@ bool can_take_down_deployed_furniture( const Character &who, const map &here,
     const auto &furniture = id.obj();
     const bool fireplace = furniture.has_examine( iexamine::fireplace );
     const bool can_disassemble = fireplace || furniture.has_examine( iexamine::deployed_furniture ) ||
+                                 furniture.has_examine( iexamine::workbench ) ||
                                  ( smoking_rack::is_idle( id ) && smoking_rack::is_portable( id ) );
     if( furniture.id != choice.furniture || !can_disassemble ||
         !item::type_is_defined( furniture.deployed_item ) ||

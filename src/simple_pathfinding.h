@@ -76,6 +76,9 @@ using two_node_scoring_fn =
 directed_path<point> greedy_path( const point &source, const point &dest, const point &max,
                                   const two_node_scoring_fn<point> &scorer );
 
+directed_path<point> astar_path( const point &source, const point &dest, const point &max,
+                                 const two_node_scoring_fn<point> &scorer );
+
 /**
  * Uses Greedy Best-First-Search to find a short path from source to destination [2D only].
  * The search area is a rectangle with corners at (0,0) and max.
@@ -99,6 +102,27 @@ directed_path<Point> greedy_path( const Point &source, const Point &dest, const 
         return scorer( directed_node<Point>( Point( current.pos ), current.dir ), prev_node );
     };
     directed_path<point> path = greedy_path( source.raw(), dest.raw(), max.raw(), point_scorer );
+    res.nodes.reserve( path.nodes.size() );
+    for( const auto &node : path.nodes ) {
+        res.nodes.emplace_back( Point( node.pos ), node.dir );
+    }
+    return res;
+}
+
+template<typename Point, typename = std::enable_if_t<Point::dimension == 2>>
+directed_path<Point> astar_path( const Point &source, const Point &dest, const Point &max,
+                                 const two_node_scoring_fn<Point> &scorer )
+{
+    directed_path<Point> res;
+    const two_node_scoring_fn<point> point_scorer
+    = [scorer]( directed_node<point> current, std::optional<directed_node<point>> prev ) {
+        std::optional<directed_node<Point>> prev_node;
+        if( prev ) {
+            prev_node = directed_node<Point>( Point( prev->pos ), prev->dir );
+        }
+        return scorer( directed_node<Point>( Point( current.pos ), current.dir ), prev_node );
+    };
+    directed_path<point> path = astar_path( source.raw(), dest.raw(), max.raw(), point_scorer );
     res.nodes.reserve( path.nodes.size() );
     for( const auto &node : path.nodes ) {
         res.nodes.emplace_back( Point( node.pos ), node.dir );

@@ -20,7 +20,8 @@ struct vehicle_part_sprite {
     double exact_angle_deg = 0.0;
     float offset_x = 0.0f;
     float offset_y = 0.0f;
-    float sort_y = 0.0f;
+    // Recomputed for orthographic drawing, not part of map memory.
+    float sort_y = 0.0f; // NOLINT(cata-serialize)
     float scale_x = 1.0f;
     float scale_y = 1.0f;
     bool is_roof = false;

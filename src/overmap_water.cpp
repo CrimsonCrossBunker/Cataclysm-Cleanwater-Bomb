@@ -262,9 +262,9 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
 {
     using north_america::terrain;
     constexpr int width = OMAPX + 2;
-    tiles = north_america::raster( global_base_point() - point( 1, 1 ), width, OMAPY + 2 );
-    const auto at = [&]( int x, int y ) {
-        return tiles[( y + 1 ) * width + x + 1];
+    tiles = north_america::raster( global_base_point() - point::south_east, width, OMAPY + 2 );
+    const auto at = [&]( const point & p ) {
+        return tiles[( p.y + 1 ) * width + p.x + 1];
     };
     const region_settings_lake &lake = settings->get_settings_lake();
     const int ocean_depth = settings->get_settings_ocean().ocean_depth;
@@ -277,7 +277,7 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
     for( int y = 0; y < OMAPY; ++y ) {
         for( int x = 0; x < OMAPX; ++x ) {
             const tripoint_om_omt p( x, y, 0 );
-            const terrain type = at( x, y );
+            const terrain type = at( p.xy().raw() );
             if( type == terrain::land || type == terrain::river ) {
                 has_land = true;
                 if( type == terrain::river ) {
@@ -295,7 +295,7 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             bool shore = false;
             for( int dy = -1; dy <= 1 && !shore; ++dy ) {
                 for( int dx = -1; dx <= 1 && !shore; ++dx ) {
-                    const terrain neighbor = at( x + dx, y + dy );
+                    const terrain neighbor = at( p.xy().raw() + point( dx, dy ) );
                     shore = neighbor != type && neighbor != terrain::river;
                 }
             }
@@ -304,7 +304,9 @@ bool overmap::place_north_american_water( std::vector<north_america::terrain> &t
             const bool ocean = type == terrain::ocean;
             ter_set( p, ocean ? ( shore ? ocean_shore : ocean_surface ) :
                      ( shore ? lake.shore : lake.surface ) );
-            const auto atlas_bed = north_america::water_bed_layer( global_base_point() + p.xy().raw() );
+            const auto atlas_bed = ocean ?
+                                   north_america::ocean_bed_layer( global_base_point() + p.xy().raw() ) :
+                                   north_america::water_bed_layer( global_base_point() + p.xy().raw() );
             if( !shore || atlas_bed ) {
                 const int depth = atlas_bed.value_or( ocean ? ocean_depth : lake.lake_depth );
                 for( int z = -1; z > depth && z >= -OVERMAP_DEPTH; --z ) {

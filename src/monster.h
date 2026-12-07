@@ -39,6 +39,7 @@ class item;
 class map;
 enum class mon_trigger : int;
 enum class phase_id : int;
+struct color_grading_mask;
 struct monster_plan;
 struct mtype;
 
@@ -690,7 +691,8 @@ class monster : public Creature
 
         const pathfinding_settings &get_pathfinding_settings() const override;
         std::function<bool( const tripoint_bub_ms & )> get_path_avoid() const override;
-        std::vector<std::pair<std::string, std::string>> get_overlay_ids() const;
+        std::vector<std::pair<std::string, std::string>> get_overlay_ids(
+                    std::vector<std::optional<color_grading_mask>> *masks = nullptr ) const;
     private:
         void process_trigger( mon_trigger trig, int amount );
         void process_trigger( mon_trigger trig, const std::function<int()> &amount_func );

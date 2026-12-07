@@ -8,6 +8,7 @@
 #include <monster_goal_policy.h>
 #include <monster_uid.h>
 #include <value_ptr.h>
+#include <weather_type.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -28,6 +29,7 @@
 #include "cata_imgui.h"
 #include "catacharset.h"
 #include "character.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "creature_tracker.h"
 #include "cursesdef.h"
@@ -64,8 +66,8 @@
 #include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
-#include "martialarts.h"
 #include "mapdata.h"
+#include "martialarts.h"
 #include "mattack_common.h"
 #include "melee.h"
 #include "messages.h"
@@ -133,9 +135,11 @@ static const efftype_id effect_emp( "emp" );
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const efftype_id effect_grabbing( "grabbing" );
-static const efftype_id effect_has_bag( "has_bag" );
 static const efftype_id effect_harnessed( "harnessed" );
+static const efftype_id effect_has_bag( "has_bag" );
 static const efftype_id effect_heavysnare( "heavysnare" );
+static const efftype_id effect_hibernating( "hibernating" );
+static const efftype_id effect_hibernation_disturbed( "hibernation_disturbed" );
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_in_pit( "in_pit" );
 static const efftype_id effect_leashed( "leashed" );
@@ -164,6 +168,8 @@ static const efftype_id effect_venom_dmg( "venom_dmg" );
 static const efftype_id effect_venom_player1( "venom_player1" );
 static const efftype_id effect_venom_player2( "venom_player2" );
 static const efftype_id effect_venom_weaken( "venom_weaken" );
+static const efftype_id effect_weather_cold( "weather_cold" );
+static const efftype_id effect_weather_torpor( "weather_torpor" );
 static const efftype_id effect_webbed( "webbed" );
 static const efftype_id effect_worked_on( "worked_on" );
 
@@ -205,6 +211,10 @@ static const mfaction_str_id monfaction_bee( "bee" );
 static const mfaction_str_id monfaction_nether_player_hate( "nether_player_hate" );
 static const mfaction_str_id monfaction_wasp( "wasp" );
 
+static const mon_flag_str_id mon_flag_COLDPROOF( "COLDPROOF" );
+static const mon_flag_str_id mon_flag_COLD_BLOODED( "COLD_BLOODED" );
+static const mon_flag_str_id mon_flag_HIBERNATES( "HIBERNATES" );
+
 static const pet_slot_id pet_slot_armor( "armor" );
 static const pet_slot_id pet_slot_saddle( "saddle" );
 static const pet_slot_id pet_slot_storage( "storage" );
@@ -223,10 +233,6 @@ static const species_id species_PLANT( "PLANT" );
 static const species_id species_PSI_NULL( "PSI_NULL" );
 static const species_id species_ROBOT( "ROBOT" );
 static const species_id species_ZOMBIE( "ZOMBIE" );
-static const efftype_id effect_weather_cold( "weather_cold" );
-static const efftype_id effect_weather_torpor( "weather_torpor" );
-static const efftype_id effect_hibernating( "hibernating" );
-static const efftype_id effect_hibernation_disturbed( "hibernation_disturbed" );
 static const species_id species_nether_player_hate( "nether_player_hate" );
 
 static const ter_str_id ter_t_gas_pump( "t_gas_pump" );
@@ -3432,10 +3438,9 @@ double monster::frozen_temperature_c() const
 
 bool monster::wants_winter_shelter() const
 {
-    static const mon_flag_str_id hibernates( "HIBERNATES" );
     const season_type season = season_of_year( calendar::turn );
     const tripoint_abs_omt surface( project_to<coords::omt>( pos_abs() ).xy(), 0 );
-    return has_flag( hibernates.id() ) && is_warm() && !in_species( species_ZOMBIE ) &&
+    return has_flag( mon_flag_HIBERNATES.id() ) && is_warm() && !in_species( species_ZOMBIE ) &&
            ( season == AUTUMN || season == WINTER ) &&
            get_weather().get_area_temperature( surface ) <
            units::from_celsius( has_effect( effect_hibernating ) ? 10 : 5 );
@@ -3443,13 +3448,11 @@ bool monster::wants_winter_shelter() const
 
 bool monster::wants_weather_shelter() const
 {
-    static const mon_flag_str_id cold_blooded( "COLD_BLOODED" );
-    static const mon_flag_str_id coldproof( "COLDPROOF" );
     if( in_species( species_ZOMBIE ) || is_hallucination() || is_likely_underwater( get_map() ) ||
-        has_flag( mon_flag_FIREY ) || has_flag( coldproof.id() ) ) {
+        has_flag( mon_flag_FIREY ) || has_flag( mon_flag_COLDPROOF.id() ) ) {
         return false;
     }
-    const bool ectotherm = !is_warm() && ( has_flag( cold_blooded.id() ) ||
+    const bool ectotherm = !is_warm() && ( has_flag( mon_flag_COLD_BLOODED.id() ) ||
                                            has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     return wants_winter_shelter() ||
            ( ( has_flag( mon_flag_ANIMAL ) || ectotherm ) &&
@@ -3467,8 +3470,7 @@ bool monster::is_weather_shelter( const tripoint_bub_ms &p ) const
         ( has_flag( mon_flag_SMALL_HIDER ) && here.has_flag( ter_furn_flag::TFLAG_SMALL_HIDE, p ) ) ) {
         return true;
     }
-    static const mon_flag_str_id hibernates( "HIBERNATES" );
-    if( has_flag( hibernates.id() ) && get_size() >= creature_size::medium &&
+    if( has_flag( mon_flag_HIBERNATES.id() ) && get_size() >= creature_size::medium &&
         here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ) ) {
         for( const tripoint_bub_ms &neighbor : here.points_in_radius( p, 1 ) ) {
             if( here.inbounds( neighbor ) && here.has_flag( ter_furn_flag::TFLAG_TREE, neighbor ) ) {
@@ -3506,13 +3508,12 @@ void monster::update_weather_exposure( bool force )
     if( !force && calendar::turn - last_weather_update < 1_minutes ) {
         return;
     }
-    static const mon_flag_str_id cold_blooded( "COLD_BLOODED" );
-    static const mon_flag_str_id coldproof( "COLDPROOF" );
     map &here = get_map();
-    const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) || has_flag( coldproof.id() );
+    const bool exempt = is_hallucination() || has_flag( mon_flag_FIREY ) ||
+                        has_flag( mon_flag_COLDPROOF.id() );
     const bool undead = !exempt && in_species( species_ZOMBIE ) && made_of_any( Creature::cmat_flesh );
     const bool ectotherm = !exempt && !in_species( species_ZOMBIE ) && !is_warm() &&
-                           ( has_flag( cold_blooded.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
+                           ( has_flag( mon_flag_COLD_BLOODED.id() ) || has_flag( mon_flag_ARTHROPOD_BLOOD ) );
     const bool sheltered = !here.is_outside( pos_bub() );
     const bool submerged = is_likely_underwater( here );
     if( !exempt && wants_winter_shelter() && is_weather_shelter( pos_bub() ) &&
@@ -4847,7 +4848,7 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
     int volume = goodhearing ? 2 * vol - dist : vol - dist;
     if( !is_likely_underwater( get_map() ) && get_map().is_outside( pos_bub() ) &&
         ( in_species( species_ZOMBIE ) || has_flag( mon_flag_ANIMAL ) ) ) {
-        const auto &weather = get_weather();
+        const weather_manager &weather = get_weather();
         volume -= std::max( 0, weather.windspeed - 15 ) / 5;
     }
     if( has_effect( effect_hibernating ) ) {
@@ -5129,7 +5130,8 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
 
 static void add_item_overlay_id( const item &item,
                                  std::vector<std::pair<std::string, std::string>> &overlay_ids,
-                                 const std::vector<std::string> &suffixes )
+                                 const std::vector<std::string> &suffixes,
+                                 std::vector<std::optional<color_grading_mask>> *masks )
 {
     const std::string overlay_id = "worn_" + item.typeId().str();
     for( const std::string &suffix : suffixes ) {
@@ -5137,6 +5139,9 @@ static void add_item_overlay_id( const item &item,
         full_id += "_";
         full_id += suffix;
         overlay_ids.emplace_back( std::move( full_id ), "" );
+        if( masks ) {
+            masks->push_back( item.get_color_grading_mask() );
+        }
     }
 }
 
@@ -5152,7 +5157,8 @@ static void add_generic_overlay_id( const std::string &base_id,
     }
 }
 
-std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() const
+std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids(
+            std::vector<std::optional<color_grading_mask>> *masks ) const
 {
     std::vector<std::pair<std::string, std::string>> rval;
 
@@ -5176,18 +5182,27 @@ std::vector<std::pair<std::string, std::string>> monster::get_overlay_ids() cons
         overlay_suffixes.emplace_back( mon_id );
     }
 
+    if( masks ) {
+        masks->assign( rval.size(), std::nullopt );
+    }
     if( armor_item ) {
-        add_item_overlay_id( *armor_item, rval, overlay_suffixes );
+        add_item_overlay_id( *armor_item, rval, overlay_suffixes, masks );
     }
     if( tack_item ) {
         add_generic_overlay_id( "worn_tack", rval, overlay_suffixes );
+        if( masks ) {
+            masks->resize( rval.size(), tack_item->get_color_grading_mask() );
+        }
     }
     if( storage_item ) {
         add_generic_overlay_id( "worn_storage", rval, overlay_suffixes );
+        if( masks ) {
+            masks->resize( rval.size(), storage_item->get_color_grading_mask() );
+        }
     }
     for( const auto &[slot, equipment] : custom_pet_equipment ) {
         if( equipment ) {
-            add_item_overlay_id( *equipment, rval, overlay_suffixes );
+            add_item_overlay_id( *equipment, rval, overlay_suffixes, masks );
         }
     }
 

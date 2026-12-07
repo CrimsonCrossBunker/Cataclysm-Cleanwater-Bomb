@@ -5729,6 +5729,17 @@ static bool is_openable_door_part( const vpart_info &vpi )
 
 static constexpr double subtile_walk_clearance = 0.125;
 
+static double interior_walk_clearance( double fx, double fy, double tx, double ty,
+                                       double ox, double oy, double hx, double hy )
+{
+    const auto gap = [&]( double x, double y ) {
+        return std::max( { std::abs( x - ox ) - hx, std::abs( y - oy ) - hy, 0.0 } );
+    };
+    // Walkable anchors may sit next to a partition. Clearance must not engulf
+    // those endpoints, while the physical partition still blocks the whole ray.
+    return std::max( 0.0, std::min( { subtile_walk_clearance, gap( fx, fy ), gap( tx, ty ) } ) - 1e-6 );
+}
+
 int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world_dir,
                                         int &blocking_door_part ) const
 {
@@ -5811,8 +5822,11 @@ int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world
             const double ox = static_cast<double>( ovp.mount.x() ) / scale;
             const double oy = static_cast<double>( ovp.mount.y() ) / scale;
             const point osz = effective_sub_size( ovp );
-            const double ohx = is_subtile() ? osz.x / 16.0 + subtile_walk_clearance : 0.45;
-            const double ohy = is_subtile() ? osz.y / 16.0 + subtile_walk_clearance : 0.45;
+            const double hx = osz.x / ( 2.0 * scale );
+            const double hy = osz.y / ( 2.0 * scale );
+            const double clearance = interior_walk_clearance( fx, fy, sx, sy, ox, oy, hx, hy );
+            const double ohx = is_subtile() ? hx + clearance : 0.45;
+            const double ohy = is_subtile() ? hy + clearance : 0.45;
             double t_hit = 0.0;
             if( segment_hits_subtile_box( fx, fy, sx, sy, ox, oy, ohx, ohy, t_hit, 0.0, 1.0 ) ) {
                 if( is_openable_door_part( ovpi ) ) {
@@ -5895,8 +5909,11 @@ int vehicle::find_exit_door_or_blocker( int from_part, const point_rel_ms &world
         const double ox = static_cast<double>( vp.mount.x() ) / scale;
         const double oy = static_cast<double>( vp.mount.y() ) / scale;
         const point eff_sz = effective_sub_size( vp );
-        const double ohx = is_subtile() ? eff_sz.x / 16.0 + subtile_walk_clearance : 0.53;
-        const double ohy = is_subtile() ? eff_sz.y / 16.0 + subtile_walk_clearance : 0.53;
+        const double hx = eff_sz.x / ( 2.0 * scale );
+        const double hy = eff_sz.y / ( 2.0 * scale );
+        const double clearance = interior_walk_clearance( fx, fy, tx, ty, ox, oy, hx, hy );
+        const double ohx = is_subtile() ? hx + clearance : 0.53;
+        const double ohy = is_subtile() ? hy + clearance : 0.53;
         double t_hit = 0.0;
         if( segment_hits_subtile_box( fx, fy, tx, ty, ox, oy, ohx, ohy, t_hit, 0.0, 1.0 ) ) {
             if( is_door ) {
@@ -5987,8 +6004,11 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
             const double ox = static_cast<double>( ovp.mount.x() ) / scale;
             const double oy = static_cast<double>( ovp.mount.y() ) / scale;
             const point oeff_sz = effective_sub_size( ovp );
-            const double ohx = is_subtile() ? oeff_sz.x / 16.0 + subtile_walk_clearance : 0.53;
-            const double ohy = is_subtile() ? oeff_sz.y / 16.0 + subtile_walk_clearance : 0.53;
+            const double hx = oeff_sz.x / ( 2.0 * scale );
+            const double hy = oeff_sz.y / ( 2.0 * scale );
+            const double clearance = interior_walk_clearance( from_lx, from_ly, sx, sy, ox, oy, hx, hy );
+            const double ohx = is_subtile() ? hx + clearance : 0.53;
+            const double ohy = is_subtile() ? hy + clearance : 0.53;
             double t_hit = 0.0;
             if( segment_hits_subtile_box( from_lx, from_ly, sx, sy, ox, oy, ohx, ohy, t_hit, 0.0, 1.0 ) ) {
                 if( is_door ) {
@@ -6746,8 +6766,12 @@ std::vector<int> vehicle::driven_wheels() const
     }
     const bool transverse = engine->info().has_flag( "SELECTABLE_ORIENTATION" ) &&
                             std::abs( units::sin( engine->direction ) ) > 0.5;
-    const bool remote_drive = shaft &&
-                              ( ( differentials.size() <= 1 && !transverse && !transfer_present ) || transfer );
+    const bool local_driven_axle = std::any_of( differentials.begin(), differentials.end(),
+    [&]( int axle ) {
+        return local_axles.count( axle ) != 0;
+    } );
+    const bool remote_drive = shaft && ( transfer ||
+                                         ( !local_driven_axle && !transverse && !transfer_present ) );
     std::vector<int> result;
     for( const int p : healthy ) {
         const int axle = parts[p].mount.x();

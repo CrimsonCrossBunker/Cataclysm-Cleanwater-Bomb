@@ -25,6 +25,7 @@
 #include "animation.h"
 #include "calendar.h"
 #include "cata_small_literal_vector.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "map_scale_constants.h"
 #include "map_view_cache_state.h"
@@ -338,6 +339,8 @@ struct tile_render_params {
     std::optional<smooth_lighting::light_anchor> anchor;
     // When set, the sprite is recolored toward this color (vehicle part paint).
     std::optional<RGBColor> tint = std::nullopt;
+    std::optional<color_grading_mask> color_grading = std::nullopt;
+    bool frozen_fallback = false;
 };
 
 /**
@@ -406,11 +409,9 @@ class tileset
         std::vector<texture> memory_tile_values;
         std::vector<texture> silhouette_tile_values;
 
-        // Lazily-baked HSV-tinted variants of base sprites, keyed by
-        // (sprite_index << 32 | packed RGBA). Filled on demand by
-        // get_tinted_tile (a const memoizing accessor, hence mutable) and cleared
-        // whenever base textures are (re)uploaded.
-        mutable std::unordered_map<uint64_t, texture> tinted_tile_values;
+        // Source identity includes the sprite and its lighting variant.
+        using tint_key = std::tuple<uintptr_t, std::optional<uint32_t>, float, float, std::string>;
+        mutable std::map<tint_key, texture> tinted_tile_values;
 
         // Descriptors recorded during JSON parsing; replayed by upload_atlases.
         std::vector<atlas_replay_descriptor> atlas_descriptors;
@@ -501,15 +502,16 @@ class tileset
         const texture *get_silhouette_tile( const size_t index ) const {
             return get_if_available( index, silhouette_tile_values );
         }
-        /**
-         * Returns an HSV-tinted variant of sprite \p index recolored toward
-         * \p color, baking and caching it on first use. \p source is the already
-         * looked-up base/lit texture to recolor (so the tint stacks on the right
-         * light variant); falls back to the plain base tile when null.
-         * Returns nullptr if the sprite can't be tinted.
-         */
         const texture *get_tinted_tile( const SDL_Renderer_Ptr &renderer, size_t index,
                                         const RGBColor &color, const texture *source ) const;
+        const texture *get_color_graded_tile( const SDL_Renderer_Ptr &renderer, size_t index,
+                                              const color_grading_mask &mask, const texture *source,
+                                              const std::string &filter = "" ) const;
+        void trim_tinted_tiles() const {
+            if( tinted_tile_values.size() > 4096 ) {
+                tinted_tile_values.clear();
+            }
+        }
         void clear_tinted_tiles() {
             tinted_tile_values.clear();
         }
@@ -727,6 +729,7 @@ struct sprite_layers_3d {
     std::optional<texture_draw_data> bg;
     bool fg_found = false;
     bool bg_found = false;
+    bool frozen_fallback = false;
     bool multitile = false;   // the (pre-subtile) tile is multitile
     int fg_count = 0;         // picked fg list size: 1 = rotated, >1 = variants
     int fg_index = -1;
@@ -849,7 +852,9 @@ class cata_tiles
         bool resolve_sprite_layers_3d( const std::string &id, TILE_CATEGORY category,
                                        const tripoint_bub_ms &p, int subtile, int rota,
                                        bool force_rota, sprite_layers_3d &out,
-                                       const std::string &variant = "" );
+                                       const std::string &variant = "",
+                                       const std::optional<color_grading_mask> &mask = std::nullopt,
+                                       bool frozen_fallback = false );
 
         // 3D-only: the same HSV recolor 2D applies to a painted vehicle part
         // (draw_sprite_at -> tileset::get_tinted_tile), as a standalone texture
@@ -1448,6 +1453,7 @@ class cata_tiles
         point_rel_ms prev_top_left_;
         point_rel_ms prev_bottom_right_;
         point prev_o_;
+        bool prev_underwater_ = false;
         std::multimap<point, formatted_text> overlay_strings_cache_;
         color_block_overlay_container color_blocks_cache_;
         // Platform-owned sprite descriptors are populated during mod loading.
@@ -1505,6 +1511,8 @@ class cata_tiles
         // part sprite gets recolored with the part's paint color; nullopt
         // otherwise. Consumed when building tile_render_params.
         std::optional<RGBColor> pending_part_tint_ = std::nullopt;
+        std::optional<color_grading_mask> pending_color_grading_;
+        bool pending_frozen_fallback_ = false;
         std::optional<double> pending_part_exact_angle_deg_ = std::nullopt;
         point pending_part_offset_ = point::zero;
         float pending_part_scale_x_ = 1.0f;

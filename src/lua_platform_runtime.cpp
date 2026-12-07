@@ -44,6 +44,7 @@ extern "C" {
 }
 #include <limits>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -63,6 +64,7 @@ extern "C" {
 #include "climbing.h"
 #include "clothing_mod.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "construction.h"
 #include "construction_category.h"
 #include "construction_group.h"
@@ -88,6 +90,7 @@ extern "C" {
 #include "lua_platform_content_worldgen.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_state.h"
+#include "lua_platform_values.h"
 #include "lua_platform_world_content.h"
 #include "magic_enchantment.h"
 #include "magic_ter_furn_transform.h"
@@ -219,7 +222,7 @@ void parse_weighted_table_entries(
     const std::string &label,
     std::vector<std::pair<std::string, std::int64_t>> &out_entries )
 {
-    const std::size_t count = require_dense_array( table, label.c_str(), 0, 1024 );
+    const std::size_t count = require_dense_array( table, label, 0, 1024 );
     for( std::size_t i = 1; i <= count; ++i ) {
         const sol::object elem = table.raw_get<sol::object>( i );
         std::string id;
@@ -228,7 +231,7 @@ void parse_weighted_table_entries(
             id = elem.as<std::string>();
         } else if( elem.is<sol::table>() ) {
             const sol::table item = elem.as<sol::table>();
-            if( require_dense_array( item, ( label + " entry" ).c_str(), 2, 2 ) != 2 ) {
+            if( require_dense_array( item, label + " entry", 2, 2 ) != 2 ) {
                 throw std::runtime_error( label + " entries must contain exactly an id and weight" );
             }
             const sol::object id_value = item.raw_get<sol::object>( 1 );
@@ -344,7 +347,7 @@ struct overmap_connection_definition_data {
     bool registered = false;
 };
 
-void validate_monster_group_entry( const std::string &id,
+void validate_monster_group_entry( std::string_view id,
                                    std::int64_t weight, std::int64_t cost,
                                    std::int64_t pack_minimum, std::int64_t pack_maximum );
 
@@ -400,11 +403,11 @@ class lua_platform_examine_actor final : public iexamine_actor
     public:
         lua_platform_examine_actor( std::string target_kind, std::string target_id,
                                     std::string owner, std::string handler,
-                                    std::string label ) :
+                                    const std::string &label ) :
             iexamine_actor( "lua_platform" ), target_kind_( std::move( target_kind ) ),
             target_id_( std::move( target_id ) ), owner_( std::move( owner ) ),
             handler_( std::move( handler ) ) {
-            name = no_translation( label.empty() ? "Examine" : label );
+            name = label.empty() ? no_translation( "Examine" ) : no_translation( label );
         }
 
         void load( const JsonObject &, const std::string & ) override {}
@@ -588,10 +591,8 @@ struct vehicle_group_definition_data {
 };
 
 struct vehicle_placement_location_definition_data {
-    std::int64_t x_min = 0;
-    std::int64_t x_max = 0;
-    std::int64_t y_min = 0;
-    std::int64_t y_max = 0;
+    std::pair<std::int64_t, std::int64_t> x_range;
+    std::pair<std::int64_t, std::int64_t> y_range;
     std::vector<std::int64_t> facings;
 };
 
@@ -867,6 +868,7 @@ struct furniture_definition_data {
     std::string name;
     std::string description;
     std::string color;
+    std::optional<color_grading_mask> color_grading;
     std::string symbol;
     std::int64_t movecost = 0;
     std::int64_t required_str = 0;
@@ -892,6 +894,7 @@ struct terrain_definition_data {
     std::string name;
     std::string description;
     std::string color;
+    std::optional<color_grading_mask> color_grading;
     std::string symbol;
     std::int64_t movecost = 0;
     std::int64_t light_emitted = 0;
@@ -1820,22 +1823,19 @@ struct vehicle_placement_definition_handle {
         throw std::runtime_error( "vehicle facings must be an integer or dense array" );
     }
 
+    static vehicle_placement_location_definition_data read_location( const sol::table &options ) {
+        return { coordinate_range( options.raw_get<sol::object>( "x" ), "x" ),
+                 coordinate_range( options.raw_get<sol::object>( "y" ), "y" ),
+                 facing_values( options.raw_get<sol::object>( "facings" ) )
+               };
+    }
+
     vehicle_placement_definition_handle &location( const sol::table &options ) {
         require_building_handle( token, *definition, "vehicle placement" );
         if( definition->locations.size() >= 1024 ) {
             throw std::runtime_error( "vehicle placement exceeds the Platform location limit" );
         }
-        const auto [x_min, x_max] = coordinate_range(
-                                        options.raw_get<sol::object>( "x" ), "x" );
-        const auto [y_min, y_max] = coordinate_range(
-                                        options.raw_get<sol::object>( "y" ), "y" );
-        vehicle_placement_location_definition_data value;
-        value.x_min = x_min;
-        value.x_max = x_max;
-        value.y_min = y_min;
-        value.y_max = y_max;
-        value.facings = facing_values( options.raw_get<sol::object>( "facings" ) );
-        definition->locations.push_back( std::move( value ) );
+        definition->locations.push_back( read_location( options ) );
         return *this;
     }
 
@@ -1879,20 +1879,7 @@ struct vehicle_spawn_definition_handle {
         value.placement = options.get_or( "placement", std::string() );
         if( const sol::optional<sol::table> location =
                 options.get<sol::optional<sol::table>>( "location" ) ) {
-            vehicle_placement_location_definition_data position;
-            const auto [x_min, x_max] =
-                vehicle_placement_definition_handle::coordinate_range(
-                    location->raw_get<sol::object>( "x" ), "x" );
-            const auto [y_min, y_max] =
-                vehicle_placement_definition_handle::coordinate_range(
-                    location->raw_get<sol::object>( "y" ), "y" );
-            position.x_min = x_min;
-            position.x_max = x_max;
-            position.y_min = y_min;
-            position.y_max = y_max;
-            position.facings = vehicle_placement_definition_handle::facing_values(
-                                   location->raw_get<sol::object>( "facings" ) );
-            value.location = std::move( position );
+            value.location = vehicle_placement_definition_handle::read_location( *location );
         }
         definition->entries.push_back( std::move( value ) );
         return *this;
@@ -2466,7 +2453,7 @@ struct relic_procgen_definition_handle {
         relic_procgen_charge_definition_data value;
         value.weight = options.get_or<std::int64_t>( "weight", 0 );
         const auto [initial_minimum, initial_maximum] = integer_range(
-                options.raw_get<sol::object>( "charges" ), "initial charges" );
+                    options.raw_get<sol::object>( "charges" ), "initial charges" );
         value.initial_minimum = initial_minimum;
         value.initial_maximum = initial_maximum;
         const auto [use_minimum, use_maximum] = integer_range(
@@ -2474,14 +2461,14 @@ struct relic_procgen_definition_handle {
         value.use_minimum = use_minimum;
         value.use_maximum = use_maximum;
         const auto [maximum_minimum, maximum_maximum] = integer_range(
-                options.raw_get<sol::object>( "max_charges" ), "maximum charges" );
+                    options.raw_get<sol::object>( "max_charges" ), "maximum charges" );
         value.maximum_minimum = maximum_minimum;
         value.maximum_maximum = maximum_maximum;
         const sol::object recharge_time = options.raw_get<sol::object>( "time_turns" );
         if( recharge_time.valid() && recharge_time.get_type() != sol::type::lua_nil &&
             recharge_time.get_type() != sol::type::none ) {
             const auto [time_minimum, time_maximum] = integer_range(
-                    recharge_time, "recharge time" );
+                        recharge_time, "recharge time" );
             value.time_minimum_turns = time_minimum;
             value.time_maximum_turns = time_maximum;
         }
@@ -3123,7 +3110,7 @@ std::string operation_name( definition_operation operation )
     return "unknown";
 }
 
-void validate_monster_group_entry( const std::string &id,
+void validate_monster_group_entry( const std::string_view id,
                                    std::int64_t weight, std::int64_t cost,
                                    std::int64_t pack_minimum, std::int64_t pack_maximum )
 {
@@ -3283,6 +3270,32 @@ void hash_part( std::uint64_t &state, const detail::authored_text &text )
     }
 }
 
+void hash_part( std::uint64_t &state, const std::optional<color_grading_mask> &mask )
+{
+    hash_part( state, mask ? "color_grading_mask" : "no_color_grading_mask" );
+    if( mask ) {
+        std::ostringstream value;
+        value.precision( std::numeric_limits<float>::max_digits10 );
+        if( mask->color ) {
+            value << mask->color->to_hex();
+        }
+        value << ':' << mask->intensity;
+        hash_part( state, value.str() );
+    }
+}
+
+std::optional<color_grading_mask> read_map_color_grading_mask(
+    const sol::table &options, const char *context )
+{
+    std::optional<color_grading_mask> mask = color_grading_mask_from_lua(
+                options["color_grading_mask"], std::string( context ) + " color_grading_mask" );
+    if( mask && mask->opacity != 1.0f ) {
+        throw std::invalid_argument(
+            std::string( context ) + " color_grading_mask does not support transparency" );
+    }
+    return mask;
+}
+
 bool platform_filesystem_path_is_within(
     const std::filesystem::path &path,
     const std::filesystem::path &directory )
@@ -3306,6 +3319,8 @@ runtime::runtime( std::string id, const std::size_t candidate_generation,
     lua( &state ),
     content( mod_id, generation ),
     mod_root( std::move( root ) ),
+    // Lua draws use a separate seeded stream, not the game RNG.
+    // NOLINTNEXTLINE(cata-determinism)
     random_engine( fnv1a( mod_id ) ^ static_cast<std::uint64_t>( generation ) )
 {
 }
@@ -3336,7 +3351,7 @@ struct content_transaction::impl {
     impl( std::string owner_id, std::size_t owner_generation ) :
         owner( std::move( owner_id ) ), generation( owner_generation ),
         token( std::make_shared<owner_token>( owner_token{ owner, generation,
-                handle_lifecycle::building } ) ),
+                                              handle_lifecycle::building } ) ),
         world( owner, generation ), presentation( owner, generation ),
         worldgen( owner, generation ), item_content( owner, generation ),
         creatures( owner, generation ), character( owner, generation ) {}
@@ -3495,11 +3510,6 @@ struct content_transaction::impl {
     bool applied = false;
 };
 
-talk_topic invoke_platform_dialogue_response_callback(
-    std::weak_ptr<runtime> owner, std::string topic_id,
-    sol::protected_function callback, ::dialogue &d, const talk_topic &fallback,
-    bool trial_success );
-
 namespace detail
 {
 
@@ -3534,6 +3544,7 @@ content_transaction::content_transaction( std::string owner, std::size_t generat
 
 content_transaction::~content_transaction() = default;
 
+// NOLINTNEXTLINE(readability-function-size)
 void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         const std::shared_ptr<runtime> &owner_runtime )
 {
@@ -3841,16 +3852,16 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->id = options.get_or( "id", std::string() );
         definition->name = detail::read_singular_text( options["name"], definition->id, "Scenario.name" );
         definition->description = detail::read_singular_text( options["description"], {},
-            "Scenario.description" );
+                                  "Scenario.description" );
         definition->start_name = detail::read_singular_text( options["start_name"], {},
-            "Scenario.start_name" );
+                                 "Scenario.start_name" );
         definition->points = options.get_or<std::int64_t>( "points", 0 );
         definition->blacklist = options.get_or( "blacklist", false );
         definition->extra_professions = options.get_or( "extra_professions", false );
         definition->reveal_locale = options.get_or( "reveal_locale", true );
         definition->hard_requirement = options.get_or( "hard_requirement", false );
         definition->distance_initial_visibility = options.get_or<std::int64_t>(
-                "distance_initial_visibility", 15 );
+                    "distance_initial_visibility", 15 );
         definition->map_extra = options.get_or( "map_extra", std::string() );
         definition->start_handler = options.get_or(
                                         "on_start", options.get_or(
@@ -4425,6 +4436,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->name = options.get_or( "name", std::string() );
         definition->description = options.get_or( "description", std::string() );
         definition->color = options.get_or( "color", std::string() );
+        definition->color_grading = read_map_color_grading_mask( options, "Furniture" );
         definition->symbol = options.get_or( "symbol", std::string() );
         definition->movecost = options.get_or<std::int64_t>( "move_cost_mod", 0 );
         definition->required_str = options.get_or<std::int64_t>( "required_str", 0 );
@@ -4457,6 +4469,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         definition->name = options.get_or( "name", std::string() );
         definition->description = options.get_or( "description", std::string() );
         definition->color = options.get_or( "color", std::string() );
+        definition->color_grading = read_map_color_grading_mask( options, "Terrain" );
         definition->symbol = options.get_or( "symbol", std::string() );
         definition->movecost = options.get_or<std::int64_t>( "move_cost", 0 );
         definition->light_emitted = options.get_or<std::int64_t>( "light_emitted", 0 );
@@ -5165,7 +5178,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     const std::string & id ) {
         return post_process_generator_definition_handle{
             edit_catalog( id, transaction->post_process_generators,
-            "post_process_generator" ), transaction->token
+                          "post_process_generator" ), transaction->token
         };
     } );
     content.set_function( "edit_speed_description", [transaction, edit_catalog](
@@ -5226,7 +5239,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     const std::string & id ) {
         return vehicle_part_category_definition_handle{
             edit_catalog( id, transaction->vehicle_part_categories,
-            "vehicle_part_category" ), transaction->token
+                          "vehicle_part_category" ), transaction->token
         };
     } );
     content.set_function( "edit_named_color", [transaction, edit_catalog](
@@ -5272,7 +5285,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     const std::string & id ) {
         return overmap_land_use_code_definition_handle{
             edit_catalog( id, transaction->overmap_land_use_codes,
-            "overmap_land_use_code" ), transaction->token
+                          "overmap_land_use_code" ), transaction->token
         };
     } );
     content.set_function( "edit_overmap_vision", [transaction, edit_catalog](
@@ -5370,14 +5383,14 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     const std::string & id ) {
         return event_transformation_definition_handle{
             edit_catalog( id, transaction->event_transformations,
-            "event_transformation" ), transaction->token
+                          "event_transformation" ), transaction->token
         };
     } );
     content.set_function( "edit_event_statistic", [transaction, edit_catalog](
     const std::string & id ) {
         return event_statistic_definition_handle{
             edit_catalog( id, transaction->event_statistics,
-            "event_statistic" ), transaction->token
+                          "event_statistic" ), transaction->token
         };
     } );
     content.set_function( "edit_relic_procgen", [transaction, edit_catalog](
@@ -5405,6 +5418,7 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     static_cast<void>( owner_runtime );
 }
 
+// NOLINTNEXTLINE(readability-function-size)
 bool content_transaction::validate( const runtime &owner_runtime,
                                     bool check_engine_state,
                                     std::string &error ) const
@@ -5480,7 +5494,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
             return trait_id( std::string( id ) ).is_valid();
         };
         creatures_index.validate_scaled_requirements = [this](
-                const std::vector<std::pair<std::string, std::int64_t>> &requirements,
+                    const std::vector<std::pair<std::string, std::int64_t>> &requirements,
         std::string & requirement_error ) {
             return pimpl_->item_content.validate_scaled_requirement_set(
                        requirements, requirement_error );
@@ -5614,7 +5628,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
                                 definition.id, "bash damage profile" );
         }
 
-        const auto staged_morale_type = [this]( const std::string & id ) {
+        const auto staged_morale_type = [this]( const std::string_view id ) {
             return pimpl_->creatures.defines_morale_type( id );
         };
 
@@ -5803,11 +5817,12 @@ bool content_transaction::validate( const runtime &owner_runtime,
                     return value >= std::numeric_limits<std::int16_t>::min() &&
                            value <= std::numeric_limits<std::int16_t>::max();
                 };
-                if( !valid_coordinate( location.x_min ) ||
-                    !valid_coordinate( location.x_max ) ||
-                    !valid_coordinate( location.y_min ) ||
-                    !valid_coordinate( location.y_max ) ||
-                    location.x_min > location.x_max || location.y_min > location.y_max ||
+                if( !valid_coordinate( location.x_range.first ) ||
+                    !valid_coordinate( location.x_range.second ) ||
+                    !valid_coordinate( location.y_range.first ) ||
+                    !valid_coordinate( location.y_range.second ) ||
+                    location.x_range.first > location.x_range.second ||
+                    location.y_range.first > location.y_range.second ||
                     location.facings.empty() || location.facings.size() > 64 ||
                     std::any_of( location.facings.begin(), location.facings.end(),
                 []( const std::int64_t facing ) {
@@ -5875,12 +5890,12 @@ bool content_transaction::validate( const runtime &owner_runtime,
                         return value >= std::numeric_limits<std::int16_t>::min() &&
                                value <= std::numeric_limits<std::int16_t>::max();
                     };
-                    if( !valid_coordinate( location.x_min ) ||
-                        !valid_coordinate( location.x_max ) ||
-                        !valid_coordinate( location.y_min ) ||
-                        !valid_coordinate( location.y_max ) ||
-                        location.x_min > location.x_max ||
-                        location.y_min > location.y_max ||
+                    if( !valid_coordinate( location.x_range.first ) ||
+                        !valid_coordinate( location.x_range.second ) ||
+                        !valid_coordinate( location.y_range.first ) ||
+                        !valid_coordinate( location.y_range.second ) ||
+                        location.x_range.first > location.x_range.second ||
+                        location.y_range.first > location.y_range.second ||
                         location.facings.empty() || location.facings.size() > 64 ||
                         std::any_of( location.facings.begin(), location.facings.end(),
                     []( const std::int64_t facing ) {
@@ -6034,7 +6049,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
                 const std::optional<ot_match_type> match = platform_ot_match_type( target.match );
                 std::string key = target.terrain + "\x1f" + target.match;
                 for( const auto &[parameter, value] : target.parameters ) {
-                    key += "\x1f" + parameter + "=" + value;
+                    key.append( "\x1f" ).append( parameter ).append( "=" ).append( value );
                     if( parameter.empty() || value.empty() || parameter.size() > 128 ||
                         value.size() > 512 ) {
                         throw std::runtime_error( "start location '" + definition.id +
@@ -6600,9 +6615,9 @@ bool content_transaction::validate( const runtime &owner_runtime,
         }
 
         std::set<std::string> terrain_ids;
-        const auto terrain_is_staged = [this]( const std::string & id ) {
+        const auto terrain_is_staged = [this]( const std::string_view id ) {
             return std::any_of( pimpl_->terrain.begin(), pimpl_->terrain.end(),
-            [&id]( const terrain_registration & candidate ) {
+            [id]( const terrain_registration & candidate ) {
                 return candidate.definition->id == id;
             } );
         };
@@ -7575,6 +7590,7 @@ bool content_transaction::validate( const runtime &owner_runtime,
     }
 }
 
+// NOLINTNEXTLINE(readability-function-size)
 bool content_transaction::apply( std::string &error )
 {
     if( pimpl_->applied ) {
@@ -7935,10 +7951,10 @@ bool content_transaction::apply( std::string &error )
                     facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
                 }
                 native.add(
-                    jmapgen_int( static_cast<int>( location.x_min ),
-                                 static_cast<int>( location.x_max ) ),
-                    jmapgen_int( static_cast<int>( location.y_min ),
-                                 static_cast<int>( location.y_max ) ),
+                    jmapgen_int( static_cast<int>( location.x_range.first ),
+                                 static_cast<int>( location.x_range.second ) ),
+                    jmapgen_int( static_cast<int>( location.y_range.first ),
+                                 static_cast<int>( location.y_range.second ) ),
                     VehicleFacings( std::move( facings ) ) );
             }
             detail::vehicle_placement_registry_set( entry.definition->id, native );
@@ -7965,10 +7981,10 @@ bool content_transaction::apply( std::string &error )
                         facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
                     }
                     native_location.emplace(
-                        jmapgen_int( static_cast<int>( location.x_min ),
-                                     static_cast<int>( location.x_max ) ),
-                        jmapgen_int( static_cast<int>( location.y_min ),
-                                     static_cast<int>( location.y_max ) ),
+                        jmapgen_int( static_cast<int>( location.x_range.first ),
+                                     static_cast<int>( location.x_range.second ) ),
+                        jmapgen_int( static_cast<int>( location.y_range.first ),
+                                     static_cast<int>( location.y_range.second ) ),
                         VehicleFacings( std::move( facings ) ) );
                 }
                 native.add(
@@ -8391,7 +8407,7 @@ bool content_transaction::apply( std::string &error )
             native.src.emplace_back( id, mod_id( pimpl_->owner ) );
             native.name_ = no_translation( source.name );
             native.color = color_from_string( source.color, report_color_error::no );
-            native.sym = static_cast<int>( source.symbol[0] );
+            native.sym = static_cast<unsigned char>( source.symbol[0] );
             native.visibility = static_cast<int>( source.visibility );
             native.avoidance = static_cast<int>( source.avoidance );
             native.difficulty = static_cast<int>( source.difficulty );
@@ -8496,11 +8512,12 @@ bool content_transaction::apply( std::string &error )
             const furniture_definition_data &source = *entry.definition;
             furn_t native;
             native.id = id;
+            native.color_grading = source.color_grading;
             native.name_ = no_translation( source.name );
             native.description = no_translation( source.description );
             native.color_.fill( color_from_string( source.color,
                                                    report_color_error::no ) );
-            native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
+            native.symbol_.fill( static_cast<unsigned char>( source.symbol[0] ) );
             native.movecost = static_cast<int>( source.movecost );
             native.move_str_req = static_cast<int>( source.required_str );
             native.light_emitted = static_cast<int>( source.light_emitted );
@@ -8547,11 +8564,12 @@ bool content_transaction::apply( std::string &error )
             const terrain_definition_data &source = *entry.definition;
             ter_t native;
             native.id = id;
+            native.color_grading = source.color_grading;
             native.name_ = no_translation( source.name );
             native.description = no_translation( source.description );
             native.color_.fill( color_from_string( source.color,
                                                    report_color_error::no ) );
-            native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
+            native.symbol_.fill( static_cast<unsigned char>( source.symbol[0] ) );
             native.movecost = static_cast<int>( source.movecost );
             native.light_emitted = static_cast<int>( source.light_emitted );
             native.comfort = static_cast<int>( source.comfort );
@@ -8995,10 +9013,10 @@ bool content_transaction::apply( std::string &error )
             native._map_extra = source.map_extra.empty() ?
                                 map_extra_id::NULL_ID() : map_extra_id( source.map_extra );
             for( const std::string &location : source.locations ) {
-                native._allowed_locs.push_back( start_location_id( location ) );
+                native._allowed_locs.emplace_back( location );
             }
             for( const std::string &profession : source.professions ) {
-                native.professions.push_back( profession_id( profession ) );
+                native.professions.emplace_back( profession );
             }
             for( const std::string &trait : source.allowed_traits ) {
                 native._allowed_traits.insert( trait_id( trait ) );
@@ -10707,16 +10725,12 @@ void content_transaction::discard()
     pimpl_->token->lifecycle = handle_lifecycle::discarded;
 }
 
-std::string content_transaction::fingerprint() const
+static void append_local_map_fingerprint( std::uint64_t &state,
+        const std::vector<furniture_registration> &furniture,
+        const std::vector<terrain_registration> &terrain,
+        const std::vector<trap_registration> &traps )
 {
-    std::uint64_t state = 1469598103934665603ULL;
-    hash_part( state, pimpl_->owner );
-    pimpl_->world.append_fingerprint( state );
-    pimpl_->character.append_fingerprint(
-        character_content_fingerprint_phase::technique, state );
-    pimpl_->character.append_fingerprint(
-        character_content_fingerprint_phase::martial_art, state );
-    for( const furniture_registration &entry : pimpl_->furniture ) {
+    for( const furniture_registration &entry : furniture ) {
         hash_part( state, "furniture" );
         hash_part( state, operation_name( entry.operation ) );
         const furniture_definition_data &value = *entry.definition;
@@ -10724,6 +10738,7 @@ std::string content_transaction::fingerprint() const
         hash_part( state, value.name );
         hash_part( state, value.description );
         hash_part( state, value.color );
+        hash_part( state, value.color_grading );
         hash_part( state, value.symbol );
         hash_part( state, std::to_string( value.movecost ) );
         hash_part( state, std::to_string( value.required_str ) );
@@ -10744,7 +10759,7 @@ std::string content_transaction::fingerprint() const
             hash_part( state, flag );
         }
     }
-    for( const terrain_registration &entry : pimpl_->terrain ) {
+    for( const terrain_registration &entry : terrain ) {
         hash_part( state, "terrain" );
         hash_part( state, operation_name( entry.operation ) );
         const terrain_definition_data &value = *entry.definition;
@@ -10752,6 +10767,7 @@ std::string content_transaction::fingerprint() const
         hash_part( state, value.name );
         hash_part( state, value.description );
         hash_part( state, value.color );
+        hash_part( state, value.color_grading );
         hash_part( state, value.symbol );
         hash_part( state, std::to_string( value.movecost ) );
         hash_part( state, std::to_string( value.light_emitted ) );
@@ -10771,7 +10787,7 @@ std::string content_transaction::fingerprint() const
             hash_part( state, flag );
         }
     }
-    for( const trap_registration &entry : pimpl_->traps ) {
+    for( const trap_registration &entry : traps ) {
         hash_part( state, "trap" );
         hash_part( state, operation_name( entry.operation ) );
         const trap_definition_data &value = *entry.definition;
@@ -10805,6 +10821,74 @@ std::string content_transaction::fingerprint() const
             hash_part( state, std::to_string( charges ) );
         }
     }
+}
+
+static void append_vehicle_fingerprint( std::uint64_t &state,
+                                        const std::vector<vehicle_group_registration> &vehicle_groups,
+                                        const std::vector<vehicle_placement_registration> &vehicle_placements,
+                                        const std::vector<vehicle_spawn_registration> &vehicle_spawns )
+{
+    for( const vehicle_group_registration &entry : vehicle_groups ) {
+        hash_part( state, "vehicle_group" );
+        hash_part( state, operation_name( entry.operation ) );
+        hash_part( state, entry.definition->id );
+        for( const auto &[vehicle, weight] : entry.definition->entries ) {
+            hash_part( state, vehicle );
+            hash_part( state, std::to_string( weight ) );
+        }
+    }
+    for( const vehicle_placement_registration &entry : vehicle_placements ) {
+        hash_part( state, "vehicle_placement" );
+        hash_part( state, operation_name( entry.operation ) );
+        hash_part( state, entry.definition->id );
+        for( const vehicle_placement_location_definition_data &location :
+             entry.definition->locations ) {
+            hash_part( state, std::to_string( location.x_range.first ) );
+            hash_part( state, std::to_string( location.x_range.second ) );
+            hash_part( state, std::to_string( location.y_range.first ) );
+            hash_part( state, std::to_string( location.y_range.second ) );
+            for( const std::int64_t facing : location.facings ) {
+                hash_part( state, std::to_string( facing ) );
+            }
+        }
+    }
+    for( const vehicle_spawn_registration &entry : vehicle_spawns ) {
+        hash_part( state, "vehicle_spawn" );
+        hash_part( state, operation_name( entry.operation ) );
+        hash_part( state, entry.definition->id );
+        for( const vehicle_spawn_entry_definition_data &spawn : entry.definition->entries ) {
+            hash_part( state, spawn.builtin ? "builtin" : "vehicle" );
+            hash_part( state, std::to_string( spawn.weight ) );
+            hash_part( state, spawn.builtin_id );
+            hash_part( state, spawn.vehicle_group );
+            hash_part( state, std::to_string( spawn.number_min ) );
+            hash_part( state, std::to_string( spawn.number_max ) );
+            hash_part( state, std::to_string( spawn.fuel ) );
+            hash_part( state, std::to_string( spawn.status ) );
+            hash_part( state, spawn.placement );
+            if( spawn.location ) {
+                hash_part( state, std::to_string( spawn.location->x_range.first ) );
+                hash_part( state, std::to_string( spawn.location->x_range.second ) );
+                hash_part( state, std::to_string( spawn.location->y_range.first ) );
+                hash_part( state, std::to_string( spawn.location->y_range.second ) );
+                for( const std::int64_t facing : spawn.location->facings ) {
+                    hash_part( state, std::to_string( facing ) );
+                }
+            }
+        }
+    }
+}
+
+std::string content_transaction::fingerprint() const
+{
+    std::uint64_t state = 1469598103934665603ULL;
+    hash_part( state, pimpl_->owner );
+    pimpl_->world.append_fingerprint( state );
+    pimpl_->character.append_fingerprint(
+        character_content_fingerprint_phase::technique, state );
+    pimpl_->character.append_fingerprint(
+        character_content_fingerprint_phase::martial_art, state );
+    append_local_map_fingerprint( state, pimpl_->furniture, pimpl_->terrain, pimpl_->traps );
     pimpl_->item_content.append_fingerprint(
         items_content_fingerprint_phase::foundations, state );
     for( const bash_damage_profile_registration &entry :
@@ -11030,55 +11114,8 @@ std::string content_transaction::fingerprint() const
             hash_part( state, std::to_string( weight ) );
         }
     }
-    for( const vehicle_group_registration &entry : pimpl_->vehicle_groups ) {
-        hash_part( state, "vehicle_group" );
-        hash_part( state, operation_name( entry.operation ) );
-        hash_part( state, entry.definition->id );
-        for( const auto &[vehicle, weight] : entry.definition->entries ) {
-            hash_part( state, vehicle );
-            hash_part( state, std::to_string( weight ) );
-        }
-    }
-    for( const vehicle_placement_registration &entry : pimpl_->vehicle_placements ) {
-        hash_part( state, "vehicle_placement" );
-        hash_part( state, operation_name( entry.operation ) );
-        hash_part( state, entry.definition->id );
-        for( const vehicle_placement_location_definition_data &location :
-             entry.definition->locations ) {
-            hash_part( state, std::to_string( location.x_min ) );
-            hash_part( state, std::to_string( location.x_max ) );
-            hash_part( state, std::to_string( location.y_min ) );
-            hash_part( state, std::to_string( location.y_max ) );
-            for( const std::int64_t facing : location.facings ) {
-                hash_part( state, std::to_string( facing ) );
-            }
-        }
-    }
-    for( const vehicle_spawn_registration &entry : pimpl_->vehicle_spawns ) {
-        hash_part( state, "vehicle_spawn" );
-        hash_part( state, operation_name( entry.operation ) );
-        hash_part( state, entry.definition->id );
-        for( const vehicle_spawn_entry_definition_data &spawn : entry.definition->entries ) {
-            hash_part( state, spawn.builtin ? "builtin" : "vehicle" );
-            hash_part( state, std::to_string( spawn.weight ) );
-            hash_part( state, spawn.builtin_id );
-            hash_part( state, spawn.vehicle_group );
-            hash_part( state, std::to_string( spawn.number_min ) );
-            hash_part( state, std::to_string( spawn.number_max ) );
-            hash_part( state, std::to_string( spawn.fuel ) );
-            hash_part( state, std::to_string( spawn.status ) );
-            hash_part( state, spawn.placement );
-            if( spawn.location ) {
-                hash_part( state, std::to_string( spawn.location->x_min ) );
-                hash_part( state, std::to_string( spawn.location->x_max ) );
-                hash_part( state, std::to_string( spawn.location->y_min ) );
-                hash_part( state, std::to_string( spawn.location->y_max ) );
-                for( const std::int64_t facing : spawn.location->facings ) {
-                    hash_part( state, std::to_string( facing ) );
-                }
-            }
-        }
-    }
+    append_vehicle_fingerprint( state, pimpl_->vehicle_groups, pimpl_->vehicle_placements,
+                                pimpl_->vehicle_spawns );
     for( const fault_group_registration &entry : pimpl_->fault_groups ) {
         hash_part( state, "fault_group" );
         hash_part( state, operation_name( entry.operation ) );
@@ -11731,8 +11768,9 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     for( const auto &[event_name, handler_ids] : value->subscriptions ) {
         for( const std::string &handler_id : handler_ids ) {
             if( value->handlers.count( handler_id ) == 0 ) {
-                error = "Lua-first Mod '" + value->mod_id + "' event '" + event_name +
-                        "' references missing handler '" + handler_id + "'";
+                error = "Lua-first Mod '";
+                error.append( value->mod_id ).append( "' event '" ).append( event_name )
+                .append( "' references missing handler '" ).append( handler_id ).append( "'" );
                 return false;
             }
         }
@@ -11770,8 +11808,9 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     for( const auto &[hook_name, handler_ids] : value->hooks ) {
         for( const std::string &handler_id : handler_ids ) {
             if( value->handlers.count( handler_id ) == 0 ) {
-                error = "Lua-first Mod '" + value->mod_id + "' native hook '" +
-                        hook_name + "' references missing handler '" + handler_id + "'";
+                error = "Lua-first Mod '";
+                error.append( value->mod_id ).append( "' native hook '" ).append( hook_name )
+                .append( "' references missing handler '" ).append( handler_id ).append( "'" );
                 return false;
             }
         }
@@ -11844,16 +11883,16 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
     }
     for( const auto &[topic_id, handler_id] : value->dialogue_topics ) {
         if( value->handlers.count( handler_id ) == 0 ) {
-            error = "Lua-first Mod '" + value->mod_id +
-                    "' dialogue topic '" + topic_id +
-                    "' references missing handler '" + handler_id + "'";
+            error = "Lua-first Mod '";
+            error.append( value->mod_id ).append( "' dialogue topic '" ).append( topic_id )
+            .append( "' references missing handler '" ).append( handler_id ).append( "'" );
             return false;
         }
     }
     if( check_engine_state && !value->native_tilesets.empty() ) {
         std::error_code filesystem_error;
         const std::filesystem::path canonical_root = std::filesystem::canonical(
-                value->mod_root, filesystem_error );
+                    value->mod_root, filesystem_error );
         if( filesystem_error ||
             !std::filesystem::is_directory( canonical_root, filesystem_error ) ||
             filesystem_error ) {

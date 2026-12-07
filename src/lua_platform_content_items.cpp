@@ -48,6 +48,7 @@ extern "C" {
 #include "butchery_requirements.h"
 #include "calendar.h"
 #include "color.h"
+#include "color_grading_mask.h"
 #include "coordinates.h"
 #include "crafting_gui.h"
 #include "creature.h"
@@ -62,6 +63,7 @@ extern "C" {
 #include "itype.h"
 #include "iuse.h"
 #include "lua_platform_content.h"
+#include "lua_platform_values.h"
 #include "martialarts.h"
 #include "material.h"
 #include "math_parser_diag.h"
@@ -179,6 +181,7 @@ struct item_definition_data {
     std::int64_t price_cents = 0;
     std::int64_t price_postapoc_cents = 0;
     std::string color = "white";
+    std::optional<color_grading_mask> color_grading;
     std::string category;
     std::string looks_like;
     std::optional<std::string> default_container;
@@ -2730,6 +2733,8 @@ void items_content_transaction::install_lua_api( sol::state &lua, sol::table &cc
                    definition->translated_description, false );
         read_string( "symbol", definition->symbol, definition->has_symbol );
         read_string( "color", definition->color, definition->has_color );
+        definition->color_grading = color_grading_mask_from_lua(
+                                        options["color_grading_mask"], "Item color_grading_mask" );
         read_string( "category", definition->category, definition->has_category );
         read_string( "looks_like", definition->looks_like, definition->has_looks_like );
         if( const auto container = options.get<sol::optional<std::string>>( "default_container" ) ) {
@@ -5393,6 +5398,9 @@ bool items_content_transaction::apply_phase( const items_content_apply_phase pha
                     if( definition.has_color ) {
                         native->color = color_from_string( definition.color, report_color_error::no );
                     }
+                    if( definition.color_grading ) {
+                        native->color_grading = definition.color_grading;
+                    }
                     if( definition.has_category ) {
                         native->category_force = item_category_id( definition.category );
                     }
@@ -6685,6 +6693,10 @@ void items_content_transaction::append_fingerprint( const items_content_fingerpr
                 hash_part( state, std::to_string( v.price_cents ) );
                 hash_part( state, std::to_string( v.price_postapoc_cents ) );
                 hash_part( state, v.color );
+                if( v.color_grading ) {
+                    hash_part( state, "color_grading_mask" );
+                    hash_part( state, color_grading_mask_fingerprint( *v.color_grading ) );
+                }
                 hash_part( state, v.category );
                 hash_part( state, v.looks_like );
                 hash_part( state, v.default_container ? "container" : "inherit_container" );

@@ -517,6 +517,7 @@ class overmap
         bool has_riot_damage( const tripoint_om_omt &p ) const;
         void set_riot_damage( const tripoint_om_omt &p );
         void set_seen( const tripoint_om_omt &p, om_vision_level val, bool force = false );
+        void reveal_all( om_vision_level val, bool force = false );
         om_vision_level seen( const tripoint_om_omt &p ) const;
         bool seen_more_than( const tripoint_om_omt &p, om_vision_level test ) const;
         bool &explored( const tripoint_om_omt &p );
@@ -635,7 +636,8 @@ class overmap
         std::unordered_set<point_om_omt> city_tiles;
         // Fill in any gaps in city_tiles that don't connect to the map edge
         void flood_fill_city_tiles();
-        void reconcile_road_links();
+        void reconcile_road_links( const std::vector<north_america::road_cell> *precomputed_streets =
+                                       nullptr );
         void build_atlas_neighborhoods( const overmap_connection &road,
                                         const std::vector<north_america::road_cell> &streets );
         std::multimap<tripoint_om_sm, mongroup> zg; // NOLINT(cata-serialize)

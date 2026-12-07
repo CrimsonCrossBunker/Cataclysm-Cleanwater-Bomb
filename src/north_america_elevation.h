@@ -24,6 +24,10 @@ inline constexpr double altitude_limit_m = 16384.0;
 // Geographic queries use the same coordinates as the existing North America atlas.
 std::optional<double> dem_elevation( regional_climate::coordinates location );
 std::optional<double> dem_elevation( point_abs_ms position );
+// Land queries suppress ocean bathymetry bleed and small coastal/canyon negative DEM artefacts
+// while leaving contiguous inland below-sea-level basins untouched.
+std::optional<double> land_elevation( regional_climate::coordinates location );
+std::optional<double> land_elevation( point_abs_ms position );
 struct water_level {
     double metres;
     bool flat;
