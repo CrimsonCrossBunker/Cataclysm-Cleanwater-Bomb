@@ -135,9 +135,11 @@ static const efftype_id effect_emp( "emp" );
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const efftype_id effect_grabbing( "grabbing" );
-static const efftype_id effect_has_bag( "has_bag" );
 static const efftype_id effect_harnessed( "harnessed" );
+static const efftype_id effect_has_bag( "has_bag" );
 static const efftype_id effect_heavysnare( "heavysnare" );
+static const efftype_id effect_hibernating( "hibernating" );
+static const efftype_id effect_hibernation_disturbed( "hibernation_disturbed" );
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_in_pit( "in_pit" );
 static const efftype_id effect_leashed( "leashed" );
@@ -166,6 +168,8 @@ static const efftype_id effect_venom_dmg( "venom_dmg" );
 static const efftype_id effect_venom_player1( "venom_player1" );
 static const efftype_id effect_venom_player2( "venom_player2" );
 static const efftype_id effect_venom_weaken( "venom_weaken" );
+static const efftype_id effect_weather_cold( "weather_cold" );
+static const efftype_id effect_weather_torpor( "weather_torpor" );
 static const efftype_id effect_webbed( "webbed" );
 static const efftype_id effect_worked_on( "worked_on" );
 
@@ -225,10 +229,6 @@ static const species_id species_PLANT( "PLANT" );
 static const species_id species_PSI_NULL( "PSI_NULL" );
 static const species_id species_ROBOT( "ROBOT" );
 static const species_id species_ZOMBIE( "ZOMBIE" );
-static const efftype_id effect_weather_cold( "weather_cold" );
-static const efftype_id effect_weather_torpor( "weather_torpor" );
-static const efftype_id effect_hibernating( "hibernating" );
-static const efftype_id effect_hibernation_disturbed( "hibernation_disturbed" );
 static const species_id species_nether_player_hate( "nether_player_hate" );
 
 static const ter_str_id ter_t_gas_pump( "t_gas_pump" );
@@ -4849,7 +4849,7 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
     int volume = goodhearing ? 2 * vol - dist : vol - dist;
     if( !is_likely_underwater( get_map() ) && get_map().is_outside( pos_bub() ) &&
         ( in_species( species_ZOMBIE ) || has_flag( mon_flag_ANIMAL ) ) ) {
-        const auto &weather = get_weather();
+        const weather_manager &weather = get_weather();
         volume -= std::max( 0, weather.windspeed - 15 ) / 5;
     }
     if( has_effect( effect_hibernating ) ) {

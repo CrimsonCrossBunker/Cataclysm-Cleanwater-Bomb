@@ -56,6 +56,8 @@ static const harvest_id harvest_list_human( "human" );
 
 static const material_id material_flesh( "flesh" );
 
+static const species_id species_ZOMBIE( "ZOMBIE" );
+
 static const speed_description_id speed_description_DEFAULT( "DEFAULT" );
 
 static const spell_id spell_pseudo_dormant_trap_setup( "pseudo_dormant_trap_setup" );
@@ -751,7 +753,6 @@ void MonsterGenerator::apply_species_attributes( mtype &mon )
 
 void MonsterGenerator::finalize_pathfinding_settings( mtype &mon )
 {
-    static const species_id species_ZOMBIE( "ZOMBIE" );
     mon.path_settings.allow_climb_vehicle_windows = mon.in_species( species_ZOMBIE ) &&
             mon.size <= creature_size::medium;
 
