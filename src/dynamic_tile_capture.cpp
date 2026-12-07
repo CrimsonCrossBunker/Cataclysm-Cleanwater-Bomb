@@ -1,9 +1,9 @@
 #include "dynamic_tile_capture.h"
 
 #include <dynamic_tile_view.h>
-#include <stddef.h>
 #include <type_id.h>
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <set>
 #include <string>
@@ -41,7 +41,7 @@ std::vector<field_render_view> capture_field_render_views( map &here, const trip
     const std::array<point, 4> offsets = { point::south, point::east, point::west, point::north };
     const auto capture = [&]( const field_type_id id, const int intensity ) {
         std::array<int, 4> neighborhood;
-        for( size_t i = 0; i < offsets.size(); ++i ) {
+        for( std::size_t i = 0; i < offsets.size(); ++i ) {
             const tripoint_bub_ms neighbor = pos + offsets[i];
             const auto preview = overrides.find( neighbor );
             field_type_id adjacent;

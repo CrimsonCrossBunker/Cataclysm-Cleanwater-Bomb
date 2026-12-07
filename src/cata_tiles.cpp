@@ -2266,7 +2266,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             ++last;
                         }
                         // Background pads stay below every foreground on their own layer.
-                        for( const auto pass : {
+                        for( const subtile_vpart_pass pass : {
                                  subtile_vpart_pass::background, subtile_vpart_pass::foreground
                              } ) {
                             for( size_t i = first; i < last; ++i ) {
@@ -5238,7 +5238,7 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
             while( last < entries.size() && entries[last].first == entries[first].first ) {
                 ++last;
             }
-            for( const auto pass : {
+            for( const subtile_vpart_pass pass : {
                      subtile_vpart_pass::background, subtile_vpart_pass::foreground
                  } ) {
                 for( size_t i = first; i < last; ++i ) {
