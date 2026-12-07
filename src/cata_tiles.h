@@ -339,7 +339,7 @@ struct tile_render_params {
     std::optional<smooth_lighting::light_anchor> anchor;
     // When set, the sprite is recolored toward this color (vehicle part paint).
     std::optional<RGBColor> tint = std::nullopt;
-    std::optional<color_grading_mask> color_grading;
+    std::optional<color_grading_mask> color_grading = std::nullopt;
     bool frozen_fallback = false;
 };
 
