@@ -344,11 +344,10 @@ urban_road urban_link( const street_layout &layout, point p, bool east )
     }
     const int q_main = main.quadrant_at( across, cross_sector );
     const int q_cross = cross.quadrant_at( along, main_sector );
-    const int qx = east ? q_cross : q_main;
-    const int qy = east ? q_main : q_cross;
+    const point quadrant = east ? point( q_cross, q_main ) : point( q_main, q_cross );
     const std::uint32_t qhash = street_hash(
-                                    ( static_cast<std::uint32_t>( qx ) * 0x9e3779b1U ) ^
-                                    ( static_cast<std::uint32_t>( qy ) * 0x85ebca6bU ) ^
+                                    ( static_cast<std::uint32_t>( quadrant.x ) * 0x9e3779b1U ) ^
+                                    ( static_cast<std::uint32_t>( quadrant.y ) * 0x85ebca6bU ) ^
                                     layout.rows.seed ^ layout.columns.seed );
     const int pattern = static_cast<int>( qhash % 6U );
     if( pattern == 2 || pattern == 3 ) {
@@ -774,7 +773,7 @@ std::vector<road_segment> contour_road_section( const road_segment &segment )
     std::vector<double> costs( size, std::numeric_limits<double>::max() );
     std::vector<int> parents( size, -1 );
     using candidate = std::pair<double, int>;
-    std::priority_queue<candidate, std::vector<candidate>, std::greater<candidate>> pending;
+    std::priority_queue<candidate, std::vector<candidate>, std::greater<>> pending;
     const int source = index( segment.begin );
     const int target = index( segment.end );
     costs[source] = 0.0;
@@ -1354,7 +1353,8 @@ template<typename WetTileFn>
 bool span_cross_section_wet( point p, double east, double south, double half_width,
                              bool check_shore, const WetTileFn &wet_tile )
 {
-    for( double across = -half_width; across <= half_width; across += 2.0 ) {
+    for( std::int64_t offset = 0; static_cast<double>( offset ) <= 2.0 * half_width; offset += 2 ) {
+        const double across = static_cast<double>( offset ) - half_width;
         const point sample = p + point( std::lround( -across * south ),
                                         std::lround( across * east ) );
         if( wet_tile( sample, check_shore ) ) {
@@ -1450,7 +1450,7 @@ void append_procedural_junction_roads( point_abs_omt origin, int width, int heig
     for( int y = 1; y < height - 1; ++y ) {
         for( int x = 1; x < width - 1; ++x ) {
             const road_cell &cell = roads[y * width + x];
-            for( const auto dir : {
+            for( const om_direction::type dir : {
                      om_direction::type::east, om_direction::type::south
                  } ) {
                 if( !om_lines::has_segment( cell.street_connections, dir ) ) {
@@ -1717,7 +1717,8 @@ mapped_water_component_owner resolve_mapped_water_component( std::size_t seed_se
             return res;
         }
         res.samples.push_back( res.os.p_lo );
-        for( double t = 6.0; t < res.os.stroke.length; t += 6.0 ) {
+        for( std::int64_t offset = 6; static_cast<double>( offset ) < res.os.stroke.length; offset += 6 ) {
+            const double t = static_cast<double>( offset );
             res.samples.push_back( res.os.p_lo + point( std::lround( t * res.os.dir_east ),
                                    std::lround( t * res.os.dir_south ) ) );
         }
@@ -2034,7 +2035,8 @@ mapped_water_component_owner resolve_mapped_water_component( std::size_t seed_se
                 }
                 const double t_lo = std::max( sp.low, cands[idx].st_lo );
                 const double t_hi = std::min( sp.high, cands[idx].st_hi );
-                for( double t = t_lo; t <= t_hi; t += 6.0 ) {
+                for( std::int64_t offset = 0; t_lo + static_cast<double>( offset ) <= t_hi; offset += 6 ) {
+                    const double t = t_lo + static_cast<double>( offset );
                     if( const auto level = generated_water_surface( point_abs_ms( sp.at( t ) ) ) ) {
                         deck = std::max( deck, level->metres + sp.clearance );
                     }
@@ -2294,7 +2296,9 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             const double first = start.x * stroke.east + start.y * stroke.south;
             const double last = end.x * stroke.east + end.y * stroke.south;
             // Anchor the sampling phase to the source, not the query's clipped boundary.
-            for( double t = std::ceil( first / 6.0 ) * 6.0; t < last; t += 6.0 ) {
+            for( std::int64_t offset = static_cast<std::int64_t>( std::ceil( first / 6.0 ) ) * 6;
+                 static_cast<double>( offset ) < last; offset += 6 ) {
+                const double t = static_cast<double>( offset );
                 samples.push_back( path.route.begin + point( std::lround( t * stroke.east ),
                                    std::lround( t * stroke.south ) ) );
             }
@@ -2369,7 +2373,8 @@ std::vector<wide_bridge_span> collect_wide_bridge_spans( point_abs_omt bucket,
             const auto compute_deck_height = [&]() {
                 double h = std::max( surface_elevation( point_abs_ms( span.at( span.low ) ) ),
                                      surface_elevation( point_abs_ms( span.at( span.high ) ) ) );
-                for( double t = span.low; t <= span.high; t += 6.0 ) {
+                for( std::int64_t offset = 0; span.low + static_cast<double>( offset ) <= span.high; offset += 6 ) {
+                    const double t = span.low + static_cast<double>( offset );
                     const point_abs_ms p( span.at( t ) );
                     if( const auto level = generated_water_surface( p ) ) {
                         h = std::max( h, level->metres + span.clearance );
@@ -4102,7 +4107,7 @@ struct wide_bridge_query {
     }
 };
 
-static std::size_t masked_diagonal_bridge_links( point_abs_omt tile, std::size_t links,
+std::size_t masked_diagonal_bridge_links( point_abs_omt tile, std::size_t links,
         const road_cell &cell, const std::vector<const wide_bridge_span *> &spans,
         std::size_t *elbow_only = nullptr )
 {
@@ -4183,7 +4188,7 @@ static std::size_t masked_diagonal_bridge_links( point_abs_omt tile, std::size_t
 }
 
 template<typename Visitor>
-static void visit_local_road_routes( point_abs_omt origin, int width, int height,
+void visit_local_road_routes( point_abs_omt origin, int width, int height,
                                      bool mapped, bool city_streets, bool use_placed_streets,
                                      const Visitor &visit )
 {
