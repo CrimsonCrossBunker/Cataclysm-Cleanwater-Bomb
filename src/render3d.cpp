@@ -2495,9 +2495,9 @@ std::optional<std::pair<tripoint_bub_ms, point>> subtile_at_pixel( const point &
     const float ty = std::floor( wy );
     const tripoint_bub_ms tile = g_center + tripoint( static_cast<int>( tx ),
                                  static_cast<int>( ty ), 0 );
-    const int sx = std::clamp( static_cast<int>( std::floor( ( wx - tx ) * 8.0f ) ), 0, 7 );
-    const int sy = std::clamp( static_cast<int>( std::floor( ( wy - ty ) * 8.0f ) ), 0, 7 );
-    return std::make_pair( tile, point( sx, sy ) );
+    const point subtile( std::clamp( static_cast<int>( std::floor( ( wx - tx ) * 8.0f ) ), 0, 7 ),
+                         std::clamp( static_cast<int>( std::floor( ( wy - ty ) * 8.0f ) ), 0, 7 ) );
+    return std::make_pair( tile, subtile );
 }
 
 // 2D's nv_color_active: night vision devices worn and the green overlay not

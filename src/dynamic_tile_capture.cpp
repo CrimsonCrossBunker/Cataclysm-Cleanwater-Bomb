@@ -17,12 +17,13 @@
 #include "itype.h"
 #include "map.h"
 #include "mapdata.h"
+#include "maptile_fwd.h"
 #include "point.h"
 #include "submap.h"
 
 dynamic_tile_context capture_dynamic_tile_context( const map &here, const tripoint_bub_ms &pos )
 {
-    const auto tile = here.maptile_at( pos );
+    const const_maptile tile = here.maptile_at( pos );
     const furn_t &furniture = tile.get_furn_t();
     const ter_t &terrain = tile.get_ter_t();
     return { furniture.id.str(), terrain.id.str(),
@@ -81,7 +82,7 @@ std::vector<field_render_view> capture_field_render_views( map &here, const trip
 
 std::vector<item_layer_view> capture_item_layer_views( const map &here, const tripoint_bub_ms &pos )
 {
-    const auto tile = here.maptile_at( pos );
+    const const_maptile tile = here.maptile_at( pos );
     std::vector<item_layer_view> result;
     const auto &items = tile.get_items();
     if( items.empty() ) {
